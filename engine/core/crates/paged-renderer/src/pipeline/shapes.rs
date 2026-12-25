@@ -552,7 +552,7 @@ fn emit_arrowhead(
             // FillPath on either backend.
             let half = s * 0.5;
             let c = (tip.0 - dx * half, tip.1 - dy * half);
-            let t = (stroke_width * 0.5).clamp(0.25, half * 0.6);
+            let t = (stroke_width * 0.5).max(0.25).min(half * 0.6);
             push_square_contour(&mut segs, c, (dx, dy), (px, py), half, false);
             push_square_contour(&mut segs, c, (dx, dy), (px, py), half - t, true);
         }
@@ -566,7 +566,7 @@ fn emit_arrowhead(
             // Ring — same reversed-inner-contour trick as `Square`.
             let r = s * 0.5;
             let c = (tip.0 - dx * r, tip.1 - dy * r);
-            let t = (stroke_width * 0.5).clamp(0.25, r * 0.6);
+            let t = (stroke_width * 0.5).max(0.25).min(r * 0.6);
             push_circle_contour(&mut segs, c, r, false);
             push_circle_contour(&mut segs, c, r - t, true);
         }

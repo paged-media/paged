@@ -90,6 +90,9 @@ pub(crate) mod pattern_raster;
 /// Engine ADR 1391 — the separations plate view: one plate, or a set, as
 /// the press prints it, a display-list rewrite both lanes draw.
 pub mod plates;
+/// What a cached page scene costs, and the scale its pictures are decoded
+/// for: shared by the viewer's and the editor worker's scene caches.
+pub mod scene_size;
 /// Engine ADR 1306 — the part of the canvas a page draws on screen, one
 /// rule for both lanes.
 pub mod screen;

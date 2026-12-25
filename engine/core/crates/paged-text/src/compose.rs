@@ -520,7 +520,7 @@ pub fn drop_cap_column_widths_with_min(
     let narrow = (base_width - indent).max(0);
     let floor = min_width.max(0);
     let clamped = narrow.max(floor);
-    vec![clamped; spec.lines as usize]
+    vec![clamped; spec.lines.min(crate::MAX_DROP_CAP_LINES) as usize]
 }
 
 /// Result of [`compose_paragraph_with_drop_cap`].

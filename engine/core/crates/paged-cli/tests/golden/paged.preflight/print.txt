@@ -1,0 +1,9 @@
+$ paged preflight blank.paged --profile print
+--- exit: 0
+--- stdout
+preflight print: 2 error(s), 0 warning(s)
+error	print.outputIntent	the printer needs an output intent and none is loaded
+error	print.bleed	the bleed is 0 pt; the printer asks for 8.5 pt on every side
+unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
+--- stderr
+(empty)

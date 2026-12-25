@@ -353,7 +353,9 @@ impl<'a> Measurer<'a> {
                         && !t.overset
                         && t.widest_right_rel <= w - insets[3] + FIT_TOLERANCE_PT
                 };
-                let mut hi = unbounded.widest_right_rel + insets[3] + FIT_TOLERANCE_PT;
+                // Doubling grows only a positive start: insets that are
+                // negative or no number must not hold the search below 1.
+                let mut hi = (unbounded.widest_right_rel + insets[3] + FIT_TOLERANCE_PT).max(1.0);
                 while !composes(hi) {
                     hi *= 2.0;
                     if hi >= UNBOUNDED_PT {

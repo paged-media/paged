@@ -81,9 +81,18 @@ pub fn emit_path(content: &mut Content, path: &PathData) {
     }
 }
 
+/// A number a content stream can hold: PDF has no infinity and no NaN.
+fn finite(v: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        0.0
+    }
+}
+
 /// Emit the stroke graphics-state ops (`w`/`J`/`j`/`M`/`d`).
 pub fn emit_stroke_params(content: &mut Content, stroke: &Stroke) {
-    content.set_line_width(stroke.width);
+    content.set_line_width(finite(stroke.width).max(0.0));
     content.set_line_cap(match stroke.cap {
         LineCap::Butt => pdf_writer::types::LineCapStyle::ButtCap,
         LineCap::Round => pdf_writer::types::LineCapStyle::RoundCap,
@@ -94,7 +103,7 @@ pub fn emit_stroke_params(content: &mut Content, stroke: &Stroke) {
         LineJoin::Round => pdf_writer::types::LineJoinStyle::RoundJoin,
         LineJoin::Bevel => pdf_writer::types::LineJoinStyle::BevelJoin,
     });
-    content.set_miter_limit(stroke.miter_limit.max(1.0));
+    content.set_miter_limit(finite(stroke.miter_limit).max(1.0));
     emit_dash(content, &stroke.dash);
 }
 

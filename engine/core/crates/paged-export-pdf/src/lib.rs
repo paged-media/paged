@@ -39,8 +39,10 @@ pub mod effects;
 pub mod gstate;
 pub mod image;
 pub mod marks;
+pub mod output_condition;
 pub mod page;
 pub mod path;
+mod picture;
 pub mod text;
 pub mod transparency;
 pub mod writer;
@@ -966,6 +968,14 @@ impl ExportSession {
             return Err(ExportError::SessionState("no pages remaining"));
         };
         let page = &input.doc.pages[page_index];
+        #[cfg(not(target_arch = "wasm32"))]
+        picture::prepare_ahead(
+            &mut self.state,
+            self.page_indices[self.next..]
+                .iter()
+                .map(|i| &input.doc.pages[*i].list),
+            &input.options.images,
+        );
         // Engine ADR 1357 — the page as output draws it: `[Black]` overprints
         // where the document says so.
         let list = paged_compose::overprint_black(&page.list);
@@ -1105,6 +1115,9 @@ pub(crate) fn xmp_packet(input: &ExportInput<'_>, digest: &[u8; 16]) -> String {
     let id = format!("uuid:paged-{hex}");
     xmp.document_id(&id);
     xmp.instance_id(&id);
+    // ISO 15930-7 asks for both: the first and only version of the file.
+    xmp.version_id("1");
+    xmp.rendition_class(xmp_writer::RenditionClass::Default);
     // PDF/X conformance key.
     xmp.pdfx_version("PDF/X-4");
     xmp.finish(None)

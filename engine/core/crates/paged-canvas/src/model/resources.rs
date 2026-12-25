@@ -814,9 +814,20 @@ impl CanvasModel {
                 return rows.clone();
             }
         }
-        let rows = self.compute_ink_coverage();
+        let rows = self.compute_ink_coverage(INK_COVERAGE_LIMIT_PCT);
         *self.ink_coverage_cache.borrow_mut() = Some((generation, rows.clone()));
         rows
+    }
+
+    /// [`Self::ink_coverage`] against a press's own ink limit.
+    pub fn ink_coverage_over(&self, limit_pct: f32) -> Vec<crate::channel::InkCoverageSummary> {
+        #[cfg(feature = "cpu")]
+        if limit_pct != INK_COVERAGE_LIMIT_PCT {
+            return self.compute_ink_coverage(limit_pct);
+        }
+        #[cfg(not(feature = "cpu"))]
+        let _ = limit_pct;
+        self.ink_coverage()
     }
 
     /// Stub for builds without the CPU rasterizer (the WebGPU-only
@@ -830,7 +841,7 @@ impl CanvasModel {
     }
 
     #[cfg(feature = "cpu")]
-    fn compute_ink_coverage(&self) -> Vec<crate::channel::InkCoverageSummary> {
+    fn compute_ink_coverage(&self, limit_pct: f32) -> Vec<crate::channel::InkCoverageSummary> {
         // Engine ADR 1380 — a CMYK or spot swatch resolves to its inks with
         // or without a CMYK profile, so the ink lane always exists: the
         // plates are the document's numbers, which no profile changes.
@@ -848,7 +859,7 @@ impl CanvasModel {
                 &routing,
                 &alternates,
             );
-            let report = separation.ink_coverage(INK_COVERAGE_LIMIT_PCT);
+            let report = separation.ink_coverage(limit_pct);
             let plates = report
                 .plates
                 .iter()

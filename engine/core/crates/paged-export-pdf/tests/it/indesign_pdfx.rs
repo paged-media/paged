@@ -35,12 +35,12 @@ use paged_export_pdf::{
     export_pdf, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles, FlattenText,
     FlattenerKind, FlattenerPreset, FlattenerSettings, PdfStandard,
 };
+use paged_pdfx::{check, Level};
 use paged_test_resources::{unavailable, Resource};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use super::pdfx::{build_with, Built};
-use super::pdfx_check::{check, Level};
 
 /// The fixtures the comparison runs (run-pdfx.sh emits the same list).
 const FIXTURES: &[&str] = &[

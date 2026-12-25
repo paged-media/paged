@@ -1703,6 +1703,12 @@
             "profile"
           ],
           "flag": "profile"
+        },
+        {
+          "fields": [
+            "print"
+          ],
+          "flag": "spec"
         }
       ],
       "flags": "preflight",
@@ -1711,6 +1717,10 @@
         {
           "flag": "doc",
           "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "strict",
+          "reason": "how the command exits; a script reads the report's `ok`"
         },
         {
           "flag": "json",

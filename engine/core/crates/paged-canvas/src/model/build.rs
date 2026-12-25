@@ -57,6 +57,15 @@ pub(super) enum DirtyScope {
 }
 
 impl CanvasModel {
+    /// What this model's own builds are for (engine ADR 1512).
+    fn build_purpose(&self) -> PipelinePurpose {
+        if self.for_output {
+            PipelinePurpose::Export
+        } else {
+            PipelinePurpose::Live
+        }
+    }
+
     /// ADR 027 §5 — the ONE place the model turns its state into
     /// [`PipelineOptions`]. The live rebuild, the export build and the
     /// digest gate's cold build all start here, so they cannot drift apart.
@@ -81,6 +90,7 @@ impl CanvasModel {
             // Perf-S — the decode cache is content-addressed (URI →
             // DecodedImage), not positional, so every build may share it.
             image_decode_cache: Some(&self.image_decode_cache),
+            alpha_wrap_cache: Some(&self.alpha_wrap_cache),
             symbol_cache: Some(&self.symbol_cache),
             grow_hint: Some(&self.grow_hint),
             // Perf-FontTable — reuse the shaping table built at load
@@ -211,8 +221,10 @@ impl CanvasModel {
     /// a document with some counts as marked, which costs an export build
     /// and never a wrong pixel.
     pub fn live_build_has_markers(&self) -> bool {
-        // A proof (engine ADR 1306) builds without them.
+        // A proof (engine ADR 1306) builds without them, and so does a
+        // document opened for output.
         !self.view_settings.proof
+            && !self.for_output
             && self.built.diagnostics.items.iter().any(|d| {
                 matches!(
                     d.code,
@@ -227,6 +239,9 @@ impl CanvasModel {
     /// at full resolution. When it does, a snapshot reads the live pages
     /// and no second build is made.
     pub fn live_build_is_export_faithful(&self) -> bool {
+        if self.for_output {
+            return !self.is_provisional();
+        }
         self.active_proof().is_none()
             && self.resource_render_scale == 1.0
             && !self.live_build_has_markers()
@@ -242,6 +257,10 @@ impl CanvasModel {
     /// every later page reads the same build) and dropped by the next
     /// rebuild.
     pub fn export_build(&self) -> Result<std::rc::Rc<BuiltDocument>, crate::channel::LoadError> {
+        // Engine ADR 1512 — the model's own build is one already.
+        if self.for_output && !self.is_provisional() && !self.rebuild_owed {
+            return Ok(self.built.clone());
+        }
         if let Some((generation, doc)) = self.export_build_cache.borrow().as_ref() {
             if *generation == self.build_generation {
                 return Ok(doc.clone());
@@ -519,6 +538,18 @@ impl CanvasModel {
         self.color_profiles.get(name).map(|b| b.as_slice())
     }
 
+    /// The profile an export's output intent `name` stands for: the one
+    /// registered under the name, else the working space when it is a
+    /// profile of the same registered printing condition.
+    pub fn output_intent_profile(&self, name: &str) -> Option<&[u8]> {
+        use paged_export_pdf::output_condition::registered;
+        self.registered_profile(name).or_else(|| {
+            let bytes = self.active_cmyk_profile()?;
+            let own = registered(&paged_color::profile_description(bytes)?)?;
+            (registered(name)? == own).then_some(bytes)
+        })
+    }
+
     /// The soft proof the canvas shows; `None` while proofing is off, its
     /// setup kept or not.
     pub(super) fn active_proof(&self) -> Option<&ProofState> {
@@ -658,7 +689,7 @@ impl CanvasModel {
 
     /// Settle a build a batch still owes, so an op that reads the layout
     /// (Update Table of Contents, Generate Index) reads the current one.
-    pub(super) fn settle_owed_build(
+    pub(crate) fn settle_owed_build(
         &mut self,
         op: &str,
     ) -> Result<(), crate::channel::WorkerError> {
@@ -763,7 +794,7 @@ impl CanvasModel {
         let resolver = self.asset_resolver();
         let resource_providers = self.resource_tiles.provider_entries();
         let mut options = self.pipeline_options(
-            PipelinePurpose::Live,
+            self.build_purpose(),
             resolver
                 .as_ref()
                 .map(|r| r as &dyn paged_renderer::AssetResolver),
@@ -788,8 +819,10 @@ impl CanvasModel {
             if !keep.contains(spread) || mask.get(i).copied().unwrap_or(false) {
                 continue;
             }
-            let (Some(slot), Some(fresh)) = (self.built.pages.get_mut(i), built.pages.get_mut(i))
-            else {
+            let (Some(slot), Some(fresh)) = (
+                std::rc::Rc::get_mut(&mut self.built).and_then(|b| b.pages.get_mut(i)),
+                built.pages.get_mut(i),
+            ) else {
                 continue;
             };
             if slot.id != fresh.id {
@@ -833,6 +866,8 @@ impl CanvasModel {
             self.rebuild_owed = true;
             return Ok(());
         }
+        // This build pays whatever was owed.
+        self.rebuild_owed = false;
         // Engine ADR 1314 — a rebuild is the whole document's build: it
         // ends a provisional composition, and no provisional page is
         // adopted or reported as unchanged.
@@ -851,25 +886,28 @@ impl CanvasModel {
         let previous_ids: std::collections::HashSet<PageId> =
             self.built.pages.iter().map(|p| p.id.clone()).collect();
         let adopt = match &self.pending_dirty_scope {
-            DirtyScope::Story(story) => !self
+            DirtyScope::Story(story) if !self.for_output => !self
                 .scene
                 .frame_chain(story)
                 .iter()
                 .any(|f| f.auto_sizing.is_some()),
             _ => false,
         };
-        let previous_pages = std::cell::RefCell::new(if adopt {
-            std::mem::take(&mut self.built.pages)
-        } else {
-            Vec::new()
-        });
+        // A build someone else reads (an export of a document opened for
+        // output) keeps its pages.
+        let own = adopt
+            .then(|| std::rc::Rc::get_mut(&mut self.built))
+            .flatten();
+        let adopt = own.is_some();
+        let previous_pages =
+            std::cell::RefCell::new(own.map_or_else(Vec::new, |b| std::mem::take(&mut b.pages)));
         let resolver = self.asset_resolver();
         // C-6 — build the per-frame provider entry map, borrowing the tile
         // store as the shared provider. Built before `options` so it lives
         // through the build.
         let resource_providers = self.resource_tiles.provider_entries();
         let mut options = self.pipeline_options(
-            PipelinePurpose::Live,
+            self.build_purpose(),
             resolver
                 .as_ref()
                 .map(|r| r as &dyn paged_renderer::AssetResolver),
@@ -888,8 +926,8 @@ impl CanvasModel {
             Ok(built) => built,
             Err(e) => {
                 // `built` must keep describing a whole document.
-                if adopt {
-                    self.built.pages = previous_pages.into_inner();
+                if let Some(own) = std::rc::Rc::get_mut(&mut self.built).filter(|_| adopt) {
+                    own.pages = previous_pages.into_inner();
                 }
                 return Err(crate::channel::LoadError::Build(e.to_string()));
             }
@@ -971,7 +1009,7 @@ impl CanvasModel {
             );
         }
         *self.export_build_cache.get_mut() = None;
-        self.built = built;
+        self.built = std::rc::Rc::new(built);
         self.composed = None;
         self.pending_keep_hints.clear();
         self.pending_edit_spans.clear();
@@ -1042,6 +1080,8 @@ impl CanvasModel {
                 })
                 .collect(),
             asset_source: self.asset_source.clone(),
+            // A copy is edited.
+            for_output: false,
         };
         let mut copy = Self::from_scene(
             self.doc_id.clone(),
@@ -1067,7 +1107,7 @@ impl CanvasModel {
         let resource_providers = self.resource_tiles.provider_entries();
         let fresh_hint: std::cell::RefCell<HashMap<String, u32>> = Default::default();
         let mut options = self.pipeline_options(
-            PipelinePurpose::Live,
+            self.build_purpose(),
             resolver
                 .as_ref()
                 .map(|r| r as &dyn paged_renderer::AssetResolver),

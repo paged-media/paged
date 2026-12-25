@@ -12,6 +12,12 @@ workspace = true
 
 [dependencies]
 paged-canvas = { path = "../paged-canvas" }
+# A profile's own description.
+paged-color = { path = "../paged-color" }
+# The page as drawn, which the print rules measure.
+paged-compose = { path = "../paged-compose" }
+# The registered printing conditions.
+paged-export-pdf = { path = "../paged-export-pdf" }
 # The options, and the host's link report and missing-font report (engine
 # ADRs 1330, 1331) the link and font checks read.
 paged-host-api = { path = "../paged-host-api" }
@@ -22,3 +28,5 @@ serde_json = "1"
 
 [dev-dependencies]
 paged-gen = { path = "../paged-gen" }
+zip = { workspace = true }
+paged-test-resources.workspace = true

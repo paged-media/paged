@@ -153,6 +153,12 @@ pub struct CanvasOptions {
     /// not embed and a family no registered face serves. A native host
     /// sets it; the editor's worker leaves it out (`None`).
     pub asset_source: Option<std::sync::Arc<dyn paged_renderer::AssetSource>>,
+    /// Engine ADR 1512 — the document is opened to be written out, not
+    /// edited: every build is the exports' own (glyph tables, no editor
+    /// markers, no nonprinting items, the working colour space), so an
+    /// export writes from the load's build instead of making a second one.
+    /// An edit is still allowed and lays the whole document out again.
+    pub for_output: bool,
 }
 
 /// Concept 2 — one named ICC profile payload.
@@ -661,7 +667,11 @@ pub struct CanvasModel {
     /// v66 — tile patches that had to copy a shared scene image
     /// (`patch_scene_image_as`); a count for budgets and tests.
     scene_image_copies: u64,
-    pub(crate) built: BuiltDocument,
+    /// Shared with [`Self::export_build`]'s callers when the model is
+    /// opened for output; this model's alone otherwise.
+    pub(crate) built: std::rc::Rc<BuiltDocument>,
+    /// [`CanvasOptions::for_output`].
+    for_output: bool,
     /// Index from `PageId` to `BuiltDocument::pages` position. Built
     /// once at load and refreshed after every rebuild. Worker callers
     /// (display-list-for-page, snapshot rendering, hit-test) all key
@@ -823,6 +833,9 @@ pub struct CanvasModel {
     /// in the current test harness; this stays as forward-looking
     /// infra for when asset resolvers wire up.
     image_decode_cache: std::cell::RefCell<HashMap<String, paged_compose::DecodedImage>>,
+    /// Engine ADR 1501 — the alpha outlines this document's contour wraps
+    /// traced, kept across rebuilds.
+    pub(crate) alpha_wrap_cache: paged_renderer::pipeline::geom::AlphaWrapCache,
     /// Engine ADR 1039 — built symbol definitions, per revision, kept
     /// across rebuilds.
     symbol_cache: paged_renderer::pipeline::SymbolCache,
@@ -891,7 +904,7 @@ pub struct CanvasModel {
     /// operation). Every compound authoring gesture — insert a frame,
     /// pour its text, style it, put it on a layer — used to pay that
     /// per child.
-    rebuild_deferred: bool,
+    pub(crate) rebuild_deferred: bool,
     /// Engine ADR 1040 — set while a tracked text edit's lowered batch
     /// applies, so its own untracked children are not lowered again.
     tracked_lowering: bool,

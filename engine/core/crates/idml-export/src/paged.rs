@@ -39,7 +39,7 @@
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
-use idml_import::zip_budget::{ReadBudget, ReadLimits};
+use idml_import::zip_budget::{check_reopens, ReadBudget, ReadLimits};
 use paged_scene::Document;
 use paged_store::package::ManifestFields;
 
@@ -175,5 +175,11 @@ pub fn write_paged(
         &as_parts(&carried),
         &as_parts(new_parts),
     )?;
-    Ok(crate::zip_layout::finish(zip)?)
+    let written = crate::zip_layout::finish(zip)?;
+    // A movie or picture may be larger than a read takes: say so now, not
+    // when the file is opened again.
+    let mut archive = zip::ZipArchive::new(Cursor::new(&written))?;
+    check_reopens(&mut archive, written.len() as u64, ReadLimits::default())?
+        .map_err(WriteError::TooLarge)?;
+    Ok(written)
 }

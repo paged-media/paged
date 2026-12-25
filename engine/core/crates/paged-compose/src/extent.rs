@@ -856,6 +856,46 @@ pub fn command_extents(list: &DisplayList) -> Vec<Option<Rect>> {
         .collect()
 }
 
+/// [`command_extents`] inside the clips in force: what of each command is
+/// seen. `None` as well for a command clipped away and for an opacity
+/// mask's artwork, which is not drawn.
+pub fn visible_extents(list: &DisplayList) -> Vec<Option<Rect>> {
+    let mut cache = PathBboxes::default();
+    let mut clips: Vec<Option<Extent>> = Vec::new();
+    let mut in_artwork = 0usize;
+    list.commands
+        .iter()
+        .map(|cmd| {
+            match cmd {
+                DisplayCommand::PushClip { path_id, transform } => {
+                    clips.push(cache.page(&list.paths, *path_id, transform));
+                }
+                DisplayCommand::PopClip(_) | DisplayCommand::EndSoftMask(_) => {
+                    clips.pop();
+                }
+                DisplayCommand::BeginSoftMask { .. } => in_artwork += 1,
+                DisplayCommand::BeginMaskedContent(_) => {
+                    in_artwork = in_artwork.saturating_sub(1);
+                    clips.push(None);
+                }
+                _ => {}
+            }
+            if in_artwork > 0 {
+                return None;
+            }
+            clips
+                .iter()
+                .flatten()
+                .try_fold(
+                    painted_extent(cmd, &list.paths, &list.images, &mut cache)?,
+                    |e, c| e.intersect(*c),
+                )
+                .filter(|e| e.is_finite())
+                .map(Extent::to_rect)
+        })
+        .collect()
+}
+
 /// The first transparency group in `list` that paints outside its own
 /// `bounds`, or `None` when the invariant holds.
 ///

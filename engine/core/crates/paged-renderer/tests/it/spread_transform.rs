@@ -259,3 +259,87 @@ fn rotated_master_and_body_both_rotate() {
     // Master: body-rot90 · master-rot90 · diag(40,40) = rot180 · diag = -diag.
     assert_linear(master, [-40.0, 0.0, 0.0, -40.0]);
 }
+
+/// A spread that lists no page (its `<Page>` elements missing or without
+/// readable bounds) has nowhere to paint: its items are left out, wherever
+/// the spread stands, and never land on a neighbour's page.
+#[test]
+fn a_spread_without_a_page_paints_nothing() {
+    let bytes = build_idml(IDENTITY, IDENTITY);
+    let document = idml_import::import_idml_doc(&bytes).unwrap();
+    let alone = pipeline::build_document(&document, &PipelineOptions::default()).unwrap();
+    let mut pageless = document.spreads[0].clone();
+    pageless.spread.self_id = Some("sp2".into());
+    pageless.spread.pages.clear();
+    for at in [0, 1] {
+        let mut doc = document.clone();
+        doc.spreads.insert(at, pageless.clone());
+        let built = pipeline::build_document(&doc, &PipelineOptions::default()).unwrap();
+        assert_eq!(built.pages.len(), 1);
+        assert_eq!(
+            built.pages[0].list.commands.len(),
+            alone.pages[0].list.commands.len(),
+            "page-less spread at {at}"
+        );
+    }
+}
+
+/// [`build_idml`]'s document with `n` groups around its body rectangle,
+/// each holding the next.
+fn nested_groups(n: usize) -> paged_scene::Document {
+    let mut doc = idml_import::import_idml_doc(&build_idml(IDENTITY, IDENTITY)).unwrap();
+    let grouped = std::io::Cursor::new(build_idml(IDENTITY, IDENTITY));
+    let mut zip = zip::ZipArchive::new(grouped).unwrap();
+    let mut xml = String::new();
+    std::io::Read::read_to_string(
+        &mut zip.by_name("Spreads/Spread_sp1.xml").unwrap(),
+        &mut xml,
+    )
+    .unwrap();
+    let at = xml.find("<Rectangle").unwrap();
+    let end = xml.find("</Spread>").unwrap();
+    let open: String = (0..n)
+        .map(|i| format!(r#"<Group Self="g{i}" ItemTransform="1 0 0 1 0 0">"#))
+        .collect();
+    let xml = format!(
+        "{}{open}{}{}{}",
+        &xml[..at],
+        &xml[at..end],
+        "</Group>".repeat(n),
+        &xml[end..]
+    );
+    doc.spreads[0].spread = idml_import::parse_spread(xml.as_bytes()).unwrap();
+    doc.rebuild_indexes();
+    doc
+}
+
+/// However deep a file nests its groups, the build comes back with the
+/// item painted.
+#[test]
+fn deeply_nested_groups_do_not_exhaust_the_stack() {
+    let paint = |n| {
+        let doc = nested_groups(n);
+        let built = pipeline::build_document(&doc, &PipelineOptions::default()).unwrap();
+        built.pages[0].list.commands.len()
+    };
+    let one = paint(1);
+    assert!(one > 0);
+    assert_eq!(paint(20_000), one);
+}
+
+/// A native part whose groups hold each other still opens and builds.
+#[test]
+fn groups_that_hold_each_other_open() {
+    let mut doc = nested_groups(2);
+    let spread = &mut doc.spreads[0].spread;
+    spread.groups[1]
+        .members
+        .push(paged_model::FrameRef::Group(0));
+    spread.groups[0]
+        .members
+        .push(paged_model::FrameRef::Group(1));
+    let (part, blobs) = paged_store::to_parts(&doc).unwrap();
+    let doc = paged_store::from_parts(&part, blobs.into_iter().collect()).unwrap();
+    let built = pipeline::build_document(&doc, &PipelineOptions::default()).unwrap();
+    assert!(!built.pages[0].list.commands.is_empty());
+}

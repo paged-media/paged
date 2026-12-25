@@ -977,9 +977,11 @@ pub(super) fn emit_text_path_into(
     // over which the text flows; outside this range the path is
     // visible but the text doesn't draw. Clamp to the tessellated
     // path so a bogus bracket doesn't shoot glyphs off the end.
-    let start_b = text_path.start_bracket.unwrap_or(0.0).clamp(0.0, total_len);
-    let end_b = text_path
-        .end_bracket
+    let set = |bracket: Option<f32>| bracket.filter(|b| b.is_finite());
+    let start_b = set(text_path.start_bracket)
+        .unwrap_or(0.0)
+        .clamp(0.0, total_len);
+    let end_b = set(text_path.end_bracket)
         .unwrap_or(total_len)
         .clamp(start_b, total_len);
     let usable_len = (end_b - start_b).max(0.0);

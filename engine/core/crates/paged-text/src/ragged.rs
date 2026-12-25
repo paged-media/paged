@@ -200,94 +200,141 @@ pub(crate) fn min_ragged_breaks<T>(
         None => lengths.len().max(free_after),
     };
     let balance = lines.balance_lines.is_some();
+    // Every line ends at a candidate of its own, so no paragraph has more
+    // lines than candidates: without this, a short paragraph of a long
+    // thread keeps a row for every line of the thread.
+    let horizon = if balance {
+        horizon
+    } else {
+        horizon.min(candidates.len())
+    };
     let measure = |l: usize| lengths[l.min(lengths.len() - 1)] as i64;
 
-    // dp[c][l]: the cheapest way to end a line at candidate `c` with
+    // Every line that may follow the break `from` as line `line`: where it
+    // ends (a candidate), its cost and its width, shortest first.
+    let each_line = |from: Option<usize>, line: usize, found: &mut dyn FnMut(usize, f64, i64)| {
+        let s = start_after(from.map(|c| candidates[c]));
+        let m = measure(line);
+        let first_c = from.map_or(0, |c| c + 1);
+        let mut first = true;
+        for (c, &j) in candidates.iter().enumerate().skip(first_c) {
+            if j < s {
+                continue;
+            }
+            let pen_w = match &items[j] {
+                Item::Penalty { width, .. } => *width as i64,
+                _ => 0,
+            };
+            let hyphen = matches!(items[j], Item::Penalty { flagged: true, .. }) && !forced(j);
+            if hyphen && joined(line + 1) {
+                continue;
+            }
+            let w = prefix[j] - prefix[s] + pen_w;
+            // The narrowest the line can be set: its spaces squeezed.
+            let tightest = match lines.overrun_size {
+                Some(size) => {
+                    let ws = word_at[j].max(s);
+                    w - overrun_allowance(
+                        size,
+                        prefix[j] - prefix[ws] + pen_w,
+                        prefix[ws] - prefix[s],
+                    )
+                }
+                None => w - ((glue[j] - glue[s]) as f64 * shrink).floor() as i64,
+            };
+            if tightest > m && !first {
+                break;
+            }
+            first = false;
+            let cost = if tightest > m {
+                OVERFULL_COST * (1.0 + (tightest - m) as f64 / 64.0)
+            } else if forced(j) && w <= m && !balance || line >= free_after {
+                0.0
+            } else if w > m {
+                if lines.overrun_size.is_some() {
+                    0.0
+                } else {
+                    let over = (w - m) as f64 / 64.0;
+                    SQUEEZE_WEIGHT * over * over
+                }
+            } else {
+                let slack = (m - w) as f64 / 64.0;
+                let hyphen_cost = if hyphen {
+                    lines.hyphen_penalty.max(0) as f64 * HYPHEN_WEIGHT
+                } else {
+                    0.0
+                };
+                slack * slack + hyphen_cost
+            };
+            // Balanced lines count exactly; a line past the count
+            // is no solution.
+            if balance && line + 1 > horizon {
+                break;
+            }
+            found(c, cost, w);
+            if forced(j) || tightest > m {
+                break;
+            }
+        }
+    };
+    // What setting every line as full as it goes costs. No line costs less
+    // than nothing, so a way to a break that already costs more is part of
+    // no cheapest setting: dropping it changes no result, and it is most of
+    // them (a paragraph set one word a line is a legal, hopeless one).
+    let bound = if balance {
+        f64::INFINITY
+    } else {
+        let (mut from, mut line, mut cost) = (None, 0, 0.0);
+        while from != Some(last_c) {
+            let mut fullest = None;
+            each_line(from, line, &mut |c, price, _| fullest = Some((c, price)));
+            let Some((c, price)) = fullest else {
+                cost = f64::INFINITY;
+                break;
+            };
+            from = Some(c);
+            line = (line + 1).min(horizon);
+            cost += price;
+        }
+        cost
+    };
+    // dp[c * row + l]: the cheapest way to end a line at candidate `c` with
     // line `l` (capped at `horizon`) next: (cost, previous node, width).
     type Node = (f64, Option<(usize, usize)>, i64);
-    let mut dp: Vec<Vec<Option<Node>>> = vec![vec![None; horizon + 1]; candidates.len()];
-    let expand =
-        |dp: &mut Vec<Vec<Option<Node>>>, from: Option<(usize, usize)>, base: f64, line: usize| {
-            let s = start_after(from.map(|(c, _)| candidates[c]));
-            let m = measure(line);
-            let first_c = from.map_or(0, |(c, _)| c + 1);
-            let mut first = true;
-            for (c, &j) in candidates.iter().enumerate().skip(first_c) {
-                if j < s {
-                    continue;
-                }
-                let pen_w = match &items[j] {
-                    Item::Penalty { width, .. } => *width as i64,
-                    _ => 0,
-                };
-                let hyphen = matches!(items[j], Item::Penalty { flagged: true, .. }) && !forced(j);
-                if hyphen && joined(line + 1) {
-                    continue;
-                }
-                let w = prefix[j] - prefix[s] + pen_w;
-                // The narrowest the line can be set: its spaces squeezed.
-                let tightest = match lines.overrun_size {
-                    Some(size) => {
-                        let ws = word_at[j].max(s);
-                        w - overrun_allowance(
-                            size,
-                            prefix[j] - prefix[ws] + pen_w,
-                            prefix[ws] - prefix[s],
-                        )
-                    }
-                    None => w - ((glue[j] - glue[s]) as f64 * shrink).floor() as i64,
-                };
-                if tightest > m && !first {
-                    break;
-                }
-                first = false;
-                let cost = if tightest > m {
-                    OVERFULL_COST * (1.0 + (tightest - m) as f64 / 64.0)
-                } else if forced(j) && w <= m && !balance || line >= free_after {
-                    0.0
-                } else if w > m {
-                    if lines.overrun_size.is_some() {
-                        0.0
-                    } else {
-                        let over = (w - m) as f64 / 64.0;
-                        SQUEEZE_WEIGHT * over * over
-                    }
-                } else {
-                    let slack = (m - w) as f64 / 64.0;
-                    let hyphen_cost = if hyphen {
-                        lines.hyphen_penalty.max(0) as f64 * HYPHEN_WEIGHT
-                    } else {
-                        0.0
-                    };
-                    slack * slack + hyphen_cost
-                };
-                // Balanced lines count exactly; a line past the count
-                // is no solution.
-                if balance && line + 1 > horizon {
-                    break;
-                }
-                let next = (line + 1).min(horizon);
-                let node = (base + cost, from, w);
-                let slot = &mut dp[c][next];
-                if slot.is_none_or(|old| node.0 < old.0) {
-                    *slot = Some(node);
-                }
-                if forced(j) || tightest > m {
-                    break;
-                }
+    let row = horizon + 1;
+    let mut dp: Vec<Option<Node>> = vec![None; row * candidates.len()];
+    // The lines reached at each candidate, first and last.
+    let mut reached = vec![(usize::MAX, 0usize); candidates.len()];
+    let expand = |from: Option<(usize, usize)>,
+                  base: f64,
+                  line: usize,
+                  dp: &mut [Option<Node>],
+                  reached: &mut [(usize, usize)]| {
+        let next = (line + 1).min(horizon);
+        each_line(from.map(|(c, _)| c), line, &mut |c, price, w| {
+            let node = (base + price, from, w);
+            if node.0 > bound {
+                return;
             }
-        };
-    expand(&mut dp, None, 0.0, 0);
+            let slot = &mut dp[c * row + next];
+            if slot.is_none_or(|old| node.0 < old.0) {
+                *slot = Some(node);
+                reached[c] = (reached[c].0.min(next), reached[c].1.max(next));
+            }
+        });
+    };
+    expand(None, 0.0, 0, &mut dp, &mut reached);
     for c in 0..last_c {
-        for l in 0..=horizon {
-            if let Some((cost, _, _)) = dp[c][l] {
-                expand(&mut dp, Some((c, l)), cost, l);
+        let (first, last) = reached[c];
+        for l in first..=last {
+            if let Some((cost, _, _)) = dp[c * row + l] {
+                expand(Some((c, l)), cost, l, &mut dp, &mut reached);
             }
         }
     }
     let Some(best_l) = (0..=horizon)
         .filter(|&l| !balance || l == horizon)
-        .filter_map(|l| dp[last_c][l].map(|n| (l, n.0)))
+        .filter_map(|l| dp[last_c * row + l].map(|n| (l, n.0)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(l, _)| l)
     else {
@@ -296,7 +343,7 @@ pub(crate) fn min_ragged_breaks<T>(
     let mut out = Vec::new();
     let mut at = Some((last_c, best_l));
     while let Some((c, l)) = at {
-        let (_, prev, w) = dp[c][l].expect("reached node");
+        let (_, prev, w) = dp[c * row + l].expect("reached node");
         out.push(Breakpoint {
             index: candidates[c],
             ratio: 0.0,

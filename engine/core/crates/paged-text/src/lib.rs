@@ -61,3 +61,6 @@ pub use shape::{
     ShapedRun, ShapingFeatures, SmallCaps, Variation,
 };
 pub use single_line::SingleLineOptions;
+
+/// The most lines a drop cap narrows (InDesign takes up to 25).
+pub(crate) const MAX_DROP_CAP_LINES: u32 = 1_000;

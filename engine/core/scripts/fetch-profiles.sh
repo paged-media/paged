@@ -18,7 +18,13 @@
 # is gitignored and populated on demand — the same pattern ci.yml's
 # export-diff gate already uses for its rasterisation profile.
 #
+# With --eci it also fetches PSO Coated v3 (FOGRA51), the condition the
+# `print-coated` export profile names, from the European Color Initiative
+# into corpus/profiles/eci/. It has a folder of its own so the profile the
+# tests measure with stays the one above.
+#
 # Usage:
+#   scripts/fetch-profiles.sh --eci    # and PSO Coated v3
 #   scripts/fetch-profiles.sh          # fetch if absent
 #   scripts/fetch-profiles.sh --force  # re-fetch
 #
@@ -39,9 +45,40 @@ URL="https://raw.githubusercontent.com/ArtifexSoftware/ghostpdl/ghostpdl-10.05.1
 TARGET="$DEST/default_cmyk.icc"
 
 FORCE=0
-[ "${1:-}" = "--force" ] && FORCE=1
+ECI=0
+for arg in "$@"; do
+    case "$arg" in
+        --force) FORCE=1 ;;
+        --eci) ECI=1 ;;
+        *) echo "profiles: unknown option $arg" >&2; exit 2 ;;
+    esac
+done
 
 mkdir -p "$DEST"
+
+ECI_URL="https://eci.org/lib/exe/pso-coated_v3.zip"
+ECI_SHA256="5c8ed32d40949c2e8b84a03642ca7aadc4e3f153237cf439d3cdddffffd4ed95"
+ECI_TARGET="$DEST/eci/PSOcoated_v3.icc"
+
+if [ "$ECI" -eq 1 ] && { [ ! -s "$ECI_TARGET" ] || [ "$FORCE" -eq 1 ]; }; then
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    echo "profiles: fetching PSO Coated v3 from eci.org"
+    curl -fsSL --retry 3 -o "$tmp/eci.zip" "$ECI_URL"
+    # The address answers a web page once the file moves; the sum says so.
+    if command -v sha256sum >/dev/null; then
+        sum="$(sha256sum "$tmp/eci.zip")"
+    else
+        sum="$(shasum -a 256 "$tmp/eci.zip")"
+    fi
+    if [ "${sum%% *}" != "$ECI_SHA256" ]; then
+        echo "profiles: $ECI_URL is not the file pinned here" >&2
+        exit 1
+    fi
+    mkdir -p "$DEST/eci"
+    unzip -q -o -j "$tmp/eci.zip" PSOcoated_v3.icc -d "$DEST/eci"
+    echo "profiles: wrote $ECI_TARGET"
+fi
 
 if [ -s "$TARGET" ] && [ "$FORCE" -eq 0 ]; then
     echo "profiles: $TARGET already present ($(wc -c <"$TARGET" | tr -d ' ') bytes) — pass --force to re-fetch"

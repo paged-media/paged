@@ -521,6 +521,7 @@ impl CanvasModel {
                 })
             });
         }
+        self.alpha_wrap_cache.forget(uris);
         self.commit_and_rebuild(Invalidation::Everything)?;
         Ok(self.built.pages.iter().map(|p| p.id.clone()).collect())
     }

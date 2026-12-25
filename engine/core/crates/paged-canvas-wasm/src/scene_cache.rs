@@ -37,6 +37,14 @@
 use std::collections::{HashMap, VecDeque};
 
 use paged_canvas::ViewMode;
+use paged_compose::Rect;
+pub use paged_gpu::scene_size::picture_octave;
+use paged_gpu::scene_size::{SceneLedger, SceneSize};
+pub use paged_gpu::view::outline_scale_bucket as paged_gpu_bucket;
+
+/// Bytes of scene data, pictures included, the cache keeps by default: the
+/// decoded-picture store's own budget (engine ADR 1311).
+pub const DEFAULT_MAX_BYTES: usize = 256 * 1024 * 1024;
 
 /// Which drawing of a page a cached scene is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -96,33 +104,23 @@ impl SceneView {
     }
 }
 
-/// [`paged_gpu::view::outline_scale_bucket`], restated so this module
-/// builds without the `gpu` feature (the native tests); the two are pinned
-/// equal by `tests/it/scene_cache.rs` when the feature is on.
-pub fn paged_gpu_bucket(px_per_pt: f32) -> f32 {
-    let s = px_per_pt.max(1e-3);
-    let step = (s.log2() * 4.0).round();
-    (step / 4.0).exp2()
-}
-
-/// The power of two at or above `px_per_pt`, the scale a page's pictures
-/// are decoded for (engine ADR 1311): the level a draw takes changes once
-/// per octave, so the scene does too.
-pub fn picture_octave(px_per_pt: f32) -> f32 {
-    let s = px_per_pt.clamp(1.0 / 64.0, 64.0);
-    s.log2().ceil().exp2()
-}
-
 /// A cached scene's key: the document's key, the page index, the view.
 pub type SceneKey = (u32, usize, SceneView);
 
 /// LRU cache of page scenes. Keys are [`SceneKey`]s; eviction drops the
 /// least recently used entry, of whichever document, once there are more
-/// than `max_entries`.
+/// than `max_entries`. A frame then enforces the byte budget
+/// ([`SceneCache::trim_bytes`]), which counts a picture several scenes draw
+/// once.
 pub struct SceneCache<V> {
     pub entries: HashMap<SceneKey, V>,
     order: VecDeque<SceneKey>,
     pub max_entries: usize,
+    /// What each entry holds, and all of them together.
+    sizes: HashMap<SceneKey, SceneSize>,
+    ledger: SceneLedger,
+    /// Where each page draws, by document and page ([`SceneCache::extent`]).
+    extents: HashMap<(u32, usize), Rect>,
 }
 
 impl<V> SceneCache<V> {
@@ -131,18 +129,44 @@ impl<V> SceneCache<V> {
             entries: HashMap::new(),
             order: VecDeque::new(),
             max_entries: max_entries.max(1),
+            sizes: HashMap::new(),
+            ledger: SceneLedger::default(),
+            extents: HashMap::new(),
         }
     }
 
     pub fn clear(&mut self) {
         self.entries.clear();
         self.order.clear();
+        self.sizes.clear();
+        self.ledger.clear();
+        self.extents.clear();
+    }
+
+    /// Where page `page` of document `doc` draws, page-local pt: `measure`d
+    /// once and kept until the page's scenes are dropped for a change.
+    pub fn extent(&mut self, doc: u32, page: usize, measure: impl FnOnce() -> Rect) -> Rect {
+        *self.extents.entry((doc, page)).or_insert_with(measure)
+    }
+
+    /// Drop every scene whose key is `gone`.
+    fn drop_scenes(&mut self, gone: impl Fn(&SceneKey) -> bool) {
+        self.entries.retain(|k, _| !gone(k));
+        self.order.retain(|k| !gone(k));
+        let ledger = &mut self.ledger;
+        self.sizes.retain(|k, size| {
+            let keep = !gone(k);
+            if !keep {
+                ledger.remove(size);
+            }
+            keep
+        });
     }
 
     /// Drop every scene of document `doc`; the other documents keep theirs.
     pub fn clear_document(&mut self, doc: u32) {
-        self.entries.retain(|(d, _, _), _| *d != doc);
-        self.order.retain(|(d, _, _)| *d != doc);
+        self.drop_scenes(|(d, _, _)| *d == doc);
+        self.extents.retain(|(d, _), _| *d != doc);
     }
 
     /// Drop every view's scene of document `doc`'s `pages`; other pages and
@@ -151,9 +175,9 @@ impl<V> SceneCache<V> {
         if pages.is_empty() {
             return;
         }
-        let gone = |(d, p, _): &SceneKey| *d == doc && pages.contains(p);
-        self.entries.retain(|k, _| !gone(k));
-        self.order.retain(|k| !gone(k));
+        self.drop_scenes(|(d, p, _)| *d == doc && pages.contains(p));
+        self.extents
+            .retain(|(d, p), _| *d != doc || !pages.contains(p));
     }
 
     fn touch(&mut self, key: SceneKey) {
@@ -177,6 +201,15 @@ impl<V> SceneCache<V> {
     }
 
     pub fn insert(&mut self, key: SceneKey, value: V) {
+        self.insert_sized(key, value, SceneSize::default());
+    }
+
+    /// Cache a scene with what it holds.
+    pub fn insert_sized(&mut self, key: SceneKey, value: V, size: SceneSize) {
+        self.ledger.add(&size);
+        if let Some(old) = self.sizes.insert(key, size) {
+            self.ledger.remove(&old);
+        }
         self.entries.insert(key, value);
         self.touch(key);
         self.trim();
@@ -191,12 +224,36 @@ impl<V> SceneCache<V> {
     fn trim(&mut self) {
         while self.entries.len() > self.max_entries {
             match self.order.pop_back() {
-                Some(victim) => {
-                    self.entries.remove(&victim);
-                }
+                Some(victim) => self.evict(victim),
                 None => break,
             }
         }
+    }
+
+    fn evict(&mut self, victim: SceneKey) {
+        self.entries.remove(&victim);
+        if let Some(size) = self.sizes.remove(&victim) {
+            self.ledger.remove(&size);
+        }
+    }
+
+    /// Evict the least recently used scenes until the cache holds at most
+    /// `max_bytes`, never one of `keep`: the scenes of the frame at hand
+    /// stay even when they alone hold more.
+    pub fn trim_bytes(&mut self, max_bytes: usize, keep: &[SceneKey]) {
+        while self.bytes() > max_bytes {
+            let Some(at) = self.order.iter().rposition(|k| !keep.contains(k)) else {
+                break;
+            };
+            if let Some(victim) = self.order.remove(at) {
+                self.evict(victim);
+            }
+        }
+    }
+
+    /// The bytes the cached scenes hold.
+    pub fn bytes(&self) -> usize {
+        self.ledger.bytes()
     }
 
     pub fn len(&self) -> usize {

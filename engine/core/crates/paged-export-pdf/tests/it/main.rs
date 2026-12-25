@@ -26,7 +26,6 @@ mod paint_v2;
 mod pattern_paint;
 mod pdf_fragments;
 mod pdfx;
-mod pdfx_check;
 mod placed_eps;
 mod placed_svg;
 mod scene_layer_effects;

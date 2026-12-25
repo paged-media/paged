@@ -1039,15 +1039,9 @@ pub fn parse_story_with_provenance(xml: &[u8]) -> Result<(Story, StoryProvenance
                             anchor,
                             table: Table {
                                 self_id: attr(&e, b"Self"),
-                                header_row_count: attr(&e, b"HeaderRowCount")
-                                    .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0),
-                                footer_row_count: attr(&e, b"FooterRowCount")
-                                    .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0),
-                                body_row_count: attr(&e, b"BodyRowCount")
-                                    .and_then(|s| s.parse().ok())
-                                    .unwrap_or(0),
+                                header_row_count: crate::util::table_rows(&e, b"HeaderRowCount"),
+                                footer_row_count: crate::util::table_rows(&e, b"FooterRowCount"),
+                                body_row_count: crate::util::table_rows(&e, b"BodyRowCount"),
                                 column_count: attr(&e, b"ColumnCount")
                                     .and_then(|s| s.parse().ok())
                                     .unwrap_or(0),

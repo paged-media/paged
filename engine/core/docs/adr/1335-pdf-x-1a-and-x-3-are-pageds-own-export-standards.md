@@ -90,7 +90,7 @@ before).
 
 ## Evidence
 
-- `crates/paged-export-pdf/tests/it/pdfx_check.rs`: a structural checker of both levels over
+- `crates/paged-pdfx/src/check.rs`: a structural checker of both levels over
   lopdf, citing the clauses' subjects: the header; no encryption, a file identifier; the Info
   keys; one `GTS_PDFX` output intent with its profile, identifier and `/Info`; no actions,
   JavaScript or PDF 1.4+ catalog keys; per page the boxes nested, no `UserUnit`, no page

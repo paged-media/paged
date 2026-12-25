@@ -49,6 +49,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
+  LOW_RES_PPI,
   capitalise,
   elementOfPlacement,
   useCanvasClient,
@@ -812,9 +813,6 @@ export type PageFinding = Pick<PreflightFinding, "code" | "message"> & {
   severity: string;
   pageIndex?: number | null;
 };
-
-/** Low resolution: an image placed at under this many effective ppi. */
-export const LOW_RES_PPI = 150;
 
 const HOST_KIND: Record<string, ElementId["kind"]> = {
   Rectangle: "rectangle",

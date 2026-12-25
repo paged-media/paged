@@ -809,3 +809,34 @@ fn everyday_paragraph_edits_to_a_source_story_export_without_loss() {
         }
     }
 }
+
+/// An equation has no IDML form of its own, so an export that leaves one
+/// out says so, once per story, with how many.
+#[test]
+fn an_equation_left_out_of_the_export_is_on_the_ledger() {
+    let mut m = CanvasModel::load("d", &fixture(), CanvasOptions::default()).expect("load");
+    assert!(m
+        .idml_export_losses()
+        .iter()
+        .all(|l| l.code != "idml.equation"));
+    let story = &mut m.scene_mut().stories[0];
+    let id = story.self_id.clone();
+    for offset in [0, 1] {
+        story.story.paragraphs[0]
+            .equations
+            .push(paged_model::equation::Equation {
+                offset,
+                math: Default::default(),
+                point_size: None,
+            });
+    }
+    let losses = m.idml_export_losses();
+    let lost: Vec<_> = losses
+        .iter()
+        .filter(|l| l.code == "idml.equation")
+        .collect();
+    assert_eq!(lost.len(), 1, "{losses:?}");
+    assert_eq!(lost[0].count, 2);
+    assert_eq!(lost[0].severity, paged_model::report::LossSeverity::Dropped);
+    assert_eq!(lost[0].items, vec![id]);
+}

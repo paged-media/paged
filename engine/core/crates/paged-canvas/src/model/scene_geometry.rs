@@ -736,7 +736,7 @@ impl CanvasModel {
                 })?;
                 Some((f.bounds, f.item_transform, page.self_id.clone()?))
             })?;
-        let built = self.build_for_export().ok()?;
+        let built = self.export_build().ok()?;
         let bp = built.pages.iter().find(|p| p.id.as_str() == page_self)?;
         let spread_box = crate::hit::transform_bbox(bounds, item_transform);
         let (ox, oy) = bp.spread_origin;

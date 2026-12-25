@@ -16,10 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1335 — a structural checker of PDF/X-1a:2001 and
-//! PDF/X-3:2002 files, read back with lopdf: every requirement the
-//! exporter claims to meet, asserted on the written objects. It cites the
-//! clauses' subjects (ISO 15930-1 and -3), not their text.
+//! Where a file breaks the PDF/X level it claims: PDF/X-1a:2001,
+//! PDF/X-3:2002 (engine ADR 1335) and PDF/X-4, read off the written objects.
+//! It cites the clauses' subjects (ISO 15930-1, -3 and -7), not their text,
+//! and is no certified validator: it finds what it looks for.
 //!
 //! [`check`] returns every violation it finds, so a failing test names
 //! them all at once.
@@ -28,39 +28,62 @@ use std::collections::BTreeSet;
 
 use lopdf::{Dictionary, Document, Object};
 
-/// The two PDF/X levels the checker knows.
+/// The PDF/X levels the checker knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Level {
     X1a2001,
     X3_2002,
+    X4,
 }
 
 impl Level {
-    fn version(self) -> &'static str {
+    /// The level's `/GTS_PDFXVersion`.
+    pub fn version(self) -> &'static str {
         match self {
             Level::X1a2001 => "PDF/X-1:2001",
             Level::X3_2002 => "PDF/X-3:2002",
+            Level::X4 => "PDF/X-4",
         }
+    }
+
+    /// PDF/X-1a and X-3 are PDF 1.3: opaque, without annotations or
+    /// structure.
+    fn is_pdf13(self) -> bool {
+        self != Level::X4
     }
 }
 
 /// Every violation of `level` in `bytes`.
 pub fn check(bytes: &[u8], level: Level) -> Vec<String> {
+    match Document::load_mem(bytes) {
+        Ok(doc) => check_document(&doc, bytes, level),
+        Err(e) => vec![format!("the file cannot be read: {e}")],
+    }
+}
+
+/// [`check`] over a file already read.
+pub(crate) fn check_document(doc: &Document, bytes: &[u8], level: Level) -> Vec<String> {
     let mut v = Vec::new();
-    // The header: PDF 1.3.
-    if !bytes.starts_with(b"%PDF-1.3") {
+    let header = String::from_utf8_lossy(&bytes[..8.min(bytes.len())]).into_owned();
+    let allowed = if level.is_pdf13() {
+        header == "%PDF-1.3"
+    } else {
+        // PDF 1.6 or lower; a catalog may raise what the header says.
+        matches!(header.strip_prefix("%PDF-1."), Some("3" | "4" | "5" | "6"))
+            && !matches!(
+                doc.catalog()
+                    .ok()
+                    .and_then(|c| c.get(b"Version").ok())
+                    .and_then(name_of),
+                Some(b"1.7" | b"2.0")
+            )
+    };
+    if !allowed {
         v.push(format!(
-            "the header is {:?}, not %PDF-1.3",
-            String::from_utf8_lossy(&bytes[..8.min(bytes.len())])
+            "the PDF version ({header}) is not {}'s",
+            level.version()
         ));
     }
-    let doc = match Document::load_mem(bytes) {
-        Ok(doc) => doc,
-        Err(e) => {
-            v.push(format!("lopdf cannot read the file: {e}"));
-            return v;
-        }
-    };
     // No encryption; a file identifier.
     if doc.trailer.get(b"Encrypt").is_ok() {
         v.push("the file is encrypted".into());
@@ -69,22 +92,155 @@ pub fn check(bytes: &[u8], level: Level) -> Vec<String> {
         Ok(id) if id.len() == 2 => {}
         _ => v.push("the trailer has no /ID of two strings".into()),
     }
-    check_info(&doc, level, &mut v);
-    check_catalog(&doc, &mut v);
-    check_pages(&doc, level, &mut v);
-    check_objects(&doc, level, &mut v);
+    check_info(doc, level, &mut v);
+    if level == Level::X4 {
+        check_metadata(doc, &mut v);
+    }
+    check_catalog(doc, level, &mut v);
+    let intent = intent_channels(doc);
+    check_pages(doc, level, intent, &mut v);
+    check_objects(doc, level, intent, &mut v);
     v
 }
 
-fn name_of(o: &Object) -> Option<&[u8]> {
+/// The channel count of the output intent's profile (`/N`).
+fn intent_channels(doc: &Document) -> Option<i64> {
+    pdfx_intents(doc).first().and_then(|oi| {
+        deref(doc, oi.get(b"DestOutputProfile").ok()?)
+            .as_stream()
+            .ok()?
+            .dict
+            .get(b"N")
+            .and_then(Object::as_i64)
+            .ok()
+    })
+}
+
+/// The catalog's `GTS_PDFX` output intents.
+pub(crate) fn pdfx_intents(doc: &Document) -> Vec<&Dictionary> {
+    doc.catalog()
+        .ok()
+        .and_then(|c| c.get(b"OutputIntents").ok())
+        .map(|o| deref(doc, o))
+        .and_then(|o| o.as_array().ok())
+        .into_iter()
+        .flatten()
+        .filter_map(|o| deref(doc, o).as_dict().ok())
+        .filter(|d| d.get(b"S").ok().and_then(name_of) == Some(b"GTS_PDFX"))
+        .collect()
+}
+
+/// The XMP packet, as text.
+pub(crate) fn metadata(doc: &Document) -> Option<String> {
+    let stream = deref(doc, doc.catalog().ok()?.get(b"Metadata").ok()?)
+        .as_stream()
+        .ok()?;
+    let bytes = stream
+        .decompressed_content()
+        .unwrap_or_else(|_| stream.content.clone());
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The value of the XMP property `name`, spelled as an element (its text,
+/// through an `rdf:Alt` or `rdf:Seq`) or as an attribute.
+pub(crate) fn xmp_value(xmp: &str, name: &str) -> Option<String> {
+    let unescape = |s: &str| {
+        s.replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&#xA;", "\n")
+            .replace("&amp;", "&")
+    };
+    if let Some(at) = xmp.find(&format!("<{name}>")) {
+        let rest = &xmp[at + name.len() + 2..];
+        let inner = &rest[..rest.find(&format!("</{name}>"))?];
+        // The text between the innermost tags.
+        let text = inner
+            .split('<')
+            .map(|part| part.rsplit_once('>').map_or(part, |(_, t)| t))
+            .find(|t| !t.trim().is_empty())?;
+        return Some(unescape(text.trim()));
+    }
+    let at = xmp.find(&format!("{name}=\""))?;
+    let rest = &xmp[at + name.len() + 2..];
+    Some(unescape(&rest[..rest.find('"')?]))
+}
+
+/// PDF/X-4 declares itself in the XMP packet, and what the Info dictionary
+/// says too must agree.
+fn check_metadata(doc: &Document, v: &mut Vec<String>) {
+    let Some(xmp) = metadata(doc) else {
+        v.push("no XMP metadata".into());
+        return;
+    };
+    let declared = xmp_value(&xmp, "pdfxid:GTS_PDFXVersion");
+    if declared.as_deref() != Some("PDF/X-4") {
+        v.push(format!(
+            "XMP pdfxid:GTS_PDFXVersion is {declared:?}, not PDF/X-4"
+        ));
+    }
+    for name in [
+        "xmp:CreateDate",
+        "xmp:ModifyDate",
+        "xmp:MetadataDate",
+        "xmpMM:DocumentID",
+        "xmpMM:RenditionClass",
+        "xmpMM:VersionID",
+        "dc:title",
+    ] {
+        if xmp_value(&xmp, name).is_none() {
+            v.push(format!("XMP has no {name}"));
+        }
+    }
+    let Some(info) = info_dict(doc) else {
+        return;
+    };
+    let digits = |s: &str| -> String { s.chars().filter(char::is_ascii_digit).take(14).collect() };
+    for (key, name, date) in [
+        (b"Title".as_slice(), "dc:title", false),
+        (b"Creator", "xmp:CreatorTool", false),
+        (b"Producer", "pdf:Producer", false),
+        (b"CreationDate", "xmp:CreateDate", true),
+        (b"ModDate", "xmp:ModifyDate", true),
+    ] {
+        if let (Some(a), Some(b)) = (text(info, key), xmp_value(&xmp, name)) {
+            let same = if date {
+                digits(&a) == digits(&b)
+            } else {
+                a.trim() == b
+            };
+            if !same {
+                v.push(format!(
+                    "Info /{} ({a}) and XMP {name} ({b}) differ",
+                    String::from_utf8_lossy(key)
+                ));
+            }
+        }
+    }
+    let trapped = info.get(b"Trapped").ok().and_then(name_of);
+    let xmp_trapped = xmp_value(&xmp, "pdf:Trapped");
+    if trapped.map(String::from_utf8_lossy).as_deref() != xmp_trapped.as_deref() {
+        v.push(format!(
+            "Info /Trapped and XMP pdf:Trapped ({xmp_trapped:?}) differ"
+        ));
+    }
+}
+
+/// The trailer's Info dictionary.
+pub(crate) fn info_dict(doc: &Document) -> Option<&Dictionary> {
+    deref(doc, doc.trailer.get(b"Info").ok()?).as_dict().ok()
+}
+
+pub(crate) fn name_of(o: &Object) -> Option<&[u8]> {
     o.as_name().ok()
 }
 
-fn deref<'a>(doc: &'a Document, o: &'a Object) -> &'a Object {
+pub(crate) fn deref<'a>(doc: &'a Document, o: &'a Object) -> &'a Object {
     doc.dereference(o).map(|(_, o)| o).unwrap_or(o)
 }
 
-fn text(dict: &Dictionary, key: &[u8]) -> Option<String> {
+pub(crate) fn text(dict: &Dictionary, key: &[u8]) -> Option<String> {
     let bytes = dict.get(key).ok()?.as_str().ok()?;
     Some(match bytes.strip_prefix(&[0xFE, 0xFF]) {
         Some(utf16) => String::from_utf16_lossy(
@@ -102,20 +258,17 @@ fn text(dict: &Dictionary, key: &[u8]) -> Option<String> {
 /// The Info dictionary: the version keys, a title, both dates, Trapped
 /// True or False.
 fn check_info(doc: &Document, level: Level, v: &mut Vec<String>) {
-    let Some(info) = doc
-        .trailer
-        .get(b"Info")
-        .ok()
-        .map(|o| deref(doc, o))
-        .and_then(|o| o.as_dict().ok())
-    else {
+    let Some(info) = info_dict(doc) else {
         v.push("no Info dictionary".into());
         return;
     };
-    if text(info, b"GTS_PDFXVersion").as_deref() != Some(level.version()) {
+    // X-4 declares itself in the XMP packet; the Info key is a repetition.
+    let declared = text(info, b"GTS_PDFXVersion");
+    let repeats = level == Level::X4 && declared.is_none();
+    if !repeats && declared.as_deref() != Some(level.version()) {
         v.push(format!(
             "Info /GTS_PDFXVersion is {:?}, not {:?}",
-            text(info, b"GTS_PDFXVersion"),
+            declared,
             level.version()
         ));
     }
@@ -147,29 +300,21 @@ fn check_info(doc: &Document, level: Level, v: &mut Vec<String>) {
 /// The catalog: one GTS_PDFX output intent with its profile and
 /// identifier; no actions, no JavaScript, nothing newer than PDF 1.3's
 /// print features.
-fn check_catalog(doc: &Document, v: &mut Vec<String>) {
+fn check_catalog(doc: &Document, level: Level, v: &mut Vec<String>) {
     let Ok(catalog) = doc.catalog() else {
         v.push("no catalog".into());
         return;
     };
-    let intents = catalog
-        .get(b"OutputIntents")
-        .ok()
-        .map(|o| deref(doc, o))
-        .and_then(|o| o.as_array().ok());
-    let gts: Vec<&Dictionary> = intents
-        .into_iter()
-        .flatten()
-        .filter_map(|o| deref(doc, o).as_dict().ok())
-        .filter(|d| d.get(b"S").ok().and_then(name_of) == Some(b"GTS_PDFX"))
-        .collect();
+    let gts = pdfx_intents(doc);
     match gts.as_slice() {
         [oi] => {
             if text(oi, b"OutputConditionIdentifier").is_none() {
                 v.push("the output intent has no /OutputConditionIdentifier".into());
             }
-            if text(oi, b"Info").is_none() {
-                v.push("the output intent has no /Info".into());
+            // A condition of the registry is known by its identifier; any
+            // other says what it is.
+            if text(oi, b"Info").is_none() && text(oi, b"RegistryName").is_none() {
+                v.push("the output intent has neither /Info nor /RegistryName".into());
             }
             match oi
                 .get(b"DestOutputProfile")
@@ -188,31 +333,48 @@ fn check_catalog(doc: &Document, v: &mut Vec<String>) {
         [] => v.push("no GTS_PDFX output intent".into()),
         _ => v.push("more than one GTS_PDFX output intent".into()),
     }
-    for key in [
-        b"OpenAction".as_slice(),
-        b"AA",
-        b"AcroForm",
-        b"OCProperties",
-        b"StructTreeRoot",
-        b"MarkInfo",
-    ] {
+    let pdf13 = [b"OCProperties".as_slice(), b"StructTreeRoot", b"MarkInfo"];
+    for key in [b"OpenAction".as_slice(), b"AA", b"AcroForm"]
+        .into_iter()
+        .chain(pdf13.into_iter().filter(|_| level.is_pdf13()))
+    {
         if catalog.get(key).is_ok() {
             v.push(format!("the catalog has /{}", String::from_utf8_lossy(key)));
         }
     }
     if let Ok(names) = catalog.get(b"Names") {
         if let Ok(names) = deref(doc, names).as_dict() {
-            if names.get(b"JavaScript").is_ok() {
-                v.push("the catalog names JavaScript".into());
+            for (key, what) in [
+                (b"JavaScript".as_slice(), "JavaScript"),
+                (b"EmbeddedFiles", "embedded files"),
+            ] {
+                if names.get(key).is_ok() {
+                    v.push(format!("the catalog names {what}"));
+                }
             }
         }
     }
 }
 
-fn rect(o: &Object) -> Option<[f32; 4]> {
+pub(crate) fn rect(o: &Object) -> Option<[f32; 4]> {
     let a = o.as_array().ok()?;
     let f = |i: usize| a.get(i).and_then(|o| o.as_float().ok());
     Some([f(0)?, f(1)?, f(2)?, f(3)?])
+}
+
+/// A page's box, through the page tree for the one a page may inherit.
+pub(crate) fn page_box(doc: &Document, page: &Dictionary, key: &[u8]) -> Option<[f32; 4]> {
+    let mut at = page;
+    for _ in 0..64 {
+        if let Ok(o) = at.get(key) {
+            return rect(deref(doc, o));
+        }
+        if key != b"MediaBox" {
+            return None;
+        }
+        at = deref(doc, at.get(b"Parent").ok()?).as_dict().ok()?;
+    }
+    None
 }
 
 fn inside(inner: [f32; 4], outer: [f32; 4]) -> bool {
@@ -226,7 +388,7 @@ fn inside(inner: [f32; 4], outer: [f32; 4]) -> bool {
 /// Every page: a TrimBox inside its BleedBox inside its MediaBox; no
 /// annotation but printer's marks; no transparency group; no UserUnit;
 /// content that names only allowed colour.
-fn check_pages(doc: &Document, level: Level, v: &mut Vec<String>) {
+fn check_pages(doc: &Document, level: Level, intent: Option<i64>, v: &mut Vec<String>) {
     let pages = doc.get_pages();
     if pages.is_empty() {
         v.push("no pages".into());
@@ -235,9 +397,9 @@ fn check_pages(doc: &Document, level: Level, v: &mut Vec<String>) {
         let Ok(page) = doc.get_dictionary(id) else {
             continue;
         };
-        let media = page.get(b"MediaBox").ok().and_then(rect);
-        let trim = page.get(b"TrimBox").ok().and_then(rect);
-        let bleed = page.get(b"BleedBox").ok().and_then(rect);
+        let media = page_box(doc, page, b"MediaBox");
+        let trim = page_box(doc, page, b"TrimBox");
+        let bleed = page_box(doc, page, b"BleedBox");
         match (media, trim, bleed) {
             (Some(m), Some(t), Some(b)) => {
                 if !inside(t, b) || !inside(b, m) {
@@ -249,51 +411,82 @@ fn check_pages(doc: &Document, level: Level, v: &mut Vec<String>) {
             (_, None, _) => v.push(format!("page {number}: no /TrimBox")),
             _ => v.push(format!("page {number}: no /MediaBox or /BleedBox")),
         }
-        if page.get(b"UserUnit").is_ok() {
+        if page.get(b"ArtBox").is_ok() && trim.is_some() {
+            v.push(format!("page {number}: both a /TrimBox and an /ArtBox"));
+        }
+        if level.is_pdf13() && page.get(b"UserUnit").is_ok() {
             v.push(format!("page {number}: /UserUnit (PDF 1.6)"));
         }
-        if page.get(b"Group").is_ok() {
+        if level.is_pdf13() && page.get(b"Group").is_ok() {
             v.push(format!("page {number}: a page group"));
+        }
+        if page.get(b"AA").is_ok() {
+            v.push(format!("page {number}: an action"));
         }
         if let Ok(annots) = page.get(b"Annots") {
             for a in deref(doc, annots).as_array().into_iter().flatten() {
-                let kind = deref(doc, a)
-                    .as_dict()
+                let Ok(annot) = deref(doc, a).as_dict() else {
+                    continue;
+                };
+                let kind = annot.get(b"Subtype").ok().and_then(name_of);
+                if matches!(kind, Some(b"PrinterMark" | b"TrapNet")) {
+                    continue;
+                }
+                let kind = kind.map(String::from_utf8_lossy).unwrap_or_default();
+                // X-4 allows an annotation that stays clear of the bleed.
+                let clear = annot
+                    .get(b"Rect")
                     .ok()
-                    .and_then(|d| d.get(b"Subtype").ok())
-                    .and_then(name_of)
-                    .map(|n| String::from_utf8_lossy(n).into_owned());
-                if !matches!(kind.as_deref(), Some("PrinterMark" | "TrapNet")) {
-                    v.push(format!("page {number}: a {kind:?} annotation"));
+                    .and_then(|r| rect(deref(doc, r)))
+                    .zip(bleed.or(trim))
+                    .is_some_and(|(r, b)| {
+                        r[2] <= b[0] || r[0] >= b[2] || r[3] <= b[1] || r[1] >= b[3]
+                    });
+                if level.is_pdf13() || !clear {
+                    v.push(format!("page {number}: a {kind} annotation"));
                 }
             }
         }
         // The page's content and every form it draws.
-        let resources = page
-            .get(b"Resources")
-            .ok()
-            .map(|o| deref(doc, o))
-            .and_then(|o| o.as_dict().ok());
+        let resources = page_resources(doc, page);
         let content = doc.get_page_content(id);
         check_content(
             doc,
             &content,
             resources,
             level,
+            intent,
             &format!("page {number}"),
             v,
         );
     }
 }
 
+/// A page's resources, its own or inherited.
+pub(crate) fn page_resources<'a>(
+    doc: &'a Document,
+    page: &'a Dictionary,
+) -> Option<&'a Dictionary> {
+    let mut at = page;
+    for _ in 0..64 {
+        if let Ok(o) = at.get(b"Resources") {
+            return deref(doc, o).as_dict().ok();
+        }
+        at = deref(doc, at.get(b"Parent").ok()?).as_dict().ok()?;
+    }
+    None
+}
+
 /// The colour a content stream names: under X-1a no RGB operator and no
 /// `cs` of a disallowed space; under X-3 an RGB operator only where
-/// `/DefaultRGB` defines it.
+/// `/DefaultRGB` defines it; under X-4 the same, and a CMYK operator only
+/// under a CMYK output intent or `/DefaultCMYK`.
 fn check_content(
     doc: &Document,
     content: &[u8],
     resources: Option<&Dictionary>,
     level: Level,
+    intent: Option<i64>,
     at: &str,
     v: &mut Vec<String>,
 ) {
@@ -305,16 +498,22 @@ fn check_content(
         .and_then(|r| r.get(b"ColorSpace").ok())
         .map(|o| deref(doc, o))
         .and_then(|o| o.as_dict().ok());
-    let default_rgb = spaces.is_some_and(|s| s.get(b"DefaultRGB").is_ok());
+    let device = Device::of(level, intent, spaces);
     let mut seen: BTreeSet<String> = BTreeSet::new();
     for op in &ops.operations {
         match op.operator.as_str() {
             "rg" | "RG" => {
                 if level == Level::X1a2001 {
                     seen.insert(format!("{at}: the RGB operator {}", op.operator));
-                } else if !default_rgb {
+                } else if !device.rgb {
                     seen.insert(format!("{at}: {} without /DefaultRGB", op.operator));
                 }
+            }
+            "k" | "K" if !device.cmyk => {
+                seen.insert(format!(
+                    "{at}: {} under an output intent that is not CMYK, without /DefaultCMYK",
+                    op.operator
+                ));
             }
             "cs" | "CS" => {
                 let Some(name) = op.operands.first().and_then(name_of) else {
@@ -335,7 +534,7 @@ fn check_content(
                         }
                     },
                 };
-                if let Err(e) = colour_space(doc, &space, level, default_rgb) {
+                if let Err(e) = colour_space(doc, &space, level, device) {
                     seen.insert(format!("{at}: {e}"));
                 }
             }
@@ -345,19 +544,39 @@ fn check_content(
     v.extend(seen);
 }
 
+/// Which device colours are defined where they stand: by the output intent,
+/// or by a `/Default…` space of the resources.
+#[derive(Debug, Clone, Copy)]
+struct Device {
+    rgb: bool,
+    cmyk: bool,
+}
+
+impl Device {
+    /// Judged where the space is used, not where it is defined.
+    const ANY: Device = Device {
+        rgb: true,
+        cmyk: true,
+    };
+
+    fn of(level: Level, intent: Option<i64>, spaces: Option<&Dictionary>) -> Device {
+        let default = |key: &[u8]| spaces.is_some_and(|s| s.get(key).is_ok());
+        Device {
+            rgb: default(b"DefaultRGB") || (level == Level::X4 && intent == Some(3)),
+            cmyk: level.is_pdf13() || default(b"DefaultCMYK") || intent == Some(4),
+        }
+    }
+}
+
 /// Whether a colour space is allowed by `level`.
-fn colour_space(
-    doc: &Document,
-    cs: &Object,
-    level: Level,
-    default_rgb: bool,
-) -> Result<(), String> {
+fn colour_space(doc: &Document, cs: &Object, level: Level, device: Device) -> Result<(), String> {
     let x1a = level == Level::X1a2001;
     match deref(doc, cs) {
         Object::Name(n) => match n.as_slice() {
+            b"DeviceCMYK" if !device.cmyk => Err("DeviceCMYK without /DefaultCMYK".into()),
             b"DeviceCMYK" | b"DeviceGray" | b"Pattern" => Ok(()),
             b"DeviceRGB" if x1a => Err("DeviceRGB".into()),
-            b"DeviceRGB" if !default_rgb => Err("DeviceRGB without /DefaultRGB".into()),
+            b"DeviceRGB" if !device.rgb => Err("DeviceRGB without /DefaultRGB".into()),
             b"DeviceRGB" => Ok(()),
             other => Err(format!(
                 "the colour space {}",
@@ -378,10 +597,10 @@ fn colour_space(
                     if x1a && !matches!(name_of(alt), Some(b"DeviceCMYK" | b"DeviceGray")) {
                         return Err("a spot colour whose alternate is not CMYK or grey".into());
                     }
-                    colour_space(doc, alt, level, default_rgb)
+                    colour_space(doc, alt, level, device)
                 }
                 b"Indexed" | b"Pattern" => match a.get(1) {
-                    Some(base) => colour_space(doc, base, level, default_rgb),
+                    Some(base) => colour_space(doc, base, level, device),
                     None => Ok(()),
                 },
                 other => Err(format!(
@@ -396,7 +615,7 @@ fn colour_space(
 
 /// Every object of the file: no transparency, no disallowed colour, every
 /// font embedded, no JavaScript, forms' content checked like a page's.
-fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
+fn check_objects(doc: &Document, level: Level, intent: Option<i64>, v: &mut Vec<String>) {
     let mut seen: BTreeSet<String> = BTreeSet::new();
     for (id, obj) in &doc.objects {
         let (dict, stream) = match obj {
@@ -408,7 +627,7 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
         let ty = dict.get(b"Type").ok().and_then(name_of);
         let subtype = dict.get(b"Subtype").ok().and_then(name_of);
         // Transparency.
-        if let Ok(group) = dict.get(b"Group") {
+        if let (true, Ok(group)) = (level.is_pdf13(), dict.get(b"Group")) {
             if deref(doc, group)
                 .as_dict()
                 .ok()
@@ -420,24 +639,26 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
             }
         }
         if ty == Some(b"ExtGState") || dict.get(b"CA").is_ok() || dict.get(b"ca").is_ok() {
-            if let Ok(sm) = dict.get(b"SMask") {
-                if name_of(deref(doc, sm)) != Some(b"None") {
-                    seen.insert(format!("{at}: an ExtGState with a soft mask"));
-                }
-            }
-            for key in [b"CA".as_slice(), b"ca"] {
-                if let Ok(a) = dict.get(key) {
-                    if a.as_float().is_ok_and(|a| a < 1.0) {
-                        seen.insert(format!(
-                            "{at}: an ExtGState with /{} below 1",
-                            String::from_utf8_lossy(key)
-                        ));
+            if level.is_pdf13() {
+                if let Ok(sm) = dict.get(b"SMask") {
+                    if name_of(deref(doc, sm)) != Some(b"None") {
+                        seen.insert(format!("{at}: an ExtGState with a soft mask"));
                     }
                 }
-            }
-            if let Ok(bm) = dict.get(b"BM") {
-                if !matches!(name_of(bm), Some(b"Normal" | b"Compatible")) {
-                    seen.insert(format!("{at}: an ExtGState with a blend mode"));
+                for key in [b"CA".as_slice(), b"ca"] {
+                    if let Ok(a) = dict.get(key) {
+                        if a.as_float().is_ok_and(|a| a < 1.0) {
+                            seen.insert(format!(
+                                "{at}: an ExtGState with /{} below 1",
+                                String::from_utf8_lossy(key)
+                            ));
+                        }
+                    }
+                }
+                if let Ok(bm) = dict.get(b"BM") {
+                    if !matches!(name_of(bm), Some(b"Normal" | b"Compatible")) {
+                        seen.insert(format!("{at}: an ExtGState with a blend mode"));
+                    }
                 }
             }
             for key in [b"TR".as_slice(), b"TR2"] {
@@ -450,7 +671,8 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
         }
         // Images: no soft mask; allowed colour.
         if subtype == Some(b"Image") {
-            if dict.get(b"SMask").is_ok() || dict.get(b"SMaskInData").is_ok() {
+            let soft = dict.get(b"SMask").is_ok() || dict.get(b"SMaskInData").is_ok();
+            if level.is_pdf13() && soft {
                 seen.insert(format!("{at}: an image with a soft mask"));
             }
             if !dict
@@ -460,13 +682,13 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
             {
                 match dict.get(b"ColorSpace") {
                     Ok(cs) => {
-                        if let Err(e) = colour_space(doc, cs, level, true) {
+                        if let Err(e) = colour_space(doc, cs, level, Device::ANY) {
                             seen.insert(format!("{at}: an image in {e}"));
                         }
                     }
+                    // A JPX image may carry its own space.
+                    Err(_) if level == Level::X4 && has_filter(dict, b"JPXDecode") => {}
                     Err(_) => {
-                        // A JPX image may carry its own space; paged
-                        // writes none.
                         seen.insert(format!("{at}: an image with no colour space"));
                     }
                 }
@@ -475,7 +697,7 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
         // Shadings.
         if dict.get(b"ShadingType").is_ok() {
             if let Ok(cs) = dict.get(b"ColorSpace") {
-                if let Err(e) = colour_space(doc, cs, level, true) {
+                if let Err(e) = colour_space(doc, cs, level, Device::ANY) {
                     seen.insert(format!("{at}: a shading in {e}"));
                 }
             }
@@ -490,7 +712,7 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
                     if name.as_slice() == b"DefaultRGB" {
                         continue;
                     }
-                    if let Err(e) = colour_space(doc, space, level, true) {
+                    if let Err(e) = colour_space(doc, space, level, Device::ANY) {
                         seen.insert(format!("{at}: {e}"));
                     }
                 }
@@ -528,19 +750,8 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
                     }
                 }
             }
-            if let Ok(file) = dict.get(b"FontFile3") {
-                if deref(doc, file)
-                    .as_stream()
-                    .ok()
-                    .and_then(|s| s.dict.get(b"Subtype").ok())
-                    .and_then(name_of)
-                    == Some(b"OpenType")
-                {
-                    seen.insert(format!("{at}: an OpenType font file (PDF 1.6)"));
-                }
-            }
         }
-        if let Ok(file) = dict.get(b"FontFile3") {
+        if let (true, Ok(file)) = (level.is_pdf13(), dict.get(b"FontFile3")) {
             if deref(doc, file)
                 .as_stream()
                 .ok()
@@ -555,10 +766,23 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
         if dict.get(b"JS").is_ok() || dict.get(b"S").ok().and_then(name_of) == Some(b"JavaScript") {
             seen.insert(format!("{at}: JavaScript"));
         }
-        if ty == Some(b"Annot") && !matches!(subtype, Some(b"PrinterMark" | b"TrapNet")) {
+        if subtype == Some(b"PS") || dict.get(b"PS").is_ok() && subtype == Some(b"Form") {
+            seen.insert(format!("{at}: PostScript code"));
+        }
+        if dict.get(b"OPI").is_ok() {
+            seen.insert(format!("{at}: an OPI picture that is not in the file"));
+        }
+        if subtype == Some(b"Form") && dict.get(b"Ref").is_ok() {
+            seen.insert(format!("{at}: a page referenced from another file"));
+        }
+        // X-4's are judged on their page, by where they stand.
+        if level.is_pdf13()
+            && ty == Some(b"Annot")
+            && !matches!(subtype, Some(b"PrinterMark" | b"TrapNet"))
+        {
             seen.insert(format!("{at}: an annotation"));
         }
-        if ty == Some(b"ObjStm") || ty == Some(b"XRef") {
+        if level.is_pdf13() && matches!(ty, Some(b"ObjStm" | b"XRef")) {
             seen.insert(format!("{at}: a PDF 1.5 object or cross-reference stream"));
         }
         // A form's or a tiling pattern's content, against its own
@@ -573,9 +797,18 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
                 .and_then(|o| o.as_dict().ok());
             let content = stream.decompressed_content().unwrap_or_default();
             let mut found = Vec::new();
-            check_content(doc, &content, resources, level, &at, &mut found);
+            check_content(doc, &content, resources, level, intent, &at, &mut found);
             seen.extend(found);
         }
     }
     v.extend(seen);
+}
+
+/// Does the stream dictionary name `filter`?
+pub(crate) fn has_filter(dict: &Dictionary, filter: &[u8]) -> bool {
+    match dict.get(b"Filter") {
+        Ok(Object::Name(n)) => n.as_slice() == filter,
+        Ok(Object::Array(a)) => a.iter().any(|o| name_of(o) == Some(filter)),
+        _ => false,
+    }
 }

@@ -49,9 +49,10 @@ struct Args {
     /// CMYK ICC profile: the working space AND the X-4 output intent.
     #[arg(long, value_name = "PATH")]
     profile: Option<PathBuf>,
-    /// Output condition name for the OutputIntent dict.
-    #[arg(long, default_value = "Custom")]
-    output_condition: String,
+    /// Output condition name for the OutputIntent dict (default: what the
+    /// profile says of itself).
+    #[arg(long)]
+    output_condition: Option<String>,
     /// Convert RGB/Lab content to the destination CMYK (default:
     /// preserve numbers).
     #[arg(long)]
@@ -145,7 +146,7 @@ fn main() -> anyhow::Result<()> {
                 PdfStandard::Pdf17
             },
             color_policy: policy,
-            output_condition: Some(args.output_condition.clone()),
+            output_condition: args.output_condition.clone(),
             page_range,
             marks: MarkOptions {
                 crop_marks: args.marks,

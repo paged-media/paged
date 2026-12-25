@@ -157,6 +157,8 @@ pub struct DocState {
     pub icc_streams: BTreeMap<(usize, u64), Ref>,
     /// Interned ExtGState dicts keyed by their canonical encoding.
     pub gs_pool: BTreeMap<String, Ref>,
+    /// The pictures written, so one placed again is named again.
+    pub(crate) images: crate::picture::ImagePool,
     /// Interned Separation colour spaces keyed by colorant name.
     pub separation_pool: BTreeMap<String, Ref>,
     /// The font subset pool (glyph usage accumulated across pages,
@@ -265,6 +267,7 @@ impl DocState {
             icc_refs: BTreeMap::new(),
             icc_streams: BTreeMap::new(),
             gs_pool: BTreeMap::new(),
+            images: crate::picture::ImagePool::default(),
             separation_pool: BTreeMap::new(),
             fonts: FontPool::default(),
             symbol_forms: BTreeMap::new(),
@@ -379,12 +382,14 @@ impl DocState {
             tree.count(self.pages.len() as i32);
         }
 
-        // Engine ADR 1335 — PDF/X-1a and X-3 allow no annotation inside
-        // the page and no action: links and comments are left out, and
-        // said so. Their PDF 1.3 has no marked structure either.
+        // Every PDF/X level: no annotation over the page and no action, so
+        // links and comments are left out, and said so (engine ADR 1335;
+        // ISO 15930-7 for X-4). The PDF 1.3 levels have no marked
+        // structure either.
         let standard = input.options.standard;
         let flat = standard.forbids_transparency();
-        if flat {
+        let annotated = !standard.is_pdfx();
+        if !annotated {
             let links: usize = self.pages.iter().map(|p| p.link_annots.len()).sum();
             for page in &mut self.pages {
                 page.link_annots.clear();
@@ -392,7 +397,10 @@ impl DocState {
             for (what, count) in [
                 ("links", links),
                 ("comments", input.options.comments.len()),
-                ("a tagged structure", usize::from(input.options.tagged)),
+                (
+                    "a tagged structure",
+                    usize::from(input.options.tagged && flat),
+                ),
             ] {
                 if count > 0 {
                     diagnostics.push(ExportDiagnostic::OmittedByStandard {
@@ -450,7 +458,7 @@ impl DocState {
         // the pages they stand on (a comment on a page that is not
         // exported is left out).
         let first_page = input.options.page_range.map_or(0, |(from, _)| from);
-        if !flat {
+        if annotated {
             crate::comments::write_comments(
                 &mut self.pdf,
                 &mut self.refs,
@@ -538,25 +546,24 @@ impl DocState {
                 let profile_ref =
                     self.icc_stream(bytes, crate::image::icc_channels(bytes).unwrap_or(4));
                 let oi_ref = self.refs.alloc();
-                let condition = input
-                    .options
-                    .output_condition
-                    .as_deref()
-                    .unwrap_or("Custom");
+                let condition = crate::output_condition::output_condition(
+                    input.options.output_condition.as_deref(),
+                    bytes,
+                );
                 let mut oi = self
                     .pdf
                     .indirect(oi_ref)
                     .start::<pdf_writer::writers::OutputIntent>();
                 oi.subtype(pdf_writer::types::OutputIntentSubtype::PDFX);
-                oi.output_condition_identifier(pdf_writer::TextStr(condition));
-                oi.output_condition(pdf_writer::TextStr(condition));
-                oi.dest_output_profile(profile_ref);
-                // ISO 15930-1 and -3 ask for `/Info` when the identifier
-                // names no registered characterization, which a name
-                // paged was given cannot be known to do.
-                if flat {
-                    oi.info(pdf_writer::TextStr(condition));
+                oi.output_condition_identifier(pdf_writer::TextStr(&condition.identifier));
+                oi.output_condition(pdf_writer::TextStr(&condition.condition));
+                if let Some(registry) = condition.registry {
+                    oi.registry_name(pdf_writer::TextStr(registry));
                 }
+                oi.dest_output_profile(profile_ref);
+                // ISO 15930 asks for `/Info` when the identifier names no
+                // registered characterization; a person reads it either way.
+                oi.info(pdf_writer::TextStr(&condition.condition));
                 oi.finish();
                 Some(oi_ref)
             }
@@ -1132,9 +1139,16 @@ pub(crate) fn digest128(bytes: &[u8]) -> [u8; 16] {
     use paged_pixel::{fnv1a_64_update, FNV1A_64_OFFSET};
     // The length, so a run of zero bytes of another length differs.
     let len = (bytes.len() as u64).to_be_bytes();
-    let a = fnv1a_64_update(fnv1a_64_update(FNV1A_64_OFFSET, bytes), &len);
-    let start = fnv1a_64_update(FNV1A_64_OFFSET, b"paged-export-pdf/id");
-    let b = fnv1a_64_update(fnv1a_64_update(start, &len), bytes);
+    let mut a = FNV1A_64_OFFSET;
+    let mut b = fnv1a_64_update(fnv1a_64_update(a, b"paged-export-pdf/id"), &len);
+    // Both lanes over the file in one pass: each waits on its own last
+    // multiplication, so the second one is nearly free.
+    for byte in bytes {
+        let byte = std::slice::from_ref(byte);
+        a = fnv1a_64_update(a, byte);
+        b = fnv1a_64_update(b, byte);
+    }
+    let a = fnv1a_64_update(a, &len);
     let mut out = [0u8; 16];
     out[..8].copy_from_slice(&a.to_be_bytes());
     out[8..].copy_from_slice(&b.to_be_bytes());

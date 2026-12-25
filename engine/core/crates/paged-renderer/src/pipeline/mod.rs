@@ -72,6 +72,7 @@ pub(crate) use image_decode::decode_image_bytes_with;
 mod images;
 pub use images::pt_per_source_px;
 mod keeps;
+mod paintable;
 mod structure;
 pub use structure::{structure_name, structure_role};
 mod placed_eps;
@@ -326,6 +327,9 @@ pub struct PipelineOptions<'a> {
     /// behaviour: a fresh local cache per call.
     pub image_decode_cache:
         Option<&'a std::cell::RefCell<HashMap<String, paged_compose::DecodedImage>>>,
+    /// Engine ADR 1501 — the alpha outlines traced for contour wraps, kept
+    /// across the builds of one document. `None` traces anew per build.
+    pub alpha_wrap_cache: Option<&'a geom::AlphaWrapCache>,
     /// Engine ADR 1037 — the display density, in device pixels per point,
     /// an image frame's filter stack is evaluated for: a picture larger
     /// than that is reduced first (to a power-of-two share, so zooming
@@ -637,6 +641,7 @@ impl Default for PipelineOptions<'_> {
             break_story_filter: None,
             break_page_range: None,
             image_decode_cache: None,
+            alpha_wrap_cache: None,
             image_adjust_px_per_pt: None,
             pre_built_font_table: None,
             cmyk_transform_cache: None,
@@ -1382,13 +1387,8 @@ pub fn build_document(
     document: &Document,
     options: &PipelineOptions,
 ) -> anyhow::Result<BuiltDocument> {
-    if options.omit_nonprinting && document.has_nonprinting() {
-        let printed = document.without_nonprinting();
-        let options = PipelineOptions {
-            omit_nonprinting: false,
-            ..options.clone()
-        };
-        return build_document(&printed, &options);
+    if let Some((document, options)) = paintable::reduced(document, options) {
+        return build_document(&document, &options);
     }
     let growing = document.growing_stories();
     if growing.is_empty() {

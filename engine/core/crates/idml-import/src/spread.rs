@@ -2048,7 +2048,7 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
                         // child arriving later overwrites whatever it
                         // sets.
                         if let Some(insets) =
-                            attr(&e, b"InsetSpacing").and_then(|s| parse_insets(&s))
+                            attr(&e, b"InsetSpacing").and_then(|s| crate::util::parse_insets(&s))
                         {
                             f.inset_spacing = Some(insets);
                         }
@@ -2819,6 +2819,7 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
     // Engine ADR 1027 — a movie or sound frame's medium rides a label.
     paged_model::media::adopt_labels(&mut out);
     restore_mesh_fills(&mut out);
+    out.limit_nesting();
     Ok((out, provenance))
 }
 
@@ -2845,18 +2846,7 @@ pub(crate) fn parse_xy_pair(s: &str) -> Option<(f32, f32)> {
     let mut it = s.split_whitespace();
     let x: f32 = it.next()?.parse().ok()?;
     let y: f32 = it.next()?.parse().ok()?;
-    Some((x, y))
-}
-
-/// IDML's `InsetSpacing` is four whitespace-separated numbers in
-/// pt — top, left, bottom, right. Returns `None` if the count is
-/// off; the renderer falls back to zero insets.
-fn parse_insets(s: &str) -> Option<[f32; 4]> {
-    let parts: Vec<f32> = s
-        .split_whitespace()
-        .filter_map(|p| p.parse().ok())
-        .collect();
-    (parts.len() == 4).then(|| [parts[0], parts[1], parts[2], parts[3]])
+    (x.is_finite() && y.is_finite()).then_some((x, y))
 }
 
 /// Q-03: decode the base64 CDATA payload of `<Image><Properties>

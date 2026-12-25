@@ -70,7 +70,9 @@ impl FontByteSource for OwnedFontBytes {
 
 /// One in-flight export, parked on the worker between messages.
 pub struct CanvasExportSession {
-    built: paged_renderer::BuiltDocument,
+    /// Shared with the model's cache (`CanvasModel::export_build`): a check
+    /// and the export after it, or a snapshot, read one build.
+    built: std::rc::Rc<paged_renderer::BuiltDocument>,
     fonts: OwnedFontBytes,
     palette: paged_model::Graphic,
     cmm: paged_color::IccCmm,
@@ -112,7 +114,7 @@ impl CanvasExportSession {
         // (stable command indices), proof state ignored (export uses
         // the WORKING space, never the proof simulation).
         let built = model
-            .build_for_export()
+            .export_build()
             .map_err(|e| format!("export build failed: {e}"))?;
         if wire.heading_outline {
             options.bookmarks = pdf_heading_outline(model.scene(), &built);
@@ -170,12 +172,12 @@ impl CanvasExportSession {
         let own_intent = model.color_settings_state().output_intent.as_ref();
         let mut intent_unavailable = None;
         let output_intent = match (&wire.output_intent_profile, own_intent) {
-            (Some(name), _) => match model.registered_profile(name) {
+            (Some(name), _) => match model.output_intent_profile(name) {
                 Some(bytes) => Some(bytes.to_vec()),
                 None => return Err(format!("output intent profile not registered: {name}")),
             },
             (None, Some(name)) => {
-                let bytes = model.registered_profile(name).map(|b| b.to_vec());
+                let bytes = model.output_intent_profile(name).map(|b| b.to_vec());
                 if bytes.is_none() {
                     intent_unavailable = Some(name.clone());
                 }

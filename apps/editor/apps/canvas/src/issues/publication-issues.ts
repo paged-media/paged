@@ -55,6 +55,7 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
+  LOW_RES_PPI,
   rememberReturnView,
   setIssueActivator,
   setPublicationIssues,
@@ -85,9 +86,6 @@ const M = defineMessages("app.publicationIssues", {
   importLoss: "Import: {what}",
   missingData: "Missing data: {what}",
 });
-
-/** The editor's low-resolution floor (Publication health's). */
-export const LOW_RES_PPI = 150;
 
 /** The panel that lists the issues with their fixes. */
 export const HEALTH_PANEL = "paged.publication-health";

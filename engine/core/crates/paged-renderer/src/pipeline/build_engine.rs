@@ -440,7 +440,7 @@ pub(super) fn frame_column_geometry(f: &TextFrame) -> paged_flow::RegionGeometry
     paged_flow::RegionGeometry {
         width_pt: (f.bounds.width() - inset_left - inset_right).max(0.0),
         height_pt: f.bounds.height().max(0.0),
-        columns: f.column_count.unwrap_or(1).max(1),
+        columns: paged_model::text_columns(f.column_count),
         column_gap_pt: f.column_gutter.unwrap_or(DEFAULT_COLUMN_GUTTER_PT),
     }
 }
@@ -464,7 +464,7 @@ fn expand_column_chain(
     }
     let mut out: Vec<TextFrame> = Vec::with_capacity(chain.len());
     for f in chain {
-        let n = f.column_count.unwrap_or(1).max(1);
+        let n = paged_model::text_columns(f.column_count);
         if n == 1 {
             out.push((*f).clone());
             continue;

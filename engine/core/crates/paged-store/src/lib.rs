@@ -229,6 +229,12 @@ pub fn from_parts(
     };
     check_version(pgm.format_version)?;
     let mut doc = pgm.model;
+    let spreads = doc.spreads.iter_mut().map(|s| &mut s.spread);
+    let masters = doc.master_spreads.values_mut().map(|m| &mut m.spread);
+    let symbols = doc.symbols.iter_mut().map(|s| &mut s.items);
+    for spread in spreads.chain(masters).chain(symbols) {
+        spread.limit_nesting();
+    }
     doc.rebuild_indexes();
     Ok(doc)
 }

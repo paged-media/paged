@@ -26,6 +26,7 @@
 import { Suspense, useState } from "react";
 import { CommentsPanel } from "../lazy-panels";
 import {
+  LOW_RES_PPI,
   chooseOutputJob,
   CockpitPanelHeader,
   CockpitSection,
@@ -104,10 +105,6 @@ const M = defineMessages("app.cockpitModeInspectors", {
     "and formatting, side by side, without changing either.",
   compareOpen: "Choose a checkpoint…",
 });
-
-/** Low-res convention shared with Preflight/Health — placements below
- *  this effective PPI warn (the editor's "warn, not fail" floor). */
-const LOW_RES_PPI = 150;
 
 /** Placements with no pixel grid of their own — a resolution check
  *  does not apply to them. */

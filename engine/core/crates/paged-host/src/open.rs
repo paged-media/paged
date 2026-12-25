@@ -301,6 +301,7 @@ impl DocSession {
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
         let font = opts.fallback_font()?;
+        self.set_for_output(opts.for_output);
 
         // A profile given as a FILE is handed to the load directly —
         // that is the one input that outranks the registry.

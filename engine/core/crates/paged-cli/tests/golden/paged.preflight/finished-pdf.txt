@@ -1,0 +1,7 @@
+$ paged preflight blank.pdf --strict
+--- exit: 0
+--- stdout
+PDF 1.7, no PDF/X level, 1 page(s): 0 error(s)
+page 1	612.00 x 792.00 pt	bleed 0.00 pt	0 picture(s)
+--- stderr
+(empty)

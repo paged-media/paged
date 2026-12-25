@@ -42,6 +42,7 @@ mod canonical;
 pub mod grow;
 mod indexes;
 pub mod layer;
+mod paintable;
 pub mod snippet;
 pub mod value;
 pub use anchors::{Anchor, AnchorId, AnchorKind, Field, FieldKind};
@@ -190,24 +191,6 @@ impl Document {
         self.spreads.iter().any(|s| any(&s.spread))
             || self.master_spreads.values().any(|m| any(&m.spread))
     }
-
-    /// Engine ADR 1095 — the document as print output sees it: every
-    /// non-printing page item hidden, so the build skips it as it skips a
-    /// hidden one (InDesign leaves them out of PDF export and print).
-    pub fn without_nonprinting(&self) -> Document {
-        let mut doc = self.clone();
-        let spreads = doc.spreads.iter_mut().map(|s| &mut s.spread);
-        let masters = doc.master_spreads.values_mut().map(|m| &mut m.spread);
-        for spread in spreads.chain(masters) {
-            for (nonprinting, visible) in nonprinting_flags(spread) {
-                if nonprinting {
-                    *visible = false;
-                }
-            }
-        }
-        doc.rebuild_indexes();
-        doc
-    }
 }
 
 /// A master spread plus the `Self` id pages reference it by. The
@@ -282,7 +265,7 @@ fn content_box_geometry(
     paged_flow::RegionGeometry {
         width_pt: width,
         height_pt: height,
-        columns: column_count.unwrap_or(1).max(1),
+        columns: paged_model::text_columns(column_count),
         column_gap_pt: column_gutter.unwrap_or(DEFAULT_COLUMN_GUTTER_PT),
     }
 }

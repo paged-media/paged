@@ -30,6 +30,7 @@
 // PDF was ready above an overset issue (amends editor ADR 266, 1223).
 
 import {
+  LOW_RES_PPI,
   CHECK,
   CockpitPanelHeader,
   CockpitSection,
@@ -92,11 +93,6 @@ const M = defineMessages("app.cockpitPublicationHealthPanel", {
   pdfStatus: "{job}: {status}",
   pdfRecheck: "The PDF result needs a recheck of the job.",
 });
-
-/** Low-res convention — screen/preflight floor below which a placed
- *  image is flagged. The print floor is 300 ppi; 150 is the editor's
- *  "warn, not fail" threshold the panels share. */
-const LOW_RES_PPI = 150;
 
 interface RiskRow {
   key: string;

@@ -29,7 +29,7 @@ use crate::options::DocumentOptions;
 
 pub fn run(doc: &Path, opts: &DocumentOptions, render: &RenderOptions, out: &Path) -> Result<()> {
     let mut session = Session::new();
-    let handle = opts.open(&mut session, doc)?;
+    let handle = opts.open_for_output(&mut session, doc)?;
     let dpi = render.dpi;
     paged_host::render::render_pages(&mut session, &handle, render, out, |page| {
         say_rendered(page, dpi)

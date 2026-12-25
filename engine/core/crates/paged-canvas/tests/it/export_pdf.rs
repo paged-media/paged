@@ -354,3 +354,91 @@ fn nonprinting_items_are_left_out_of_the_export() {
         "the export build leaves it out ({marked_export} vs {plain_export} commands)"
     );
 }
+
+fn whole_pdf(model: &CanvasModel, what: &str) -> Vec<u8> {
+    let (mut session, pages) =
+        CanvasExportSession::begin(model, &ExportPdfWireOptions::default()).expect(what);
+    for _ in 0..pages {
+        session.export_next_page().expect(what);
+    }
+    session.finish().expect(what).pdf_bytes
+}
+
+/// Engine ADR 1512 — a document opened for output is laid out once, and
+/// its PDF is, byte for byte, the one a document opened to be edited
+/// exports: over every generated fixture.
+#[test]
+fn a_document_opened_for_output_exports_the_same_file() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/generated");
+    let mut fixtures: Vec<_> = std::fs::read_dir(&dir)
+        .expect("corpus/generated")
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "idml"))
+        .collect();
+    fixtures.sort();
+    assert!(fixtures.len() > 20, "{} fixtures", fixtures.len());
+    let font = std::fs::read(dir.join("../fonts/Inter.ttf")).expect("Inter");
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|threads| {
+        for _ in 0..4 {
+            threads.spawn(|| {
+                while let Some(path) =
+                    fixtures.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                {
+                    let what = path.display().to_string();
+                    let bytes = std::fs::read(path).expect(&what);
+                    let load = |for_output| {
+                        let opts = CanvasOptions {
+                            fonts: vec![font.clone()],
+                            for_output,
+                            ..CanvasOptions::default()
+                        };
+                        CanvasModel::load("doc1", &bytes, opts).expect(&what)
+                    };
+                    let edited = whole_pdf(&load(false), &what);
+                    let output = whole_pdf(&load(true), &what);
+                    assert!(edited == output, "{what}: the two files differ");
+                }
+            });
+        }
+    });
+}
+
+/// Engine ADR 1512 — an edit to a document opened for output is exported,
+/// and an export already begun keeps the pages it was begun on.
+#[test]
+fn an_edit_after_opening_for_output_is_exported() {
+    let load = |for_output| {
+        let opts = CanvasOptions {
+            for_output,
+            ..CanvasOptions::default()
+        };
+        CanvasModel::load("doc1", &small_idml(), opts).expect("load")
+    };
+    let (mut output, mut edited) = (load(true), load(false));
+    let before = whole_pdf(&output, "before");
+    let begun = CanvasExportSession::begin(&output, &ExportPdfWireOptions::default());
+    let page_id = output.built().pages[0].id.0.clone();
+    for m in [&mut output, &mut edited] {
+        let op: paged_canvas::Mutation = serde_json::from_value(serde_json::json!({
+            "op": "insertFrame", "args": { "pageId": page_id, "bounds": [10, 10, 60, 60] },
+        }))
+        .expect("wire");
+        let id = m.apply_mutation(&op).expect("frame").created_id;
+        let op = serde_json::from_value(serde_json::json!({
+            "op": "setElementProperty",
+            "args": { "elementId": id, "path": "frameFillColor",
+                "value": { "type": "colorRef", "value": "Color/cyan" } },
+        }))
+        .expect("wire");
+        m.apply_mutation(&op).expect("fill");
+    }
+    let after = whole_pdf(&output, "after");
+    assert!(after != before, "the edit is in the file");
+    assert!(after == whole_pdf(&edited, "edited"));
+    let (mut begun, pages) = begun.expect("begin");
+    for _ in 0..pages {
+        begun.export_next_page().expect("page");
+    }
+    assert!(begun.finish().expect("finish").pdf_bytes == before);
+}

@@ -41,6 +41,8 @@ name = "inspect_e2e"
 required-features = ["mutate-roundtrip", "inspect"]
 
 [dependencies]
+# Names an inline picture by its content (the alpha wrap cache).
+blake3 = "1"
 paged-model = { path = "../paged-model" }
 # Calendar arithmetic and the English month and day names of the date
 # variables (engine/core/crates/paged-fmt; standard library only).
