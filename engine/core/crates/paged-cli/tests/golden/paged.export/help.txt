@@ -11,12 +11,10 @@ Arguments:
 
 Options:
       --format <FORMAT>
-          idml | paged | pdf
-          
-          [default: pdf]
+          idml | paged | pdf. Default: what the output's extension names, else pdf. One that contradicts the extension is refused
 
   -o, --out <OUT>
-          Output file
+          Output file. The PDF flags below are refused for .idml and .paged
 
       --profile <PROFILE>
           A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value

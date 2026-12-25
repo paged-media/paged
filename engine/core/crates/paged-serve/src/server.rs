@@ -30,8 +30,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
-use hyper::body::Incoming;
-use hyper::header::{CONNECTION, CONTENT_LENGTH};
+use hyper::body::{Body as _, Incoming};
+use hyper::header::{CONNECTION, CONTENT_LENGTH, EXPECT};
 use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioIo, TokioTimer};
@@ -70,6 +70,12 @@ pub struct Config {
     pub max_head: usize,
     /// The most header fields a request may carry.
     pub max_headers: usize,
+    /// The bytes of request bodies the server holds at once, on all its
+    /// listeners: what has arrived of the ones being read, and the ones whose
+    /// requests are being answered. A request past them is answered `503`
+    /// ([`Service::overloaded`]). Never less than one body of the service
+    /// asked ([`Service::max_body`]).
+    pub max_body_bytes: usize,
     pub log: Log,
 }
 
@@ -77,6 +83,16 @@ pub struct Config {
 pub const DEFAULT_MAX_CONNECTIONS: usize = 512;
 /// [`Config::max_head`]'s default.
 pub const DEFAULT_MAX_HEAD: usize = 64 * 1024;
+
+/// [`Config::max_body_bytes`]' default: 1 GiB.
+pub const DEFAULT_MAX_BODY_BYTES: usize = 1 << 30;
+
+/// How much of a refused request's body is read and dropped, so that its
+/// client reads the answer and may use the connection again; past it the
+/// connection closes.
+const REFUSED_BODY: usize = 1024 * 1024;
+/// How long that may take.
+const REFUSED_BODY_TIMEOUT: Duration = Duration::from_secs(2);
 
 impl Default for Config {
     fn default() -> Self {
@@ -87,6 +103,7 @@ impl Default for Config {
             max_connections: DEFAULT_MAX_CONNECTIONS,
             max_head: DEFAULT_MAX_HEAD,
             max_headers: 100,
+            max_body_bytes: DEFAULT_MAX_BODY_BYTES,
             log: Log::Stderr,
         }
     }
@@ -299,6 +316,37 @@ impl Drop for ServerHandle {
 struct Live {
     count: AtomicUsize,
     closed: Notify,
+    /// The bytes of request bodies held.
+    bodies: AtomicUsize,
+}
+
+/// Bytes counted in [`Live::bodies`], given back when dropped.
+struct Held {
+    live: Arc<Live>,
+    bytes: usize,
+}
+
+impl Held {
+    /// Count `more` bytes unless that takes the server past `limit`.
+    fn take(&mut self, more: usize, limit: usize) -> bool {
+        let counted = &self.live.bodies;
+        if counted
+            .fetch_add(more, Ordering::SeqCst)
+            .saturating_add(more)
+            > limit
+        {
+            counted.fetch_sub(more, Ordering::SeqCst);
+            return false;
+        }
+        self.bytes += more;
+        true
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.live.bodies.fetch_sub(self.bytes, Ordering::SeqCst);
+    }
 }
 
 enum Either<A, B> {
@@ -451,8 +499,16 @@ async fn connection(
         // drop with the last request answered on it.
         let ctx = Arc::new(Mutex::new(ConnectionCtx::new(id, peer, local)));
         let svc = {
-            let config = config.clone();
-            service_fn(move |req| handle(req, routes.clone(), config.clone(), ctx.clone()))
+            let (config, live) = (config.clone(), live.clone());
+            service_fn(move |req| {
+                handle(
+                    req,
+                    routes.clone(),
+                    config.clone(),
+                    ctx.clone(),
+                    live.clone(),
+                )
+            })
         };
         let mut builder = http1::Builder::new();
         builder
@@ -505,13 +561,23 @@ fn now_ms() -> u64 {
         .map_or(0, |d| d.as_millis() as u64)
 }
 
-/// Read the body within the service's limit and the server's timeout.
+/// Why a body was not read.
+enum Unread {
+    Rejected(Rejection),
+    /// The bodies held leave no room for it.
+    Overloaded,
+}
+
+/// Read the body within the service's limit, the server's timeout and what
+/// the server may hold (`room`), counting it in `held` as it arrives.
 async fn read_body(
     headers: &hyper::HeaderMap,
     body: Incoming,
     limit: usize,
     timeout: Duration,
-) -> Result<Bytes, Rejection> {
+    held: &mut Held,
+    room: usize,
+) -> Result<Vec<u8>, Unread> {
     let declared = headers
         .get(CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
@@ -519,16 +585,59 @@ async fn read_body(
     // Refused before a byte is read, so `Expect: 100-continue` is answered
     // with the refusal rather than a go-ahead.
     if declared.is_some_and(|n| n > limit as u64) {
-        return Err(Rejection::TooLarge { limit });
+        return Err(Unread::Rejected(Rejection::TooLarge { limit }));
     }
-    match tokio::time::timeout(timeout, Limited::new(body, limit).collect()).await {
-        Err(_) => Err(Rejection::BodyTimeout),
-        Ok(Err(e)) if e.downcast_ref::<LengthLimitError>().is_some() => {
-            Err(Rejection::TooLarge { limit })
+    let now = held.live.bodies.load(Ordering::SeqCst) as u64;
+    if declared.is_some_and(|n| n > 0 && now.saturating_add(n) > room as u64) {
+        return Err(Unread::Overloaded);
+    }
+    let read = async {
+        let mut body = pin!(Limited::new(body, limit));
+        let mut bytes = Vec::new();
+        while let Some(frame) = body.as_mut().frame().await {
+            let frame = frame.map_err(|e| {
+                Unread::Rejected(if e.downcast_ref::<LengthLimitError>().is_some() {
+                    Rejection::TooLarge { limit }
+                } else {
+                    Rejection::BadBody(e.to_string())
+                })
+            })?;
+            if let Some(chunk) = frame.data_ref() {
+                if !held.take(chunk.len(), room) {
+                    return Err(Unread::Overloaded);
+                }
+                bytes.extend_from_slice(chunk);
+            }
         }
-        Ok(Err(e)) => Err(Rejection::BadBody(e.to_string())),
-        Ok(Ok(collected)) => Ok(collected.to_bytes()),
+        Ok(bytes)
+    };
+    tokio::time::timeout(timeout, read)
+        .await
+        .unwrap_or(Err(Unread::Rejected(Rejection::BodyTimeout)))
+}
+
+/// Read a refused request's body and drop it; whether it ended within
+/// [`REFUSED_BODY`].
+async fn drop_body(headers: &hyper::HeaderMap, body: Incoming) -> bool {
+    if body.is_end_stream() {
+        return true;
     }
+    // Reading would tell the client to send what it asks about.
+    if headers.contains_key(EXPECT) {
+        return false;
+    }
+    let read = async {
+        let mut body = pin!(Limited::new(body, REFUSED_BODY));
+        while let Some(frame) = body.as_mut().frame().await {
+            if frame.is_err() {
+                return false;
+            }
+        }
+        true
+    };
+    tokio::time::timeout(REFUSED_BODY_TIMEOUT, read)
+        .await
+        .unwrap_or(false)
 }
 
 async fn handle(
@@ -536,6 +645,7 @@ async fn handle(
     routes: Arc<Routes>,
     config: Arc<Config>,
     ctx: Arc<Mutex<ConnectionCtx>>,
+    live: Arc<Live>,
 ) -> Result<hyper::Response<Full<Bytes>>, Infallible> {
     let started = Instant::now();
     let at_ms = now_ms();
@@ -558,43 +668,60 @@ async fn handle(
         bytes_out: 0,
         ms: 0.0,
     };
+    // Held until the request is answered.
+    let mut held = Held { live, bytes: 0 };
     let response = match routes.route(&path) {
         None => Response::text(404, format!("nothing is served at {path}")),
         Some((mount, service)) => {
             log.service = service.name().to_string();
-            match read_body(
-                &parts.headers,
-                body,
-                service.max_body(),
-                config.body_timeout,
-            )
-            .await
-            {
-                Err(why) => service.reject(&why).closing(),
+            let mut request = Request {
+                method: parts.method.as_str().to_string(),
+                path,
+                query: parts.uri.query().map(str::to_string),
+                version: if parts.version == hyper::Version::HTTP_10 {
+                    HttpVersion::Http10
+                } else {
+                    HttpVersion::Http11
+                },
+                headers: parts
+                    .headers
+                    .iter()
+                    .map(|(k, v)| {
+                        (
+                            k.as_str().to_string(),
+                            String::from_utf8_lossy(v.as_bytes()).into_owned(),
+                        )
+                    })
+                    .collect(),
+                body: Vec::new(),
+                mount: mount.to_string(),
+            };
+            let limit = service.max_body();
+            let read = match service.authorize(&request) {
+                Some(refusal) => Err(if drop_body(&parts.headers, body).await {
+                    refusal
+                } else {
+                    refusal.closing()
+                }),
+                None => read_body(
+                    &parts.headers,
+                    body,
+                    limit,
+                    config.body_timeout,
+                    &mut held,
+                    config.max_body_bytes.max(limit),
+                )
+                .await
+                .map_err(|why| match why {
+                    Unread::Rejected(why) => service.reject(&why).closing(),
+                    Unread::Overloaded => service.overloaded().closing(),
+                }),
+            };
+            match read {
+                Err(answer) => answer,
                 Ok(bytes) => {
                     log.bytes_in = bytes.len();
-                    let request = Request {
-                        method: parts.method.as_str().to_string(),
-                        path,
-                        query: parts.uri.query().map(str::to_string),
-                        version: if parts.version == hyper::Version::HTTP_10 {
-                            HttpVersion::Http10
-                        } else {
-                            HttpVersion::Http11
-                        },
-                        headers: parts
-                            .headers
-                            .iter()
-                            .map(|(k, v)| {
-                                (
-                                    k.as_str().to_string(),
-                                    String::from_utf8_lossy(v.as_bytes()).into_owned(),
-                                )
-                            })
-                            .collect(),
-                        body: bytes.to_vec(),
-                        mount: mount.to_string(),
-                    };
+                    request.body = bytes;
                     let service = service.clone();
                     let call = tokio::task::spawn_blocking(move || {
                         let mut ctx = ctx.lock().unwrap_or_else(|p| p.into_inner());
@@ -617,6 +744,7 @@ async fn handle(
             }
         }
     };
+    drop(held);
     log.status = response.status;
     log.bytes_out = response.body.len();
     log.ms = started.elapsed().as_secs_f64() * 1000.0;

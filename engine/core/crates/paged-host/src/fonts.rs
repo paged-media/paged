@@ -222,7 +222,7 @@ struct CachedFile {
 const INDEX_CACHE_VERSION: u32 = 1;
 
 /// A file's modification time (nanoseconds since the Unix epoch) and size.
-fn file_stamp(path: &Path) -> Option<(u128, u64)> {
+fn file_stamp(path: &Path) -> Option<FileStamp> {
     let meta = std::fs::metadata(path).ok()?;
     let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
     Some((modified.as_nanos(), meta.len()))
@@ -325,7 +325,15 @@ pub struct FontRegistry {
     /// Font files whose naming tables this registry has read.
     files_read: AtomicUsize,
     faces: Mutex<HashMap<PathBuf, (Option<SystemTime>, Bytes)>>,
+    /// Who each file the options register (`fonts`) says it is, with the
+    /// file's stamp then; `None`, no font.
+    named: Mutex<HashMap<PathBuf, (FileStamp, Option<FaceName>)>>,
 }
+
+/// A file's modification time, in nanoseconds, and its size.
+type FileStamp = (u128, u64);
+/// A face's family and, when it is not the upright one, its style.
+type FaceName = (String, Option<String>);
 
 /// The registry every document of this process reads its faces through.
 pub fn shared() -> &'static FontRegistry {
@@ -489,6 +497,35 @@ impl FontRegistry {
         }
         let bytes = Bytes::from(std::fs::read(path).ok()?);
         Some(self.keep(path, stamp, bytes))
+    }
+
+    /// The face in the file `path` as [`paged_canvas::font_files_from_paths`]
+    /// names it, and its bytes; `None` when it is no font. The file is read
+    /// and parsed once while its time and size hold.
+    pub fn named_face(&self, path: &Path) -> Option<(String, Option<String>, Bytes)> {
+        let stamp = file_stamp(path);
+        let known = {
+            let named = self.named.lock().unwrap_or_else(|e| e.into_inner());
+            named
+                .get(path)
+                .filter(|(at, _)| Some(*at) == stamp)
+                .map(|(_, name)| name.clone())
+        };
+        if let Some(name) = known {
+            let (family, style) = name?;
+            return Some((family, style, self.face_bytes(path)?));
+        }
+        let file = paged_canvas::font_files_from_paths(&[path.to_path_buf()]).pop();
+        if let Some(stamp) = stamp {
+            let name = file.as_ref().map(|f| (f.family.clone(), f.style.clone()));
+            self.named
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert(path.to_path_buf(), (stamp, name));
+        }
+        let file = file?;
+        let bytes = self.intern(path, file.bytes.into());
+        Some((file.family, file.style, bytes))
     }
 
     /// `bytes`, read from `path`, as the registry's one buffer of that

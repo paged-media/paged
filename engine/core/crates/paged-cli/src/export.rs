@@ -27,7 +27,7 @@
 
 use std::path::Path;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{bail, Result};
 use paged_host::{ExportFormat, PdfExportOptions};
 
 use crate::engine::Session;
@@ -178,6 +178,33 @@ pub struct PdfOptions {
 }
 
 impl PdfOptions {
+    /// The first of these flags that was given (away from its default), as
+    /// it is spelled; `None` when all are at their defaults.
+    pub fn given(&self) -> Result<Option<String>> {
+        let given = serde_json::to_value(self.host()?)?;
+        let unset = serde_json::to_value(PdfExportOptions::default())?;
+        let (Some(given), Some(unset)) = (given.as_object(), unset.as_object()) else {
+            return Ok(None);
+        };
+        Ok(given
+            .iter()
+            .find(|(key, value)| unset.get(*key) != Some(value))
+            .map(|(key, _)| match key.as_str() {
+                "pageFrom" | "pageTo" => "--pages".to_string(),
+                "hyperlinks" => "--no-hyperlinks".to_string(),
+                key => {
+                    let mut flag = String::from("--");
+                    for c in key.chars() {
+                        if c.is_ascii_uppercase() {
+                            flag.push('-');
+                        }
+                        flag.push(c.to_ascii_lowercase());
+                    }
+                    flag
+                }
+            }))
+    }
+
     /// The host's PDF options these flags spell.
     pub fn host(&self) -> Result<PdfExportOptions> {
         let (page_from, page_to) = match &self.pages {
@@ -237,10 +264,19 @@ impl PdfOptions {
 pub fn run(
     doc: &Path,
     opts: &DocumentOptions,
-    format: &str,
+    format: Option<&str>,
     pdf: &PdfOptions,
     out: &Path,
 ) -> Result<()> {
+    let format = output_format(format, out)?.as_str();
+    if format != "pdf" {
+        if let Some(flag) = pdf.given()? {
+            bail!(
+                "{flag} is a PDF's option: {} is written as {format}",
+                out.display()
+            );
+        }
+    }
     let mut session = Session::new();
     if ExportFormat::parse(format) == Some(ExportFormat::Pdf) {
         opts.open_for_output(&mut session, doc)?;
@@ -253,26 +289,29 @@ pub fn run(
     Ok(())
 }
 
-/// The format a path names, so `-o out.pdf` needs no second flag.
-/// Write `bytes` to `dest` whole or not at all: a temporary file beside it,
-/// renamed over it, so a reader never sees a partial file and a failed
-/// write leaves what was there (engine ADR 1383).
-pub fn write_whole(dest: &Path, bytes: &[u8]) -> Result<()> {
-    let name = dest
-        .file_name()
-        .ok_or_else(|| anyhow::anyhow!("{} names no file", dest.display()))?;
-    let temp = dest.with_file_name(format!(
-        ".{}.{}.partial",
-        name.to_string_lossy(),
-        std::process::id()
-    ));
-    let written = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, dest));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&temp);
+pub use paged_host::write_whole;
+
+/// The format `out` is written in: the one asked for, else the one its
+/// extension names, else PDF. A format that contradicts the extension is
+/// refused: `book.idml` never receives a PDF.
+fn output_format(asked: Option<&str>, out: &Path) -> Result<ExportFormat> {
+    let named = ExportFormat::for_path(out).ok();
+    let Some(asked) = asked else {
+        return Ok(named.unwrap_or(ExportFormat::Pdf));
+    };
+    let Some(format) = ExportFormat::parse(asked) else {
+        bail!("unsupported format {asked:?} (idml|paged|pdf)");
+    };
+    match named {
+        Some(named) if named != format => bail!(
+            "--format {format} contradicts {}, which its extension makes {named}: change one",
+            out.display()
+        ),
+        _ => Ok(format),
     }
-    written.with_context(|| format!("write {}", dest.display()))
 }
 
+/// The format a path names, so `-o out.pdf` needs no second flag.
 pub fn format_for(path: &Path) -> Result<&'static str> {
     Ok(ExportFormat::for_path(path)?.as_str())
 }
@@ -289,4 +328,58 @@ pub fn export_bytes(session: &mut Session, format: &str, pdf: &PdfOptions) -> Re
         ExportFormat::Idml | ExportFormat::Paged => PdfExportOptions::default(),
     };
     Ok(paged_host::export::export(session, format, &options)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+
+    #[derive(Parser)]
+    struct Flags {
+        #[command(flatten)]
+        pdf: PdfOptions,
+    }
+
+    #[test]
+    fn the_output_names_the_format() {
+        let format = |asked, out: &str| output_format(asked, Path::new(out));
+        assert_eq!(format(None, "book.idml").unwrap(), ExportFormat::Idml);
+        assert_eq!(format(None, "book.PAGED").unwrap(), ExportFormat::Paged);
+        assert_eq!(format(None, "book.pdf").unwrap(), ExportFormat::Pdf);
+        for out in ["book", "/dev/stdout", "book.out"] {
+            assert_eq!(format(None, out).unwrap(), ExportFormat::Pdf, "{out}");
+            let idml = format(Some("idml"), out).unwrap();
+            assert_eq!(idml, ExportFormat::Idml, "{out}");
+        }
+        assert_eq!(format(Some("pdf"), "b.pdf").unwrap(), ExportFormat::Pdf);
+        let e = format(Some("pdf"), "book.idml").unwrap_err().to_string();
+        assert!(e.contains("--format pdf contradicts book.idml"), "{e}");
+        assert!(format(Some("docx"), "book").is_err());
+    }
+
+    /// Every PDF flag is told from its default and named as it is spelled.
+    #[test]
+    fn a_given_pdf_flag_is_named() {
+        let given = |args: &[&str]| {
+            let args = std::iter::once("t").chain(args.iter().copied());
+            Flags::parse_from(args).pdf.given().unwrap()
+        };
+        assert_eq!(given(&[]), None);
+        use clap::CommandFactory;
+        for arg in Flags::command().get_arguments() {
+            let Some(long) = arg.get_long().filter(|l| *l != "help") else {
+                continue;
+            };
+            let flag = format!("--{long}");
+            let args = match (arg.get_action().takes_values(), long) {
+                (false, _) => vec![flag.as_str()],
+                (true, "pages") => vec![flag.as_str(), "0-1"],
+                (true, "bleed" | "slug") => vec![flag.as_str(), "3,3,3,3"],
+                (true, "standard") => vec![flag.as_str(), "pdfx4"],
+                (true, _) => vec![flag.as_str(), "3"],
+            };
+            assert_eq!(given(&args).as_deref(), Some(flag.as_str()));
+        }
+    }
 }

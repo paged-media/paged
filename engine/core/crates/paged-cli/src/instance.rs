@@ -65,8 +65,8 @@ pub fn child_command(kind: &str, settings: &impl Serialize) -> Result<ChildComma
 pub fn run(kind: &str, settings: &str) -> i32 {
     match kind {
         "serve" => match serde_json::from_str::<crate::serve::CallSettings>(settings) {
-            Ok(s) => paged_serve::serve_child(&|_: &InstanceInfo| {
-                crate::serve::instance_worker(&s, crate::serve::run_call)
+            Ok(s) => paged_serve::serve_child(&|info: &InstanceInfo| {
+                crate::serve::instance_worker(&s, info, crate::serve::run_call)
             }),
             Err(e) => {
                 eprintln!("paged internal-instance serve: the settings do not parse: {e}");

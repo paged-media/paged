@@ -91,10 +91,12 @@ pub enum Command {
     Export {
         /// IDML or `.paged` document.
         doc: PathBuf,
-        /// idml | paged | pdf
-        #[arg(long, default_value = "pdf")]
-        format: String,
-        /// Output file.
+        /// idml | paged | pdf. Default: what the output's extension names,
+        /// else pdf. One that contradicts the extension is refused.
+        #[arg(long)]
+        format: Option<String>,
+        /// Output file. The PDF flags below are refused for .idml and
+        /// .paged.
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -525,6 +527,10 @@ pub enum Command {
         /// Calls that wait for an instance; one more is answered 503 at once.
         #[arg(long, default_value_t = 64)]
         queue: usize,
+        /// The bytes of the calls that wait, together; a call that would
+        /// have to wait past them is answered 503 at once.
+        #[arg(long, value_name = "BYTES", default_value_t = paged_serve::DEFAULT_QUEUE_BYTES)]
+        queue_bytes: usize,
         /// Where an instance runs: `process` (each a child process its
         /// supervisor restarts after a crash or a call past the time limit)
         /// or `thread` (in the server's process; development and tests).
@@ -730,6 +736,10 @@ pub enum JobsCommand {
         /// The most jobs waiting; one more is answered 429.
         #[arg(long, value_name = "N", default_value_t = 256)]
         max_queued: usize,
+        /// The most bytes of the jobs waiting, inline inputs included; a job
+        /// past them is answered 429.
+        #[arg(long, value_name = "BYTES", default_value_t = 1 << 30)]
+        max_queued_bytes: u64,
         /// The most bytes of a job's inputs, and of one fetched file.
         #[arg(long, value_name = "BYTES", default_value_t = 1 << 30)]
         max_input_bytes: u64,

@@ -231,3 +231,16 @@ amendment it answered them `Crashed` (`signal: 6 (SIGABRT) (core dumped)`) once 
 written, at 137 to 359 ms, six of six. `crates/paged-cli/tests/it/isolation.rs` keeps its
 `paged serve` test as it was; its `paged ids serve` test now also holds that a crash's fault does
 not read as a time-out (both are 500 there, which hid the misclassification).
+
+## Amendment 2 (2026-12-25): the queue is bounded in bytes, a call can be withdrawn, scratch goes
+
+- **Bytes.** `PoolConfig::queue_bytes` (1 GiB; `paged serve --queue-bytes`) bounds the calls that wait
+  as `queue` bounds their number; a call that would have to wait past it is `Busy`. A call an idle
+  instance takes at once is not counted.
+- **Withdrawn calls.** `Pool::call_unless` takes a flag its caller sets to take the call back: the
+  dispatcher does not start a call whose flag is set. Without it, a job cancelled between naming its
+  instance and queueing its call restarted the instance and then ran on it.
+- **Scratch folders.** A `paged serve` child that is killed in a call cannot remove the call's scratch
+  folder. The folders are named by the server's random tag and the instance, so the instance's next
+  call removes what its predecessor left (not its start: a warm spare starts while the instance still
+  works), and the server's end removes the rest.

@@ -305,6 +305,7 @@ fn library_list() {
     );
     // A library whose document record is not JSON is an input error.
     fx.write("broken/repos/brochure/meta.json", "not json");
+    fx.write("broken/repos/brochure/refs.json", "{}");
     fx.run(&["library", "list", "--library", "broken"])
         .code(1)
         .golden("paged library list", "input-corrupt-record");

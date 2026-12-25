@@ -46,7 +46,7 @@ use paged_host_api::{
 use paged_script::{ScriptBudget, ScriptResult};
 
 use crate::data::Proof;
-use crate::error::{Error, ErrorKind, IoContext, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::export::ExportFormat;
 use crate::link::Placed;
 use crate::package::Packaged;
@@ -352,7 +352,7 @@ impl App {
             })?,
         };
         let bytes = self.saved_bytes(doc, &target)?;
-        std::fs::write(&target, &bytes).io_context(|| format!("write {}", target.display()))?;
+        crate::write_whole(&target, &bytes)?;
         if !copy {
             let d = self.doc_mut(doc)?;
             d.name = target
@@ -392,7 +392,7 @@ impl App {
         let pdf = crate::profiles::resolve_pdf_with(pdf, &self.profiles)?;
         let session = self.session(doc)?;
         let bytes = crate::export::export(session, format, &pdf)?;
-        std::fs::write(path, &bytes).io_context(|| format!("write {}", path.display()))?;
+        crate::write_whole(path, &bytes)?;
         Ok(bytes.len() as u64)
     }
 

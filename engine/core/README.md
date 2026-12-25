@@ -164,7 +164,7 @@ code path. Full documentation: [`crates/paged-cli/README.md`](crates/paged-cli/R
 paged render  <doc> [--page N|ID] [--all] [--dpi N] -o <file|dir>
 paged inspect <doc> [--json]
 paged script  <doc> <script.js> [-o out.paged|.idml|.pdf] [--render p.png]
-paged export  <doc> --format idml|paged|pdf -o <file>
+paged export  <doc> -o <file.pdf|.idml|.paged> [--format idml|paged|pdf]
 paged new     [--size letter|a4|WxH] -o <file>
 paged diff    <reference.png> <candidate.png> [--json] [--heatmap f.png]
 paged gen     emit --sample NAME | emit-all [--out DIR]

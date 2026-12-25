@@ -249,10 +249,7 @@ impl DocSession {
     /// which lays the document out again. Answers whether it was added.
     pub fn register_face(&mut self, entry: paged_canvas::FontEntry) -> Result<bool> {
         if self.core.model.is_none() {
-            return Ok(paged_canvas::push_font_entry(
-                &mut self.core.font_registry,
-                entry,
-            ));
+            return Ok(self.stage_face(entry));
         }
         let family = entry.family.clone();
         let reply = self.send(MainToWorkerKind::RegisterFont {
@@ -265,6 +262,12 @@ impl DocSession {
         })?;
         crate::expect_reply!(reply, WorkerToMainKind::FontRegistered { .. } => true,
             format!("register font {family:?}"))
+    }
+
+    /// Register a face for the session's next document, leaving the one
+    /// loaded as it is. Answers whether it was added.
+    pub fn stage_face(&mut self, entry: paged_canvas::FontEntry) -> bool {
+        paged_canvas::push_font_entry(&mut self.core.font_registry, entry)
     }
 
     /// The source of links and faces the session's next load builds with
