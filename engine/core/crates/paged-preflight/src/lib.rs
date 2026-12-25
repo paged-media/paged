@@ -71,8 +71,8 @@ pub const PROFILES: &[(&str, &str)] = &[
     ),
     (
         "print",
-        "basic, and what a printer asks for (PrintSpec; by default sheet-fed offset on coated \
-         paper): output intent, bleed and art that fills it, safety margin, resolution, ink \
+        "basic, and what a printer asks for (PrintSpec; by default the bleed, output intent and \
+         resolution of the publication contract, else sheet-fed offset on coated paper): output intent, bleed and art that fills it, safety margin, resolution, ink \
          limit, thin lines, spot and RGB colour, overprinting white",
     ),
 ];
@@ -229,6 +229,9 @@ pub struct PreflightReport {
     pub warnings: usize,
     pub findings: Vec<Finding>,
     pub rules: Vec<RuleState>,
+    /// What the `print` profile held the document to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub print: Option<PrintSpec>,
 }
 
 /// The rules of `basic`, in report order.
@@ -450,14 +453,19 @@ pub fn preflight(
         warnings: 0,
         findings,
         rules,
+        print: None,
     };
     if profile == "contract" {
         // Complete data is the data run's to say (a candidate adds it).
         contract::add_contract(&mut report, model, reports, None);
     }
     if profile == "print" {
-        let spec = options.print.clone().unwrap_or_default();
+        let spec = options
+            .print
+            .clone()
+            .unwrap_or_else(|| print::spec_of(model));
         print::add_print(&mut report, model, &spec);
+        report.print = Some(spec);
     }
     report.recount();
     Ok(report)

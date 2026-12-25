@@ -92,7 +92,7 @@ describe("an export after a check", () => {
 
     const other = engine();
     await check(other);
-    await exportCheckedPdf(other.client, { ...X4, pageRange: [0, 0] }, {});
+    await exportCheckedPdf(other.client, { ...X4, pageFrom: 0, pageTo: 0 }, {});
     expect(other.exports()).toBe(2);
 
     const opened = engine();

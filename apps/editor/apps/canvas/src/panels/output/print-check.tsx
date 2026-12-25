@@ -41,6 +41,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import {
   elementOfItem,
   preflightOnEngine,
+  type EngineContractCheck,
   type EngineFinding,
 } from "../../contract/engine-check";
 import { FindingGroup } from "./finding-group";
@@ -50,8 +51,11 @@ import { useObjectNames } from "./object-names";
 const M = defineMessages("app.printCheck", {
   title: "Print check",
   hint:
-    "Checks the document against sheet-fed offset on coated paper: PSO " +
-    "Coated v3, {bleed} mm bleed and safety margin, 300 ppi, 300 % ink.",
+    "Checks the document against its publication contract; what that leaves " +
+    "open is held to sheet-fed offset on coated paper (PSO Coated v3).",
+  against:
+    "Checked against {profile}: {bleed} mm bleed, {safety} mm safety margin, " +
+    "{ppi} ppi, {ink} % ink.",
   run: "Check for print",
   ready: "Nothing stands in the way of printing.",
   earlier: "The document changed since this check.",
@@ -161,7 +165,7 @@ export function printWords(strings: Strings, f: EngineFinding): string {
 }
 
 interface Answer {
-  readonly check: { findings: EngineFinding[] } | { error: string };
+  readonly check: EngineContractCheck;
   /** The document's revision when it was asked. */
   readonly revision: number | null;
 }
@@ -170,6 +174,44 @@ interface Answer {
 const ANSWER = documentScoped("printCheck", () =>
   createValueStore<Answer | null>(null),
 );
+
+/** The last check's errors and warnings in the editor's words, and whether
+ *  the document changed since: what Publication health lists. */
+export function usePrintFindings(): {
+  findings: readonly CheckFinding[];
+  recheck: boolean;
+} {
+  const strings = useStrings();
+  const client = useCanvasClient();
+  const store = useScoped(ANSWER);
+  const answer = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const revision = useSyncExternalStore(
+    (changed) => onDocumentChange(client, changed),
+    () => client.documentRevision?.revision ?? null,
+  );
+  return {
+    findings: answer
+      ? worded(strings, answer.check).filter((f) => f.severity !== "info")
+      : [],
+    recheck: answer !== null && answer.revision !== revision,
+  };
+}
+
+function worded(
+  strings: Strings,
+  check: EngineContractCheck | undefined,
+): CheckFinding[] {
+  if (!check || "error" in check) return [];
+  return check.findings
+    .filter((f) => f.rule.startsWith("print."))
+    .map((f) => ({
+      code: f.rule,
+      severity: f.severity,
+      message: printWords(strings, f),
+      pageIndex: f.page === undefined ? null : f.page - 1,
+      item: elementOfItem(f.item),
+    }));
+}
 
 export function PrintCheck({ loaded }: { loaded: boolean }) {
   const strings = useStrings();
@@ -184,18 +226,8 @@ export function PrintCheck({ loaded }: { loaded: boolean }) {
   const [running, setRunning] = useState(false);
   const [cursor, setCursor] = useState(-1);
   const check = answer?.check;
-  const findings: CheckFinding[] =
-    check && "findings" in check
-      ? check.findings
-          .filter((f) => f.rule.startsWith("print."))
-          .map((f) => ({
-            code: f.rule,
-            severity: f.severity,
-            message: printWords(strings, f),
-            pageIndex: f.page === undefined ? null : f.page - 1,
-            item: elementOfItem(f.item),
-          }))
-      : [];
+  const spec = check && "findings" in check ? check.print : undefined;
+  const findings = worded(strings, check);
   const names = useObjectNames(findings.map((f) => f.item));
   const run = async () => {
     setRunning(true);
@@ -249,7 +281,17 @@ export function PrintCheck({ loaded }: { loaded: boolean }) {
             {running ? strings.t(CHECK.checking) : strings.t(M.run)}
           </CockpitBtn>
         </div>
-        <span className="pg-ui-xs">{strings.t(M.hint, { bleed: 3 })}</span>
+        <span className="pg-ui-xs" data-print-check-spec="">
+          {spec
+            ? strings.t(M.against, {
+                profile: spec.outputIntent,
+                bleed: mm(spec.bleedPt),
+                safety: mm(spec.safetyPt),
+                ppi: Math.round(spec.minPpi),
+                ink: Math.round(spec.inkLimitPct),
+              })
+            : strings.t(M.hint)}
+        </span>
         {answer && answer.revision !== revision && (
           <span
             className="pg-ui-xs"

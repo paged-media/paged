@@ -35,9 +35,20 @@ export interface EngineFinding {
   detail?: Record<string, unknown>;
 }
 
+/** What the `print` profile held the document to: its publication
+ *  contract's bleed, output intent and resolution, else sheet-fed offset on
+ *  coated paper (engine ADR 1511). */
+export interface PrintSpec {
+  outputIntent: string;
+  bleedPt: number;
+  safetyPt: number;
+  minPpi: number;
+  inkLimitPct: number;
+}
+
 /** What the engine answered: its contract findings, or why it could not. */
 export type EngineContractCheck =
-  { findings: EngineFinding[] } | { error: string };
+  { findings: EngineFinding[]; print?: PrintSpec } | { error: string };
 
 /** The source the worker runs: the engine's preflight under a profile. */
 export const checkSource = (profile: "contract" | "print") =>
@@ -68,8 +79,12 @@ export async function preflightOnEngine(
   try {
     const report = JSON.parse(typeof raw === "string" ? raw : "") as {
       findings?: EngineFinding[];
+      print?: PrintSpec;
     };
-    return { findings: report.findings ?? [] };
+    return {
+      findings: report.findings ?? [],
+      ...(report.print ? { print: report.print } : {}),
+    };
   } catch {
     return { error: "the engine answered no preflight report" };
   }

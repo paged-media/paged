@@ -30,7 +30,7 @@ use paged_host_api::PrintSpec;
 use paged_renderer::BuiltPage;
 use serde_json::json;
 
-use crate::contract::{bleed, finding, output_intent, round2, OutputIntent};
+use crate::contract::{bleed, contract_of, finding, output_intent, round2, OutputIntent};
 use crate::{Finding, FindingSeverity, PreflightReport, RuleState};
 
 /// The print rules, in report order.
@@ -54,6 +54,27 @@ const EDGE_PT: f32 = 0.5;
 const OVER_LIMIT_PCT: f32 = 0.1;
 
 const SIDES: [&str; 4] = ["top", "left", "bottom", "right"];
+
+/// What `model`'s printer asks for: the defaults, with the bleed, the output
+/// intent and the resolution its publication contract names. A contract that
+/// cannot be read names none (the `contract` profile reports it).
+pub fn spec_of(model: &CanvasModel) -> PrintSpec {
+    let mut spec = PrintSpec::default();
+    let Ok(Some(contract)) = contract_of(model) else {
+        return spec;
+    };
+    if let Some(bleed) = contract.bleed_pt {
+        spec.bleed_pt = bleed;
+    }
+    if let Some(profile) = contract.output_intent.and_then(|i| i.profile) {
+        spec.output_intent = profile;
+    }
+    if let Some(ppi) = contract.min_image_ppi {
+        spec.min_ppi = ppi;
+        spec.error_ppi = spec.error_ppi.min(ppi);
+    }
+    spec
+}
 
 /// Add the print findings to `report` (its counts are the caller's).
 pub fn add_print(report: &mut PreflightReport, model: &CanvasModel, spec: &PrintSpec) {
@@ -540,6 +561,43 @@ DocumentBleedInsideOrLeftOffset="8.504" DocumentBleedOutsideOrRightOffset="8.504
         let items = rect("bg", FULL, r#"FillColor="Color/k""#)
             + &rect("in", "50 50 100 100", r#"FillColor="Color/k""#);
         assert_eq!(found(&items, None), []);
+    }
+
+    /// The document's contract is its printer's specification; one given by
+    /// hand wins over it.
+    #[test]
+    fn the_contract_says_what_the_printer_asks_for() {
+        let mut m = page(&rect("in", "50 50 100 100", r#"FillColor="Color/k""#));
+        let contract = json!({ "v": 1, "data": {
+            "standard": "pdfx4",
+            "bleedPt": 14,
+            "outputIntent": { "required": true, "profile": "PSO Uncoated" },
+            "minImagePpi": 120,
+            "approval": { "status": "draft", "reviewers": [] },
+        }});
+        m.apply_mutation(&paged_canvas::Mutation::SetDocumentMetadata {
+            key: crate::contract::CONTRACT_KEY.into(),
+            value: Some(contract.to_string()),
+            caller: None,
+        })
+        .expect("the contract label");
+        let check = |print: Option<PrintSpec>| {
+            let options = PreflightOptions {
+                profile: Some("print".into()),
+                print,
+            };
+            preflight(&m, &options, &Reports::of_model(&m)).expect("preflight")
+        };
+        let r = check(None);
+        let spec = r.print.expect("the specification");
+        assert_eq!(
+            (spec.bleed_pt, spec.output_intent.as_str()),
+            (14.0, "PSO Uncoated")
+        );
+        assert_eq!((spec.min_ppi, spec.error_ppi), (120.0, 120.0));
+        assert!(r.findings.iter().any(|f| f.rule == "print.bleed"));
+        let given = check(Some(PrintSpec::default()));
+        assert!(!given.findings.iter().any(|f| f.rule == "print.bleed"));
     }
 
     #[test]

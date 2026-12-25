@@ -25,8 +25,16 @@ intent, whichever press it was for, and the 150 ppi floor was written in six pla
 3. **No press is guessed.** A document without an output intent takes the only registered profile, or
    PSO Coated v3 (FOGRA51) among several; else none, and the readiness says what is missing.
 4. **One floor.** `LOW_RES_PPI` is the shell's, read by every surface.
-
-5. **A checked PDF is the exported PDF.** The job's check is a real export. Its file (up to 128 MB)
+5. **The printer's specification is the publication contract's.** The engine takes the bleed, the
+   output intent and the least resolution from the contract when it names them (engine ADR 1511), so
+   Publication setup needs no second set of fields. The panel states what the check held the
+   document to.
+6. **Its errors and warnings are publication issues.** Once the check ran, Publication health, the
+   issue markers and the page overview list them; an edit marks them for a recheck. A picture
+   already listed as low-resolution is not listed twice.
+7. **A coated-paper preset.** The dialog offers the engine's `print-coated` settings: PDF/X-4, 3 mm
+   of bleed, pictures at 300 ppi, no marks. The output intent stays the document's.
+8. **A checked PDF is the exported PDF.** The job's check is a real export. Its file (up to 128 MB)
    is kept until the next check, and Export hands it over when the options and the document's
    revision are the ones it was written with; anything else exports anew
    (`packages/shell/src/state/checked-pdf.ts`).

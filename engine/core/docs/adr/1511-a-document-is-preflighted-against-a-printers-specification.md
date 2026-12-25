@@ -22,7 +22,10 @@ for a registered printing condition, and no check read the written file back.
    `print.lines`, `print.spots`, `print.rgb`, `print.overprintWhite`. The defaults are sheet-fed
    offset on coated paper: PSO Coated v3 (FOGRA51), 3 mm of bleed and of safety margin, 300 ppi
    (an error below 150), 300 % ink, lines of 0.25 pt. A specification is given with
-   `PreflightOptions.print` (`--spec FILE`); it is refused with another profile. The bleed and
+   `PreflightOptions.print` (`--spec FILE`); it is refused with another profile. With none given
+   the document's own publication contract speaks: its bleed, output intent and least resolution
+   replace the defaults, so the specification is stored in one place. The report carries the
+   specification it used (`print`). The bleed and
    output-intent rules are the contract's own functions.
 2. **Measured on the drawn page.** The rules read the display list inside its clips
    (`visible_extents`), so a master's, a cell's and an anchored object's art count as they

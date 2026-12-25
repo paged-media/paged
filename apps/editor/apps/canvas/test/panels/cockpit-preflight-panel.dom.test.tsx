@@ -343,6 +343,9 @@ describe("Preflight: the print check", () => {
     expect(h.root.textContent).toContain(
       "The bleed is 0 mm; 3 mm is needed on every side.",
     );
+    expect(
+      h.root.querySelector("[data-print-check-spec]")?.textContent,
+    ).toContain("PSO Coated v3: 3 mm bleed, 3 mm safety margin, 300 ppi");
     expect(h.root.querySelector("[data-print-check-ready]")).toBeNull();
     expect(h.root.querySelector("[data-print-check-earlier]")).toBeNull();
   });

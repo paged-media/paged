@@ -187,7 +187,12 @@ describe("Export center (paged.export-center)", () => {
       [...h.root.querySelectorAll("[data-export-other-job]")].map((r) =>
         r.getAttribute("data-export-other-job"),
       ),
-    ).toEqual(["builtin:press", "builtin:print", "builtin:screen"]);
+    ).toEqual([
+      "builtin:press",
+      "builtin:coated",
+      "builtin:print",
+      "builtin:screen",
+    ]);
 
     // The groups, in order; Source offers no workbook while none is open.
     expect(

@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Export PDF dialog's presets: the built-in three and the user's named
+// The Export PDF dialog's presets: the built-in ones and the user's named
 // ones as stored (`paged.exportPdf.presets.v1`).
 
 import { EXPORT_PDF } from "../messages";
@@ -59,7 +59,7 @@ export interface Preset extends StoredPreset {
   id: string;
 }
 
-/** The built-in presets: press, office print, screen. */
+/** The built-in presets: press, coated paper, office print, screen. */
 function builtInPresets(t: (key: string) => string): Preset[] {
   return [
     {
@@ -73,6 +73,22 @@ function builtInPresets(t: (key: string) => string): Preset[] {
         registrationMarks: true,
         colorBars: false,
         downsample: "off",
+      },
+    },
+    // The engine's `print-coated` profile (engine ADR 1511), but for the
+    // output intent: the document's own, else `defaultIntent`.
+    {
+      id: "builtin:coated",
+      name: t(EXPORT_PDF.presetCoated),
+      fields: {
+        standard: "pdfx4",
+        colorPolicy: "preserveNumbers",
+        useDocumentBleed: false,
+        bleedPt: "8.504",
+        cropMarks: false,
+        registrationMarks: false,
+        colorBars: false,
+        downsample: "300",
       },
     },
     {
