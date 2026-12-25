@@ -738,14 +738,20 @@ StrokeWeight="0.1" ItemTransform="1 0 0 1 0 0"/>"#;
     #[test]
     fn the_output_intent_is_the_profile_in_use() {
         use paged_test_resources::{skip, Resource};
-        let coated = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../corpus/profiles/eci/PSOcoated_v3.icc");
-        let Ok(icc) = std::fs::read(&coated) else {
-            skip!(
-                Resource::Icc,
-                "no PSO Coated v3 (scripts/fetch-profiles.sh --eci)"
-            );
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../corpus/profiles/default_cmyk.icc");
+        let Ok(mut icc) = std::fs::read(&path) else {
+            skip!(Resource::Icc, "no CMYK profile (scripts/fetch-profiles.sh)");
         };
+        // The press profile the repository can fetch, under the name of the
+        // printer's.
+        let (own, name) = (b"Artifex CMYK SWOP Profile\0", b"PSO Coated v3\0");
+        let at = icc
+            .windows(own.len())
+            .position(|w| w == own)
+            .expect("the profile's description");
+        icc[at..at + own.len()].fill(0);
+        icc[at..at + name.len()].copy_from_slice(name);
         let m = CanvasModel::load(
             "intent",
             &paged_canvas::blank::blank_idml(400.0, 400.0),

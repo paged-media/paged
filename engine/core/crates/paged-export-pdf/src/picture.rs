@@ -311,13 +311,16 @@ pub(crate) fn write_image(
     if let Some(r) = state.images.written.get(img, downsample_to) {
         return Some(*r);
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let ready = state.images.ready.take(img, downsample_to);
-    #[cfg(target_arch = "wasm32")]
-    let ready = None;
     let device = state.device_cmyk.clone();
-    let prepared =
-        ready.unwrap_or_else(|| prepare(img, downsample_to, &settings, device.as_deref()));
+    let now = || prepare(img, downsample_to, &settings, device.as_deref());
+    #[cfg(not(target_arch = "wasm32"))]
+    let prepared = state
+        .images
+        .ready
+        .take(img, downsample_to)
+        .unwrap_or_else(now);
+    #[cfg(target_arch = "wasm32")]
+    let prepared = now();
     let r = match prepared {
         Ok(prepared) => write(state, img, prepared, cmyk_working),
         Err(Unprepared::NoBytes) => {

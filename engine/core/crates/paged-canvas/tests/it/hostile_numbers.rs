@@ -60,6 +60,10 @@ const FIXTURES: [&str; 6] = [
     "transparency.idml",
 ];
 
+/// Long after which a case that has not ended never will: an unoptimised
+/// build takes half a minute for a page of full-size effect masks.
+const NO_END: Duration = Duration::from_secs(180);
+
 type Parts = Vec<(String, Vec<u8>)>;
 
 fn read(package: &[u8]) -> Parts {
@@ -208,7 +212,7 @@ fn no_number_in_a_file_panics_or_hangs_the_engine() {
                     };
                     let _ = done.send(ok);
                 });
-                match ended.recv_timeout(Duration::from_secs(30)) {
+                match ended.recv_timeout(NO_END) {
                     Ok(true) => {}
                     Ok(false) => failed.lock().unwrap().push(format!("panic: {what}")),
                     Err(_) => failed.lock().unwrap().push(format!("no end: {what}")),

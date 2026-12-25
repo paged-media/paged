@@ -22,6 +22,8 @@
 //! through this function. Output is a `ShapedRun` whose advances are in
 //! 1/64 pt so downstream layout can stay in integer arithmetic.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 /// A font ready for both shaping and metric/table reads.
@@ -41,7 +43,13 @@ pub struct Face<'a> {
     /// default location.
     font: harfrust::Font,
     metrics: ttf_parser::Face<'a>,
+    /// The shaping plans made so far, one per script, direction, language
+    /// and feature set. Making one costs more than shaping a line with it.
+    plans: RefCell<Vec<Rc<harfrust::ShapePlan>>>,
 }
+
+/// The most plans a face keeps; past it the oldest goes.
+const MAX_PLANS: usize = 16;
 
 /// A variation-axis setting, mirroring `rustybuzz::Variation`. The tag
 /// is a `ttf_parser::Tag` because call sites already build tags via
@@ -74,7 +82,11 @@ impl<'a> Face<'a> {
 
     fn new(data: &'a [u8], font: harfrust::Font, index: u32) -> Option<Self> {
         let metrics = ttf_parser::Face::parse(data, index).ok()?;
-        Some(Self { font, metrics })
+        Some(Self {
+            font,
+            metrics,
+            plans: RefCell::default(),
+        })
     }
 
     /// Set variation-axis values on both the shaping and the metric
@@ -88,6 +100,7 @@ impl<'a> Face<'a> {
                 harfrust::font::Variation::new(harfrust::Tag::new(&v.tag.to_bytes()), v.value)
             }))
             .build();
+        self.plans.get_mut().clear();
         for v in variations {
             self.metrics.set_variation(v.tag, v.value);
         }
@@ -97,6 +110,33 @@ impl<'a> Face<'a> {
     /// live in the wrapped `harfrust::Font`.
     pub fn shaper(&self) -> harfrust::ShaperFont<'_, '_> {
         harfrust::ShaperFont::new(&self.font)
+    }
+
+    /// The plan for what `buf` holds, set in `features`.
+    fn plan(
+        &self,
+        buf: &harfrust::Buffer,
+        features: &[harfrust::Feature],
+    ) -> Rc<harfrust::ShapePlan> {
+        let key = harfrust::ShapePlanKey::new(&self.font, buf.script(), buf.direction())
+            .language(buf.language())
+            .features(features);
+        let mut plans = self.plans.borrow_mut();
+        if let Some(plan) = plans.iter().find(|p| key.matches(p)) {
+            return plan.clone();
+        }
+        let plan = Rc::new(harfrust::ShapePlan::new(
+            &self.font,
+            buf.direction(),
+            buf.script(),
+            buf.language(),
+            features,
+        ));
+        if plans.len() == MAX_PLANS {
+            plans.remove(0);
+        }
+        plans.push(plan.clone());
+        plan
     }
 }
 
@@ -625,12 +665,15 @@ pub fn shape_run_with_features_at(
     }
     buf.guess_segment_properties();
     let hr_features = features.to_harfrust();
-    // The buffer is fresh and has a direction, which is all `shape`
-    // checks for.
+    let plan = face.plan(&buf, &hr_features);
+    // The buffer is fresh, and the plan is of its direction and script,
+    // which is all `shape` checks for.
     harfrust::shape(
         &face.shaper(),
         &mut buf,
-        harfrust::ShapeOptions::new().features(&hr_features),
+        harfrust::ShapeOptions::new()
+            .features(&hr_features)
+            .plan(Some(&plan)),
     )
     .expect("a fresh buffer with a direction shapes");
     let shaped = &buf;

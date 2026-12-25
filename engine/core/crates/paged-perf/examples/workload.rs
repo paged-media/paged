@@ -56,6 +56,13 @@ fn main() {
         std::fs::write(path, &bytes).expect("write .paged");
         println!("saved {path} ({} bytes)", bytes.len());
     }
+    let t = std::time::Instant::now();
+    let idml = w.model.export_idml().expect("export IDML");
+    println!(
+        "IDML: {} bytes in {:.0} ms",
+        idml.len(),
+        t.elapsed().as_secs_f32() * 1e3
+    );
     let story = w.body_story.clone();
     for _ in 0..3 {
         let t = std::time::Instant::now();

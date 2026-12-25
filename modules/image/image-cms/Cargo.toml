@@ -24,10 +24,10 @@ paged-color = { path = "../../../engine/core/crates/paged-color" }
 # The native differential oracle (spec §10.1 / D-11 §F.4): Little CMS, the
 # C library, is a test-only reference for the engine, never selected by
 # this crate. Always lcms2-sys's own copy (`static`), not a host library.
-lcms2 = { version = "6", features = ["static"] }
+lcms2 = { version = "~6.2", features = ["static"] }
 # lcms2-sys is already in the graph (transitive dep of lcms2 above); the
 # print-lane test reaches its raw FFI directly to synthesise a hermetic
 # LUT-bearing ICC profile (distinct A2B0/A2B1 tables) — the only way to
 # prove the engine honours per-intent LUTs, which lcms2's safe Pipeline
 # surface cannot assemble (no stage-insertion entry point). Dev-only.
-lcms2-sys = "4"
+lcms2-sys = "~4.0"

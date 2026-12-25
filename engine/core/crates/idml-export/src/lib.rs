@@ -1399,8 +1399,6 @@ pub(crate) fn write_package(
     // Walk the source archive in its original order. Each entry is
     // either substituted (patched body, re-deflated) or copied verbatim
     // with its already-compressed bytes.
-    let deflated = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
     for i in 0..src.len() {
         let name = {
             let entry = src.by_index_raw(i)?;
@@ -1427,7 +1425,7 @@ pub(crate) fn write_package(
             continue;
         }
         if let Some(body) = patched.get(&name) {
-            zip.start_file(&name, deflated)?;
+            zip.start_file(&name, zip_layout::deflated(body))?;
             zip.write_all(body)?;
         } else {
             let entry = src.by_index_raw(i)?;
@@ -1439,7 +1437,7 @@ pub(crate) fn write_package(
     // (entry order within the ZIP is irrelevant to the parser; the
     // designmap drives discovery, and `mimetype` stays first).
     for (name, body) in &new_entries {
-        zip.start_file(name.as_str(), deflated)?;
+        zip.start_file(name.as_str(), zip_layout::deflated(body))?;
         zip.write_all(body)?;
     }
 

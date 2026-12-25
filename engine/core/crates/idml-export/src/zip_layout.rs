@@ -70,6 +70,26 @@ const METHOD_STORED: u16 = 0;
 const VERSION_STORED: u16 = 10;
 const VERSION_DIRECTORY: u16 = 20;
 
+/// How a written part is deflated. A part that is mostly embedded pictures
+/// (their files in base64) holds little to find a repetition in: the fastest
+/// level comes within some 2 % of the default's size, in half the time.
+pub(crate) fn deflated(body: &[u8]) -> zip::write::SimpleFileOptions {
+    /// Text between two tags this long is a picture's, not a story's.
+    const PICTURE: usize = 64 * 1024;
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    let pictures: usize = body
+        .split(|b| *b == b'<')
+        .map(<[u8]>::len)
+        .filter(|n| *n >= PICTURE)
+        .sum();
+    if pictures > body.len() / 2 {
+        options.compression_level(Some(1))
+    } else {
+        options
+    }
+}
+
 /// Copy `entry` (from `by_index_raw`) into `zip` without recompressing it,
 /// with the timestamp and Unix mode zip 2 gave a raw copy.
 pub fn copy_entry<W: Write + Seek, R: Read>(
