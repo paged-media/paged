@@ -57,9 +57,13 @@ Two lessons:
 ## Known costs, measured and pinned
 
 - **Only PAINT writes keep the text caches.** A write that moves, resizes, wraps, hides or re-layers a page item, and every style, swatch or structural operation, still clears them and lays out every story (52 here). The body-story key already holds chain geometry and wrap shapes, so geometry writes are the next candidates; each needs the same digest-gate sweep before it joins the list.
-- **A first save deflates every photo again.** Images are container parts of their own (`paged/core/model/blobs/`), and a re-save of a loaded document carries them through as a raw zip copy (355 ms). The first save writes them through `write_paged`, which deflates every new part: 1.24 s, most of it spent compressing already-compressed JPEG, PNG and WebP. Storing them uncompressed needs a per-part option in plugin-publish.
 
 ## Fixed, with the measurement that found it
+
+- **A keystroke cost 45 ms, 24 ms now** (December 2026, native). More than a quarter of it measured every path of every page to fit transparency groups, on pages that have none; a sixth compared and hashed the 29 photos' bytes to see whether they had changed. A page without groups is not measured, and a picture's bytes are one shared buffer (`bytes::Bytes`) from the container to the decoder: the same buffer is the same picture.
+- **A paragraph style change cost 107 ms, 74 ms now.** The shaper compiled its plan for every run (now kept on the face), and every glyph lookup hashed its key twice with SipHash.
+- **IDML export cost 1.39 s, 0.86 s now**: four fifths of it deflated base64 pictures at the default level. A part that is mostly pictures takes the fastest, 2 % larger.
+- **A first save deflated every photo again** (1.24 s). Pictures are stored as they are.
 
 - **A frame write re-laid out every story** (52 emits, against 2 for a keystroke), because any non-text operation cleared the body-story emit cache. A write that only repaints a plain page item now keeps it (`Invalidation::PageItemPaint`, `crates/paged-canvas/tests/it/paint_invalidation.rs`): 0 emits, and the write costs about what a keystroke does.
 
