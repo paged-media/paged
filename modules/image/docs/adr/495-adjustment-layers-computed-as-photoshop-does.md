@@ -1,6 +1,6 @@
-# ADR 495 — Color Balance, Selective Color, Gradient Map and a tinted Black & White are Photoshop's
+# ADR 495 — Adjustment layers are computed as Photoshop does
 
-- **Status:** Accepted 2026-12-24. Amends [ADR 478](478-psd-write-depth.md) (which adjustments an import
+- **Status:** Accepted 2026-12-24, amended 2026-12-25 (Brightness/Contrast and Photo Filter). Amends [ADR 478](478-psd-write-depth.md) (which adjustments an import
   draws) and engine ADR 1037 (what these operations compute).
 - **Scope:** `paged-kernels` (`adjust.color_balance`, `adjust.selective_color`, `adjust.gradient_map`),
   `paged-image-adjust`, `paged-model`'s `RasterOp::BlackWhite`, `paged-psd`'s `layer_pixels.rs`,
@@ -44,6 +44,33 @@ picture adjustments, the layers and a saved document use it too.
 
 - A document that already uses Color Balance, Selective Color or Gradient Map looks different after this
   change: it looks as it would in Photoshop.
-- Still opened as one layer, by name: Brightness/Contrast, Vibrance and Photo Filter; a Color Balance
+- Still opened as one layer, by name: Vibrance; a Color Balance
   without Preserve Luminosity; a Gradient Map with uneven stops, moved midpoints, transparency, another
-  smoothness or another interpolation than Classic. One recorded setting each does not determine them.
+  smoothness or another interpolation than Classic.
+
+## Amendment 2026-12-25 — Brightness/Contrast and Photo Filter
+
+Both were recorded over many settings and are drawn; a PSD with one keeps its layers.
+
+1. **Brightness/Contrast** is a curve that leaves black and white where they are, brightness first. A
+   brighter setting `b` is a straight line of slope `m = 2^(b / 110)` up to the middle grey, then a cubic
+   to white that arrives with slope `1 / (1 + 12 (m - 1))`, no less than 0.1. Above 100 the rest is applied
+   after 100. A darker setting is the inverse of the brighter one. Contrast `c` is `x - 0.0152 c x (0.5 - x)`
+   below the middle grey and its mirror image above. It is evaluated as an 8-bit table, as Levels is.
+2. **`keepEnds`** on the `brightnessContrast` operation chooses that curve. Without it the operation stays the
+   straight line that Office's `a:lum` defines, so Office pictures and stored documents look as before.
+   A Brightness/Contrast layer made or edited in the Layers panel has it.
+3. **Photo Filter** multiplies the light, in XYZ relative to D50: `1 + density (filter / white - 1)` per
+   component. Preserve Luminosity then sets the source's 0.3/0.59/0.11 luminosity as the Color blend mode does.
+   It is within 0.7 levels at 16 bits. In an 8-bit document Photoshop rounds the luminosity to a whole
+   level first, which leaves up to 6 levels where a saturated colour is clipped (mean 0.5).
+   This changes the one Photo Filter kernel, so documents that use it look different from before.
+
+The colour sweep the first formulas were fitted to holds only full-value, fully saturated and neutral
+colours. `adjustment-grid` records 16 hues by 32 values by 32 saturations, and
+`adjustment_grid_photoshop.rs` holds the operations to it.
+
+**Vibrance is not drawn.** Its saturation half is a mix with the ProPhoto luminance in linear light, exact
+to 0.4 levels. Its vibrance half has a closed form at full value only; on mid-tones Photoshop moves the
+largest and the smallest channel by rules that depend on value and saturation together. A formula fitted
+to the sweep would be wrong for most of a photograph.

@@ -2838,6 +2838,7 @@ dependencies = [
  "paged-colour-math",
  "paged-geom",
  "paged-image-adjust",
+ "paged-model",
  "paged-pixel",
  "paged-psd",
  "paged-psd-fx",

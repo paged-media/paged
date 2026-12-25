@@ -294,3 +294,8 @@ migrate), `image-conformance` `filters_develop.rs` (the shaders held to the move
 
 `colorBalance`, `selectiveColor` and `gradientMap` follow Photoshop's measured formulas, and `blackWhite`
 has a `tintColor` (image ADR 495, with the distances). `duotone` is unchanged.
+
+## Amendment 2026-12-25 — Photoshop's Brightness/Contrast, and Photo Filter
+
+`brightnessContrast` has `keepEnds`: with it the operation is Photoshop's curve, without it the straight line
+it always was. `photoFilter` multiplies the light in XYZ, as Photoshop does (image ADR 495).

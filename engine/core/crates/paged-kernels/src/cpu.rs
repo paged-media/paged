@@ -232,20 +232,60 @@ pub fn threshold(a: Px, p: &AdjustThresholdParams) -> Px {
     Px([v, v, v, a.0[3]])
 }
 
-/// `adjust.photo_filter`.
+/// `adjust.photo_filter`: the filter multiplies the light in XYZ.
 pub fn photo_filter(a: Px, p: &AdjustPhotoFilterParams) -> Px {
-    let c = unpremul_rgb(a);
-    let tinted = [c[0] * p.fr, c[1] * p.fg, c[2] * p.fb];
-    let mut cp = [
-        mix1(c[0], tinted[0], p.density),
-        mix1(c[1], tinted[1], p.density),
-        mix1(c[2], tinted[2], p.density),
-    ];
+    let c = unpremul_rgb(a).map(|x| x.clamp(0.0, 1.0));
+    let dot = |m: [f32; 3], v: [f32; 3]| m[0] * v[0] + m[1] * v[1] + m[2] * v[2];
+    let mul = |m: [[f32; 3]; 3], v: [f32; 3]| m.map(|row| dot(row, v));
+    let filter = mul(SRGB_TO_XYZ_D50, [p.fr, p.fg, p.fb].map(srgb_to_linear));
+    let light = mul(SRGB_TO_XYZ_D50, c.map(srgb_to_linear));
+    let through =
+        [0, 1, 2].map(|i| light[i] * (1.0 + p.density * (filter[i] / D50_WHITE[i] - 1.0)));
+    let mut cp = mul(XYZ_D50_TO_SRGB, through).map(|v| linear_to_srgb(v.clamp(0.0, 1.0)));
     if p.preserve != 0 {
-        let d = lum3(c) - lum3(cp);
-        cp = cp.map(|x| (x + d).clamp(0.0, 1.0));
+        let lum = lum3(c);
+        let d = lum - lum3(cp);
+        cp = cp.map(|x| x + d);
+        let lo = cp[0].min(cp[1].min(cp[2]));
+        if lo < 0.0 {
+            cp = cp.map(|x| lum + (x - lum) * lum / (lum - lo).max(1e-6));
+        }
+        let hi = cp[0].max(cp[1].max(cp[2]));
+        if hi > 1.0 {
+            cp = cp.map(|x| lum + (x - lum) * (1.0 - lum) / (hi - lum).max(1e-6));
+        }
     }
     repremul(cp, a.0[3])
+}
+
+/// Linear sRGB to XYZ relative to D50, its white point and the inverse:
+/// the light a photo filter multiplies.
+const SRGB_TO_XYZ_D50: [[f32; 3]; 3] = [
+    [0.436_074_7, 0.385_064_9, 0.143_080_4],
+    [0.222_504_5, 0.716_878_6, 0.060_616_9],
+    [0.013_932_2, 0.097_104_5, 0.714_173_3],
+];
+const D50_WHITE: [f32; 3] = [0.964_22, 1.0, 0.825_21];
+const XYZ_D50_TO_SRGB: [[f32; 3]; 3] = [
+    [3.133_856_1, -1.616_866_7, -0.490_614_6],
+    [-0.978_768_4, 1.916_141_5, 0.033_454],
+    [0.071_945_3, -0.228_991_4, 1.405_242_7],
+];
+
+fn srgb_to_linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn linear_to_srgb(l: f32) -> f32 {
+    if l <= 0.003_130_8 {
+        l * 12.92
+    } else {
+        1.055 * l.powf(1.0 / 2.4) - 0.055
+    }
 }
 
 /// `adjust.channel_mixer`.

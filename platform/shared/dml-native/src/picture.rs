@@ -64,6 +64,7 @@ pub fn effects_of(ops: &[RasterOp], px_per_pt: Option<f64>) -> (Vec<ImageEffect>
             RasterOp::BrightnessContrast {
                 brightness,
                 contrast,
+                keep_ends: false,
             } => {
                 // The inverse of the import's slope: +50 % doubles it,
                 // −50 % halves it.
@@ -290,10 +291,12 @@ mod tests {
             RasterOp::BrightnessContrast {
                 brightness: 0.2,
                 contrast: 2.0,
+                keep_ends: false,
             },
             RasterOp::BrightnessContrast {
                 brightness: -0.1,
                 contrast: 0.5,
+                keep_ends: false,
             },
             RasterOp::Duotone {
                 shadow: [0.0, 0.0, 0.2],

@@ -78,6 +78,16 @@ export const STIMULI = {
     const h = (x / SIZE) * 360;
     return y < 60 ? hsv(h, 1, (y + 4) / 64) : hsv(h, (SIZE - 8 - y) / 60, 1);
   },
+  // Adjustments again: 16 hues, each a 32 x 32 grid of value and
+  // saturation. The sweep above holds no muted mid-tone, and a formula
+  // fitted to it alone can be wrong for one.
+  "colour-grid": (x, y) => {
+    const i = y * SIZE + x;
+    const hue = [
+      0, 15, 30, 37.5, 45, 60, 90, 120, 180, 210, 240, 270, 300, 315, 330, 345,
+    ][i >> 10];
+    return hsv(hue, ((i & 31) + 1) / 32, (((i >> 5) & 31) + 1) / 32);
+  },
   // Blend modes: two layers whose channels sweep independently, so every
   // (backdrop, source) pair along the 0..1 square is visited.
   "blend-bottom": (x, y) => [x / N, y / N, ((x + y) % SIZE) / N],

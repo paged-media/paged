@@ -418,9 +418,8 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   (measured 9.9–50 ΔE00 p95 off on synthetic tiles), when it has no real merged data, or when
   its RGB flatten is more than 8 levels off the converted composite on over 1 % of the pixels or
   more than 2 levels off on over 5 % (a tint: Multiply over pale stock). Every Photoshop
-  adjustment kind but Color Lookup is read and all are drawn but Brightness/Contrast, Vibrance
-  and Photo Filter, which still open flattened (measured 25–89 levels from Photoshop; image
-  ADRs 478 and 495); fill opacity on a special mode still declines (the in-app model is unverified).
+  adjustment kind but Color Lookup is read and all are drawn but Vibrance, which still opens
+  flattened (measured 77 levels from Photoshop; image ADRs 478 and 495); fill opacity on a special mode still declines (the in-app model is unverified).
   Layers Photoshop writes for a 16-bit document (the `Lr16` block) are read into the layer list
   at parse and import like any others (ADR 478). Across the 157-file private corpus, 76 files open as layers and are measured
   against Photoshop's composite (3 did on 2026-10-04), all but one within 1.5 % of pixels more

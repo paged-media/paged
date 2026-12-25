@@ -1046,6 +1046,7 @@ impl Mapper {
                         RasterOp::BrightnessContrast {
                             brightness: bright.clamp(-1.0, 1.0) as f32,
                             contrast: (slope as f32).min(10.0),
+                            keep_ends: false,
                         },
                     )
                 }

@@ -176,6 +176,7 @@ pub fn raster_op(adj: &Adjustment) -> RasterOp {
         } => RasterOp::BrightnessContrast {
             brightness: *brightness as f32 / 255.0,
             contrast: 1.0 + *contrast as f32 / 100.0,
+            keep_ends: true,
         },
         Adjustment::ColorBalance {
             shadows,
@@ -319,6 +320,7 @@ pub fn psd_adjustment(op: &RasterOp) -> Option<Adjustment> {
         RasterOp::BrightnessContrast {
             brightness,
             contrast,
+            ..
         } => Adjustment::BrightnessContrast {
             brightness: (brightness * 255.0).round() as i32,
             contrast: pct(contrast - 1.0),

@@ -893,14 +893,14 @@ fn adjust(a: vec4<f32>) -> vec4<f32> {
 
 // ─────────────────────────── photo_filter ──────────────────────────
 //
-// A colored-gel filter: the filter color multiplies the light passing
-// through (absorption model), `density` fades the effect in, and the
-// preserve-luminosity flag restores the original luma:
-//   tinted = c · filter_rgb
-//   c'     = mix(c, tinted, density)
-//   if preserve ≠ 0: c'' = clamp(c' + splat(lum(c) − lum(c')), 0, 1)
+// Photoshop's Photo Filter (image ADR 495): the filter multiplies the
+// light, in XYZ relative to D50, and `density` fades it from white:
+//   t  = xyz(lin(c)) · mix(1, xyz(lin(filter)) / white, density)
+//   c' = enc(clamp(rgb(t), 0, 1))
+//   if preserve ≠ 0: c' takes the luminosity of c, as the Color blend
+//   mode does (0.3/0.59/0.11, clipped towards that luminosity)
 // on UNpremultiplied rgb; re-premultiplied, alpha preserved. density 0 =
-// identity.
+// identity. The scalar reference is `cpu::photo_filter`.
 
 const PHOTO_FILTER_PARAMS_FIELDS: &[ParamField] = &[
     ParamField {
@@ -925,8 +925,8 @@ const PHOTO_FILTER_PARAMS_FIELDS: &[ParamField] = &[
     },
 ];
 
-/// c' = mix(c, c·filter, density) with optional luminosity restore on
-/// unpremult rgb; re-premultiplied, alpha preserved.
+/// The light through a coloured filter, in XYZ, with optional luminosity
+/// restore; on unpremult rgb, re-premultiplied, alpha preserved.
 pub static ADJUST_PHOTO_FILTER: KernelDef = KernelDef {
     id: "adjust.photo_filter",
     class: KernelClass::Point,
@@ -938,7 +938,7 @@ pub static ADJUST_PHOTO_FILTER: KernelDef = KernelDef {
     wgsl: PHOTO_FILTER_WGSL,
     module: true,
     mip_exact: true,
-    gpu_tolerance: Tolerance::ChannelEpsF16(4),
+    gpu_tolerance: Tolerance::ChannelEpsF16(12),
 };
 
 const PHOTO_FILTER_WGSL: &str = adjust_wgsl!(
@@ -951,15 +951,38 @@ const PHOTO_FILTER_WGSL: &str = adjust_wgsl!(
     _abi_pad: u32,
 }",
     "
+fn pf_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+fn pf_encoded(l: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(l, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), l * 12.92, l <= vec3<f32>(0.0031308));
+}
 fn adjust(a: vec4<f32>) -> vec4<f32> {
-    let c = unpremul_rgb(a);
-    let fcol = vec3<f32>(params.fr, params.fg, params.fb);
-    let tinted = c * fcol;
-    var cp = mix(c, tinted, vec3<f32>(params.density));
+    let c = clamp(unpremul_rgb(a), vec3<f32>(0.0), vec3<f32>(1.0));
+    let to_xyz = mat3x3<f32>(
+        vec3<f32>(0.4360747, 0.2225045, 0.0139322),
+        vec3<f32>(0.3850649, 0.7168786, 0.0971045),
+        vec3<f32>(0.1430804, 0.0606169, 0.7141733));
+    let to_rgb = mat3x3<f32>(
+        vec3<f32>(3.1338561, -0.9787684, 0.0719453),
+        vec3<f32>(-1.6168667, 1.9161415, -0.2289914),
+        vec3<f32>(-0.4906146, 0.0334540, 1.4052427));
+    let white = vec3<f32>(0.96422, 1.0, 0.82521);
+    let filt = to_xyz * pf_linear(vec3<f32>(params.fr, params.fg, params.fb)) / white;
+    let through = (to_xyz * pf_linear(c)) * (vec3<f32>(1.0) + params.density * (filt - vec3<f32>(1.0)));
+    var cp = pf_encoded(clamp(to_rgb * through, vec3<f32>(0.0), vec3<f32>(1.0)));
     if (params.preserve != 0u) {
-        let lum0 = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
-        let lum1 = 0.3 * cp.r + 0.59 * cp.g + 0.11 * cp.b;
-        cp = clamp(cp + vec3<f32>(lum0 - lum1), vec3<f32>(0.0), vec3<f32>(1.0));
+        let w = vec3<f32>(0.3, 0.59, 0.11);
+        let lum = dot(c, w);
+        cp = cp + vec3<f32>(lum - dot(cp, w));
+        let lo = min(cp.r, min(cp.g, cp.b));
+        if (lo < 0.0) {
+            cp = vec3<f32>(lum) + (cp - vec3<f32>(lum)) * lum / max(lum - lo, 1e-6);
+        }
+        let hi = max(cp.r, max(cp.g, cp.b));
+        if (hi > 1.0) {
+            cp = vec3<f32>(lum) + (cp - vec3<f32>(lum)) * (1.0 - lum) / max(hi - lum, 1e-6);
+        }
     }
     return vec4<f32>(cp * a.a, a.a);
 }

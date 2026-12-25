@@ -70,13 +70,13 @@ fn dir() -> PathBuf {
 }
 
 /// A 16-bit RGB image as [0, 1] floats.
-struct Img {
+pub(crate) struct Img {
     w: usize,
     h: usize,
-    px: Vec<[f64; 3]>,
+    pub(crate) px: Vec<[f64; 3]>,
 }
 
-fn read_png16(path: &Path) -> Img {
+pub(crate) fn read_png16(path: &Path) -> Img {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let mut dec = PngDecoder::new(ZCursor::new(&bytes));
     let res = dec
@@ -274,9 +274,15 @@ fn adjust_case(id: &str) -> Ours {
                 .map(|(i, o)| (i / 255.0, o / 255.0)),
             ))
         }
+        // Photoshop's curve is an 8-bit table, as its Levels is.
+        "brightness-contrast" => {
+            p.curve_lut = Some(paged_image_adjust::tables::brightness_contrast_table(
+                30.0, 40.0,
+            ));
+        }
         "exposure+1" => p.exposure_ev = 1.0,
         "exposure-0.5" => p.exposure_ev = -0.5,
-        "brightness-contrast-legacy" | "brightness-contrast" => {
+        "brightness-contrast-legacy" => {
             p.brightness = 30.0 / 255.0;
             p.contrast = 1.4;
         }

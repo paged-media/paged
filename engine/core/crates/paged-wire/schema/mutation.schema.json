@@ -13081,7 +13081,7 @@
           ]
         },
         {
-          "description": "Brightness as an offset (−1..=1) and contrast as a slope about\nmid-grey (1 the identity). `adjust.brightness_contrast`.",
+          "description": "Brightness as an offset (−1..=1) and contrast as a slope about\nmid-grey (1 the identity). `adjust.brightness_contrast`.\nWith `keep_ends` it is Photoshop's Brightness/Contrast (image ADR\n495): curves that leave black and white where they are, `brightness`\nin 255ths of its −150..=150 and `contrast` one more than its\n−50..=100 %. Without, the straight line of Office's `a:lum`.",
           "type": "object",
           "properties": {
             "op": {
@@ -13095,6 +13095,9 @@
             "contrast": {
               "type": "number",
               "format": "float"
+            },
+            "keepEnds": {
+              "type": "boolean"
             }
           },
           "required": [

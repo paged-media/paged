@@ -479,11 +479,7 @@ const UNMODELLED: &[(&[u8; 4], &str)] = &[
 /// Photoshop 27.10 wrote (`modules/image/image-conformance/fixtures/
 /// photoshop/adjustment-layers*`, the stack's fold vs Photoshop's merged
 /// composite, 8-bit levels, max over the colour sweep) [OBS].
-const NOT_REPRODUCED: &[(&[u8; 4], &str)] = &[
-    (b"brit", "Brightness/Contrast (25 levels from Photoshop)"),
-    (b"vibA", "Vibrance (77 levels from Photoshop)"),
-    (b"phfl", "Photo Filter (89 levels from Photoshop)"),
-];
+const NOT_REPRODUCED: &[(&[u8; 4], &str)] = &[(b"vibA", "Vibrance (77 levels from Photoshop)")];
 
 /// Blend modes a CMYK document's layers may use and still import. The
 /// plates are converted to RGB one by one and the stack blends in RGB,

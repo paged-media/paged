@@ -129,7 +129,7 @@ fn apply_tables(px: &mut [Px], channels: Option<[[u8; 256]; 3]>, composite: Opti
 }
 
 /// A table that is not the identity, or none.
-fn non_identity(t: [u8; 256]) -> Option<[u8; 256]> {
+pub fn non_identity(t: [u8; 256]) -> Option<[u8; 256]> {
     (t != tables::identity_table()).then_some(t)
 }
 
@@ -261,6 +261,16 @@ fn apply_op(px: &mut [Px], w: usize, h: usize, op: &RasterOp, scale: f32) {
         RasterOp::BrightnessContrast {
             brightness,
             contrast,
+            keep_ends: true,
+        } => apply_tables(
+            px,
+            None,
+            non_identity(tables::keep_ends_table(brightness, contrast)),
+        ),
+        RasterOp::BrightnessContrast {
+            brightness,
+            contrast,
+            keep_ends: false,
         } => {
             let p = AdjustBrightnessContrastParams::new(brightness, contrast);
             point(px, |a| cpu::brightness_contrast(a, &p));

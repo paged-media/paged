@@ -522,27 +522,57 @@ pub(crate) fn threshold_ref(a: Px, _b: Px, p: &AdjustThresholdParams) -> Px {
     Px([v, v, v, a.0[3]])
 }
 
+/// The light through the filter, in XYZ (D50), then the Color blend mode's
+/// luminosity: written in f64 from the formula, not from the kernel.
 pub(crate) fn photo_filter_ref(a: Px, _b: Px, p: &AdjustPhotoFilterParams) -> Px {
-    let c = unpremul(a);
-    let al = a.0[3];
-    let tinted = [c[0] * p.fr, c[1] * p.fg, c[2] * p.fb];
-    // mix(c, tinted, density) per channel.
-    let mut cp = [
-        c[0] * (1.0 - p.density) + tinted[0] * p.density,
-        c[1] * (1.0 - p.density) + tinted[1] * p.density,
-        c[2] * (1.0 - p.density) + tinted[2] * p.density,
+    const M: [[f64; 3]; 3] = [
+        [0.4360747, 0.3850649, 0.1430804],
+        [0.2225045, 0.7168786, 0.0606169],
+        [0.0139322, 0.0971045, 0.7141733],
     ];
+    const INV: [[f64; 3]; 3] = [
+        [3.1338561, -1.6168667, -0.4906146],
+        [-0.9787684, 1.9161415, 0.0334540],
+        [0.0719453, -0.2289914, 1.4052427],
+    ];
+    let mul =
+        |m: [[f64; 3]; 3], v: [f64; 3]| m.map(|r| r.iter().zip(v).map(|(a, b)| a * b).sum::<f64>());
+    let lin = |c: f64| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let enc = |l: f64| {
+        if l <= 0.0031308 {
+            l * 12.92
+        } else {
+            1.055 * l.powf(1.0 / 2.4) - 0.055
+        }
+    };
+    let c = unpremul(a).map(|x| f64::from(x).clamp(0.0, 1.0));
+    let filter = mul(M, [p.fr, p.fg, p.fb].map(|x| lin(f64::from(x))));
+    let white = mul(M, [1.0; 3]);
+    let light = mul(M, c.map(lin));
+    let t =
+        [0, 1, 2].map(|i| light[i] * (1.0 + f64::from(p.density) * (filter[i] / white[i] - 1.0)));
+    let mut cp = mul(INV, t).map(|v| enc(v.clamp(0.0, 1.0)));
     if p.preserve != 0 {
-        let lum0 = lum3(c);
-        let lum1 = lum3(cp);
-        let d = lum0 - lum1;
-        cp = [
-            (cp[0] + d).clamp(0.0, 1.0),
-            (cp[1] + d).clamp(0.0, 1.0),
-            (cp[2] + d).clamp(0.0, 1.0),
-        ];
+        let lum = |c: [f64; 3]| 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+        let (l, d) = (lum(c), lum(c) - lum(cp));
+        cp = cp.map(|x| x + d);
+        let lo = cp.iter().copied().fold(f64::MAX, f64::min);
+        if lo < 0.0 {
+            cp = cp.map(|x| l + (x - l) * l / (l - lo).max(1e-6));
+        }
+        let hi = cp.iter().copied().fold(f64::MIN, f64::max);
+        if hi > 1.0 {
+            cp = cp.map(|x| l + (x - l) * (1.0 - l) / (hi - l).max(1e-6));
+        }
     }
-    Px([cp[0] * al, cp[1] * al, cp[2] * al, al])
+    let al = a.0[3];
+    Px([cp[0] as f32 * al, cp[1] as f32 * al, cp[2] as f32 * al, al])
 }
 
 pub(crate) fn channel_mixer_ref(a: Px, _b: Px, p: &AdjustChannelMixerParams) -> Px {

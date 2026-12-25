@@ -125,7 +125,10 @@ fn chain_stages(op: &RasterOp) -> Option<(u8, u8)> {
             ..
         } => (1, 1),
         RasterOp::WhiteBalance { .. } => (2, 2),
-        RasterOp::BrightnessContrast { .. } => (5, 5),
+        // Photoshop's is a table, not the chain's straight line.
+        RasterOp::BrightnessContrast {
+            keep_ends: false, ..
+        } => (5, 5),
         RasterOp::ColorBalance { .. } => (6, 6),
         RasterOp::PhotoFilter { .. } => (7, 7),
         RasterOp::ChannelMixer { .. } => (8, 8),
@@ -177,6 +180,14 @@ fn op_tables(op: &RasterOp) -> Option<Tables> {
             // the composite one, which is always applied (identity or not).
             Some((rgb, Some(tables::levels_table(&master))))
         }
+        RasterOp::BrightnessContrast {
+            brightness,
+            contrast,
+            keep_ends: true,
+        } => Some((
+            None,
+            paged_image_adjust::non_identity(tables::keep_ends_table(*brightness, *contrast)),
+        )),
         RasterOp::Curves { points, channels } => {
             Some(paged_image_adjust::curves_tables(points, channels.as_ref()))
         }
@@ -195,6 +206,7 @@ fn set_stage(p: &mut AdjustParams, op: &RasterOp) {
         RasterOp::BrightnessContrast {
             brightness,
             contrast,
+            ..
         } => {
             p.brightness = brightness;
             p.contrast = contrast;
@@ -403,6 +415,7 @@ impl AdjustmentOps {
             ops.push(RasterOp::BrightnessContrast {
                 brightness: p.brightness,
                 contrast: p.contrast,
+                keep_ends: false,
             });
         }
         if p.color_balance != ColorBalanceParams::default() {
@@ -542,6 +555,7 @@ impl AdjustmentOps {
             "brightnessContrast" => RasterOp::BrightnessContrast {
                 brightness: 0.0,
                 contrast: 1.0,
+                keep_ends: true,
             },
             "levels" => RasterOp::levels(LevelsRecord::IDENTITY),
             "curves" => RasterOp::curves(Vec::new()),
@@ -654,6 +668,7 @@ impl AdjustmentOps {
             RasterOp::BrightnessContrast {
                 brightness,
                 contrast,
+                ..
             } => vec![lv(*brightness), pc(contrast - 1.0)],
             RasterOp::Levels {
                 in_black,
@@ -836,6 +851,7 @@ impl AdjustmentOps {
                 RasterOp::BrightnessContrast {
                     brightness: c(values[0], -150.0, 150.0) / 255.0,
                     contrast: 1.0 + c(values[1], -50.0, 100.0) / 100.0,
+                    keep_ends: true,
                 }
             }
             "levels" => {

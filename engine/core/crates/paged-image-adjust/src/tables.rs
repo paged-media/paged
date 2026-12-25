@@ -74,6 +74,79 @@ pub fn exposure_table(exposure: f32, offset: f32, gamma: f32) -> [u8; 256] {
     lut
 }
 
+/// Photoshop's Brightness/Contrast (the one that is not "legacy") as a
+/// table: `brightness` −150..=150, then `contrast` −50..=100 (image ADR 495).
+/// Black and white stay where they are.
+pub fn brightness_contrast_table(brightness: f64, contrast: f64) -> [u8; 256] {
+    std::array::from_fn(|i| {
+        let v = contrast_curve(brightness_curve(i as f64 / 255.0, brightness), contrast);
+        (v * 255.0).round().clamp(0.0, 255.0) as u8
+    })
+}
+
+/// One brightness step of at most 100: a straight line of slope
+/// `2^(b / 110)` up to the middle of the range, then a cubic to white that
+/// arrives at slope `1 / (1 + 12 (slope − 1))`, no less than a tenth.
+fn brighten_step(x: f64, b: f64) -> f64 {
+    let slope = (b / 110.0).exp2();
+    let knee = 0.5 / slope;
+    if x <= knee {
+        return slope * x;
+    }
+    let span = 1.0 - knee;
+    let (start, end) = (
+        slope * span,
+        (1.0 / (1.0 + 12.0 * (slope - 1.0))).max(0.1) * span,
+    );
+    let u = ((x - knee) / span).min(1.0);
+    let (u2, u3) = (u * u, u * u * u);
+    0.5 + start * (u - 2.0 * u2 + u3) + end * (u3 - u2) + 0.5 * (3.0 * u2 - 2.0 * u3)
+}
+
+/// Brighter runs in steps of 100; darker is the inverse of brighter.
+fn brightness_curve(x: f64, b: f64) -> f64 {
+    let up = |x: f64, b: f64| {
+        if b > 100.0 {
+            brighten_step(brighten_step(x, 100.0), b - 100.0)
+        } else {
+            brighten_step(x, b)
+        }
+    };
+    if b >= 0.0 {
+        return up(x, b);
+    }
+    // Increasing on 0..=1, so bisection finds the one input.
+    let (mut lo, mut hi) = (0.0f64, 1.0f64);
+    for _ in 0..48 {
+        let mid = 0.5 * (lo + hi);
+        if up(mid, -b) < x {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    0.5 * (lo + hi)
+}
+
+/// Two parabolas that meet in the middle grey.
+fn contrast_curve(x: f64, c: f64) -> f64 {
+    let half = |t: f64| t - 0.0152 * c * t * (0.5 - t);
+    if x <= 0.5 {
+        half(x)
+    } else {
+        1.0 - half(1.0 - x)
+    }
+}
+
+/// The table of a `keep_ends` Brightness/Contrast op, from its fractions.
+pub fn keep_ends_table(brightness: f32, contrast: f32) -> [u8; 256] {
+    let c = f64::from(contrast);
+    brightness_contrast_table(
+        level(brightness).clamp(-150.0, 150.0),
+        (((c - 1.0) * 1e4).round() / 100.0).clamp(-50.0, 100.0),
+    )
+}
+
 /// A curve as a table — Photoshop's natural cubic spline through `points`
 /// (`[input, output]`, 0..=1).
 pub fn curve_table(points: &[[f32; 2]]) -> [u8; 256] {
@@ -240,5 +313,40 @@ mod tests {
         assert_eq!(levels_table(&LevelsRecord::IDENTITY), identity_table());
         assert_eq!(exposure_table(0.0, 0.0, 1.0), identity_table());
         assert_eq!(curve_table(&[[0.0, 0.0], [1.0, 1.0]]), identity_table());
+    }
+}
+
+#[cfg(test)]
+mod brightness_contrast_tests {
+    use super::*;
+
+    /// Photoshop 27.10's answers at inputs 32, 96, 160 and 224, 16 bits
+    /// rounded to a tenth of a level (image ADR 495).
+    #[test]
+    #[allow(non_snake_case)]
+    fn brightness_contrast_is_photoshops__feat__images_graphics_image_filter_stack() {
+        for (b, c, want) in [
+            (150.0, 0.0, [82.0, 214.1, 248.8, 254.3]),
+            (50.0, 0.0, [43.7, 131.0, 203.6, 245.7]),
+            (-100.0, 0.0, [17.0, 50.9, 87.1, 146.8]),
+            (0.0, 100.0, [13.7, 77.5, 178.6, 241.9]),
+            (0.0, -50.0, [41.0, 104.7, 150.9, 215.1]),
+            (100.0, 100.0, [35.7, 194.6, 246.4, 254.1]),
+        ] {
+            let t = brightness_contrast_table(b, c);
+            for (x, w) in [32usize, 96, 160, 224].into_iter().zip(want) {
+                assert!(
+                    (f64::from(t[x]) - w).abs() <= 1.6,
+                    "{b}/{c} at {x}: {} not {w}",
+                    t[x]
+                );
+            }
+        }
+        assert_eq!(brightness_contrast_table(0.0, 0.0), identity_table());
+        for (b, c) in [(150.0, 100.0), (-150.0, -50.0), (37.0, -12.0)] {
+            let t = brightness_contrast_table(b, c);
+            assert_eq!((t[0], t[255]), (0, 255));
+            assert!(t.windows(2).all(|w| w[0] <= w[1]));
+        }
     }
 }

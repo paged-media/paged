@@ -1254,11 +1254,11 @@
   state_row: image.kernel.family-t2
   class: point
   mip_exact: true
-  gpu_tolerance: { kind: channel_eps_f16, value: 4 }
+  gpu_tolerance: { kind: channel_eps_f16, value: 12 }
   oracle: none
   status: implemented
   provenance:
-    - "photo filter: gel-absorption mix(c, c*filter, density) + optional luminosity restore; semantics defined in-file; no reference reading"
+    - "photo filter: the filter multiplies the light in XYZ (D50), density fades it from white, Preserve Luminosity as the Color blend mode; FITTED to Photoshop 27.10's recorded answers (image ADR 495), no reference code read"
   tests:
     rust: ["image-conformance/tests/it/family_adjust.rs"]
 

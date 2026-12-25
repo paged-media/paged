@@ -75,10 +75,13 @@ const DIRS: [&str; 2] = ["adjustment-layers", "adjustment-layers-ext"];
 /// Recorded 2026-12-24 (image ADR 495), the formulas fitted to these
 /// files: Color Balance (was 109), Gradient Map (50), Selective Color (47)
 /// and a tinted Black & White are drawn, within a few levels.
+///
+/// Recorded 2026-12-25: Brightness/Contrast (was 25) and Photo Filter (89)
+/// are drawn too. Vibrance alone is declined.
 const EXPECT: &[(&str, Result<u8, &str>)] = &[
     ("black-white", Ok(1)),
     ("black-white-tint", Ok(7)),
-    ("brightness-contrast", Err("Brightness/Contrast")),
+    ("brightness-contrast", Ok(1)),
     ("channel-mixer", Ok(1)),
     ("channel-mixer-mono", Ok(1)),
     ("color-balance", Ok(4)),
@@ -101,7 +104,9 @@ const EXPECT: &[(&str, Result<u8, &str>)] = &[
     ("invert-clipped", Ok(0)),
     ("levels-channels", Ok(2)),
     ("levels-composite", Ok(3)),
-    ("photo-filter", Err("Photo Filter")),
+    // Photoshop rounds the luminosity to a whole level in an 8-bit document and
+    // the clip multiplies that; the same setting is within 0.7 at 16 bits.
+    ("photo-filter", Ok(6)),
 ];
 
 fn flatten(file: &PsdFile) -> Result<Vec<u8>, String> {

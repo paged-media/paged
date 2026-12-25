@@ -157,7 +157,16 @@ pub enum RasterOp {
     },
     /// Brightness as an offset (−1..=1) and contrast as a slope about
     /// mid-grey (1 the identity). `adjust.brightness_contrast`.
-    BrightnessContrast { brightness: f32, contrast: f32 },
+    /// With `keep_ends` it is Photoshop's Brightness/Contrast (image ADR
+    /// 495): curves that leave black and white where they are, `brightness`
+    /// in 255ths of its −150..=150 and `contrast` one more than its
+    /// −50..=100 %. Without, the straight line of Office's `a:lum`.
+    BrightnessContrast {
+        brightness: f32,
+        contrast: f32,
+        #[serde(default, skip_serializing_if = "is_false")]
+        keep_ends: bool,
+    },
     /// Photoshop's Levels: input black and white points, the midtone
     /// gamma (1 the identity), output black and white — the composite
     /// record — and optionally one record per channel (`channels`: red,
@@ -333,6 +342,7 @@ struct RasterOpWire {
     gamma: Option<f32>,
     brightness: Option<f32>,
     contrast: Option<f32>,
+    keep_ends: Option<bool>,
     in_black: Option<f32>,
     in_white: Option<f32>,
     out_black: Option<f32>,
@@ -407,6 +417,7 @@ impl RasterOpWire {
             "brightnessContrast" => RasterOp::BrightnessContrast {
                 brightness: need(self.brightness, "brightness")?,
                 contrast: need(self.contrast, "contrast")?,
+                keep_ends: self.keep_ends.unwrap_or(false),
             },
             "levels" => RasterOp::Levels {
                 in_black: need(self.in_black, "inBlack")?,
@@ -619,6 +630,7 @@ impl RasterOp {
             RasterOp::BrightnessContrast {
                 brightness,
                 contrast,
+                ..
             } => {
                 fin(&[brightness, contrast])
                     && signed(brightness)
