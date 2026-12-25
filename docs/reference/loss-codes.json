@@ -1053,6 +1053,12 @@
       "meaning": "A blend mode over an item that blends itself keeps the inner one."
     },
     {
+      "code": "blend.plusLighter",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "The plus-lighter blend mode, which the document model does not have, is drawn as Normal."
+    },
+    {
       "code": "clip.compound",
       "component": "engine/paged-svg",
       "severity": "approximated",

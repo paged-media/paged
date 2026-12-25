@@ -986,6 +986,15 @@ pub(crate) fn mesh_image(
     Some((raster.clone(), local_to_px * affine_of(&raster.to_local)))
 }
 
+/// Empty a CPU render context and give it a new size, keeping its memory.
+#[cfg(feature = "cpu")]
+pub(crate) fn reset_to(ctx: &mut vello_cpu::RenderContext, width: u16, height: u16) {
+    ctx.reset_with(vello_cpu::ResetOptions {
+        size: Some((width, height)),
+        shrink: false,
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
