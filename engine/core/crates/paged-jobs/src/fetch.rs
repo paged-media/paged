@@ -793,8 +793,8 @@ mod client {
     }
 
     /// The `ring` provider (core ADR 1014, amendment 5). rustls 0.23.48 deprecates
-    /// it for having no post-quantum key exchange; the provider it names instead
-    /// links a C library.
+    /// it for having no post-quantum key exchange; aws-lc-rs, which has
+    /// one, needs cmake and a larger C toolchain.
     #[allow(deprecated)]
     fn ring_provider() -> rustls::crypto::CryptoProvider {
         rustls::crypto::ring::default_provider()
@@ -802,10 +802,6 @@ mod client {
 
     /// rustls on `ring` with the platform's roots (none for plain http,
     /// which needs no trust store).
-    #[expect(
-        deprecated,
-        reason = "ring has no post-quantum key exchange; it stays because aws-lc-rs needs cmake and a larger C toolchain (ADR 1014, amendment 5)"
-    )]
     pub fn tls_config(url: &str) -> Result<TlsConfig, String> {
         let roots = if url
             .get(..8)
