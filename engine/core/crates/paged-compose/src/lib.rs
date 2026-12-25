@@ -56,7 +56,7 @@ pub use display_list::{
 };
 pub use extent::{
     command_extents, fit_transparency_group_bounds, lift_photoshop_fill_blends,
-    transparency_group_overflow, GroupFit, GROUP_AA_PAD_PT,
+    transparency_group_overflow, visible_extents, GroupFit, GROUP_AA_PAD_PT,
 };
 pub use glyph::{GlyphOutliner, TtfOutliner, UnitSquareOutliner};
 pub use ink_routing::{InkDestination, InkRouting, RoutedInks};

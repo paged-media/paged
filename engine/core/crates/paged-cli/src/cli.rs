@@ -180,15 +180,28 @@ pub enum Command {
     /// Preflight the document (engine ADR 1352): check it against a
     /// profile — `basic`, InDesign's [Basic] checks (missing and modified
     /// links, missing fonts, overset text, unresolved variables) and the
-    /// engine's own render findings and a template's findings — and print
-    /// the findings. A rule this document cannot be checked by is listed
-    /// as unavailable, with why.
+    /// engine's own render findings and a template's findings; `print`,
+    /// those and what a printer asks for (output intent, bleed, safety
+    /// margin, resolution, ink limit, thin lines) — and print the
+    /// findings. A rule this document cannot be checked by is listed as
+    /// unavailable, with why. A finished PDF is read back instead: its
+    /// boxes, fonts, picture resolution and output intent, and where it
+    /// breaks the PDF/X level it declares.
     Preflight {
-        /// IDML or `.paged` document.
+        /// IDML or `.paged` document, or a finished PDF.
         doc: PathBuf,
-        /// The profile (default `basic`).
+        /// The profile: basic, contract or print (default `basic`; `print`
+        /// with `--spec`).
         #[arg(long)]
         profile: Option<String>,
+        /// The printer's specification, a JSON file: outputIntent, bleedPt,
+        /// safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors.
+        /// What it leaves out is as for sheet-fed offset on coated paper.
+        #[arg(long, value_name = "FILE")]
+        spec: Option<PathBuf>,
+        /// Fail (exit 1) when there is an error.
+        #[arg(long)]
+        strict: bool,
         /// Print the report as JSON instead of text.
         #[arg(long)]
         json: bool,

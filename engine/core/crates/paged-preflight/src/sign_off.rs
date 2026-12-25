@@ -125,6 +125,7 @@ pub fn sign_off(
         model,
         &PreflightOptions {
             profile: Some("contract".into()),
+            ..Default::default()
         },
         reports,
     )?;

@@ -269,10 +269,11 @@ pub fn write_fonts(
         let scale = 1000.0 / units;
 
         let old_gids: Vec<u16> = glyph_remapper.remapped_gids().collect();
+        let own_name = postscript_name(&face).unwrap_or_else(|| format!("PAGED{font_id}"));
         let base_name = if whole_remapper.is_some() {
-            format!("PAGED{font_id}")
+            own_name
         } else {
-            format!("{}+PAGED{}", subset_tag(&old_gids), font_id)
+            format!("{}+{own_name}", subset_tag(*font_id, &old_gids))
         };
 
         // Engine ADR 1335 — PDF 1.3 has no OpenType font file: under the
@@ -426,13 +427,30 @@ pub fn write_fonts(
     Ok(out)
 }
 
+/// The face's PostScript name, which ISO 32000 asks of `/BaseFont`, where
+/// it is one: printable ASCII without PDF's delimiters, 63 characters at
+/// most.
+fn postscript_name(face: &ttf_parser::Face) -> Option<String> {
+    let name = face
+        .names()
+        .into_iter()
+        .filter(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME)
+        .find_map(|n| n.to_string())?;
+    let fits = (1..=63).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && !b"[](){}<>/%#+".contains(&b));
+    fits.then_some(name)
+}
+
 /// The conventional 6-letter subset tag, derived deterministically
-/// from the glyph set (NOT random — determinism).
-fn subset_tag(gids: &[u16]) -> String {
+/// from the font and the glyph set (NOT random — determinism): two
+/// instances of one variable font share a name and may use the same glyphs.
+fn subset_tag(font_id: u32, gids: &[u16]) -> String {
     // FNV-1a's constants over whole glyph ids rather than bytes.
     let mut h = paged_pixel::FNV1A_32_OFFSET;
-    for g in gids {
-        h ^= *g as u32;
+    for v in std::iter::once(font_id).chain(gids.iter().map(|g| u32::from(*g))) {
+        h ^= v;
         h = h.wrapping_mul(paged_pixel::FNV1A_32_PRIME);
     }
     let mut tag = String::with_capacity(6);
@@ -578,11 +596,12 @@ mod tests {
 
     #[test]
     fn subset_tag_is_deterministic_and_wellformed() {
-        let a = subset_tag(&[0, 1, 2, 3]);
-        let b = subset_tag(&[0, 1, 2, 3]);
-        let c = subset_tag(&[0, 1, 2, 4]);
+        let a = subset_tag(7, &[0, 1, 2, 3]);
+        let b = subset_tag(7, &[0, 1, 2, 3]);
+        let c = subset_tag(7, &[0, 1, 2, 4]);
         assert_eq!(a, b);
         assert_ne!(a, c);
+        assert_ne!(a, subset_tag(8, &[0, 1, 2, 3]), "another font");
         assert_eq!(a.len(), 6);
         assert!(a.chars().all(|ch| ch.is_ascii_uppercase()));
     }

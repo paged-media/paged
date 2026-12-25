@@ -57,7 +57,7 @@ The option objects are the host's option types, the ones the command line's
 flags fill: an unknown key throws `invalidOptions`. Paths are sandbox paths: on
 the command line the working directory is `/` unless `--mount VPATH=DIR` or
 `--mount-read-only VPATH=DIR` name the folders the script reaches. PDF profiles
-are paged's: `standard`, `print`, `print-marks`, `print-x1a`, `print-x3`, `screen`
+are paged's: `standard`, `print`, `print-marks`, `print-coated`, `print-x1a`, `print-x3`, `screen`
 (`paged.exportProfiles("pdf")`). `print` and `print-marks` write PDF/X-4,
 `print-x1a` PDF/X-1a:2001 and `print-x3` PDF/X-3:2002, both with the vector
 flattener at the high preset (engine ADRs 1335–1337); every PDF/X level needs a
@@ -65,6 +65,12 @@ CMYK output intent: `outputIntent` names a registered profile, else the working
 space's is used, as `paged export --profile print` does. `standard: "pdfx1a"` or
 `"pdfx3"` without a `flattener` refuses a document that holds transparency, naming
 its pages and objects.
+
+`print-coated` (engine ADR 1511) is PDF/X-4 for sheet-fed offset on coated paper: PSO Coated
+v3 (FOGRA51) as the output intent, 3 mm of bleed, pictures above 450 ppi resampled to 300.
+`doc.preflight({ profile: "print" })` checks a document against the same defaults, or against
+the printer's own in `print` (`{ print: { inkLimitPct: 280, bleedPt: 14.17 } }`). The profile
+is not in the repository: `scripts/fetch-profiles.sh --eci` fetches it.
 
 `press`, `proof` and `small` (engine ADR 1355) are plain PDFs for a press (colour
 converted to the output intent), for proofs (a tagged structure) and of the smallest

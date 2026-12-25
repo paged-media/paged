@@ -4276,6 +4276,7 @@ dependencies = [
  "paged-model",
  "paged-mutate",
  "paged-pdf-annots",
+ "paged-pdfx",
  "paged-preflight",
  "paged-raster",
  "paged-repo",
@@ -4985,12 +4986,17 @@ name = "paged-preflight"
 version = "0.0.0"
 dependencies = [
  "paged-canvas",
+ "paged-color",
+ "paged-compose",
+ "paged-export-pdf",
  "paged-gen",
  "paged-host-api",
  "paged-renderer",
  "paged-template",
+ "paged-test-resources",
  "serde",
  "serde_json",
+ "zip",
 ]
 
 [[package]]

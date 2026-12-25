@@ -39,7 +39,7 @@ use crate::options::DocumentOptions;
 #[derive(Debug, Clone, clap::Args)]
 pub struct PdfOptions {
     /// A named export profile the options start from: standard, print,
-    /// print-marks, print-x1a, print-x3 or screen. A flag set away from
+    /// print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from
     /// its default wins over the profile's value.
     #[arg(long, value_name = "PROFILE")]
     pub profile: Option<String>,

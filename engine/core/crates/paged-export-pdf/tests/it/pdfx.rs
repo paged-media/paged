@@ -677,6 +677,12 @@ fn every_fixture_exports_to_x4() {
                 assert!(bleed.iter().all(|b| (b - mm3).abs() < 0.01), "{bleed:?}");
             }
             let missing: Vec<_> = report.fonts.iter().filter(|f| !f.embedded).collect();
+            // A font goes by its own name, not one the exporter made up.
+            assert!(
+                report.fonts.iter().all(|f| !f.name.contains("PAGED")),
+                "{:?}",
+                report.fonts
+            );
             assert!(missing.is_empty(), "{name}: {missing:?}");
         }
     }

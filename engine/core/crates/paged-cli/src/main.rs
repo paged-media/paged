@@ -100,9 +100,19 @@ fn main() -> Result<()> {
         Command::Preflight {
             doc,
             profile,
+            spec,
+            strict,
             json,
             assets,
-        } => paged_cli::preflight::run(&doc, &assets, profile, json),
+        } => {
+            let ask = paged_cli::preflight::Ask {
+                profile,
+                spec,
+                strict,
+                json,
+            };
+            paged_cli::preflight::run(&doc, &assets, &ask)
+        }
         Command::SignOff {
             doc,
             by,

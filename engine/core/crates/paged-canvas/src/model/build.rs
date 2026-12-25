@@ -520,6 +520,18 @@ impl CanvasModel {
         self.color_profiles.get(name).map(|b| b.as_slice())
     }
 
+    /// The profile an export's output intent `name` stands for: the one
+    /// registered under the name, else the working space when it is a
+    /// profile of the same registered printing condition.
+    pub fn output_intent_profile(&self, name: &str) -> Option<&[u8]> {
+        use paged_export_pdf::output_condition::registered;
+        self.registered_profile(name).or_else(|| {
+            let bytes = self.active_cmyk_profile()?;
+            let own = registered(&paged_color::profile_description(bytes)?)?;
+            (registered(name)? == own).then_some(bytes)
+        })
+    }
+
     /// The soft proof the canvas shows; `None` while proofing is off, its
     /// setup kept or not.
     pub(super) fn active_proof(&self) -> Option<&ProofState> {

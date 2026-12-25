@@ -170,12 +170,12 @@ impl CanvasExportSession {
         let own_intent = model.color_settings_state().output_intent.as_ref();
         let mut intent_unavailable = None;
         let output_intent = match (&wire.output_intent_profile, own_intent) {
-            (Some(name), _) => match model.registered_profile(name) {
+            (Some(name), _) => match model.output_intent_profile(name) {
                 Some(bytes) => Some(bytes.to_vec()),
                 None => return Err(format!("output intent profile not registered: {name}")),
             },
             (None, Some(name)) => {
-                let bytes = model.registered_profile(name).map(|b| b.to_vec());
+                let bytes = model.output_intent_profile(name).map(|b| b.to_vec());
                 if bytes.is_none() {
                     intent_unavailable = Some(name.clone());
                 }
