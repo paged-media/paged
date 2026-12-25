@@ -472,6 +472,33 @@ opt-level = "s"
 [profile.wasm-release.package.paged-template]
 opt-level = "s"
 
+# The shipped paged.image wasm (modules/image/scripts/build-wasm.sh). It sets a
+# type layer now and then, where the canvas shapes text at every keystroke, and
+# opens an EXR or writes a JPEG XL once: those are built for size here only.
+[profile.wasm-image]
+inherits = "wasm-release"
+
+[profile.wasm-image.package.avif-parse]
+opt-level = "s"
+
+[profile.wasm-image.package.exr]
+opt-level = "s"
+
+[profile.wasm-image.package.harfrust]
+opt-level = "s"
+
+[profile.wasm-image.package.read-fonts]
+opt-level = "s"
+
+[profile.wasm-image.package.serde_json]
+opt-level = "s"
+
+[profile.wasm-image.package.skrifa]
+opt-level = "s"
+
+[profile.wasm-image.package.zune-jpegxl]
+opt-level = "s"
+
 # The shipped paged.draw wasm (modules/draw/scripts/build-wasm.sh): size first,
 # and no unwinding. A profile applies to the whole build, so it is named, and the
 # module's script selects it.

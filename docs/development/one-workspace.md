@@ -52,13 +52,14 @@ directory has no `Cargo.toml`, so its commands run `cargo` in `engine/core` (or 
   workspace. Each module's shipped wasm has its own profile and its build script passes it
   (`--profile wasm-<module>`):
 
-  | profile                   | settings                                                                                        | used by                     |
-  | ------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------- |
-  | `wasm-release`            | inherits `release`, fat LTO, 1 codegen unit                                                     | engine packages, image, web |
-  | `wasm-data`, `wasm-sheet` | `opt-level = "s"`, fat LTO, 1 codegen unit                                                      | data-js, sheet-js           |
-  | `wasm-slide`              | as `wasm-sheet`, plus `opt-level = "z"` for paged-model, paged-scene, paged-store, slide-native | slide-js                    |
-  | `wasm-doc`                | as `wasm-sheet`, plus `"z"` for ooxmlsdk, paged-model, paged-scene, paged-store                 | docx-js                     |
-  | `wasm-draw`               | `opt-level = "z"`, fat LTO, 1 codegen unit, `panic = "abort"`, `strip = true`                   | trace-js                    |
+  | profile                   | settings                                                                                             | used by              |
+  | ------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
+  | `wasm-release`            | inherits `release`, fat LTO, 1 codegen unit                                                          | engine packages, web |
+  | `wasm-data`, `wasm-sheet` | `opt-level = "s"`, fat LTO, 1 codegen unit                                                           | data-js, sheet-js    |
+  | `wasm-slide`              | as `wasm-sheet`, plus `opt-level = "z"` for paged-model, paged-scene, paged-store, slide-native      | slide-js             |
+  | `wasm-doc`                | as `wasm-sheet`, plus `"z"` for ooxmlsdk, paged-model, paged-scene, paged-store                      | docx-js              |
+  | `wasm-image`              | `wasm-release`, with the font, EXR, AVIF header, JPEG XL writer and JSON crates at `opt-level = "s"` | image-js             |
+  | `wasm-draw`               | `opt-level = "z"`, fat LTO, 1 codegen unit, `panic = "abort"`, `strip = true`                        | trace-js             |
 
   `release` itself stays the engine's (Cargo defaults): native binaries and tests of the
   modules no longer get a size-first `release`. publish's wasm has always used plain `release`
