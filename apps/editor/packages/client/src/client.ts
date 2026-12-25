@@ -1219,7 +1219,8 @@ export class CanvasClient {
 
   /**
    * Concept 3 — the full export loop: begin → one page per call
-   * (progress + abort checked at every page boundary) → finish.
+   * (progress + abort checked at every page boundary) → finish. An
+   * abort while the export is being prepared answers at once.
    * Always cancels the worker-side session on failure or abort so
    * no writer state leaks.
    */
@@ -1232,29 +1233,7 @@ export class CanvasClient {
       job?: CheckJob;
     },
   ): Promise<PdfExportResult> {
-    const { session, pageCount } = await this.beginPdfExport(
-      options,
-      hooks?.job,
-    );
-    try {
-      hooks?.onProgress?.(0, pageCount);
-      for (let i = 0; i < pageCount; i++) {
-        if (hooks?.signal?.aborted) {
-          throw new DOMException("export cancelled", "AbortError");
-        }
-        const { done, total } = await this.exportPdfPage(session);
-        hooks?.onProgress?.(done, total);
-      }
-      return await this.finishPdfExport(session);
-    } catch (err) {
-      // Best-effort worker-side cleanup; the original error wins.
-      try {
-        await this.cancelPdfExport(session);
-      } catch {
-        /* session already gone */
-      }
-      throw err;
-    }
+    return exportsImpl.exportPdf(this, options, hooks);
   }
 
   /**

@@ -31,13 +31,16 @@ intent, whichever press it was for, and the 150 ppi floor was written in six pla
    document to.
 6. **Its errors and warnings are publication issues.** Once the check ran, Publication health, the
    issue markers and the page overview list them; an edit marks them for a recheck. A picture
-   already listed as low-resolution is not listed twice.
+   already listed as low-resolution is not listed twice. Output readiness answers "Artwork at
+   bleed" from the check, and names the check itself as a row that opens it.
 7. **A coated-paper preset.** The dialog offers the engine's `print-coated` settings: PDF/X-4, 3 mm
    of bleed, pictures at 300 ppi, no marks. The output intent stays the document's.
 8. **A checked PDF is the exported PDF.** The job's check is a real export. Its file (up to 128 MB)
    is kept until the next check, and Export hands it over when the options and the document's
    revision are the ones it was written with; anything else exports anew
    (`packages/shell/src/state/checked-pdf.ts`).
+9. **Cancel answers at once.** The worker prepares an export in one piece. Cancel no longer waits
+   for that: the dialog is free, and the session is dropped when it opens.
 
 ## Evidence
 

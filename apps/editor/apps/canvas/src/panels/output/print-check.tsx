@@ -175,9 +175,11 @@ const ANSWER = documentScoped("printCheck", () =>
   createValueStore<Answer | null>(null),
 );
 
-/** The last check's errors and warnings in the editor's words, and whether
- *  the document changed since: what Publication health lists. */
+/** The last check's errors and warnings in the editor's words, whether it
+ *  answered at all, and whether the document changed since: what Publication
+ *  health and Output readiness list. */
 export function usePrintFindings(): {
+  answered: boolean;
   findings: readonly CheckFinding[];
   recheck: boolean;
 } {
@@ -190,6 +192,7 @@ export function usePrintFindings(): {
     () => client.documentRevision?.revision ?? null,
   );
   return {
+    answered: answer != null && "findings" in answer.check,
     findings: answer
       ? worded(strings, answer.check).filter((f) => f.severity !== "info")
       : [],

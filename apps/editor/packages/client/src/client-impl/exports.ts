@@ -329,3 +329,52 @@ export async function snapshotBackendInfo(
     core.worker.postMessage({ kind: "snapshotBackendInfo", seq });
   });
 }
+
+/** The full export loop of {@link CanvasClient.exportPdf}. The worker
+ *  prepares an export in one piece; an abort meanwhile answers at once, and
+ *  the session is dropped when it opens. */
+export async function exportPdf(
+  c: CanvasClient,
+  options: ExportPdfWireOptions,
+  hooks?: {
+    onProgress?: (done: number, total: number) => void;
+    signal?: AbortSignal;
+    job?: CheckJob;
+  },
+): Promise<PdfExportResult> {
+  const signal = hooks?.signal;
+  const cancelled = () => new DOMException("export cancelled", "AbortError");
+  if (signal?.aborted) throw cancelled();
+  // Best-effort worker-side cleanup; the original error wins.
+  const drop = (session: number) =>
+    c.cancelPdfExport(session).catch(() => undefined);
+  const begun = c.beginPdfExport(options, hooks?.job);
+  const { session, pageCount } = await new Promise<Awaited<typeof begun>>(
+    (resolve, reject) => {
+      const stop = () => {
+        reject(cancelled());
+        void begun.then(
+          (late) => drop(late.session),
+          () => undefined,
+        );
+      };
+      signal?.addEventListener("abort", stop, { once: true });
+      begun
+        .then(resolve, reject)
+        .finally(() => signal?.removeEventListener("abort", stop));
+    },
+  );
+  try {
+    hooks?.onProgress?.(0, pageCount);
+    for (let i = 0; i < pageCount; i++) {
+      if (signal?.aborted) throw cancelled();
+      const { done, total } = await c.exportPdfPage(session);
+      hooks?.onProgress?.(done, total);
+    }
+    if (signal?.aborted) throw cancelled();
+    return await c.finishPdfExport(session);
+  } catch (err) {
+    await drop(session);
+    throw err;
+  }
+}
