@@ -112,10 +112,12 @@ mod tests {
             GradientStop {
                 offset: 0.0,
                 color: Color::rgba(1.0, 0.0, 0.0, 1.0),
+                ink: None,
             },
             GradientStop {
                 offset: 1.0,
                 color: Color::rgba(0.0, 0.0, 1.0, 0.0),
+                ink: None,
             },
         ];
         let c = sample_ramp(&stops, 0.5);

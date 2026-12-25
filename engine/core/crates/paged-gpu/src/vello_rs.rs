@@ -3205,10 +3205,12 @@ mod tests {
                 GradientStop {
                     offset: 0.0,
                     color: DLColor::rgba(1.0, 0.0, 0.0, 1.0),
+                    ink: None,
                 },
                 GradientStop {
                     offset: 1.0,
                     color: DLColor::rgba(0.0, 0.0, 1.0, 1.0),
+                    ink: None,
                 },
             ],
         });
@@ -5522,10 +5524,12 @@ mod tests {
                 GradientStop {
                     offset: 0.0,
                     color: red(1.0),
+                    ink: None,
                 },
                 GradientStop {
                     offset: 1.0,
                     color: red(0.0),
+                    ink: None,
                 },
             ];
             let paint = if radial {
@@ -5814,14 +5818,17 @@ mod tests {
                     GradientStop {
                         offset: 0.0,
                         color: c(1.0, 0.0, 0.0),
+                        ink: None,
                     },
                     GradientStop {
                         offset: 0.5,
                         color: c(0.0, 0.0, 1.0),
+                        ink: None,
                     },
                     GradientStop {
                         offset: 1.0,
                         color: c(1.0, 0.0, 0.0),
+                        ink: None,
                     },
                 ],
             });

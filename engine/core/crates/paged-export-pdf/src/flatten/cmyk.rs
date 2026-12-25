@@ -237,6 +237,10 @@ fn ink_list(
 ) -> DisplayList {
     let mut out = list.clone();
     let colour = |c: &mut Color| *c = ink_color(*c, ink, device);
+    let stop = |s: &mut paged_compose::GradientStop| match s.ink.take() {
+        Some(inks) => s.color = grey(1.0 - inks[ink], s.color.a),
+        None => colour(&mut s.color),
+    };
     let process = process_inks(list);
     let effect = |c: &mut Color| match process.get(&rgb_key(*c)) {
         Some(inks) => *c = grey(1.0 - inks[ink], c.a),
@@ -288,13 +292,13 @@ fn ink_list(
         }
     }
     for g in &mut out.gradients {
-        g.stops.iter_mut().for_each(|s| colour(&mut s.color));
+        g.stops.iter_mut().for_each(stop);
     }
     for g in &mut out.radial_gradients {
-        g.stops.iter_mut().for_each(|s| colour(&mut s.color));
+        g.stops.iter_mut().for_each(stop);
     }
     for g in &mut out.sweep_gradients {
-        g.stops.iter_mut().for_each(|s| colour(&mut s.color));
+        g.stops.iter_mut().for_each(stop);
     }
     for m in &mut out.meshes {
         match &mut m.kind {

@@ -1543,12 +1543,14 @@ impl<'a, 'b> Walker<'a, 'b> {
                 let (center, start) = list.sweep_gradient(*id)?.on_page(transform);
                 let state = &mut *self.state;
                 return Some(write_sweep_shading(
-                    state, stops, center, start, area, channels,
+                    state, self.input, stops, center, start, area, channels,
                 ));
             }
             _ => return None,
         };
-        Some(write_shading(self.state, stops, geometry, channels))
+        Some(write_shading(
+            self.state, self.input, stops, geometry, channels,
+        ))
     }
 
     /// Engine ADR 1007 — set the luminosity soft mask of a ramp with

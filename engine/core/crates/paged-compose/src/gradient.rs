@@ -26,6 +26,21 @@ use crate::display_list::{Color, Transform};
 pub struct GradientStop {
     pub offset: f32,
     pub color: Color,
+    /// The process inks (CMYK, 0..=1) the stop is defined in, where every
+    /// stop of its ramp has some: what a PDF writes. The rasterizers draw
+    /// `color`, which is these inks through the document's profile.
+    pub ink: Option<[f32; 4]>,
+}
+
+impl GradientStop {
+    /// A stop known only by the colour it shows.
+    pub fn new(offset: f32, color: Color) -> Self {
+        Self {
+            offset,
+            color,
+            ink: None,
+        }
+    }
 }
 
 /// Linear gradient definition. Endpoints are in the path's own

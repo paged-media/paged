@@ -304,6 +304,7 @@ pub(crate) fn turn_sweep_stops(
     let mut out = vec![paged_compose::GradientStop {
         offset: 0.0,
         color: seam,
+        ink: None,
     }];
     // A stop that wraps past the end lands before one that does not at
     // the same place: the ramp's end (t = 1) meets its start (t = 0) at
@@ -318,6 +319,7 @@ pub(crate) fn turn_sweep_stops(
                 paged_compose::GradientStop {
                     offset: if wraps { o - 1.0 } else { o },
                     color: s.color,
+                    ink: None,
                 },
             )
         })
@@ -327,6 +329,7 @@ pub(crate) fn turn_sweep_stops(
     out.push(paged_compose::GradientStop {
         offset: 1.0,
         color: seam,
+        ink: None,
     });
     out
 }

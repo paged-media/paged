@@ -569,6 +569,13 @@ pub fn color_id_to_paint_with_list_dir(
                 })
             })
             .collect();
+        // The inks a PDF writes, once every stop has them.
+        let inked = raw_stops.iter().all(|s| s.cmyk.is_some());
+        let ink = |a: &StopRef, b: &StopRef, f: f32| {
+            let (a, b) = (a.cmyk?, b.cmyk?);
+            let at = |i: usize| ((a[i] * (1.0 - f) + b[i] * f) / 100.0).clamp(0.0, 1.0);
+            inked.then(|| [at(0), at(1), at(2), at(3)])
+        };
         let has_midpoint = raw_stops
             .iter()
             .skip(1)
@@ -647,6 +654,7 @@ pub fn color_id_to_paint_with_list_dir(
                     out.push(paged_compose::GradientStop {
                         offset: a.offset * (1.0 - t) + b.offset * t,
                         color: paged_compose::Color::rgba(r, g, b_, alpha),
+                        ink: ink(a, b, f),
                     });
                 }
             }
@@ -655,6 +663,7 @@ pub fn color_id_to_paint_with_list_dir(
             out.push(paged_compose::GradientStop {
                 offset: last.offset,
                 color: last.color,
+                ink: ink(last, last, 0.0),
             });
             out
         } else if has_midpoint || has_alpha_ramp {
@@ -675,6 +684,7 @@ pub fn color_id_to_paint_with_list_dir(
                     out.push(paged_compose::GradientStop {
                         offset: a.offset * (1.0 - t) + b.offset * t,
                         color: color_lerp(a.color, b.color, f),
+                        ink: ink(a, b, f),
                     });
                 }
             }
@@ -682,6 +692,7 @@ pub fn color_id_to_paint_with_list_dir(
             out.push(paged_compose::GradientStop {
                 offset: last.offset,
                 color: last.color,
+                ink: ink(last, last, 0.0),
             });
             out
         } else {
@@ -690,6 +701,7 @@ pub fn color_id_to_paint_with_list_dir(
                 .map(|s| paged_compose::GradientStop {
                     offset: s.offset,
                     color: s.color,
+                    ink: ink(s, s, 0.0),
                 })
                 .collect()
         };

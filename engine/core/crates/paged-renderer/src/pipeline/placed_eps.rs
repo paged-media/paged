@@ -238,21 +238,28 @@ pub(crate) fn prepare(bytes: &[u8], options: &PipelineOptions<'_>) -> Option<Eps
                         (true, [cx as f32, cy as f32, r1 as f32, 0.0])
                     }
                 };
+                let mut stops: Vec<GradientStop> = g
+                    .stops
+                    .iter()
+                    .map(|(t, c)| match to_paint(c, icc) {
+                        Paint::Cmyk {
+                            c, m, y, k, rgb, ..
+                        } => GradientStop {
+                            offset: *t,
+                            color: rgb,
+                            ink: Some([c, m, y, k]),
+                        },
+                        Paint::Solid(c) => GradientStop::new(*t, c),
+                        _ => GradientStop::new(*t, Color::BLACK),
+                    })
+                    .collect();
+                if stops.iter().any(|s| s.ink.is_none()) {
+                    stops.iter_mut().for_each(|s| s.ink = None);
+                }
                 Op::Ramp(Ramp {
                     radial,
                     coords,
-                    stops: g
-                        .stops
-                        .iter()
-                        .map(|(t, c)| GradientStop {
-                            offset: *t,
-                            color: match to_paint(c, icc) {
-                                Paint::Cmyk { rgb, .. } => rgb,
-                                Paint::Solid(c) => c,
-                                _ => Color::BLACK,
-                            },
-                        })
-                        .collect(),
+                    stops,
                     quad: path_data(&quad),
                     transform: transform_of(&g.transform),
                 })

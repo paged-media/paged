@@ -52,10 +52,12 @@ fn scene(markers: bool) -> DisplayList {
             GradientStop {
                 offset: 0.0,
                 color: Color::rgba(0.9, 0.1, 0.1, 1.0),
+                ink: None,
             },
             GradientStop {
                 offset: 1.0,
                 color: Color::rgba(0.1, 0.1, 0.9, 1.0),
+                ink: None,
             },
         ],
     });

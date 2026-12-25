@@ -840,6 +840,7 @@ impl Walk {
                     .map(|s| GradientStop {
                         offset: s.offset().get(),
                         color: color(s.color(), s.opacity().get() * opacity),
+                        ink: None,
                     })
                     .collect(),
             )

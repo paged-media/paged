@@ -483,6 +483,7 @@ fn scene_stops_to_display(stops: &[SceneGradientStop]) -> Vec<GradientStop> {
                 b: s.b,
                 a: s.a,
             }),
+            ink: None,
         })
         .collect();
     out.sort_by(|a, b| a.offset.total_cmp(&b.offset));

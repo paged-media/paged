@@ -303,7 +303,11 @@ fn a_ramp_lies_where_the_canvas_draws_it__feat__color_swatches_paint_v2() {
         a,
     };
     let stops = |a| {
-        let at = |offset, color| GradientStop { offset, color };
+        let at = |offset, color| GradientStop {
+            offset,
+            color,
+            ink: None,
+        };
         vec![at(0.0, color(1.0, 1.0)), at(1.0, color(0.0, a))]
     };
     let triangle = |x: f32, y: f32| {
@@ -429,4 +433,52 @@ fn a_translucent_flat_paint_keeps_its_alpha() {
         }
         assert!(dist(px(&img, 345, 125), [0; 3]) < 40, "an opaque fill");
     }
+}
+
+/// A ramp between CMYK swatches is written in their inks: a black ramp
+/// prints on the black plate alone, and a cyan end is the swatch's cyan. It
+/// went out as the sRGB it shows, which separates into all four inks. A ramp
+/// with an RGB stop has no inks to write.
+#[test]
+fn a_ramp_of_cmyk_swatches_is_written_in_its_inks() {
+    let cmyk = |id: &str, value: [f32; 4]| {
+        let id = format!("Color/{id}");
+        move |d: &mut Document| {
+            let c = d.palette.colors.get_mut(&id).expect("swatch");
+            c.space = paged_model::ColorSpace::Cmyk;
+            c.value = value.to_vec();
+        }
+    };
+    let functions = |pdf: &[u8]| -> Vec<Vec<f32>> {
+        let ends = |d: &Dictionary| {
+            let both = [&b"C0"[..], b"C1"].map(|k| d.get(k).and_then(|v| v.as_array()).ok());
+            both.into_iter()
+                .flatten()
+                .map(|a| {
+                    a.iter()
+                        .map(|v| v.as_float().unwrap_or(-1.0))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        dicts(pdf).iter().flat_map(ends).collect()
+    };
+    let inks = export(&doc(SQUARE_FILL, |d| {
+        cmyk("Sun", [0.0, 0.0, 0.0, 100.0])(d);
+        cmyk("Sky", [0.0, 0.0, 0.0, 0.0])(d);
+    }));
+    let written = functions(&inks);
+    assert!(!written.is_empty());
+    assert!(
+        written.iter().all(|c| c.len() == 4 && c[..3] == [0.0; 3]),
+        "black alone: {written:?}"
+    );
+    assert!(written.contains(&vec![0.0, 0.0, 0.0, 1.0]), "{written:?}");
+    assert!(dicts(&inks)
+        .iter()
+        .filter(|d| int(d, b"ShadingType").is_some())
+        .all(|d| name(d, b"ColorSpace") == Some(b"DeviceCMYK")));
+
+    let mixed = export(&doc(SQUARE_FILL, cmyk("Sky", [100.0, 0.0, 0.0, 0.0])));
+    assert!(functions(&mixed).iter().all(|c| c.len() == 3));
 }
