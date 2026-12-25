@@ -838,8 +838,11 @@ jobs:
         if: runner.os == 'Linux'
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
 
-      # paged-gen's build. The engine and module wasm builds have caches of
-      # their own (the engine-wasm and module-wasm actions).
+      # paged-gen's build, in a target directory of its own. The engine and
+      # module wasm builds have caches of their own (the engine-wasm and
+      # module-wasm actions) and build in engine/core/target: an older copy of
+      # that directory unpacked over it leaves crates cargo takes for built
+      # and rustc cannot find.
       - name: cache cargo + paged-gen build
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -847,12 +850,14 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin
-            engine/core/target
-          key: paged-rust-${{ runner.os }}-${{ hashFiles('engine/core/Cargo.lock') }}
-          restore-keys: paged-rust-${{ runner.os }}-
+            engine/core/target-gen
+          key: paged-gen-${{ runner.os }}-${{ hashFiles('engine/core/Cargo.lock') }}
+          restore-keys: paged-gen-${{ runner.os }}-
 
       - name: generate corpus/idml/generated/*.idml from paged-gen
         working-directory: engine/core
+        env:
+          CARGO_TARGET_DIR: target-gen
         run: |
           cargo build --release -p paged-gen --bin paged-gen
           GEN="$GITHUB_WORKSPACE/apps/editor/corpus/idml/generated"
@@ -865,7 +870,7 @@ jobs:
           # result: four layers-panel specs failed here with "Could not
           # find EOCD", fetching a fixture CI had never emitted, and the
           # suite had never run far enough for anyone to see it.
-          ./target/release/paged-gen emit-all --out "$GEN"
+          ./target-gen/release/paged-gen emit-all --out "$GEN"
 
       # Guard: the IDML fixtures must now be real bytes on disk, or the
       # whole canvas surface fails with opaque parse errors mid-suite.

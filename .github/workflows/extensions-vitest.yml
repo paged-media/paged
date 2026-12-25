@@ -355,6 +355,7 @@ jobs:
       - name: mold (the Rust linker on Linux, .cargo/config.toml)
         if: runner.os == 'Linux'
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      # A target directory of its own (editor-tests.yml says why).
       - name: cache cargo + paged-gen build
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -362,11 +363,13 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin
-            engine/core/target
-          key: paged-rust-${{ runner.os }}-${{ hashFiles('engine/core/Cargo.lock') }}
-          restore-keys: paged-rust-${{ runner.os }}-
+            engine/core/target-gen
+          key: paged-gen-${{ runner.os }}-${{ hashFiles('engine/core/Cargo.lock') }}
+          restore-keys: paged-gen-${{ runner.os }}-
       - name: generate the engine's fixtures
         working-directory: engine/core
+        env:
+          CARGO_TARGET_DIR: target-gen
         run: bash scripts/regen-fixtures.sh
 
       - name: typecheck
