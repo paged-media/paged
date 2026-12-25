@@ -438,6 +438,19 @@ inherits = "release"
 lto = "fat"
 codegen-units = 1
 
+# Run once at a person's request, never in a frame or an edit: size over speed.
+[profile.wasm-release.package.paged-preflight]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-snippet]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-svg]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-template]
+opt-level = "s"
+
 # The shipped paged.draw wasm (modules/draw/scripts/build-wasm.sh): size first,
 # and no unwinding. A profile applies to the whole build, so it is named, and the
 # module's script selects it.
