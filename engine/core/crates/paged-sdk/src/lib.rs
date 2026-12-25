@@ -42,7 +42,9 @@
 //! participate in `cargo check --workspace`.
 
 mod build;
+pub mod gpu_slots;
 pub mod scene_cache;
+pub mod shown;
 pub use build::viewer_build;
 
 #[cfg(all(target_arch = "wasm32", feature = "gpu"))]
@@ -50,7 +52,9 @@ mod wasm {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use paged_compose::Color;
+    use paged_compose::{Color, PageJoins, Rect};
+    use paged_gpu::image_store::StoreOwner;
+    use paged_gpu::scene_size::scene_size;
     use paged_gpu::vello_kurbo::Affine;
     use paged_gpu::{SurfacePresenter, VelloScene};
     use paged_model::PageArrangement;
@@ -59,13 +63,16 @@ mod wasm {
     use tsify_next::Tsify;
     use wasm_bindgen::prelude::*;
 
+    use crate::gpu_slots::{GpuSlots, NotBound, Presents};
+    use crate::scene_cache::{scene_key, SceneCache, SceneKey};
+
     /// Vertical gap between pages in the default canvas layout, in pt —
     /// the model's constant, which the editor canvas uses too. Pages sit
     /// at `BuiltPage::canvas_origin` (engine ADR 1011), so `page_layout()`
     /// offsets and `present()` placement always agree.
     const PAGE_GAP_PT: f32 = paged_model::CANVAS_PAGE_GAP_PT;
 
-    /// Where the WebGPU presenter lives, shared with the futures that
+    /// Where the WebGPU presenters live (see [`GpuSlots`]), shared with the futures that
     /// create it and read back through it.
     ///
     /// No exported method may be an `async fn` taking `self`:
@@ -78,7 +85,16 @@ mod wasm {
     /// future owns this `Rc` and no borrow of the session, and the
     /// `RefCell` is only ever borrowed synchronously.
     /// (`tests/it/no_async_exports.rs` keeps it that way.)
-    type GpuSlot = Rc<RefCell<Option<SurfacePresenter>>>;
+    type GpuSlot = Rc<RefCell<GpuSlots<SurfacePresenter>>>;
+
+    impl Presents for SurfacePresenter {
+        fn is_lost(&self) -> bool {
+            self.lost_reason().is_some()
+        }
+        fn resize(&mut self, width: u32, height: u32) {
+            SurfacePresenter::resize(self, width, height);
+        }
+    }
 
     /// A page scene scaled for an off-surface readback, with its pixel
     /// size — or the error message the readback rejects with.
@@ -138,14 +154,27 @@ mod wasm {
     }
 
     /// Headless readback result. `rgba` is tightly-packed RGBA8
-    /// (`width * height * 4`), surfaced to JS as a `Uint8Array`. Only the
-    /// buffer needs a cloning getter; the dimensions are `Copy`.
+    /// (`width * height * 4`), surfaced to JS as a `Uint8Array`: each read
+    /// of `rgba` copies the pixels out once, so read it once, and `free()`
+    /// the raster when done.
     #[wasm_bindgen]
     pub struct RenderedRaster {
         pub width: u32,
         pub height: u32,
-        #[wasm_bindgen(getter_with_clone)]
-        pub rgba: Vec<u8>,
+        pixels: Vec<u8>,
+    }
+
+    #[wasm_bindgen]
+    impl RenderedRaster {
+        #[wasm_bindgen(getter)]
+        pub fn rgba(&self) -> js_sys::Uint8Array {
+            js_sys::Uint8Array::from(self.pixels.as_slice())
+        }
+
+        #[wasm_bindgen(setter)]
+        pub fn set_rgba(&mut self, rgba: Vec<u8>) {
+            self.pixels = rgba;
+        }
     }
 
     /// Continuous-layout geometry for every page, so the TS wrapper
@@ -181,6 +210,12 @@ mod wasm {
     #[wasm_bindgen]
     pub struct ViewerSession {
         built: Option<BuiltDocument>,
+        /// Where each page draws, for the visibility test: its trim grown
+        /// to its bleed and pasteboard art.
+        extents: Vec<Rect>,
+        /// The loaded document's decoded pictures: dropped with it, from
+        /// the store every viewer on the page shares.
+        pictures: StoreOwner,
         /// Created on first `render_to_canvas` (bound to that canvas) or
         /// lazily for headless `render_to_bytes` (1×1 backing canvas).
         /// Borrowed only synchronously; see [`GpuSlot`].
@@ -197,8 +232,9 @@ mod wasm {
         /// `present()` and immutable thereafter (the viewer never
         /// mutates the document) — cleared on `load`. Bounded: the
         /// least recently shown pages leave past a page and a byte
-        /// budget and are rebuilt on their next visit.
-        scenes: crate::scene_cache::SceneCache<VelloScene>,
+        /// budget and are rebuilt on their next visit. A page with
+        /// pictures has one per octave of zoom, decoded for it.
+        scenes: SceneCache<VelloScene>,
     }
 
     #[wasm_bindgen]
@@ -217,11 +253,13 @@ mod wasm {
             }
             Ok(ViewerSession {
                 built: None,
+                extents: Vec::new(),
+                pictures: StoreOwner::new(),
                 presenter: GpuSlot::default(),
                 fonts: BytesResolver::new(),
                 page: 0,
                 arrangement: PageArrangement::Stack,
-                scenes: crate::scene_cache::SceneCache::default(),
+                scenes: SceneCache::default(),
             })
         }
 
@@ -240,7 +278,8 @@ mod wasm {
         /// native model part when it carries one, ADR 181). `font` is
         /// optional. Caches the built document and resets the current page
         /// to 0. Returns structured diagnostics; does not throw on
-        /// recoverable problems.
+        /// recoverable problems. A document that loads may bring warnings:
+        /// `effect_unsupported` for an effect the viewer draws without.
         pub fn load(&mut self, idml: &[u8], font: Option<Box<[u8]>>) -> Diagnostics {
             let document = match paged_renderer::container::open_document(idml) {
                 Ok(o) => o.document,
@@ -255,10 +294,26 @@ mod wasm {
                 Err(e) => return Diagnostics::error("build", &e),
             };
             built.arrange_pages(self.arrangement);
+            let warnings = crate::shown::unsupported_effects(&built);
+            self.extents = crate::shown::page_extents(&built);
             self.built = Some(built);
             self.page = 0;
             self.scenes.clear();
-            Diagnostics::ok()
+            // The old document's pictures leave the store with their owner.
+            self.pictures = StoreOwner::new();
+            Diagnostics {
+                ok: true,
+                messages: warnings
+                    .into_iter()
+                    .map(|message| Diagnostic {
+                        severity: "warning".to_string(),
+                        code: "effect_unsupported".to_string(),
+                        message,
+                        part: None,
+                        line: None,
+                    })
+                    .collect(),
+            }
         }
 
         /// How `page_layout()` and `present()` lay the pages out: `spreads`
@@ -273,6 +328,7 @@ mod wasm {
             };
             if let Some(built) = self.built.as_mut() {
                 built.arrange_pages(self.arrangement);
+                self.extents = crate::shown::page_extents(built);
             }
             // A page's scene is cut where it touches its neighbour.
             self.scenes.clear();
@@ -296,12 +352,12 @@ mod wasm {
         // initialises (see `GpuSlot`).
         #[wasm_bindgen(unchecked_return_type = "Promise<Diagnostics>")]
         pub fn render_to_canvas(&mut self, canvas: web_sys::OffscreenCanvas) -> js_sys::Promise {
-            if self.presenter.borrow().is_some() {
+            if self.presenter.borrow().is_bound() {
                 return js_sys::Promise::resolve(&JsValue::from(self.present_current()));
             }
             let w = canvas.width().max(1);
             let h = canvas.height().max(1);
-            self.bind_and_present(SurfacePresenter::new_offscreen(canvas, w, h))
+            self.bind_and_present(SurfacePresenter::new_offscreen(canvas, w, h), w, h)
         }
 
         /// Main-thread variant of [`Self::render_to_canvas`] for embedders
@@ -312,12 +368,12 @@ mod wasm {
             &mut self,
             canvas: web_sys::HtmlCanvasElement,
         ) -> js_sys::Promise {
-            if self.presenter.borrow().is_some() {
+            if self.presenter.borrow().is_bound() {
                 return js_sys::Promise::resolve(&JsValue::from(self.present_current()));
             }
             let w = canvas.width().max(1);
             let h = canvas.height().max(1);
-            self.bind_and_present(SurfacePresenter::new(canvas, w, h))
+            self.bind_and_present(SurfacePresenter::new(canvas, w, h), w, h)
         }
 
         /// Headless path: render the current page off-surface and read it
@@ -338,13 +394,11 @@ mod wasm {
 
         /// Resize the bound GPU surface. `width`/`height` are CSS pixels;
         /// `device_pixel_ratio` brings them to device pixels. No-op until a
-        /// presenter exists.
+        /// canvas is bound; during a `recoverGpu` the new device takes it.
         pub fn resize(&mut self, width: u32, height: u32, device_pixel_ratio: f32) {
-            if let Some(p) = self.presenter.borrow_mut().as_mut() {
-                let w = ((width as f32 * device_pixel_ratio).round() as u32).max(1);
-                let h = ((height as f32 * device_pixel_ratio).round() as u32).max(1);
-                p.resize(w, h);
-            }
+            let w = ((width as f32 * device_pixel_ratio).round() as u32).max(1);
+            let h = ((height as f32 * device_pixel_ratio).round() as u32).max(1);
+            self.presenter.borrow_mut().resize(w, h);
         }
 
         /// Continuous-layout page geometry (doc-space pt: each page's
@@ -390,7 +444,7 @@ mod wasm {
         pub fn gpu_lost_reason(&self) -> Option<String> {
             self.presenter
                 .borrow()
-                .as_ref()
+                .bound()
                 .and_then(|p| p.lost_reason())
         }
 
@@ -398,23 +452,24 @@ mod wasm {
         /// Resolves `true` when presents work again (cached page scenes
         /// stay valid), `false` when the browser grants no device — the
         /// viewer has no CPU lane, so the embedder shows its
-        /// "requires WebGPU" state then.
+        /// "requires WebGPU" state then. The canvas stays bound: presents
+        /// go on reporting `gpu_lost`, and a later call may succeed. While
+        /// one runs, presents report `gpu_recovering`.
         // The promise owns the presenter while the browser answers and
         // borrows nothing (see `GpuSlot`).
         #[wasm_bindgen(js_name = recoverGpu, unchecked_return_type = "Promise<boolean>")]
         pub fn recover_gpu(&self) -> js_sys::Promise {
             let slot = self.presenter.clone();
             wasm_bindgen_futures::future_to_promise(async move {
-                let Some(old) = slot.borrow_mut().take() else {
+                let Some(old) = slot.borrow_mut().begin_recovery() else {
                     return Ok(JsValue::FALSE);
                 };
-                Ok(match old.recover().await {
-                    Ok(p) => {
-                        *slot.borrow_mut() = Some(p);
-                        JsValue::TRUE
-                    }
-                    Err(_) => JsValue::FALSE,
-                })
+                let (presenter, recovered) = match old.try_recover().await {
+                    Ok(p) => (p, JsValue::TRUE),
+                    Err(failed) => (failed.0, JsValue::FALSE),
+                };
+                slot.borrow_mut().end_recovery(presenter);
+                Ok(recovered)
             })
         }
 
@@ -431,18 +486,19 @@ mod wasm {
             let Some(built) = self.built.as_ref() else {
                 return Diagnostics::error("no_document", "no document loaded");
             };
-            let mut presenter = self.presenter.borrow_mut();
-            let Some(presenter) = presenter.as_mut() else {
-                return Diagnostics::error("no_gpu", "GPU not initialised");
+            let mut slots = self.presenter.borrow_mut();
+            let presenter = match slots.canvas() {
+                Ok(p) => p,
+                Err(why) => return not_bound(why),
             };
+            self.pictures.claim();
 
             let k = zoom * dpr;
-            let viewport_w = presenter.width() as f32;
-            let viewport_h = presenter.height() as f32;
+            let viewport = (presenter.width() as f32, presenter.height() as f32);
 
             // Pass 1: visibility-cull and make sure every visible page
             // has a cached scene (mut-borrows `self.scenes`).
-            let mut visible: Vec<(usize, (f32, f32))> = Vec::new();
+            let mut visible: Vec<(SceneKey, (f32, f32))> = Vec::new();
             for (idx, page) in built.pages.iter().enumerate() {
                 // `"single"` mode lays its one page out at the origin;
                 // continuous mode puts each page at its canvas place
@@ -456,36 +512,28 @@ mod wasm {
                 }
                 let top = scroll_y * dpr + at.1 * k;
                 let left = scroll_x * dpr + at.0 * k;
-                let on_screen = left + page.width_pt * k > 0.0
-                    && left < viewport_w
-                    && top + page.height_pt * k > 0.0
-                    && top < viewport_h;
-                if !on_screen {
+                if !crate::shown::on_screen(self.extents[idx], (left, top), k, viewport) {
                     continue;
                 }
-                self.scenes.ensure(idx, || {
-                    let scene = SurfacePresenter::build_page_scene(
-                        &page.list,
-                        page.width_pt,
-                        page.height_pt,
-                        page.joins,
-                    );
-                    let bytes = scene_bytes(&scene);
-                    (scene, bytes)
+                let (key, decode_for) = scene_key(idx, !page.list.images.is_empty(), k);
+                self.scenes.ensure(key, || {
+                    let scene = page_scene(page, page.joins, decode_for);
+                    let size = scene_size(&scene);
+                    (scene, size)
                 });
-                visible.push((idx, at));
+                visible.push((key, at));
             }
             // Only now, with the frame's pages known: none of them may
             // leave before pass 2 draws it.
-            let shown: Vec<usize> = visible.iter().map(|(idx, _)| *idx).collect();
+            let shown: Vec<SceneKey> = visible.iter().map(|(key, _)| *key).collect();
             self.scenes.trim(&shown);
 
             // Pass 2: assemble (scene, transform) pairs from the cache
             // (shared borrows only) and present in one pass.
             let scene_list: Vec<(&VelloScene, [f32; 6])> = visible
                 .iter()
-                .filter_map(|(idx, (x_here, y_here))| {
-                    self.scenes.get(*idx).map(|scene| {
+                .filter_map(|(key, (x_here, y_here))| {
+                    self.scenes.get(*key).map(|scene| {
                         (
                             scene,
                             [
@@ -528,27 +576,28 @@ mod wasm {
     // Non-exported helpers — kept out of the `#[wasm_bindgen]` impl.
     impl ViewerSession {
         /// The current page's scene, unscaled, with its size in pt — what
-        /// `present_current` fits into the surface.
-        fn current_page(&self) -> Result<(VelloScene, f32, f32), Diagnostics> {
+        /// `present_current` fits into the `surface` (device px).
+        fn current_page(&self, surface: (u32, u32)) -> Result<(VelloScene, f32, f32), Diagnostics> {
             let Some(built) = self.built.as_ref() else {
                 return Err(Diagnostics::error("no_document", "no document loaded"));
             };
             let Some(page) = built.pages.get(self.page) else {
                 return Err(Diagnostics::error("page_range", "page index out of range"));
             };
-            let scene = SurfacePresenter::build_page_scene(
-                &page.list,
-                page.width_pt,
-                page.height_pt,
-                Default::default(),
-            );
+            self.pictures.claim();
+            let scale = fit_scale(surface, page.width_pt, page.height_pt);
+            let scene = page_scene(page, PageJoins::default(), Some(scale));
             Ok((scene, page.width_pt, page.height_pt))
         }
 
         /// Compose the current page's scene fit-and-centred into the bound
         /// surface and present it.
         fn present_current(&self) -> Diagnostics {
-            match self.current_page() {
+            let surface = match self.presenter.borrow_mut().canvas() {
+                Ok(p) => (p.width(), p.height()),
+                Err(why) => return not_bound(why),
+            };
+            match self.current_page(surface) {
                 Ok(page) => present_fitted(&self.presenter, page),
                 Err(diags) => diags,
             }
@@ -561,13 +610,15 @@ mod wasm {
             &self,
             init: impl std::future::Future<Output = Result<SurfacePresenter, paged_gpu::SurfaceError>>
                 + 'static,
+            width: u32,
+            height: u32,
         ) -> js_sys::Promise {
-            let page = self.current_page();
+            let page = self.current_page((width, height));
             let slot = self.presenter.clone();
             wasm_bindgen_futures::future_to_promise(async move {
                 let diags = match init.await {
                     Ok(p) => {
-                        *slot.borrow_mut() = Some(p);
+                        slot.borrow_mut().bind(p);
                         match page {
                             Ok(page) => present_fitted(&slot, page),
                             Err(diags) => diags,
@@ -588,15 +639,12 @@ mod wasm {
         ) -> ReadbackScene {
             let built = self.built.as_ref().ok_or("no document loaded")?;
             let page = built.pages.get(index).ok_or("page index out of range")?;
-            let page_scene = SurfacePresenter::build_page_scene(
-                &page.list,
-                page.width_pt,
-                page.height_pt,
-                Default::default(),
-            );
             let (scale, width_px, height_px) = size(page);
+            self.pictures.claim();
+            // A thumbnail decodes its pictures at a thumbnail's size.
+            let unscaled = page_scene(page, PageJoins::default(), Some(scale as f32));
             let mut scene = VelloScene::new();
-            scene.append(&page_scene, Some(Affine::scale(scale)));
+            scene.append(&unscaled, Some(Affine::scale(scale)));
             Ok((scene, width_px, height_px))
         }
 
@@ -608,16 +656,15 @@ mod wasm {
             let slot = self.presenter.clone();
             wasm_bindgen_futures::future_to_promise(async move {
                 let fail = |message: String| JsValue::from(JsError::new(&message));
-                if slot.borrow().is_none() {
+                let ready = slot.borrow_mut().for_readback().is_some();
+                if !ready {
                     let presenter = headless_presenter().await.map_err(fail)?;
-                    // A presenter bound to a canvas meanwhile wins over the
-                    // throwaway 1×1 one.
-                    slot.borrow_mut().get_or_insert(presenter);
+                    slot.borrow_mut().set_headless(presenter);
                 }
                 let (scene, width, height) = scene.map_err(fail)?;
                 let pending = slot
                     .borrow_mut()
-                    .as_mut()
+                    .for_readback()
                     .ok_or_else(|| fail("GPU not initialised".to_string()))?
                     .submit_readback(&scene, width, height)
                     .map_err(|e| fail(format!("readback: {e}")))?;
@@ -628,7 +675,7 @@ mod wasm {
                 Ok(RenderedRaster {
                     width,
                     height,
-                    rgba,
+                    pixels: rgba,
                 }
                 .into())
             })
@@ -649,25 +696,48 @@ mod wasm {
         }
     }
 
-    /// The bytes a scene's encoded streams hold — what the scene cache
-    /// budgets. Pictures are shared with the display list and not counted.
-    fn scene_bytes(scene: &VelloScene) -> usize {
-        let e = scene.encoding();
-        std::mem::size_of_val(e.path_tags.as_slice())
-            + std::mem::size_of_val(e.path_data.as_slice())
-            + std::mem::size_of_val(e.draw_tags.as_slice())
-            + std::mem::size_of_val(e.draw_data.as_slice())
-            + std::mem::size_of_val(e.transforms.as_slice())
-            + std::mem::size_of_val(e.styles.as_slice())
+    /// Why nothing was drawn: no canvas yet, or its new device is on its way.
+    fn not_bound(why: NotBound) -> Diagnostics {
+        match why {
+            NotBound::Never => Diagnostics::error("no_gpu", "GPU not initialised"),
+            NotBound::Recovering => {
+                Diagnostics::error("gpu_recovering", "the GPU device is being replaced")
+            }
+        }
+    }
+
+    /// `page` as the viewer draws it, in page pt, its pictures decoded for
+    /// `px_per_pt` device pixels per point (engine ADR 1311).
+    fn page_scene(
+        page: &paged_renderer::pipeline::BuiltPage,
+        joins: PageJoins,
+        px_per_pt: Option<f32>,
+    ) -> VelloScene {
+        SurfacePresenter::build_page_scene_framed(
+            &page.list,
+            page.width_pt,
+            page.height_pt,
+            joins,
+            true,
+            px_per_pt,
+        )
+    }
+
+    /// The scale (px per pt) that fits a page into a surface with a small
+    /// margin.
+    fn fit_scale(surface: (u32, u32), width_pt: f32, height_pt: f32) -> f32 {
+        let (sw, sh) = (surface.0 as f32, surface.1 as f32);
+        ((sw / width_pt.max(1.0)).min(sh / height_pt.max(1.0)) * 0.95).max(0.0)
     }
 
     /// Present `page` (an unscaled scene and its size in pt) fit-and-centred
     /// into the slot's surface, on a light-grey surround (page body and
     /// border come from `build_page_scene`).
     fn present_fitted(slot: &GpuSlot, (scene, pw, ph): (VelloScene, f32, f32)) -> Diagnostics {
-        let mut presenter = slot.borrow_mut();
-        let Some(presenter) = presenter.as_mut() else {
-            return Diagnostics::error("no_gpu", "GPU not initialised");
+        let mut slots = slot.borrow_mut();
+        let presenter = match slots.canvas() {
+            Ok(p) => p,
+            Err(why) => return not_bound(why),
         };
         // The page scene is in points; fit it to the surface (device px)
         // with a small margin and centre it.
@@ -675,7 +745,7 @@ mod wasm {
         let sh = presenter.height() as f32;
         let pw = pw.max(1.0);
         let ph = ph.max(1.0);
-        let scale = ((sw / pw).min(sh / ph) * 0.95).max(0.0);
+        let scale = fit_scale((presenter.width(), presenter.height()), pw, ph);
         let tx = (sw - pw * scale) * 0.5;
         let ty = (sh - ph * scale) * 0.5;
         let transform = [scale, 0.0, 0.0, scale, tx, ty];
