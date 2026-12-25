@@ -45,6 +45,7 @@ pub const PRINT_RULES: &[&str] = &[
     "print.spots",
     "print.rgb",
     "print.overprintWhite",
+    "print.fontEmbedding",
 ];
 
 /// How near two edges are the same one, in points.
@@ -90,6 +91,19 @@ pub fn add_print(report: &mut PreflightReport, model: &CanvasModel, spec: &Print
         drawn(model, page, i + 1, spec, &mut out);
     }
     pictures(model, spec, &mut out);
+    for (family, styles) in model.fonts_not_embeddable() {
+        let mut f = finding(
+            "print.fontEmbedding",
+            FindingSeverity::Warning,
+            format!(
+                "the licence of {family} {} forbids embedding it in a PDF",
+                styles.join(", ")
+            ),
+        );
+        f.detail = Some(json!({ "family": family, "styles": styles }));
+        f.subject = Some(family);
+        out.push(f);
+    }
     let ink = ink(model, spec, &mut out);
     report.findings.extend(out);
     report.rules.extend(PRINT_RULES.iter().map(|rule| {
@@ -675,6 +689,79 @@ StrokeWeight="0.1" ItemTransform="1 0 0 1 0 0"/>"#;
             ..PrintSpec::default()
         };
         assert_eq!(found(&spot, Some(five_colours)), []);
+    }
+
+    #[test]
+    fn a_font_whose_licence_forbids_embedding_is_named() {
+        let mut face = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/Inter.ttf"),
+        )
+        .expect("the font");
+        let found = |face: &[u8]| {
+            let entry = paged_canvas::FontEntry {
+                family: "Inter".into(),
+                style: None,
+                bytes: face.to_vec().into(),
+            };
+            let mut m = CanvasModel::load(
+                "licence",
+                &paged_canvas::blank::blank_idml(400.0, 400.0),
+                CanvasOptions {
+                    font_registry: vec![entry],
+                    ..CanvasOptions::default()
+                },
+            )
+            .expect("loads");
+            let page_id = m.page_ids().next().expect("a page").clone();
+            m.apply_mutation(&paged_canvas::Mutation::InsertTextFrame {
+                page_id,
+                bounds: (100.0, 50.0, 200.0, 250.0),
+            })
+            .expect("a frame");
+            let story_id = m.scene().spreads[0].spread.text_frames[0]
+                .parent_story
+                .clone()
+                .expect("a story");
+            m.apply_mutation(&paged_canvas::Mutation::InsertText {
+                story_id: story_id.clone(),
+                offset: 0,
+                text: "Hello".into(),
+                cell: None,
+            })
+            .expect("text");
+            m.apply_mutation(&paged_canvas::Mutation::SetElementProperty {
+                element_id: ElementId::StoryRange {
+                    story_id,
+                    start: 0,
+                    end: 5,
+                    cell: None,
+                    paragraph: None,
+                },
+                path: paged_mutate::PropertyPath::CharacterFontFamily,
+                value: paged_mutate::Value::Text("Inter".into()),
+            })
+            .expect("the font");
+            let options = PreflightOptions {
+                profile: Some("print".into()),
+                ..Default::default()
+            };
+            let r = preflight(&m, &options, &Reports::of_model(&m)).unwrap();
+            r.findings
+                .iter()
+                .filter(|f| f.rule == "print.fontEmbedding")
+                .map(|f| f.subject.clone().unwrap_or_default())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found(&face), Vec::<String>::new());
+        // OS/2 `fsType` 2: restricted licence embedding.
+        let tables = u16::from_be_bytes([face[4], face[5]]) as usize;
+        let os2 = (0..tables)
+            .map(|i| 12 + 16 * i)
+            .find(|&r| &face[r..r + 4] == b"OS/2")
+            .map(|r| u32::from_be_bytes(face[r + 8..r + 12].try_into().unwrap()) as usize)
+            .expect("an OS/2 table");
+        face[os2 + 8..os2 + 10].copy_from_slice(&2u16.to_be_bytes());
+        assert_eq!(found(&face), ["Inter"]);
     }
 
     #[test]

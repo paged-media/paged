@@ -5024,6 +5024,7 @@ dependencies = [
  "paged-export-pdf",
  "paged-gen",
  "paged-host-api",
+ "paged-mutate",
  "paged-renderer",
  "paged-template",
  "paged-test-resources",

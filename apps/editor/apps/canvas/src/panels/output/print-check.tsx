@@ -86,6 +86,8 @@ const M = defineMessages("app.printCheck", {
   rgb: "{count, plural, one {# RGB picture is} other {# RGB pictures are}} converted to the output intent.",
   overprintWhite:
     "{count, plural, one {# white object overprints and vanishes} other {# white objects overprint and vanish}} in print.",
+  fontEmbedding:
+    "The license of {font} ({styles}) forbids embedding it in a PDF.",
 });
 
 type Strings = ReturnType<typeof useStrings>;
@@ -159,6 +161,11 @@ export function printWords(strings: Strings, f: EngineFinding): string {
       return strings.t(M.rgb, { count: count(d["pictures"]) });
     case "print.overprintWhite":
       return strings.t(M.overprintWhite, { count: Number(d["count"] ?? 0) });
+    case "print.fontEmbedding":
+      return strings.t(M.fontEmbedding, {
+        font: String(d["family"] ?? f.subject ?? ""),
+        styles: (Array.isArray(d["styles"]) ? d["styles"] : []).join(", "),
+      });
     default:
       return f.message;
   }

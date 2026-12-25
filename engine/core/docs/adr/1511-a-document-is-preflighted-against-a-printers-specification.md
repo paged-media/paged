@@ -17,9 +17,10 @@ for a registered printing condition, and no check read the written file back.
 
 ## Decision
 
-1. **`print`, against a `PrintSpec`.** `basic` and ten rules: `print.outputIntent`,
+1. **`print`, against a `PrintSpec`.** `basic` and eleven rules: `print.outputIntent`,
    `print.bleed`, `print.bleedArt`, `print.safety`, `print.ppi`, `print.inkLimit`,
-   `print.lines`, `print.spots`, `print.rgb`, `print.overprintWhite`. The defaults are sheet-fed
+   `print.lines`, `print.spots`, `print.rgb`, `print.overprintWhite`, `print.fontEmbedding` (a
+   face whose OS/2 licence bits forbid embedding; the export embeds it all the same). The defaults are sheet-fed
    offset on coated paper: PSO Coated v3 (FOGRA51), 3 mm of bleed and of safety margin, 300 ppi
    (an error below 150), 300 % ink, lines of 0.25 pt. A specification is given with
    `PreflightOptions.print` (`--spec FILE`); it is refused with another profile. With none given

@@ -6544,5 +6544,6 @@
   "app.printCheck.line": "{count, plural, one {Eine Linie ist {width} pt breit} other {# Objekte haben Linien bis hinab zu {width} pt}}; mindestens {min} pt sind druckbar.",
   "app.printCheck.spot": "Die Volltonfarbe {name} erhält eine eigene Druckplatte.",
   "app.printCheck.rgb": "{count, plural, one {# RGB-Bild wird} other {# RGB-Bilder werden}} in die Ausgabebedingung umgewandelt.",
+  "app.printCheck.fontEmbedding": "Die Lizenz von {font} ({styles}) verbietet das Einbetten in ein PDF.",
   "app.printCheck.overprintWhite": "{count, plural, one {# weißes Objekt überdruckt und verschwindet} other {# weiße Objekte überdrucken und verschwinden}} im Druck."
 }

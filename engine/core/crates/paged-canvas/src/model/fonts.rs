@@ -487,6 +487,32 @@ impl CanvasModel {
         self.asset_resolver()?.resolve_font_traced(family, style)
     }
 
+    /// The fonts the text is set in whose licence forbids embedding (the
+    /// face's OS/2 `fsType`), each family with the styles asked of it.
+    pub fn fonts_not_embeddable(&self) -> Vec<(String, Vec<String>)> {
+        let Some(resolver) = self.asset_resolver() else {
+            return Vec::new();
+        };
+        let restricted = |family: &str, style: Option<&str>| {
+            use paged_renderer::AssetResolver;
+            resolver
+                .resolve_font_traced(family, style)
+                .is_some_and(|f| !f.substituted && font_embedding(&f.bytes) == Some("restricted"))
+        };
+        let mut out = Vec::new();
+        for (family, _, styles) in self.font_asks() {
+            let of: Vec<String> = styles
+                .into_iter()
+                .filter(|s| restricted(&family, s.as_deref()))
+                .map(|s| s.unwrap_or_else(|| "Regular".into()))
+                .collect();
+            if !of.is_empty() {
+                out.push((family, of));
+            }
+        }
+        out
+    }
+
     /// The fallback face: what sets text no registered or sourced face
     /// serves.
     pub fn default_font_bytes(&self) -> Option<&bytes::Bytes> {
