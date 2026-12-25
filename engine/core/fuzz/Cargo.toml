@@ -190,7 +190,6 @@ path = "tests/smoke.rs"
 [patch.crates-io]
 flo_curves = { path = "../vendor/flo_curves" }
 sqzer-rav1d = { path = "../vendor/sqzer-rav1d" }
-hayro-syntax = { path = "../vendor/hayro-syntax" }
 tintbox = { path = "../vendor/tintbox" }
 
 # What ships is a release build: no debug assertions. A dependency's

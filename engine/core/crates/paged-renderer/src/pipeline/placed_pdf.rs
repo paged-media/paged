@@ -355,6 +355,8 @@ impl<'a> Device<'a> for ListDevice<'_> {
         opacity: f32,
         _mask: Option<SoftMask<'a>>,
         mode: PdfBlend,
+        _isolated: bool,
+        _knockout: bool,
     ) {
         self.list.push(DisplayCommand::BeginBlendGroup {
             bounds: ListRect {
@@ -365,6 +367,8 @@ impl<'a> Device<'a> for ListDevice<'_> {
             },
             blend_mode: blend(mode),
             opacity,
+            // Every placed group composites as an isolated, non-knockout
+            // one; the PDF's own /I and /K are not modelled here.
             isolated: true,
             knockout: false,
             transform: self.outer,

@@ -84,9 +84,7 @@ pub(super) fn shading(sp: &ShadingPattern, region: Rect, opts: &ReadOptions) -> 
         ShadingType::FunctionBased { .. } => {
             sampled(&sp.encode(), region, opts, "shading.function_sampled")
         }
-        ShadingType::CoonsPatchMesh { .. }
-        | ShadingType::TensorProductPatchMesh { .. }
-        | ShadingType::TriangleMesh { .. } => match mesh(sp) {
+        ShadingType::PatchMesh { .. } | ShadingType::TriangleMesh { .. } => match mesh(sp) {
             Ok(Some(shaded)) => shaded,
             Ok(None) => Shaded::Nothing,
             Err(why) => sampled(&sp.encode(), region, opts, why),
@@ -106,31 +104,6 @@ pub const MAX_MESH_PATCHES: usize = 4096;
 /// function's input and maps it.
 const MESH_FUNCTION_TOLERANCE: f32 = 2.5 / 255.0;
 
-/// The PDF's stream order of a patch's control points (ISO 32000-1,
-/// 8.7.4.5.7): the twelve edge points `p00 p01 p02 p03 p13 p23 p33 p32
-/// p31 p30 p20 p10`, then a tensor patch's interior `p11 p12 p22 p21`,
-/// as `(row, column)` of [`MeshPatchIr::points`]. It is the order the
-/// engine's PDF export writes (`paged-export-pdf`'s `mesh_stream`), so a
-/// mesh the engine wrote reads back as the patches it had.
-const PATCH_ORDER: [(usize, usize); 16] = [
-    (0, 0),
-    (0, 1),
-    (0, 2),
-    (0, 3),
-    (1, 3),
-    (2, 3),
-    (3, 3),
-    (3, 2),
-    (3, 1),
-    (3, 0),
-    (2, 0),
-    (1, 0),
-    (1, 1),
-    (1, 2),
-    (2, 2),
-    (2, 1),
-];
-
 /// A patch as hayro reads it, before its colours are converted: its
 /// control points in the shading's space, its corner colours in the
 /// shading's colour space (or the function's input) as `[c00, c03, c30,
@@ -141,26 +114,43 @@ struct RawPatch<'a> {
     tensor: bool,
 }
 
-/// The points of a patch from its control points in stream order.
-fn net(cp: &[Point]) -> [[Point; 4]; 4] {
-    let mut p = [[Point::ZERO; 4]; 4];
-    for (k, &(i, j)) in PATCH_ORDER.iter().enumerate().take(cp.len()) {
-        p[i][j] = cp[k];
+/// How far, against the patch's extent, an interior control point may lie
+/// from the Coons surface's and the patch still be a Coons patch.
+const COONS_TOLERANCE: f64 = 1e-6;
+
+/// A patch's control points, and whether it is a tensor patch. hayro hands
+/// a Coons patch over with its interior filled in (ISO 32000-1,
+/// 8.7.4.5.8), so a patch whose interior is its edges' is the Coons patch
+/// it paints the same as; its interior is then the engine's own.
+fn net(cp: &[[Point; 4]; 4]) -> ([[Point; 4]; 4], bool) {
+    let mut p = *cp;
+    let edges = p.map(|row| row.map(|q| [q.x as f32, q.y as f32]));
+    let inner = paged_model::mesh::coons_interior(&edges)
+        .map(|v| Point::new(f64::from(v[0]), f64::from(v[1])));
+    let extent = Rect::from_points(p[0][0], p[3][3])
+        .union_pt(p[0][3])
+        .union_pt(p[3][0]);
+    let size = extent.width().max(extent.height());
+    // The points arrive as 32-bit floats: far from the origin their own
+    // spacing is the coarser limit.
+    let reach = extent
+        .x0
+        .abs()
+        .max(extent.x1.abs())
+        .max(extent.y0.abs())
+        .max(extent.y1.abs());
+    let tolerance = (size * COONS_TOLERANCE).max(reach * f64::from(f32::EPSILON) * 8.0);
+    let at = [(1, 1), (1, 2), (2, 1), (2, 2)];
+    let coons = at
+        .iter()
+        .zip(&inner)
+        .all(|(&(i, j), q)| (p[i][j] - *q).hypot() <= tolerance);
+    if coons {
+        for (&(i, j), q) in at.iter().zip(&inner) {
+            p[i][j] = *q;
+        }
     }
-    if cp.len() < 16 {
-        // A Coons patch: its interior is its edges' (ISO 32000-1,
-        // 8.7.4.5.8), so that a reader that takes the sixteen points as
-        // a tensor patch paints the same surface.
-        let f = |q: Point| [q.x as f32, q.y as f32];
-        let edges = p.map(|row| row.map(f));
-        let inner = paged_model::mesh::coons_interior(&edges);
-        let g = |v: [f32; 2]| Point::new(v[0] as f64, v[1] as f64);
-        p[1][1] = g(inner[0]);
-        p[1][2] = g(inner[1]);
-        p[2][1] = g(inner[2]);
-        p[2][2] = g(inner[3]);
-    }
-    p
+    (p, !coons)
 }
 
 /// A triangle `a b c` as a Coons patch whose last edge has collapsed into
@@ -188,24 +178,17 @@ fn triangle_net(a: Point, b: Point, c: Point) -> [[Point; 4]; 4] {
 fn mesh(sp: &ShadingPattern) -> Result<Option<Shaded>, &'static str> {
     let (raw, function): (Vec<RawPatch<'_>>, Option<&ShadingFunction>) =
         match sp.shading.shading_type.as_ref() {
-            ShadingType::CoonsPatchMesh { patches, function } => (
+            ShadingType::PatchMesh { patches, function } => (
                 patches
                     .iter()
-                    .map(|p| RawPatch {
-                        points: net(&p.control_points),
-                        colors: [&p.colors[0], &p.colors[1], &p.colors[3], &p.colors[2]],
-                        tensor: false,
-                    })
-                    .collect(),
-                function.as_ref(),
-            ),
-            ShadingType::TensorProductPatchMesh { patches, function } => (
-                patches
-                    .iter()
-                    .map(|p| RawPatch {
-                        points: net(&p.control_points),
-                        colors: [&p.colors[0], &p.colors[1], &p.colors[3], &p.colors[2]],
-                        tensor: true,
+                    .map(|p| {
+                        let (points, tensor) = net(&p.control_points);
+                        let [[c00, c03], [c30, c33]] = &p.colors;
+                        RawPatch {
+                            points,
+                            colors: [c00, c03, c30, c33],
+                            tensor,
+                        }
                     })
                     .collect(),
                 function.as_ref(),
@@ -216,10 +199,13 @@ fn mesh(sp: &ShadingPattern) -> Result<Option<Shaded>, &'static str> {
             } => (
                 triangles
                     .iter()
-                    .map(|t| RawPatch {
-                        points: triangle_net(t.p0.point, t.p1.point, t.p2.point),
-                        colors: [&t.p0.colors, &t.p1.colors, &t.p2.colors, &t.p2.colors],
-                        tensor: false,
+                    .map(|t| {
+                        let [a, b, c] = &t.vertices;
+                        RawPatch {
+                            points: triangle_net(a.point, b.point, c.point),
+                            colors: [&a.colors, &b.colors, &c.colors, &c.colors],
+                            tensor: false,
+                        }
                     })
                     .collect(),
                 function.as_ref(),
@@ -235,7 +221,12 @@ fn mesh(sp: &ShadingPattern) -> Result<Option<Shaded>, &'static str> {
     let space = &sp.shading.color_space;
     let rgb = |c: &ColorComponents| -> Option<[f32; 3]> {
         let comps = match function {
-            Some(f) => f.eval(c)?,
+            Some(f) => {
+                let mut out = ColorComponents::new();
+                out.resize(f.num_outputs(), 0.0);
+                f.eval(c, &mut out)?;
+                out
+            }
             None => c.clone(),
         };
         let [r, g, b, _] = space.to_rgba(&comps, 1.0).components();
@@ -353,8 +344,7 @@ fn linear(
     if shows_unextended(start, end, extend, region) {
         losses.push("shading.no_extend");
     }
-    // `sample` reads the shading's own space: map the device point in.
-    let stops = ramp(|u| enc.sample(enc.base_transform * (start + (end - start) * u as f64)));
+    let stops = ramp(&sample_line(enc, start, end, RAMP_SAMPLES));
     Some(Shaded::Native(
         Paint::Linear {
             start: pt(start),
@@ -443,7 +433,12 @@ fn radial(
     {
         losses.push("shading.no_extend");
     }
-    let stops = ramp(|u| enc.sample(enc.base_transform * (center + dir * (u as f64 * radius))));
+    let stops = ramp(&sample_line(
+        enc,
+        center,
+        center + dir * radius,
+        RAMP_SAMPLES,
+    ));
     Shaded::Native(
         Paint::Radial {
             center: pt(center),
@@ -456,18 +451,44 @@ fn radial(
     )
 }
 
-/// Sample a ramp at [`RAMP_SAMPLES`] offsets and keep the stops a linear
-/// interpolation cannot recover within [`RAMP_TOLERANCE`]. A sample the
-/// shading paints nothing at (outside an unextended end) takes its
-/// nearest painted neighbour's colour.
-fn ramp(sample: impl Fn(f32) -> [f32; 4]) -> Vec<Stop> {
-    let n = RAMP_SAMPLES;
-    let raw: Vec<(f32, Option<[f32; 3]>)> = (0..=n)
-        .map(|i| {
-            let u = i as f32 / n as f32;
-            let [r, g, b, a] = sample(u);
-            (u, (a > 1e-4).then_some([r, g, b]))
-        })
+/// The shading's colours at `steps + 1` points spread evenly from `from`
+/// to `to` (device space), both ends included. hayro samples a shading as
+/// a grid of pixels only: this is one row of them, its pixel centres laid
+/// on the line.
+pub(super) fn sample_line(
+    enc: &hayro_interpret::encode::EncodedShadingPattern,
+    from: Point,
+    to: Point,
+    steps: usize,
+) -> Vec<[f32; 4]> {
+    let step = (to - from) / steps.max(1) as f64;
+    // One point has no direction: any unit row passes through it.
+    let across = if step.hypot2() > 0.0 {
+        step
+    } else {
+        Vec2::new(1.0, 0.0)
+    };
+    let row = Affine::new([across.x, across.y, -across.y, across.x, from.x, from.y])
+        * Affine::translate((-0.5, -0.5));
+    let mut enc = enc.clone();
+    enc.base_transform *= row;
+    let mut out = Vec::with_capacity(steps + 1);
+    enc.sample_texture(Rect::new(0.0, 0.0, (steps + 1) as f64, 1.0), 1.0, |c| {
+        out.push(c)
+    });
+    out
+}
+
+/// A ramp's evenly spaced samples as the stops a linear interpolation
+/// cannot recover within [`RAMP_TOLERANCE`]. A sample the shading paints
+/// nothing at (outside an unextended end) takes its nearest painted
+/// neighbour's colour.
+fn ramp(samples: &[[f32; 4]]) -> Vec<Stop> {
+    let n = samples.len() - 1;
+    let raw: Vec<(f32, Option<[f32; 3]>)> = samples
+        .iter()
+        .enumerate()
+        .map(|(i, &[r, g, b, a])| (i as f32 / n as f32, (a > 1e-4).then_some([r, g, b])))
         .collect();
     let mut filled: Vec<(f32, [f32; 3])> = Vec::with_capacity(raw.len());
     let first = raw.iter().find_map(|(_, c)| *c).unwrap_or([0.0; 3]);
@@ -545,9 +566,16 @@ pub(super) fn sampled(
 mod tests {
     use super::*;
 
+    fn ramp_of(f: impl Fn(f32) -> [f32; 4]) -> Vec<Stop> {
+        let samples: Vec<_> = (0..=RAMP_SAMPLES)
+            .map(|i| f(i as f32 / RAMP_SAMPLES as f32))
+            .collect();
+        ramp(&samples)
+    }
+
     #[test]
     fn a_two_colour_ramp_keeps_its_two_stops() {
-        let stops = ramp(|u| [u, 0.0, 1.0 - u, 1.0]);
+        let stops = ramp_of(|u| [u, 0.0, 1.0 - u, 1.0]);
         assert_eq!(stops.len(), 2, "{stops:?}");
         assert_eq!(stops[0].offset, 0.0);
         assert_eq!(stops[1].offset, 1.0);
@@ -556,7 +584,7 @@ mod tests {
 
     #[test]
     fn a_three_colour_ramp_keeps_its_middle() {
-        let stops = ramp(|u| {
+        let stops = ramp_of(|u| {
             let v = if u < 0.5 { u * 2.0 } else { 2.0 - u * 2.0 };
             [v, v, v, 1.0]
         });
@@ -567,7 +595,7 @@ mod tests {
 
     #[test]
     fn an_unpainted_end_takes_its_neighbour() {
-        let stops = ramp(|u| {
+        let stops = ramp_of(|u| {
             if u < 0.25 {
                 [0.0; 4]
             } else {
