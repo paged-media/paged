@@ -112,14 +112,14 @@ fn drawn(svg: &str) -> Vec<Painted> {
         dpi: 72.0,
         ..usvg::Options::default()
     };
-    let tree = usvg::Tree::from_str(svg, &opt).unwrap();
+    let tree = usvg::Tree::from_str(svg, &opt, &usvg::Resolvers::default()).unwrap();
     let mut out = Vec::new();
     fn walk(g: &usvg::Group, out: &mut Vec<Painted>) {
         for node in g.children() {
             match node {
                 usvg::Node::Group(g) => walk(g, out),
                 usvg::Node::Path(p) => {
-                    let b = p.abs_bounding_box();
+                    let b = p.abs_bounding_box().expect("a drawn path has bounds");
                     let bounds = [
                         f64::from(b.left()),
                         f64::from(b.top()),

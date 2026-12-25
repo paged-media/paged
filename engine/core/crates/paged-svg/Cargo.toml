@@ -18,7 +18,7 @@ workspace = true
 default = ["import", "export"]
 # SVG → wire mutations (and usvg's text layout).
 import = [
-    "usvg/text",
+    "usvg/fontdb",
     "dep:paged-wire",
     "dep:paged-mutate",
     "dep:paged-geom",
@@ -49,11 +49,11 @@ paged-pixel = { path = "../paged-pixel" }
 paged-colour-math = { path = "../paged-colour-math" }
 # usvg resolves what an SVG means before we read it: <use>, <defs> and
 # <symbol>, CSS stylesheets and classes, units, nested transforms,
-# markers. The `import` feature turns on its `text` feature, which lays
+# markers. The `import` feature turns on its `fontdb` feature, which lays
 # text out against the fonts the caller hands in (no system font is read),
 # so an import keeps text as text frames: the 0.9 MB the renderer declined for
 # placed SVGs (engine ADR 1031).
-usvg = { version = "0.48", default-features = false, features = ["svgz"] }
+usvg = { version = "0.51", default-features = false, features = ["svgz"] }
 # The paint reader (`paint`) works on the source text, so a recolour
 # copies every byte it does not change: the XML, CSS and colour parsers
 # usvg itself reads with, at usvg's versions (no new crate in the lock).
