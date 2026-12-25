@@ -4579,6 +4579,7 @@ dependencies = [
  "paged-gpu",
  "paged-model",
  "paged-pdf-annots",
+ "paged-pdfx",
  "paged-pixel",
  "paged-raster",
  "paged-renderer",
@@ -4947,6 +4948,14 @@ dependencies = [
  "hayro-interpret",
  "kurbo 0.13.1",
  "paged-blend",
+]
+
+[[package]]
+name = "paged-pdfx"
+version = "0.0.0"
+dependencies = [
+ "lopdf",
+ "serde",
 ]
 
 [[package]]

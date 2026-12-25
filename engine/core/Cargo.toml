@@ -26,6 +26,7 @@ members = [
     "crates/paged-ocf",
     "crates/paged-pdf-annots",
     "crates/paged-pdf-page",
+    "crates/paged-pdfx",
     "crates/paged-svg",
     "crates/paged-ps",
     "crates/paged-blend",

@@ -23,7 +23,8 @@
 //! action and a `/GoTo` action.
 
 use paged_export_pdf::{
-    export_pdf, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles, PdfStandard,
+    export_pdf, ExportDiagnostic, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles,
+    ExportResult, PdfComment, PdfStandard,
 };
 use paged_renderer::pipeline::{self, FontTable, PipelineOptions};
 
@@ -34,6 +35,14 @@ fn fallback_font() -> Vec<u8> {
 }
 
 fn export_markers_pdf() -> Vec<u8> {
+    let plain = ExportOptions {
+        standard: PdfStandard::Pdf17,
+        ..Default::default()
+    };
+    export_markers(plain, None).bytes
+}
+
+fn export_markers(options: ExportOptions, profile: Option<&[u8]>) -> ExportResult {
     let sample = paged_gen::samples::markers::build();
     let bytes = paged_gen::write_idml(&sample).unwrap();
     let document = idml_import::import_idml_doc(&bytes).unwrap();
@@ -58,18 +67,15 @@ fn export_markers_pdf() -> Vec<u8> {
         cmm: &cmm,
         profiles: ExportProfiles {
             cmyk_working: None,
-            output_intent: None,
+            output_intent: profile,
             srgb: None,
         },
         inks: ExportInkSettings::default(),
-        options: ExportOptions {
-            standard: PdfStandard::Pdf17,
-            ..Default::default()
-        },
+        options,
         doc_bleed: [0.0; 4],
         doc_slug: [0.0; 4],
     };
-    export_pdf(input).expect("export").bytes
+    export_pdf(input).expect("export")
 }
 
 #[test]
@@ -151,4 +157,37 @@ fn markers_export_is_byte_deterministic() {
         a, b,
         "two exports of the markers scene must be byte-identical"
     );
+}
+
+/// PDF/X-4 allows no annotation over the page: links and comments are left
+/// out, and the export says so.
+#[test]
+fn an_x4_export_leaves_links_and_comments_out() {
+    let comment = PdfComment {
+        id: "c1".into(),
+        page_index: 0,
+        at: [20.0, 20.0],
+        author: "A".into(),
+        date: None,
+        text: "Check this".into(),
+        resolved: false,
+        review_state: None,
+        replies: Vec::new(),
+        kept: None,
+    };
+    let options = ExportOptions {
+        standard: PdfStandard::PdfX4,
+        comments: vec![comment],
+        ..Default::default()
+    };
+    let profile = super::pdfx::stand_in_cmyk();
+    let result = export_markers(options, Some(&profile));
+    let violations = paged_pdfx::check(&result.bytes, paged_pdfx::Level::X4);
+    assert!(violations.is_empty(), "{violations:#?}");
+    let said: Vec<_> = result
+        .diagnostics
+        .iter()
+        .filter(|d| matches!(d, ExportDiagnostic::OmittedByStandard { .. }))
+        .collect();
+    assert_eq!(said.len(), 2, "{said:?}");
 }

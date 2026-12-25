@@ -71,6 +71,8 @@ anyhow = { workspace = true }
 # The tests only re-parse what the writer wrote; lopdf's default features add
 # chrono (PDF date helpers) and rayon, which they never use.
 lopdf = { version = "0.45", default-features = false }
+# The finished file read back: the PDF/X checker.
+paged-pdfx = { path = "../paged-pdfx" }
 serde_json = "1"
 paged-scene = { path = "../paged-scene" }
 paged-gen = { path = "../paged-gen" }

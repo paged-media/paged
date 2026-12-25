@@ -379,12 +379,14 @@ impl DocState {
             tree.count(self.pages.len() as i32);
         }
 
-        // Engine ADR 1335 — PDF/X-1a and X-3 allow no annotation inside
-        // the page and no action: links and comments are left out, and
-        // said so. Their PDF 1.3 has no marked structure either.
+        // Every PDF/X level: no annotation over the page and no action, so
+        // links and comments are left out, and said so (engine ADR 1335;
+        // ISO 15930-7 for X-4). The PDF 1.3 levels have no marked
+        // structure either.
         let standard = input.options.standard;
         let flat = standard.forbids_transparency();
-        if flat {
+        let annotated = !standard.is_pdfx();
+        if !annotated {
             let links: usize = self.pages.iter().map(|p| p.link_annots.len()).sum();
             for page in &mut self.pages {
                 page.link_annots.clear();
@@ -392,7 +394,10 @@ impl DocState {
             for (what, count) in [
                 ("links", links),
                 ("comments", input.options.comments.len()),
-                ("a tagged structure", usize::from(input.options.tagged)),
+                (
+                    "a tagged structure",
+                    usize::from(input.options.tagged && flat),
+                ),
             ] {
                 if count > 0 {
                     diagnostics.push(ExportDiagnostic::OmittedByStandard {
@@ -450,7 +455,7 @@ impl DocState {
         // the pages they stand on (a comment on a page that is not
         // exported is left out).
         let first_page = input.options.page_range.map_or(0, |(from, _)| from);
-        if !flat {
+        if annotated {
             crate::comments::write_comments(
                 &mut self.pdf,
                 &mut self.refs,
@@ -538,25 +543,24 @@ impl DocState {
                 let profile_ref =
                     self.icc_stream(bytes, crate::image::icc_channels(bytes).unwrap_or(4));
                 let oi_ref = self.refs.alloc();
-                let condition = input
-                    .options
-                    .output_condition
-                    .as_deref()
-                    .unwrap_or("Custom");
+                let condition = crate::output_condition::output_condition(
+                    input.options.output_condition.as_deref(),
+                    bytes,
+                );
                 let mut oi = self
                     .pdf
                     .indirect(oi_ref)
                     .start::<pdf_writer::writers::OutputIntent>();
                 oi.subtype(pdf_writer::types::OutputIntentSubtype::PDFX);
-                oi.output_condition_identifier(pdf_writer::TextStr(condition));
-                oi.output_condition(pdf_writer::TextStr(condition));
-                oi.dest_output_profile(profile_ref);
-                // ISO 15930-1 and -3 ask for `/Info` when the identifier
-                // names no registered characterization, which a name
-                // paged was given cannot be known to do.
-                if flat {
-                    oi.info(pdf_writer::TextStr(condition));
+                oi.output_condition_identifier(pdf_writer::TextStr(&condition.identifier));
+                oi.output_condition(pdf_writer::TextStr(&condition.condition));
+                if let Some(registry) = condition.registry {
+                    oi.registry_name(pdf_writer::TextStr(registry));
                 }
+                oi.dest_output_profile(profile_ref);
+                // ISO 15930 asks for `/Info` when the identifier names no
+                // registered characterization; a person reads it either way.
+                oi.info(pdf_writer::TextStr(&condition.condition));
                 oi.finish();
                 Some(oi_ref)
             }
