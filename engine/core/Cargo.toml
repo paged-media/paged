@@ -446,6 +446,21 @@ opt-level = "s"
 [profile.wasm-release.package.paged-preflight]
 opt-level = "s"
 
+# hayro's interpreter and fonts: placing a page as vectors takes 0.6% longer in
+# wasm. hayro-syntax and the picture decoders, whose loops run per pixel, keep
+# `release`'s speed.
+[profile.wasm-release.package.hayro-cmap]
+opt-level = "s"
+
+[profile.wasm-release.package.hayro-font]
+opt-level = "s"
+
+[profile.wasm-release.package.hayro-interpret]
+opt-level = "s"
+
+[profile.wasm-release.package.hayro-postscript]
+opt-level = "s"
+
 # The PostScript interpreter runs once for a placed EPS picture.
 [profile.wasm-release.package.paged-ps]
 opt-level = "s"
