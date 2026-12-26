@@ -138,6 +138,12 @@ is a flag byte (`0` plain, `1` deflated) followed by its bytes (`keep_bytes`).
 | `refs.json` | `{name: address}`, rewritten whole |
 | `evidence.jsonl` | one canonical evidence entry per line, appended |
 
+The library of `paged library` and `paged mcp` adds, per repository, `meta.json` (name, dates,
+head: written last, so a repository without it, or without `refs.json`, is an import that did not
+finish) and `.lock`, which a writer holds exclusively from before it reads the refs until its files
+are written and a reader shares while it opens. Each file is written whole under a temporary name
+and renamed; a pack is created, never written over.
+
 Opening loads the indexes, the refs and the evidence, then reads the commits, trees and chunk
 lists. Blobs are read when an operation needs one. An object dropped by collection stays in its
 pack until the host rewrites the pack.

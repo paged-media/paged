@@ -1133,7 +1133,7 @@ pub(crate) fn apply_inner(
             doc,
             frame,
             image_uri.as_deref(),
-            bytes.as_deref(),
+            bytes.as_ref(),
             *image_transform,
             metadata_json.as_deref(),
             *has_image_element,
@@ -1145,7 +1145,7 @@ pub(crate) fn apply_inner(
         } => replace_image_bytes::apply_replace_image_bytes(
             doc,
             frame,
-            bytes.as_deref(),
+            bytes.as_ref(),
             *prior_has_image_element,
         ),
         Operation::InsertGuide {

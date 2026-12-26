@@ -130,11 +130,54 @@ impl LostFlag {
     }
 }
 
+/// A GPU resource freed when its owner goes.
+///
+/// wgpu's browser backend frees nothing on drop: a texture, a buffer or a
+/// device lives until JavaScript collects its handle, which knows nothing
+/// of the GPU memory behind it. So every one this module replaces or
+/// finishes with is destroyed by name. Work already submitted still
+/// completes.
+struct Owned<T: Destroy>(T);
+
+trait Destroy {
+    fn destroy(&self);
+}
+impl Destroy for wgpu::Device {
+    fn destroy(&self) {
+        wgpu::Device::destroy(self);
+    }
+}
+impl Destroy for wgpu::Texture {
+    fn destroy(&self) {
+        wgpu::Texture::destroy(self);
+    }
+}
+impl Destroy for wgpu::Buffer {
+    fn destroy(&self) {
+        wgpu::Buffer::destroy(self);
+    }
+}
+impl<T: Destroy> Drop for Owned<T> {
+    fn drop(&mut self) {
+        self.0.destroy();
+    }
+}
+impl<T: Destroy> std::ops::Deref for Owned<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.0
+    }
+}
+
+/// A presenter's device, shared with the readbacks still waiting on it:
+/// the last holder destroys it.
+type SharedDevice = std::rc::Rc<Owned<wgpu::Device>>;
+
 /// The device half of a presenter: what a lost device takes with it and
 /// [`SurfacePresenter::recover`] builds again on the same canvas.
 struct Gpu {
     adapter: wgpu::Adapter,
-    device: wgpu::Device,
+    device: SharedDevice,
     queue: wgpu::Queue,
     renderer: Renderer,
     lost: LostFlag,
@@ -184,6 +227,7 @@ impl Gpu {
             })
             .await
             .map_err(|e| SurfaceError::RequestDevice(format!("{e:?}")))?;
+        let device = SharedDevice::new(Owned(device));
         let lost = LostFlag::watch(&device);
 
         let renderer = Renderer::new(
@@ -211,7 +255,7 @@ impl Gpu {
 pub struct SurfacePresenter {
     instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
+    device: SharedDevice,
     queue: wgpu::Queue,
     renderer: Renderer,
     lost: LostFlag,
@@ -220,8 +264,7 @@ pub struct SurfacePresenter {
     /// Vello's compute pipeline cannot bind the surface texture
     /// directly on most GPUs (Apple Metal in particular silently
     /// drops the writes), so we render here and then blit.
-    target_texture: wgpu::Texture,
-    target_view: wgpu::TextureView,
+    target: Target,
     blitter: wgpu::util::TextureBlitter,
     /// Pixel Preview's nearest-neighbour enlarger and its low-resolution
     /// target (editor ADR 287), made on first use.
@@ -238,7 +281,7 @@ struct PixelBlit {
     layout: wgpu::BindGroupLayout,
     params: wgpu::Buffer,
     /// The low-resolution Vello target and its size.
-    target: Option<(wgpu::Texture, wgpu::TextureView, u32, u32)>,
+    target: Option<(Target, u32, u32)>,
 }
 
 const PIXEL_BLIT_WGSL: &str = r#"
@@ -346,12 +389,11 @@ impl PixelBlit {
 
     /// The low-resolution target, (re)made when the plan's size changes.
     fn target(&mut self, device: &wgpu::Device, w: u32, h: u32) -> &wgpu::TextureView {
-        let stale = !matches!(&self.target, Some((_, _, tw, th)) if *tw == w && *th == h);
+        let stale = !matches!(&self.target, Some((_, tw, th)) if *tw == w && *th == h);
         if stale {
-            let (t, v) = create_target(w, h, device);
-            self.target = Some((t, v, w, h));
+            self.target = Some((Target::new(w, h, device), w, h));
         }
-        &self.target.as_ref().expect("just made").1
+        &self.target.as_ref().expect("just made").0.view
     }
 }
 
@@ -430,7 +472,7 @@ impl SurfacePresenter {
             .or_else(|| caps.formats.first().copied())
             .unwrap_or(wgpu::TextureFormat::Bgra8Unorm);
 
-        let (target_texture, target_view) = create_target(width, height, &device);
+        let target = Target::new(width, height, &device);
         let blitter = wgpu::util::TextureBlitter::new(&device, surface_format);
 
         let presenter = Self {
@@ -441,8 +483,7 @@ impl SurfacePresenter {
             renderer,
             lost,
             surface_format,
-            target_texture,
-            target_view,
+            target,
             blitter,
             pixel_blit: None,
             width,
@@ -473,6 +514,17 @@ impl SurfacePresenter {
     /// keeps its WebGPU context and cannot fall back to 2D drawing; the
     /// caller reports the loss and draws snapshots on the CPU.
     pub async fn recover(self) -> Result<Self, SurfaceError> {
+        self.try_recover().await.map_err(|failed| failed.1)
+    }
+
+    /// [`Self::recover`] that hands the lost presenter back when the
+    /// browser grants no device now: it still owns the canvas, so the
+    /// caller can ask again later.
+    pub async fn try_recover(self) -> Result<Self, Box<(Self, SurfaceError)>> {
+        let gpu = match Gpu::request(&self.instance).await {
+            Ok(gpu) => gpu,
+            Err(e) => return Err(Box::new((self, e))),
+        };
         let Self {
             instance,
             surface,
@@ -480,7 +532,6 @@ impl SurfacePresenter {
             height,
             ..
         } = self;
-        let gpu = Gpu::request(&instance).await?;
         Ok(Self::assemble(instance, surface, gpu, width, height))
     }
 
@@ -498,9 +549,11 @@ impl SurfacePresenter {
     pub fn resize(&mut self, width: u32, height: u32) {
         self.width = width.max(1);
         self.height = height.max(1);
-        let (t, v) = create_target(self.width, self.height, &self.device);
-        self.target_texture = t;
-        self.target_view = v;
+        // A lost device makes nothing; `recover` takes the size.
+        if self.lost.reason().is_some() {
+            return;
+        }
+        self.target = Target::new(self.width, self.height, &self.device);
         self.configure_surface();
     }
 
@@ -833,7 +886,7 @@ impl SurfacePresenter {
             &self.device,
             &self.queue,
             &combined,
-            &self.target_view,
+            &self.target.view,
             &RenderParams {
                 base_color: linear_to_peniko(background),
                 width: self.width,
@@ -852,7 +905,7 @@ impl SurfacePresenter {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         self.blitter
-            .copy(&self.device, &mut encoder, &self.target_view, &surface_view);
+            .copy(&self.device, &mut encoder, &self.target.view, &surface_view);
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
         Ok(())
@@ -899,7 +952,7 @@ impl SurfacePresenter {
             &self.device,
             &self.queue,
             &combined,
-            &self.target_view,
+            &self.target.view,
             &RenderParams {
                 base_color: linear_to_peniko(background),
                 width: self.width,
@@ -918,7 +971,7 @@ impl SurfacePresenter {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         self.blitter
-            .copy(&self.device, &mut encoder, &self.target_view, &surface_view);
+            .copy(&self.device, &mut encoder, &self.target.view, &surface_view);
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
         Ok(())
@@ -942,13 +995,13 @@ impl SurfacePresenter {
         let scene = build_scene_for_surface(list, viewport);
 
         // Vello renders into the intermediate Rgba8Unorm storage
-        // texture (`target_view`); we then blit it onto the surface.
+        // texture (`target`); we then blit it onto the surface.
         crate::vello_rs::render_scene(
             &mut self.renderer,
             &self.device,
             &self.queue,
             &scene,
-            &self.target_view,
+            &self.target.view,
             &RenderParams {
                 base_color: linear_to_peniko(background),
                 width: self.width,
@@ -967,7 +1020,7 @@ impl SurfacePresenter {
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
         self.blitter
-            .copy(&self.device, &mut encoder, &self.target_view, &surface_view);
+            .copy(&self.device, &mut encoder, &self.target.view, &surface_view);
         self.queue.submit([encoder.finish()]);
 
         self.queue.present(frame);
@@ -1036,7 +1089,8 @@ impl SurfacePresenter {
         // Render target: separate from the presenter's surface-bound
         // intermediate so concurrent surface presents (live editor) and
         // offscreen renders (fidelity test) don't trample each other.
-        let target = self.device.create_texture(&wgpu::TextureDescriptor {
+        // Destroyed at the end of this call, once the copy is submitted.
+        let target = Owned(self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("paged-gpu vello readback target"),
             size: wgpu::Extent3d {
                 width: width_px,
@@ -1049,7 +1103,7 @@ impl SurfacePresenter {
             usage: wgpu::TextureUsages::STORAGE_BINDING | wgpu::TextureUsages::COPY_SRC,
             format: wgpu::TextureFormat::Rgba8Unorm,
             view_formats: &[],
-        });
+        }));
         let target_view = target.create_view(&wgpu::TextureViewDescriptor::default());
 
         crate::vello_rs::render_scene(
@@ -1074,12 +1128,12 @@ impl SurfacePresenter {
         let row_bytes = width_px * bytes_per_pixel;
         let padded_row_bytes = row_bytes.div_ceil(256) * 256;
         let buffer_size = (padded_row_bytes as u64) * (height_px as u64);
-        let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
+        let readback = Owned(self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("paged-gpu vello readback buffer"),
             size: buffer_size,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
-        });
+        }));
 
         let mut encoder = self
             .device
@@ -1124,6 +1178,7 @@ impl SurfacePresenter {
 
         Ok(PendingReadback {
             buffer: readback,
+            _device: self.device.clone(),
             mapped: rx,
             row_bytes,
             padded_row_bytes,
@@ -1138,7 +1193,11 @@ impl SurfacePresenter {
 /// awaiting it holds neither the presenter nor its owner, so the canvas
 /// worker stays callable (render ticks, timers) while the browser works.
 pub struct PendingReadback {
-    buffer: wgpu::Buffer,
+    /// Destroyed with the readback, finished or abandoned.
+    buffer: Owned<wgpu::Buffer>,
+    /// Keeps the device until the pixels are out, should the presenter go
+    /// first (a viewer disposed, a canvas bound after a headless render).
+    _device: SharedDevice,
     mapped: futures_channel::oneshot::Receiver<Result<(), wgpu::BufferAsyncError>>,
     row_bytes: u32,
     padded_row_bytes: u32,
@@ -1177,6 +1236,22 @@ impl PendingReadback {
         let rgba = self.into_rgba().await?;
         paged_raster::encode_rgba8_png(&rgba, width_px, height_px)
             .map_err(|e| SurfaceError::PngEncode(e.to_string()))
+    }
+}
+
+/// A texture Vello renders into, freed when it is replaced.
+struct Target {
+    _texture: Owned<wgpu::Texture>,
+    view: wgpu::TextureView,
+}
+
+impl Target {
+    fn new(width: u32, height: u32, device: &wgpu::Device) -> Self {
+        let (texture, view) = create_target(width, height, device);
+        Target {
+            _texture: Owned(texture),
+            view,
+        }
     }
 }
 

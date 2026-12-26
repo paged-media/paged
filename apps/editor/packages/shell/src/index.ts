@@ -1092,6 +1092,7 @@ export * from "./checks";
 export {
   exportAllowed,
   fixCommandOf,
+  LOW_RES_PPI,
   pageSpan,
   pdfPreviewFacts,
   pdfReadiness,
@@ -1762,7 +1763,7 @@ export {
   type WorkingCopyPurpose,
   type WorkingCopyRequest,
 } from "./state/save-dialogs";
-// Editor ADR 1258 — work a module could not put in the document.
+// Editor ADR 1259 — work a module could not put in the document.
 export {
   askUnprepared,
   attachUnpreparedSurface,

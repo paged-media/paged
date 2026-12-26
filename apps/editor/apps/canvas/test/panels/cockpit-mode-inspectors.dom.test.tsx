@@ -185,6 +185,7 @@ describe("Output readiness", () => {
       ppi: { pass: "true", detail: "ok" },
       // The check a bleed setting cannot do: whether the artwork reaches it.
       bleed: { pass: null, detail: "Inspect" },
+      print: { pass: null, detail: "Check…" },
     });
     expect(pill(h.root, "readiness-x4")).toEqual({
       text: "PDF 1.7 ready",
@@ -194,6 +195,27 @@ describe("Output readiness", () => {
       h.root.querySelector("[data-readiness-fact='bleed-configured']")
         ?.textContent,
     ).toBe("Bleed configured · none");
+  });
+
+  test("the print check, once it ran in Preflight, answers the bleed row and its own", async () => {
+    covers("panel:paged.output-readiness");
+    const h = await mountPanel(OutputSurfaces, {
+      id: "paged.output-readiness",
+    });
+    await h.click(
+      h.root.querySelector<HTMLElement>('[data-testid="run-print-check"]') ??
+        h.root.querySelector<HTMLElement>(
+          '[data-cockpit-action="run-print-check"]',
+        )!,
+    );
+    await h.settle();
+    // A new document has no bleed and no output intent.
+    expect(checks(h).bleed).toEqual({
+      pass: "false",
+      detail: "does not fill it",
+    });
+    expect(checks(h).print!.pass).toBe("false");
+    expect(checks(h).print!.detail).toMatch(/^\d+ findings$/);
   });
 
   test("DL-21.07 — a press job without a profile is blocked everywhere; after a PDF 1.7 proof it still requires its profile", async () => {

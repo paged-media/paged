@@ -29,6 +29,8 @@ paged-test-resources.workspace = true
 # `examples/cms_speed.rs`, never a dependency of the library. Always the copy
 # lcms2-sys vendors (`static`): without it lcms2-sys links whatever lcms2
 # pkg-config finds on the build machine, and the oracle would follow the
-# host instead of Cargo.lock.
+# host instead of Cargo.lock. lcms2-sys 4.0 is Little CMS 2.19.1, the version
+# tintbox reproduces; 2.20 (lcms2-sys 4.2) converts through a LUT differently.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-lcms2 = { version = "6", features = ["static"] }
+lcms2 = { version = "~6.2", features = ["static"] }
+lcms2-sys = "~4.0"

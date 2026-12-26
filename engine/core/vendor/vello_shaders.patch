@@ -1,6 +1,6 @@
 --- a/shader/fine.wgsl
 +++ b/shader/fine.wgsl
-@@ -950,7 +950,7 @@
+@@ -962,7 +962,7 @@
  fn bicubic_sample(
      coords: vec2<f32>,
      atlas_offset: vec2<f32>,
@@ -9,7 +9,7 @@
      alpha_type: u32,
  ) -> vec4<f32> {
      let frac_coords = fract(coords + vec2(0.5));
-@@ -959,25 +959,25 @@
+@@ -971,25 +971,25 @@
      let cy = cubic_weights(frac_coords.y);
  
      // Sample 4x4 grid around coords
@@ -51,7 +51,7 @@
  
      // Interpolate in x direction for each row
      let row0 = cx.x * s00 + cx.y * s10 + cx.z * s20 + cx.w * s30;
-@@ -1314,7 +1314,8 @@
+@@ -1329,7 +1329,8 @@
              }
              case CMD_IMAGE: {
                  let image = read_image(cmd_ix);
@@ -61,7 +61,7 @@
                  switch image.quality {
                      case IMAGE_QUALITY_LOW: {
                          for (var i = 0u; i < PIXELS_PER_THREAD; i += 1u) {
-@@ -1325,9 +1326,8 @@
+@@ -1340,9 +1341,8 @@
                                  var atlas_uv = image.matrx.xy * my_xy.x + image.matrx.zw * my_xy.y + image.xlat;
                                  atlas_uv.x = extend_mode(atlas_uv.x, image.x_extend_mode, image.extents.x);
                                  atlas_uv.y = extend_mode(atlas_uv.y, image.y_extend_mode, image.extents.y);
@@ -72,7 +72,7 @@
                                  // Nearest neighbor sampling
                                  let fg_rgba = maybe_premul_alpha(textureLoad(image_atlas, vec2<i32>(atlas_uv_clamped), 0), image.alpha_type);
                                  let fg_i = pixel_format(fg_rgba * area[i] * image.alpha, image.format);
-@@ -1344,12 +1344,11 @@
+@@ -1359,12 +1359,11 @@
                                  var atlas_uv = image.matrx.xy * my_xy.x + image.matrx.zw * my_xy.y + image.xlat;
                                  atlas_uv.x = extend_mode(atlas_uv.x, image.x_extend_mode, image.extents.x);
                                  atlas_uv.y = extend_mode(atlas_uv.y, image.y_extend_mode, image.extents.y);
@@ -89,7 +89,7 @@
                                  let uv_frac = fract(atlas_uv);
                                  let a = maybe_premul_alpha(textureLoad(image_atlas, vec2<i32>(uv_quad.xy), 0), image.alpha_type);
                                  let b = maybe_premul_alpha(textureLoad(image_atlas, vec2<i32>(uv_quad.xw), 0), image.alpha_type);
-@@ -1370,8 +1369,7 @@
+@@ -1385,8 +1384,7 @@
                                  var atlas_uv = image.matrx.xy * my_xy.x + image.matrx.zw * my_xy.y + image.xlat;
                                  atlas_uv.x = extend_mode(atlas_uv.x, image.x_extend_mode, image.extents.x);
                                  atlas_uv.y = extend_mode(atlas_uv.y, image.y_extend_mode, image.extents.y);

@@ -562,3 +562,144 @@ fn a_request_head_past_the_limits_is_refused() {
     let answer = c.answer();
     assert_eq!(answer.status, 431, "more fields than allowed: {answer:?}");
 }
+
+/// Asks for a key, and says how many bodies it was given.
+struct Keyed(Arc<Mutex<Vec<usize>>>);
+
+impl Service for Keyed {
+    fn name(&self) -> &str {
+        "keyed"
+    }
+    fn authorize(&self, head: &Request) -> Option<Response> {
+        assert!(head.body.is_empty());
+        let key = head.headers.iter().any(|(k, v)| k == "key" && v == "k");
+        (!key).then(|| Response::text(401, "no key"))
+    }
+    fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
+        self.0.lock().unwrap().push(request.body.len());
+        if request.body.starts_with(b"hold") {
+            std::thread::sleep(Duration::from_millis(1500));
+        }
+        Response::text(200, "called")
+    }
+    fn max_body(&self) -> usize {
+        1000
+    }
+    fn overloaded(&self) -> Response {
+        Response::text(503, "full of bodies")
+    }
+}
+
+fn keyed(config: Config) -> (paged_serve::ServerHandle, Arc<Mutex<Vec<usize>>>) {
+    let seen = Arc::default();
+    let service = Arc::new(Keyed(Arc::clone(&seen)));
+    let server = Server::new(config)
+        .listen("127.0.0.1:0", Routes::new().fallback(service))
+        .unwrap()
+        .start()
+        .unwrap();
+    (server, seen)
+}
+
+fn answer(reader: &mut BufReader<TcpStream>) -> String {
+    let mut head = String::new();
+    while !head.ends_with("\r\n\r\n") {
+        assert!(reader.read_line(&mut head).unwrap() > 0, "closed: {head}");
+    }
+    let length = head
+        .lines()
+        .find_map(|l| l.strip_prefix("content-length: "))
+        .map_or(0, |n| n.parse().unwrap());
+    let mut body = vec![0; length];
+    reader.read_exact(&mut body).unwrap();
+    head + &String::from_utf8(body).unwrap()
+}
+
+fn connect(server: &paged_serve::ServerHandle) -> BufReader<TcpStream> {
+    let stream = TcpStream::connect(server.local_addrs()[0]).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .unwrap();
+    BufReader::new(stream)
+}
+
+/// The head alone refuses a request without a key: its body never has to
+/// arrive, a small one is read past, and the connection goes on.
+#[test]
+fn a_request_is_refused_before_its_body_is_read() {
+    let (server, seen) = keyed(Config {
+        log: Log::Off,
+        ..Config::default()
+    });
+    let mut c = connect(&server);
+    c.get_mut()
+        .write_all(b"POST / HTTP/1.1\r\nhost: x\r\ncontent-length: 5\r\n\r\nhello")
+        .unwrap();
+    let refused = answer(&mut c);
+    assert!(refused.starts_with("HTTP/1.1 401"), "{refused}");
+    assert!(!refused.contains("connection: close"), "{refused}");
+    c.get_mut()
+        .write_all(b"POST / HTTP/1.1\r\nhost: x\r\nkey: k\r\ncontent-length: 5\r\n\r\nhello")
+        .unwrap();
+    assert!(answer(&mut c).ends_with("called"));
+    assert_eq!(*seen.lock().unwrap(), [5]);
+    // A body that does not come, and one the client asks about first.
+    for expect in ["", "expect: 100-continue\r\n"] {
+        let mut c = connect(&server);
+        let head = format!("POST / HTTP/1.1\r\nhost: x\r\n{expect}content-length: 900\r\n\r\n");
+        c.get_mut().write_all(head.as_bytes()).unwrap();
+        let refused = answer(&mut c);
+        assert!(refused.starts_with("HTTP/1.1 401"), "{refused}");
+        assert!(refused.contains("connection: close"), "{refused}");
+    }
+    assert_eq!(seen.lock().unwrap().len(), 1);
+}
+
+/// The bodies of the requests being answered count against the server's
+/// limit, and are given back with the answer.
+#[test]
+fn the_bodies_held_are_bounded_together() {
+    let (server, seen) = keyed(Config {
+        max_body_bytes: 1000,
+        log: Log::Off,
+        ..Config::default()
+    });
+    let post = |c: &mut BufReader<TcpStream>, body: &[u8], chunked: bool| {
+        let length = if chunked {
+            "transfer-encoding: chunked".to_string()
+        } else {
+            format!("content-length: {}", body.len())
+        };
+        let head = format!("POST / HTTP/1.1\r\nhost: x\r\nkey: k\r\n{length}\r\n\r\n");
+        let mut sent = head.into_bytes();
+        if chunked {
+            sent.extend(format!("{:x}\r\n", body.len()).bytes());
+            sent.extend_from_slice(body);
+            sent.extend_from_slice(b"\r\n0\r\n\r\n");
+        } else {
+            sent.extend_from_slice(body);
+        }
+        c.get_mut().write_all(&sent).unwrap();
+    };
+    let mut held = b"hold".to_vec();
+    held.resize(900, b'x');
+    let mut first = connect(&server);
+    post(&mut first, &held, false);
+    while seen.lock().unwrap().is_empty() {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    for chunked in [false, true] {
+        let mut c = connect(&server);
+        post(&mut c, &[b'y'; 200], chunked);
+        let refused = answer(&mut c);
+        assert!(refused.starts_with("HTTP/1.1 503"), "{refused}");
+        assert!(refused.ends_with("full of bodies"), "{refused}");
+    }
+    let mut small = connect(&server);
+    post(&mut small, b"y", false);
+    assert!(answer(&mut small).ends_with("called"));
+    assert!(answer(&mut first).ends_with("called"));
+    let mut after = connect(&server);
+    post(&mut after, &[b'y'; 1000], false);
+    assert!(answer(&mut after).ends_with("called"));
+}

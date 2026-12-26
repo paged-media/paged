@@ -127,7 +127,7 @@ pub fn contract_of(model: &CanvasModel) -> Result<Option<Contract>, String> {
     Ok(Some(e.data))
 }
 
-fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
+pub(crate) fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
     Finding {
         rule: rule.into(),
         severity,
@@ -139,6 +139,87 @@ fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
         context: None,
         detail: None,
     }
+}
+
+/// Two decimals at most, for a message.
+pub(crate) fn round2(v: f32) -> f32 {
+    (v * 100.0).round() / 100.0
+}
+
+/// Whether every page has a bleed of `want` pt on every side, which `who`
+/// asks for.
+pub(crate) fn bleed(model: &CanvasModel, want: f32, rule: &str, who: &str) -> Option<Finding> {
+    let have = model
+        .pages()
+        .iter()
+        .flat_map(|p| {
+            [
+                p.bleed_top_pt,
+                p.bleed_left_pt,
+                p.bleed_bottom_pt,
+                p.bleed_right_pt,
+            ]
+        })
+        .fold(f32::INFINITY, f32::min);
+    if !have.is_finite() || have + 0.5 >= want {
+        return None;
+    }
+    let mut f = finding(
+        rule,
+        FindingSeverity::Error,
+        format!(
+            "the bleed is {} pt; {who} asks for {} pt on every side",
+            round2(have),
+            round2(want)
+        ),
+    );
+    f.detail = Some(serde_json::json!({ "havePt": have, "wantPt": want }));
+    Some(f)
+}
+
+/// Whether two names stand for one printing condition: the same registered
+/// one, or `want` found in `have`.
+fn same_condition(have: &str, want: &str) -> bool {
+    use paged_export_pdf::output_condition::registered;
+    have.to_lowercase().contains(&want.to_lowercase())
+        || registered(have).is_some_and(|h| registered(want) == Some(h))
+}
+
+/// The name of the profile an export of `model` states as its output
+/// intent: the profile's own description where it is a registered
+/// condition's, since a profile given for the document's keeps the
+/// document's name for it, else the name it goes by.
+fn intent_in_use(model: &CanvasModel) -> Option<String> {
+    use paged_export_pdf::output_condition::registered;
+    let meta = model.document_meta();
+    let own = model.color_settings_state().output_intent.clone();
+    let (bytes, name) = match own {
+        Some(name) => (model.output_intent_profile(&name)?, Some(name)),
+        None => (model.active_cmyk_profile()?, meta.cmyk_profile_name),
+    };
+    paged_color::profile_description(bytes)
+        .filter(|d| registered(d).is_some())
+        .or(name)
+}
+
+/// Whether the document's output intent is the one `who` asks for.
+pub(crate) fn output_intent(
+    model: &CanvasModel,
+    intent: &OutputIntent,
+    rule: &str,
+    who: &str,
+) -> Option<Finding> {
+    let have = intent_in_use(model);
+    let message = match (&have, &intent.profile) {
+        (None, _) if intent.required => format!("{who} needs an output intent and none is loaded"),
+        (Some(name), Some(want)) if !same_condition(name, want) => {
+            format!("the output intent is {name}; {who} asks for {want}")
+        }
+        _ => return None,
+    };
+    let mut f = finding(rule, FindingSeverity::Error, message);
+    f.detail = Some(serde_json::json!({ "have": have, "want": intent.profile }));
+    Some(f)
 }
 
 /// The contract's findings on `model`. `data_errors` is how many errors a
@@ -191,51 +272,16 @@ pub fn contract_findings(
     }
     state("contract.page", true, None);
     if let Some(want) = contract.bleed_pt {
-        let have = pages
-            .iter()
-            .flat_map(|p| {
-                [
-                    p.bleed_top_pt,
-                    p.bleed_left_pt,
-                    p.bleed_bottom_pt,
-                    p.bleed_right_pt,
-                ]
-            })
-            .fold(f32::INFINITY, f32::min);
-        if have.is_finite() && have + 0.5 < want {
-            let mut f = finding(
-                "contract.bleed",
-                FindingSeverity::Error,
-                format!("the bleed is {have} pt; the contract asks for {want} pt on every side"),
-            );
-            f.detail = Some(serde_json::json!({ "havePt": have, "wantPt": want }));
-            out.push(f);
-        }
+        out.extend(bleed(model, want, "contract.bleed", "the contract"));
     }
     state("contract.bleed", true, None);
     if let Some(intent) = &contract.output_intent {
-        let meta = model.document_meta();
-        let have = meta.cmyk_profile_name.filter(|_| meta.cmyk_profile_active);
-        let detail = serde_json::json!({ "have": have, "want": intent.profile });
-        let found = match (&have, &intent.profile) {
-            (None, _) if intent.required => Some(finding(
-                "contract.outputIntent",
-                FindingSeverity::Error,
-                "the contract needs an output intent and none is loaded".into(),
-            )),
-            (Some(name), Some(want)) if !name.to_lowercase().contains(&want.to_lowercase()) => {
-                Some(finding(
-                    "contract.outputIntent",
-                    FindingSeverity::Error,
-                    format!("the output intent is {name}; the contract asks for {want}"),
-                ))
-            }
-            _ => None,
-        };
-        if let Some(mut f) = found {
-            f.detail = Some(detail);
-            out.push(f);
-        }
+        out.extend(output_intent(
+            model,
+            intent,
+            "contract.outputIntent",
+            "the contract",
+        ));
     }
     state("contract.outputIntent", true, None);
     let links = model.links();
@@ -432,6 +478,7 @@ mod tests {
             m,
             &PreflightOptions {
                 profile: Some("contract".into()),
+                ..Default::default()
             },
             &Reports::of_model(m),
         )

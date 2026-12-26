@@ -38,6 +38,8 @@ pub use canvas_layout::{
     canvas_layout, CanvasPage, CanvasSlot, PageArrangement, PageBinding, PageJoin, PageJoins,
     CANVAS_PAGE_GAP_PT,
 };
+pub use nesting::MAX_ITEM_DEPTH;
+pub use text_columns::{text_columns, ColumnRule, MAX_TEXT_COLUMNS};
 pub mod comments;
 pub mod content_control;
 pub mod effect_stack;
@@ -52,10 +54,12 @@ pub mod layer_style;
 pub mod live_shape;
 pub mod media;
 pub mod mesh;
+mod nesting;
 mod order;
 pub mod otf_tags;
 pub mod pattern;
 pub mod preferences;
+mod text_columns;
 pub use preferences::{CompositingSpace, TransparencyPreference, ViewPreference};
 mod document_setup;
 pub mod report;
@@ -1547,58 +1551,6 @@ pub struct MarginPreference {
     pub column_gutter: f32,
 }
 
-/// A text frame's column rules, as `<TextFramePreference>` spells them
-/// (`ColumnRule*`, ADR 155). InDesign draws one rule in each gutter, at
-/// the gutter's centre moved by `offset`, from the text area's top
-/// (moved down by `top_inset`) to the bottom of the frame's deepest line
-/// (moved up by `bottom_inset`).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ColumnRule {
-    /// `ColumnRuleStrokeWidth` (pt).
-    pub stroke_width: f32,
-    /// `ColumnRuleStrokeType`, a stroke style reference.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stroke_type: Option<String>,
-    /// `ColumnRuleStrokeColor`, a swatch reference.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stroke_color: Option<String>,
-    /// `ColumnRuleStrokeTint` (%); `None` is 100.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stroke_tint: Option<f32>,
-    /// `ColumnRuleOverprintOverride`.
-    #[serde(default)]
-    pub overprint: bool,
-    /// `ColumnRuleTopInset` (pt).
-    #[serde(default)]
-    pub top_inset: f32,
-    /// `ColumnRuleBottomInset` (pt).
-    #[serde(default)]
-    pub bottom_inset: f32,
-    /// `ColumnRuleInsetChainOverride`: the two insets are linked.
-    #[serde(default)]
-    pub inset_chain: bool,
-    /// `ColumnRuleOffset` (pt), the rule's horizontal offset.
-    #[serde(default)]
-    pub offset: f32,
-}
-
-impl Default for ColumnRule {
-    /// InDesign's own: a 1 pt solid black rule, no insets, no offset.
-    fn default() -> Self {
-        ColumnRule {
-            stroke_width: 1.0,
-            stroke_type: None,
-            stroke_color: None,
-            stroke_tint: None,
-            overprint: false,
-            top_inset: 0.0,
-            bottom_inset: 0.0,
-            inset_chain: true,
-            offset: 0.0,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TextFrame {
     pub self_id: Option<String>,
@@ -2230,7 +2182,7 @@ pub struct Rectangle {
     /// majority of placed images. `None` for swatch-only Rectangles or
     /// link-only Image elements.
     #[serde(default, with = "crate::image_bytes")]
-    pub image_bytes: Option<Vec<u8>>,
+    pub image_bytes: Option<bytes::Bytes>,
     /// W1.21: `<ClippingPathSettings>` parsed from the nested `<Image>`.
     /// `None` ⇒ no clip (the frame outline is the only crop). When
     /// present with renderable geometry the image is additionally
@@ -2923,7 +2875,7 @@ pub struct Oval {
     pub image_item_transform: Option<[f32; 6]>,
     /// Q-03: see [`Rectangle::image_bytes`].
     #[serde(default, with = "crate::image_bytes")]
-    pub image_bytes: Option<Vec<u8>>,
+    pub image_bytes: Option<bytes::Bytes>,
     /// W1.21: see [`Rectangle::image_clip`].
     pub image_clip: Option<ClippingPathSettings>,
     /// Engine ADR 1398 — see [`Rectangle::frame_fitting`].
@@ -3561,7 +3513,7 @@ pub struct Polygon {
     pub image_item_transform: Option<[f32; 6]>,
     /// Q-03: see [`Rectangle::image_bytes`].
     #[serde(default, with = "crate::image_bytes")]
-    pub image_bytes: Option<Vec<u8>>,
+    pub image_bytes: Option<bytes::Bytes>,
     /// W1.21: see [`Rectangle::image_clip`].
     pub image_clip: Option<ClippingPathSettings>,
     /// Engine ADR 1398 — see [`Rectangle::frame_fitting`].
@@ -4598,12 +4550,12 @@ impl<'a> SectionWalk<'a> {
                 let sec = &self.sections[si];
                 self.active = Some(si);
                 self.current_number = if sec.continue_numbering {
-                    self.current_number + 1
+                    self.current_number.saturating_add(1)
                 } else {
                     sec.start_at.unwrap_or(1)
                 };
             }
-            None => self.current_number += 1,
+            None => self.current_number = self.current_number.saturating_add(1),
         }
     }
 
@@ -8201,12 +8153,11 @@ pub struct AnchoredFrame {
     pub image_link: Option<String>,
     /// `ItemTransform` on the nested `<Image>` element.
     pub image_item_transform: Option<[f32; 6]>,
-    /// The picture's own bytes when it is embedded (an `<Image>`'s
-    /// `<Contents>`), the anchored twin of [`Rectangle::image_bytes`]:
-    /// drawn in place of the link, written back as `<Contents>`. A relink
-    /// with the bytes of a picked file lands here (engine ADR 1313).
+    /// The picture's own bytes when it is embedded (`<Contents>`), as
+    /// [`Rectangle::image_bytes`] (engine ADR 1313).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub image_bytes: Option<Vec<u8>>,
+    #[serde(with = "image_bytes::numbers")]
+    pub image_bytes: Option<bytes::Bytes>,
     /// How the frame fits the picture placed in it, as
     /// [`Rectangle::frame_fitting`]: a picture with neither crops nor a
     /// placement of its own is placed by it. Read from an IDML frame

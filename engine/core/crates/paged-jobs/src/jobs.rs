@@ -30,10 +30,13 @@
 //! passed, when the job and its folder are removed.
 //!
 //! Records live in memory: a restarted server knows no job, and removes
-//! the job folders a previous run left.
+//! the job folders a previous run left. The store is one server's: it holds
+//! the store's `lock` file while it runs, and a second server on the store
+//! is refused.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -62,6 +65,9 @@ pub struct JobsConfig {
     pub max_jobs: usize,
     /// How many jobs may wait for an instance.
     pub max_queued: usize,
+    /// The bytes of the jobs waiting (their requests, inline inputs
+    /// included), together. A job alone in the queue is always taken.
+    pub max_queued_bytes: u64,
     /// A job's inputs together, in bytes.
     pub max_input_bytes: u64,
     /// How long a signed output URL holds (never past the job's removal).
@@ -79,7 +85,7 @@ pub struct JobsConfig {
 
 impl JobsConfig {
     /// The defaults (engine ADR 1362): 24 hours' retention, 1000 jobs, 256
-    /// waiting, 1 GiB of inputs a job, an hour for a signed URL, nothing
+    /// waiting with 1 GiB between them, 1 GiB of inputs a job, an hour for a signed URL, nothing
     /// fetched, no mount, a random signing key.
     pub fn new(store: PathBuf) -> JobsConfig {
         JobsConfig {
@@ -87,6 +93,7 @@ impl JobsConfig {
             retention: Duration::from_secs(24 * 3600),
             max_jobs: 1000,
             max_queued: 256,
+            max_queued_bytes: 1 << 30,
             max_input_bytes: 1 << 30,
             url_ttl: Duration::from_secs(3600),
             fetch: FetchPolicy::default(),
@@ -131,7 +138,11 @@ struct Job {
     spec: JobSpec,
     status: JobStatus,
     finished_ms: Option<u64>,
-    cancel: bool,
+    /// Shared with the call of its operation, which the pool does not start
+    /// once this is set.
+    cancel: Arc<AtomicBool>,
+    /// What the job holds while it waits ([`JobsConfig::max_queued_bytes`]).
+    bytes: u64,
     /// The instance running its operation, while it runs.
     instance: Option<usize>,
 }
@@ -152,6 +163,8 @@ struct Inner {
     pool: Pool,
     state: Mutex<State>,
     wake: Condvar,
+    /// The store's lock, held while anything uses the store.
+    _store: std::fs::File,
 }
 
 /// The job API's engine. Cloning shares it.
@@ -168,6 +181,7 @@ impl Jobs {
     /// Start the runners, one per instance of `pool`, and the janitor.
     pub fn start(config: JobsConfig, pool: Pool) -> Result<Jobs, String> {
         private_store(&config.store)?;
+        let store = lock_store(&config.store)?;
         let root = config.store.join("jobs");
         std::fs::create_dir_all(&root)
             .map_err(|e| format!("the job store {}: {e}", root.display()))?;
@@ -187,6 +201,7 @@ impl Jobs {
             pool,
             state: Mutex::new(State::default()),
             wake: Condvar::new(),
+            _store: store,
         });
         for i in 0..instances {
             let inner = inner.clone();
@@ -256,6 +271,7 @@ impl Jobs {
             request_id: spec.request_id.clone(),
             request_digest: digest.clone(),
         };
+        let bytes = size_of_request(&spec);
         let mut evicted = None;
         {
             let mut state = self.inner.lock();
@@ -281,31 +297,28 @@ impl Jobs {
                     )));
                 }
             }
-            if state.jobs.len() >= self.inner.config.max_jobs {
-                // The job that ended first makes room, before its
-                // retention is over.
-                let oldest = first_ended(
+            let config = &self.inner.config;
+            let full = state.jobs.len() >= config.max_jobs;
+            // The job that ended first makes room, before its retention is
+            // over.
+            let oldest = full.then(|| {
+                first_ended(
                     state
                         .order
                         .iter()
                         .filter_map(|id| Some((id, state.jobs.get(id)?.finished_ms?))),
-                );
-                if let Some(old) = oldest {
-                    state.jobs.remove(&old);
-                    state.order.retain(|id| *id != old);
-                    evicted = Some(old);
-                }
-            }
-            if state.jobs.len() >= self.inner.config.max_jobs {
+                )
+            });
+            if let Some(None) = oldest {
                 return Err(SubmitError::Full(JobError::new(
                     "store-full",
                     format!(
                         "the store keeps {} jobs and is full: retry once older jobs are removed",
-                        self.inner.config.max_jobs
+                        config.max_jobs
                     ),
                 )));
             }
-            if state.queue.len() >= self.inner.config.max_queued {
+            if state.queue.len() >= config.max_queued {
                 return Err(SubmitError::Full(JobError::new(
                     "queue-full",
                     format!(
@@ -314,13 +327,35 @@ impl Jobs {
                     ),
                 )));
             }
+            let held: u64 = state
+                .queue
+                .iter()
+                .filter_map(|id| Some(state.jobs.get(id)?.bytes))
+                .sum();
+            if held > 0 && held.saturating_add(bytes) > config.max_queued_bytes {
+                return Err(SubmitError::Full(JobError::new(
+                    "queue-full",
+                    format!(
+                        "the jobs waiting hold {held} bytes and with this one would pass the {} \
+                         this server queues: retry later",
+                        config.max_queued_bytes
+                    ),
+                )));
+            }
+            // Only for a job that is taken.
+            if let Some(Some(old)) = oldest {
+                state.jobs.remove(&old);
+                state.order.retain(|id| *id != old);
+                evicted = Some(old);
+            }
             state.jobs.insert(
                 id.clone(),
                 Job {
                     spec,
                     status: status.clone(),
                     finished_ms: None,
-                    cancel: false,
+                    cancel: Arc::default(),
+                    bytes,
                     instance: None,
                 },
             );
@@ -486,12 +521,15 @@ impl Jobs {
             match job.status.state {
                 s if s.is_final() => return Err(CancelError::Ended(s)),
                 JobState::Queued => {
-                    job.cancel = true;
+                    job.cancel.store(true, Ordering::SeqCst);
+                    job.drop_data();
                     finish(job, JobState::Cancelled, None);
                     state.queue.retain(|q| q != id);
                 }
                 _ => {
-                    job.cancel = true;
+                    // Before the restart: a call the instance has not
+                    // started yet is not started on the new one either.
+                    job.cancel.store(true, Ordering::SeqCst);
                     // Under the lock, so the instance cannot have moved on
                     // to another job: a child is killed at once, a thread
                     // rebuilt once its call returns.
@@ -550,6 +588,21 @@ impl Jobs {
     }
 }
 
+impl Job {
+    fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::SeqCst)
+    }
+
+    /// Drop the inline inputs' bytes: they are staged, or never will be.
+    fn drop_data(&mut self) {
+        for input in &mut self.spec.inputs {
+            if input.data.is_some() {
+                input.data = Some(String::new());
+            }
+        }
+    }
+}
+
 impl Inner {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|p| p.into_inner())
@@ -568,14 +621,14 @@ impl Inner {
         match state.jobs.get_mut(id) {
             Some(job) => {
                 f(job);
-                job.cancel
+                job.cancelled()
             }
             None => true,
         }
     }
 
     fn cancelled(&self, id: &str) -> bool {
-        self.lock().jobs.get(id).is_none_or(|j| j.cancel)
+        self.lock().jobs.get(id).is_none_or(Job::cancelled)
     }
 }
 
@@ -611,11 +664,7 @@ fn runner(inner: &Arc<Inner>, instance: usize) {
                         // The inline bytes are staged once; the record
                         // need not keep them.
                         let spec = job.spec.clone();
-                        for input in &mut job.spec.inputs {
-                            if input.data.is_some() {
-                                input.data = Some(String::new());
-                            }
-                        }
+                        job.drop_data();
                         break (id, spec);
                     }
                     continue;
@@ -641,7 +690,7 @@ fn runner(inner: &Arc<Inner>, instance: usize) {
         let mut state = inner.lock();
         if let Some(job) = state.jobs.get_mut(&id) {
             match outcome {
-                _ if job.cancel => finish(job, JobState::Cancelled, None),
+                _ if job.cancelled() => finish(job, JobState::Cancelled, None),
                 Ok(()) if job.status.error.is_none() => finish(job, JobState::Succeeded, None),
                 Ok(()) => finish(job, JobState::Failed, None),
                 Err(e) => finish(job, JobState::Failed, Some(e)),
@@ -678,8 +727,10 @@ fn run(inner: &Inner, instance: usize, id: &str, spec: &JobSpec) -> Result<(), J
         });
     }
     // Run.
+    let mut withdrawn = None;
     let cancelled = inner.update(id, |job| {
         job.instance = Some(instance);
+        withdrawn = Some(job.cancel.clone());
         job.status.progress = Some(Progress {
             phase: Phase::Run,
             done: 0,
@@ -696,7 +747,9 @@ fn run(inner: &Inner, instance: usize, id: &str, spec: &JobSpec) -> Result<(), J
         dir: work.clone(),
     };
     let request = serde_json::to_vec(&call).unwrap_or_default();
-    let answer = inner.pool.call_on(Affinity::Instance(instance), request);
+    let answer = inner
+        .pool
+        .call_unless(Affinity::Instance(instance), request, withdrawn);
     if inner.update(id, |job| job.instance = None) {
         return Ok(());
     }
@@ -849,6 +902,48 @@ fn private_store(store: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Take the store for this server until the file is closed (the server's
+/// end, however it ends): two servers on one store would each remove the
+/// other's jobs as a previous run's.
+fn lock_store(store: &Path) -> Result<std::fs::File, String> {
+    let path = store.join("lock");
+    let refuse = |why: &dyn std::fmt::Display| format!("the job store {}: {why}", store.display());
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|e| refuse(&e))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(std::fs::TryLockError::WouldBlock) => Err(refuse(
+            &"another job server runs on it; name another with --store",
+        )),
+        // A file system without locks: one server a store by agreement.
+        Err(std::fs::TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::Unsupported => {
+            Ok(file)
+        }
+        Err(std::fs::TryLockError::Error(e)) => Err(refuse(&e)),
+    }
+}
+
+/// The bytes of `spec` as JSON: what a waiting job holds, near enough.
+fn size_of_request(spec: &JobSpec) -> u64 {
+    struct Count(u64);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len() as u64;
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    let _ = serde_json::to_writer(&mut count, spec);
+    count.0
+}
+
 /// Whether `file` is a plain file below `dir`: not a link, and not reached
 /// through one (engine ADR 1366).
 fn plain_file_below(dir: &Path, file: &Path) -> bool {
@@ -893,7 +988,9 @@ fn send(inner: &Inner, out: &Path, output: &crate::spec::Output) -> Result<Strin
     if let Some(parent) = to.parent() {
         std::fs::create_dir_all(parent).map_err(|e| JobError::new("io", e.to_string()))?;
     }
-    std::fs::copy(&file, &to).map_err(|e| JobError::new("io", format!("{local}: {e}")))?;
+    let mut from = std::fs::File::open(&file).map_err(|e| JobError::new("io", e.to_string()))?;
+    paged_host::write_whole_with(&to, |to| std::io::copy(&mut from, to))
+        .map_err(|e| JobError::new("io", format!("{local}: {e}")))?;
     Ok(local.to_string())
 }
 

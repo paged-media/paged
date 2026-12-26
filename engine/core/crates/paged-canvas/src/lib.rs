@@ -93,6 +93,7 @@ pub mod snapshot;
 mod snapshot_story;
 pub mod svg_io;
 pub mod template;
+mod text_snapshot;
 pub mod undo_label;
 mod unheld_stories;
 pub mod view;

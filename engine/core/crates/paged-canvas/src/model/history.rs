@@ -891,15 +891,7 @@ impl CanvasModel {
                 what: format!("undoTo: step {applied_seq} is not on the undo log"),
             });
         }
-        let mut out = Vec::new();
-        while let Some(outcome) = self.undo() {
-            let done = outcome.undone_seq == applied_seq;
-            out.push(outcome);
-            if done {
-                break;
-            }
-        }
-        Ok(out)
+        self.walk_history(applied_seq, Self::undo)
     }
 
     /// Engine ADR 1030 — redo every step up to and including
@@ -915,12 +907,33 @@ impl CanvasModel {
                 what: format!("redoTo: step {applied_seq} is not on the redo log"),
             });
         }
+        self.walk_history(applied_seq, Self::redo)
+    }
+
+    /// Take history steps one way (`step` is [`Self::undo`] or
+    /// [`Self::redo`]) until `applied_seq` has moved, on one build: the
+    /// steps change the scene, and the layout is built once for where they
+    /// end. Every outcome names the pages that build changed.
+    fn walk_history(
+        &mut self,
+        applied_seq: u64,
+        step: fn(&mut Self) -> Option<UndoOutcome>,
+    ) -> Result<Vec<UndoOutcome>, crate::channel::WorkerError> {
+        let outer = std::mem::replace(&mut self.rebuild_deferred, true);
         let mut out = Vec::new();
-        while let Some(outcome) = self.redo() {
+        while let Some(outcome) = step(self) {
             let done = outcome.undone_seq == applied_seq;
             out.push(outcome);
             if done {
                 break;
+            }
+        }
+        self.rebuild_deferred = outer;
+        if !outer {
+            self.settle_owed_build("history")?;
+            let page_ids = self.dirty_page_ids();
+            for outcome in &mut out {
+                outcome.page_ids.clone_from(&page_ids);
             }
         }
         Ok(out)

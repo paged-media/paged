@@ -35,12 +35,25 @@ export interface EngineFinding {
   detail?: Record<string, unknown>;
 }
 
+/** What the `print` profile held the document to: its publication
+ *  contract's bleed, output intent and resolution, else sheet-fed offset on
+ *  coated paper (engine ADR 1511). */
+export interface PrintSpec {
+  outputIntent: string;
+  bleedPt: number;
+  safetyPt: number;
+  minPpi: number;
+  inkLimitPct: number;
+}
+
 /** What the engine answered: its contract findings, or why it could not. */
 export type EngineContractCheck =
-  { findings: EngineFinding[] } | { error: string };
+  { findings: EngineFinding[]; print?: PrintSpec } | { error: string };
 
-/** The source the worker runs: the engine's preflight, contract profile. */
-export const CONTRACT_CHECK_SOURCE = 'paged.preflight({ profile: "contract" })';
+/** The source the worker runs: the engine's preflight under a profile. */
+export const checkSource = (profile: "contract" | "print") =>
+  `paged.preflight({ profile: "${profile}" })`;
+export const CONTRACT_CHECK_SOURCE = checkSource("contract");
 
 /** The contract's own findings (`contract.*`) of the engine's check. */
 export async function checkContractOnEngine(
@@ -54,19 +67,24 @@ export async function checkContractOnEngine(
       };
 }
 
-/** Ask the worker's engine to check the open document under the contract
- *  profile: the contract's findings and the basic ones it includes. */
+/** Ask the worker's engine to check the open document under `profile`: its
+ *  findings and the basic ones it includes. */
 export async function preflightOnEngine(
   client: Pick<CanvasClient, "executeScript">,
+  profile: "contract" | "print" = "contract",
 ): Promise<EngineContractCheck> {
-  const reply = await client.executeScript(CONTRACT_CHECK_SOURCE);
+  const reply = await client.executeScript(checkSource(profile));
   if (reply.error) return { error: reply.error };
   const raw = reply.output[0];
   try {
     const report = JSON.parse(typeof raw === "string" ? raw : "") as {
       findings?: EngineFinding[];
+      print?: PrintSpec;
     };
-    return { findings: report.findings ?? [] };
+    return {
+      findings: report.findings ?? [],
+      ...(report.print ? { print: report.print } : {}),
+    };
   } catch {
     return { error: "the engine answered no preflight report" };
   }

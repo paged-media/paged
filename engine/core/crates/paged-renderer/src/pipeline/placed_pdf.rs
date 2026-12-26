@@ -31,15 +31,17 @@ use hayro_interpret::hayro_syntax::Pdf;
 use hayro_interpret::{
     interpret_page, BlendMode as PdfBlend, ClipPath, Context, Device, DrawMode, DrawProps,
     FillRule as PdfFillRule, Image, ImageDrawProps, InterpreterCache, InterpreterSettings,
-    Paint as PdfPaint, SoftMask,
+    MaskType, SoftMask, StencilImage,
 };
 use kurbo13::{Affine, BezPath, PathEl};
-use paged_color::math::srgb_to_linear as linear;
 use paged_compose::{
-    BlendMode, Color, DisplayCommand, DisplayList, FillRule, LineCap, LineJoin, Paint, PathData,
+    BlendMode, DisplayCommand, DisplayList, FillRule, LineCap, LineJoin, Paint, PathData,
     PathSegment, Rect as ListRect, Stroke, Transform,
 };
 use paged_model::PdfCropBox;
+
+mod paint;
+use paint::paint;
 
 /// True for bytes that open as a PDF: `%PDF-` within the first KB (an
 /// Illustrator file may carry a header before it).
@@ -121,12 +123,27 @@ pub(crate) fn draw_placed_pdf(
     bytes: &[u8],
     view: PdfView,
     transform: Transform,
+    icc: Option<&paged_color::IccTransform>,
     list: &mut DisplayList,
-) -> bool {
-    draw(bytes, view, transform, list).is_some()
+) -> Option<PdfDrawn> {
+    draw(bytes, view, transform, icc, list)
 }
 
-fn draw(bytes: &[u8], view: PdfView, transform: Transform, list: &mut DisplayList) -> Option<()> {
+/// What became of a placed page that was drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PdfDrawn {
+    /// The page holds something the engine does not draw: a tiling pattern,
+    /// a mesh shading, a Type 3 glyph.
+    pub left_out: bool,
+}
+
+fn draw(
+    bytes: &[u8],
+    view: PdfView,
+    transform: Transform,
+    icc: Option<&paged_color::IccTransform>,
+    list: &mut DisplayList,
+) -> Option<PdfDrawn> {
     let pdf = Pdf::new(bytes.to_vec()).ok()?;
     let pages = pdf.pages();
     let page = pages.get(view.page).or_else(|| pages.first())?;
@@ -158,22 +175,26 @@ fn draw(bytes: &[u8], view: PdfView, transform: Transform, list: &mut DisplayLis
     }
     let mut device = ListDevice {
         list,
+        icc,
         outer: transform,
         clips: 0,
         groups: Vec::new(),
+        in_mask: false,
+        left_out: false,
     };
     interpret_page(page, &mut ctx, &mut device);
     // Close what the page left open, so the list stays balanced.
-    while device.groups.pop().is_some() {
-        device.list.push(DisplayCommand::EndBlendGroup(transform));
+    while !device.groups.is_empty() {
+        device.close_group();
     }
+    let left_out = device.left_out;
     for _ in 0..device.clips {
         device.list.push(DisplayCommand::PopClip(transform));
     }
     if boxed {
         device.list.push(DisplayCommand::PopClip(transform));
     }
-    Some(())
+    Some(PdfDrawn { left_out })
 }
 
 /// The unit square, interned under the key the frame clips share
@@ -192,12 +213,19 @@ fn unit_rect() -> PathData {
 
 struct ListDevice<'l> {
     list: &'l mut DisplayList,
+    /// The document's CMYK profile.
+    icc: Option<&'l paged_color::IccTransform>,
     /// Placed-page points → page space.
     outer: Transform,
     /// Clips pushed and not yet popped.
     clips: usize,
-    /// Groups pushed and not yet popped.
-    groups: Vec<()>,
+    /// Groups pushed and not yet popped, and whether a soft mask holds each.
+    groups: Vec<bool>,
+    /// Inside a soft mask's artwork.
+    in_mask: bool,
+    /// Something the page draws and the list cannot was left out, or stands
+    /// in mid grey.
+    left_out: bool,
 }
 
 fn affine(a: Affine) -> Transform {
@@ -251,25 +279,136 @@ fn fill_rule(r: &PdfFillRule) -> FillRule {
     }
 }
 
-fn paint(p: &PdfPaint<'_>) -> Paint {
-    match p {
-        // hayro hands colours over as sRGB; the list composites in
-        // linear light.
-        PdfPaint::Color(c) => {
-            let [r, g, b, a] = c.to_rgba().components();
-            Paint::Solid(Color::rgba(linear(r), linear(g), linear(b), a))
-        }
-        // A pattern (a shading or a tile) is not modelled yet: its
-        // average-free stand-in is mid grey, which the fixture will show.
-        PdfPaint::Pattern(_) => Paint::Solid(Color::rgba(0.5, 0.5, 0.5, 1.0)),
-    }
-}
-
 fn blend(b: PdfBlend) -> BlendMode {
     paged_pdf_page::blend(b)
 }
 
 impl ListDevice<'_> {
+    /// `p` for an object drawn under `transform`. What has no paint stands in
+    /// mid grey, and the page says so.
+    fn paint(&mut self, p: &hayro_interpret::Paint<'_>, transform: Affine) -> Paint {
+        let inks = !self.in_mask;
+        paint(p, transform, self.icc, inks, self.list).unwrap_or_else(|| {
+            self.left_out = true;
+            Paint::Solid(paged_compose::Color::rgba(0.5, 0.5, 0.5, 1.0))
+        })
+    }
+
+    /// Open a group for `mode` and `opacity` under `mask`.
+    fn open_group<'a>(&mut self, opacity: f32, mask: Option<SoftMask<'a>>, mode: PdfBlend) {
+        let mask = mask.filter(|m| {
+            // A mask over a light backdrop, or bent by a transfer function,
+            // is not drawn: its object shows whole.
+            let [r, g, b, _] = m.background_color().to_rgba().components();
+            let plain = m.transfer_function().is_none() && r.max(g).max(b) < 1.0 / 255.0;
+            self.left_out |= !plain;
+            plain
+        });
+        if let Some(mask) = &mask {
+            self.list.push(DisplayCommand::BeginSoftMask {
+                mask_type: match mask.mask_type() {
+                    MaskType::Luminosity => paged_compose::SoftMaskType::Luminosity,
+                    MaskType::Alpha => paged_compose::SoftMaskType::Alpha,
+                },
+                invert: false,
+                transform: Transform::IDENTITY,
+            });
+            let was = std::mem::replace(&mut self.in_mask, true);
+            mask.interpret(self);
+            self.in_mask = was;
+            self.list
+                .push(DisplayCommand::BeginMaskedContent(Transform::IDENTITY));
+        }
+        self.list.push(DisplayCommand::BeginBlendGroup {
+            bounds: ListRect {
+                x: -1.0e6,
+                y: -1.0e6,
+                w: 2.0e6,
+                h: 2.0e6,
+            },
+            blend_mode: blend(mode),
+            opacity,
+            isolated: true,
+            knockout: false,
+            transform: self.outer,
+        });
+        self.groups.push(mask.is_some());
+    }
+
+    fn close_group(&mut self) {
+        if let Some(masked) = self.groups.pop() {
+            self.list.push(DisplayCommand::EndBlendGroup(self.outer));
+            if masked {
+                self.list
+                    .push(DisplayCommand::EndSoftMask(Transform::IDENTITY));
+            }
+        }
+    }
+
+    /// Draw one object under its own soft mask and blend mode.
+    fn object<'a>(
+        &mut self,
+        mask: Option<SoftMask<'a>>,
+        mode: PdfBlend,
+        draw: impl FnOnce(&mut Self),
+    ) {
+        if mask.is_none() && blend(mode) == BlendMode::Normal {
+            return draw(self);
+        }
+        self.open_group(1.0, mask, mode);
+        draw(self);
+        self.close_group();
+    }
+
+    /// A stencil: its paint, where the one-channel picture is set. Drawn
+    /// under the picture as a mask, so a black logo keeps its one ink.
+    fn stencil(&mut self, transform: Transform, unit: Affine, stencil: &StencilImage<'_, '_>) {
+        let mut read = None;
+        stencil.with_stencil(
+            |luma, paint| {
+                let n = (luma.width as usize) * (luma.height as usize);
+                if n > 0 && luma.data.len() >= n {
+                    let rgba: Vec<u8> = luma.data[..n].iter().flat_map(|&v| [0, 0, 0, v]).collect();
+                    read = Some((luma.width, luma.height, rgba, paint.clone()));
+                }
+            },
+            None,
+        );
+        let Some((w, h, rgba, paint)) = read else {
+            return;
+        };
+        let transform = transform.compose(&Transform::scale(w as f32, h as f32));
+        let unit = unit * Affine::scale_non_uniform(f64::from(w), f64::from(h));
+        let image_id = self.list.push_image(paged_compose::DecodedImage {
+            width: w,
+            height: h,
+            encoded: bytes::Bytes::new(),
+            rgba: bytes::Bytes::from(rgba),
+            icc: None,
+            rendering: None,
+        });
+        let paint = self.paint(&paint, unit);
+        self.list.push(DisplayCommand::BeginSoftMask {
+            mask_type: paged_compose::SoftMaskType::Alpha,
+            invert: false,
+            transform: Transform::IDENTITY,
+        });
+        self.list.push(DisplayCommand::Image {
+            image_id,
+            transform,
+        });
+        self.list
+            .push(DisplayCommand::BeginMaskedContent(Transform::IDENTITY));
+        let (path_id, _) = self.list.paths.intern(UNIT_RECT_KEY, unit_rect());
+        self.list.push(DisplayCommand::FillPath {
+            path_id,
+            paint,
+            transform,
+        });
+        self.list
+            .push(DisplayCommand::EndSoftMask(Transform::IDENTITY));
+    }
+
     fn emit(&mut self, path: &BezPath, props: &DrawProps<'_>, mode: &DrawMode) {
         // `f*` and `B*` fill by the even-odd rule (engine ADR 1006); a
         // stroke ignores the rule, so the shared path can carry it.
@@ -282,7 +421,7 @@ impl ListDevice<'_> {
             .paths
             .push_anon(path_data(path).with_fill_rule(rule));
         let transform = self.outer.compose(&affine(props.transform));
-        let p = paint(&props.paint);
+        let p = self.paint(&props.paint, props.transform);
         let fill = |list: &mut DisplayList| {
             list.push(DisplayCommand::FillPath {
                 path_id: id,
@@ -334,7 +473,8 @@ impl ListDevice<'_> {
 
 impl<'a> Device<'a> for ListDevice<'_> {
     fn draw_path(&mut self, path: &BezPath, props: DrawProps<'a>, mode: &DrawMode) {
-        self.emit(path, &props, mode);
+        let (mask, blend) = (props.soft_mask.clone(), props.blend_mode);
+        self.object(mask, blend, |d| d.emit(path, &props, mode));
     }
 
     fn push_clip_path(&mut self, clip: &ClipPath) {
@@ -353,44 +493,44 @@ impl<'a> Device<'a> for ListDevice<'_> {
     fn push_transparency_group(
         &mut self,
         opacity: f32,
-        _mask: Option<SoftMask<'a>>,
+        mask: Option<SoftMask<'a>>,
         mode: PdfBlend,
     ) {
-        self.list.push(DisplayCommand::BeginBlendGroup {
-            bounds: ListRect {
-                x: -1.0e6,
-                y: -1.0e6,
-                w: 2.0e6,
-                h: 2.0e6,
-            },
-            blend_mode: blend(mode),
-            opacity,
-            isolated: true,
-            knockout: false,
-            transform: self.outer,
-        });
-        self.groups.push(());
+        self.open_group(opacity, mask, mode);
     }
 
     fn draw_glyph_run(&mut self, run: &GlyphRun<'_, 'a>, props: DrawProps<'a>, mode: &DrawMode) {
-        for glyph in run.glyphs() {
-            // A Type 3 glyph is itself drawing operations; not drawn yet.
-            let hayro_interpret::font::Glyph::Outline(outline) = &**glyph else {
-                continue;
-            };
-            let props = DrawProps {
-                transform: props.transform * glyph.transform(),
-                ..props.clone()
-            };
-            self.emit(&outline.outline(), &props, mode);
+        if matches!(mode, DrawMode::Invisible) {
+            return;
         }
+        let (mask, blend) = (props.soft_mask.clone(), props.blend_mode);
+        self.object(mask, blend, |d| {
+            for glyph in run.glyphs() {
+                // A Type 3 glyph is itself drawing operations; not drawn yet.
+                let hayro_interpret::font::Glyph::Outline(outline) = &**glyph else {
+                    d.left_out = true;
+                    continue;
+                };
+                let props = DrawProps {
+                    transform: props.transform * glyph.transform(),
+                    ..props.clone()
+                };
+                d.emit(&outline.outline(), &props, mode);
+            }
+        });
     }
 
     fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
-        // A stencil mask (an image painted in the current colour) is not
-        // drawn yet.
-        let Image::Raster(raster) = image else {
-            return;
+        let (mask, blend) = (props.soft_mask.clone(), props.blend_mode);
+        let raster = match image {
+            Image::Raster(raster) => raster,
+            // An image painted in the current colour.
+            Image::Stencil(stencil) => {
+                let transform = self.outer.compose(&affine(props.transform));
+                return self.object(mask, blend, |d| {
+                    d.stencil(transform, props.transform, &stencil);
+                });
+            }
         };
         let mut decoded = None;
         raster.with_rgba(|data, alpha| decoded = rgba8(data, alpha), None);
@@ -411,9 +551,11 @@ impl<'a> Device<'a> for ListDevice<'_> {
             .outer
             .compose(&affine(props.transform))
             .compose(&Transform::scale(w as f32, h as f32));
-        self.list.push(DisplayCommand::Image {
-            image_id,
-            transform,
+        self.object(mask, blend, |d| {
+            d.list.push(DisplayCommand::Image {
+                image_id,
+                transform,
+            });
         });
     }
 
@@ -425,9 +567,7 @@ impl<'a> Device<'a> for ListDevice<'_> {
     }
 
     fn pop_transparency_group(&mut self) {
-        if self.groups.pop().is_some() {
-            self.list.push(DisplayCommand::EndBlendGroup(self.outer));
-        }
+        self.close_group();
     }
 }
 
@@ -481,12 +621,14 @@ mod tests {
     #[test]
     fn the_placed_art_draws_its_paths_stroke_and_clip() {
         let mut list = DisplayList::default();
-        assert!(draw_placed_pdf(
+        let drawn = draw_placed_pdf(
             ART,
             PdfView::default(),
             Transform::IDENTITY,
-            &mut list
-        ));
+            None,
+            &mut list,
+        );
+        assert_eq!(drawn, Some(PdfDrawn { left_out: false }));
         let count = |f: fn(&DisplayCommand) -> bool| list.commands.iter().filter(|c| f(c)).count();
         // Two rectangles, the curve, the clipped square, the 50 % panel.
         assert_eq!(count(|c| matches!(c, DisplayCommand::FillPath { .. })), 5);
@@ -505,15 +647,55 @@ mod tests {
         )));
     }
 
+    /// The art's DeviceCMYK fills keep their inks and its DeviceRGB ones have
+    /// none; the panel's 50 % rides on the colour.
+    #[test]
+    fn a_placed_cmyk_colour_keeps_its_inks() {
+        let mut list = DisplayList::default();
+        draw_placed_pdf(
+            ART,
+            PdfView::default(),
+            Transform::IDENTITY,
+            None,
+            &mut list,
+        );
+        let inks: Vec<Option<[f32; 5]>> = list
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                DisplayCommand::FillPath { paint, .. } => Some(paint),
+                _ => None,
+            })
+            .map(|p| match p {
+                Paint::Cmyk {
+                    c, m, y, k, rgb, ..
+                } => Some([*c, *m, *y, *k, rgb.a]),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            inks,
+            [
+                Some([0.85, 0.1, 0.4, 0.0, 1.0]),
+                None,
+                Some([0.0, 0.6, 1.0, 0.0, 1.0]),
+                None,
+                Some([0.0, 0.0, 0.0, 1.0, 128.0 / 255.0]),
+            ]
+        );
+    }
+
     #[test]
     fn bytes_that_are_not_a_pdf_draw_nothing() {
         let mut list = DisplayList::default();
-        assert!(!draw_placed_pdf(
+        let drawn = draw_placed_pdf(
             b"%PDF-1.4 truncated",
             PdfView::default(),
             Transform::IDENTITY,
-            &mut list
-        ));
+            None,
+            &mut list,
+        );
+        assert_eq!(drawn, None);
         assert!(list.commands.is_empty());
     }
 }

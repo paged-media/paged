@@ -275,6 +275,7 @@ describe("place-as-vectors (unit, publish ADR 658)", () => {
       shell: {
         openPanel: (id: string) => void opened.push(id),
         closePanel: () => {},
+        pickFile: async () => [],
       },
     });
     expect(

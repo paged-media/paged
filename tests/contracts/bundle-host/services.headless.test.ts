@@ -523,7 +523,7 @@ describe("host.document.onWillSave — the editor's save", () => {
     order.push("exported");
     expect(order).toEqual(["committed", "exported"]);
     // Logged by the SDK and handed on: the save asks the person (editor
-    // ADR 1258) instead of writing a file that lacks the work.
+    // ADR 1259) instead of writing a file that lacks the work.
     expect(outcome).toEqual({
       failed: [t.sibling().manifest.id],
       timedOut: [],

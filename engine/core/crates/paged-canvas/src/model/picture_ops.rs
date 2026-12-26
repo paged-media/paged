@@ -65,7 +65,7 @@ impl CanvasModel {
         let (NodeId::Rectangle(id) | NodeId::Oval(id) | NodeId::Polygon(id)) = node else {
             return false;
         };
-        let holds = |link: &Option<String>, bytes: &Option<Vec<u8>>, element: bool| {
+        let holds = |link: &Option<String>, bytes: &Option<bytes::Bytes>, element: bool| {
             link.is_some() || bytes.is_some() || element
         };
         let is = |sid: &Option<String>| sid.as_deref() == Some(id.as_str());

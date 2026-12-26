@@ -31,29 +31,29 @@ paged-blend = { path = "../paged-blend" }
 paged-colour-math = { path = "../paged-colour-math" }
 # The CPU blurs (engine ADR 1013, amendment "Blur").
 paged-kernels = { path = "../paged-kernels" }
-# vello 0.11 / vello_cpu 0.3 / wgpu 30 — current Chrome ships the
+# vello 0.12 / vello_cpu 0.5 / wgpu 30 — current Chrome ships the
 # post-2024 WebGPU spec and rejects wgpu < 24's
 # `maxInterStageShaderComponents` limit. wgpu is direct-deps so its
 # version is explicit; we still use vello for the path rasterizer.
 # vello and wgpu move together: each vello release requires one wgpu
-# major (0.11 → wgpu ^30), and two wgpu majors in the graph split the
+# major (0.12 → wgpu ^30), and two wgpu majors in the graph split the
 # wgpu types.
 bytemuck = { version = "1", features = ["derive"] }
 pollster = "1"
 thiserror = { workspace = true }
 tracing = { workspace = true }
 
-vello = { version = "0.11.0", optional = true, default-features = false, features = ["wgpu"] }
-# vello_cpu shares vello 0.11's release train: the same peniko 0.6 and
+vello = { version = "0.12.1", optional = true, default-features = false, features = ["wgpu"] }
+# vello_cpu shares vello 0.12's release train: the same peniko 0.6 and
 # kurbo 0.13, so one mapping (`vello_map`) feeds both lanes. The u8
 # pipeline only (speed, and the smallest wasm); no PNG, no text — the
 # display list carries glyphs as outlines.
-vello_cpu = { version = "0.3.0", optional = true, default-features = false, features = ["std", "u8_pipeline"] }
+vello_cpu = { version = "0.5.0", optional = true, default-features = false, features = ["std", "u8_pipeline"] }
 image = { workspace = true, optional = true }
 # The wasm32 lazy path decodes a placed picture at raster time; a TIFF goes
 # through the decoder the renderer's build-time decode uses.
 paged-raster = { path = "../paged-raster", optional = true }
-usvg = { version = "0.48", optional = true, default-features = false, features = ["svgz"] }
+usvg = { version = "0.51", optional = true, default-features = false, features = ["svgz"] }
 # The one walk over a usvg tree (engine ADR 1031, plan C9), shared with the
 # placed-SVG vector lane and the SVG import. No default features: the walk
 # alone, without the import's mutation crates or usvg's text shaper.

@@ -372,7 +372,7 @@ describe("savePagedFile reports what each step did", () => {
   });
 });
 
-// Editor ADR 1258 — a module that cannot put its work in the document.
+// Editor ADR 1259 — a module that cannot put its work in the document.
 describe("work that is not in the document", () => {
   const failing = (times: number) => {
     const calls: unknown[] = [];

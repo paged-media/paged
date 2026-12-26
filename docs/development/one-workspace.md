@@ -52,13 +52,14 @@ directory has no `Cargo.toml`, so its commands run `cargo` in `engine/core` (or 
   workspace. Each module's shipped wasm has its own profile and its build script passes it
   (`--profile wasm-<module>`):
 
-  | profile                   | settings                                                                                        | used by                     |
-  | ------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------- |
-  | `wasm-release`            | inherits `release`, fat LTO, 1 codegen unit                                                     | engine packages, image, web |
-  | `wasm-data`, `wasm-sheet` | `opt-level = "s"`, fat LTO, 1 codegen unit                                                      | data-js, sheet-js           |
-  | `wasm-slide`              | as `wasm-sheet`, plus `opt-level = "z"` for paged-model, paged-scene, paged-store, slide-native | slide-js                    |
-  | `wasm-doc`                | as `wasm-sheet`, plus `"z"` for ooxmlsdk, paged-model, paged-scene, paged-store                 | docx-js                     |
-  | `wasm-draw`               | `opt-level = "z"`, fat LTO, 1 codegen unit, `panic = "abort"`, `strip = true`                   | trace-js                    |
+  | profile                   | settings                                                                                             | used by              |
+  | ------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------- |
+  | `wasm-release`            | inherits `release`, fat LTO, 1 codegen unit                                                          | engine packages, web |
+  | `wasm-data`, `wasm-sheet` | `opt-level = "s"`, fat LTO, 1 codegen unit                                                           | data-js, sheet-js    |
+  | `wasm-slide`              | as `wasm-sheet`, plus `opt-level = "z"` for paged-model, paged-scene, paged-store, slide-native      | slide-js             |
+  | `wasm-doc`                | as `wasm-sheet`, plus `"z"` for ooxmlsdk, paged-model, paged-scene, paged-store                      | docx-js              |
+  | `wasm-image`              | `wasm-release`, with the font, EXR, AVIF header, JPEG XL writer and JSON crates at `opt-level = "s"` | image-js             |
+  | `wasm-draw`               | `opt-level = "z"`, fat LTO, 1 codegen unit, `panic = "abort"`, `strip = true`                        | trace-js             |
 
   `release` itself stays the engine's (Cargo defaults): native binaries and tests of the
   modules no longer get a size-first `release`. publish's wasm has always used plain `release`
@@ -82,7 +83,7 @@ directory has no `Cargo.toml`, so its commands run `cargo` in `engine/core` (or 
 | quick-xml 0.41 / 0.42          | Not a blocker, and not alignable today. ooxmlsdk (doc, slide, `paged-ooxml`'s `dom`) requires `^0.41` up to its newest release; `calamine` 0.37 (`paged-data-xlsx`) requires 0.42; the IDML reader and writer cannot move to 0.42 (docs/archive/migration/rust-majors.md). The engine's lock already holds both. Only data's graph reaches 0.42, only the OOXML modules and IDML reach 0.41. |
 | getrandom 0.3 / 0.4            | Not a blocker. The engine's lock holds 0.2, 0.3 and 0.4 already; each wasm links what its own crates reach.                                                                                                                                                                                                                                                                                  |
 | wasm-bindgen `=0.2.129` (draw) | Not a blocker. Every lock in the repository (bar the Blitz spike) already resolves 0.2.129, the CLI version `tooling/bootstrap.sh` installs.                                                                                                                                                                                                                                                 |
-| zip 9 / 9.0.4                  | Not a blocker. All requirements are `^9`, locks resolve 9.0.5 or 9.1.0; the version strings are aligned to `9.0.4`. zip 8.6 stays where ooxmlsdk's `parts` feature brings it.                                                                                                                                                                                                                |
+| zip 9 / 9.0.4                  | Not a blocker. All requirements are `^9`, the locks resolve 9.10.0. zip 8.6 stays where ooxmlsdk's `parts` feature brings it.                                                                                                                                                                                                                                                                |
 
 ## Order
 

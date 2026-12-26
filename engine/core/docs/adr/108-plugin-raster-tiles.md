@@ -112,7 +112,7 @@ A live picture and a claim's tiles are RGB for the screen. A PDF drew them too, 
 was still selected in the image editor was printed from RGB although its frame held the CMYK file.
 `CanvasModel::build_for_pdf` leaves both out for a frame that has a picture of its own. A frame without
 one keeps what the module shows. The editor puts open edits into the document before a PDF export
-begins (editor ADR 1258), so nothing on screen is missing from it. A host that drives the engine without
+begins (editor ADR 1259), so nothing on screen is missing from it. A host that drives the engine without
 that step exports the last committed picture. Snapshots draw the live picture as before.
 
 Held by `a_pdf_draws_a_placed_picture_from_its_file` (`crates/paged-canvas/src/model/tests.rs`).

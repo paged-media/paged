@@ -23,7 +23,7 @@ ignore = [
     # chrono is UNMAINTAINED (informational, no vulnerability, no patched
     # release). No crate of ours uses it; it is a required, non-optional
     # dependency of dxf 0.6.2 (draw-dxf), parquet 60 (paged-data-store) and
-    # turso_core/turso_ext 0.8.3 (paged-data-store), in their newest releases
+    # turso_core/turso_ext 0.8.4 (paged-data-store), in their newest releases
     # too. lopdf's optional edge is off (paged-export-pdf). Reviewed
     # 2026-11-18; revisit by 2027-02-18, or earlier when one of them moves
     # to jiff or time.

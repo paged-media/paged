@@ -103,6 +103,55 @@ async fn session() -> JsValue {
     JsValue::from(session)
 }
 
+/// The decoded pictures of a document leave the store every session on the
+/// page shares when the session loads another document or is freed; the
+/// other sessions keep theirs. Before, both kept them for good.
+#[wasm_bindgen_test]
+async fn a_session_takes_its_decoded_pictures_with_it() {
+    use paged_gpu::image_store::stats;
+    let env = js_sys::Function::new_no_args(FAKE_WEBGPU_SCOPE)
+        .call0(&JsValue::NULL)
+        .unwrap();
+    let sample = paged_gen::samples::build("image-clipping").unwrap();
+    let idml = js_sys::Uint8Array::from(paged_gen::write_idml(&sample).unwrap().as_slice());
+
+    let (one, two) = (session().await, session().await);
+    let mut held = Vec::new();
+    for (session, call_name) in [
+        (&one, "load"),
+        (&one, "thumbnail"),
+        (&two, "load"),
+        (&two, "thumbnail"),
+        (&one, "load"),
+        (&two, "free"),
+    ] {
+        match call_name {
+            "load" => {
+                let diags = call(session, "load", &[idml.clone().into()]).unwrap();
+                assert_eq!(get(&diags, "ok"), JsValue::TRUE);
+            }
+            // The scene, and with it the decodes, is made at once; the
+            // promise then waits for a device the fake never grants.
+            "thumbnail" => {
+                let raster = call(session, "render_page_to_bytes", &[0.into(), 200.into()]);
+                js_sys::Function::new_with_args("p", "p.catch(() => {})")
+                    .call1(&JsValue::NULL, &raster.unwrap())
+                    .unwrap();
+            }
+            _ => {
+                call(session, "free", &[]).unwrap();
+            }
+        }
+        held.push(stats().entries);
+    }
+    call(&env, "release", &[]).unwrap();
+    sleep_ms(10).await;
+    call(&env, "restore", &[]).unwrap();
+    let each = held[1];
+    assert!(each > 0, "the page places pictures: {held:?}");
+    assert_eq!(held, [0, each, each, 2 * each, each, 0]);
+}
+
 /// A session waiting on the browser must still answer the viewer's frame.
 ///
 /// The viewer asks for page thumbnails (`render_page_to_bytes`) and binds

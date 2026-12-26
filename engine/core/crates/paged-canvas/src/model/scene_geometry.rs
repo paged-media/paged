@@ -746,7 +746,7 @@ impl CanvasModel {
             .filter(|other| other != raw)
             .map(ElementId::TextFrame)
             .collect();
-        let built = self.build_for_export().ok()?;
+        let built = self.export_build().ok()?;
         let overset = story
             .as_deref()
             .is_some_and(|id| built.diagnostics.overset_story_ids().contains(id));

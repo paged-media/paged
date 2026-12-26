@@ -568,6 +568,7 @@ export const EXPORT_PDF = defineMessages("shell.exportPdf", {
   preset: "Preset",
   presetCustom: "Custom",
   presetPress: "Press quality (PDF/X-4, marks)",
+  presetCoated: "Coated paper (PDF/X-4, 3 mm bleed, 300 ppi)",
   presetPrint: "High-quality print (PDF 1.7, 300 ppi)",
   presetScreen: "Smallest file (PDF 1.7, 150 ppi, tagged)",
   savePreset: "Save preset…",

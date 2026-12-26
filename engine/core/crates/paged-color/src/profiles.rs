@@ -148,6 +148,11 @@ pub fn filename_for_name(name: &str) -> Option<&'static str> {
         "Japan Color 2003 Web Coated" => "JapanColor2003WebCoated.icc",
         "Japan Web Coated (Ad)" | "Japan Web Coated" => "JapanWebCoated.icc",
         "US Newsprint (SNAP 2007)" => "USNewsprintSNAP2007.icc",
+        // The European Color Initiative's, under its file names.
+        "PSO Coated v3" | "PSOcoated_v3" => "PSOcoated_v3.icc",
+        "PSO Uncoated v3" | "PSOuncoated_v3_FOGRA52" => "PSOuncoated_v3_FOGRA52.icc",
+        "ISO Coated v2" | "ISOcoated_v2_eci" => "ISOcoated_v2_eci.icc",
+        "ISO Coated v2 300%" | "ISOcoated_v2_300_eci" => "ISOcoated_v2_300_eci.icc",
         _ => return None,
     })
 }
@@ -157,12 +162,32 @@ pub fn filename_for_name(name: &str) -> Option<&'static str> {
 /// package both use the `Recommended/` path.
 pub fn installed_profile_dirs() -> &'static [&'static str] {
     if cfg!(target_os = "macos") {
-        &["/Library/Application Support/Adobe/Color/Profiles/Recommended"]
+        &[
+            "/Library/Application Support/Adobe/Color/Profiles/Recommended",
+            "/Library/ColorSync/Profiles",
+        ]
     } else if cfg!(target_os = "windows") {
-        &["C:/Program Files (x86)/Common Files/Adobe/Color/Profiles/Recommended"]
+        &[
+            "C:/Program Files (x86)/Common Files/Adobe/Color/Profiles/Recommended",
+            "C:/Windows/System32/spool/drivers/color",
+        ]
     } else {
         &["/usr/share/color/icc", "/usr/share/color/icc/colord"]
     }
+}
+
+/// Where a person installs a profile for themselves, under their home.
+fn own_profile_dir() -> Option<PathBuf> {
+    let under = if cfg!(target_os = "macos") {
+        "Library/ColorSync/Profiles"
+    } else if cfg!(target_os = "windows") {
+        return None;
+    } else {
+        ".local/share/icc"
+    };
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .map(|home| Path::new(&home).join(under))
 }
 
 /// The installed path of a profile FILENAME, or `None` when no
@@ -170,7 +195,9 @@ pub fn installed_profile_dirs() -> &'static [&'static str] {
 pub fn find_installed(filename: &str) -> Option<PathBuf> {
     installed_profile_dirs()
         .iter()
-        .map(|dir| Path::new(dir).join(filename))
+        .map(PathBuf::from)
+        .chain(own_profile_dir())
+        .map(|dir| dir.join(filename))
         .find(|p| p.is_file())
 }
 

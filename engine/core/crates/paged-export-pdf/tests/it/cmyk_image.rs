@@ -32,6 +32,11 @@ const W: u32 = 6;
 const H: u32 = 4;
 
 fn package() -> Vec<u8> {
+    package_of(&[("40 40 160 160", "picture.tif")])
+}
+
+/// One page with a picture in each frame, by its bounds and link.
+fn package_of(frames: &[(&str, &str)]) -> Vec<u8> {
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
     let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
@@ -48,17 +53,29 @@ fn package() -> Vec<u8> {
     )
     .unwrap();
     zip.start_file("Spreads/Spread_sp1.xml", deflated).unwrap();
+    let frames: String = frames
+        .iter()
+        .enumerate()
+        .map(|(i, (bounds, link))| {
+            format!(
+                r#"
+    <Rectangle Self="r{i}" GeometricBounds="{bounds}" StrokeWeight="0">
+      <FrameFittingOption LeftCrop="0" TopCrop="0" RightCrop="0" BottomCrop="0"/>
+      <Image Self="i{i}" LinkResourceURI="{link}"/>
+    </Rectangle>"#
+            )
+        })
+        .collect();
     zip.write_all(
-        br#"<?xml version="1.0" encoding="UTF-8"?>
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
 <idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging">
   <Spread Self="sp1">
-    <Page Self="p1" GeometricBounds="0 0 200 200"/>
-    <Rectangle Self="r1" GeometricBounds="40 40 160 160" StrokeWeight="0">
-      <FrameFittingOption LeftCrop="0" TopCrop="0" RightCrop="0" BottomCrop="0"/>
-      <Image Self="i1" LinkResourceURI="picture.tif"/>
-    </Rectangle>
+    <Page Self="p1" GeometricBounds="0 0 200 200"/>{frames}
   </Spread>
-</idPkg:Spread>"#,
+</idPkg:Spread>"#
+        )
+        .as_bytes(),
     )
     .unwrap();
     zip.finish().unwrap().into_inner()
@@ -153,9 +170,19 @@ fn export(picture: Vec<u8>) -> Vec<Picture> {
 }
 
 fn export_with(picture: Vec<u8>, profiles: ExportProfiles<'_>) -> Vec<Picture> {
+    export_package(&package(), &[("picture.tif", picture)], profiles)
+}
+
+fn export_package(
+    package: &[u8],
+    pictures: &[(&str, Vec<u8>)],
+    profiles: ExportProfiles<'_>,
+) -> Vec<Picture> {
     let mut br = BytesResolver::new();
-    br.add_image("picture.tif", picture);
-    let document = idml_import::import_idml_doc(&package()).expect("import");
+    for (link, bytes) in pictures {
+        br.add_image(*link, bytes.clone());
+    }
+    let document = idml_import::import_idml_doc(package).expect("import");
     let opts = PipelineOptions {
         assets: Some(&br),
         ..PipelineOptions::default()
@@ -451,4 +478,25 @@ fn a_document_profile_of_another_space_tags_no_cmyk_picture() {
         },
     );
     assert_eq!(pictures[0].space, "DeviceCMYK");
+}
+
+/// A picture is in the file once, however often and under whatever names it
+/// is placed; another of the same size and format is its own.
+#[test]
+fn a_picture_placed_again_is_written_once() {
+    let mut other = inks(false);
+    let last = other.len() - 1;
+    other[last] ^= 1;
+    let pictures = [
+        ("picture.tif", tiff(false)),
+        ("copy.tif", tiff(false)),
+        ("other.tif", tiff_of(Samples::U8(other), Alpha::None)),
+    ];
+    let count = |frames: &[(&str, &str)]| {
+        export_package(&package_of(frames), &pictures, ExportProfiles::default()).len()
+    };
+    let (a, b, c) = ("0 0 60 90", "60 0 120 90", "0 100 120 190");
+    assert_eq!(count(&[(a, "picture.tif"), (b, "picture.tif")]), 1);
+    assert_eq!(count(&[(a, "picture.tif"), (c, "copy.tif")]), 1);
+    assert_eq!(count(&[(a, "picture.tif"), (b, "other.tif")]), 2);
 }

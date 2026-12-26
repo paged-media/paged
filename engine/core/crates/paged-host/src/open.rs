@@ -156,17 +156,19 @@ impl OpenOptionsExt for OpenOptions {
         // (engine ADR 1331); the first file of a (family, style) wins.
         let registry = crate::fonts::shared();
         let mut entries: Vec<FontEntry> = Vec::new();
-        for file in paged_canvas::font_files_from_paths(&self.fonts) {
+        for path in listed_files(&self.fonts) {
+            let Some((family, style, bytes)) = registry.named_face(&path) else {
+                continue;
+            };
             if entries
                 .iter()
-                .any(|e| e.family == file.family && e.style == file.style)
+                .any(|e| e.family == family && e.style == style)
             {
                 continue;
             }
-            let bytes = registry.intern(&file.path, file.bytes.into());
             entries.push(FontEntry {
-                family: file.family,
-                style: file.style,
+                family,
+                style,
                 bytes,
             });
         }
@@ -191,6 +193,25 @@ impl OpenOptionsExt for OpenOptions {
         }
         Ok(entries)
     }
+}
+
+/// The files `paths` name, in the order `paged_canvas`'s
+/// `font_files_from_paths` takes them: a folder's own, sorted.
+fn listed_files(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    for path in paths {
+        if path.is_dir() {
+            let Ok(dir) = std::fs::read_dir(path) else {
+                continue;
+            };
+            let mut here: Vec<PathBuf> = dir.filter_map(|e| e.ok().map(|e| e.path())).collect();
+            here.sort();
+            files.extend(here.into_iter().filter(|p| p.is_file()));
+        } else if path.is_file() {
+            files.push(path.clone());
+        }
+    }
+    files
 }
 
 /// `(bytes to hand the load, profile to register under a name)`.
@@ -280,6 +301,7 @@ impl DocSession {
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
         let font = opts.fallback_font()?;
+        self.set_for_output(opts.for_output);
 
         // A profile given as a FILE is handed to the load directly —
         // that is the one input that outranks the registry.
@@ -337,10 +359,12 @@ impl DocSession {
     /// Install the font registry, which a load or a blank document both
     /// need and neither can do for itself. Separate from [`Self::open`]
     /// so a blank document is seeded from the same options a load would
-    /// use.
+    /// use. The faces are the next document's: one loaded already, about to
+    /// be replaced, is not laid out in them ([`Self::register_face`] does
+    /// that).
     pub fn register_fonts(&mut self, opts: &OpenOptions) -> Result<()> {
         for entry in opts.font_entries()? {
-            self.register_face(entry)?;
+            self.stage_face(entry);
         }
         Ok(())
     }
@@ -356,13 +380,27 @@ impl DocSession {
     }
 }
 
+/// One entry of a package, read within the import's limits.
+fn package_entry(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
+    let entry = zip.by_name(name).ok()?;
+    let declared = entry.size();
+    idml_import::zip_budget::ReadBudget::for_entry()
+        .read::<idml_import::ParseError>(name, declared, entry)
+        .ok()
+}
+
 /// The `CMYKProfile` a package's designmap declares, if any. Read
 /// straight off the container so it is known BEFORE the load that has
-/// to be told about it.
+/// to be told about it, and the two entries alone: the load reads the rest.
 fn declared_cmyk_profile(bytes: &[u8]) -> Option<String> {
-    let archive = idml_import::open_source_archive(bytes).ok()?;
-    let designmap = archive.entry("designmap.xml")?;
-    let text = String::from_utf8_lossy(designmap);
+    let mimetype = package_entry(bytes, "mimetype")?;
+    if std::str::from_utf8(&mimetype).ok()?.trim() != "application/vnd.adobe.indesign-idml-package"
+    {
+        return None;
+    }
+    let designmap = package_entry(bytes, "designmap.xml")?;
+    let text = String::from_utf8_lossy(&designmap);
     let at = text.find("CMYKProfile=\"")? + "CMYKProfile=\"".len();
     let rest = &text[at..];
     let end = rest.find('"')?;
@@ -373,6 +411,7 @@ fn declared_cmyk_profile(bytes: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read as _, Write as _};
 
     #[test]
     fn a_profile_that_is_not_cmyk_says_what_it_is() {
@@ -384,5 +423,110 @@ mod tests {
             Err("is a RGB profile, not CMYK".into())
         );
         assert!(check_cmyk_icc(b"").unwrap_err().contains("0 bytes"));
+    }
+
+    /// The declared profile is what the whole package read gave.
+    #[test]
+    fn the_declared_profile_is_read_from_the_package_alone() {
+        use std::io::Write as _;
+        let package = |mimetype: &str, designmap: Option<&str>| {
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            let options = zip::write::SimpleFileOptions::default();
+            zip.start_file("mimetype", options).unwrap();
+            zip.write_all(mimetype.as_bytes()).unwrap();
+            if let Some(designmap) = designmap {
+                zip.start_file("designmap.xml", options).unwrap();
+                zip.write_all(designmap.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap().into_inner()
+        };
+        const IDML: &str = "application/vnd.adobe.indesign-idml-package";
+        let named = Some(r#"<Document CMYKProfile="Coated FOGRA39" />"#);
+        let declared = declared_cmyk_profile(&package(IDML, named));
+        assert_eq!(declared.as_deref(), Some("Coated FOGRA39"));
+        let unnamed = Some(r#"<Document CMYKProfile="$ID/" />"#);
+        assert_eq!(declared_cmyk_profile(&package(IDML, unnamed)), None);
+        assert_eq!(declared_cmyk_profile(&package(IDML, None)), None);
+        assert_eq!(declared_cmyk_profile(&package("other", named)), None);
+        assert_eq!(declared_cmyk_profile(b"no package"), None);
+    }
+
+    /// The faces registered are those the scan finds, and a changed file is
+    /// read again.
+    #[test]
+    fn a_folder_of_fonts_is_read_as_the_scan_reads_it() {
+        let fonts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts");
+        let opts = |dir: &std::path::Path| OpenOptions {
+            fonts: vec![dir.to_path_buf()],
+            ..OpenOptions::default()
+        };
+        let of = |entries: Vec<FontEntry>| -> Vec<_> {
+            entries
+                .into_iter()
+                .map(|e| (e.family, e.style, e.bytes))
+                .collect()
+        };
+        let scanned = of(paged_canvas::font_registry_from_paths(
+            std::slice::from_ref(&fonts),
+        ));
+        assert!(scanned.len() > 5);
+        for _ in 0..2 {
+            assert!(of(opts(&fonts).font_entries().unwrap()) == scanned);
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.ttf");
+        let family = || of(opts(dir.path()).font_entries().unwrap());
+        std::fs::copy(fonts.join("Lora.ttf"), &file).unwrap();
+        assert_eq!(family()[0].0, "Lora");
+        std::fs::write(&file, b"no font").unwrap();
+        assert!(family().is_empty());
+        std::fs::copy(fonts.join("Inter.ttf"), &file).unwrap();
+        assert_eq!(family()[0].0, "Inter");
+    }
+
+    /// The tagged template, its text set in Lora.
+    fn set_in_lora() -> Vec<u8> {
+        let sample = paged_gen::fixtures::tagged_template_idml();
+        let mut from = zip::ZipArchive::new(std::io::Cursor::new(sample)).unwrap();
+        let mut to = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for i in 0..from.len() {
+            let mut entry = from.by_index(i).unwrap();
+            let mut body = String::new();
+            entry.read_to_string(&mut body).unwrap();
+            let options =
+                zip::write::SimpleFileOptions::default().compression_method(entry.compression());
+            to.start_file(entry.name().unwrap(), options).unwrap();
+            let named = r#"<CharacterStyleRange AppliedFont="Lora" "#;
+            let body = body.replace("<CharacterStyleRange ", named);
+            to.write_all(body.as_bytes()).unwrap();
+        }
+        to.finish().unwrap().into_inner()
+    }
+
+    /// Opening a second document does not lay the first out in its fonts.
+    #[test]
+    fn fonts_for_the_next_document_leave_the_loaded_one() {
+        let missing = |session: &DocSession| {
+            let fonts = session.model().unwrap().fonts();
+            let lora = fonts.iter().find(|f| f.family == "Lora");
+            lora.expect("the document asks for Lora").is_missing
+        };
+        let mut session = DocSession::with_sink(crate::NoticeSink::Keep);
+        // The machine may have the family itself.
+        let opts = OpenOptions {
+            no_system_fonts: true,
+            ..OpenOptions::default()
+        };
+        session.open_bytes(set_in_lora(), "sample", &opts).unwrap();
+        assert!(missing(&session));
+        let fonts = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts");
+        let more = OpenOptions {
+            fonts: vec![fonts.join("Lora.ttf")],
+            ..opts.clone()
+        };
+        session.register_fonts(&more).unwrap();
+        assert!(missing(&session), "the loaded document stays as it was");
+        session.open_bytes(set_in_lora(), "sample", &more).unwrap();
+        assert!(!missing(&session));
     }
 }

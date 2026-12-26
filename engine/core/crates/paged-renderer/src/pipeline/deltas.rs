@@ -142,11 +142,20 @@ pub(super) fn splice_master_text_delta(
     for (path, key) in delta.paths.iter().zip(&delta.path_keys) {
         list.paths.replay(*key, path.clone());
     }
-    for cmd in &delta.commands {
+    append_commands(list, &delta.commands, new_base);
+}
+
+/// Append cached `commands`, their path ids shifted by `base`.
+pub(super) fn append_commands(
+    list: &mut paged_compose::DisplayList,
+    commands: &[paged_compose::DisplayCommand],
+    base: i64,
+) {
+    list.commands.extend(commands.iter().map(|cmd| {
         let mut c = cmd.clone();
-        rebase_path_ids(&mut c, new_base);
-        list.commands.push(c);
-    }
+        rebase_path_ids(&mut c, base);
+        c
+    }));
 }
 
 /// Perf-BodyStory — splice one page's captured body-story emission
@@ -158,11 +167,7 @@ pub(super) fn splice_body_story_page_delta(page: &mut BuiltPage, delta: &BodySto
     for (path, key) in delta.paths.iter().zip(&delta.path_keys) {
         page.list.paths.replay(*key, path.clone());
     }
-    for cmd in &delta.commands {
-        let mut c = cmd.clone();
-        rebase_path_ids(&mut c, new_base);
-        page.list.commands.push(c);
-    }
+    append_commands(&mut page.list, &delta.commands, new_base);
     page.story_layout.extend(delta.story_layout.iter().cloned());
     page.footnotes.extend(delta.footnotes.iter().cloned());
     page.cell_rects.extend(delta.cell_rects.iter().cloned());
@@ -220,10 +225,6 @@ pub(super) fn rebase_path_ids(cmd: &mut paged_compose::DisplayCommand, offset: i
     }
 }
 
-/// thoughts ADR 027 — what a cached emission assumes of the page it is
-/// replayed into: the path buffer's fingerprint (the ids it hands out per
-/// intern key) and the other pools (the ids a command can refer to). Two
-/// lists with equal prints resolve a delta's ids alike.
 /// thoughts ADR 027 plan step 7 — a print of the paths and commands an
 /// emission appended to `list` from `path_base` / `cmd_base` on.
 pub(super) fn range_print(
@@ -232,17 +233,24 @@ pub(super) fn range_print(
     cmd_base: usize,
 ) -> u64 {
     use std::fmt::Write as _;
-    let mut h = paged_pixel::Fnv1a64::default();
+    use std::hash::Hasher as _;
+    let mut text = paged_pixel::Fnv1a64::default();
     for cmd in &list.commands[cmd_base..] {
-        let _ = write!(h, "c{cmd:?}");
+        let _ = write!(text, "c{cmd:?}");
     }
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    h.write_u64(text.0);
+    h.write_usize(path_base);
     for p in list.paths.slice(path_base, list.paths.len()) {
-        let _ = write!(h, "p{p:?}");
+        p.hash_bits(&mut h);
     }
-    let _ = write!(h, "b{path_base}");
-    h.0
+    h.finish()
 }
 
+/// thoughts ADR 027 — what a cached emission assumes of the page it is
+/// replayed into: the path buffer's fingerprint (the ids it hands out per
+/// intern key) and the other pools (the ids a command can refer to). Two
+/// lists with equal prints resolve a delta's ids alike.
 pub(super) fn pool_print(list: &paged_compose::DisplayList) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();

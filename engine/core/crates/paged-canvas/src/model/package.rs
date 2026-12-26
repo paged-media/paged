@@ -252,6 +252,7 @@ impl CanvasModel {
             &mut self.scene.clone(),
         ));
         out.extend(crate::export_losses::fill_rule_losses(&self.scene));
+        out.extend(crate::export_losses::equation_losses(&self.scene));
         out.extend(crate::export_losses::live_shape_losses(&self.scene));
         out.extend(crate::export_losses::effect_stack_losses(&self.scene));
         out.extend(crate::export_losses::vector_effect_losses(&self.scene));
@@ -552,7 +553,7 @@ impl CanvasModel {
             }
             for (path, bytes) in blobs {
                 if !held.contains(path.as_str()) {
-                    parts.insert(path, bytes);
+                    parts.insert(path, bytes.into());
                 }
             }
         }

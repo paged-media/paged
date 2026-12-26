@@ -26,6 +26,7 @@
 import { Suspense, useState } from "react";
 import { CommentsPanel } from "../lazy-panels";
 import {
+  LOW_RES_PPI,
   chooseOutputJob,
   CockpitPanelHeader,
   CockpitSection,
@@ -53,6 +54,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { hostElement } from "../../issues/publication-issues";
 import { revealItems } from "../../issues/reveal-targets";
 import { configuredBleed, useJobFacts } from "../output/job-check";
+import { usePrintFindings } from "../output/print-check";
 
 // The story's status (Direct Layout 17.12) loads the first time the Story
 // inspector shows it.
@@ -77,6 +79,12 @@ const M = defineMessages("app.cockpitModeInspectors", {
   inspect: "Inspect",
   inspectTitle:
     "Show the page edges with the bleed: a bleed setting does not certify the artwork reaches it",
+  bleedShort: "does not fill it",
+  print: "Print check",
+  printRun: "Check…",
+  printEarlier: "earlier check",
+  printFound: "{count, plural, one {# finding} other {# findings}}",
+  printOpen: "Open the print check in Preflight",
   bleedConfigured: "Bleed configured · {length}",
   bleedNone: "Bleed configured · none",
   title: "Output readiness",
@@ -104,10 +112,6 @@ const M = defineMessages("app.cockpitModeInspectors", {
     "and formatting, side by side, without changing either.",
   compareOpen: "Choose a checkpoint…",
 });
-
-/** Low-res convention shared with Preflight/Health — placements below
- *  this effective PPI warn (the editor's "warn, not fail" floor). */
-const LOW_RES_PPI = 150;
 
 /** Placements with no pixel grid of their own — a resolution check
  *  does not apply to them. */
@@ -171,6 +175,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const strings = useStrings();
   const scope = useEditorScope();
   const paged = usePaged();
+  const cockpit = useCockpitActions();
   const unit = useDocumentUnit();
   const meta = useDocumentMeta();
   const fonts = useCollection<FontSummary>("fonts");
@@ -178,6 +183,13 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const chosen = useOutputJob();
   const { job, facts, blockers } = useJobFacts();
   const screenMode = useScreenMode();
+  // The engine's print check (ADR 1258), when it ran on this document.
+  const checkedPrint = usePrintFindings();
+  const printCurrent = checkedPrint.answered && !checkedPrint.recheck;
+  const printErrors = checkedPrint.findings.some((f) => f.severity === "error");
+  const bleedShort = checkedPrint.findings.some(
+    (f) => f.code === "print.bleed" || f.code === "print.bleedArt",
+  );
   // The presets as stored when the panel opened (the dialog saves new ones).
   const [choices] = useState(() => outputJobChoices(scope, strings.t));
   const loaded = meta != null && meta.pageCount > 0;
@@ -305,20 +317,48 @@ export function OutputReadinessPanel(_props: PanelProps) {
             }
           : undefined,
     },
-    // No engine accessor measures artwork coverage: the check is the
-    // user's to do, and Inspect shows the page edges with the bleed.
+    // The print check measures whether the artwork fills the bleed; until
+    // it ran on the document as it stands, Inspect shows the page edges.
     {
       key: "bleed",
       label: strings.t(M.bleed),
-      pass: null,
+      pass: loaded && printCurrent ? !bleedShort : null,
       required: false,
-      action: loaded
-        ? {
-            label: strings.t(M.inspect),
-            title: strings.t(M.inspectTitle),
-            run: () => screenMode.setScreenMode(bleedOn ? "normal" : "bleed"),
-          }
-        : undefined,
+      detail: bleedShort ? strings.t(M.bleedShort) : strings.t(M.ok),
+      action:
+        loaded && !printCurrent
+          ? {
+              label: strings.t(M.inspect),
+              title: strings.t(M.inspectTitle),
+              run: () => screenMode.setScreenMode(bleedOn ? "normal" : "bleed"),
+            }
+          : undefined,
+    },
+    {
+      key: "print",
+      label: strings.t(M.print),
+      pass:
+        !loaded || !checkedPrint.answered
+          ? null
+          : checkedPrint.recheck
+            ? "unknown"
+            : !printErrors,
+      required: false,
+      detail: strings.t(M.ok),
+      action:
+        loaded && !(printCurrent && checkedPrint.findings.length === 0)
+          ? {
+              label: !checkedPrint.answered
+                ? strings.t(M.printRun)
+                : checkedPrint.recheck
+                  ? strings.t(M.printEarlier)
+                  : strings.t(M.printFound, {
+                      count: checkedPrint.findings.length,
+                    }),
+              title: strings.t(M.printOpen),
+              run: () => cockpit.openPanel?.("paged.preflight"),
+            }
+          : undefined,
     },
   ];
 

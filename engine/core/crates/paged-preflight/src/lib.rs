@@ -50,10 +50,11 @@ use paged_host_api::{
 use paged_renderer::{DiagnosticCode, Severity};
 use serde::{Deserialize, Serialize};
 
-pub use paged_host_api::{PreflightOptions, SignOffOptions};
+pub use paged_host_api::{PreflightOptions, PrintSpec, SignOffOptions};
 
 pub mod contract;
 pub mod data;
+pub mod print;
 pub mod sign_off;
 
 /// The profiles paged offers, by name.
@@ -67,6 +68,12 @@ pub const PROFILES: &[(&str, &str)] = &[
         "contract",
         "basic, and the document's publication contract (editor ADR 1236, engine ADR 1384): \
          page size, bleed, output intent, RGB pictures, fonts, resolution, complete data, approval",
+    ),
+    (
+        "print",
+        "basic, and what a printer asks for (PrintSpec; by default the bleed, output intent and \
+         resolution of the publication contract, else sheet-fed offset on coated paper): output intent, bleed and art that fills it, safety margin, resolution, ink \
+         limit, thin lines, spot and RGB colour, overprinting white",
     ),
 ];
 
@@ -222,6 +229,9 @@ pub struct PreflightReport {
     pub warnings: usize,
     pub findings: Vec<Finding>,
     pub rules: Vec<RuleState>,
+    /// What the `print` profile held the document to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub print: Option<PrintSpec>,
 }
 
 /// The rules of `basic`, in report order.
@@ -240,7 +250,16 @@ const RULES: &[&str] = &[
 
 /// The profile `options` name, or why there is none.
 fn profile_of(options: &PreflightOptions) -> Result<&str, String> {
-    let profile = options.profile.as_deref().unwrap_or("basic");
+    let profile = match (&options.profile, &options.print) {
+        (Some(p), Some(_)) if p != "print" => {
+            return Err(format!(
+                "a print specification is for the print profile, not {p:?}"
+            ))
+        }
+        (Some(p), _) => p.as_str(),
+        (None, Some(_)) => "print",
+        (None, None) => "basic",
+    };
     if PROFILES.iter().any(|(name, _)| *name == profile) {
         return Ok(profile);
     }
@@ -434,10 +453,19 @@ pub fn preflight(
         warnings: 0,
         findings,
         rules,
+        print: None,
     };
     if profile == "contract" {
         // Complete data is the data run's to say (a candidate adds it).
         contract::add_contract(&mut report, model, reports, None);
+    }
+    if profile == "print" {
+        let spec = options
+            .print
+            .clone()
+            .unwrap_or_else(|| print::spec_of(model));
+        print::add_print(&mut report, model, &spec);
+        report.print = Some(spec);
     }
     report.recount();
     Ok(report)
@@ -474,7 +502,8 @@ mod tests {
         assert!(preflight(
             &m,
             &PreflightOptions {
-                profile: Some("press".into())
+                profile: Some("press".into()),
+                ..Default::default()
             },
             &Reports::of_model(&m)
         )

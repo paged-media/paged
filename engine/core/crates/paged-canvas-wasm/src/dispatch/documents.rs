@@ -88,6 +88,16 @@ pub(super) enum Target {
     Doc(Option<u32>),
 }
 
+/// What a native host adds to a load.
+#[derive(Default)]
+pub struct HostLoad {
+    /// Its source of linked files and faces (engine ADR 1330).
+    pub asset_source: Option<std::sync::Arc<dyn paged_canvas::AssetSource>>,
+    /// Documents load to be written out, not edited (engine ADR 1512,
+    /// `CanvasOptions::for_output`).
+    pub for_output: bool,
+}
+
 impl WorkerCore {
     fn slot_at(&self, key: u32) -> Option<usize> {
         self.docs.slots.iter().position(|s| s.key == key)
@@ -349,7 +359,8 @@ impl WorkerCore {
             scene_font_registry: self.scene_font_registry.clone(),
             cmyk_icc_profile: cmyk,
             color_profiles: self.color_profiles.clone(),
-            asset_source: self.asset_source.clone(),
+            asset_source: self.host.asset_source.clone(),
+            for_output: self.host.for_output,
         }
     }
 

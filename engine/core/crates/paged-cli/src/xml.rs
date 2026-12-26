@@ -44,7 +44,7 @@ fn open(doc: &Path, opts: &DocumentOptions) -> Result<Session> {
 fn write(session: &mut Session, out: &Path, pdf: &PdfOptions) -> Result<()> {
     let format = format_for(out)?;
     let bytes = export_bytes(session, format, pdf)?;
-    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    paged_host::write_whole(out, &bytes)?;
     println!("→ {} — {format}, {} bytes", out.display(), bytes.len());
     Ok(())
 }
@@ -94,7 +94,7 @@ pub fn export(
 ) -> Result<()> {
     let session = open(doc, opts)?;
     let text = paged_host::xml::export(session.model()?, options)?;
-    std::fs::write(out, &text).with_context(|| format!("write {}", out.display()))?;
+    paged_host::write_whole(out, &text)?;
     println!("→ {} — xml, {} bytes", out.display(), text.len());
     Ok(())
 }

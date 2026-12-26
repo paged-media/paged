@@ -17,7 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A PDF check: a real export of the job (bytes discarded), stamped before
+// A PDF check: a real export of the job (its file kept for an export of the
+// same job, checked-pdf.ts), stamped before
 // it starts and recorded in the check-result store with the job and the
 // revision the engine echoes (engine ADR 1389). The Preflight panel, the
 // Prepress bar and the editor's automation run the one function.
@@ -32,6 +33,7 @@ import {
   wireCheckJob,
   type CheckJobSpec,
 } from "./check-results";
+import { forgetCheckedPdf, keepCheckedPdf } from "./checked-pdf";
 import type { EditorScope } from "./editor-scope";
 
 /** Run a PDF check of `job` with `options`. Resolves to whether its
@@ -46,11 +48,13 @@ export async function runPdfCheck(
   signal?: AbortSignal,
 ): Promise<boolean> {
   const run = beginCheckRun(scope, "pdf", job);
+  forgetCheckedPdf(client);
   try {
     const result = await client.exportPdf(options, {
       job: wireCheckJob("pdf", job),
       ...(signal ? { signal } : {}),
     });
+    keepCheckedPdf(client, options, result);
     return recordCheckRun(scope, run, {
       findings: result.findings,
       diagnostics: result.diagnostics,

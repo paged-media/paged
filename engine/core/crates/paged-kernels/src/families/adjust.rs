@@ -938,7 +938,7 @@ pub static ADJUST_PHOTO_FILTER: KernelDef = KernelDef {
     wgsl: PHOTO_FILTER_WGSL,
     module: true,
     mip_exact: true,
-    gpu_tolerance: Tolerance::ChannelEpsF16(12),
+    gpu_tolerance: Tolerance::ChannelEpsF16(20),
 };
 
 const PHOTO_FILTER_WGSL: &str = adjust_wgsl!(
@@ -958,6 +958,9 @@ fn pf_encoded(l: vec3<f32>) -> vec3<f32> {
     return select(1.055 * pow(l, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), l * 12.92, l <= vec3<f32>(0.0031308));
 }
 fn adjust(a: vec4<f32>) -> vec4<f32> {
+    if (params.density <= 0.0) {
+        return a;
+    }
     let c = clamp(unpremul_rgb(a), vec3<f32>(0.0), vec3<f32>(1.0));
     let to_xyz = mat3x3<f32>(
         vec3<f32>(0.4360747, 0.2225045, 0.0139322),

@@ -5,4 +5,5 @@
 
 mod digest_equivalence;
 mod no_async_exports;
+mod shown;
 mod viewer_session_native;

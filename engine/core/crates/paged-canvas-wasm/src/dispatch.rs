@@ -150,9 +150,8 @@ pub struct WorkerCore {
     /// reply, until [`Self::take_detached_bytes`] hands them on. One slot:
     /// the next detached reply replaces what was not taken.
     pub detached_bytes: Option<Vec<u8>>,
-    /// A native host's source of linked files and faces (engine ADR 1330),
-    /// every later load builds with; the editor's worker sets none.
-    pub asset_source: Option<std::sync::Arc<dyn paged_canvas::AssetSource>>,
+    /// How every later load builds; the editor's worker leaves it alone.
+    pub host: documents::HostLoad,
 }
 
 impl Default for WorkerCore {
@@ -334,7 +333,7 @@ impl WorkerCore {
             history_depth: None,
             script_data: None,
             detached_bytes: None,
-            asset_source: None,
+            host: Default::default(),
         }
     }
 

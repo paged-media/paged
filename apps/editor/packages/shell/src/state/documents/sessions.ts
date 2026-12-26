@@ -109,7 +109,7 @@ export interface DocumentSessionsSnapshot {
 /** Why a document leaves the screen: another takes its place, or it goes. */
 export type LeaveReason = "switch" | "close";
 /** Answers `false` to stay: its work is not in the document, and the person
- *  chose to keep it (editor ADR 1258). */
+ *  chose to keep it (editor ADR 1259). */
 export type LeaveListener = (reason: LeaveReason) => void | Promise<unknown>;
 
 /** Why the document on screen changed. */

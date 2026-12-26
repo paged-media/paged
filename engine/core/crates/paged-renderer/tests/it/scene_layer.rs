@@ -364,7 +364,7 @@ fn a_claimed_picture_replaces_the_placed_one_once_it_is_all_there() {
         },
     );
     rect.has_image_element = true;
-    rect.image_bytes = Some(png.into_inner());
+    rect.image_bytes = Some(png.into_inner().into());
     let spread = &mut doc.spreads[0].spread;
     spread
         .frames_in_order

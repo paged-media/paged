@@ -201,14 +201,8 @@ fn a_conic_gradient_is_written_as_its_mean_colour_and_reported() {
         center: (5.0, 5.0),
         start_angle: 0.0,
         stops: vec![
-            GradientStop {
-                offset: 0.0,
-                color: Color::rgba(1.0, 0.0, 0.0, 1.0),
-            },
-            GradientStop {
-                offset: 1.0,
-                color: Color::rgba(0.0, 0.0, 1.0, 1.0),
-            },
+            GradientStop::new(0.0, Color::rgba(1.0, 0.0, 0.0, 1.0)),
+            GradientStop::new(1.0, Color::rgba(0.0, 0.0, 1.0, 1.0)),
         ],
     });
     list.push(DisplayCommand::FillPath {

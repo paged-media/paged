@@ -992,7 +992,7 @@ impl CanvasModel {
             .find_map(|s| s.spread.opacity_masks.get(id))
     }
 
-    fn image_bytes_of(&self, element_id: &ElementId) -> Option<Option<&Vec<u8>>> {
+    fn image_bytes_of(&self, element_id: &ElementId) -> Option<Option<&bytes::Bytes>> {
         let id = Some(element_id.raw_id());
         let spreads = || self.scene.spreads.iter().map(|s| &s.spread);
         match element_id {

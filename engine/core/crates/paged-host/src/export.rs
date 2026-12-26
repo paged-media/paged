@@ -216,7 +216,13 @@ pub fn export_paged(session: &mut DocSession) -> Result<Vec<u8>> {
 
 /// The model as PDF, through the same begin/page/finish session the
 /// editor's Export dialog drives.
+///
+/// An output intent named that the session does not hold is taken from the
+/// profiles installed on this machine.
 pub fn export_pdf(session: &mut DocSession, options: ExportPdfWireOptions) -> Result<PdfExport> {
+    if let Some(name) = &options.output_intent_profile {
+        register_output_intent(session, name)?;
+    }
     let reply = session.send(MainToWorkerKind::ExportPdfBegin { options, job: None })?;
     let (id, total) = expect_reply!(reply,
         WorkerToMainKind::ExportPdfBegun { session, page_count, .. } => (session, page_count),
@@ -241,6 +247,24 @@ pub fn export_pdf(session: &mut DocSession, options: ExportPdfWireOptions) -> Re
         diagnostics,
         findings,
     })
+}
+
+fn register_output_intent(session: &mut DocSession, name: &str) -> Result<()> {
+    if session.model()?.output_intent_profile(name).is_some() {
+        return Ok(());
+    }
+    let bytes = paged_color::profiles::resolve_by_name(name).ok_or_else(|| {
+        Error::invalid(format!(
+            "the output intent profile {name:?} is not installed: install it, or give its file \
+             as the CMYK profile"
+        ))
+    })?;
+    let reply = session.send(MainToWorkerKind::RegisterColorProfile {
+        name: name.to_string(),
+        bytes: bytes.into(),
+    })?;
+    expect_reply!(reply, WorkerToMainKind::ColorProfileRegistered { .. } => (),
+        "register the output intent profile")
 }
 
 #[cfg(test)]

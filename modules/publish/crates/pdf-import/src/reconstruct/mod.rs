@@ -2482,7 +2482,7 @@ fn spacing_variants(stories: &mut [ParsedStory], sheet: &mut paged_model::StyleS
 /// eye sees. Images with transparency, and small ones (line art, icons),
 /// stay PNG.
 fn compact_images(doc: &mut Document) {
-    fn compact(bytes: &mut Vec<u8>) {
+    fn compact(bytes: &mut bytes::Bytes) {
         if bytes.len() < 48 * 1024 || !bytes.starts_with(b"\x89PNG") {
             return;
         }
@@ -2504,7 +2504,7 @@ fn compact_images(doc: &mut Document) {
         let mut out = Vec::new();
         let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 92);
         if rgb.write_with_encoder(enc).is_ok() && out.len() < bytes.len() {
-            *bytes = out;
+            *bytes = out.into();
         }
     }
     for sp in doc.spreads.iter_mut() {

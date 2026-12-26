@@ -556,10 +556,8 @@
           ]
         },
         {
-          "defaults": [
-            "pdf"
-          ],
-          "help": "idml | paged | pdf",
+          "defaults": [],
+          "help": "idml | paged | pdf. Default: what the output's extension names, else pdf. One that contradicts the extension is refused",
           "long": "format",
           "name": "format",
           "positional": false,
@@ -573,7 +571,7 @@
         },
         {
           "defaults": [],
-          "help": "Output file",
+          "help": "Output file. The PDF flags below are refused for .idml and .paged",
           "long": "out",
           "name": "out",
           "positional": false,
@@ -587,7 +585,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -1423,7 +1421,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -2217,7 +2215,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -2867,11 +2865,11 @@
       "subcommands": []
     },
     {
-      "about": "Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why",
+      "about": "Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings; `print`, those and what a printer asks for (output intent, bleed, safety margin, resolution, ink limit, thin lines) — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why. A finished PDF is read back instead: its boxes, fonts, picture resolution and output intent, and where it breaks the PDF/X level it declares",
       "args": [
         {
           "defaults": [],
-          "help": "IDML or `.paged` document",
+          "help": "IDML or `.paged` document, or a finished PDF",
           "long": null,
           "name": "doc",
           "positional": true,
@@ -2885,7 +2883,7 @@
         },
         {
           "defaults": [],
-          "help": "The profile (default `basic`)",
+          "help": "The profile: basic, contract or print (default `basic`; `print` with `--spec`)",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -2895,6 +2893,34 @@
           "takesValues": true,
           "valueNames": [
             "PROFILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The printer's specification, a JSON file: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors. What it leaves out is as for sheet-fed offset on coated paper",
+          "long": "spec",
+          "name": "spec",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Fail (exit 1) when there is an error",
+          "long": "strict",
+          "name": "strict",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "STRICT"
           ]
         },
         {
@@ -3145,7 +3171,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -9312,7 +9338,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -10036,7 +10062,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -11144,7 +11170,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -12072,7 +12098,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -13058,7 +13084,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -14182,7 +14208,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -15102,7 +15128,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -15924,7 +15950,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -16802,7 +16828,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -18816,6 +18842,22 @@
         },
         {
           "defaults": [
+            "1073741824"
+          ],
+          "help": "The bytes of the calls that wait, together; a call that would have to wait past them is answered 503 at once",
+          "long": "queue-bytes",
+          "name": "queue_bytes",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "BYTES"
+          ]
+        },
+        {
+          "defaults": [
             "process"
           ],
           "help": "Where an instance runs: `process` (each a child process its supervisor restarts after a crash or a call past the time limit) or `thread` (in the server's process; development and tests)",
@@ -19280,7 +19322,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -20336,7 +20378,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -21032,7 +21074,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -21974,7 +22016,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -22684,7 +22726,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -24280,6 +24322,22 @@
               "takesValues": true,
               "valueNames": [
                 "N"
+              ]
+            },
+            {
+              "defaults": [
+                "1073741824"
+              ],
+              "help": "The most bytes of the jobs waiting, inline inputs included; a job past them is answered 429",
+              "long": "max-queued-bytes",
+              "name": "max_queued_bytes",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "BYTES"
               ]
             },
             {

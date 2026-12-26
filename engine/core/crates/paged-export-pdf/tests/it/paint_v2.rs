@@ -92,15 +92,24 @@ fn doc(item: &str, edit: impl FnOnce(&mut Document)) -> Document {
 }
 
 fn export(document: &Document) -> Vec<u8> {
+    export_edited(document, |_| {})
+}
+
+/// The export after `edit` changed what the page draws.
+fn export_edited(
+    document: &Document,
+    edit: impl FnOnce(&mut paged_compose::DisplayList),
+) -> Vec<u8> {
     let opts = PipelineOptions::default();
     let fonts = FontTable::build(document, &opts);
-    let built = {
+    let mut built = {
         let o = PipelineOptions {
             pre_built_font_table: Some(&fonts),
             ..PipelineOptions::default()
         };
         pipeline::build_document(document, &o).expect("build document")
     };
+    edit(&mut built.pages[0].list);
     let cmm = IccCmm::new(None, DisplaySetup::default());
     export_pdf(ExportInput {
         doc: &built,
@@ -274,4 +283,202 @@ fn a_stroke_along_its_path_arrives_as_bands__feat__color_swatches_paint_v2() {
             "the ramp moved on along the path: {top:?} {bottom:?}"
         );
     }
+}
+
+/// A ramp lies where the rasterizers lay it: its ends are in the path's own
+/// coordinates, whatever box the path fills, and its bands stay square to its
+/// axis on a box that is not. The exporter read them as fractions of the
+/// path's box, so on any path but the unit rect the ramp ended up off the
+/// page and the shape was flat or not there.
+#[test]
+fn a_ramp_lies_where_the_canvas_draws_it__feat__color_swatches_paint_v2() {
+    use paged_compose::{
+        DisplayCommand, GradientStop, LinearGradient, Paint, PathData, PathSegment, RadialGradient,
+        Transform,
+    };
+    let color = |r, a| paged_compose::Color {
+        r,
+        g: 0.0,
+        b: 0.0,
+        a,
+    };
+    let stops = |a| {
+        let at = |offset, color| GradientStop {
+            offset,
+            color,
+            ink: None,
+        };
+        vec![at(0.0, color(1.0, 1.0)), at(1.0, color(0.0, a))]
+    };
+    let triangle = |x: f32, y: f32| {
+        PathData::new(vec![
+            PathSegment::MoveTo { x, y },
+            PathSegment::LineTo { x: x + 80.0, y },
+            PathSegment::LineTo { x, y: y + 40.0 },
+            PathSegment::Close,
+        ])
+    };
+    let fill = |path_id, paint, transform| DisplayCommand::FillPath {
+        path_id,
+        paint,
+        transform,
+    };
+    let pdf = export_edited(&doc("", |_| {}), |list| {
+        let (path, _) = list.paths.intern(1, triangle(-300.0, 100.0));
+        let ramp = list.push_linear_gradient(LinearGradient {
+            start: (-300.0, 100.0),
+            end: (-220.0, 100.0),
+            stops: stops(0.0),
+        });
+        let at = Transform::translate(350.0, 0.0);
+        list.push(fill(path, Paint::LinearGradient(ramp), at));
+        let glow = list.push_radial_gradient(RadialGradient {
+            center: (-260.0, 120.0),
+            radius: 40.0,
+            stops: stops(1.0),
+        });
+        list.push(fill(path, Paint::RadialGradient(glow), at));
+        // The unit rect, twice as wide as high, its ramp corner to corner.
+        let (unit, _) = list.paths.intern(2, triangle(0.0, 0.0));
+        let across = list.push_linear_gradient(LinearGradient {
+            start: (0.0, 0.0),
+            end: (1.0, 1.0),
+            stops: stops(1.0),
+        });
+        let at = Transform([2.0, 0.0, 0.0, 1.0, 10.0, 20.0]);
+        list.push(fill(unit, Paint::LinearGradient(across), at));
+    });
+    let coords: Vec<Vec<f32>> = dicts(&pdf)
+        .iter()
+        .filter(|d| d.has(b"ShadingType"))
+        .map(|d| d.get(b"Coords").and_then(Object::as_array).unwrap())
+        .map(|c| c.iter().map(|n| n.as_float().unwrap()).collect())
+        .collect();
+    let has = |want: &[f32]| coords.iter().filter(|c| c.as_slice() == want).count();
+    // The colour, and the alpha under it.
+    assert_eq!(has(&[50.0, 100.0, 130.0, 100.0]), 2, "{coords:?}");
+    assert_eq!(has(&[90.0, 120.0, 0.0, 90.0, 120.0, 40.0]), 1, "{coords:?}");
+    assert_eq!(has(&[10.0, 20.0, 12.0, 21.0]), 1, "{coords:?}");
+}
+
+/// A flat paint's own alpha is the constant alpha of what it paints. A placed
+/// PDF or SVG paints this way, without a group around the object; the exporter
+/// left the alpha out and painted a see-through shade solid.
+#[test]
+fn a_translucent_flat_paint_keeps_its_alpha() {
+    use paged_compose::{Color, DisplayCommand, Paint, PathData, PathSegment, Transform};
+    let square = |x: f32| {
+        PathData::new(vec![
+            PathSegment::MoveTo { x, y: 100.0 },
+            PathSegment::LineTo {
+                x: x + 50.0,
+                y: 100.0,
+            },
+            PathSegment::LineTo {
+                x: x + 50.0,
+                y: 150.0,
+            },
+            PathSegment::LineTo { x, y: 150.0 },
+            PathSegment::Close,
+        ])
+    };
+    let half = |paint: fn(Color) -> Paint| paint(Color::rgba(0.0, 0.0, 0.0, 0.5));
+    let pdf = export_edited(&doc("", |_| {}), |list| {
+        let mut push = |x: f32, paint: Paint, stroke: bool| {
+            let path_id = list.paths.push_anon(square(x));
+            let transform = Transform::IDENTITY;
+            list.push(if stroke {
+                DisplayCommand::StrokePath {
+                    path_id,
+                    paint,
+                    stroke: paged_compose::Stroke::new(20.0),
+                    transform,
+                }
+            } else {
+                DisplayCommand::FillPath {
+                    path_id,
+                    paint,
+                    transform,
+                }
+            });
+        };
+        push(50.0, half(Paint::Solid), false);
+        push(150.0, half(Paint::Solid), true);
+        let black = |rgb| Paint::Cmyk {
+            c: 0.0,
+            m: 0.0,
+            y: 0.0,
+            k: 1.0,
+            rgb,
+            spot: None,
+        };
+        push(250.0, half(black), false);
+        push(320.0, Paint::Solid(Color::BLACK), false);
+    });
+    let halves = dicts(&pdf)
+        .iter()
+        .filter(|d| {
+            [&b"ca"[..], b"CA"].iter().all(|key| {
+                d.get(key)
+                    .and_then(|v| v.as_float())
+                    .is_ok_and(|a| (a - 0.5).abs() < 1e-3)
+            })
+        })
+        .count();
+    assert_eq!(halves, 1, "one graphics state, shared by the three");
+    if let Some(img) = rasterise(&pdf, "alpha") {
+        for (what, x, y) in [("fill", 75, 125), ("stroke", 150, 125), ("ink", 275, 125)] {
+            let got = px(&img, x, y);
+            assert!(dist(got, [128; 3]) < 40, "half a black {what}: {got:?}");
+        }
+        assert!(dist(px(&img, 345, 125), [0; 3]) < 40, "an opaque fill");
+    }
+}
+
+/// A ramp between CMYK swatches is written in their inks: a black ramp
+/// prints on the black plate alone, and a cyan end is the swatch's cyan. It
+/// went out as the sRGB it shows, which separates into all four inks. A ramp
+/// with an RGB stop has no inks to write.
+#[test]
+fn a_ramp_of_cmyk_swatches_is_written_in_its_inks() {
+    let cmyk = |id: &str, value: [f32; 4]| {
+        let id = format!("Color/{id}");
+        move |d: &mut Document| {
+            let c = d.palette.colors.get_mut(&id).expect("swatch");
+            c.space = paged_model::ColorSpace::Cmyk;
+            c.value = value.to_vec();
+        }
+    };
+    let functions = |pdf: &[u8]| -> Vec<Vec<f32>> {
+        let ends = |d: &Dictionary| {
+            let both = [&b"C0"[..], b"C1"].map(|k| d.get(k).and_then(|v| v.as_array()).ok());
+            both.into_iter()
+                .flatten()
+                .map(|a| {
+                    a.iter()
+                        .map(|v| v.as_float().unwrap_or(-1.0))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
+        };
+        dicts(pdf).iter().flat_map(ends).collect()
+    };
+    let inks = export(&doc(SQUARE_FILL, |d| {
+        cmyk("Sun", [0.0, 0.0, 0.0, 100.0])(d);
+        cmyk("Sky", [0.0, 0.0, 0.0, 0.0])(d);
+    }));
+    let written = functions(&inks);
+    assert!(!written.is_empty());
+    assert!(
+        written.iter().all(|c| c.len() == 4 && c[..3] == [0.0; 3]),
+        "black alone: {written:?}"
+    );
+    assert!(written.contains(&vec![0.0, 0.0, 0.0, 1.0]), "{written:?}");
+    assert!(dicts(&inks)
+        .iter()
+        .filter(|d| int(d, b"ShadingType").is_some())
+        .all(|d| name(d, b"ColorSpace") == Some(b"DeviceCMYK")));
+
+    let mixed = export(&doc(SQUARE_FILL, cmyk("Sky", [100.0, 0.0, 0.0, 0.0])));
+    assert!(functions(&mixed).iter().all(|c| c.len() == 3));
 }

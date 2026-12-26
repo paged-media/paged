@@ -309,6 +309,11 @@ is not written yet.
 | [1507](1507-siblings-in-a-group-are-grouped-inside-it.md) | Siblings in a group are grouped inside it | Accepted 2026-12-23 (extends 1010) |
 | [1508](1508-an-arrangement-lists-its-edges.md) | An arrangement lists its edges | Accepted 2026-12-23 (extends 1395) |
 | [1509](1509-an-svg-pattern-is-read-as-a-swatch.md) | An SVG pattern is read as a pattern swatch | Accepted 2026-12-24 (extends 1031, 1041) |
+| [1511](1511-a-document-is-preflighted-against-a-printers-specification.md) | A document is preflighted against a printer's specification (`print`, `PrintSpec`: output intent, bleed and the art that fills it, safety margin, resolution, ink limit, thin lines, spots, overprinting white; `--spec`, `--strict`); the PDF profile `print-coated` (PSO Coated v3, 3 mm of bleed, 300 ppi); `paged preflight FILE.pdf` reads a finished PDF back (`paged-pdfx`) | Accepted 2026-12-25 |
+| [1512](1512-a-document-opened-for-output-is-laid-out-once.md) | A document opened for output (`paged export` to PDF, `paged render`) is laid out once, with the export's options; an export session reads the model's cached export build; the first build after a load honours the saved rendering intent and black point | Accepted 2026-12-25 |
+| [1513](1513-pictures-are-prepared-ahead-on-a-native-host.md) | A PDF export prepares its pictures ahead, one a thread, on a native host and writes them in page order, so the file is the same; a picture placed again is written once | Accepted 2026-12-25 |
+| [1514](1514-the-viewer-session-owns-what-it-holds.md) | The viewer session owns its decoded pictures, GPU resources and presenters and gives them back; a scene's budget counts its pictures; a page is on screen while its bleed or pasteboard art is; an engine trap is one fatal error; the canvas keeps its CSS size | Accepted 2026-12-25 |
+| [1515](1515-an-exports-name-says-its-format.md) | `paged export` takes its format from the output's name (`.pdf`, `.idml`, `.paged`), refuses a `--format` that contradicts it and a PDF flag on another format | Accepted 2026-12-25 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

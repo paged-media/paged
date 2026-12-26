@@ -124,7 +124,36 @@ fn page_content(item: &str, text: Option<&str>) -> String {
     .bytes;
     let pdf = lopdf::Document::load_mem(&pdf).expect("re-parse");
     let (_, page) = pdf.get_pages().into_iter().next().unwrap();
-    String::from_utf8_lossy(&pdf.get_page_content(page)).into_owned()
+    content_with_groups(&pdf, page)
+}
+
+/// The content of `page` with each group's own content in place of its
+/// `Do`: a feathered run is one group.
+pub fn content_with_groups(pdf: &lopdf::Document, page: lopdf::ObjectId) -> String {
+    let content = String::from_utf8_lossy(&pdf.get_page_content(page)).into_owned();
+    let (own, inherited) = pdf.get_page_resources(page).expect("resources");
+    let resources = own
+        .or_else(|| pdf.get_dictionary(*inherited.first()?).ok())
+        .expect("a resources dictionary");
+    let forms = resources
+        .get(b"XObject")
+        .and_then(|o| pdf.dereference(o))
+        .and_then(|(_, o)| o.as_dict().cloned())
+        .unwrap_or_default();
+    content
+        .lines()
+        .map(|line| {
+            let name = line.strip_prefix("/Fm").and_then(|r| r.strip_suffix(" Do"));
+            let form = name.and_then(|n| {
+                let form = forms.get(format!("Fm{n}").as_bytes()).ok()?;
+                let form = pdf.dereference(form).ok()?.1.as_stream().ok()?;
+                let data = form.decompressed_content().unwrap_or(form.content.clone());
+                Some(String::from_utf8_lossy(&data).into_owned())
+            });
+            form.unwrap_or_else(|| line.to_string())
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// The text after the soft mask is set, up to the restore that ends it.
@@ -181,4 +210,20 @@ fn a_feathered_text_frames_text_exports_under_the_soft_mask() {
         run.contains("Tj") || run.contains("TJ") || fills >= 5,
         "the text paints inside the masked run:\n{content}"
     );
+}
+
+/// A gradient feather fades the frame itself: its fill and its stroke
+/// paint under the mask, and nothing covers what lies behind the frame
+/// (it was an opaque white fill, right on white paper only).
+#[test]
+fn a_gradient_feather_masks_the_frame_and_paints_nothing() {
+    let feather = r#"<GradientFeatherSetting Applied="true" Type="Linear" Angle="0"><GradientStop Location="25" Opacity="100"/><GradientStop Location="75" Opacity="0"/></GradientFeatherSetting>"#;
+    let item = format!(
+        r#"<Rectangle Self="r1" GeometricBounds="40 40 160 160" FillColor="Color/Yellow" StrokeWeight="8" StrokeColor="Color/Black"><TransparencySetting>{feather}</TransparencySetting></Rectangle>"#
+    );
+    let content = page_content(&item, None);
+    let run = masked(&content);
+    let ops = |text: &str, op: &str| text.split_whitespace().filter(|o| *o == op).count();
+    assert_eq!((ops(run, "f"), ops(run, "S")), (1, 1), "{content}");
+    assert_eq!(ops(&content, "f"), 1, "only the frame's fill:\n{content}");
 }

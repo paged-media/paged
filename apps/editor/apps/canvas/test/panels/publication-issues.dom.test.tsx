@@ -27,9 +27,10 @@ import { covers } from "@paged-media/test-kit";
 import { issueMarkersOf, publicationIssuesOf } from "@paged-media/shell";
 
 import { PublicationHealthPanel } from "../../src/panels/output/publication-health-panel";
+import { PrintCheck } from "../../src/panels/output/print-check";
 import { usePublicationIssuesSource } from "../../src/issues/publication-issues";
 import { mountPanel, unmountAll } from "./harness";
-import { LINKS, linksDocument } from "./support/cockpit";
+import { action, LINKS, linksDocument } from "./support/cockpit";
 
 afterEach(unmountAll);
 
@@ -86,5 +87,39 @@ describe("Publication health: the issues where they are", () => {
       row.querySelector('[data-issue-fix="open-links"]')!.textContent,
     ).toBe("Open Links");
     expect(row.querySelector("[data-issue-fix-preview]")).not.toBeNull();
+  });
+});
+
+function HealthWithPrintCheck() {
+  usePublicationIssuesSource();
+  return (
+    <>
+      <PrintCheck loaded />
+      <PublicationHealthPanel />
+    </>
+  );
+}
+
+describe("Publication health: the print check's findings (ADR 1258)", () => {
+  test("they are issues once it ran; a low-res picture is listed once", async () => {
+    covers("panel:paged.publication-health");
+    const h = await mountPanel(HealthWithPrintCheck, {
+      id: "paged.publication-health",
+      document: linksDocument(),
+    });
+    await h.settle();
+    const ids = () => publicationIssuesOf(h.scope).issues.map((i) => i.id);
+    expect(ids().some((id) => id.includes("print."))).toBe(false);
+    await h.click(action(h.root, "run-print-check"));
+    await h.settle();
+    expect(
+      ids().some((id) => id.startsWith("output-standard:print.bleed:")),
+    ).toBe(true);
+    const aboutLowRes = publicationIssuesOf(h.scope).issues.filter(
+      (i) =>
+        i.element?.id === LINKS.lowRes.frame &&
+        (i.kind === "low-res" || i.id.includes("print.ppi")),
+    );
+    expect(aboutLowRes.map((i) => i.kind)).toEqual(["low-res"]);
   });
 });

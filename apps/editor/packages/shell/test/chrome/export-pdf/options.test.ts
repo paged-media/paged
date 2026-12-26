@@ -120,18 +120,19 @@ describe("the stored form", () => {
 });
 
 describe("the presets", () => {
-  test("the built-in three come first, then the user's as user:<name>", () => {
+  test("the built-in ones come first, then the user's as user:<name>", () => {
     const choices = presetChoices(
       (k) => k,
       [{ name: "Mine", fields: { downsample: "300" } }],
     );
     expect(choices.map((p) => p.id)).toEqual([
       "builtin:press",
+      "builtin:coated",
       "builtin:print",
       "builtin:screen",
       "user:Mine",
     ]);
-    expect(choices[3]).toEqual({
+    expect(choices[4]).toEqual({
       id: "user:Mine",
       name: "Mine",
       fields: { downsample: "300" },
@@ -211,6 +212,11 @@ describe("the presets", () => {
     expect(
       withPreset(pdf17, press.fields, none, ["Press CMYK"]).outputIntentProfile,
     ).toBe("Press CMYK");
+    // Of several, the one for coated paper; never whichever comes first.
+    const among = (profiles: string[]) =>
+      withPreset(pdf17, press.fields, none, profiles).outputIntentProfile;
+    expect(among(["Newsprint", "PSO Coated v3"])).toBe("PSO Coated v3");
+    expect(among(["Newsprint", "House press"])).toBe("");
     // One already chosen and registered stays.
     expect(
       withPreset(

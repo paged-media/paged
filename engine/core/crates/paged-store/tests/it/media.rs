@@ -78,8 +78,8 @@ fn a_medium_rides_the_model_and_its_part_the_container__feat__plugin_slide_media
     assert_eq!(back.spreads[0].spread.rectangles[0].media, Some(m));
 
     let mut parts = paged_store::BlobParts::new();
-    parts.insert(path.clone(), clip.clone());
-    parts.insert("Spreads/evil.xml".into(), b"x".to_vec());
+    parts.insert(path.clone(), clip.clone().into());
+    parts.insert("Spreads/evil.xml".into(), b"x".to_vec().into());
     let bytes =
         paged_store::package::wrap_document_with_parts(&d, "deck", 960.0, 540.0, &parts).unwrap();
     let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();

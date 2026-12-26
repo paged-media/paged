@@ -71,7 +71,7 @@ fn page_item(
     af: &AnchoredFrame,
     x: f32,
     y: f32,
-) -> Result<(NodeId, String, Option<Vec<u8>>), OperationError> {
+) -> Result<(NodeId, String, Option<bytes::Bytes>), OperationError> {
     let id = af.self_id.clone().unwrap_or_default();
     let b = af.bounds.unwrap_or(Bounds {
         top: 0.0,

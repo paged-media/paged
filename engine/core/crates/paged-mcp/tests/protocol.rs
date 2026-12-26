@@ -119,3 +119,22 @@ fn lookup_finds_host_functions_first() {
         .as_array()
         .is_some_and(|c| !c.is_empty()));
 }
+
+/// A line that is no JSON, or no UTF-8, is answered with a parse error, and
+/// the server goes on.
+#[test]
+fn a_line_that_cannot_be_read_does_not_end_the_server() {
+    let mut input = b"{\"method\":\"\xff\"}\nnot json\n\n".to_vec();
+    input.extend_from_slice(br#"{"jsonrpc":"2.0","id":7,"method":"ping"}"#);
+    let mut out = Vec::new();
+    paged_mcp::serve_lines(&Echo, input.as_slice(), &mut out).unwrap();
+    let answers: Vec<Value> = String::from_utf8(out)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(answers.len(), 3);
+    assert_eq!(answers[0]["error"]["code"], -32700);
+    assert_eq!(answers[1]["error"]["code"], -32700);
+    assert_eq!(answers[2]["id"], 7);
+}

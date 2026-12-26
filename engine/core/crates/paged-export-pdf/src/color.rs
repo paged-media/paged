@@ -42,7 +42,7 @@
 //!   from the evaluator the rasterisers draw; translucent colours under
 //!   a luminosity soft mask of the same patches in DeviceGray.
 
-use paged_compose::{Color, GradientStop, LinearGradient, Paint, RadialGradient, SpotInk};
+use paged_compose::{Color, GradientStop, Paint, SpotInk};
 use pdf_writer::{Content, Finish, Name, Ref};
 
 use crate::writer::{DocState, PageResources};
@@ -155,6 +155,31 @@ fn effective_spot<'a>(
     }
 }
 
+/// A flat paint's own alpha as the fill and stroke constant alpha (`ca`,
+/// `CA`): a placed PDF or SVG paints translucent colours without a group
+/// around them. The standards that forbid transparency get none; the
+/// flattener has composited such a paint before it comes here.
+fn apply_paint_alpha(
+    content: &mut Content,
+    state: &mut DocState,
+    resources: &mut PageResources,
+    input: &ExportInput<'_>,
+    paint: &Paint,
+) {
+    let (Paint::Solid(Color { a, .. })
+    | Paint::Cmyk {
+        rgb: Color { a, .. },
+        ..
+    }) = paint
+    else {
+        return;
+    };
+    if !input.options.standard.forbids_transparency() {
+        let alpha = Some(a.clamp(0.0, 1.0));
+        crate::transparency::apply_gs(content, state, resources, None, alpha, false);
+    }
+}
+
 /// Emit fill-colour ops for `paint`. Returns true when the paint
 /// could be set (gradient paints are handled by the caller through
 /// shading patterns instead).
@@ -166,6 +191,7 @@ pub fn set_fill_paint(
     list_spot_inks: &[SpotInk],
     paint: &Paint,
 ) -> bool {
+    apply_paint_alpha(content, state, resources, input, paint);
     match paint {
         Paint::Solid(c) => {
             set_solid(content, state, resources, input, *c, false);
@@ -173,7 +199,7 @@ pub fn set_fill_paint(
         }
         // Engine ADR 1377 — the sRGB destination: process and spot
         // colours as the sRGB the document shows.
-        Paint::Cmyk { rgb, .. } if state.srgb_destination => {
+        Paint::Cmyk { rgb, .. } if state.srgb_destination || state.mask_artwork => {
             set_rgb(content, state, resources, input, srgb_of(*rgb), false);
             true
         }
@@ -212,13 +238,14 @@ pub fn set_stroke_paint(
     list_spot_inks: &[SpotInk],
     paint: &Paint,
 ) -> bool {
+    apply_paint_alpha(content, state, resources, input, paint);
     match paint {
         Paint::Solid(c) => {
             set_solid(content, state, resources, input, *c, true);
             true
         }
         // Engine ADR 1377 — the sRGB destination, as for fills.
-        Paint::Cmyk { rgb, .. } if state.srgb_destination => {
+        Paint::Cmyk { rgb, .. } if state.srgb_destination || state.mask_artwork => {
             set_rgb(content, state, resources, input, srgb_of(*rgb), true);
             true
         }
@@ -304,8 +331,9 @@ fn set_solid(
         set_cmyk(content, state, resources, input, cmyk, stroke);
         return;
     }
-    // Engine ADR 1377 — the sRGB destination: the colour as it is.
-    if state.srgb_destination {
+    // Engine ADR 1377 — the sRGB destination, and a mask's artwork: the
+    // colour as it is.
+    if state.srgb_destination || state.mask_artwork {
         set_rgb(content, state, resources, input, rgb, stroke);
         return;
     }
@@ -433,13 +461,18 @@ fn cmyk_space(
     resources: &mut PageResources,
     input: &ExportInput<'_>,
 ) -> Option<String> {
+    let icc_ref = process_space(state, input)?;
+    Some(intern_space(resources, "CsCmyk", icc_ref))
+}
+
+/// The document's ICC space for process CMYK, `None` for DeviceCMYK.
+fn process_space(state: &mut DocState, input: &ExportInput<'_>) -> Option<Ref> {
     // Engine ADR 1377 — DeviceCMYK unless the file tags its CMYK.
     if input.options.standard.device_colour_only() || !state.icc_profiles.cmyk_fills() {
         return None;
     }
     let bytes = input.profiles.cmyk_working?;
-    let icc_ref = crate::image::cmyk_working_space(state, bytes);
-    Some(intern_space(resources, "CsCmyk", icc_ref))
+    Some(crate::image::cmyk_working_space(state, bytes))
 }
 
 /// ICCBased /N 3 sRGB space. `None` ⇒ DeviceRGB (which a PDF/X file's
@@ -626,6 +659,9 @@ pub(crate) enum Shade {
     Rgb,
     Alpha,
     Cmyk(std::sync::Arc<DeviceCmyk>),
+    /// The inks of a ramp's own stops, in the space the document's process
+    /// colours are written in (`None` = DeviceCMYK).
+    Inks(Option<Ref>),
 }
 
 impl Shade {
@@ -642,6 +678,55 @@ impl Shade {
             Shade::Rgb => srgb_of(c).to_vec(),
             Shade::Alpha => vec![c.a.clamp(0.0, 1.0)],
             Shade::Cmyk(device) => device.color(c).to_vec(),
+            Shade::Inks(_) => naive_cmyk(srgb_of(c)).to_vec(),
+        }
+    }
+
+    /// A ramp's stop: its inks where the shading is written in inks.
+    fn stop(&self, s: &GradientStop) -> Vec<f32> {
+        match (self, s.ink) {
+            (Shade::Cmyk(_) | Shade::Inks(_), Some(ink)) => ink.to_vec(),
+            _ => self.values(s.color),
+        }
+    }
+
+    /// How a ramp's `channels` are written, with the stops to write, in
+    /// order. A ramp whose stops name inks is written in those inks, as
+    /// InDesign writes it: a black ramp prints on the black plate alone.
+    /// The others are the sRGB they show, or what the export's colour
+    /// conversion makes of it.
+    fn of_ramp(
+        state: &mut DocState,
+        input: &ExportInput<'_>,
+        channels: ShadeChannels,
+        stops: &[GradientStop],
+    ) -> (Self, Vec<GradientStop>) {
+        let mut sorted = stops.to_vec();
+        sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+        let inked = !sorted.is_empty() && sorted.iter().all(|s| s.ink.is_some());
+        match Self::of(state, channels) {
+            Shade::Rgb if state.srgb_destination || state.mask_artwork => (Shade::Rgb, sorted),
+            Shade::Rgb if inked => (Shade::Inks(process_space(state, input)), sorted),
+            Shade::Rgb => {
+                let convert = |c: Color| {
+                    let rgb = paged_color::WorkingColor::Rgb(srgb_of(c));
+                    match input.cmm.convert_for_export(rgb) {
+                        paged_color::WorkingColor::Cmyk(o) => {
+                            Some([o.c, o.m, o.y, o.k].map(|v| v / 100.0))
+                        }
+                        _ => None,
+                    }
+                };
+                let mut dense = device_cmyk_stops(&sorted);
+                dense.iter_mut().for_each(|s| s.ink = convert(s.color));
+                if !dense.is_empty() && dense.iter().all(|s| s.ink.is_some()) {
+                    (Shade::Inks(process_space(state, input)), dense)
+                } else {
+                    (Shade::Rgb, sorted)
+                }
+            }
+            shade @ Shade::Cmyk(_) if !inked => (shade, device_cmyk_stops(&sorted)),
+            shade => (shade, sorted),
         }
     }
 
@@ -649,87 +734,27 @@ impl Shade {
         match self {
             Shade::Rgb => &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
             Shade::Alpha => &[0.0, 1.0],
-            Shade::Cmyk(_) => &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+            Shade::Cmyk(_) | Shade::Inks(_) => &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
         }
     }
 
-    fn space(&self, cs: pdf_writer::writers::ColorSpace<'_>) {
-        match self {
-            Shade::Rgb => cs.device_rgb(),
-            Shade::Alpha => cs.device_gray(),
-            Shade::Cmyk(_) => cs.device_cmyk(),
-        }
+    fn space(&self, sh: &mut pdf_writer::Dict<'_>) {
+        let name = match self {
+            Shade::Rgb => &b"DeviceRGB"[..],
+            Shade::Alpha => b"DeviceGray",
+            Shade::Cmyk(_) | Shade::Inks(None) => b"DeviceCMYK",
+            Shade::Inks(Some(icc)) => {
+                sh.pair(Name(b"ColorSpace"), *icc);
+                return;
+            }
+        };
+        sh.pair(Name(b"ColorSpace"), Name(name));
     }
 }
 
 /// Whether any stop of a ramp is less than opaque (engine ADR 1007).
 pub fn stops_translucent(stops: &[GradientStop]) -> bool {
     stops.iter().any(|s| s.color.a < 0.999)
-}
-
-/// Write a `/Shading` dict (type 2 linear / type 3 radial) for a
-/// gradient, with a Type-3 stitching function over the stops. v1
-/// emits sRGB-encoded stops (DeviceRGB / ICCBased sRGB); native
-/// CMYK/Lab shadings are the documented v2.
-pub fn write_linear_shading(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &LinearGradient,
-    bbox: paged_compose::Rect,
-) -> Ref {
-    write_linear_shading_of(state, input, g, bbox, ShadeChannels::Color)
-}
-
-/// [`write_linear_shading`] carrying `channels`.
-pub fn write_linear_shading_of(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &LinearGradient,
-    bbox: paged_compose::Rect,
-    channels: ShadeChannels,
-) -> Ref {
-    let coords = [
-        bbox.x + g.start.0 * bbox.w,
-        bbox.y + g.start.1 * bbox.h,
-        bbox.x + g.end.0 * bbox.w,
-        bbox.y + g.end.1 * bbox.h,
-    ];
-    write_shading(
-        state,
-        input,
-        &g.stops,
-        ShadingGeometry::Axial(coords),
-        channels,
-    )
-}
-
-pub fn write_radial_shading(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &RadialGradient,
-    bbox: paged_compose::Rect,
-) -> Ref {
-    write_radial_shading_of(state, input, g, bbox, ShadeChannels::Color)
-}
-
-/// [`write_radial_shading`] carrying `channels`.
-pub fn write_radial_shading_of(
-    state: &mut DocState,
-    input: &ExportInput<'_>,
-    g: &RadialGradient,
-    bbox: paged_compose::Rect,
-    channels: ShadeChannels,
-) -> Ref {
-    let cx = bbox.x + g.center.0 * bbox.w;
-    let cy = bbox.y + g.center.1 * bbox.h;
-    let r = g.radius * bbox.w.max(bbox.h);
-    write_shading(
-        state,
-        input,
-        &g.stops,
-        ShadingGeometry::Radial([cx, cy, 0.0, cx, cy, r]),
-        channels,
-    )
 }
 
 /// Engine ADR 1007 — a conic (sweep) gradient as a type-1 function
@@ -742,22 +767,15 @@ pub fn write_radial_shading_of(
 /// geometry as the rasterisers' `peniko` sweep.
 pub fn write_sweep_shading(
     state: &mut DocState,
+    input: &ExportInput<'_>,
     stops: &[GradientStop],
     center: (f32, f32),
     start_angle: f32,
     domain: paged_compose::Rect,
     channels: ShadeChannels,
 ) -> Ref {
-    let shade = Shade::of(state, channels);
-    let dense;
-    let stops = if matches!(shade, Shade::Cmyk(_)) {
-        dense = device_cmyk_stops(stops);
-        &dense[..]
-    } else {
-        stops
-    };
-    let mut sorted: Vec<&GradientStop> = stops.iter().collect();
-    sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+    let (shade, stops) = Shade::of_ramp(state, input, channels, stops);
+    let sorted: Vec<&GradientStop> = stops.iter().collect();
     let code = sweep_function_code(&sorted, center, start_angle, &shade);
     let fn_ref = state.refs.alloc();
     let x0 = domain.x;
@@ -773,7 +791,7 @@ pub fn write_sweep_shading(
     let shading_ref = state.refs.alloc();
     let mut sh = state.pdf.function_shading(shading_ref);
     sh.shading_type(pdf_writer::types::FunctionShadingType::Function);
-    shade.space(sh.color_space());
+    shade.space(&mut sh);
     sh.domain([x0, x1, y0, y1]);
     sh.function(fn_ref);
     sh.finish();
@@ -804,8 +822,8 @@ pub(crate) fn sweep_function_code(
         n(center.0),
         n(start_deg)
     );
-    let push_const = |c: Color| -> String {
-        let v = shade.values(c);
+    let push_const = |c: &GradientStop| -> String {
+        let v = shade.stop(c);
         let mut s = String::from("pop");
         for x in v {
             s.push(' ');
@@ -814,20 +832,20 @@ pub(crate) fn sweep_function_code(
         s
     };
     if sorted.is_empty() {
-        code.push_str(&push_const(Color::BLACK));
+        code.push_str(&push_const(&GradientStop::new(0.0, Color::BLACK)));
         code.push_str(" }");
         return code;
     }
     // Nested `ifelse`: below the first stop its colour, each segment's
     // linear blend, past the last stop its colour.
-    let mut tail = push_const(sorted[sorted.len() - 1].color);
+    let mut tail = push_const(sorted[sorted.len() - 1]);
     for i in (0..sorted.len().saturating_sub(1)).rev() {
         let (a, b) = (sorted[i], sorted[i + 1]);
         let span = b.offset - a.offset;
         let seg = if span <= 1e-6 {
-            push_const(b.color)
+            push_const(b)
         } else {
-            let (ca, cb) = (shade.values(a.color), shade.values(b.color));
+            let (ca, cb) = (shade.stop(a), shade.stop(b));
             let mut s = format!("{} sub {} mul", n(a.offset), n(1.0 / span));
             let k = ca.len();
             for (j, (va, vb)) in ca.iter().zip(&cb).enumerate() {
@@ -842,7 +860,7 @@ pub(crate) fn sweep_function_code(
         };
         tail = format!("dup {} le {{ {seg} }} {{ {tail} }} ifelse", n(b.offset));
     }
-    let first = push_const(sorted[0].color);
+    let first = push_const(sorted[0]);
     code.push_str(&format!(
         "dup {} le {{ {first} }} {{ {tail} }} ifelse }}",
         n(sorted[0].offset)
@@ -850,7 +868,8 @@ pub(crate) fn sweep_function_code(
     code
 }
 
-enum ShadingGeometry {
+/// Where a ramp runs, in the current user space.
+pub enum ShadingGeometry {
     Axial([f32; 4]),
     Radial([f32; 6]),
 }
@@ -881,6 +900,7 @@ fn device_cmyk_stops(stops: &[GradientStop]) -> Vec<GradientStop> {
             out.push(GradientStop {
                 offset: a.offset + (b.offset - a.offset) * t,
                 color: Color::rgba(c(0), c(1), c(2), a.color.a + (b.color.a - a.color.a) * t),
+                ink: None,
             });
         }
     }
@@ -890,34 +910,24 @@ fn device_cmyk_stops(stops: &[GradientStop]) -> Vec<GradientStop> {
     out
 }
 
-fn write_shading(
+/// Write a `/Shading` dict for a linear (type 2) or radial (type 3) ramp,
+/// with a Type-3 stitching function over the stops.
+pub fn write_shading(
     state: &mut DocState,
-    _input: &ExportInput<'_>,
-    stops: &[paged_compose::GradientStop],
+    input: &ExportInput<'_>,
+    stops: &[GradientStop],
     geometry: ShadingGeometry,
     channels: ShadeChannels,
 ) -> Ref {
     // Build the colour function: a single Type-2 for two stops, a
-    // Type-3 stitch otherwise. Stops are sRGB-encoded here (the output
-    // intent's CMYK under PDF/X-1a).
-    let shade = Shade::of(state, channels);
-    let dense;
-    let stops = if matches!(shade, Shade::Cmyk(_)) {
-        dense = device_cmyk_stops(stops);
-        &dense[..]
-    } else {
-        stops
-    };
-    let mut sorted: Vec<&paged_compose::GradientStop> = stops.iter().collect();
-    sorted.sort_by(|a, b| {
-        a.offset
-            .partial_cmp(&b.offset)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    // Type-3 stitch otherwise.
+    let (shade, sorted) = Shade::of_ramp(state, input, channels, stops);
 
     let fn_ref = state.refs.alloc();
     if sorted.len() <= 1 {
-        let c = shade.values(sorted.first().map(|s| s.color).unwrap_or(Color::BLACK));
+        let c = sorted
+            .first()
+            .map_or_else(|| shade.values(Color::BLACK), |s| shade.stop(s));
         let mut f = state.pdf.exponential_function(fn_ref);
         f.domain([0.0, 1.0]);
         f.range(shade.range().iter().copied());
@@ -929,8 +939,8 @@ fn write_shading(
         let mut f = state.pdf.exponential_function(fn_ref);
         f.domain([0.0, 1.0]);
         f.range(shade.range().iter().copied());
-        f.c0(shade.values(sorted[0].color));
-        f.c1(shade.values(sorted[1].color));
+        f.c0(shade.stop(&sorted[0]));
+        f.c1(shade.stop(&sorted[1]));
         f.n(1.0);
         f.finish();
     } else {
@@ -941,8 +951,8 @@ fn write_shading(
             let mut f = state.pdf.exponential_function(seg_ref);
             f.domain([0.0, 1.0]);
             f.range(shade.range().iter().copied());
-            f.c0(shade.values(pair[0].color));
-            f.c1(shade.values(pair[1].color));
+            f.c0(shade.stop(&pair[0]));
+            f.c1(shade.stop(&pair[1]));
             f.n(1.0);
             f.finish();
             seg_refs.push(seg_ref);
@@ -966,12 +976,12 @@ fn write_shading(
     match geometry {
         ShadingGeometry::Axial(coords) => {
             sh.shading_type(pdf_writer::types::FunctionShadingType::Axial);
-            shade.space(sh.color_space());
+            shade.space(&mut sh);
             sh.coords(coords);
         }
         ShadingGeometry::Radial(coords) => {
             sh.shading_type(pdf_writer::types::FunctionShadingType::Radial);
-            shade.space(sh.color_space());
+            shade.space(&mut sh);
             sh.coords(coords);
         }
     }
@@ -1038,7 +1048,7 @@ pub fn write_mesh_shading(
     } else {
         pdf_writer::writers::StreamShadingType::CoonsPatch
     });
-    shade.space(sh.color_space());
+    shade.space(&mut sh);
     sh.bits_per_coordinate(32);
     sh.bits_per_component(16);
     sh.bits_per_flag(8);
@@ -1122,6 +1132,7 @@ mod tests {
         let stop = |offset: f32, [r, g, b]: [f32; 3]| GradientStop {
             offset,
             color: Color::rgba(lin(r), lin(g), lin(b), 1.0),
+            ink: None,
         };
         // Far apart: cut into sixteen pieces, the middle one half way in sRGB.
         let far = device_cmyk_stops(&[stop(0.0, [0.0, 0.8, 0.9]), stop(1.0, [1.0, 0.2, 0.8])]);

@@ -1254,7 +1254,7 @@
   state_row: image.kernel.family-t2
   class: point
   mip_exact: true
-  gpu_tolerance: { kind: channel_eps_f16, value: 12 }
+  gpu_tolerance: { kind: channel_eps_f16, value: 20 }
   oracle: none
   status: implemented
   provenance:

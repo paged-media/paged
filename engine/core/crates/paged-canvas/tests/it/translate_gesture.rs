@@ -477,3 +477,25 @@ fn determinism_replay_same_delta_lands_at_same_state() {
     }
     assert_eq!(tf_bounds(&a, "tf1"), tf_bounds(&b, "tf1"));
 }
+
+/// Letting go of a gesture lays the document out once, not once for the
+/// restored scene and once for the committed one.
+#[test]
+fn a_commit_builds_once() {
+    let mut m = model();
+    let handle = m
+        .begin_gesture(
+            vec![ElementId::TextFrame("tf1".into())],
+            GestureType::Translate,
+            None,
+        )
+        .expect("begin");
+    m.update_gesture(handle, (15.0, 25.0), GestureModifiers::default())
+        .expect("update");
+    let before = m.last_rebuild_stats().rebuilds;
+    m.commit_gesture(handle).expect("commit");
+    assert_eq!(m.last_rebuild_stats().rebuilds, before + 1);
+    m.digest_gate_check().expect("the committed layout");
+    m.undo().expect("undo");
+    m.digest_gate_check().expect("the layout after the undo");
+}

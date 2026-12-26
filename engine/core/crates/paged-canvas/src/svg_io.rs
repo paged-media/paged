@@ -49,11 +49,15 @@ impl ImportDocument for Swatches<'_> {
     }
 }
 
-/// The faces of a list's glyph runs by font id: the document's
-/// registered faces by the name they were registered with, then any other
-/// face of the font table by the (family, style) that resolves to it
-/// without substitution.
-struct Fonts(HashMap<u32, ExportFont>);
+/// The faces of a list's glyph runs by font id and the bits of a variable
+/// face's weight: the document's registered faces by the name they were
+/// registered with, then any other face of the font table by the (family,
+/// style) that resolves to it without substitution.
+struct Fonts(HashMap<(u32, Option<u32>), ExportFont>);
+
+fn face_key(face: paged_compose::FontFace) -> (u32, Option<u32>) {
+    (face.bytes, face.weight.map(f32::to_bits))
+}
 
 /// The renderer's font id of a face: FNV-1a over the whole file.
 fn font_id(bytes: &[u8]) -> u32 {
@@ -67,7 +71,7 @@ impl Fonts {
             let Some(upem) = paged_svg::units_per_em(&f.bytes) else {
                 continue;
             };
-            out.entry(font_id(&f.bytes)).or_insert(ExportFont {
+            out.entry((font_id(&f.bytes), None)).or_insert(ExportFont {
                 family: f.family.clone(),
                 style: f.style.clone(),
                 units_per_em: upem,
@@ -77,14 +81,18 @@ impl Fonts {
             let Some((id, substituted)) = table.resolution(family, style.as_deref()) else {
                 continue;
             };
-            if substituted || out.contains_key(&id) {
+            let Some(face) = table.instance(family, style.as_deref()) else {
+                continue;
+            };
+            let key = face_key(face);
+            if substituted || out.contains_key(&key) {
                 continue;
             }
             let Some(upem) = table.face_data(id).and_then(paged_svg::units_per_em) else {
                 continue;
             };
             out.insert(
-                id,
+                key,
                 ExportFont {
                     family: family.clone(),
                     style: style.clone(),
@@ -97,8 +105,9 @@ impl Fonts {
 }
 
 impl FontName for Fonts {
-    fn font(&self, font_id: u32) -> Option<ExportFont> {
-        self.0.get(&font_id).cloned()
+    fn font(&self, face: paged_compose::FontFace) -> Option<ExportFont> {
+        let named = self.0.get(&face_key(face));
+        named.or_else(|| self.0.get(&(face.bytes, None))).cloned()
     }
 }
 

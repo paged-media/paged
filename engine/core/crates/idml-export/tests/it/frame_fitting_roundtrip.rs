@@ -170,7 +170,7 @@ fn an_engine_cover_is_written_as_a_cropped_picture_and_reads_back() {
     let mut doc = pkg::open(&src);
     {
         let r = rect_mut(&mut doc.spreads[0].spread, "r1");
-        r.image_bytes = Some(png(2400, 1543));
+        r.image_bytes = Some(png(2400, 1543).into());
         r.frame_fitting = Some(FrameFittingOption {
             left_crop: Some(-21.655865),
             top_crop: Some(0.0),

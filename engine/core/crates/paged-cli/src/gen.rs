@@ -37,7 +37,7 @@ pub fn emit(name: &str, out_dir: &Path) -> Result<()> {
     let bytes = paged_gen::write_idml(&sample).context("write idml")?;
     std::fs::create_dir_all(out_dir).with_context(|| format!("mkdir {}", out_dir.display()))?;
     let path = out_dir.join(format!("{name}.idml"));
-    std::fs::write(&path, &bytes).with_context(|| format!("write {}", path.display()))?;
+    paged_host::write_whole(&path, &bytes)?;
     println!(
         "{} — {} bytes, {} spread(s)",
         path.display(),

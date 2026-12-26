@@ -40,7 +40,7 @@ use crate::operation::{AppliedOperation, InvalidationHint, NodeId, Operation, Pr
 pub(super) fn apply_replace_image_bytes(
     doc: &mut Document,
     frame: &NodeId,
-    bytes: Option<&[u8]>,
+    bytes: Option<&bytes::Bytes>,
     // Inverse-only on the incoming op: when `Some`, this is the prior flag
     // an undo must restore. On a forward op it's `None` and the apply
     // layer sets `has_image_element = true` (installing bytes makes the
@@ -48,13 +48,13 @@ pub(super) fn apply_replace_image_bytes(
     // a frame that was an image element with an unreachable link stays one).
     prior_has_image_element_override: Option<bool>,
 ) -> Result<AppliedOperation, OperationError> {
-    let prior_bytes: Option<Vec<u8>>;
+    let prior_bytes: Option<bytes::Bytes>;
     let prior_has_image_element: bool;
     // `has_image_element` is set true on any forward op (the frame now
     // carries bytes, even a clear leaves it an image element); the inverse
     // restores whatever it was. `prior_has_image_element_override` lets the
     // inverse force the captured prior value back.
-    let new_bytes = bytes.map(<[u8]>::to_vec);
+    let new_bytes = bytes.cloned();
     match frame {
         // A picture frame standing in text: its bytes say it holds a picture.
         NodeId::Rectangle(id) if super::anchored_look::names_anchored(doc, frame) => {
@@ -103,7 +103,7 @@ pub(super) fn apply_replace_image_bytes(
     Ok(AppliedOperation {
         op: Operation::ReplaceImageBytes {
             frame: frame.clone(),
-            bytes: bytes.map(<[u8]>::to_vec),
+            bytes: bytes.cloned(),
             // The echoed forward op carries the (true) flag it set, so a
             // redo reproduces the placement exactly.
             prior_has_image_element: Some(prior_has_image_element_override.unwrap_or(true)),

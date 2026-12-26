@@ -80,6 +80,7 @@ pub struct ServeArgs {
     pub retention_hours: f64,
     pub max_jobs: usize,
     pub max_queued: usize,
+    pub max_queued_bytes: u64,
     pub max_input_bytes: u64,
     pub url_ttl: f64,
     pub allow_origins: Vec<String>,
@@ -231,6 +232,7 @@ pub fn serve(args: ServeArgs) -> Result<()> {
     config.retention = seconds("--retention", args.retention_hours * 3600.0)?;
     config.max_jobs = args.max_jobs.max(1);
     config.max_queued = args.max_queued;
+    config.max_queued_bytes = args.max_queued_bytes;
     config.max_input_bytes = args.max_input_bytes;
     config.url_ttl = seconds("--url-ttl", args.url_ttl)?;
     config.fetch = FetchPolicy::new(

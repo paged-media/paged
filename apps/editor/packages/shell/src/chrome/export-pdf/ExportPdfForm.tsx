@@ -44,6 +44,7 @@ import { EXPORT_PDF } from "../messages";
 import { formatWords } from "../checks/check-words";
 import { useEditorScope } from "../../state/editor-scope";
 import { operationFeedbackOf } from "../../state/operation-feedback";
+import { exportCheckedPdf } from "../../state/checked-pdf";
 import { PDF_EXPORT_FEEDBACK_KEY } from "./dialog-events";
 import {
   abandonCheckRun,
@@ -146,18 +147,17 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
     setPhase({ kind: "exporting", stage: "preparing", done: 0, total: 0 });
     // A promise chain, not try/finally: the React Compiler does not compile
     // a component with a `finally` in it (ADR 229).
-    await client
-      .exportPdf(options, {
-        signal: controller.signal,
-        ...(job ? { job: wireCheckJob("pdf", job) } : {}),
-        onProgress: (done, total) =>
-          setPhase({
-            kind: "exporting",
-            stage: done >= total && total > 0 ? "finishing" : "pages",
-            done,
-            total,
-          }),
-      })
+    await exportCheckedPdf(client, options, {
+      signal: controller.signal,
+      ...(job ? { job: wireCheckJob("pdf", job) } : {}),
+      onProgress: (done, total) =>
+        setPhase({
+          kind: "exporting",
+          stage: done >= total && total > 0 ? "finishing" : "pages",
+          done,
+          total,
+        }),
+    })
       .then(async (result) => {
         const { bytes, revision } = result;
         const diagnostics = result.diagnostics ?? [];

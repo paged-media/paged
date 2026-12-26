@@ -197,37 +197,44 @@ pub fn plan_import(
         dpi: 72.0,
         ..usvg::Options::default()
     };
-    {
-        let external = external.clone();
-        opt.image_href_resolver = usvg::ImageHrefResolver {
-            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
-            resolve_string: Box::new(move |_, _| {
-                external.fetch_add(1, Ordering::Relaxed);
-                None
-            }),
-        };
-    }
-    {
-        let db = opt.fontdb_mut();
-        for f in fonts {
-            db.load_font_data(f.bytes.to_vec());
+    // Text is laid out with the faces the caller handed in.
+    let faces: Vec<Vec<u8>> = fonts.iter().map(|f| f.bytes.to_vec()).collect();
+    let generic = fonts.first().map(|f| f.family.to_string());
+    let fontdb = usvg::FontdbResolver::new(move || {
+        let mut db = usvg::fontdb::Database::new();
+        for bytes in faces {
+            db.load_font_data(bytes);
         }
         // Generic families (serif, sans-serif, …) resolve to a face the
         // caller handed in, never to a system name nobody has.
-        if let Some(first) = fonts.first() {
-            db.set_serif_family(first.family);
-            db.set_sans_serif_family(first.family);
-            db.set_cursive_family(first.family);
-            db.set_fantasy_family(first.family);
-            db.set_monospace_family(first.family);
+        if let Some(family) = generic {
+            db.set_serif_family(&family);
+            db.set_sans_serif_family(&family);
+            db.set_cursive_family(&family);
+            db.set_fantasy_family(&family);
+            db.set_monospace_family(&family);
         }
-    }
+        db
+    });
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+            resolve_string: Box::new({
+                let external = external.clone();
+                move |_, _, _| {
+                    external.fetch_add(1, Ordering::Relaxed);
+                    None
+                }
+            }),
+        },
+        font: &fontdb,
+    };
     if let Some(first) = fonts.first() {
         opt.font_family = first.family.to_string();
     }
     // The guarded parse: a file over the size and complexity limits
     // (`crate::limits`) is refused with its reason, never parsed.
-    let tree = match crate::limits::read_tree(svg, opt) {
+    let tree = match crate::limits::read_tree(svg, &opt, resolvers) {
         Ok(t) => t,
         Err(e) => {
             return SvgImportPlan {
@@ -399,7 +406,8 @@ fn text(v: &str) -> Value {
 fn blend_name(b: usvg::BlendMode) -> &'static str {
     use usvg::BlendMode as B;
     match b {
-        B::Normal => "Normal",
+        // Reported and dropped where a group is lowered.
+        B::Normal | B::PlusLighter => "Normal",
         B::Multiply => "Multiply",
         B::Screen => "Screen",
         B::Overlay => "Overlay",
@@ -789,7 +797,14 @@ impl<'a> Lower<'a> {
             return items;
         }
         let opacity = g.opacity().get();
-        let blend = g.blend_mode();
+        let mut blend = g.blend_mode();
+        if blend == usvg::BlendMode::PlusLighter {
+            self.report.approximated(
+                "blend.plusLighter",
+                "the plus-lighter blend mode has no counterpart; the art is drawn normally",
+            );
+            blend = usvg::BlendMode::Normal;
+        }
         if items.len() > 1 && !flat {
             let mut group = self.make_group(&items);
             let id = group.id();

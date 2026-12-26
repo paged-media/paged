@@ -51,6 +51,11 @@ Options:
           
           [default: 256]
 
+      --max-queued-bytes <BYTES>
+          The most bytes of the jobs waiting, inline inputs included; a job past them is answered 429
+          
+          [default: 1073741824]
+
       --max-input-bytes <BYTES>
           The most bytes of a job's inputs, and of one fetched file
           

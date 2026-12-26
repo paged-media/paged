@@ -110,7 +110,7 @@ impl CanvasModel {
             .map(|p| paged_renderer::pipeline::geom::WrapGraphic {
                 alpha: if alpha_wrap {
                     let resolver = self.asset_resolver();
-                    paged_renderer::pipeline::geom::alpha_paths(
+                    self.alpha_wrap_cache.paths(
                         o.image.0,
                         o.image.1,
                         resolver

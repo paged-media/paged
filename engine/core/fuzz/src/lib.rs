@@ -176,13 +176,14 @@ pub fn paged_container(data: &[u8]) {
         return;
     };
     let model_part = archive.entry(paged_store::DOCUMENT_PGM_PATH).map(|pgm| {
-        let blobs: HashMap<String, Vec<u8>> = archive
+        let blobs = archive
             .entries
             .iter()
             .filter_map(|(path, bytes)| {
-                paged_store::blob_name_of(path).map(|name| (name.to_string(), bytes.to_vec()))
+                paged_store::blob_name_of(path)
+                    .map(|name| (name.to_string(), bytes.to_vec().into()))
             })
-            .collect();
+            .collect::<HashMap<_, _>>();
         paged_store::from_parts(&pgm[..], blobs)
     });
     if !matches!(model_part, Some(Ok(_))) {

@@ -28,6 +28,11 @@ Options:
           
           [default: 64]
 
+      --queue-bytes <BYTES>
+          The bytes of the calls that wait, together; a call that would have to wait past them is answered 503 at once
+          
+          [default: 1073741824]
+
       --isolation <ISOLATION>
           Where an instance runs: `process` (each a child process its supervisor restarts after a crash or a call past the time limit) or `thread` (in the server's process; development and tests)
 

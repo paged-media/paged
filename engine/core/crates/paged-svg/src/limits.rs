@@ -143,8 +143,12 @@ impl SvgReadError {
 }
 
 /// Parse `data` (an SVG or SVGZ) with `opt` under the default limits.
-pub fn read_tree(data: &[u8], opt: usvg::Options<'_>) -> Result<usvg::Tree, SvgReadError> {
-    read_tree_with(data, opt, SvgLimits::DEFAULT)
+pub fn read_tree(
+    data: &[u8],
+    opt: &usvg::Options,
+    resolvers: usvg::Resolvers<'_>,
+) -> Result<usvg::Tree, SvgReadError> {
+    read_tree_with(data, opt, resolvers, SvgLimits::DEFAULT)
 }
 
 /// Parse `data` (an SVG or SVGZ) with `opt` under `limits`. Nested SVG
@@ -152,7 +156,8 @@ pub fn read_tree(data: &[u8], opt: usvg::Options<'_>) -> Result<usvg::Tree, SvgR
 /// they add counted into one budget with the outer file's.
 pub fn read_tree_with(
     data: &[u8],
-    mut opt: usvg::Options<'_>,
+    opt: &usvg::Options,
+    mut resolvers: usvg::Resolvers<'_>,
     limits: SvgLimits,
 ) -> Result<usvg::Tree, SvgReadError> {
     let budget = Arc::new(Budget::default());
@@ -167,11 +172,11 @@ pub fn read_tree_with(
     // resolver), so the resolver checks it first and declines one over
     // the budget: usvg then leaves the image out.
     let inner = std::mem::replace(
-        &mut opt.image_href_resolver.resolve_data,
-        Box::new(|_, _, _| None),
+        &mut resolvers.image_href.resolve_data,
+        Box::new(|_, _, _, _| None),
     );
     let nested_budget = budget.clone();
-    opt.image_href_resolver.resolve_data = Box::new(move |mime, bytes, o| {
+    resolvers.image_href.resolve_data = Box::new(move |mime, bytes, o, r| {
         let maybe_svg = match mime {
             "image/svg+xml" => true,
             "text/plain" => !is_raster(&bytes),
@@ -180,10 +185,10 @@ pub fn read_tree_with(
         if maybe_svg && nested_budget.check_nested(&bytes, limits).is_err() {
             return None;
         }
-        inner(mime, bytes, o)
+        inner(mime, bytes, o, r)
     });
 
-    usvg::Tree::from_xmltree(&doc, &opt).map_err(|e| match e {
+    usvg::Tree::from_xmltree(&doc, opt, &resolvers).map_err(|e| match e {
         usvg::Error::ElementsLimitReached => SvgReadError::TooComplex(SvgLimit::Nodes {
             limit: limits.max_nodes,
         }),
@@ -479,7 +484,12 @@ mod tests {
     use super::*;
 
     fn read(svg: &str, limits: SvgLimits) -> Result<usvg::Tree, SvgReadError> {
-        read_tree_with(svg.as_bytes(), usvg::Options::default(), limits)
+        read_tree_with(
+            svg.as_bytes(),
+            &usvg::Options::default(),
+            usvg::Resolvers::default(),
+            limits,
+        )
     }
 
     const SMALL: SvgLimits = SvgLimits {
@@ -518,7 +528,13 @@ mod tests {
         gz.write_all(svg.as_bytes()).unwrap();
         let z = gz.finish().unwrap();
         assert!(z.len() < 4096, "the compressed file is small");
-        let e = read_tree_with(&z, usvg::Options::default(), SMALL).unwrap_err();
+        let e = read_tree_with(
+            &z,
+            &usvg::Options::default(),
+            usvg::Resolvers::default(),
+            SMALL,
+        )
+        .unwrap_err();
         assert_eq!(e.limit(), Some(SvgLimit::Bytes { limit: 4096 }));
     }
 

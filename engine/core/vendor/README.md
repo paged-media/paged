@@ -151,8 +151,8 @@ only the two files named above and the patched lines may differ; applying
 |             |                                                                 |
 | ----------- | --------------------------------------------------------------- |
 | Upstream    | <https://github.com/linebender/vello>, `vello_shaders`          |
-| Version     | 0.11.0 from crates.io                                           |
-| `.crate`    | sha256 `2e653222cee49f2571729c3e4b0fa99bc4f826c6bb9487dbb88b825d552b3a27` |
+| Version     | 0.12.1 from crates.io                                           |
+| `.crate`    | sha256 `8fdaff6a2d0c6649be17a2a454ad38323f5e733c7c9a8ec43f857232d5cd6df8` |
 | Licence     | Apache-2.0 OR MIT (`vello_shaders/LICENSE-APACHE`, `LICENSE-MIT`) |
 | Patch       | `vello_shaders.patch`                                           |
 | Decision    | `docs/adr/209-a-picture-is-sampled-in-image-space.md`           |
@@ -215,6 +215,30 @@ re-lock both workspaces.
 **Drop** (a release carries both fixes): delete `vendor/flo_curves`,
 `flo_curves.patch`, this section and the `flo_curves` lines of both
 `[patch.crates-io]` tables, raise the version pin, then re-lock.
+
+## hayro-interpret
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/LaurenzV/hayro>, `hayro-interpret`          |
+| Version     | 0.8.0 from crates.io                                            |
+| `.crate`    | sha256 `ac9df074ff163a63864cec9b0bf640ccbff8abf4e44481df7369ce0ac172ffbe` |
+| Licence     | Apache-2.0 OR MIT (`hayro-interpret/LICENSE-APACHE`, `LICENSE-MIT`); its fonts and profile name theirs in `hayro-interpret/assets` |
+| Patch       | `hayro-interpret.patch`                                         |
+| Decision    | `docs/adr/154-a-placed-pdf-is-drawn-from-its-own-operations.md`, the amendment of 2026-12-25 |
+
+**Why.** The interpreter hands a colour out as sRGB and nothing else, so black
+text in a placed PDF printed in four inks. The patch adds two methods,
+`Color::device_cmyk` and `Color::device_gray`: the components of a colour given
+in those spaces, and makes `Color::new` public, for the colours of a shading.
+
+**What the copy leaves out.** The examples, `Cargo.lock` and cargo's
+`.cargo_vcs_info.json`. Every other file is byte-identical to the published
+crate, except for the patch.
+
+**Drop** when a release hands out a colour's space and components: delete
+`vendor/hayro-interpret`, `hayro-interpret.patch`, this section and the
+`hayro-interpret` lines of both `[patch.crates-io]` tables, then re-lock.
 
 ## hayro-syntax
 

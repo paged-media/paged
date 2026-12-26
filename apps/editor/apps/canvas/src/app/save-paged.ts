@@ -23,7 +23,7 @@
 //   1. plugins with an edit session outside the document commit it
 //      (`host.document.onWillSave`, bounded). When one cannot, the person
 //      is asked and nothing is stored meanwhile (`prepare-document.ts`,
-//      editor ADR 1258);
+//      editor ADR 1259);
 //   2. the engine writes the bytes;
 //   3. an embedding host's `save` action takes them, and that is all;
 //   4. otherwise a commit in the local library (ADR 180) — alongside,

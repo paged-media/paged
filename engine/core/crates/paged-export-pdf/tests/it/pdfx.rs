@@ -23,14 +23,13 @@
 //! flattened page against the engine's own raster.
 
 use paged_export_pdf::{
-    export_pdf, ColorDestination, ExportColorPolicy, ExportError, ExportInkSettings, ExportInput,
-    ExportOptions, ExportProfiles, ExportResult, FlattenText, FlattenerKind, FlattenerPreset,
-    FlattenerSettings, PdfStandard,
+    export_pdf, BleedOptions, ColorDestination, ExportColorPolicy, ExportError, ExportInkSettings,
+    ExportInput, ExportOptions, ExportProfiles, ExportResult, FlattenText, FlattenerKind,
+    FlattenerPreset, FlattenerSettings, ImageOptions, MarkOptions, PdfStandard,
 };
+use paged_pdfx::{check, Level};
 use paged_renderer::pipeline::{self, FontTable, PipelineOptions};
 use paged_renderer::BytesResolver;
-
-use super::pdfx_check::{check, Level};
 
 pub(crate) struct Built {
     pub doc: paged_renderer::BuiltDocument,
@@ -377,7 +376,7 @@ fn the_checker_catches_live_transparency_and_rgb() {
         .bytes;
     let violations = check(&bytes, Level::X1a2001).join("\n");
     for needle in [
-        "not %PDF-1.3",
+        "(%PDF-1.6) is not PDF/X-1:2001's",
         "GTS_PDFXVersion",
         "a transparency group",
         "an ExtGState with /ca below 1",
@@ -636,4 +635,121 @@ fn a_spot_described_in_lab_keeps_its_plate() {
         .unwrap()
         .bytes;
     assert_eq!(separation_alternates(&live), ["Lab"]);
+}
+
+/// PDF/X-4, the level a print shop asks for: every fixture conforms, with
+/// 3 mm of bleed and with printer's marks, every font is embedded and the
+/// boxes say the bleed.
+#[test]
+fn every_fixture_exports_to_x4() {
+    let profile = stand_in_cmyk();
+    let mm3 = 72.0 / 25.4 * 3.0;
+    for name in FIXTURES.iter().chain(&["navigation", "text-on-path"]) {
+        let built = build(name);
+        for (what, marks) in [
+            ("no marks", MarkOptions::default()),
+            (
+                "marks",
+                MarkOptions {
+                    crop_marks: true,
+                    registration_marks: true,
+                    color_bars: true,
+                    page_info: true,
+                    ..MarkOptions::default()
+                },
+            ),
+        ] {
+            let options = ExportOptions {
+                bleed: BleedOptions {
+                    override_pt: Some([mm3; 4]),
+                },
+                marks,
+                ..options(PdfStandard::PdfX4)
+            };
+            let result =
+                export_with(&built, options, &profile).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_conforms(name, what, &result.bytes, Level::X4);
+            let report = paged_pdfx::read(&result.bytes).expect("read");
+            assert_eq!(report.standard.as_deref(), Some("PDF/X-4"));
+            assert_eq!(report.pages.len(), built.doc.pages.len());
+            for page in &report.pages {
+                let bleed = page.bleed.expect("trim and bleed boxes");
+                assert!(bleed.iter().all(|b| (b - mm3).abs() < 0.01), "{bleed:?}");
+            }
+            let missing: Vec<_> = report.fonts.iter().filter(|f| !f.embedded).collect();
+            // A font goes by its own name, not one the exporter made up.
+            assert!(
+                report.fonts.iter().all(|f| !f.name.contains("PAGED")),
+                "{:?}",
+                report.fonts
+            );
+            assert!(missing.is_empty(), "{name}: {missing:?}");
+        }
+    }
+}
+
+/// What the checker holds an X-4 file to, broken one at a time.
+#[test]
+fn the_checker_catches_a_broken_x4() {
+    use lopdf::{Dictionary, Object};
+    let built = build("images");
+    let bytes = export(&built, PdfStandard::PdfX4, None, &stand_in_cmyk())
+        .unwrap()
+        .bytes;
+    assert_conforms("images", "as written", &bytes, Level::X4);
+    let broken = |change: &dyn Fn(&mut lopdf::Document)| {
+        let mut doc = lopdf::Document::load_mem(&bytes).unwrap();
+        change(&mut doc);
+        let mut out = Vec::new();
+        doc.save_to(&mut out).unwrap();
+        check(&out, Level::X4).join("\n")
+    };
+    fn page(doc: &mut lopdf::Document) -> &mut Dictionary {
+        let id = doc.get_pages()[&1];
+        doc.get_object_mut(id).unwrap().as_dict_mut().unwrap()
+    }
+    let no_trim = broken(&|d| {
+        page(d).remove(b"TrimBox");
+    });
+    assert!(no_trim.contains("TrimBox"), "{no_trim}");
+    let no_intent = broken(&|d| {
+        d.catalog_mut().unwrap().remove(b"OutputIntents");
+    });
+    assert!(no_intent.contains("output intent"), "{no_intent}");
+    let no_metadata = broken(&|d| {
+        d.catalog_mut().unwrap().remove(b"Metadata");
+    });
+    assert!(no_metadata.contains("XMP"), "{no_metadata}");
+    let action = broken(&|d| {
+        let catalog = d.catalog_mut().unwrap();
+        catalog.set("OpenAction", Object::Dictionary(Dictionary::new()));
+    });
+    assert!(action.contains("OpenAction"), "{action}");
+}
+
+/// A picture's printed resolution is read off the file: the pixels it
+/// holds over the size it is painted at.
+#[test]
+fn the_report_reads_the_printed_resolution() {
+    let built = build("images");
+    let read = |ppi: Option<f32>| {
+        let options = ExportOptions {
+            images: ImageOptions {
+                downsample_ppi: ppi,
+                ..ImageOptions::default()
+            },
+            ..options(PdfStandard::PdfX4)
+        };
+        let bytes = export_with(&built, options, &stand_in_cmyk())
+            .unwrap()
+            .bytes;
+        let report = paged_pdfx::read(&bytes).expect("read");
+        let pictures: Vec<_> = report.pages.into_iter().flat_map(|p| p.pictures).collect();
+        assert!(!pictures.is_empty());
+        pictures.iter().map(|p| p.ppi).fold(0.0, f32::max)
+    };
+    let full = read(None);
+    assert!(full > 40.0, "{full}");
+    let low = read(Some(36.0));
+    assert!(low < full && low >= 30.0, "{low} of {full}");
 }

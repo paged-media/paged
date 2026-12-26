@@ -1696,7 +1696,7 @@ pub enum Operation {
         frame: NodeId,
         #[serde(default)]
         #[tsify(type = "number[] | null")]
-        bytes: Option<Vec<u8>>,
+        bytes: Option<bytes::Bytes>,
         /// Inverse-only: the frame's `has_image_element` flag BEFORE the
         /// op, restored by the inverse. `None` on a forward op (the apply
         /// layer always sets it true; the inverse carries the captured
@@ -1722,7 +1722,7 @@ pub enum Operation {
         image_uri: Option<String>,
         #[serde(default)]
         #[tsify(type = "number[] | null")]
-        bytes: Option<Vec<u8>>,
+        bytes: Option<bytes::Bytes>,
         #[serde(default)]
         image_transform: Option<[f32; 6]>,
         #[serde(default)]

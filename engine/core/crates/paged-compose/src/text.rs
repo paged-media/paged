@@ -44,29 +44,50 @@ use crate::glyph::GlyphOutliner;
 /// 1/64 pt. We divide by this when converting to float pt.
 const ADVANCE_PRECISION: f32 = 64.0;
 
+/// The face a run's outlines come from: what an exporter embeds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FontFace {
+    /// The id that resolves to the face's BYTES (`fnv(face bytes)`).
+    pub bytes: u32,
+    /// The `wght` of a variable face when it is not the face's default:
+    /// the bytes alone would set another weight, so the exporter embeds
+    /// this instance of them.
+    pub weight: Option<f32>,
+}
+
+impl FontFace {
+    /// A face as its own bytes give it.
+    #[must_use]
+    pub fn plain(bytes: u32) -> Self {
+        Self {
+            bytes,
+            weight: None,
+        }
+    }
+}
+
 /// Which font a run of glyphs belongs to, in BOTH id spaces.
 ///
 /// They are not interchangeable, and passing one where the other was
 /// wanted is a bug that hides completely: the display list renders
 /// correctly either way, because the outline cache only needs
 /// [`Self::outline`]. It is the PDF exporter that needs
-/// [`Self::bytes`], and when it asked with the outline id every lookup
+/// [`Self::face`], and when it asked with the outline id every lookup
 /// missed — silently, since a miss means "outline this text", which is
 /// also what a font that legitimately forbids embedding produces. Every
 /// PDF the engine exported carried no text layer.
 ///
 /// So the two ids travel together in one value that a caller cannot
 /// mix up, rather than as two `u32` parameters side by side.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FontRef {
     /// Glyph-outline cache key: `fnv(face bytes) ^ wght_bits`. Mixing
     /// the weight in is what stops one variable face fed at two
     /// weights from sharing one set of cached outlines.
     pub outline: u32,
-    /// The id that resolves to face BYTES (`fnv(face bytes)`), or
-    /// `None` when a `wght` variation is baked into these outlines and
-    /// the bytes alone would reproduce the wrong weight.
-    pub bytes: Option<u32>,
+    /// The face an exporter embeds; `None` when no bytes of the
+    /// document's answer for the outlines.
+    pub face: Option<FontFace>,
 }
 
 impl FontRef {
@@ -75,17 +96,17 @@ impl FontRef {
     pub fn plain(id: u32) -> Self {
         Self {
             outline: id,
-            bytes: Some(id),
+            face: Some(FontFace::plain(id)),
         }
     }
 
-    /// A varied instance: the outlines are not what the bytes alone
-    /// would produce, so nothing may embed them.
+    /// Outlines no bytes of the document's answer for: nothing may embed
+    /// them.
     #[must_use]
-    pub fn varied(outline: u32) -> Self {
+    pub fn outlines_only(outline: u32) -> Self {
         Self {
             outline,
-            bytes: None,
+            face: None,
         }
     }
 }
@@ -265,7 +286,7 @@ pub fn emit_glyph_slice_blend<O, F>(
             runs.push(crate::display_list::GlyphRunEntry {
                 command_index: list.commands.len() as u32,
                 font_id: font.outline,
-                face_id: font.bytes,
+                face: font.face,
                 glyph_id: g.glyph_id,
                 font_size: point_size,
                 transform,
@@ -350,7 +371,7 @@ pub fn emit_glyph_slice_stroke<O, S>(
             runs.push(crate::display_list::GlyphRunEntry {
                 command_index: list.commands.len() as u32,
                 font_id: font.outline,
-                face_id: font.bytes,
+                face: font.face,
                 glyph_id: g.glyph_id,
                 font_size: point_size,
                 transform,

@@ -17,7 +17,7 @@
  */
 
 // The one step before anything takes the document's bytes or takes it off
-// the screen (editor ADR 1258): File ▸ Save, Save a copy, an embedding
+// the screen (editor ADR 1259): File ▸ Save, Save a copy, an embedding
 // host's save and a switch to another tab. The modules put what they still
 // hold into the document; when one cannot, the person decides. Nothing is
 // saved without that work in silence.

@@ -2602,7 +2602,7 @@ fn undecodable_bytes_are_undecoded_not_missing() {
     rects[0].image_link = Some("assets/legacy.eps".into());
     rects[0].image_bytes = Some(
         b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 72\nnewpath 0 0 moveto 72 72 lineto pagednosuchop stroke\n%%EOF\n"
-            .to_vec(),
+            .to_vec().into(),
     );
     rects[1].image_link = Some("file:///no/such/plate.tif".into());
 
@@ -2690,7 +2690,7 @@ fn a_placed_eps_draws_its_preview_over_its_bounding_box__feat__images_graphics_f
     let rect = &mut doc.spreads[0].spread.rectangles[0];
     rect.has_image_element = true;
     rect.image_link = Some("assets/logo.eps".into());
-    rect.image_bytes = Some(epsi_bytes());
+    rect.image_bytes = Some(epsi_bytes().into());
     rect.image_item_transform = Some([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
     for markers in [false, true] {
@@ -2768,7 +2768,7 @@ fn a_dos_eps_with_a_tiff_preview_is_drawn() {
     let rect = &mut doc.spreads[0].spread.rectangles[0];
     rect.has_image_element = true;
     rect.image_link = Some("assets/logo.eps".into());
-    rect.image_bytes = Some(eps);
+    rect.image_bytes = Some(eps.into());
     let built = build_document(&doc, &PipelineOptions::default()).expect("build");
     let d = built
         .diagnostics

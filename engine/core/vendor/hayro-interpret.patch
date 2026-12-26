@@ -1,0 +1,54 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -43,14 +43,6 @@
+ name = "hayro_interpret"
+ path = "src/lib.rs"
+ 
+-[[example]]
+-name = "extract_html"
+-path = "examples/extract_html.rs"
+-
+-[[example]]
+-name = "extract_images"
+-path = "examples/extract_images.rs"
+-
+ [dependencies.bitflags]
+ version = "2.10"
+ 
+diff -ruN a/src/color/mod.rs b/src/color/mod.rs
+--- a/src/color/mod.rs
++++ b/src/color/mod.rs
+@@ -560,7 +560,8 @@
+ }
+ 
+ impl Color {
+-    pub(crate) fn new(color_space: ColorSpace, components: ColorComponents, opacity: f32) -> Self {
++    /// A color of `color_space`.
++    pub fn new(color_space: ColorSpace, components: ColorComponents, opacity: f32) -> Self {
+         Self {
+             color_space,
+             components,
+@@ -572,6 +573,22 @@
+     #[inline]
+     pub fn to_rgba(&self) -> AlphaColor {
+         self.color_space.to_rgba(&self.components, self.opacity)
++    }
++
++    /// The CMYK components (0..=1) of a color given in `DeviceCMYK`.
++    pub fn device_cmyk(&self) -> Option<[f32; 4]> {
++        match (self.color_space.0.as_ref(), self.components.as_slice()) {
++            (ColorSpaceType::DeviceCmyk(_), &[c, m, y, k]) => Some([c, m, y, k]),
++            _ => None,
++        }
++    }
++
++    /// The gray (0 = black) of a color given in `DeviceGray`.
++    pub fn device_gray(&self) -> Option<f32> {
++        match (self.color_space.0.as_ref(), self.components.as_slice()) {
++            (ColorSpaceType::DeviceGray(_), &[gray]) => Some(gray),
++            _ => None,
++        }
+     }
+ 
+     /// Create a color from RGBA.

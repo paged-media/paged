@@ -214,7 +214,7 @@ fn a_clipboard_from_elsewhere_writes_only_what_its_items_name() {
     ] {
         foreign.parts.push(paged_mutate::SnippetPart {
             path: path.into(),
-            bytes: Some(b"no".to_vec()),
+            bytes: Some(b"no".to_vec().into()),
         });
     }
     let (mut b, _) = model("b");

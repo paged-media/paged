@@ -202,7 +202,7 @@ fn slot_glyphs(
     entries.sort_by_key(|e| e.command_index);
     entries
         .iter()
-        .filter_map(|e| Some((e.unicode?, e.glyph_id, e.font_size, e.face_id)))
+        .filter_map(|e| Some((e.unicode?, e.glyph_id, e.font_size, e.face.map(|f| f.bytes))))
         .collect()
 }
 

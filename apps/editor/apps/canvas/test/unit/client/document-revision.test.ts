@@ -275,6 +275,32 @@ describe("protocol 91: the document revision", () => {
   });
 });
 
+describe("cancelling a PDF export", () => {
+  test("while it is prepared: the answer is at once, and the session is dropped when it opens", async () => {
+    let open: ((reply: unknown) => void) | undefined;
+    const { client, w } = await loaded((m) =>
+      m.kind === "exportPdfCancel"
+        ? { kind: "exportPdfCancelled", payload: { session: 7 } }
+        : null,
+    );
+    client.beginPdfExport = () =>
+      new Promise((resolve) => {
+        open = resolve as (reply: unknown) => void;
+      });
+    const stop = new AbortController();
+    const out = client.exportPdf({}, { signal: stop.signal });
+    stop.abort();
+    await expect(out).rejects.toMatchObject({ name: "AbortError" });
+    expect(w.sent.some((m) => m.kind === "exportPdfCancel")).toBe(false);
+    open?.({ session: 7, pageCount: 3, revision: null });
+    await Bun.sleep(0);
+    const sent = w.sent.filter((m) => m.kind.startsWith("exportPdf"));
+    expect(sent.map((m) => [m.kind, m.payload?.["session"]])).toEqual([
+      ["exportPdfCancel", 7],
+    ]);
+  });
+});
+
 describe("protocol 92: lookups", () => {
   test("lookup and pageDeleteConsequences send their request and answer its payload", async () => {
     const answers: Record<string, { kind: string; payload: unknown }> = {

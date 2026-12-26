@@ -701,10 +701,12 @@ fn gradient_overlay_paint(
                 paged_compose::GradientStop {
                     offset: 0.0,
                     color: Color::rgba(0.0, 0.0, 0.0, 1.0),
+                    ink: None,
                 },
                 paged_compose::GradientStop {
                     offset: 1.0,
                     color: Color::rgba(1.0, 1.0, 1.0, 1.0),
+                    ink: None,
                 },
             ]
         });

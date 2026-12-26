@@ -525,6 +525,9 @@ pub(crate) fn threshold_ref(a: Px, _b: Px, p: &AdjustThresholdParams) -> Px {
 /// The light through the filter, in XYZ (D50), then the Color blend mode's
 /// luminosity: written in f64 from the formula, not from the kernel.
 pub(crate) fn photo_filter_ref(a: Px, _b: Px, p: &AdjustPhotoFilterParams) -> Px {
+    if p.density <= 0.0 {
+        return a;
+    }
     const M: [[f64; 3]; 3] = [
         [0.4360747, 0.3850649, 0.1430804],
         [0.2225045, 0.7168786, 0.0606169],

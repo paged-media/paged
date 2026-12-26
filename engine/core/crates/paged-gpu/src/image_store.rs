@@ -280,6 +280,35 @@ pub fn evict_owner(owner: u32) {
     });
 }
 
+/// The first key a [`StoreOwner`] takes, clear of the keys a host counts
+/// up itself for [`set_owner`].
+static NEXT_OWNER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1 << 31);
+
+/// A document's claim on the store: the decodes made while it is the owner
+/// are its own, and leave the store when it is dropped. Several viewers on
+/// one page share the store, each with an owner per loaded document.
+#[derive(Debug)]
+pub struct StoreOwner(u32);
+
+impl StoreOwner {
+    #[allow(clippy::new_without_default)]
+    pub fn new() -> Self {
+        StoreOwner(NEXT_OWNER.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+
+    /// Tag the decodes made from now on as this owner's: call it before
+    /// building a scene.
+    pub fn claim(&self) {
+        set_owner(self.0);
+    }
+}
+
+impl Drop for StoreOwner {
+    fn drop(&mut self) {
+        evict_owner(self.0);
+    }
+}
+
 /// `img`'s straight-alpha pixels at `level`: the build's own pixels at
 /// level 0, else decoded from the encoded bytes at the level's size (a
 /// JPEG at its DCT scale: `paged_raster::decode_rgba8_at_with`) with the

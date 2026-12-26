@@ -87,6 +87,7 @@ fn config(instances: usize, events: EventLog) -> PoolConfig {
         name: "keeper".into(),
         instances,
         queue: 8,
+        queue_bytes: paged_serve::DEFAULT_QUEUE_BYTES,
         call_timeout: Some(Duration::from_secs(60)),
         start_timeout: Duration::from_secs(60),
         spares: 0,

@@ -41,6 +41,16 @@ repeated here.
   wasm's own names.
 - **Viewer:** the layout `"spreads"` lays the pages of a spread side by side. The default
   stays one page under the other.
+- **Viewer:** the `loaded` event carries `warnings` (an effect the viewer draws without);
+  the error codes `ENGINE_FAILED` (fatal, sent once) and `DISPOSED`.
+- **Preflight:** a document is checked against a printer's specification (output intent, bleed
+  and the art that fills it, safety margin, resolution, ink limit, thin lines): the profile
+  `print` of `paged preflight` with `--spec` and `--strict`, and "Print check" in the editor,
+  whose findings Publication health lists. The publication contract's bleed, output intent and
+  resolution are the specification when it names them.
+  `paged preflight FILE.pdf` reads a finished PDF back.
+- **PDF export:** the profile `print-coated` (PDF/X-4, PSO Coated v3, 3 mm of bleed, 300 ppi),
+  and the editor's preset for coated paper.
 - **Extension SDK:** a README for `@paged-media/plugin-sdk`; `explainApiMismatch` and
   `API_GENERATION_RANGE`; the API version reference
   (`platform/extensions/docs/reference/api-version.md`).
@@ -54,6 +64,16 @@ repeated here.
 
 ### Changed
 
+- **PDF export:** about three times faster from the command line on a document with photographs
+  (one layout instead of two, pictures compressed on several cores), and a picture placed several
+  times is stored once.
+- **Command line:** `paged render --all` takes about half the time: pages are compressed and written
+  while the next ones are drawn.
+- **Engine:** in a long document with photographs, typing and moving a frame take about half the time, a
+  style change and a batch of edits a third less, and opening it natively 40 % less. An IDML export of it
+  is a third faster.
+- **Editor:** exporting a job that was just checked hands over the checked PDF instead of writing it
+  again. The press preset no longer takes whichever profile is registered first.
 - **Extension SDK:** `API_VERSION` is `0.<generation>.<revision>` and moves with the
   contract (it was `0.2.0` throughout). A manifest's `"^0.2"` loads as before;
   `"^0.2.<n>"` is refused by a host older than revision `n`, and the refusal says which
@@ -132,6 +152,38 @@ repeated here.
   and converts nothing when overset, stroked or threaded text would be lost.
 - **Draw:** Recolor keeps a gradient's kind, midpoints and opacity, reaches every appearance
   layer, and leaves spot colors on their plates unless conversion is asked for.
+- **PDF export:** a gradient between CMYK swatches, and the CMYK and gray colours of a placed PDF,
+  are written in their own inks: black text and black ramps print on the black plate alone. They
+  went out as RGB.
+- **Placed PDF:** gradients, multiplied and masked objects and one-bit pictures (stencils) are drawn;
+  they came out in flat grey, unblended, whole or not at all. What the engine still cannot draw is
+  reported.
+- **PDF/X-1a, X-3:** flattening no longer changes how much an opacity mask hides.
+- **PDF export:** a translucent colour of a placed PDF or SVG keeps its opacity (it was painted
+  solid); a gradient feather fades its object instead of painting white over it, and a feathered
+  object's fill no longer shows through its stroke.
+- **Effects:** satin moves its copies by the full distance, as InDesign does.
+- **IDML export:** a document whose hidden conditional text, note or tracked deletion holds a
+  footnote is exported; the export failed.
+- **PDF export:** text in any weight of a variable font is embedded, searchable text; every weight
+  but the font's default was written as outlines. A font with CFF2 outlines no longer stops the
+  export.
+- **Engine:** drop caps, footnotes, text on a path and ruby in a variable font are drawn in the
+  weight they are set in. SVG text says its weight.
+- **Command line:** `paged export book.idml -o book.idml` no longer replaces the document with a
+  PDF: the format is the one the output's name says.
+- **PDF export:** a gradient on any shape but a plain rectangle (a polygon, a placed SVG) lies where
+  the canvas draws it; it was written far off the page, so the shape came out flat or missing.
+- **PDF/X:** the output intent names its printing condition, and PDF/X-4 carries no annotation.
+- **Engine:** a saved document opens with the rendering intent and black point it was saved with;
+  undoing a deletion puts bookmarks and tags back where they were; a failed batch keeps the redo
+  steps; an equation left out of an IDML export is reported; numbers and nesting no file should
+  hold no longer hang or crash an import.
+- **Viewer:** a canvas without a CSS size no longer doubles at every resize on a high-density
+  screen; a hidden one is drawn when it shows; bleed and pasteboard art stays in view at the
+  viewport's edge; pictures are decoded for the zoom; a lost GPU can be asked for again; a
+  disposed or reloaded viewer gives back its GPU memory and decoded pictures; a crash of the
+  engine is one fatal error instead of an exception per frame.
 - **Editor:** a file that cannot be read, and a new document that cannot be made, are reported
   and leave the open document as it was. The PDF export counts the default font.
   An editor that crashes shows what is kept of the work and a way on, not a stack trace; an

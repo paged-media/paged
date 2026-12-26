@@ -234,6 +234,9 @@ pub fn threshold(a: Px, p: &AdjustThresholdParams) -> Px {
 
 /// `adjust.photo_filter`: the filter multiplies the light in XYZ.
 pub fn photo_filter(a: Px, p: &AdjustPhotoFilterParams) -> Px {
+    if p.density <= 0.0 {
+        return a;
+    }
     let c = unpremul_rgb(a).map(|x| x.clamp(0.0, 1.0));
     let dot = |m: [f32; 3], v: [f32; 3]| m[0] * v[0] + m[1] * v[1] + m[2] * v[2];
     let mul = |m: [[f32; 3]; 3], v: [f32; 3]| m.map(|row| dot(row, v));
@@ -267,7 +270,7 @@ const SRGB_TO_XYZ_D50: [[f32; 3]; 3] = [
 ];
 const D50_WHITE: [f32; 3] = [0.964_22, 1.0, 0.825_21];
 const XYZ_D50_TO_SRGB: [[f32; 3]; 3] = [
-    [3.133_856_1, -1.616_866_7, -0.490_614_6],
+    [3.133_856, -1.616_866_7, -0.490_614_6],
     [-0.978_768_4, 1.916_141_5, 0.033_454],
     [0.071_945_3, -0.228_991_4, 1.405_242_7],
 ];

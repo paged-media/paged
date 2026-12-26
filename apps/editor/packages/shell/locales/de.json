@@ -522,6 +522,7 @@
   "shell.exportPdf.preset": "Vorgabe",
   "shell.exportPdf.presetCustom": "Benutzerdefiniert",
   "shell.exportPdf.presetPress": "Druckqualität (PDF/X-4, Marken)",
+  "shell.exportPdf.presetCoated": "Gestrichenes Papier (PDF/X-4, 3 mm Anschnitt, 300 ppi)",
   "shell.exportPdf.presetPrint": "Hochwertiger Druck (PDF 1.7, 300 ppi)",
   "shell.exportPdf.presetScreen": "Kleinste Datei (PDF 1.7, 150 ppi, mit Tags)",
   "shell.exportPdf.savePreset": "Vorgabe speichern …",

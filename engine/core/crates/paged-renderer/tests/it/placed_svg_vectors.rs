@@ -105,7 +105,8 @@ fn render(idml: &[u8], br: &paged_renderer::BytesResolver, dpi: f32) -> image::R
 
 /// The art rasterized `scale` pixels per user unit, as a PNG.
 fn raster_png(svg: &str, scale: f32) -> Vec<u8> {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).unwrap();
+    let tree =
+        usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default()).unwrap();
     let (w, h) = ((120.0 * scale) as u32, (80.0 * scale) as u32);
     let rgba = paged_gpu::svg::rasterize_svg(&tree, w, h, scale).unwrap();
     let img = image::RgbaImage::from_raw(w, h, rgba).unwrap();

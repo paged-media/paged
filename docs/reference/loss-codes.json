@@ -475,6 +475,12 @@
       "meaning": "Effect `<value>` on <kind> `<id>`<on> has no IDML form — InDesign has its nine effects only; it is kept in the item's `paged:effectStack` label, which InDesign preserves and does not draw. Save as `.paged` to keep it visible ev…"
     },
     {
+      "code": "idml.equation",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "An equation has no IDML form: it is left out of the IDML export, and the text around it closes up. Save as `.paged` to keep it."
+    },
+    {
       "code": "idml.export.failed",
       "component": "engine/paged-canvas",
       "severity": "dropped",
@@ -1051,6 +1057,12 @@
       "component": "engine/paged-svg",
       "severity": "approximated",
       "meaning": "A blend mode over an item that blends itself keeps the inner one."
+    },
+    {
+      "code": "blend.plusLighter",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "The plus-lighter blend mode, which the document model does not have, is drawn as Normal."
     },
     {
       "code": "clip.compound",

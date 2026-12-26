@@ -250,3 +250,24 @@ pub(crate) fn line_setting_attrs(e: &quick_xml::events::BytesStart) -> paged_mod
 pub(crate) fn parse_tint_attr(e: &quick_xml::events::BytesStart, key: &[u8]) -> Option<f32> {
     parse_tint(&attr(e, key)?)
 }
+
+/// IDML's `InsetSpacing` is four whitespace-separated numbers in
+/// pt — top, left, bottom, right. Returns `None` if the count is
+/// off; the renderer falls back to zero insets.
+pub(crate) fn parse_insets(s: &str) -> Option<[f32; 4]> {
+    let parts: Vec<f32> = s
+        .split_whitespace()
+        .filter_map(|p| p.parse().ok())
+        .filter(|v: &f32| v.is_finite())
+        .collect();
+    (parts.len() == 4).then(|| [parts[0], parts[1], parts[2], parts[3]])
+}
+
+/// The most rows one section of a table may declare (InDesign makes
+/// tables of up to 10,000 rows): the counts are added up all over.
+const MAX_TABLE_ROWS: u32 = 1 << 20;
+
+pub(crate) fn table_rows(e: &quick_xml::events::BytesStart<'_>, name: &[u8]) -> u32 {
+    let rows = attr(e, name).and_then(|s| s.parse().ok());
+    rows.unwrap_or(0).min(MAX_TABLE_ROWS)
+}

@@ -91,10 +91,12 @@ pub enum Command {
     Export {
         /// IDML or `.paged` document.
         doc: PathBuf,
-        /// idml | paged | pdf
-        #[arg(long, default_value = "pdf")]
-        format: String,
-        /// Output file.
+        /// idml | paged | pdf. Default: what the output's extension names,
+        /// else pdf. One that contradicts the extension is refused.
+        #[arg(long)]
+        format: Option<String>,
+        /// Output file. The PDF flags below are refused for .idml and
+        /// .paged.
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -180,15 +182,28 @@ pub enum Command {
     /// Preflight the document (engine ADR 1352): check it against a
     /// profile — `basic`, InDesign's [Basic] checks (missing and modified
     /// links, missing fonts, overset text, unresolved variables) and the
-    /// engine's own render findings and a template's findings — and print
-    /// the findings. A rule this document cannot be checked by is listed
-    /// as unavailable, with why.
+    /// engine's own render findings and a template's findings; `print`,
+    /// those and what a printer asks for (output intent, bleed, safety
+    /// margin, resolution, ink limit, thin lines) — and print the
+    /// findings. A rule this document cannot be checked by is listed as
+    /// unavailable, with why. A finished PDF is read back instead: its
+    /// boxes, fonts, picture resolution and output intent, and where it
+    /// breaks the PDF/X level it declares.
     Preflight {
-        /// IDML or `.paged` document.
+        /// IDML or `.paged` document, or a finished PDF.
         doc: PathBuf,
-        /// The profile (default `basic`).
+        /// The profile: basic, contract or print (default `basic`; `print`
+        /// with `--spec`).
         #[arg(long)]
         profile: Option<String>,
+        /// The printer's specification, a JSON file: outputIntent, bleedPt,
+        /// safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors.
+        /// What it leaves out is as for sheet-fed offset on coated paper.
+        #[arg(long, value_name = "FILE")]
+        spec: Option<PathBuf>,
+        /// Fail (exit 1) when there is an error.
+        #[arg(long)]
+        strict: bool,
         /// Print the report as JSON instead of text.
         #[arg(long)]
         json: bool,
@@ -512,6 +527,10 @@ pub enum Command {
         /// Calls that wait for an instance; one more is answered 503 at once.
         #[arg(long, default_value_t = 64)]
         queue: usize,
+        /// The bytes of the calls that wait, together; a call that would
+        /// have to wait past them is answered 503 at once.
+        #[arg(long, value_name = "BYTES", default_value_t = paged_serve::DEFAULT_QUEUE_BYTES)]
+        queue_bytes: usize,
         /// Where an instance runs: `process` (each a child process its
         /// supervisor restarts after a crash or a call past the time limit)
         /// or `thread` (in the server's process; development and tests).
@@ -717,6 +736,10 @@ pub enum JobsCommand {
         /// The most jobs waiting; one more is answered 429.
         #[arg(long, value_name = "N", default_value_t = 256)]
         max_queued: usize,
+        /// The most bytes of the jobs waiting, inline inputs included; a job
+        /// past them is answered 429.
+        #[arg(long, value_name = "BYTES", default_value_t = 1 << 30)]
+        max_queued_bytes: u64,
         /// The most bytes of a job's inputs, and of one fetched file.
         #[arg(long, value_name = "BYTES", default_value_t = 1 << 30)]
         max_input_bytes: u64,
@@ -1687,13 +1710,25 @@ fn command_json(cmd: &clap::Command) -> Value {
     row
 }
 
+/// The parser's command tree. Building it takes more stack than a test's
+/// thread has in an unoptimised build, so it is built on a thread of its own.
+pub fn command_tree() -> clap::Command {
+    const STACK: usize = 16 << 20;
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(Cli::command)
+        .expect("a thread for the command tree")
+        .join()
+        .expect("the command tree")
+}
+
 /// The whole command tree as JSON, walked out of the parser.
 ///
 /// Not only documentation: the surface as DATA is what lets anything
 /// else — a capability matrix, a completeness gate — ask what the CLI
 /// can do without shelling out and parsing `--help`.
 pub fn surface() -> Value {
-    let cmd = Cli::command();
+    let cmd = command_tree();
     json!({
         "binary": cmd.get_name(),
         "about": cmd.get_about().map(|a| a.to_string()),

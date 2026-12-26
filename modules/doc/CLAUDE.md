@@ -88,7 +88,7 @@ Rules for every code change in this repo:
 - **LICENSE.** Every crate, `paged-ooxml` included, is AGPL-3.0-only OR PMEL
   (the workspace default; ADR PM-0001) and every `.rs` and TS file carries the
   AGPL/PMEL header block. `paged-ooxml` was MPL-2.0 OR PMEL before the relicense.
-- **ooxmlsdk is pinned** (0.12, in `platform/shared/ooxml/Cargo.toml`, behind that
+- **ooxmlsdk is pinned** (0.16, in `platform/shared/ooxml/Cargo.toml`, behind that
   crate's `dom` feature; the DuckDB-WASM / Blitz posture): treat upstream as a
   starting point; be ready to carry patches. OPC/carry-through is
   ALWAYS our own `zip`+`quick-xml` — never trust `ooxmlsdk` for byte-exact fidelity.

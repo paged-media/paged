@@ -42,7 +42,10 @@ pub(super) fn image_rendering(
 /// finds it), a suffixed one otherwise, so a picture decoded under two
 /// renderings is two entries and a Color Settings change never serves a
 /// stale conversion.
-fn rendering_key(base: &str, rendering: paged_color::cms::Rendering) -> std::borrow::Cow<'_, str> {
+pub(super) fn rendering_key(
+    base: &str,
+    rendering: paged_color::cms::Rendering,
+) -> std::borrow::Cow<'_, str> {
     if rendering == paged_color::cms::Rendering::default() {
         std::borrow::Cow::Borrowed(base)
     } else {
@@ -132,6 +135,29 @@ fn report_image_resolution(
     page.diagnostics.push(d);
 }
 
+/// Report a placed PDF that was drawn without something it holds.
+fn report_left_out(
+    page: &mut BuiltPage,
+    left_out: bool,
+    uri: Option<&str>,
+    frame_id: Option<&str>,
+) {
+    if !left_out {
+        return;
+    }
+    let mut d = Diagnostic::new(
+        DiagnosticCode::ImageContentUnrenderable,
+        "part of the placed PDF is not drawn: a tiling pattern, a mesh shading, a Type 3 font or an unusual mask",
+    );
+    if let Some(u) = uri {
+        d = d.with_uri(u);
+    }
+    if let Some(f) = frame_id {
+        d = d.with_frame(f);
+    }
+    page.diagnostics.push(d);
+}
+
 /// A4 — record the inline-EPS/PDF fall-through as
 /// `ImageContentUnrenderable`. Only called from the
 /// `degraded_asset_markers` branch (alongside the ghost-cross emit) so
@@ -195,7 +221,7 @@ pub(super) fn emit_rectangle_image(
     // over `LinkResourceURI` — when the IDML embeds the JPEG directly
     // we decode straight from those bytes regardless of whether an
     // asset resolver is wired up.
-    let resolved = if let Some(bytes) = rect.image_bytes.as_deref() {
+    let resolved = if let Some(bytes) = rect.image_bytes.as_ref() {
         resolve_inline_image_bytes(
             rect.self_id.as_deref(),
             bytes,
@@ -334,7 +360,7 @@ pub(super) fn emit_rectangle_image(
                 )
             });
         }
-        emit_clipped_image(
+        let left_out = emit_clipped_image(
             &mut page.list,
             clip_rect,
             outer,
@@ -342,6 +368,13 @@ pub(super) fn emit_rectangle_image(
             composed,
             &id,
             extra_clip,
+            options,
+        );
+        report_left_out(
+            page,
+            left_out,
+            rect.image_link.as_deref(),
+            rect.self_id.as_deref(),
         );
     } else {
         // Path 3: a picture with no pixel size, which no transform can
@@ -390,8 +423,21 @@ pub(super) fn emit_rectangle_image(
                 let t = Transform::for_rect_in(r, outer)
                     .compose(&Transform::scale(1.0 / img_w, 1.0 / img_h));
                 let start = page.list.paths.len();
-                let _ = super::placed_pdf::draw_placed_pdf(bytes, *view, t, &mut page.list);
+                let drawn = super::placed_pdf::draw_placed_pdf(
+                    bytes,
+                    *view,
+                    t,
+                    super::color_paint::cmyk_transform(options).as_deref(),
+                    &mut page.list,
+                );
                 page.list.mark_placed(start);
+                let left_out = drawn.is_some_and(|d| d.left_out);
+                report_left_out(
+                    page,
+                    left_out,
+                    rect.image_link.as_deref(),
+                    rect.self_id.as_deref(),
+                );
             }
             Placed::Svg(art) => {
                 let t = Transform::for_rect_in(r, outer)
@@ -498,7 +544,7 @@ pub(super) fn emit_polygon_image(
     decoded_cache: &mut HashMap<String, paged_compose::DecodedImage>,
     rendering: paged_color::cms::Rendering,
 ) {
-    let resolved = if let Some(bytes) = poly.image_bytes.as_deref() {
+    let resolved = if let Some(bytes) = poly.image_bytes.as_ref() {
         resolve_inline_image_bytes(
             poly.self_id.as_deref(),
             bytes,
@@ -664,7 +710,7 @@ pub(super) fn emit_polygon_image(
             poly.image_link.as_deref(),
             poly.self_id.as_deref(),
         );
-        emit_image_under_clip(
+        let left_out = emit_image_under_clip(
             &mut page.list,
             clip_path_id,
             clip_transform,
@@ -672,6 +718,13 @@ pub(super) fn emit_polygon_image(
             image_transform,
             &id,
             extra_clip,
+            options,
+        );
+        report_left_out(
+            page,
+            left_out,
+            poly.image_link.as_deref(),
+            poly.self_id.as_deref(),
         );
     } else {
         report_clip_for_untransformed_image(
@@ -686,7 +739,7 @@ pub(super) fn emit_polygon_image(
             w: 1.0,
             h: 1.0,
         };
-        emit_image_under_clip(
+        let left_out = emit_image_under_clip(
             &mut page.list,
             clip_path_id,
             clip_transform,
@@ -694,6 +747,13 @@ pub(super) fn emit_polygon_image(
             image_transform,
             &id,
             None,
+            options,
+        );
+        report_left_out(
+            page,
+            left_out,
+            poly.image_link.as_deref(),
+            poly.self_id.as_deref(),
         );
     }
 }
@@ -722,7 +782,7 @@ pub(super) fn emit_oval_image(
             rendering,
         );
     }
-    let resolved = if let Some(bytes) = oval.image_bytes.as_deref() {
+    let resolved = if let Some(bytes) = oval.image_bytes.as_ref() {
         resolve_inline_image_bytes(
             oval.self_id.as_deref(),
             bytes,
@@ -836,7 +896,7 @@ pub(super) fn emit_oval_image(
             oval.image_link.as_deref(),
             oval.self_id.as_deref(),
         );
-        emit_image_under_clip(
+        let left_out = emit_image_under_clip(
             &mut page.list,
             clip_path_id,
             clip_transform,
@@ -844,6 +904,13 @@ pub(super) fn emit_oval_image(
             image_transform,
             &id,
             extra_clip,
+            options,
+        );
+        report_left_out(
+            page,
+            left_out,
+            oval.image_link.as_deref(),
+            oval.self_id.as_deref(),
         );
     } else {
         report_clip_for_untransformed_image(
@@ -858,7 +925,7 @@ pub(super) fn emit_oval_image(
             w: 1.0,
             h: 1.0,
         };
-        emit_image_under_clip(
+        let left_out = emit_image_under_clip(
             &mut page.list,
             clip_path_id,
             clip_transform,
@@ -866,6 +933,13 @@ pub(super) fn emit_oval_image(
             image_transform,
             &id,
             None,
+            options,
+        );
+        report_left_out(
+            page,
+            left_out,
+            oval.image_link.as_deref(),
+            oval.self_id.as_deref(),
         );
     }
 }
@@ -878,6 +952,7 @@ pub(super) fn emit_oval_image(
 /// the unit-rect clip turns into the host's rotated quad under
 /// `clip_outer`, which is the right behaviour for axis-aligned
 /// rectangles regardless of the host's rotation.
+#[allow(clippy::too_many_arguments)]
 fn emit_clipped_image(
     list: &mut paged_compose::DisplayList,
     clip_rect: paged_compose::Rect,
@@ -886,7 +961,8 @@ fn emit_clipped_image(
     image_transform: Transform,
     placed: &Placed,
     extra_clip: Option<(paged_compose::PathId, Transform)>,
-) {
+    options: &PipelineOptions,
+) -> bool {
     use paged_compose::PathSegment;
     // Unit-rect path interned under a stable key so multiple clipped-
     // image emissions share the same entry in the path buffer.
@@ -908,7 +984,8 @@ fn emit_clipped_image(
         image_transform,
         placed,
         extra_clip,
-    );
+        options,
+    )
 }
 
 /// Push an arbitrary clip path, emit an image, then pop. Splits the
@@ -921,6 +998,7 @@ fn emit_clipped_image(
 /// rasterizer intersects clips, so the image ends up masked to
 /// `frame ∩ clip-path`. Pushed after the frame clip and popped before
 /// it so the stack stays balanced.
+#[allow(clippy::too_many_arguments)]
 fn emit_image_under_clip(
     list: &mut paged_compose::DisplayList,
     clip_path_id: paged_compose::PathId,
@@ -929,7 +1007,8 @@ fn emit_image_under_clip(
     image_transform: Transform,
     placed: &Placed,
     extra_clip: Option<(paged_compose::PathId, Transform)>,
-) {
+    options: &PipelineOptions,
+) -> bool {
     use paged_compose::DisplayCommand;
     list.push(DisplayCommand::PushClip {
         path_id: clip_path_id,
@@ -939,6 +1018,7 @@ fn emit_image_under_clip(
         list.push(DisplayCommand::PushClip { path_id, transform });
     }
     let start = list.paths.len();
+    let mut left_out = false;
     match placed {
         Placed::Raster(image_id) => list.push(DisplayCommand::Image {
             image_id: *image_id,
@@ -946,7 +1026,14 @@ fn emit_image_under_clip(
         }),
         // The page's points ride the placement as an image's pixels do.
         Placed::Pdf(bytes, view) => {
-            let _ = super::placed_pdf::draw_placed_pdf(bytes, *view, image_transform, list);
+            let drawn = super::placed_pdf::draw_placed_pdf(
+                bytes,
+                *view,
+                image_transform,
+                super::color_paint::cmyk_transform(options).as_deref(),
+                list,
+            );
+            left_out = drawn.is_some_and(|d| d.left_out);
         }
         // So do an SVG's user units, as its raster's pixels would.
         Placed::Svg(art) => super::placed_svg::draw(art, image_transform, list),
@@ -958,6 +1045,7 @@ fn emit_image_under_clip(
         list.push(DisplayCommand::PopClip(Transform::IDENTITY));
     }
     list.push(DisplayCommand::PopClip(Transform::IDENTITY));
+    left_out
 }
 
 /// Engine ADR 1037 — the key a frame's picture is cached under: its link,
@@ -1355,9 +1443,14 @@ pub fn inline_image_cache_key(element_id: Option<&str>, bytes: &[u8]) -> String 
     }
 }
 
+/// Whether two are one buffer: equal without reading them.
+fn same_buffer(a: &bytes::Bytes, b: &bytes::Bytes) -> bool {
+    a.as_ptr() == b.as_ptr() && a.len() == b.len()
+}
+
 fn resolve_inline_image_bytes(
     element_id: Option<&str>,
-    bytes: &[u8],
+    bytes: &bytes::Bytes,
     list: &mut paged_compose::DisplayList,
     page_image_cache: &mut HashMap<String, paged_compose::ImageId>,
     decoded_cache: &mut HashMap<String, paged_compose::DecodedImage>,
@@ -1369,11 +1462,18 @@ fn resolve_inline_image_bytes(
     // The key is the element's, so a frame whose bytes were replaced
     // (`replaceImageBytes`, or its undo) finds the old file's entry: drop
     // an entry whose original bytes are not these (under either key).
+    // An entry of the same file takes these very bytes, so the next build
+    // sees the same buffer and compares nothing.
     for k in [base.as_str(), key.as_str()] {
-        if decoded_cache
-            .get(k)
-            .is_some_and(|d| !d.encoded.is_empty() && d.encoded.as_ref() != bytes)
-        {
+        let Some(d) = decoded_cache.get_mut(k) else {
+            continue;
+        };
+        if d.encoded.is_empty() || same_buffer(&d.encoded, bytes) {
+            continue;
+        }
+        if d.encoded == bytes {
+            d.encoded = bytes.clone();
+        } else {
             decoded_cache.remove(k);
             page_image_cache.remove(k);
         }
@@ -1400,7 +1500,7 @@ fn resolve_inline_image_bytes(
                             paged_compose::DecodedImage {
                                 width: *w as u32,
                                 height: *h as u32,
-                                encoded: bytes::Bytes::copy_from_slice(bytes),
+                                encoded: bytes.clone(),
                                 rgba: bytes::Bytes::new(),
                                 icc: None,
                                 rendering: None,
@@ -1417,10 +1517,13 @@ fn resolve_inline_image_bytes(
                 if let Some(eps) = placed_eps(bytes, &base, options, decoded_cache) {
                     return eps;
                 }
-                let Some(d) = decode_image_bytes(bytes, rendering) else {
+                let Some(mut d) = decode_image_bytes(bytes, rendering) else {
                     tracing::warn!(len = bytes.len(), "inline image decode failed; skipping");
                     return ImageResolution::DecodeFailed;
                 };
+                if d.encoded == bytes {
+                    d.encoded = bytes.clone();
+                }
                 decoded_cache.insert(key.clone(), d.clone());
                 d
             };

@@ -1818,7 +1818,7 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, articlesReadingOrder, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, richBlack, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, articlesReadingOrder, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, richBlack, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
     },
     {
       "name": "paged.renderDocument",
@@ -1860,7 +1860,7 @@
       "params": "(options?)",
       "returns": "{profile, ok, errors, warnings, findings, rules} JSON",
       "kind": "document",
-      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic — InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
+      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic, print or contract; print, a printer's specification — PrintSpec: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors — for the print profile; basic is InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
     },
     {
       "name": "paged.signOff",
@@ -2007,7 +2007,7 @@
       "params": "(kind)",
       "returns": "[{name, kind, description}] JSON",
       "kind": "document",
-      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen), newDocument (the page sizes, print-a4, print-letter) or image; the operator's beside paged's."
+      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small, screen), newDocument (the page sizes, print-a4, print-letter) or image; the operator's beside paged's."
     },
     {
       "name": "paged.lookup",

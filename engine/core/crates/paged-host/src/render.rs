@@ -21,16 +21,19 @@
 //! (`RequestSnapshot` as raw pixels), the pages of a spread are laid side
 //! by side, and `paged_raster::encode` writes the file.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::thread::ScopedJoinHandle;
 
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::snapshot::{SnapshotBackground, SnapshotClip, SnapshotFormat, SnapshotPng};
-use paged_canvas::{DocumentHandle, ElementId, PageId};
+use paged_canvas::{DocumentHandle, ElementId, PageId, MAX_SNAPSHOT_SIDE_PX};
 pub use paged_host_api::options::{RenderOptions, DEFAULT_DPI, DEFAULT_PAGE};
 
-use crate::error::{Error, IoContext, Result};
+use crate::error::{Error, Result};
 use crate::expect_reply;
 use crate::session::DocSession;
+use crate::whole::write_whole;
 
 /// A page named as a 1-based number or a literal page id, resolved
 /// against `ids`.
@@ -222,40 +225,90 @@ pub fn render_pages(
         None
     };
 
-    for (n, subject) in subjects.iter().enumerate() {
-        let index = subject.first_page();
-        let image = match subject {
-            Subject::Pages(pages) => draw_pages(session, handle, pages, dpi, opts, bleed)?,
-            Subject::Item(id, page) => draw_item(session, handle, id, *page, dpi)?,
-        };
-        let bytes = encode(image, format, opts)?;
-        let label = if opts.spreads { "spread" } else { "page" };
-        let path: PathBuf = if into_folder {
+    let label = if opts.spreads { "spread" } else { "page" };
+    let path_of = |n: usize, index: usize| -> PathBuf {
+        if into_folder {
             let number = if opts.spreads { n + 1 } else { index + 1 };
-            out.join(format!("{label}-{number:03}.{}", format.extension()))
-        } else if n == 0 {
-            out.to_path_buf()
-        } else {
-            let stem = out
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or(label)
-                .to_string();
-            let ext = out
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or(format.extension());
-            out.with_file_name(format!("{stem}-{}.{ext}", index + 1))
-        };
-        std::fs::write(&path, &bytes.data).io_context(|| format!("write {}", path.display()))?;
-        written(&RenderedPage {
+            return out.join(format!("{label}-{number:03}.{}", format.extension()));
+        }
+        if n == 0 {
+            return out.to_path_buf();
+        }
+        let stem = out.file_stem().and_then(|s| s.to_str()).unwrap_or(label);
+        let ext = out
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or(format.extension());
+        out.with_file_name(format!("{stem}-{}.{ext}", index + 1))
+    };
+    let finish = |image: Pixels, path: PathBuf, index: usize| -> Result<RenderedPage> {
+        let bytes = encode(image, format, opts)?;
+        write_whole(&path, &bytes.data)?;
+        Ok(RenderedPage {
             path,
             index,
             width_px: bytes.width,
             height_px: bytes.height,
-        });
+        })
+    };
+    let mut draw = |subject: &Subject| match subject {
+        Subject::Pages(pages) => draw_pages(session, handle, pages, dpi, opts, bleed),
+        Subject::Item(id, page) => draw_item(session, handle, id, *page, dpi),
+    };
+    if let [subject] = &subjects[..] {
+        let index = subject.first_page();
+        written(&finish(draw(subject)?, path_of(0, index), index)?);
+        return Ok(());
     }
-    Ok(())
+    // The session draws one image at a time; the ones drawn are encoded and
+    // written beside it, a bounded number of them, and told in page order.
+    let beside = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_BESIDE));
+    std::thread::scope(|scope| {
+        let mut open = VecDeque::new();
+        let mut failed = None;
+        for (n, subject) in subjects.iter().enumerate() {
+            if open.len() == beside {
+                if let Err(e) = joined(open.pop_front()).map(|p| p.iter().for_each(&mut written)) {
+                    failed = Some(e);
+                    break;
+                }
+            }
+            let index = subject.first_page();
+            match draw(subject) {
+                Ok(image) => {
+                    let (path, finish) = (path_of(n, index), &finish);
+                    open.push_back(scope.spawn(move || finish(image, path, index)));
+                }
+                Err(e) => {
+                    failed = Some(e);
+                    break;
+                }
+            }
+        }
+        while !open.is_empty() {
+            match joined(open.pop_front()) {
+                Ok(page) => page.iter().for_each(&mut written),
+                // The first failure is the one told.
+                Err(e) => failed = failed.or(Some(e)),
+            }
+        }
+        failed.map_or(Ok(()), Err)
+    })
+}
+
+/// The most images encoded and written beside the one being drawn.
+const MAX_BESIDE: usize = 4;
+
+/// What an image's thread did; its panic is this thread's.
+fn joined(
+    thread: Option<ScopedJoinHandle<'_, Result<RenderedPage>>>,
+) -> Result<Option<RenderedPage>> {
+    thread
+        .map(|t| {
+            t.join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
+        .transpose()
 }
 
 /// Options that cannot be met, refused before anything is drawn.
@@ -460,11 +513,14 @@ fn draw_pages(
     // page at 72 ppi is 595 × 842 px; 400 pt at 150 ppi is 833 px).
     let px = |pt: f32| (pt * scale).round().max(1.0) as u32;
     let (width, height) = (px(total_w), px(total_h));
+    for (&p, &w) in pages.iter().zip(&widths) {
+        drawable(w, size(p)?.1, dpi, &format!("page {}", p + 1))?;
+    }
     let background = if opts.transparent { 0u8 } else { 255u8 };
     let mut canvas = Pixels {
         width,
         height,
-        rgba: vec![background; width as usize * height as usize * 4],
+        rgba: filled(width, height, background)?,
     };
     let mut x_pt = left;
     for (n, &p) in pages.iter().enumerate() {
@@ -506,6 +562,40 @@ fn draw_pages(
         x_pt += w;
     }
     Ok(canvas)
+}
+
+/// Refuse a page past the largest picture the engine draws
+/// ([`MAX_SNAPSHOT_SIDE_PX`]) before anything of its size is made.
+fn drawable(width_pt: f32, height_pt: f32, dpi: f32, what: &str) -> Result<()> {
+    let px = |pt: f32| f64::from(pt) * f64::from(dpi) / 72.0;
+    let (w, h) = (px(width_pt).ceil(), px(height_pt).ceil());
+    let most = f64::from(MAX_SNAPSHOT_SIDE_PX);
+    if w <= most && h <= most {
+        return Ok(());
+    }
+    Err(Error::invalid(format!(
+        "{what} at {dpi} dpi is {w} × {h} px, past the {MAX_SNAPSHOT_SIDE_PX} px a side the engine \
+         draws: at most {} dpi",
+        (most * 72.0 / f64::from(width_pt.max(height_pt))).floor()
+    )))
+}
+
+/// `width` × `height` RGBA8 pixels of `value`, or an error when there is no
+/// memory for them.
+fn filled(width: u32, height: u32, value: u8) -> Result<Vec<u8>> {
+    let too_large = || {
+        Error::invalid(format!(
+            "an image of {width} × {height} px does not fit in memory: lower the resolution"
+        ))
+    };
+    let bytes = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or_else(too_large)?;
+    let mut out = Vec::new();
+    out.try_reserve_exact(bytes).map_err(|_| too_large())?;
+    out.resize(bytes, value);
+    Ok(out)
 }
 
 /// The item `id` alone on its page, cropped to the pixels it draws.
@@ -732,6 +822,37 @@ mod tests {
             ImageFormat::Jpeg
         )
         .is_err());
+    }
+
+    /// Before the page's pixels were allocated the engine's own limit was not
+    /// asked: a resolution mistyped ended the process.
+    #[test]
+    fn a_page_past_the_engines_size_is_refused() {
+        let mut session = DocSession::with_sink(crate::NoticeSink::Keep);
+        let reply = session
+            .send(MainToWorkerKind::NewBlankDocument {
+                width_pt: 595.0,
+                height_pt: 842.0,
+                font: None,
+                pages: None,
+                facing_pages: false,
+                open: None,
+            })
+            .unwrap();
+        let handle = expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new").unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        for dpi in [1_500.0, 1.0e6, 1.0e30, f32::MAX] {
+            let opts = RenderOptions {
+                dpi,
+                ..RenderOptions::default()
+            };
+            let out = dir.path().join("p.png");
+            let e = render_pages(&mut session, &handle, &opts, &out, |_| {}).unwrap_err();
+            assert!(e.to_string().starts_with("page 1 at "), "{dpi}: {e}");
+            assert!(e.to_string().contains("at most 1401 dpi"), "{dpi}: {e}");
+            assert!(!out.exists());
+        }
+        assert!(filled(u32::MAX, u32::MAX, 0).is_err());
     }
 
     #[test]

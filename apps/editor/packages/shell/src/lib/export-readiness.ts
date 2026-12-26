@@ -133,7 +133,8 @@ export interface PreviewFact {
   value: string;
 }
 
-/** Below this, a placed picture is flagged (the panels' shared floor). */
+/** Below this, a placed picture is flagged everywhere: too low for print,
+ *  the `errorPpi` of the engine's print specification. */
 export const LOW_RES_PPI = 150;
 
 const M = defineMessages("shell.exportReadiness", {
