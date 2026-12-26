@@ -32,7 +32,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { PagesPanel } from "../../src/panels/pages/module/panels";
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
-import { richScene } from "../panels/fixtures";
+import { richScene, withoutLayers } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
 import { choosePanelMenu } from "../panels/support/panel-menu";
 import { addr, text } from "../panels/support/frames";
@@ -109,7 +109,7 @@ describe("Destructive: a collection panel", () => {
     covers("panel:paged.layers", "command:paged.layers.remove");
     const h = await mountPanel(LayersPanel, {
       id: "paged.layers",
-      scene: richScene,
+      scene: withoutLayers(richScene),
     });
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);
@@ -194,7 +194,7 @@ describe("Destructive: a collection panel", () => {
   test("the layer goes by another route while the question is open: nothing is deleted, and it says so", async () => {
     const h = await mountPanel(LayersPanel, {
       id: "paged.layers",
-      scene: richScene,
+      scene: withoutLayers(richScene),
     });
     const id = h.scene.layer;
     await putOn(h, h.scene.rect, id);

@@ -48,6 +48,7 @@ import {
   apply,
   shapesScene,
   textScene,
+  withoutLayers,
   type ShapesScene,
   type TextScene,
 } from "./fixtures";
@@ -283,17 +284,7 @@ describe("Layers objects: the panel", () => {
     covers("panel:paged.layers");
     const h = await mountPanel(LayersPanel, {
       id: "paged.layers",
-      scene: async (ctx) => {
-        const layers = (await ctx.client.collection("layers")) as Array<{
-          selfId: string;
-        }>;
-        for (const { selfId } of layers)
-          await apply(ctx.client, {
-            op: "layerRemove",
-            args: { layerId: selfId },
-          } as Mutation);
-        return shapesScene(ctx);
-      },
+      scene: withoutLayers(shapesScene),
     });
     await ready(h);
     // A document without a <Layer>: its items are in the group of the
@@ -402,7 +393,10 @@ describe("Layers objects: the panel", () => {
 
   test("a drag onto a layer row moves the item to that layer", async () => {
     covers("panel:paged.layers");
-    const h = await mount();
+    const h = await mountPanel(LayersPanel, {
+      id: "paged.layers",
+      scene: withoutLayers(shapesScene),
+    });
     await h.mutate({
       op: "layerInsert",
       args: { position: 0, name: "Back" },
