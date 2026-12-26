@@ -64,7 +64,9 @@ What stays in `image-kernels`, and why:
 - **`compose_twin`**, which is a consumer of `paged-blend` rather than a definition.
 - The GPU executors (`image-gpu`), the layer fold and every `image-conformance` test.
 
-`paged-kernels` stays a leaf crate (the core-ci `cargo tree` guard): `bytemuck` only.
+`paged-kernels` stays a leaf crate (the core-ci `cargo tree` guard): `bytemuck`, and two crates that
+depend on nothing and stand under the same guard, `paged-blend` (ADR 1034) and, since 2026-12-26,
+`paged-colour-math` (the one sRGB curve, for the Photo Filter twin).
 
 ## What each step must prove
 
