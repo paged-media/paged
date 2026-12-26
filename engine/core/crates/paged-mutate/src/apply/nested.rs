@@ -44,6 +44,38 @@ pub(super) fn frame_ref_self_id(spread: &Spread, r: FrameRef) -> Option<&str> {
     }
 }
 
+/// The group every one of `members` is a direct member of: a group made of
+/// them goes inside it (engine ADR 1507). `None` when they are not all in
+/// one. A clip group's clipping path stays its top-most member, so it is
+/// not grouped away.
+pub(super) fn common_group(spread: &Spread, members: &[FrameRef]) -> Result<Option<usize>, String> {
+    let holds_all = |g: &paged_model::Group| members.iter().all(|r| g.members.contains(r));
+    let Some(at) = spread.groups.iter().position(holds_all) else {
+        return Ok(None);
+    };
+    let g = &spread.groups[at];
+    if g.clip && g.members.last().is_some_and(|top| members.contains(top)) {
+        return Err("a member is the clipping path of its group (release it first)".into());
+    }
+    Ok(Some(at))
+}
+
+/// Put a dissolved group's `members` back into the list that held it: at
+/// their `slots` from before the grouping (undo; ascending, paired with the
+/// members), else together at the group's slot, as InDesign ungroups.
+pub(super) fn put_back(
+    list: &mut Vec<FrameRef>,
+    at: usize,
+    members: &[FrameRef],
+    slots: Option<&[u32]>,
+) {
+    let slots = slots.filter(|s| s.len() == members.len());
+    for (k, r) in members.iter().enumerate() {
+        let slot = slots.map_or(at + k, |s| (s[k] as usize).min(list.len()));
+        list.insert(slot, *r);
+    }
+}
+
 /// Resolve a leaf page-item `NodeId` to its `FrameRef` within one
 /// spread. `None` when the id isn't in this spread (or the NodeId is
 /// not a leaf page-item kind).

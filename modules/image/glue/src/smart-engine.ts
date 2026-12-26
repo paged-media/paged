@@ -99,10 +99,11 @@ export interface SmartWasm {
   layers_smart_transform(index: number, quad: Float64Array): boolean;
   layers_smart_pending(): Uint32Array;
   layers_smart_filter_base(index: number): HandleWasm;
-  layers_smart_filter_fade(
+  layers_smart_filter_blend(
     input: number,
     output: number,
     opacity: number,
+    mode: string,
   ): HandleWasm;
   layers_smart_filter_land(index: number, base: number, result: number): void;
   layers_smart_filter_associate(
@@ -110,6 +111,7 @@ export interface SmartWasm {
     dissociate: boolean,
   ): HandleWasm;
   layers_smart_set_filters(label: string, index: number, json: string): boolean;
+  layers_smart_filter_mask_target(index: number): void;
   layers_smart_filter_mask(index: number, op: string): boolean;
   layers_smart_replace(
     index: number,
@@ -151,7 +153,12 @@ export interface SmartEngine<Info> {
   smartPending(): number[];
   /** The unfiltered render as a new flat handle. */
   smartFilterBase(index: number): Info;
-  smartFilterFade(input: number, output: number, opacity: number): Info;
+  smartFilterBlend(
+    input: number,
+    output: number,
+    opacity: number,
+    mode: string,
+  ): Info;
   /** `handle` as associated colour (or back): the blurs of a smart
    *  filter pass run over it (`ASSOCIATED_FILTERS`). */
   smartFilterAssociate(handle: number, dissociate: boolean): Info;
@@ -162,6 +169,8 @@ export interface SmartEngine<Info> {
     index: number,
     edit: SmartFiltersEdit,
   ): boolean;
+  /** Aim the pixel tools at the filter mask; its filters then run once. */
+  smartFilterMaskTarget(index: number): void;
   smartFilterMask(
     index: number,
     op: "selection" | "invert" | "clear" | "hide-all",
@@ -212,14 +221,16 @@ export function wrapSmart<Info>(
       wasm.layers_smart_transform(index, Float64Array.from(quad)),
     smartPending: () => Array.from(wasm.layers_smart_pending()),
     smartFilterBase: (index) => info(wasm.layers_smart_filter_base(index)),
-    smartFilterFade: (input, output, opacity) =>
-      info(wasm.layers_smart_filter_fade(input, output, opacity)),
+    smartFilterBlend: (input, output, opacity, mode) =>
+      info(wasm.layers_smart_filter_blend(input, output, opacity, mode)),
     smartFilterAssociate: (handle, dissociate) =>
       info(wasm.layers_smart_filter_associate(handle, dissociate)),
     smartFilterLand: (index, base, result) =>
       wasm.layers_smart_filter_land(index, base, result),
     smartSetFilters: (label, index, edit) =>
       wasm.layers_smart_set_filters(label, index, JSON.stringify(edit)),
+    smartFilterMaskTarget: (index) =>
+      wasm.layers_smart_filter_mask_target(index),
     smartFilterMask: (index, op) => wasm.layers_smart_filter_mask(index, op),
     smartReplace: (index, bytes, name, link = "") =>
       wasm.layers_smart_replace(index, bytes, name, link),

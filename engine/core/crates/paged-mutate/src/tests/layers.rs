@@ -422,7 +422,7 @@ fn document_with_two_layers() -> Document {
     doc
 }
 
-/// Engine ADR 1503 — a new item goes on the frontmost layer that draws,
+/// Engine ADR 1516 — a new item goes on the frontmost layer that draws,
 /// prints and is not locked; on none when there is no such layer.
 #[test]
 fn a_new_item_goes_on_the_frontmost_open_layer() {
@@ -451,7 +451,7 @@ fn a_new_item_goes_on_the_frontmost_open_layer() {
     assert_eq!(on(&|d| d.designmap.layers.clear()), None);
 }
 
-/// Engine ADR 1503 — an item on no layer draws in front of every layer, so
+/// Engine ADR 1516 — an item on no layer draws in front of every layer, so
 /// a new item on its spread joins it rather than land behind it.
 #[test]
 fn a_new_item_joins_the_items_in_front_of_every_layer() {
@@ -460,7 +460,7 @@ fn a_new_item_joins_the_items_in_front_of_every_layer() {
     assert_eq!(insert_rect(&mut doc, "Rectangle/n"), None);
 }
 
-/// Engine ADR 1503 — undo and redo of an insert leave the same document.
+/// Engine ADR 1516 — undo and redo of an insert leave the same document.
 #[test]
 fn a_new_items_layer_survives_undo_and_redo() {
     let mut doc = document_with_two_layers();

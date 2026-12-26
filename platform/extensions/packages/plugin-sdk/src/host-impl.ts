@@ -110,6 +110,7 @@ import type {
   ImagesSurface,
   ImageResourceClaimOptions,
   MainToWorkerKind,
+  PlanarRegionsOptions,
   PlanarRegionsResult,
   WorkersSurface,
   ModulesSurface,
@@ -3279,15 +3280,10 @@ export function createBundleHost(
     async planarRegions(
       elementIds: ElementId[],
       point?: [number, number],
+      options?: PlanarRegionsOptions,
     ): Promise<PlanarRegionsResult> {
-      // B-22 (protocol v57) — the region read door, routed over the same
-      // request/reply channel as `elementProperties` / `placeholders` /
-      // `tree`. It differs from them in what it answers when the reply
-      // doesn't come: those collapse to `null` / `[]`, which is exactly
-      // what this door must NOT do — an empty face list reads as "these
-      // paths divide into nothing". So an unanswered query becomes a
-      // typed REFUSAL (`found: false` + a reason), the same channel the
-      // engine itself uses for its input cap. Never throws.
+      // An unanswered query is a REFUSAL with a reason, never an empty face
+      // list, which would read as "these paths divide into nothing".
       requireDocRead("document.planarRegions");
       const refusal = (reason: string): PlanarRegionsResult => ({
         found: false,
@@ -3303,7 +3299,11 @@ export function createBundleHost(
         // disappear when `sync-wire.mjs` re-vendors canvas-wasm 0.57.
         const reply = (await getEditor().client.send({
           kind: "requestPlanarRegions",
-          payload: point ? { elementIds, point } : { elementIds },
+          payload: {
+            elementIds,
+            ...(point ? { point } : {}),
+            ...(options?.edges ? { edges: true } : {}),
+          },
         } as unknown as MainToWorkerKind)) as unknown as {
           kind: string;
           payload?: { result?: PlanarRegionsResult };
@@ -3600,9 +3600,8 @@ export function createBundleHost(
       }
     },
     ...documentEvents.surface,
-    // Protocol 66 batch — the save hook. The host awaits every
-    // registered listener before it serialises the document; the wrapper
-    // makes a bundle's failure a logged event, never a failed save.
+    // Protocol 66 batch — the save hook, awaited before the document is
+    // serialised. A failure is logged and handed on: the host asks.
     onWillSave(listener) {
       const backend = options?.willSave;
       if (!backend) {
@@ -3615,6 +3614,7 @@ export function createBundleHost(
           await listener(e);
         } catch (err) {
           log.error(`document.onWillSave listener failed: ${String(err)}`);
+          throw err;
         }
       };
       return store.add(backend.register(manifest.id, wrapped));

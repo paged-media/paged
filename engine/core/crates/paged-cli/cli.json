@@ -7269,6 +7269,20 @@
                 "X",
                 "Y"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "List the edges too: the parts of the paths between the places where they meet",
+              "long": "edges",
+              "name": "edges",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "EDGES"
+              ]
             }
           ],
           "longAbout": null,
@@ -11001,6 +11015,7 @@
             "pathfinderOutline",
             "pathfinderMinusBack",
             "pathfinderFaces",
+            "splitPath",
             "createSwatch",
             "editSwatch",
             "deleteSwatch",

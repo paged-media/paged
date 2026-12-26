@@ -1,4 +1,4 @@
-# ADR 1503 — A new document has one layer, and a new item goes on a layer
+# ADR 1516 — A new document has one layer, and a new item goes on a layer
 
 - **Status:** Accepted 2026-12-25.
 - **Scope:** no protocol change. `paged-canvas` (`blank.rs`), `paged-mutate`

@@ -123,8 +123,7 @@
 //   · Release = ONE batch ⇒ 1 undo step.
 //   · Select  = no mutation.
 // There is no clipped case and no second batch anywhere on this lane.
-// The recipe write is a CONTAINER write, not an engine `Mutation`, so it
-// is not on the undo stack (the graphic-styles finding).
+// The recipe write joins the same step (draw ADR 375).
 //
 // -------------------------------------------------------------- limits
 // · NOTHING IS GROUPED. Illustrator's version behaves like one object;
@@ -183,8 +182,8 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
-import { hostHere } from "../open-document";
 import { isElementId, payloadOf } from "./distort-shared";
+import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.objectsOnPath", {
@@ -1211,7 +1210,7 @@ export async function applyMakeObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = MAKE_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const selection = host.selection.get();
@@ -1276,7 +1275,7 @@ export async function applyUpdateObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = UPDATE_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);
@@ -1354,7 +1353,7 @@ export async function applySelectObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SELECT_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);
@@ -1457,13 +1456,12 @@ async function linkLeavesOf(
 }
 
 /** **EXPAND** — stop tracking, leave every object exactly where it is on
- *  the path. ONE batch ⇒ 1 undo step (the recipe removal is a container
- *  write and is not undoable). */
+ *  the path. ONE batch ⇒ 1 undo step, the recipe's removal included. */
 export async function applyExpandObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = EXPAND_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);
@@ -1509,7 +1507,7 @@ export async function applyReleaseObjectsOnPath(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = RELEASE_OBJECTS_ON_PATH_COMMAND_ID;
   const p = payloadOf(payload);
   const onPath = await resolveObjectsOnPath(host, p.onPathId);

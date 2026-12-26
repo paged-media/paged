@@ -129,7 +129,7 @@ fn apply_tables(px: &mut [Px], channels: Option<[[u8; 256]; 3]>, composite: Opti
 }
 
 /// A table that is not the identity, or none.
-fn non_identity(t: [u8; 256]) -> Option<[u8; 256]> {
+pub fn non_identity(t: [u8; 256]) -> Option<[u8; 256]> {
     (t != tables::identity_table()).then_some(t)
 }
 
@@ -205,19 +205,36 @@ pub fn gradient_map_params(
     stops: &[paged_model::GradientMapStop],
     reverse: bool,
 ) -> AdjustGradientMapParams {
-    let ramp = tables::gradient_ramp(stops, reverse);
-    AdjustGradientMapParams::from_fn(|t| ramp[((t * 255.0).round() as usize).min(255)])
+    ramp_params(tables::gradient_map_ramp(stops, reverse))
 }
 
-/// The `adjust.selective_color` blocks of a Selective Color op: one per
-/// range that changes anything, in range order.
-pub fn selective_color_params(ranges: &[[f32; 4]; 9], absolute: bool) -> Vec<SelectiveColorParams> {
+/// The gradient map from `shadow` to `highlight`.
+pub fn two_stop_map(shadow: [f32; 3], highlight: [f32; 3]) -> AdjustGradientMapParams {
+    let stop = |at, color| paged_model::GradientMapStop { at, color };
+    gradient_map_params(&[stop(0.0, shadow), stop(1.0, highlight)], false)
+}
+
+/// The `adjust.gradient_map` block that tints a Black & White's grey.
+pub fn tint_params(tint: [f32; 3]) -> AdjustGradientMapParams {
+    ramp_params(tables::tint_ramp(tint))
+}
+
+fn ramp_params(ramp: [[f32; 3]; 256]) -> AdjustGradientMapParams {
+    AdjustGradientMapParams::from_fn(|t| ramp[((t * 255.0).round() as usize).min(255)])
+        .with_luma(paged_kernels::params::PHOTOSHOP_LUMA)
+}
+
+/// The `adjust.selective_color` block of a Selective Color op, `None` when
+/// no range changes anything.
+pub fn selective_color_params(
+    ranges: &[[f32; 4]; 9],
+    absolute: bool,
+) -> Option<SelectiveColorParams> {
     ranges
         .iter()
-        .enumerate()
-        .filter(|(_, r)| r.iter().any(|v| *v != 0.0))
-        .map(|(k, r)| SelectiveColorParams::new(k as u32, r[0], r[1], r[2], r[3], absolute))
-        .collect()
+        .flatten()
+        .any(|v| *v != 0.0)
+        .then(|| SelectiveColorParams::new(*ranges, absolute))
 }
 
 /// A Develop op's settings, clamped to the controls' ranges; `None` for a
@@ -244,6 +261,16 @@ fn apply_op(px: &mut [Px], w: usize, h: usize, op: &RasterOp, scale: f32) {
         RasterOp::BrightnessContrast {
             brightness,
             contrast,
+            keep_ends: true,
+        } => apply_tables(
+            px,
+            None,
+            non_identity(tables::keep_ends_table(brightness, contrast)),
+        ),
+        RasterOp::BrightnessContrast {
+            brightness,
+            contrast,
+            keep_ends: false,
         } => {
             let p = AdjustBrightnessContrastParams::new(brightness, contrast);
             point(px, |a| cpu::brightness_contrast(a, &p));
@@ -303,9 +330,14 @@ fn apply_op(px: &mut [Px], w: usize, h: usize, op: &RasterOp, scale: f32) {
             cyans,
             blues,
             magentas,
+            tint_color,
         } => {
             let p = AdjustBlackWhiteParams::new(reds, yellows, greens, cyans, blues, magentas);
             point(px, |a| cpu::black_white(a, &p));
+            if let Some(t) = tint_color {
+                let p = tint_params(t);
+                point(px, |a| cpu::gradient_map(a, &p));
+            }
         }
         RasterOp::Posterize { levels } => {
             let p = AdjustPosterizeParams::new(levels);
@@ -395,7 +427,7 @@ fn apply_op(px: &mut [Px], w: usize, h: usize, op: &RasterOp, scale: f32) {
             ref ranges,
             absolute,
         } => {
-            for p in selective_color_params(ranges, absolute) {
+            if let Some(p) = selective_color_params(ranges, absolute) {
                 point(px, |a| cpu::selective_color(a, &p));
             }
         }
@@ -578,6 +610,7 @@ mod tests {
                 cyans: 0.6,
                 blues: 0.2,
                 magentas: 0.8,
+                tint_color: None,
             }],
             1.0,
         );

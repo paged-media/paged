@@ -283,7 +283,7 @@ struct Graft<'a> {
     /// Paste only: the target's layer ids; an item on another layer goes
     /// to the default layer.
     layers: Option<HashSet<String>>,
-    /// The layer of a copy whose own the target lacks (engine ADR 1503).
+    /// The layer of a copy whose own the target lacks (engine ADR 1516).
     new_layer: Option<String>,
     /// `(source story id, copy's story id)` for every story copied.
     copied: Vec<(String, String)>,

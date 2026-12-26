@@ -205,8 +205,6 @@ export const SAVE_STATUS = defineMessages("shell.saveStatus", {
   checkpoint:
     "A recovery copy was kept in this browser at {time}. It is not a save.",
   libraryFailed: "This browser's library did not keep a version of this save.",
-  notPrepared:
-    "{plugin} did not finish preparing; its last committed state was saved.",
   permissionDenied: "permission to write it was not granted",
   fileMissing: "it was moved or deleted",
   writeFailed: "it could not be written",

@@ -105,11 +105,8 @@
 // never falsely reported as overridden.
 //
 // ------------------------------------------------------------- limits
-// · The LIBRARY IS NOT UNDOABLE. `host.parts.write` is a container write,
-//   not an engine `Mutation` — probed: an undo after a part write unwinds
-//   the mutation and leaves the part in place. Save / rename / delete
-//   therefore change the library outside the undo stack; only the
-//   per-element writes they perform are undoable.
+// · The LIBRARY is part of the command's undo step (draw ADR 375): save,
+//   rename and delete are one step each, their element writes included.
 // · A BAKED appearance (`data.appearanceBake` — the B-24 group bake) is
 //   REFUSED by save, apply and redefine with a diagnostic: a baked
 //   carrier paints nothing itself and its layers are real page items, so
@@ -175,7 +172,7 @@ import {
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
-import { hostHere } from "../open-document";
+import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.graphicStyles", {
@@ -967,9 +964,10 @@ export async function readGraphicStyleLibrary(
 export async function writeGraphicStyleLibrary(
   host: PartsHost,
   library: GraphicStyleLibrary,
+  write = writeRecipeBytes,
 ): Promise<boolean> {
   try {
-    await writeRecipeBytes(
+    await write(
       host,
       GRAPHIC_STYLES_PART,
       serializeGraphicStyleLibrary(library),
@@ -1186,7 +1184,7 @@ export async function linkGraphicStyle(
   style: GraphicStyle,
   label: string,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const batch = await planGraphicStyleLink(host, id, style, label);
   return batch ? commitStyleLinks(host, [batch], label) : false;
 }
@@ -1298,7 +1296,7 @@ export async function applySaveGraphicStyle(
   host: BundleHost,
   payload?: { name?: unknown; link?: unknown },
 ): Promise<GraphicStyle | null> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SAVE_GRAPHIC_STYLE_COMMAND_ID;
   const carriers = await selectionCarriers(host, label);
   if (carriers.length === 0) return null;
@@ -1318,14 +1316,14 @@ export async function applySaveGraphicStyle(
     name,
     appearance: projectGraphicAppearance(read.appearance, read.supported),
   };
+  // `link: false` (Direct Layout 24.02, "Save as new"): the style is
+  // saved and the selection keeps whatever link and local edits it has.
+  if (payload?.link !== false) await linkAll(host, carriers, style, label);
   if (
     !(await writeGraphicStyleLibrary(host, upsertGraphicStyle(library, style)))
   ) {
     return null;
   }
-  // `link: false` (Direct Layout 24.02, "Save as new"): the style is
-  // saved and the selection keeps whatever link and local edits it has.
-  if (payload?.link !== false) await linkAll(host, carriers, style, label);
   return style;
 }
 
@@ -1334,7 +1332,7 @@ export async function applyGraphicStyleToSelection(
   host: BundleHost,
   styleId: unknown,
 ): Promise<void> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = APPLY_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);
@@ -1357,7 +1355,7 @@ export async function applyRedefineGraphicStyle(
   host: BundleHost,
   styleId: unknown,
 ): Promise<GraphicStyle | null> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = REDEFINE_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);
@@ -1380,11 +1378,6 @@ export async function applyRedefineGraphicStyle(
     ...existing,
     appearance: projectGraphicAppearance(read.appearance, read.supported),
   };
-  if (
-    !(await writeGraphicStyleLibrary(host, upsertGraphicStyle(library, style)))
-  ) {
-    return null;
-  }
   const links = await graphicStyleLinks(host, styleId);
   const overridden = links.filter((l) => l.overridden).length;
   if (overridden > 0) {
@@ -1400,6 +1393,11 @@ export async function applyRedefineGraphicStyle(
     style,
     label,
   );
+  if (
+    !(await writeGraphicStyleLibrary(host, upsertGraphicStyle(library, style)))
+  ) {
+    return null;
+  }
   return style;
 }
 
@@ -1408,7 +1406,7 @@ export async function applyRedefineGraphicStyle(
 export async function applyBreakGraphicStyleLink(
   host: BundleHost,
 ): Promise<void> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = BREAK_GRAPHIC_STYLE_LINK_COMMAND_ID;
   for (const carrier of await selectionCarriers(host, label)) {
     const env = await host.document.getMetadata(carrier).catch(() => null);
@@ -1435,7 +1433,7 @@ export async function applyRenameGraphicStyle(
   styleId: unknown,
   name: unknown,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = RENAME_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);
@@ -1464,7 +1462,7 @@ export async function applyDeleteGraphicStyle(
   host: BundleHost,
   styleId: unknown,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = DELETE_GRAPHIC_STYLE_COMMAND_ID;
   if (typeof styleId !== "string" || styleId.length === 0) {
     host.log.warn(`${label}: no styleId in the payload — no-op`);

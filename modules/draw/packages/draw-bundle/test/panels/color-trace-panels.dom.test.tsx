@@ -534,6 +534,16 @@ describe("DL-24.10 — Image trace: Replace… counts the hand edits; Trace as c
     await h.host.selection.set([QUAD]);
     await settle();
 
+    // The panel says the picture is no longer the one traced (ADR 377).
+    await waitFor(() =>
+      expect(panel.count("[data-draw-image-trace-outdated]")).toBe(1),
+    );
+    expect(panel.get("[data-draw-image-trace-sampled]").textContent).toBe(
+      "Traced at 48 × 48 px (100% of the image's resolution), 4 paths",
+    );
+    // It does not follow its picture, so there is nothing to stop.
+    expect(panel.count("[data-draw-image-trace-keep]")).toBe(0);
+
     // Replace… says what it would discard, and is cancelled.
     await panel.click("[data-draw-image-trace-retrace]");
     await waitFor(() => expect(panel.count("[data-confirm-dialog]")).toBe(1));

@@ -51,6 +51,14 @@ stood, for decisions made earlier; their status says so.
 | [485](485-ml-features.md) | ML features: Select Subject, Object Selection, matting, live Remove, generative fill and expand, neural filters | Accepted 2026-11-01 (WP8.2) |
 | [486](486-ml-followups.md) | ML follow-ups: the contextual task bar, face-aware Liquify, reference images for Generative Fill | Accepted 2026-11-01 (WP8.2; completes 485) |
 | [487](487-one-tool-set-and-saying-what-an-edit-changes.md) | One tool set; saying what an edit changes; a before/after split, draft and progress for filters; the pixels at 100 % | Accepted 2026-11-14 |
+| [488](488-refused-gpu-work-is-never-a-picture.md) | GPU work the device refuses is never a picture, and every shader compiles in a real browser | Accepted 2026-12-23 (amends 450 and 480) |
+| [489](489-the-session-says-what-it-holds.md) | What the session says about an image is what it holds: edits, pending adjustments, staged files, Cancel | Accepted 2026-12-23 (builds on 458 and 463) |
+| [490](490-a-picture-goes-where-it-was-asked-to.md) | A picture goes where it was asked to (open, place, replace), and New image… | Accepted 2026-12-23 |
+| [491](491-a-revision-stays-while-something-names-it.md) | A stored revision stays while something names it; history has a byte budget | Accepted 2026-12-23 (amends 462) |
+| [492](492-an-export-keeps-the-layers-and-the-samples.md) | An export keeps the layers and the samples: layered PSD and TIFF from any stack, native depth, the own RGB profile | Accepted 2026-12-23 (amends 460, 468, 479) |
+| [493](493-a-commit-keeps-the-print-intent.md) | A commit keeps the print intent: a CMYK picture is a CMYK TIFF in its frame, layer inks are stored, nothing edited writes nothing | Accepted 2026-12-23 (amends 462, 481) |
+| [494](494-specialist-layers-stay-editable.md) | Type follows every canvas change but a perspective crop; a PSD text keeps what is not modelled; smart filters blend in any mode and their mask is painted | Accepted 2026-12-23 (amends 474, 482) |
+| [495](495-adjustment-layers-computed-as-photoshop-does.md) | Color Balance, Selective Color, Gradient Map, a tinted Black & White, Brightness/Contrast and Photo Filter are computed as Photoshop does; a group's vector mask is drawn | Accepted 2026-12-24, amended 2026-12-25 (amends 478 and engine 1037) |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

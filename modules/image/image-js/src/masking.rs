@@ -184,6 +184,8 @@ pub struct MaskingState {
     pub edit_channel: Option<u32>,
     /// The channel stroke in flight (shown by the display view).
     pub channel_preview: Option<Arc<SelectionCoverage>>,
+    /// The smart object whose filter mask pixel tools paint.
+    pub filter_mask: Option<crate::layers::mask_target::FilterMaskTarget>,
 }
 
 /// The display name a new channel or path takes, numbered after the

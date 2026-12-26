@@ -83,6 +83,11 @@ function makeDecodingBackend() {
                 engine.imageBits(info.handle) === 16
                   ? Uint16Array.from(engine.imageSamples16(info.handle))
                   : undefined;
+              // A float source hands over its light (ADR 492).
+              const samples32f =
+                engine.imageBits(info.handle) === 32
+                  ? Float32Array.from(engine.imageSamples32f(info.handle))
+                  : undefined;
               engine.freeImage(info.handle);
               const out = new Uint8Array(rgba.length);
               out.set(rgba);
@@ -93,6 +98,7 @@ function makeDecodingBackend() {
                 height: info.height,
                 rgba: out.buffer,
                 ...(samples16 ? { samples16: samples16.buffer } : {}),
+                ...(samples32f ? { samples32f: samples32f.buffer } : {}),
               };
             } catch (err) {
               reply = {
@@ -172,6 +178,23 @@ describe("the paged.image decode pool (K-3 consumer)", () => {
     ]);
     // An 8-bit source carries none.
     expect((await pool!.decode(psdBytes())).samples16).toBeUndefined();
+    pool!.dispose();
+  });
+
+  it("hands an HDR source over with its values above white (image ADR 492) [image.io.depth-color-modes]", async () => {
+    const { host } = makeHost(true);
+    const pool = await createDecodePool(host);
+    // Two flat RGBE pixels: 0.5 and 4.0.
+    const head = new TextEncoder().encode(
+      "#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 2\n",
+    );
+    const hdr = new Uint8Array(head.length + 8);
+    hdr.set(head);
+    hdr.set([128, 128, 128, 128, 128, 128, 128, 131], head.length);
+    const { samples32f } = await pool!.decode(hdr);
+    expect(samples32f).toHaveLength(2 * 4);
+    expect(samples32f![0]).toBeCloseTo(0.5, 2);
+    expect(samples32f![4]).toBeCloseTo(4, 1);
     pool!.dispose();
   });
 

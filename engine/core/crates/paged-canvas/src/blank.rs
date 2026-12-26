@@ -99,7 +99,7 @@ fn backing() -> String {
     ))
 }
 
-/// The one layer of a new document (engine ADR 1503), as InDesign's new
+/// The one layer of a new document (engine ADR 1516), as InDesign's new
 /// document has. The id is not one InDesign writes (`u` and hex digits),
 /// so an item copied into another document never lands on a layer that
 /// only shares the id.
@@ -301,7 +301,7 @@ mod tests {
         assert!(doc.stories.is_empty());
     }
 
-    /// Engine ADR 1503 — a new document has one layer, open to work on.
+    /// Engine ADR 1516 — a new document has one layer, open to work on.
     #[test]
     fn blank_idml_has_layer_1() {
         let doc = idml_import::import_idml(&blank_idml(612.0, 792.0))

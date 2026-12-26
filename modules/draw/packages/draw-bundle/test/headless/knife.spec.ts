@@ -257,6 +257,51 @@ describe("draw conformance — the Knife", () => {
     expect(work.count("document.planarRegions")).toBe(1);
   });
 
+  it("the regions of moved shapes are where they are drawn, and each point hits its own (engine ADR 1504)", async () => {
+    const square = async (): Promise<ElementId> => {
+      const made = await h.host.document.mutate({
+        op: "insertPath",
+        args: {
+          pageId: PAGE_ID,
+          anchors: (
+            [
+              [0, 0],
+              [60, 0],
+              [60, 60],
+              [0, 60],
+            ] as [number, number][]
+          ).map((p) => ({ anchor: p, left: p, right: p })),
+          open: false,
+        },
+      });
+      if (!made.applied) throw new Error(JSON.stringify(made.error));
+      return made.createdId!;
+    };
+    const ids = [await square(), await square()];
+    // The same stored path; only the transform moves the second one.
+    const moved = await h.host.document.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: ids[1]!,
+        path: "frameTransform",
+        value: { type: "transform", value: [1, 0, 0, 1, 30, 0] },
+      },
+    });
+    expect(moved.applied).toBe(true);
+    const all = await h.host.document.planarRegions(ids);
+    expect(all.faces.map((f) => Math.round(f.area))).toEqual([
+      1800, 1800, 1800,
+    ]);
+    const hits = await Promise.all(
+      [15, 45, 75].map(async (x) => {
+        const hit = await h.host.document.planarRegions(ids, [x, 30]);
+        return hit.faces[0]?.id;
+      }),
+    );
+    expect(new Set(hits).size).toBe(3);
+    expect(new Set(all.faces.map((f) => f.id))).toEqual(new Set(hits));
+  });
+
   it("the probe batch: one strip per target, inserted, NAMED and pinned to the target's raw frame", () => {
     const batch = knifeStripBatchFor([
       {
@@ -265,6 +310,7 @@ describe("draw conformance — the Knife", () => {
           [0, 0],
           [10, 0],
         ],
+        transform: [0, 1, -1, 0, 5, 7],
       },
     ]) as {
       op: string;
@@ -274,9 +320,20 @@ describe("draw conformance — the Knife", () => {
       "insertPath",
       "bindCreated",
       "setElementProperty",
+      "setElementProperty",
+      "setElementProperty",
     ]);
     expect(batch.args.ops[1].args).toEqual({ handle: knifeStripHandle(0) });
-    expect(batch.args.ops[2].args.path).toBe("framePath");
+    expect(batch.args.ops.slice(2).map((o) => o.args.path)).toEqual([
+      "framePath",
+      "frameBounds",
+      "frameTransform",
+    ]);
+    // It lies on its target: with the target's own transform.
+    expect(batch.args.ops[4].args.value).toEqual({
+      type: "transform",
+      value: [0, 1, -1, 0, 5, 7],
+    });
     // A strip KNIFE_STRIP_WIDTH_PT wide around the cut.
     const strip = batch.args.ops[0].args.anchors as {
       anchor: [number, number];
@@ -484,7 +541,7 @@ describe("draw conformance — the Knife", () => {
     expect(await leafIds(h)).toHaveLength(before.length + 1);
   });
 
-  it("the cut batch: inserts and their paint FIRST, the target rewrite after, deletes LAST", () => {
+  it("the cut batch: one cut per target, deletes LAST", () => {
     const table = {
       anchors: [
         {
@@ -516,19 +573,12 @@ describe("draw conformance — the Knife", () => {
             cutInner: [],
           },
           pieces: [table, table],
-          paint: { fill: "Color/Black", stroke: null, weight: 2 },
         },
       ],
       [poly("strip")],
     ) as { args: { ops: { op: string; args: { path?: string } }[] } };
-    expect(batch.args.ops.map((o) => o.args.path ?? o.op)).toEqual([
-      "insertPath",
-      "bindCreated",
-      "frameFillColor",
-      "frameStrokeColor",
-      "frameStrokeWeight",
-      "framePath",
-      "frameBounds",
+    expect(batch.args.ops.map((o) => o.op)).toEqual([
+      "splitPath",
       "deleteFrame",
     ]);
   });

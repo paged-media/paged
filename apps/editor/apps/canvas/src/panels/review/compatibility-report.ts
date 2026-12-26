@@ -364,8 +364,6 @@ const KNOWN_KEYS: ReadonlyArray<
   ["media.paged.doc", /.*/, "import", "docx"],
   ["media.paged.pdf", /.*/, "import", "pdf"],
   ["media.paged.publish", /export/i, "export", "idml"],
-  ["media.paged.draw", /.*/, "import", "svg"],
-  ["media.paged.image", /.*/, "import", "psd"],
   ["media.paged.sheet", /.*/, "import", "xlsx"],
   ["paged.svg", /.*/, "import", "svg"],
   ["paged.clipboard", /.*/, "import", "svg"],
@@ -378,6 +376,10 @@ export function operationOfKey(
 ): { direction: "import" | "export"; format: string } {
   for (const [bundle, re, direction, format] of KNOWN_KEYS)
     if (bundleId === bundle && re.test(key)) return { direction, format };
+  // A bundle of several formats says which: "import/dxf", "export/svg".
+  const said = /(?:^|\/)(import|export)\/([a-z0-9]+)$/.exec(key);
+  if (said)
+    return { direction: said[1] as "import" | "export", format: said[2]! };
   const tail = bundleId.split(".").pop() ?? bundleId;
   return {
     direction: /export/i.test(key) ? "export" : "import",

@@ -185,7 +185,8 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(getLivePaintFill()).toBeNull();
       panel.change("[data-draw-live-paint-fill]", "Color/Black");
       expect(getLivePaintFill()).toBe("Color/Black");
-      expect(panel.work.calls).toEqual({});
+      // The panel's number fields are drawn again; nothing is read.
+      expect(panel.work.calls).toEqual({ "widgets.NumericField": 2 });
     });
 
     it("+ From selection records the selected paths as a recipe, through the engine", async () => {
@@ -318,7 +319,7 @@ describe("Live paint panel — rendered against the engine", () => {
       ).toMatchObject({ lost: [] });
     });
 
-    it("Remove fill explains what Undo cannot restore, then removes the artwork and forgets the paint", async () => {
+    it("Remove fill says what Undo does, then removes the artwork and forgets the paint", async () => {
       covers("panel:media.paged.draw.panel.livePaint");
       const panel = await mountPanel(h, makeLivePaintPanel);
       expect(panel.get("[data-draw-live-paint-face-delete]").textContent).toBe(
@@ -329,7 +330,7 @@ describe("Live paint panel — rendered against the engine", () => {
         "Remove the fill of Region 2?",
       );
       expect(panel.get("[data-confirm-dialog]").textContent).toContain(
-        "so the next update removes it",
+        "Undo puts it back.",
       );
       expect(await fills()).toHaveLength(1);
       await panel.click("[data-confirm-action]");
@@ -408,7 +409,7 @@ describe("Live paint panel — rendered against the engine", () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
       await panel.click(`${ROW} [data-draw-live-paint-release]`);
       expect(panel.get("[data-confirm-dialog]").textContent).toContain(
-        "Undo cannot restore the group's record.",
+        "Undo brings the group back.",
       );
       expect((await readLivePaintLibrary(h.host)).groups).toHaveLength(1);
       await panel.click("[data-confirm-action]");
@@ -533,13 +534,13 @@ describe("Live paint panel — rendered against the engine", () => {
       expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 52 reads", async () => {
+    it("ONE reload = 1 walk = 53 reads", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
         walks: 1,
-        reads: 2 + leafReads(),
+        reads: 3 + leafReads(),
         partReads: 1,
       });
 
@@ -550,17 +551,17 @@ describe("Live paint panel — rendered against the engine", () => {
         // One walk per document REVISION, shared by every panel and
         // every command on this host.
         walks: 1,
-        // 1 tree + 50 getMetadata (in parallel) + the swatch collection.
+        // The label that names the library's state, 1 tree + 50 getMetadata (in parallel) + the swatch collection.
         // TARGET 3 — a tree, ONE bulk metadata read (RFI C-65) and the
         // collection.
-        reads: 2 + leafReads(),
+        reads: 3 + leafReads(),
         // As found: 2 (the panel, then `selectedLivePaintGroup`).
         partReads: 1,
       });
       expect(panel.work.count("document.collection")).toBe(1);
     });
 
-    it("a burst of 20 document changes = ONE reload = 52 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 53 reads", async () => {
       const panel = await mountPanel(h, makeLivePaintPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
@@ -569,7 +570,7 @@ describe("Live paint panel — rendered against the engine", () => {
         // As found: 20.
         walks: 1,
         // One walk, of the revision the burst ends on. As found: 1 040.
-        reads: 2 + leafReads(),
+        reads: 3 + leafReads(),
         // As found: 40.
         partReads: 1,
       });

@@ -40,7 +40,7 @@
         "name": "compute",
         "path": "wasm/image_js_bg.wasm",
         "purpose": "compute",
-        "maxBytes": 9437184
+        "maxBytes": 10485760
       }
     ]
   },
@@ -211,6 +211,7 @@
       "media.paged.image.command.curvesTarget",
       "media.paged.image.command.average",
       "media.paged.image.command.imageSize",
+      "media.paged.image.command.newImage",
       "media.paged.image.command.trim",
       "media.paged.image.command.rotateArbitrary",
       "media.paged.image.command.newFillSolid",
@@ -1581,6 +1582,14 @@
         {
           "id": "media.paged.image.command.imageSize",
           "title": "Image size…",
+          "args": {
+            "kind": "struct",
+            "fields": {}
+          }
+        },
+        {
+          "id": "media.paged.image.command.newImage",
+          "title": "New image…",
           "args": {
             "kind": "struct",
             "fields": {}

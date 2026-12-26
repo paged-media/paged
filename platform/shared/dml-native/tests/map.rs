@@ -574,7 +574,8 @@ fn picture_effects_become_the_filter_stack__feat__images_graphics_image_filter_s
         mapped.adjustments[1],
         RasterOp::BrightnessContrast {
             brightness: 0.2,
-            contrast: 0.5
+            contrast: 0.5,
+            keep_ends: false
         }
     );
     assert_eq!(

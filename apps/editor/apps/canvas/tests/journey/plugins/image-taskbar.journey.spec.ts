@@ -102,11 +102,12 @@ test.describe("journey · paged.image selection task bar", () => {
       y: box.y + box.height / 2,
     });
 
-    // ── Commit, then Escape: leaving the context takes the bar with it. ──
+    // ── Commit (a selection is no edit, so nothing is written, image
+    //    ADR 493), then Escape: leaving the context takes the bar with it. ──
     await designer.runCommand(`${C}.commitImage`);
     await expect
       .poll(() => statusText(page), { timeout: 20_000 })
-      .toContain("Committed revision");
+      .toContain("Nothing has changed since the last commit");
     await page.keyboard.press("Escape");
     await expect.poll(() => editContext(page), { timeout: 10_000 }).toBe(null);
     await expect(bar, "the bar went with the context").toHaveCount(0);

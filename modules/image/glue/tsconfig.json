@@ -1,5 +1,10 @@
 {
   "compilerOptions": { "types": ["bun"] },
   "extends": "../../../tsconfig.base.json",
-  "include": ["src", "test", "../../../tooling/js/bun-test-matchers.d.ts"]
+  "include": [
+    "src",
+    "test",
+    "browser/*.ts",
+    "../../../tooling/js/bun-test-matchers.d.ts"
+  ]
 }

@@ -76,6 +76,10 @@ pub enum DisplayTreatment {
     /// float, linear light (image ADR 484): nothing is lost; the frame
     /// shows it at exposure 0, values above white clipped.
     Float32,
+    /// An RGB PSD whose own space is not sRGB: its numbers are kept, shown
+    /// as if they were sRGB, and every file written from them carries its
+    /// profile (image ADR 492).
+    ProfileKept,
 }
 
 impl DisplayTreatment {
@@ -89,6 +93,7 @@ impl DisplayTreatment {
             Self::CmykUncalibrated => "CMYK converted to sRGB (no usable profile — device formula)",
             Self::HdrClipped => "HDR clipped to sRGB (no tone mapping)",
             Self::Float32 => "32-bit float, linear light (shown at exposure 0)",
+            Self::ProfileKept => "own RGB profile kept (shown as sRGB)",
         }
     }
 
@@ -142,6 +147,26 @@ pub fn to_working_srgb(rgba: &mut [u8], icc: Option<&[u8]>) -> DisplayTreatment 
         }
         Err(_) => DisplayTreatment::ProfileRejected,
     }
+}
+
+/// Whether `icc` is an RGB space whose colours are not sRGB's: a grid of
+/// colours put through it moves by more than rounding does. An sRGB
+/// profile of any make, and one that does not compile, answer no.
+pub fn is_another_rgb(icc: &[u8]) -> bool {
+    if icc.get(16..20) != Some(b"RGB ") {
+        return false;
+    }
+    let grid: Vec<u8> = (0..125u32)
+        .flat_map(|i| [i % 5, i / 5 % 5, i / 25].map(|v| (v * 255 / 4) as u8))
+        .collect::<Vec<u8>>()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|c| [c[0], c[1], c[2], 255])
+        .collect();
+    let mut out = grid.clone();
+    to_working_srgb(&mut out, Some(icc)) == DisplayTreatment::Managed
+        && grid.iter().zip(&out).any(|(a, b)| a.abs_diff(*b) > 2)
 }
 
 #[cfg(test)]

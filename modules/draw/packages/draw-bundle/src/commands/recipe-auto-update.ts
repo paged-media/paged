@@ -70,16 +70,12 @@
 // It is on by default; the bundle's storage key `recipes.autoUpdate` set
 // to `false` turns it off (`setRecipeAutoUpdate`).
 
-import { isNotAmendable, perDocument } from "@paged-media/helpers";
+import { perDocument } from "@paged-media/helpers";
 import type {
   BundleHost,
   DocumentChangeEvent,
   Disposable,
   ElementId,
-  MutateOptions,
-  MutateWithBytesOptions,
-  MutationInput,
-  MutationOutcome,
 } from "@paged-media/plugin-api";
 
 import {
@@ -90,9 +86,10 @@ import {
   type RecipeRef,
 } from "./recipe-update";
 import { takeRecipesRebuiltIn } from "./recipe-steps";
-import { linkIndex, shareLinkIndex } from "../link-index";
+import { linkIndex } from "../link-index";
 import { addressOf } from "../object-model/shared";
 import { hostHere } from "../open-document";
+import { stepView } from "../step-host";
 
 /** The host feature the automatic update rides on (engine ADR 1004). */
 export const RECIPE_AUTO_UPDATE_FEATURE = "document.mutate.amend@1";
@@ -212,63 +209,6 @@ async function fingerprintOf(
   return parts.sort().join("\n");
 }
 
-/**
- * A view of `host` whose `document.mutate` and `mutateWithBytes` amend the
- * step `seq` names (and follow the seq each amend answers), and whose
- * `selection.set` leaves the user's selection alone. Everything else is
- * `host`'s own; `host` is the one kept on the step's document, so whatever
- * runs through the view stays on it too. On a host whose `mutateWithBytes`
- * cannot amend (`document.mutate.amend@2` absent) that door is refused: a
- * write that could not amend must not land as a step of its own.
- */
-function amendingHost(
-  host: BundleHost,
-  start: number,
-  own: Set<number>,
-): { host: BundleHost; refused: () => unknown; seq: () => number } {
-  let seq = start;
-  let refusal: unknown = null;
-  const follow = (out: MutationOutcome): MutationOutcome => {
-    if (out.applied && typeof out.appliedSeq === "number") {
-      seq = out.appliedSeq;
-      own.add(seq);
-    } else if (!out.applied && isNotAmendable(out.error)) {
-      refusal = out.error;
-    }
-    return out;
-  };
-  const document = Object.create(host.document) as BundleHost["document"];
-  document.mutate = async (
-    mutation: MutationInput,
-    options?: MutateOptions,
-  ): Promise<MutationOutcome> => {
-    if (refusal !== null) return { applied: false, error: refusal };
-    return follow(
-      await host.document.mutate(mutation, { ...options, amend: seq }),
-    );
-  };
-  document.mutateWithBytes = async (
-    mutation: MutationInput,
-    bytes: Uint8Array,
-    options?: MutateWithBytesOptions,
-  ): Promise<MutationOutcome> => {
-    if (refusal !== null) return { applied: false, error: refusal };
-    return follow(
-      await host.document.mutateWithBytes(mutation, bytes, {
-        ...options,
-        amend: seq,
-      }),
-    );
-  };
-  const selection = Object.create(host.selection) as BundleHost["selection"];
-  selection.set = async () => [...host.selection.get()];
-  const view = Object.create(host) as BundleHost;
-  Object.defineProperty(view, "document", { value: document });
-  Object.defineProperty(view, "selection", { value: selection });
-  shareLinkIndex(view, host);
-  return { host: view, refused: () => refusal, seq: () => seq };
-}
-
 /** What {@link rebuildInStep} did. */
 export interface StepRebuild {
   /** The step's number after the rebuild (the last amend's answer). */
@@ -293,7 +233,7 @@ export async function rebuildInStep(
   appliedSeq: number,
   own: Set<number> = new Set(),
 ): Promise<StepRebuild> {
-  const view = amendingHost(hostHere(host), appliedSeq, own);
+  const view = stepView(hostHere(host), { step: appliedSeq, own });
   const rebuilt: string[] = [];
   for (const recipe of recipes) {
     if (view.refused() !== null) break;
@@ -306,7 +246,11 @@ export async function rebuildInStep(
       );
     }
   }
-  return { appliedSeq: view.seq(), rebuilt, refused: view.refused() };
+  return {
+    appliedSeq: view.seq() ?? appliedSeq,
+    rebuilt,
+    refused: view.refused(),
+  };
 }
 
 /**
@@ -324,9 +268,13 @@ export async function runInStep<T>(
   work: (view: BundleHost) => Promise<T>,
   own: Set<number> = new Set(),
 ): Promise<{ result: T; appliedSeq: number; refused: unknown }> {
-  const view = amendingHost(hostHere(host), appliedSeq, own);
+  const view = stepView(hostHere(host), { step: appliedSeq, own });
   const result = await work(view.host);
-  return { result, appliedSeq: view.seq(), refused: view.refused() };
+  return {
+    result,
+    appliedSeq: view.seq() ?? appliedSeq,
+    refused: view.refused(),
+  };
 }
 
 export function contributeRecipeAutoUpdate(host: BundleHost): RecipeAutoUpdate {

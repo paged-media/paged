@@ -38,6 +38,10 @@ import type {
   MutationInput,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
+import {
+  appearanceMutation,
+  readNativeAppearance,
+} from "../../src/commands/appearance-native";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -222,6 +226,84 @@ describe("draw conformance — RECOLOR ARTWORK (WP6.5)", () => {
     const display = await h.host.document.swatchDisplay([ref]);
     expect(display[0]?.model.toLowerCase()).toBe("spot");
     expect(display[0]?.rgbHex.toLowerCase()).toBe("#aa00cc");
+  });
+
+  it("a conic gradient stays conic, with its stops' opacity and midpoints (draw ADR 374)", async () => {
+    covers("command:media.paged.draw.command.recolorArtwork");
+    const made = await h.host.document.mutate({
+      op: "batch",
+      args: {
+        ops: [
+          {
+            op: "createGradient",
+            args: {
+              spec: {
+                selfId: "Gradient/uconic",
+                name: "Sweep",
+                kind: "Conic",
+                stops: [
+                  {
+                    stopColor: "Color/ured",
+                    locationPct: 0,
+                    midpointPct: 30,
+                    opacityPct: 10,
+                  },
+                  { stopColor: "Color/ublue", locationPct: 100 },
+                ],
+              },
+            },
+          },
+          fill(C, "Gradient/uconic"),
+        ] as never,
+      },
+    });
+    expect(made.applied).toBe(true);
+    await h.host.selection.set([C]);
+    const out = await applyRecolorArtwork(h.host, {
+      mode: "map",
+      map: { "Color/ured": "#00aa00" },
+    });
+    expect(out.applied).toBe(true);
+    const ref = String(await refOf(h, C, "frameFillColor"));
+    expect(ref).not.toBe("Gradient/uconic");
+    const now = (await rawGradientDetail(h.host, ref))!;
+    expect(now.kind).toBe("conic");
+    expect(now.stops[0]).toMatchObject({ opacityPct: 10, midpointPct: 30 });
+    expect(now.stops[0]!.resolvedRgbHex.toLowerCase()).toBe("#00aa00");
+    expect(now.stops[1]!.stopColorRef).toBe("Color/ublue");
+  });
+
+  it("the layers of the engine's appearance are recoloured, everything else in them kept", async () => {
+    covers("command:media.paged.draw.command.recolorArtwork");
+    const layers = [
+      { kind: "fill", color: "Color/ured", tint: 40, opacityPct: 90 },
+      { kind: "frameFill" },
+      { kind: "frameStroke" },
+    ] as const;
+    const set = await h.host.document.mutate(appearanceMutation(A, layers));
+    expect(set.applied).toBe(true);
+    await h.host.selection.set([A]);
+    const out = await applyRecolorArtwork(h.host, {
+      mode: "map",
+      map: { "Color/ured": "Color/ublue" },
+    });
+    expect(out.applied).toBe(true);
+    const now = (await readNativeAppearance(h.host, A))!;
+    expect(now[0]).toMatchObject({
+      kind: "fill",
+      color: "Color/ublue",
+      tint: 40,
+      opacityPct: 90,
+    });
+    expect(now.map((l) => l.kind)).toEqual([
+      "fill",
+      "frameFill",
+      "frameStroke",
+    ]);
+    await h.host.document.undo();
+    expect((await readNativeAppearance(h.host, A))![0]!.color).toBe(
+      "Color/ured",
+    );
   });
 
   it("REDUCE: colours merge onto the heaviest existing colour of their cluster — no swatch minted", async () => {

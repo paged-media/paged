@@ -216,6 +216,23 @@ fn color_range_stress() -> Vec<u8> {
     .to_vec()
 }
 
+fn selective_color_identity() -> Vec<u8> {
+    use image_kernels::families::adjust::SelectiveColorParams;
+    let p = SelectiveColorParams::new([[0.0; 4]; 9], false);
+    p.as_bytes().to_vec()
+}
+
+/// Every range at once.
+fn selective_color_stress() -> Vec<u8> {
+    use image_kernels::families::adjust::SelectiveColorParams;
+    let r = |k: usize| {
+        let v = k as f32 * 0.04;
+        [0.2 - v, v - 0.1, 0.15 - v, v - 0.12]
+    };
+    let p = SelectiveColorParams::new(std::array::from_fn(r), false);
+    p.as_bytes().to_vec()
+}
+
 fn gradient_map_teal_orange() -> Vec<u8> {
     bytemuck::bytes_of(&AdjustGradientMapParams::two_stop(
         [0.0, 0.35, 0.4],
@@ -434,7 +451,7 @@ const TABLE: &[Row] = &[
               ("sh_cr", V::F(0.1)), ("sh_mg", V::F(-0.05)), ("sh_yb", V::F(0.08)),
               ("mid_cr", V::F(-0.06)), ("mid_mg", V::F(0.04)), ("mid_yb", V::F(-0.02)),
               ("hi_cr", V::F(0.05)), ("hi_mg", V::F(0.02)), ("hi_yb", V::F(-0.1))]),
-          note: "all nine deltas 0 ⇒ the luma re-add cancels" },
+          note: "all nine deltas 0 ⇒ black 0, white 1, power 1" },
     Row { id: "adjust.black_white",
           identity: Identity::NotDefined,
           stress: P::Fields(&[
@@ -480,10 +497,8 @@ const TABLE: &[Row] = &[
               ("b_in_black", V::F(0.1)), ("b_in_white", V::F(0.9)), ("b_gamma", V::F(1.0))]),
           note: "per-channel full range, gamma 1" },
     Row { id: "adjust.selective_color",
-          identity: Identity::Params(P::Fields(&[("range", V::U(0)), ("absolute", V::U(0))])),
-          stress: P::Fields(&[
-              ("range", V::U(0)), ("cyan", V::F(0.2)), ("magenta", V::F(-0.1)),
-              ("yellow", V::F(0.15)), ("black", V::F(0.05)), ("absolute", V::U(0))]),
+          identity: Identity::Params(P::Raw(selective_color_identity)),
+          stress: P::Raw(selective_color_stress),
           note: "all-zero CMYK deltas are the identity for every range" },
     Row { id: "adjust.lut1d",
           identity: Identity::Params(P::Raw(lut1d_identity)),

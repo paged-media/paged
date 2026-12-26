@@ -3,9 +3,9 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 133,
+    "clientMembers": 134,
     "wireKinds": 85,
-    "exports": 114
+    "exports": 115
   },
   "wireKinds": [
     "activateDocument",
@@ -556,6 +556,12 @@
           "kind": "method",
           "signature": "async packagePlan(query: PackagePlanQuery)",
           "summary": "v92 (engine ADR 1392) — the document's package, as `paged package` writes it."
+        },
+        {
+          "name": "CanvasClient.settleForPdf",
+          "kind": "method",
+          "signature": "settleForPdf(): Promise<void> | undefined",
+          "summary": "Put the modules' open work into the document, as a PDF export does before it begins (editor ADR 1259); rejects with the reason it cannot."
         },
         {
           "name": "CanvasClient.beginPdfExport",
@@ -3105,6 +3111,12 @@
           "name": "documentClientOf",
           "kind": "value",
           "signature": "documentClientOf",
+          "summary": null
+        },
+        {
+          "name": "setBeforePdfExport",
+          "kind": "value",
+          "signature": "setBeforePdfExport",
           "summary": null
         },
         {

@@ -16,6 +16,25 @@ repeated here.
 
 ### Added
 
+- **Engine:** `splitPath` (`paged.splitPath`) cuts a path into complete copies of itself; `createGroup` groups
+  siblings inside the group they are in.
+- **Engine:** an SVG `<pattern>` is imported as a pattern swatch, on fills and strokes; it was dropped.
+- **Draw:** what an SVG, DXF or EPS import or export could not carry is listed in the Compatibility
+  report, under its own format.
+- **Publish:** a page of a PDF or Illustrator file arrives as editable artwork, as the file itself, unchanged, or
+  as pixels at a chosen resolution (File ▸ Import artwork).
+- **Draw:** an Illustrator file of several artboards asks which one; it placed the first. paged.draw on its own
+  has artboards, the mesh tool, type settings, preflight, separations and export.
+- **Image:** Insert ▸ Documents and embeds ▸ New image… makes an image to paint in, with its size,
+  resolution, color mode, depth and background.
+- **Image:** a PSD with a Color Balance, Selective Color, Gradient Map, Brightness/Contrast, Photo Filter
+  or tinted Black & White layer, or a group with a vector mask, opens with its layers. They are computed
+  as Photoshop does, so a document that uses Color Balance, Selective Color, Gradient Map or Photo
+  Filter looks different from before. Black & White has a tint.
+- **Image:** a smart filter has a blend mode, and the filter mask of a smart object is painted with
+  the brushes and fills, like a layer mask.
+- **Extension SDK:** `ImportRequest.intent` and `target` tell an importer what the person asked
+  for; a rejected `document.onWillSave` listener reaches the host.
 - **Viewer:** two-finger pinch zoom and one-finger pan on touch screens (`input.pinchZoom`);
   `viewer.resize()` and `viewer.registerFont()`; `contentBounds`; a camelCase session
   surface (`ViewerSessionApi`, `adaptSession`), which `createViewer` accepts beside the
@@ -102,6 +121,37 @@ repeated here.
 
 ### Fixed
 
+- **Editor:** a PDF holds a CMYK picture's own inks while the picture is still open in the image editor, and
+  open edits go into the document before the export; the PDF took the screen's RGB.
+- **Image:** a type layer stays text when the canvas is turned, flipped or straightened, also in the
+  headless canvas operations. A tool that stays in hand follows the turned picture. An edited Photoshop text keeps its rotation, kerning, OpenType features
+  and glyph stroke in the file.
+- **Image:** the PSD and layered TIFF exporters work for every image, not only one opened from a PSD,
+  and refuse with the reason instead of flattening the layers.
+- **Image:** exports with pending adjustments keep 16 bits, HDR images keep their values above white,
+  and a PSD's own RGB profile stays with its pixels in every file written from it.
+- **Image:** a CMYK picture stays CMYK in its frame after an edit, with its own inks, profile and
+  resolution, and again after reopening. A commit with nothing edited leaves the placed file alone.
+- **Draw:** Live Paint paints edges (Shift with the Bucket), fills a region despite small gaps (Close gaps
+  up to) and closes a gap for good (Close gap). A fill goes under the strokes round it. After an edit
+  each color moves to what its region became; where a region was split or two colors were joined, the
+  panel asks and changes nothing before you answer.
+- **Draw:** a traced image that was edited by hand is replaced only when you say so, also when its
+  picture changes or the command runs. The Image trace panel offers Replace, Trace as copy and
+  Keep edited, and shows the size the picture was traced at. A cropped picture is traced at the
+  resolution of the crop, and only where the frame shows it.
+- **Draw:** the copies of a repeat or a pattern, and the pieces of the Knife, the Path Eraser and Shape
+  Builder, keep every fill, stroke and effect of their source, its opacity, its style and its place in
+  the stack. What cannot be copied is named before anything changes. Shape Builder places a piece
+  correctly when the shapes are turned or scaled differently, and artwork inside a group can be
+  repeated.
+- **Engine and Draw:** Pathfinder, Shape Builder, Live Paint and the region query combine moved,
+  turned and scaled shapes where they are drawn; they used the stored paths and ignored the
+  transforms.
+- **Draw:** Create outlines converts a frame's own letters, also when frames lie over each other,
+  and converts nothing when overset, stroked or threaded text would be lost.
+- **Draw:** Recolor keeps a gradient's kind, midpoints and opacity, reaches every appearance
+  layer, and leaves spot colors on their plates unless conversion is asked for.
 - **PDF export:** a gradient between CMYK swatches, and the CMYK and gray colours of a placed PDF,
   are written in their own inks: black text and black ramps print on the black plate alone. They
   went out as RGB.
@@ -146,6 +196,31 @@ repeated here.
   page in view.
 - **Viewer:** a `load` that resolves after `dispose()`, or after a later `load` started, no
   longer touches the session; overlapping loads bind the canvas once.
+- **Image:** a picture with a drop shadow, a glow, an overlay, a stroke or a satin effect no
+  longer turns blank in Chrome. GPU work the browser refuses is never taken for a picture:
+  the layers are composited without the GPU instead.
+- **Image:** a layer's name or lock, a link, a path and the resolution are saved and exported;
+  a new adjustment layer is applied once; Save writes the image as it is now, never bytes
+  staged earlier; Cancel in a filter dialog leaves redo and the unsaved state as they were;
+  the PSD section and the Layers panel edit the same layers.
+- **Editor:** when a module cannot put its open work into the document (an image being edited,
+  cells just typed), Save, Save a copy, the embedding API's `save()` and a switch to another
+  tab ask what to do. They used to go on without it, and the header said "Saved".
+- **Editor and Image:** a picture opened with a document open becomes a document of its own; it
+  went into the image panel and nowhere else. Replacing a picture with a Photoshop file
+  replaces it; it was only previewed. A picture the document does not take leaves no empty
+  frame and says so.
+- **Image:** a copy of a frame, and undo, keep a picture's layers however often it was saved to the
+  document. Only revisions that nothing but undo reaches go, oldest first, once they take more than
+  256 MB; before, everything older than eight went. An edit after an undo no longer writes over the
+  revision it replaced. Problems says when a picture's stored layers are missing or damaged.
+- **Extension SDK, CLI:** a container part that an item of the document names is not deleted.
+- **Draw:** undo takes the settings of a repeat, blend, pattern, live paint group, path
+  arrangement or graphic style back with the artwork, also after saving and reopening.
+  Settings saved by a newer version of Paged, or damaged ones, are never written over; Problems
+  names them.
+- **Draw:** an SVG, DXF, Illustrator or EPS file that cannot be imported says so, with the
+  reason; it was reported as imported.
 - **Engine:** a native part that cannot be read is refused or reported, never silently
   replaced; undo keeps its record when a replay fails; 18 mutation cases found by the
   sweep (table lines, layer removal, sections, text on a path, endnotes, flags and effect

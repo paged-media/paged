@@ -389,21 +389,15 @@ pub enum Operation {
     },
     /// C-64 — duplicate page items: a translated clone of each of
     /// `sources`, inserted DIRECTLY ABOVE its source in whichever list
-    /// names the source (the spread's z-order, a group's members, a
-    /// container's pasted-in children). A clone is the whole item: its
+    /// names the source. A clone is the whole item: its
     /// struct verbatim, its label and image-metadata rows, a container's
     /// pasted-in children, a group's members (recursively), and — for a
     /// text frame — a copy of its story under a fresh id. `(dx, dy)` is
     /// the offset in spread space, applied through each clone's
     /// `ItemTransform`.
     ///
-    /// Refused, by name and before anything is written: a node that is
-    /// not a page item on a body spread; an object anchored in a story;
-    /// an item serving as or carrying an opacity mask; a threaded text
-    /// frame; a text frame whose story holds a table, an anchored
-    /// object, a footnote or a hyperlink (each carries an id a plain
-    /// copy would duplicate); a source that sits inside another source
-    /// of the same op.
+    /// Refused, by name and before anything is written, for what a copy
+    /// cannot carry (`apply/duplicate_nodes.rs` lists it).
     ///
     /// `ids` / `story_ids` are the ids the clones take, in clone order
     /// (pre-order per source: a group before its members, a container
@@ -420,14 +414,13 @@ pub enum Operation {
         ids: Vec<String>,
         #[serde(default)]
         story_ids: Vec<String>,
+        /// The copies carry none of the sources' labels (ADR 1506).
+        #[serde(default)]
+        bare: bool,
     },
     /// C-64 — the inverse of `DuplicateNodes`: remove exactly the items
-    /// and stories it minted (`ids`, `story_ids`), with the reference
-    /// fix-up a removal needs in the z-table, in every group's members
-    /// and in every container's children. Not a batch of `RemoveNode`s:
-    /// that op cannot remove a group or a pasted-in child. The other
-    /// fields ride along so ITS inverse is the original duplicate.
-    /// Inverse-only; a wire caller has no use for it.
+    /// and stories it minted (`ids`, `story_ids`). The other fields ride
+    /// along so ITS inverse is the original duplicate. Inverse-only.
     RemoveDuplicates {
         sources: Vec<NodeId>,
         dx: f32,
@@ -436,15 +429,16 @@ pub enum Operation {
         ids: Vec<String>,
         #[serde(default)]
         story_ids: Vec<String>,
+        /// The copies carry none of the sources' labels (ADR 1506).
+        #[serde(default)]
+        bare: bool,
     },
     /// ADR 193 — paste page items: graft the copy `snippet` (the JSON of
     /// an `ItemSnippet`, what `extract_snippet` took at Copy or Cut) onto
     /// the spread `spread` (its `Self`), on top of its z-order, translated
     /// by `(dx, dy)` in spread space. A paste is the whole copy, as
-    /// `DuplicateNodes` clones: every struct verbatim, side-map rows,
-    /// pasted-in children, group members, and copies of the stories under
-    /// fresh ids; the swatches, styles and conditions the items name are
-    /// added where the document lacks them (`added`, `<kind>:<id>`, filled
+    /// `DuplicateNodes` clones; the swatches, styles and conditions the
+    /// items name are added where the document lacks them (`added`, `<kind>:<id>`, filled
     /// by the applier). An item whose layer the document lacks goes to the
     /// default layer.
     ///
@@ -463,9 +457,8 @@ pub enum Operation {
         #[serde(default)]
         added: Vec<String>,
     },
-    /// ADR 193 — the inverse of `InsertSnippet`: remove exactly the items,
-    /// stories, hyperlinks and resources it added. The other fields ride
-    /// along so ITS inverse is the original paste. Inverse-only.
+    /// ADR 193 — the inverse of `InsertSnippet`: remove exactly what it
+    /// added. ITS inverse is the original paste. Inverse-only.
     RemoveSnippet {
         snippet: String,
         spread: String,
@@ -832,14 +825,21 @@ pub enum Operation {
     /// (`Remove`; with no face named that is every face, so the op unites
     /// its inputs). The result is written onto the topmost input covering
     /// a selected face; every other input is removed — a face outside the
-    /// selection is not kept. A Shape Builder that leaves the faces its
-    /// gesture did not cross assembles those pieces itself and unites
-    /// only the crossed faces through this op. Rides the same Batch
-    /// machinery as `PathfinderRegion`.
+    /// selection is not kept.
     PathfinderFaces {
         elements: Vec<NodeId>,
         faces: Vec<String>,
         mode: FaceSelectMode,
+    },
+    /// Engine ADR 1506 — cut an item into `pieces`: it keeps the first, each
+    /// other one is a complete copy of it. `ids` as in `DuplicateNodes`.
+    SplitPath {
+        node: NodeId,
+        pieces: Vec<PathPieceSpec>,
+        #[serde(default)]
+        ids: Vec<String>,
+        #[serde(default)]
+        story_ids: Vec<String>,
     },
     /// Wave B — weld two OPEN single-contour path elements into one
     /// (InDesign's Join). The nearest endpoint pair of `kept` and

@@ -295,6 +295,7 @@ pub fn emit_glyph_slice_blend<O, F>(
                 text: runs.cluster_text(g.cluster, g.ch),
                 is_stroke: false,
                 structure: runs.current,
+                owner: None,
             });
         }
         if normal {
@@ -379,6 +380,7 @@ pub fn emit_glyph_slice_stroke<O, S>(
                 text: runs.cluster_text(g.cluster, g.ch),
                 is_stroke: true,
                 structure: runs.current,
+                owner: None,
             });
         }
         list.push(DisplayCommand::StrokePath {

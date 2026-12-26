@@ -86,7 +86,6 @@ import {
   repeatBatchFor,
   repeatBoundsOf,
   repeatClipOf,
-  repeatCopiesFor,
   repeatExpandBatchFor,
   repeatGenerationOf,
   repeatGroupOf,
@@ -104,7 +103,6 @@ import {
   serializeRepeatLibrary,
   upsertRepeatRecord,
   withRepeatKey,
-  writeRepeatLibrary,
   EXPAND_REPEAT_COMMAND_ID,
   MAKE_GRID_REPEAT_COMMAND_ID,
   MAKE_MIRROR_REPEAT_COMMAND_ID,
@@ -127,8 +125,9 @@ import {
   type RepeatParams,
   type RepeatPlan,
 } from "../../src";
+import { transformBounds, type Affine } from "@paged-media/vector-geometry";
 import { F6_RING_PAIR } from "../fixtures/corpus";
-import { openHost } from "./host";
+import { openHost, resetLibrary } from "./host";
 import { runThrough, type LaneName } from "./one-batch";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
@@ -222,7 +221,7 @@ const SQUARE_PLAN: RepeatPlan = {
     {
       id: poly("us"),
       table: SQUARE_TABLE,
-      paint: { fill: "Color/Black", stroke: null, weight: null },
+      transform: null,
     },
   ],
   placements: [{ index: 1, col: 1, row: 0, matrix: [1, 0, 0, 1, 200, 0] }],
@@ -394,34 +393,28 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       const ops = opsOf(
         repeatBatchFor({ plan: SQUARE_PLAN, sourceEnvelopes: [null] }),
       );
-      // insert, bind, fill, stroke, stamp, source-link, group.
       expect(ops.map((o) => o.op)).toEqual([
-        "insertPath",
+        "duplicateElements",
         "bindCreated",
-        "setElementProperty",
-        "setElementProperty",
-        "setPluginMetadata",
-        "setPluginMetadata",
+        "setElementProperty", // the place
+        "setPluginMetadata", // instance link
+        "setPluginMetadata", // source link
         "createGroup",
       ]);
-      // RULE 1 — the bind comes AFTER its creating child.
-      expect(ops[0].op).toBe("insertPath");
-      expect(ops[1]).toEqual(bindCreatedMutationFor(repeatHandle(0, 0)));
-      // RULE 2 — it is its OWN op: nothing is smuggled into the
-      // insert's args.
-      expect(JSON.stringify(ops[0])).not.toContain("bindCreated");
-      expect(JSON.stringify(ops[0])).not.toContain("handle");
-      // …and every later op names the minted id through `$h:`.
-      const later = JSON.stringify(ops.slice(2));
-      expect(later).toContain(`$h:${repeatHandle(0, 0)}`);
-      expect(handleRef(repeatHandle(0, 0))).toEqual({
-        kind: "polygon",
-        id: "$h:ri0_0",
+      expect(ops[0]!.args).toEqual({
+        elementIds: [poly("us")],
+        offset: [0, 0],
+      });
+      expect(ops[1]).toEqual(bindCreatedMutationFor(repeatHandle(0)));
+      expect(ops[2]!.args).toEqual({
+        elementId: handleRef(repeatHandle(0)),
+        path: "frameTransform",
+        value: { type: "transform", value: [1, 0, 0, 1, 200, 0] },
       });
       // The group holds the SOURCE and the instance.
-      expect(ops[6]).toEqual({
+      expect(ops[5]).toEqual({
         op: "createGroup",
-        args: { memberIds: [poly("us"), handleRef("ri0_0")] },
+        args: { memberIds: [poly("us"), handleRef("ri0")] },
       });
     });
 
@@ -440,7 +433,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       const copyAt = ops.findIndex(
         (o) =>
           o.op === "bindCreated" &&
-          (o.args as { handle: string }).handle === repeatHandle(0, 0),
+          (o.args as { handle: string }).handle === repeatHandle(0),
       );
       expect(copyAt).toBeGreaterThan(0);
       expect(frameAt).toBeGreaterThan(copyAt);
@@ -448,7 +441,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         op: "createGroup",
         args: {
           memberIds: [
-            handleRef(repeatHandle(0, 0)),
+            handleRef(repeatHandle(0)),
             handleRef(REPEAT_CLIP_HANDLE),
           ],
           clip: true,
@@ -503,44 +496,6 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         "setPluginMetadata",
       ]);
     });
-
-    it("a compound source re-merges through framePath IN THE SAME BATCH", () => {
-      const ringPlan: RepeatPlan = {
-        ...SQUARE_PLAN,
-        sources: [
-          {
-            ...SQUARE_PLAN.sources[0],
-            table: {
-              anchors: [
-                ...SQUARE_TABLE.anchors,
-                anchorAt([20, 20]),
-                anchorAt([80, 20]),
-                anchorAt([80, 80]),
-                anchorAt([20, 80]),
-              ],
-              subpathStarts: [0, 4],
-              subpathOpen: [false, false],
-            },
-          },
-        ],
-      };
-      expect(repeatCopiesFor(ringPlan)[0].contours).toBe(2);
-      const ops = opsOf(
-        repeatBatchFor({ plan: ringPlan, sourceEnvelopes: [null] }),
-      );
-      expect(ops.map((o) => o.op).slice(0, 6)).toEqual([
-        "insertPath",
-        "bindCreated",
-        "insertPath",
-        "bindCreated",
-        "setElementProperty", // framePath — the compound re-merge
-        "deleteFrame", // …and the absorbed contour, by HANDLE
-      ]);
-      expect(ops[5]).toEqual({
-        op: "deleteFrame",
-        args: { frameId: `$h:${repeatHandle(0, 1)}` },
-      });
-    });
   });
 
   // ------------------------------------------------ the real engine
@@ -557,7 +512,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
 
     beforeEach(async () => {
       await h.host.selection.set([]);
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -682,7 +637,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       await h.host.document.undo();
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
 
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -692,8 +647,12 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       // The image lands beside the source: uinner is x 200..300, so a
       // vertical axis on its right edge puts the copy at x 300..400.
       const geo = await h.host.document.elementGeometry(mirror);
-      expect(geo[0].bounds[1]).toBeCloseTo(300, 6);
-      expect(geo[0].bounds[3]).toBeCloseTo(400, 6);
+      const [, left, , right] = transformBounds(
+        geo[0]!.bounds,
+        geo[0]!.itemTransform as Affine,
+      );
+      expect(left).toBeCloseTo(300, 4);
+      expect(right).toBeCloseTo(400, 4);
       await h.host.document.undo();
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
     });
@@ -741,7 +700,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
             startDeg: -90,
           }),
         1,
-        0,
+        1,
         [REPEAT_PART],
       ],
       [
@@ -757,7 +716,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         // A clip group (engine ADR 1010): one batch, and every instance
         // in the tree, so the recipe is part of the picture too.
         1,
-        0,
+        1,
         [REPEAT_PART],
       ],
       [
@@ -792,8 +751,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         expect((shipped.result as ElementId[]).length).toBeGreaterThan(0);
         expect(shipped.undoSteps).toBe(undoSteps);
         expect(shipped.restored).toBe(true);
-        // As found: 3 for a make (the diff and the group lookup; 2 for a
-        // clipped one, which has no group); an update's walk on top.
+        // One walk: is a source a clipping path, or (update) its links.
         expect(shipped.work.count("document.tree")).toBe(trees);
         expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       });
@@ -822,7 +780,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
 
       // RELEASE
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -1002,7 +960,7 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
 
       // …and with the fit OFF, the off-page instances ARE created and
       // answer NOTHING. That is the residual, still pinned on purpose.
-      await writeRepeatLibrary(h.host, {
+      await resetLibrary(h.host, "repeat.json", {
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
@@ -1136,11 +1094,10 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         { kind: "polygon", id: "uinner" },
       ]);
       expect(library.repeats[0].instances).toHaveLength(1);
-      // The recipe is a CONTAINER write, not an engine mutation — so
-      // undoing the build leaves it behind, and every reader tolerates
-      // the dangling ids.
+      // The record joins the build's undo step (draw ADR 375): one undo
+      // takes both back, and one redo brings both.
       await undoTo(h, 1);
-      expect((await readRepeatLibrary(h.host)).repeats).toHaveLength(1);
+      expect((await readRepeatLibrary(h.host)).repeats).toEqual([]);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       expect((await repeatLinks(h.host, "rep-1")).instances).toEqual([]);
     });

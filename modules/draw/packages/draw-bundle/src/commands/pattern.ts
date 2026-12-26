@@ -61,10 +61,8 @@
 //      parameters, fresh source geometry), Release (drop the recipe,
 //      keep the artwork), Delete tiles (un-bake: remove the copies,
 //      keep the sources) and Select tiles.
-//   4. TEXT FRAMES / POLYGON COPIES → unchanged and still stated: a
-//      text frame is REFUSED with a diagnostic (no wire op copies a
-//      story; `insertPath` mints Polygons), and every copy is a Polygon
-//      carrying GEOMETRY + PAINT only.
+//   4. COPIES WITHOUT THEIR LOOK → every copy is a complete copy of its
+//      source (draw ADR 376); what cannot be copied stops the command.
 //
 // -------------------------------------------- what the parameters mean
 // TILE SIZE defaults to the SELECTION BOUNDS. `spacing` is the gutter
@@ -76,23 +74,15 @@
 //
 // `overlap` is the OTHER thing Illustrator's Pattern Options means by
 // that word: not "how much" (that is negative spacing) but WHICH COPY
-// PAINTS IN FRONT. It is expressible here for exactly one reason —
-// insertion order IS paint order, because `insertPath` lands an item at
-// the TOP of the page's z-order and carries no position argument (the
-// insert-lane wall RFI C-30 records). So `overlap` is implemented as the
-// EMISSION ORDER of the tiles, and two facts follow that cannot be
-// softened:
-//   (Protocol 59 added `reorderElement`, which the Layers provider
-//   uses; pattern v1 does not, so the shipped behaviour below stands —
-//   the reason is "not used", not "does not exist".)
+// PAINTS IN FRONT. The copies are put in that order inside the field's
+// group. Two facts follow:
 //   · the VERTICAL choice is the OUTER sort and therefore WINS wherever
 //     the two disagree (rows are the outer loop);
-//   · the SOURCE always sits BELOW every copy. It was there first and
-//     nothing can move it up. Illustrator would let the source tile be
-//     in front; here it cannot be.
+//   · the SOURCE always sits BELOW every copy. Illustrator would
+//     let the source tile be in front; here it is not.
 //
-// `dim` is the catalog's "dimming": a `frameOpacity` percentage written
-// on every COPY (the sources keep their own opacity). It is a REAL
+// `dim` is the catalog's "dimming": a percentage that multiplies the
+// opacity of every COPY (the sources keep their own). It is a REAL
 // document property, not an editor-mode overlay — Illustrator dims the
 // copies only while the pattern editor is open, and this engine has no
 // such mode, so v1 writes what it means and says so.
@@ -125,40 +115,21 @@
 // ------------------------------ MUTATION / UNDO SHAPE (all measured)
 // Measured against the booted engine (0.64.0, protocol 64) — the RFI
 // C-15 rule: assert the real count, never claim "one undo".
-//   · Make        = ONE batch ⇒ 1 undo step. Every copy's contours are
-//                   inserted and NAMED (`bindCreated`), and the same
-//                   batch re-merges the compound ones, paints, dims,
-//                   stamps and groups them through those names.
+//   · Make        = ONE batch ⇒ 1 undo step. Every copy is a COMPLETE
+//                   copy of its source (`./complete-copy.ts`, draw ADR
+//                   376), named, placed, dimmed, linked and grouped.
 //   · Re-plan     = ONE batch ⇒ 1 undo step. The same batch, with the
-//                   old group dissolved and the old tiles deleted
-//                   between the inserts and the finish.
+//                   old group dissolved first and the old tiles deleted
+//                   after the copies are made.
 //   · Release     = ONE batch ⇒ 1 undo step (every link dropped
-//                   together; the recipe removal is not undoable).
+//                   together, and the recipe with them).
 //   · Delete tiles= ONE batch ⇒ 1 undo step.
 //   · Select tiles= no mutation.
-// Make and Re-plan were TWO batches and 2 undo steps each until the
-// contract carried C-15's `bindCreated` (CLAUDE.md, "RFI C-15 IS NOW IN
-// THE CONTRACT"): `insertPath` mints the ids the paint, the link and the
-// group address, and a batch could not name an id it had just minted.
-// THAT TWO-BATCH LANE IS STILL HERE, as the fallback for an engine that
-// refuses the one batch (one that predates `bindCreated` does) — see
-// `emitPatternFieldStepwise`. The conformance spec runs every bake both
-// ways and requires the same document from each.
 //
-// THE ORDER INSIDE THE ONE BATCH is the only one the engine accepts, and
-// each rule is measured (`test/headless/minted.spec.ts` pins the
-// sentences):
-//   · INSERTS FIRST. Up to core 0.71.7 a batch that DELETES and then
-//     INSERTS is REFUSED ("position N out of range for parent Spread"):
-//     the insert's z-position resolves against the spread length the
-//     batch STARTED with. 0.71.8 applies it; inserts-first is right on
-//     both, and a host may boot either. Insert-then-delete is fine.
-//   · the old group is DISSOLVED BEFORE its members are deleted.
-//     Deleting first was refused on 0.64 ("group has an id-less member
-//     that cannot round-trip"), applied with a broken undo on 0.65–0.71.6,
-//     and since 0.71.7 takes the group with its last member, so a later
-//     dissolve names a gone group and the batch is refused.
-//   · the new group is created LAST, after every delete.
+// THE ORDER INSIDE THE BATCH: the old group is dissolved first (its members
+// are deleted later, and the group goes with its last member), then the
+// copies, the old tiles' deletes, the source links, the new group, and last
+// the copies' order inside it (each lands right above its source).
 //
 // WHAT THE BATCH CREATED is read off the engine's reply, not off two
 // reads of the scene tree (`commands/minted.ts`). A bake used to read
@@ -180,21 +151,19 @@
 //   a source does not update the tiles by itself — RE-PLAN does (it
 //   re-reads the sources' geometry and paint), which is the honest
 //   stand-in for "edit the tile in place".
-// · Z-ORDER: everything inserted lands at the TOP of the page's
-//   z-order. See `overlap` above for what that costs.
-// · THE RECIPE IS NOT UNDOABLE. `host.parts.write` is a container
-//   write, not an engine `Mutation` (probed in the graphic-styles spec).
+// · Z-ORDER: the field is a group at its sources' place in the stack.
 // · RE-PLAN MINTS NEW ELEMENT IDS for every tile, so another plugin's
 //   metadata on a tile does not survive one.
-// · COMPOUND SOURCES ARE SUPPORTED: `insertPath` carries ONE contour,
-//   so a ring is inserted as its contours and re-merged in batch 2
-//   through the very same `framePath` door Make Compound Path uses.
+// · WHAT CANNOT BE COPIED (text, a group) stops the command with a notice
+//   that names it. A pattern SWATCH holds plain fills and strokes only, so
+//   Save as swatch stops the same way for a gradient, several fills or
+//   strokes, a picture, an effect or transparency.
 // · The engine reports page SIZE, not a page ORIGIN (`PageSummary` has
 //   `sizePt` and no origin), so page space is taken to start at (0, 0)
 //   — measured: an item at negative coordinates belongs to no page, and
 //   an item whose top-left is inside one does.
 // · `PATTERN_MAX_TILES` REFUSES an oversized field rather than emitting
-//   thousands of `insertPath` ops.
+//   thousands of copies.
 
 import type {
   BundleHost,
@@ -204,25 +173,28 @@ import type {
   MutationInput,
   PluginMetadataEnvelope,
 } from "@paged-media/plugin-api";
-import { splitCompound, type AnchorTable } from "@paged-media/vector-geometry";
+import {
+  affineTranslate,
+  type Affine,
+  type AnchorTable,
+} from "@paged-media/vector-geometry";
 
 import { stampDrawMetadata } from "./draw-metadata";
 import { groupMutationFor, ungroupMutationFor } from "./group";
+import { readNativeAppearance } from "./appearance-native";
 import {
-  compoundPaintOf,
-  compoundSourceOf,
-  framePathMutationFor,
-  type CompoundPaint,
-} from "./compound-path";
-import { bindMinted, mintedLeaves, mutateMinting } from "./minted";
-import {
-  batchMutationFor,
-  bindCreatedMutationFor,
-  handleElementId,
-} from "./batch-handles";
+  completeCopyOps,
+  inOrderOps,
+  notCopied,
+  reportNotCopied,
+  reportRefusedBuild,
+  type NotCopied,
+} from "./complete-copy";
+import { compoundSourceOf, type CompoundPaint } from "./compound-path";
+import { bindMinted, mutateMinting } from "./minted";
+import { batchMutationFor, handleElementId } from "./batch-handles";
 import { announceRecipeChange, groupHolding, linkIndex } from "../link-index";
-import { insertPathMutationFor } from "../handlers/insert-path";
-import { SPREAD_ORIGIN, spreadTableOf, type PageOrigin } from "../page-origin";
+import { SPREAD_ORIGIN, type PageOrigin } from "../page-origin";
 
 import { registerCommand } from "../command-registry";
 import {
@@ -230,12 +202,14 @@ import {
   writeRecipeBytes,
   type RecipeHost,
 } from "../recipe-store";
-import { defineMessages } from "@paged-media/strings";
-import { hostHere } from "../open-document";
+import { defineMessages, t } from "@paged-media/strings";
 import { payloadOf } from "./distort-shared";
+import { oneStep } from "../step-host";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.pattern", {
+  action: "make the pattern",
+  swatchAction: "save the pattern swatch",
   make: "Pattern: Bake a re-editable tile field from selection (artwork — NOT a pattern swatch)",
   edit: "Pattern: Re-plan the field (layout, tile size, spacing, overlap, copies, dimming)",
   selectTiles: "Pattern: Select the field's tiles",
@@ -501,9 +475,15 @@ export interface PatternSource {
   /** PAGE-space contours (compound sources keep all of theirs). */
   table: AnchorTable;
   paint: CompoundPaint;
+  /** Its opacity, 0..=100 (a copy's dimming multiplies it). */
+  opacity: number;
+  /** What a pattern swatch has no place for, if anything. */
+  beyondSwatch: NotCopied["why"] | null;
+  /** Its transform as the geometry door answers it (page space). */
+  transform: Affine | null;
 }
 
-/** Everything the two batches need, resolved once. Pure data — the
+/** Everything the batch needs, resolved once. Pure data — the
  *  conformance spec builds one by hand. */
 export interface PatternPlan {
   pageId: string;
@@ -521,13 +501,10 @@ export interface PatternPlan {
   dropped: PatternTile[];
 }
 
-/** One inserted copy: which tile, which source, and how many contours
- *  it took (a compound source inserts one path per contour, re-merged
- *  in batch 2). */
+/** One copy: which tile, which source. */
 export interface PatternCopy {
   tile: PatternTile;
   sourceIndex: number;
-  contours: number;
 }
 
 /** The step between tile origins, `tile size + spacing`, with hex's
@@ -604,17 +581,9 @@ export function fitTilesToPage(
 
 /** The copies a plan produces, in INSERTION order (tile-major). */
 export function patternCopiesFor(plan: PatternPlan): PatternCopy[] {
-  const copies: PatternCopy[] = [];
-  for (const tile of plan.tiles) {
-    plan.sources.forEach((source, sourceIndex) => {
-      copies.push({
-        tile,
-        sourceIndex,
-        contours: splitCompound(source.table).length,
-      });
-    });
-  }
-  return copies;
+  return plan.tiles.flatMap((tile) =>
+    plan.sources.map((_, sourceIndex) => ({ tile, sourceIndex })),
+  );
 }
 
 /** Translate a page-space table. */
@@ -798,165 +767,72 @@ export function withPatternKey(
 // Exported so the conformance spec asserts the EXACT wire shapes the
 // live commands emit (no second copy to drift from).
 
-/** STEPWISE LANE, BATCH 1 — one `insertPath` per copy per contour, in
- *  the order `patternCopiesFor` reports (which is how the minted ids are
- *  chunked back onto their copies afterwards). INSERTS ONLY: a batch
- *  that deletes and then inserts is refused, because the insert's
- *  z-position resolves against the spread length the batch STARTED with.
- *  (The shipped lane is {@link patternBatchFor}; this one is its
- *  fallback.) */
-export function patternInsertBatchFor(plan: PatternPlan): Mutation {
-  const ops: Mutation[] = [];
-  for (const copy of patternCopiesFor(plan)) {
-    const source = plan.sources[copy.sourceIndex];
-    const moved = offsetTable(
-      source.table,
-      copy.tile.offset[0],
-      copy.tile.offset[1],
-    );
-    for (const contour of splitCompound(moved)) {
-      ops.push(
-        insertPathMutationFor(
-          plan.pageId,
-          contour.anchors,
-          contour.subpathOpen?.[0] ?? false,
-        ),
-      );
-    }
-  }
-  return { op: "batch", args: { ops } };
-}
+/** The batch-local handle of copy `copy`. Deterministic, so the
+ *  conformance spec asserts the exact wire. Pure. */
+export const patternHandle = (copy: number): string => `pt${copy}`;
 
-const colorRef = (
-  elementId: ElementId,
-  path: "frameFillColor" | "frameStrokeColor",
-  value: string | null,
-): Mutation => ({
-  op: "setElementProperty",
-  args: { elementId, path, value: { type: "colorRef", value } },
-});
-
-const lengthProp = (
-  elementId: ElementId,
-  path: "frameStrokeWeight" | "frameOpacity",
-  value: number,
-): Mutation => ({
-  op: "setElementProperty",
-  args: { elementId, path, value: { type: "length", value } },
-});
-
-/** What batch 2 resolved each copy to: the surviving element id (a
- *  compound copy's first contour absorbs the rest) and the contour ids
- *  that get deleted again. */
-export interface PatternCopyBinding {
-  copy: PatternCopy;
-  keep: ElementId;
-  absorb: ElementId[];
-}
-
-/** Chunk the ids minted by batch 1 back onto their copies. Insertion
- *  order == tree order (the appearance-bake finding), so this is a walk,
- *  not a guess. Returns null when the count does not match — the caller
- *  then refuses rather than mis-binding. Pure. */
-export function bindPatternCopies(
-  plan: PatternPlan,
-  minted: readonly ElementId[],
-): PatternCopyBinding[] | null {
-  const copies = patternCopiesFor(plan);
-  const expected = copies.reduce((n, c) => n + c.contours, 0);
-  if (minted.length !== expected) return null;
-  const bindings: PatternCopyBinding[] = [];
-  let at = 0;
-  for (const copy of copies) {
-    const ids = minted.slice(at, at + copy.contours);
-    at += copy.contours;
-    bindings.push({ copy, keep: ids[0], absorb: ids.slice(1) });
-  }
-  return bindings;
-}
-
-/** THE FINISH — the whole rest of a Make or a Re-plan after its inserts,
- *  in the ONE order the engine accepts:
- *    1. DISSOLVE the previous field's group (re-plan only). It must come
- *       BEFORE its members are deleted: deleting first leaves the group
- *       holding a hole and the engine refuses the dissolve with "group
- *       has an id-less member that cannot round-trip". MEASURED.
- *    2. DELETE the previous field's tiles (re-plan only).
- *    3. Re-merge every compound copy through the SAME `framePath` door
- *       Make Compound Path uses, paint it like its source, DIM it, and
- *       stamp its tile link.
- *    4. Stamp the source links, then wrap the field in one group.
- *  `bindings` address the copies by REAL id (the stepwise lane, where
- *  this is batch 2 and the ids came back from batch 1) or by `$h:`
- *  HANDLE (the one-batch lane, where {@link patternBatchFor} puts these
- *  ops behind the inserts that the handles name). The ops are the same
- *  either way — which is what keeps the two lanes from drifting. */
-export function patternFinishBatchFor(args: {
+/**
+ * THE ONE BATCH — a whole Make or Re-plan, in the order the module header
+ * gives. ONE batch ⇒ ONE undo step, however many tiles.
+ */
+export function patternBatchFor(args: {
   plan: PatternPlan;
-  bindings: readonly PatternCopyBinding[];
   sourceEnvelopes: readonly (PluginMetadataEnvelope | null)[];
   /** A previous field's group, dissolved first (re-plan). */
   dissolve?: ElementId | null;
-  /** A previous field's tiles, deleted after the dissolve (re-plan). */
+  /** A previous field's tiles, deleted once the copies are made (re-plan). */
   stale?: readonly ElementId[];
-}): Mutation {
+}): MutationInput {
   const { plan } = args;
-  const ops: Mutation[] = [];
+  const ops: MutationInput[] = [];
   if (args.dissolve && typeof args.dissolve.id === "string") {
     ops.push(ungroupMutationFor(args.dissolve.id));
   }
-  for (const id of args.stale ?? []) {
-    if (typeof id.id === "string") {
-      ops.push({ op: "deleteFrame", args: { frameId: id.id } });
-    }
-  }
-  for (const binding of args.bindings) {
-    const source = plan.sources[binding.copy.sourceIndex];
-    if (binding.absorb.length > 0) {
-      // A compound copy came in as N separate paths; put the contours
-      // back on the first one and drop the rest. `framePath` stores the
-      // table as given, where `insertPath` added the page's origin: so the
-      // page-space table gets that origin too.
-      ops.push(
-        framePathMutationFor(
-          binding.keep,
-          spreadTableOf(
-            offsetTable(
-              source.table,
-              binding.copy.tile.offset[0],
-              binding.copy.tile.offset[1],
-            ),
-            plan.pageOrigin ?? SPREAD_ORIGIN,
-          ),
-        ),
-      );
-      for (const id of binding.absorb) {
-        ops.push({ op: "deleteFrame", args: { frameId: id.id as string } });
-      }
-    }
-    ops.push(colorRef(binding.keep, "frameFillColor", source.paint.fill));
-    ops.push(colorRef(binding.keep, "frameStrokeColor", source.paint.stroke));
-    if (typeof source.paint.weight === "number") {
-      ops.push(
-        lengthProp(binding.keep, "frameStrokeWeight", source.paint.weight),
-      );
-    }
-    if (plan.params.dim !== 100) {
-      ops.push(lengthProp(binding.keep, "frameOpacity", plan.params.dim));
-    }
+  const copies = patternCopiesFor(plan);
+  const made = copies.map((copy, i) =>
+    handleElementId(
+      patternHandle(i),
+      plan.sources[copy.sourceIndex]!.id.kind as "polygon",
+    ),
+  );
+  copies.forEach((copy, i) => {
+    const source = plan.sources[copy.sourceIndex]!;
     ops.push(
-      stampDrawMetadata(binding.keep, {
-        v: 1,
-        data: {
+      ...completeCopyOps({
+        source: source.id,
+        transform: source.transform,
+        envelope: args.sourceEnvelopes[copy.sourceIndex] ?? null,
+        move: affineTranslate(copy.tile.offset[0], copy.tile.offset[1]),
+        pageOrigin: plan.pageOrigin,
+        handle: patternHandle(i),
+        link: {
           patternTile: {
             pattern: plan.field,
             of: source.id,
-            col: binding.copy.tile.col,
-            row: binding.copy.tile.row,
+            col: copy.tile.col,
+            row: copy.tile.row,
           } satisfies PatternTileRef,
         },
       }),
     );
+    if (plan.params.dim !== 100) {
+      ops.push({
+        op: "setElementProperty",
+        args: {
+          elementId: made[i]!,
+          path: "frameOpacity",
+          value: {
+            type: "length",
+            value: (plan.params.dim * source.opacity) / 100,
+          },
+        },
+      });
+    }
+  });
+  for (const id of args.stale ?? []) {
+    if (typeof id.id === "string") {
+      ops.push({ op: "deleteFrame", args: { frameId: id.id } });
+    }
   }
   plan.sources.forEach((source, index) => {
     ops.push(
@@ -969,72 +845,8 @@ export function patternFinishBatchFor(args: {
       ),
     );
   });
-  ops.push(
-    groupMutationFor([
-      ...plan.sources.map((s) => s.id),
-      ...args.bindings.map((b) => b.keep),
-    ]),
-  );
-  return { op: "batch", args: { ops } };
-}
-
-/** The batch-local handle of copy `copy`'s contour `contour`.
- *  Deterministic, so the conformance spec asserts the exact wire. Pure. */
-export const patternHandle = (copy: number, contour: number): string =>
-  `pt${copy}_${contour}`;
-
-/** What the one batch resolves each copy to: its first contour's handle
- *  survives, the rest are absorbed into it and deleted. Pure. */
-export function patternHandleBindings(plan: PatternPlan): PatternCopyBinding[] {
-  return patternCopiesFor(plan).map((copy, i) => ({
-    copy,
-    keep: handleElementId(patternHandle(i, 0)),
-    absorb: Array.from({ length: copy.contours - 1 }, (_, c) =>
-      handleElementId(patternHandle(i, c + 1)),
-    ),
-  }));
-}
-
-/**
- * THE ONE BATCH — a whole Make or Re-plan: every contour inserted and
- * NAMED (`insertPath` + `bindCreated`), then {@link patternFinishBatchFor}'s
- * ops addressing the copies by those names.
- *
- * Inserts first, deletes after (a batch that deletes and then inserts is
- * refused), the old group dissolved before its members go, the new group
- * last. ONE batch ⇒ ONE undo step, however many tiles.
- */
-export function patternBatchFor(args: {
-  plan: PatternPlan;
-  sourceEnvelopes: readonly (PluginMetadataEnvelope | null)[];
-  dissolve?: ElementId | null;
-  stale?: readonly ElementId[];
-}): MutationInput {
-  const { plan } = args;
-  const ops: MutationInput[] = [];
-  patternCopiesFor(plan).forEach((copy, i) => {
-    const source = plan.sources[copy.sourceIndex];
-    const moved = offsetTable(
-      source.table,
-      copy.tile.offset[0],
-      copy.tile.offset[1],
-    );
-    splitCompound(moved).forEach((contour, c) => {
-      ops.push(
-        insertPathMutationFor(
-          plan.pageId,
-          contour.anchors,
-          contour.subpathOpen?.[0] ?? false,
-        ),
-      );
-      ops.push(bindCreatedMutationFor(patternHandle(i, c)));
-    });
-  });
-  const finish = patternFinishBatchFor({
-    ...args,
-    bindings: patternHandleBindings(plan),
-  }) as Extract<Mutation, { op: "batch" }>;
-  ops.push(...finish.args.ops);
+  ops.push(groupMutationFor([...plan.sources.map((s) => s.id), ...made]));
+  if (made.length > 1) ops.push(...inOrderOps(made));
   return batchMutationFor(ops);
 }
 
@@ -1062,7 +874,7 @@ export function patternReleaseBatchFor(
 }
 
 /** The DELETE-TILES batch — the un-bake v0 did not have. Dissolve the
- *  group FIRST (measured, see {@link patternFinishBatchFor}), then
+ *  group FIRST (see {@link patternBatchFor}), then
  *  delete every tile, then unlink the sources. One batch ⇒ one undo
  *  step. */
 export function patternDeleteBatchFor(args: {
@@ -1288,6 +1100,55 @@ export async function resolvePatternField(
 
 // ------------------------------------------------------------- planning
 
+/** A source's paint, its opacity, and what of its look a pattern swatch
+ *  (plain fills and strokes) cannot hold. */
+async function sourceLookOf(
+  host: BundleHost,
+  id: ElementId,
+): Promise<Pick<PatternSource, "paint" | "opacity" | "beyondSwatch">> {
+  const props = await host.document.elementProperties(id).catch(() => null);
+  const values = new Map<string, unknown>(
+    (props?.entries ?? []).map((e) => [
+      e.path,
+      (e.value as { value?: unknown } | null)?.value,
+    ]),
+  );
+  const colour = (path: string): string | null => {
+    const v = values.get(path);
+    return typeof v === "string" ? v : null;
+  };
+  const weight = values.get("frameStrokeWeight");
+  const paint: CompoundPaint = {
+    fill: colour("frameFillColor"),
+    stroke: colour("frameStrokeColor"),
+    weight: typeof weight === "number" ? weight : null,
+  };
+  const stated = values.get("frameOpacity");
+  const opacity = typeof stated === "number" ? stated : 100;
+  const layers = await readNativeAppearance(host, id);
+  const blend = colour("frameBlendMode");
+  const [item] = await host.document.elementGeometry([id]).catch(() => []);
+  const painted = [paint.fill, (paint.weight ?? 0) > 0 ? paint.stroke : null];
+  const on = [...values].some(
+    ([path, v]) =>
+      (path.endsWith("Enabled") && v === true) ||
+      (path === "frameEffectStack" &&
+        ((v as { entries?: unknown[] } | null)?.entries?.length ?? 0) > 0),
+  );
+  const beyondSwatch = painted.some((c) => c?.startsWith("Gradient/"))
+    ? "gradient"
+    : (layers ?? []).some((l) => l.kind === "fill" || l.kind === "stroke")
+      ? "layers"
+      : opacity < 100 ||
+          (blend !== null && blend !== "" && blend !== "Normal") ||
+          painted.some((c) => c?.startsWith("Pattern/")) ||
+          item?.hasImage === true ||
+          on
+        ? "look"
+        : null;
+  return { paint, opacity, beyondSwatch };
+}
+
 /** Resolve `sources` + `params` into a plan, or null (a refusal, already
  *  logged). Shared by Make and Re-plan, so both ride the same lane. */
 export async function patternPlanFor(
@@ -1300,16 +1161,12 @@ export async function patternPlanFor(
   },
 ): Promise<PatternPlan | null> {
   const { label } = args;
-  const ids = args.ids.filter((id) => {
-    if (id.kind === "textFrame") {
-      host.log.debug(
-        `${label}: skipping the text frame ${String(id.id)} — a tile is an ` +
-          `insertPath Polygon and cannot carry a story`,
-      );
-      return false;
-    }
-    return true;
-  });
+  const ids = args.ids;
+  const refused = await notCopied(host, ids);
+  if (refused.length > 0) {
+    await reportNotCopied(host, t(M.action), refused);
+    return null;
+  }
   if (ids.length === 0) {
     host.log.debug(`${label}: nothing tileable to work from — no-op`);
     return null;
@@ -1325,9 +1182,7 @@ export async function patternPlanFor(
   for (const id of ids) {
     const source = await compoundSourceOf(host, id);
     if (!source) {
-      host.log.debug(
-        `${label}: ${id.kind} ${String(id.id)} exposes no readable geometry — skipped`,
-      );
+      refused.push({ id, why: "other" });
       continue;
     }
     if (pageId === null) {
@@ -1337,8 +1192,13 @@ export async function patternPlanFor(
     sources.push({
       id,
       table: source.table,
-      paint: await compoundPaintOf(host, id),
+      transform: source.itemTransform,
+      ...(await sourceLookOf(host, id)),
     });
+  }
+  if (refused.length > 0) {
+    await reportNotCopied(host, t(M.action), refused);
+    return null;
   }
   if (sources.length === 0 || pageId === null) {
     host.log.warn(`${label}: no source geometry to tile — no-op`);
@@ -1405,12 +1265,8 @@ interface PatternEmit {
 }
 
 /** Emit a plan as artwork in ONE batch ⇒ ONE undo step (module header).
- *  Returns the surviving tile ids, or an empty list on a refusal (always
- *  logged, never thrown — the dash-command convention).
- *
- *  An engine that refuses the batch — one that predates `bindCreated`
- *  does — gets the STEPWISE lane instead, which is the two batches this
- *  was before. */
+ *  Returns the tile ids, or an empty list on a refusal (always logged,
+ *  never thrown — the dash-command convention). */
 async function emitPatternField(
   host: BundleHost,
   args: PatternEmit,
@@ -1437,16 +1293,15 @@ async function emitPatternField(
   });
   const built = await mutateMinting(host, batch);
   if (!built.outcome.applied) {
-    host.log.debug(
-      `${label}: the one-batch build was refused ` +
-        `(${JSON.stringify(built.outcome.error)}) — falling back to the ` +
-        "stepwise lane (insert, then finish)",
+    host.log.warn(
+      `${label}: rejected by engine: ${JSON.stringify(built.outcome.error)}`,
     );
-    return emitPatternFieldStepwise(host, args);
+    reportRefusedBuild(host, t(M.action));
+    return [];
   }
   const copies = patternCopiesFor(plan);
   const bound = bindMinted(built, batch);
-  let keep = copies.map((_, i) => bound?.byHandle.get(patternHandle(i, 0)));
+  let keep = copies.map((_, i) => bound?.byHandle.get(patternHandle(i)));
   let group = bound?.groups[0] ?? null;
   if (keep.some((id) => id === undefined)) {
     // The field IS built — and the engine's account of what it minted
@@ -1468,66 +1323,6 @@ async function emitPatternField(
   return tiles;
 }
 
-/** THE STEPWISE LANE — batch 1 inserts, batch 2 finishes: TWO batches ⇒
- *  2 undo steps. This is the flow as it was before `bindCreated` reached
- *  the contract, kept as the fallback for an engine that refuses the one
- *  batch. What batch 1 minted comes through the same seam as everywhere
- *  else (`commands/minted.ts`) — on the engine this lane exists for,
- *  that is the tree before and after. */
-async function emitPatternFieldStepwise(
-  host: BundleHost,
-  args: PatternEmit,
-): Promise<ElementId[]> {
-  const { plan, label } = args;
-  const inserted = await mutateMinting(host, patternInsertBatchFor(plan));
-  if (!inserted.outcome.applied) {
-    host.log.warn(
-      `${label}: tile insert rejected by engine: ${JSON.stringify(
-        inserted.outcome.error,
-      )}`,
-    );
-    return [];
-  }
-  const minted = mintedLeaves(inserted);
-  const bindings = bindPatternCopies(plan, minted);
-  if (!bindings) {
-    host.log.warn(
-      `${label}: expected ${patternCopiesFor(plan).reduce(
-        (n, c) => n + c.contours,
-        0,
-      )} inserted paths, found ${minted.length} — leaving the insert in ` +
-        "place, not linking or grouping it",
-    );
-    return minted;
-  }
-  const sourceEnvelopes = await Promise.all(
-    plan.sources.map((s) => host.document.getMetadata(s.id).catch(() => null)),
-  );
-  const finished = await host.document.mutate(
-    patternFinishBatchFor({
-      plan,
-      bindings,
-      sourceEnvelopes,
-      dissolve: args.dissolve ?? null,
-      stale: args.stale ?? [],
-    }),
-  );
-  if (!finished.applied) {
-    host.log.warn(
-      `${label}: tile paint/link/group batch rejected by engine: ${JSON.stringify(
-        finished.error,
-      )}`,
-    );
-    return bindings.map((b) => b.keep);
-  }
-  const keep = bindings.map((b) => b.keep);
-  const group = await patternGroupOf(host, keep[0]);
-  await host.selection.set(
-    group ? [group] : [...plan.sources.map((s) => s.id), ...keep],
-  );
-  return keep;
-}
-
 // ------------------------------------------------------------- appliers
 
 /**
@@ -1536,13 +1331,13 @@ async function emitPatternFieldStepwise(
  * Payload: any subset of {@link PatternParams} plus `{ name? }`. ONE
  * batch ⇒ 1 undo step. The result is ARTWORK, not a swatch
  * ({@link PATTERN_SWATCH_NOTE}); the recipe that makes it re-plannable
- * is a container part and is NOT on the undo stack.
+ * is part of that step (draw ADR 375).
  */
 export async function applyMakePattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = MAKE_PATTERN_COMMAND_ID;
   const selection = host.selection.get();
   if (selection.length === 0) {
@@ -1567,6 +1362,8 @@ export async function applyMakePattern(
     (payload as { name: string }).name.trim().length > 0
       ? (payload as { name: string }).name.trim()
       : `Pattern ${library.fields.length + 1}`;
+  const tiles = await emitPatternField(host, { plan, label });
+  if (tiles.length === 0) return [];
   const saved = await writePatternLibrary(
     host,
     upsertPatternField(library, {
@@ -1579,8 +1376,6 @@ export async function applyMakePattern(
       })),
     }),
   );
-  const tiles = await emitPatternField(host, { plan, label });
-  if (tiles.length === 0) return [];
   host.log.info(
     `${label}: "${name}" placed ${tiles.length} tile(s) in a ${params.layout} ` +
       `layout${plan.dropped.length > 0 ? ` (${plan.dropped.length} dropped off-page)` : ""}. ` +
@@ -1607,7 +1402,7 @@ export async function applyEditPattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = EDIT_PATTERN_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1691,7 +1486,7 @@ export async function applySelectPatternTiles(
   host: BundleHost,
   payload?: unknown,
 ): Promise<ElementId[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SELECT_PATTERN_TILES_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1713,13 +1508,13 @@ export async function applySelectPatternTiles(
 
 /** **DELETE TILES** — the un-bake v0 did not have: remove every copy,
  *  dissolve the group, unlink the sources and forget the recipe. The
- *  SOURCES keep their artwork untouched. ONE batch ⇒ 1 undo step (the
- *  recipe removal itself is not undoable). */
+ *  SOURCES keep their artwork untouched. ONE batch ⇒ 1 undo step, the
+ *  recipe's removal included. */
 export async function applyDeletePatternTiles(
   host: BundleHost,
   payload?: unknown,
 ): Promise<number> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = DELETE_PATTERN_TILES_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1772,13 +1567,13 @@ export async function applyDeletePatternTiles(
 
 /** **RELEASE** — drop the recipe and every link, keeping ALL the artwork
  *  and the group: the tiles become ordinary paths nothing tracks. ONE
- *  batch ⇒ 1 undo step for every link together (the recipe removal is
- *  not undoable). */
+ *  batch ⇒ 1 undo step for every link together, the recipe's removal
+ *  included. */
 export async function applyReleasePattern(
   host: BundleHost,
   payload?: unknown,
 ): Promise<boolean> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = RELEASE_PATTERN_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1864,8 +1659,8 @@ const tileColour = (ref: string | null): { swatch: string } | null =>
  *  the engine's Grid; `brick` is BrickByRow with the row shift as its
  *  brick offset; `hex` is BrickByRow too, its vertical spacing chosen so
  *  the row pitch is the preview's `(tile + spacing) × √3/2`. Overlap maps
- *  one to one. Returns null when no source has a colour a tile can carry
- *  (a gradient fill is dropped: a tile item paints a colour). Pure. */
+ *  one to one. Returns null when no source paints a plain colour (the
+ *  caller stops before this for a look a tile item cannot hold). Pure. */
 export function patternSwatchSpecFor(
   plan: Pick<PatternPlan, "params" | "bounds" | "sources">,
 ): PatternSwatchSpec | null {
@@ -1950,7 +1745,7 @@ export async function applySavePatternSwatch(
   host: BundleHost,
   payload?: unknown,
 ): Promise<string | null> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = SAVE_PATTERN_SWATCH_COMMAND_ID;
   const p = payloadOf(payload);
   const field = await resolvePatternField(host, p.patternId);
@@ -1981,6 +1776,13 @@ export async function applySavePatternSwatch(
     label,
   });
   if (!plan) return null;
+  const beyond = plan.sources.flatMap((s): NotCopied[] =>
+    s.beyondSwatch ? [{ id: s.id, why: s.beyondSwatch }] : [],
+  );
+  if (beyond.length > 0) {
+    await reportNotCopied(host, t(M.swatchAction), beyond);
+    return null;
+  }
   const spec = patternSwatchSpecFor(plan);
   if (!spec) {
     host.log.warn(

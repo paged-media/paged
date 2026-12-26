@@ -7,6 +7,7 @@ mod abr_corpus;
 mod abr_lane_a;
 mod abr_reader;
 mod adjust_defects;
+mod adjustment_grid_photoshop;
 mod bounded_layers;
 mod brush_stroke;
 mod codec_jpeg;

@@ -27,14 +27,11 @@
 //       rather than quietly repainted somewhere else.
 //   (2) THE CAPS. 13 members ⇒ the engine's own refusal reaches the
 //       status binding and NO recipe is written; 12 ⇒ accepted.
-//   (3) GAP DETECTION IS NOT BUILT — the catalog's "despite gaps".
-//       Two open paths that ALMOST enclose a square do not produce a
-//       face for that square, because the kernel takes no tolerance and
-//       implicitly CLOSES every open subpath on itself. Both halves are
-//       asserted against the real arrangement.
-//   (4) EDGES ARE NOT BUILT — the wire carries face outlines and no edge
-//       id at all, so the catalog's "or stroke edges" half has nothing
-//       to address. Pinned as a shape assertion on the read door.
+//   (3) GAPS. Two open paths that ALMOST enclose a square do not produce
+//       a face for that square: the kernel closes every open subpath on
+//       itself. Asserted against the real arrangement.
+//   (4) EDGES are named by the arrangement. Painting them, the gap size and
+//       the questions an update asks are `live-paint-edges.spec.ts`.
 //   (5) THE REAL UNDO COUNTS (RFI C-15 — measure them, never claim
 //       "one"): make = 1, fill = 1, regenerate = 1, delete face = 1,
 //       release = 1. Fill and regenerate were 2 until the inserted face
@@ -110,6 +107,9 @@ import {
   withLivePaintKey,
   withoutLivePaintFace,
   BIND_LIVE_PAINT_FACE,
+  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
+  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
   DELETE_LIVE_PAINT_FACE_COMMAND_ID,
   FILL_LIVE_PAINT_FACE_COMMAND_ID,
   LIVE_PAINT_COMMAND_IDS,
@@ -246,11 +246,14 @@ describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
     const bytes = serializeLivePaintLibrary({ v: 1, groups: [GROUP] });
     // Indented JSON — the `spec` role exists to stay small and diffable.
     expect(new TextDecoder().decode(bytes)).toContain('\n  "groups": [');
-    expect(parseLivePaintLibrary(bytes)).toEqual({ v: 1, groups: [GROUP] });
+    // A group with no painted edge and no gap size stays version 1, which
+    // an older reader understands (draw ADR 378).
+    expect(new TextDecoder().decode(bytes)).toContain('"v": 1');
+    expect(parseLivePaintLibrary(bytes)).toEqual({ v: 2, groups: [GROUP] });
   });
 
   it("degrades to an EMPTY library rather than throwing", () => {
-    const empty = { v: 1, groups: [] };
+    const empty = { v: 2, groups: [] };
     expect(parseLivePaintLibrary(null)).toEqual(empty);
     expect(parseLivePaintLibrary(new Uint8Array())).toEqual(empty);
     expect(
@@ -273,7 +276,7 @@ describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
         ),
       ),
     ).toEqual({
-      v: 1,
+      v: 2,
       groups: [
         {
           id: "lp-4",
@@ -566,24 +569,28 @@ describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
   });
 
   describe("the honest wording is pinned (it cannot be edited away silently)", () => {
-    it("the panel note states regenerable-not-live, the missing gaps and edges, the caps and the z-order", () => {
+    it("the panel note states regenerable-not-live, gaps, edges, questions, the caps and the z-order", () => {
       // Plain words for each fact (the panel's About text).
       expect(t(LIVE_PAINT_NOTE)).toContain(
         "nothing is repainted until you choose Update this",
       );
-      expect(t(LIVE_PAINT_NOTE)).toContain("gaps are not closed for you");
-      // Draw ADR 371: the panel shows a gap; it still closes none.
+      expect(t(LIVE_PAINT_NOTE)).toContain("treats small gaps as closed");
       expect(t(LIVE_PAINT_NOTE)).toContain(
         "Show edge marks where a path stops short",
       );
-      expect(t(LIVE_PAINT_NOTE)).toContain("Edges cannot be painted");
+      expect(t(LIVE_PAINT_NOTE)).toContain(
+        "Hold Shift with the Bucket to paint an edge",
+      );
+      expect(t(LIVE_PAINT_NOTE)).toContain(
+        "that paint stays as it is until you answer",
+      );
       expect(t(LIVE_PAINT_NOTE)).toContain(
         "at most 1000 paths and 100 000 areas",
       );
+      expect(t(LIVE_PAINT_NOTE)).toContain("under the paths that bound it");
       expect(t(LIVE_PAINT_NOTE)).toContain(
-        "placed on top of the other objects",
+        "Undo takes the group's record back with the artwork",
       );
-      expect(t(LIVE_PAINT_NOTE)).toContain("outside undo");
     });
 
     it("the command titles carry the honest verbs", () => {
@@ -594,6 +601,9 @@ describe("draw conformance — LIVE PAINT v0 (the recipe, pure)", () => {
         SELECT_LIVE_PAINT_FACES_COMMAND_ID,
         DELETE_LIVE_PAINT_FACE_COMMAND_ID,
         RELEASE_LIVE_PAINT_COMMAND_ID,
+        PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+        SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+        CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
       ]);
     });
 
@@ -691,7 +701,7 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
     const library = parseLivePaintLibrary(
       await h.host.parts.read(LIVE_PAINT_PART),
     );
-    expect(library.v).toBe(1);
+    expect(library.v).toBe(2);
     expect(library.groups).toHaveLength(1);
     expect(library.groups[0]!.id).toBe("lp-1");
     expect(library.groups[0]!.name).toBe("Shield");
@@ -828,7 +838,7 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
     expect(await bboxOf(h, fillId)).toEqual([200, 200, 300, 300]);
 
     const result = await applyRegenerateLivePaint(h.host, { groupId: "lp-1" });
-    expect(result).toEqual({ rebuilt: 1, dropped: [] });
+    expect(result).toEqual({ rebuilt: 1, dropped: [], asked: [] });
     const rebuilt = (await livePaintLinks(h.host, "lp-1")).fills[0]!;
     expect(rebuilt.ref.face).toBe(OVERLAP);
     expect(await bboxOf(h, rebuilt.id)).toEqual([250, 250, 300, 300]);
@@ -888,7 +898,7 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
           await h.host.selection.set([]);
         },
         run: (host) => applyRegenerateLivePaint(host, { groupId: "lp-1" }),
-        result: { rebuilt: 2, dropped: [] },
+        result: { rebuilt: 2, dropped: [], asked: [] },
       },
     ];
 
@@ -917,7 +927,8 @@ describe("draw conformance — LIVE PAINT v0 (against the real engine, F4)", () 
           "batch", // insert
           "batch", // finish
         ]);
-        expect(stepwise.undoSteps).toBe(2);
+        // The command's step is one, however many batches it took.
+        expect(stepwise.undoSteps).toBe(1);
         expect(stepwise.restored).toBe(true);
       });
     }

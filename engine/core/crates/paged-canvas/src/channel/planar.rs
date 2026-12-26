@@ -30,9 +30,9 @@ use super::PathAnchorTriple;
 /// B-22 (protocol v57) — one face of a planar arrangement: a connected
 /// region of the plane whose containment signature is constant.
 ///
-/// Coordinates are in the same RAW path space `PathAnchors` reports
-/// (per-element `ItemTransform`s are not composed in — the arrangement
-/// runs on the anchors as stored, exactly like `pathfinderBoolean`).
+/// Coordinates are in the FIRST named element's own space, the one
+/// `PathAnchors` reports for it; the others are brought into it through
+/// their transforms (engine ADR 1504), as `pathfinderBoolean` does.
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +95,30 @@ pub struct PlanarGapWire {
     pub face_ids: Vec<String>,
 }
 
+/// Engine ADR 1508 — one edge of the arrangement: the part of a path
+/// between two places where paths meet, in the faces' space.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct PlanarEdgeWire {
+    /// The id of its first piece (a face's `edgeIds`); stable for the same
+    /// inputs, like a face's id.
+    pub id: String,
+    /// Indices into the REQUEST's `element_ids` of the paths that draw it
+    /// (more than one where they coincide).
+    pub inputs: Vec<u32>,
+    /// The curve, open unless `closed`.
+    pub anchors: Vec<PathAnchorTriple>,
+    /// The path meets nothing: the edge is its whole outline.
+    pub closed: bool,
+    /// `false` for the segment that only closes an open path.
+    pub drawn: bool,
+    /// Its pieces, as a face's `edgeIds` name them.
+    pub edge_ids: Vec<String>,
+    /// The faces beside it: none, one or two.
+    pub face_ids: Vec<String>,
+}
+
 /// B-22 (protocol v57) — `RequestPlanarRegions` reply.
 #[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
@@ -122,6 +146,9 @@ pub struct PlanarRegionsResult {
     /// it. Absent when there is none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub gaps: Vec<PlanarGapWire>,
+    /// Engine ADR 1508 — every edge, when the request asked for `edges`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edges: Vec<PlanarEdgeWire>,
 }
 
 impl PlanarRegionsResult {
@@ -135,6 +162,7 @@ impl PlanarRegionsResult {
             complete: false,
             reason: Some(reason.into()),
             gaps: Vec::new(),
+            edges: Vec::new(),
         }
     }
 }

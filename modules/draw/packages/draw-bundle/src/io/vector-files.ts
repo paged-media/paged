@@ -53,8 +53,10 @@ import {
   HANDLE_PREFIX,
 } from "../commands/batch-handles";
 import { mutateMinting, mintedIds } from "../commands/minted";
-import { resolveTargetPage } from "../target-page";
+import { resolveTargetPage, waitsForDocument } from "../target-page";
 import { importSvgFile } from "./svg";
+import { reportLosses } from "./losses";
+import { ImportRefusal } from "./refusal";
 import { hostHere, isOnScreen } from "../open-document";
 
 const M = defineMessages("draw.vectorFiles", {
@@ -66,6 +68,9 @@ export const AI_IMPORTER_ID = "media.paged.draw.importer.ai";
 export const EPS_IMPORTER_ID = "media.paged.draw.importer.eps";
 /** paged.pdf's typed command (publish ADR 658). */
 export const PDF_PLACE_VECTORS = "media.paged.pdf.placeVectors";
+/** Its reader, and its page picker (publish ADR 658, amendment 2026-12-24). */
+export const PDF_INSPECT = "media.paged.pdf.inspectPdf";
+export const PDF_CHOOSE_PAGE = "media.paged.pdf.choosePage";
 
 // ------------------------------------------------------------------ AI
 
@@ -76,17 +81,20 @@ interface PlaceVectorsAnswer {
   losses?: readonly { code: string; count: number; message: string }[];
 }
 
-/** Place an `.ai` file's first page as vectors through paged.pdf. Answers
- *  the placed root (a group), or null with the reason logged. */
+/** Place an `.ai` file's page as vectors through paged.pdf. Answers the
+ *  placed root (a group); throws an `ImportRefusal` otherwise. A file of
+ *  several pages (artboards) goes to paged.pdf's page picker instead of its
+ *  first page to the document: that rejects with an `AbortError`, the
+ *  host's word for "nothing imported, and nothing wrong". */
 export async function importAi(
   host: BundleHost,
   file: ImportRequest,
-): Promise<ElementId | null> {
+): Promise<ElementId> {
   if (!host.supports("objects.shared@1")) {
     host.log.warn(
       `${AI_IMPORTER_ID}: the host shares no object registry — ${file.name} not imported (paged.pdf reads Illustrator files)`,
     );
-    return null;
+    throw new ImportRefusal("noPdf");
   }
   const here = hostHere(host);
   const pageId = await resolveTargetPage(here);
@@ -95,10 +103,21 @@ export async function importAi(
     host.log.warn(
       `${AI_IMPORTER_ID}: ${file.name} not imported — another document came on screen`,
     );
-    return null;
+    throw new ImportRefusal("leftDocument");
   }
   let answer: PlaceVectorsAnswer;
   try {
+    const { pages } = (await host.objects.invoke(PDF_INSPECT, {
+      bytes: file.bytes,
+    })) as { pages: readonly unknown[] };
+    if (pages.length > 1) {
+      const { opened } = (await host.objects.invoke(PDF_CHOOSE_PAGE, {
+        bytes: file.bytes,
+        name: file.name,
+      })) as { opened: boolean };
+      if (opened) throw new DOMException("choose a page", "AbortError");
+      throw new ImportRefusal("manyPages", undefined, { count: pages.length });
+    }
     answer = (await host.objects.invoke(PDF_PLACE_VECTORS, {
       bytes: file.bytes,
       name: file.name,
@@ -106,6 +125,7 @@ export async function importAi(
       ...(pageId ? { pageId } : {}),
     })) as PlaceVectorsAnswer;
   } catch (e) {
+    if (e instanceof ImportRefusal || e instanceof DOMException) throw e;
     const why = e instanceof Error ? e.message : String(e);
     host.log.warn(
       `${AI_IMPORTER_ID}: ${file.name} not imported — ${
@@ -114,18 +134,27 @@ export async function importAi(
           : why
       }`,
     );
-    return null;
-  }
-  for (const loss of answer.losses ?? []) {
-    host.log.warn(
-      `${AI_IMPORTER_ID}: ${file.name}: ${loss.message} (${loss.count}×)`,
+    throw new ImportRefusal(
+      why.startsWith("unknownCommand")
+        ? "noPdf"
+        : why.startsWith("aiWithoutPdf")
+          ? "aiWithoutPdf"
+          : "unreadable",
+      e,
     );
   }
+  reportLosses(
+    here,
+    AI_IMPORTER_ID,
+    file.name,
+    (answer.losses ?? []).map((l) => ({ severity: "approximated", ...l })),
+  );
   if (!answer.placed) {
     host.log.warn(`${AI_IMPORTER_ID}: ${file.name} placed nothing`);
-    return null;
+    throw new ImportRefusal("nothing");
   }
-  return answer.root ?? null;
+  if (!answer.root) throw new ImportRefusal("nothing");
+  return answer.root;
 }
 
 // ----------------------------------------------------------------- EPS
@@ -196,7 +225,8 @@ export function epsPlacementFor(
 
 /** Import an `.eps` as editable vectors (the module header says how).
  *  Answers the minted ids — the vectors, or the placed frame when the
- *  conversion did not happen; empty when nothing landed. */
+ *  conversion did not happen; throws an `ImportRefusal` when nothing
+ *  landed. */
 export async function importEps(
   host: BundleHost,
   file: ImportRequest,
@@ -207,14 +237,14 @@ export async function importEps(
     host.log.warn(
       `${EPS_IMPORTER_ID}: ${file.name} has no %%BoundingBox — not imported`,
     );
-    return [];
+    throw new ImportRefusal("noBox");
   }
   const pageId = await resolveTargetPage(host);
   if (!pageId) {
     host.log.warn(
       `${EPS_IMPORTER_ID}: no target page — ${file.name} not imported`,
     );
-    return [];
+    throw new ImportRefusal("noPage");
   }
   const size: [number, number] = [box[2] - box[0], box[3] - box[1]];
   // Centred on the page, as an SVG import lands.
@@ -237,10 +267,10 @@ export async function importEps(
     host.log.warn(
       `${EPS_IMPORTER_ID}: ${file.name} could not be placed — ${JSON.stringify(placed.outcome.error)}`,
     );
-    return [];
+    throw new ImportRefusal("notTaken", placed.outcome.error);
   }
   const frame = mintedIds(placed)[0];
-  if (!frame) return [];
+  if (!frame) throw new ImportRefusal("notTaken");
   const svg = await host.document.exportSvg({
     elementIds: [frame],
     region: [at[0], at[1], size[0], size[1]],
@@ -250,11 +280,6 @@ export async function importEps(
       `${EPS_IMPORTER_ID}: ${file.name} placed as PostScript artwork — the engine drew no paths from it (${svg.error ?? "nothing drawn"})`,
     );
     return [frame];
-  }
-  for (const note of svg.report.losses) {
-    host.log.warn(
-      `${EPS_IMPORTER_ID}: ${file.name}: ${note.message} (${note.count}×)`,
-    );
   }
   // Take the placement back: undone when it is still the last step (one
   // undo step in all), deleted otherwise.
@@ -273,13 +298,15 @@ export async function importEps(
       args: { frameId: String(frame.id) },
     });
   }
-  const { ids } = await importSvgFile(
+  const { ids, refusal } = await importSvgFile(
     host,
     EPS_IMPORTER_ID,
     file.name,
     new TextEncoder().encode(svg.svg),
     { pageId, origin: at, group: true },
+    svg.report.losses,
   );
+  if (refusal) throw refusal;
   return ids;
 }
 
@@ -294,14 +321,18 @@ export function contributeVectorFileImporters(host: BundleHost): Disposable {
       title: t(M.aiTitle),
       extensions: [".ai"],
       mimeTypes: ["application/illustrator"],
-      import: (file) => void importAi(host, file),
+      import: async (file) => {
+        if (!(await waitsForDocument(host, file))) await importAi(host, file);
+      },
     }),
     host.contribute.importer({
       id: EPS_IMPORTER_ID,
       title: t(M.epsTitle),
       extensions: [".eps", ".epsf"],
       mimeTypes: ["application/postscript", "image/x-eps"],
-      import: (file) => void importEps(host, file),
+      import: async (file) => {
+        if (!(await waitsForDocument(host, file))) await importEps(host, file);
+      },
     }),
   );
   return {

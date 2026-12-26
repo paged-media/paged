@@ -178,7 +178,7 @@ describe("paged.draw commands, no engine — repeats", () => {
   async function repeated() {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeRadialRepeat`, { count: 4 });
-    const copies = count(r.leaves(), "insertPath");
+    const copies = count(r.leaves(), "duplicateElements");
     r.fake.setSelection([A]);
     r.reset();
     return { r, copies };
@@ -189,8 +189,8 @@ describe("paged.draw commands, no engine — repeats", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeRadialRepeat`, { count: 4 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBeGreaterThan(0);
-    expect(ops(r.leaves()).at(-1)).toBe("createGroup");
+    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(0);
+    expect(count(r.leaves(), "createGroup")).toBe(1);
     expect(part(r, "repeat")).toContain('"radial"');
     await refuses([], `${C}.makeRadialRepeat`);
   });
@@ -202,8 +202,8 @@ describe("paged.draw commands, no engine — repeats", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeGridRepeat`, { columns: 3, rows: 2 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBeGreaterThan(
-      count(small.leaves(), "insertPath"),
+    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(
+      count(small.leaves(), "duplicateElements"),
     );
     expect(part(r, "repeat")).toContain('"grid"');
     await refuses([], `${C}.makeGridRepeat`);
@@ -214,7 +214,7 @@ describe("paged.draw commands, no engine — repeats", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makeMirrorRepeat`);
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(1);
+    expect(count(r.leaves(), "duplicateElements")).toBe(1);
     expect(part(r, "repeat")).toContain('"mirror"');
     await refuses([], `${C}.makeMirrorRepeat`);
   });
@@ -224,7 +224,7 @@ describe("paged.draw commands, no engine — repeats", () => {
     const { r, copies } = await repeated();
     await r.run(`${C}.updateRepeat`, { count: 8 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBeGreaterThan(copies);
+    expect(count(r.leaves(), "duplicateElements")).toBeGreaterThan(copies);
     expect(count(r.leaves(), "deleteFrame")).toBe(copies);
     await refuses([POLY], `${C}.updateRepeat`, { count: 6 });
   });
@@ -272,8 +272,8 @@ describe("paged.draw commands, no engine — patterns", () => {
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.makePatternFromSelection`, { columns: 2, rows: 2 });
     expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "insertPath")).toBe(3);
-    expect(ops(r.leaves()).at(-1)).toBe("createGroup");
+    expect(count(r.leaves(), "duplicateElements")).toBe(3);
+    expect(count(r.leaves(), "createGroup")).toBe(1);
     expect(part(r, "pattern")).toContain("pat-1");
     await refuses([], `${C}.makePatternFromSelection`);
   });
@@ -440,6 +440,30 @@ describe("paged.draw commands, no engine — live paint", () => {
                   inside: [250, 250],
                 },
               ],
+              edges: [
+                {
+                  id: "0~0",
+                  inputs: [0],
+                  anchors: square(200, 200, 300, 300).slice(0, 3),
+                  closed: false,
+                  drawn: true,
+                  edgeIds: ["0~0"],
+                  faceIds: ["1#0", OVERLAP],
+                },
+              ],
+              gaps: [
+                {
+                  id: "0/0",
+                  input: 0,
+                  subpath: 0,
+                  from: [100, 102],
+                  to: [100, 100],
+                  dangling: [true, true],
+                  edgeIds: [],
+                  chordEdgeIds: [],
+                  faceIds: ["0#0"],
+                },
+              ],
             },
           },
         }
@@ -502,6 +526,46 @@ describe("paged.draw commands, no engine — live paint", () => {
     await refuses([POLY], `${C}.deleteLivePaintFace`, {
       groupId: "lp-1",
       face: OVERLAP,
+    });
+  });
+
+  it("Paint edge puts a stroke on the edge, in one batch; with no group it sends nothing", async () => {
+    covers("command:media.paged.draw.command.paintLivePaintEdge");
+    const r = await painted();
+    await r.run(`${C}.paintLivePaintEdge`, {
+      groupId: "lp-1",
+      edge: "0~0",
+      weight: 2,
+    });
+    expect(r.steps()).toBe(1);
+    expect(count(r.leaves(), "insertPath")).toBe(1);
+    expect(part(r, "live-paint")).toContain("0~0");
+    await refuses([POLY], `${C}.paintLivePaintEdge`, {
+      groupId: "lp-1",
+      edge: "0~0",
+    });
+  });
+
+  it("Set gap size keeps the size with the group; with no group it sends nothing", async () => {
+    covers("command:media.paged.draw.command.setLivePaintGapSize");
+    const r = await painted(false);
+    await r.run(`${C}.setLivePaintGapSize`, { groupId: "lp-1", size: 3 });
+    expect(part(r, "live-paint")).toContain('"gapSize":3');
+    await refuses([POLY], `${C}.setLivePaintGapSize`, {
+      groupId: "lp-1",
+      size: 3,
+    });
+  });
+
+  it("Close gap closes the open path, in one batch; with no group it sends nothing", async () => {
+    covers("command:media.paged.draw.command.closeLivePaintGap");
+    const r = await painted(false);
+    await r.run(`${C}.closeLivePaintGap`, { groupId: "lp-1", gap: "0/0" });
+    expect(r.steps()).toBe(1);
+    expect(count(r.leaves(), "closePath")).toBe(1);
+    await refuses([POLY], `${C}.closeLivePaintGap`, {
+      groupId: "lp-1",
+      gap: "0/0",
     });
   });
 

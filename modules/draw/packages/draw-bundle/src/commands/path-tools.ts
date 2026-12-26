@@ -72,15 +72,14 @@ import {
 import { ReshapeMachine } from "@paged-media/vector-tools";
 
 import { batchMutationFor } from "./batch-handles";
-import { compoundPaintOf } from "./compound-path";
 import { closePathMutationFor, joinPathsMutationFor } from "./join-average";
 import { knifeCandidates } from "./knife";
 import {
   anchorsToPage,
-  insertOpenPieceOps,
   openTable,
   readEditablePath,
   rewritePathOps,
+  splitPathMutationFor,
   tableOfRead,
 } from "./path-rewrite";
 import { registerCommand } from "../command-registry";
@@ -102,10 +101,6 @@ export const PATH_TOOL_COMMAND_IDS = [
   PATH_ERASE_COMMAND_ID,
   RESHAPE_AT_COMMAND_ID,
 ] as const;
-
-/** The handle the eraser names its `k`-th inserted piece by. */
-export const erasePieceHandle = (i: number, k: number): string =>
-  `erase-${i}-${k}`;
 
 type Pt = [number, number];
 
@@ -273,10 +268,8 @@ export async function applyPathErase(
   const result: EraseResult = { erased: [], inserted: 0, removed: [] };
   if (brushPage.length === 0) return result;
   const radius = Math.max(0.01, widthPt / 2);
-  const inserts: Mutation[] = [];
-  const rewrites: Mutation[] = [];
+  const cuts: Mutation[] = [];
   const deletes: Mutation[] = [];
-  let i = 0;
   for (const id of await knifeCandidates(
     host,
     pageId,
@@ -307,26 +300,10 @@ export async function applyPathErase(
       result.removed.push(id);
       continue;
     }
-    const paint = await compoundPaintOf(host, id);
-    plan.pieces.slice(1).forEach((piece, k) => {
-      inserts.push(
-        ...(insertOpenPieceOps(
-          pageId,
-          anchorsToPage(piece, matrix),
-          erasePieceHandle(i, k + 1),
-          paint,
-        ) as Mutation[]),
-      );
-      result.inserted++;
-    });
-    if (closed)
-      rewrites.push({ op: "pathOpenAt", args: { elementId: id, index: 0 } });
-    rewrites.push(
-      ...(rewritePathOps(id, openTable(plan.pieces[0]!)) as Mutation[]),
-    );
-    i++;
+    cuts.push(splitPathMutationFor(id, plan.pieces.map(openTable)) as Mutation);
+    result.inserted += plan.pieces.length - 1;
   }
-  const ops = [...inserts, ...rewrites, ...deletes];
+  const ops = [...cuts, ...deletes];
   if (ops.length === 0) return result;
   const outcome = await host.document.mutate(batchMutationFor(ops));
   if (!outcome.applied) {

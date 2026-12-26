@@ -47,6 +47,7 @@ interface DecodeWasm {
   default(input?: unknown): Promise<unknown>;
   decode_image(bytes: Uint8Array): {
     display?: number;
+    depth_reduced?: boolean;
     handle: number;
     width: number;
     height: number;
@@ -61,6 +62,7 @@ interface DecodeWasm {
   ): Uint8Array;
   image_bits(handle: number): number;
   image_samples16(handle: number): Uint16Array;
+  image_samples32f(handle: number): Float32Array;
   free_image(handle: number): void;
 }
 
@@ -88,6 +90,11 @@ export type DecodeReply =
        *  u16), beside its 8-bit view: the main thread registers these, so
        *  the off-thread decode keeps the depth (image ADR 479). */
       samples16?: ArrayBuffer;
+      /** A float source's straight RGBA samples, linear light: values
+       *  above white cross too (image ADR 492). */
+      samples32f?: ArrayBuffer;
+      /** The decoder had to reduce the source's depth. */
+      depthReduced?: boolean;
     }
   | { id: number; ok: false; error: string };
 
@@ -117,6 +124,8 @@ async function decode(bytes: Uint8Array): Promise<{
   rgba: Uint8Array;
   display?: number;
   samples16?: Uint16Array;
+  samples32f?: Float32Array;
+  depthReduced?: boolean;
 }> {
   const wasm = await ensureWasm();
   const decoded = wasm.decode_image(bytes);
@@ -126,18 +135,30 @@ async function decode(bytes: Uint8Array): Promise<{
   // treatment out too, or the main thread would re-register them through
   // `ingestRgba8` and label managed pixels "sRGB assumed".
   const display = decoded.display;
+  const depthReduced = decoded.depth_reduced === true;
   decoded.free();
   try {
     const rgba = wasm.image_tile_rgba8(handle, 0, 0, width, height);
     // Copy out before freeing the handle (the view aliases wasm memory).
     const out = new Uint8Array(rgba.length);
     out.set(rgba);
-    // A 16-bit source keeps its samples (copied out, like the bytes).
+    // A deeper source keeps its samples (copied out, like the bytes).
+    const bits = wasm.image_bits(handle);
     const samples16 =
-      wasm.image_bits(handle) === 16
-        ? Uint16Array.from(wasm.image_samples16(handle))
+      bits === 16 ? Uint16Array.from(wasm.image_samples16(handle)) : undefined;
+    const samples32f =
+      bits === 32
+        ? Float32Array.from(wasm.image_samples32f(handle))
         : undefined;
-    return { width, height, rgba: out, display, samples16 };
+    return {
+      width,
+      height,
+      rgba: out,
+      display,
+      samples16,
+      samples32f,
+      depthReduced,
+    };
   } finally {
     wasm.free_image(handle);
   }
@@ -155,12 +176,15 @@ export function decodeReply(
     rgba: Uint8Array;
     display?: number;
     samples16?: Uint16Array;
+    samples32f?: Float32Array;
+    depthReduced?: boolean;
   },
 ): { reply: DecodeReply; transfer: ArrayBuffer[] } {
-  // `rgba` and `samples16` are fresh allocations, so their buffers are
-  // plain (non-shared) ArrayBuffers: assert it for the transfer typing.
+  // Fresh allocations, so their buffers are plain (non-shared)
+  // ArrayBuffers: assert it for the transfer typing.
   const buffer = decoded.rgba.buffer as ArrayBuffer;
   const deep = decoded.samples16?.buffer as ArrayBuffer | undefined;
+  const float = decoded.samples32f?.buffer as ArrayBuffer | undefined;
   return {
     reply: {
       id,
@@ -170,8 +194,10 @@ export function decodeReply(
       rgba: buffer,
       ...(decoded.display !== undefined ? { display: decoded.display } : {}),
       ...(deep ? { samples16: deep } : {}),
+      ...(float ? { samples32f: float } : {}),
+      ...(decoded.depthReduced ? { depthReduced: true } : {}),
     },
-    transfer: deep ? [buffer, deep] : [buffer],
+    transfer: [buffer, deep, float].filter((b) => b !== undefined),
   };
 }
 

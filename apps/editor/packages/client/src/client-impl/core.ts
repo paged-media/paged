@@ -98,6 +98,8 @@ export class EditorShared {
   answered = false;
   readonly fatalListeners = new Set<(error: Error) => void>();
   hostObjects: HostObjectsAnswerer | null = null;
+  /** Awaited before a PDF export begins (`setBeforePdfExport`). */
+  beforePdfExport: ((client: CanvasClient) => Promise<void>) | null = null;
   dataBridge: DataBridgeHost | null = null;
   /** The engine's session font registry as the clients filled it. */
   readonly fontRegistry: RegistryFace[] = [];

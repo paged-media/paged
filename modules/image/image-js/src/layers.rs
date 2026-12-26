@@ -132,6 +132,7 @@ use image_kernels::KernelDef;
 
 use crate::fill::{f16_to_rgba8, rgba8_to_f16};
 use crate::ingest::{AdjustParams, IngestError};
+use crate::psd_vector_mask::{editable_vector_mask, group_mask, plate_mask, plate_user_mask};
 use crate::stroke::blend_kernel;
 
 /// How deeply groups may nest. Each open level parks a full-canvas
@@ -142,6 +143,7 @@ const MAX_GROUP_DEPTH: usize = 8;
 
 // The GPU-resident fold (the composite's implementation).
 mod fold;
+mod fold_guard;
 // Typed adjustments, fill layers, blending options, locks, comps.
 pub mod adjust_ops;
 pub use adjust_ops::{AdjustmentOps, GpuPlan, ADJUSTMENT_KINDS};
@@ -166,6 +168,7 @@ pub mod mask;
 #[cfg(test)]
 mod parity_tests;
 // Selection steps, document channels and paths (ADR 470).
+pub(crate) mod mask_target;
 mod masking_ops;
 // Vector masks, shape layers and the paths as geometry (ADR 476).
 mod vector_ops;
@@ -1241,7 +1244,7 @@ impl HistoryKind {
 }
 
 /// Per layer id, straight RGBA8 at the canvas extent.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct HistoryStates {
     open: std::collections::HashMap<u32, Arc<[u8]>>,
     previous: std::collections::HashMap<u32, Arc<[u8]>>,
@@ -1417,7 +1420,8 @@ impl LayerStack {
             .groups
             .iter()
             .enumerate()
-            .map(|(g, plate)| LayerGroup {
+            .map(|(g, plate)| (g, plate, group_mask(plate, width, height)))
+            .map(|(g, plate, (mask, mask_enabled))| LayerGroup {
                 id: group_id(g),
                 name: if plate.name.is_empty() {
                     format!("Group {}", g + 1)
@@ -1429,13 +1433,8 @@ impl LayerStack {
                 pass_through: &plate.blend_key == b"pass",
                 blend: psd_blend_kernel(&plate.blend_key),
                 parent: plate.parent.map(group_id),
-                mask: plate.mask.as_ref().map(|m| {
-                    Arc::new(
-                        SelectionCoverage::from_data(width, height, m.coverage.clone())
-                            .expect("a canvas-extent mask"),
-                    )
-                }),
-                mask_enabled: plate.mask.as_ref().is_none_or(|m| m.enabled),
+                mask,
+                mask_enabled,
                 color: 0,
             })
             .collect();
@@ -1484,10 +1483,10 @@ impl LayerStack {
             // user mask alone is the layer's mask and the vector mask
             // multiplies in live. One with a density or feather of its own
             // folds into the one mask (`psd_vector_mask::plate_mask`).
-            let editable_vector = crate::psd_vector_mask::editable_vector_mask(plate);
+            let editable_vector = editable_vector_mask(plate);
             let mask = match editable_vector {
-                Some(_) => crate::psd_vector_mask::plate_user_mask(plate, width, height),
-                None => crate::psd_vector_mask::plate_mask(plate, width, height),
+                Some(_) => plate_user_mask(plate, width, height),
+                None => plate_mask(plate, width, height),
             };
             let mut vector_mask = editable_vector.map(|v| {
                 Arc::new(crate::vectors::LayerVectorMask::from_psd_mask(
@@ -1661,7 +1660,7 @@ impl LayerStack {
             mode: if import.converted_from_cmyk {
                 crate::color_mode::DocMode {
                     mode: crate::color_mode::ColorMode::Cmyk,
-                    cmyk_profile: None,
+                    profile: None,
                     table: None,
                 }
             } else {
@@ -1837,10 +1836,10 @@ impl LayerStack {
     /// layer comp's recorded positions — pixels at the old extent — are
     /// dropped (its visibility and appearance still apply).
     ///
-    /// A TYPE layer's pixels moved with the canvas; its source follows: a
-    /// crop or Canvas Size moves its frame, Image Size scales it (and the
-    /// text re-renders at the new size), and a rotation, flip or
-    /// straighten — which upright text cannot follow — rasterizes it.
+    /// A TYPE layer's pixels moved with the canvas and its source follows
+    /// (image ADR 494): its frame moves, turns, mirrors and scales. A
+    /// resampling op leaves its render due. A perspective crop, which no
+    /// text transform can hold, rasterizes it.
     fn after_canvas_op(&mut self, op: CanvasOp, (old_w, old_h): (u32, u32)) {
         // The workspace (guides, count marks, notes, slices) moves with the
         // image through the same point map the paths take (image ADR 475).
@@ -1849,33 +1848,18 @@ impl LayerStack {
             .map_canvas(|p| masking_ops::map_point(op, old_w, old_h, p), ow, oh);
         for layer in &mut self.layers {
             if let LayerKind::Type(t) = &mut layer.kind {
-                let moved = match op {
-                    CanvasOp::Crop { x, y, .. } => Some((-f64::from(x), -f64::from(y))),
-                    CanvasOp::Resize {
-                        width,
-                        height,
-                        anchor_x,
-                        anchor_y,
-                    } => Some((
-                        (f64::from(width) - f64::from(old_w)) * f64::from(anchor_x) / 2.0,
-                        (f64::from(height) - f64::from(old_h)) * f64::from(anchor_y) / 2.0,
-                    )),
-                    _ => None,
+                let map = |p: [f64; 2]| {
+                    let p = p.map(|v| v as f32);
+                    masking_ops::map_point(op, old_w, old_h, p).map(f64::from)
                 };
-                match (op, moved) {
-                    (_, Some((dx, dy))) => {
-                        t.source.frame.translate(dx, dy);
+                let affine = !matches!(op, CanvasOp::Perspective { .. });
+                match t.source.mapped(map).filter(|_| affine) {
+                    Some(source) => {
+                        t.source = source;
+                        t.stale |= !op.is_exact();
                         t.psd = None;
                     }
-                    (CanvasOp::Resample { width, height, .. }, None) => {
-                        t.source = t.source.scaled(
-                            f64::from(width) / f64::from(old_w.max(1)),
-                            f64::from(height) / f64::from(old_h.max(1)),
-                        );
-                        t.stale = true;
-                        t.psd = None;
-                    }
-                    _ => layer.kind = LayerKind::Pixels,
+                    None => layer.kind = LayerKind::Pixels,
                 }
                 continue;
             }
@@ -2561,116 +2545,6 @@ impl LayerStack {
             SelectionCoverage::empty(w, h)
         };
         self.set_mask(index, Arc::new(cov))
-    }
-
-    /// Make `index` the active layer and choose what pixel tools write on
-    /// it: its pixels (`mask == false`) or its MASK. Choosing the mask of
-    /// a layer that has none is an error rather than a silent fall back
-    /// to pixels — a stroke the user meant for a mask landing in the
-    /// image would be the worst outcome.
-    pub fn set_edit_target(&mut self, index: usize, mask: bool) -> Result<(), IngestError> {
-        if mask && !self.has_mask(index) {
-            return Err(IngestError::Unsupported(format!(
-                "layer {index} has no mask to edit — add a layer mask first"
-            )));
-        }
-        self.set_active(index)?;
-        self.edit_mask = mask;
-        self.masking.edit_channel = None;
-        Ok(())
-    }
-
-    /// Do pixel tools currently write the ACTIVE layer's mask? True only
-    /// while the mask target was chosen AND the layer still has a mask
-    /// (an undo or a delete can take the mask away under the target).
-    pub fn edit_target_is_mask(&self) -> bool {
-        self.edit_channel().is_some() || (self.edit_mask && self.layers[self.active].mask.is_some())
-    }
-
-    /// The active layer's mask as an OPAQUE GREY RGBA8 plate (`v, v, v,
-    /// 255` per texel) — the buffer a stroke paints when the edit target
-    /// is the mask. Painting a mask is then painting a grey image through
-    /// the very same stroke compositor; [`mask_from_grey`] reads it back.
-    pub fn active_mask_as_grey(&self) -> Option<Arc<[u8]>> {
-        if let Some(ch) = self.edit_channel() {
-            return Some(mask_to_grey(&ch.data));
-        }
-        let m = self.layers[self.active].mask.as_ref()?;
-        Some(mask_to_grey(&m.to_canvas()))
-    }
-
-    /// Replace the ACTIVE layer's MASK, journaling the tiles `damage`
-    /// covers first — the mask twin of [`Self::edit_active`].
-    ///
-    /// The journal entry's scope is `layer id | MASK_SCOPE_BIT`, so the
-    /// one undo list replays it into the MASK of the right layer, even
-    /// when another layer (or that layer's pixels) is the target by then.
-    /// The journal is depth-agnostic, so a one-byte-per-texel mask needs
-    /// nothing from `image-graph` beyond `FlatImage`'s texel size.
-    pub fn edit_active_mask(
-        &mut self,
-        label: &str,
-        damage: Region,
-        mask: SelectionCoverage,
-    ) -> Result<RecordOutcome, IngestError> {
-        let (w, h) = (self.width, self.height);
-        if mask.width() != w || mask.height() != h {
-            return Err(IngestError::Decode(format!(
-                "mask edit is {}×{} for a {w}×{h} canvas",
-                mask.width(),
-                mask.height()
-            )));
-        }
-        if self.edit_channel().is_some() {
-            return self.edit_channel_data(label, damage, mask);
-        }
-        let active = &self.layers[self.active];
-        active.pixels_editable()?;
-        let Some(old) = active.mask.as_ref() else {
-            return Err(IngestError::Unsupported(format!(
-                "layer \"{}\" has no mask to edit",
-                active.name
-            )));
-        };
-        let clipped = damage
-            .intersect(Region::new(0, 0, w, h))
-            .unwrap_or(Region::new(0, 0, 0, 0));
-        let outcome = {
-            // A bounded mask is edited at canvas size (ADR 464).
-            let old = old.canvas();
-            let view = FlatImage::new(w, h, 1, old.data())
-                .ok_or_else(|| IngestError::Decode("layer mask is mis-sized".into()))?;
-            self.journal
-                .record(label, mask_scope(active.id), &view, clipped)
-        };
-        self.layers[self.active].mask = Some(Arc::new(mask).into());
-        if matches!(outcome, RecordOutcome::Recorded { .. }) {
-            self.push_pixel_step();
-        }
-        self.sync_with_journal();
-        Ok(outcome)
-    }
-
-    /// Fold the stack with the ACTIVE layer's mask replaced by `mask` for
-    /// this composite only — how a mask stroke in flight previews. The
-    /// stack is restored before returning, whatever the outcome; nothing
-    /// about the fold itself changes (the mask is an ordinary mask).
-    pub async fn composite_with_active_mask(
-        &mut self,
-        ctx: Option<&GpuContext>,
-        mask: Arc<SelectionCoverage>,
-    ) -> Result<Arc<[u8]>, IngestError> {
-        if self.edit_channel().is_some() {
-            // A channel is not part of the composite: the stroke in
-            // flight shows through the display view (`channel_preview`).
-            self.masking.channel_preview = Some(mask);
-            return self.composite(ctx, None).await;
-        }
-        let i = self.active;
-        let saved = self.layers[i].mask.replace(mask.into());
-        let out = self.composite(ctx, None).await;
-        self.layers[i].mask = saved;
-        out
     }
 
     // ── groups ───────────────────────────────────────────────────────
@@ -3425,6 +3299,9 @@ impl LayerStack {
         if scope & masking_ops::CHANNEL_SCOPE_BIT != 0 {
             return self.apply_channel_entry(scope & !masking_ops::CHANNEL_SCOPE_BIT, undo);
         }
+        if scope & mask_target::FILTER_MASK_SCOPE_BIT != 0 {
+            return self.apply_filter_mask_entry(scope & !mask_target::FILTER_MASK_SCOPE_BIT, undo);
+        }
         let idx = self.layers.iter().position(|l| l.id as u64 == scope)?;
         let (w, h) = (self.width, self.height);
         // The layer's OWN bytes, at its own depth — narrowing here
@@ -3446,27 +3323,6 @@ impl LayerStack {
             self.edit_mask = false;
         }
         self.active = idx;
-        Some(label)
-    }
-
-    /// Replay one MASK journal entry into layer `id`'s mask. The layer
-    /// becomes active with its MASK as the edit target, so the change is
-    /// visibly where it happened.
-    fn apply_mask_entry(&mut self, id: u64, undo: bool) -> Option<String> {
-        let idx = self.layers.iter().position(|l| u64::from(l.id) == id)?;
-        let (w, h) = (self.width, self.height);
-        let mut buf: Vec<u8> = self.layers[idx].mask.as_ref()?.canvas().data().to_vec();
-        let label = {
-            let mut view = FlatImage::new(w, h, 1, buf.as_mut_slice())?;
-            if undo {
-                self.journal.undo(&mut view)
-            } else {
-                self.journal.redo(&mut view)
-            }
-        }?;
-        self.layers[idx].mask = Some(Arc::new(SelectionCoverage::from_data(w, h, buf)?).into());
-        self.active = idx;
-        self.edit_mask = true;
         Some(label)
     }
 
@@ -3743,14 +3599,6 @@ impl LayerStack {
         kept
     }
 
-    /// Take the mode a document was OPENED in (a CMYK, Grayscale or Lab
-    /// file): its pixels already are that mode's colours, so nothing is
-    /// projected and nothing is recorded — the layered save then writes
-    /// the file's own mode back (image ADR 481).
-    pub fn adopt_mode(&mut self, mode: crate::color_mode::DocMode) {
-        self.mode = mode;
-    }
-
     /// Image ▸ Mode ▸ Grayscale / RGB Color / CMYK Color / Lab Color:
     /// every layer's pixels (each at its bounds, its alpha kept) put
     /// through the new mode's space and back ([`crate::color_mode`]), and
@@ -3759,7 +3607,8 @@ impl LayerStack {
     /// object's source and a fill layer's settings are not converted
     /// (their render is; a re-render shows the source's colours).
     pub fn set_mode(&mut self, mode: crate::color_mode::DocMode) -> Result<bool, IngestError> {
-        if self.mode == mode {
+        let rgb = crate::color_mode::ColorMode::Rgb;
+        if self.mode == mode || (self.mode.mode == rgb && mode.mode == rgb) {
             return Ok(false);
         }
         if matches!(
@@ -3785,7 +3634,7 @@ impl LayerStack {
                 mode.mode.label()
             )));
         }
-        let t = crate::color_mode::ModeTransform::new(&mode)?;
+        let t = crate::color_mode::ModeTransform::between(&self.mode, &mode)?;
         let w = self.width;
         self.recorded(mode.mode.label(), None, |s| {
             if let Some(t) = &t {
@@ -3859,6 +3708,9 @@ impl LayerStack {
             })
             .collect();
         let mut px = crate::pixels::Pixels::from_rgba16(&flat).at_depth(depth);
+        if let Some(p) = self.mode.rgb_profile() {
+            px = crate::color_mode::ModeTransform::to_srgb(p)?.project_pixels(&px, w, None);
+        }
         if let Some(t) = crate::color_mode::ModeTransform::new(&mode)? {
             px = t.project_pixels(&px, w, None);
         }
@@ -3948,7 +3800,7 @@ impl LayerStack {
         }
         // A CMYK document folds in its inks (ADR 481) when its plan is
         // separable; otherwise in RGB, as below.
-        if let Some(px) = self.composite_inks(ctx, &plates, depth).await? {
+        if let Some(px) = self.fold_inks(ctx, &plates, depth).await? {
             return Ok(px);
         }
         // Without a device the fold runs on the CPU twins (ADR 480):
@@ -3959,20 +3811,6 @@ impl LayerStack {
                 .await;
         };
         self.fold_on(ctx, &plates, depth).await
-    }
-
-    /// The fold on the device: whole, or tile by tile past the device's
-    /// limits (ADR 480).
-    async fn fold_on(
-        &self,
-        ctx: &GpuContext,
-        plates: &[(usize, Plate)],
-        depth: image_core::SampleDepth,
-    ) -> Result<crate::pixels::Pixels, IngestError> {
-        match self.fold_tile_side(ctx) {
-            Some(side) => self.composite_tiled(Some(ctx), plates, depth, side).await,
-            None => self.composite_resident(ctx, plates, depth).await,
-        }
     }
 
     /// Every visible fill layer whose render is stale, rendered now (for
@@ -4742,7 +4580,7 @@ pub fn smart_render_agreement(
     };
     let mut out = Vec::new();
     for plate in import.layers.iter().filter(|p| p.smart) {
-        let mask = crate::psd_vector_mask::plate_mask(plate, import.width, import.height);
+        let mask = plate_mask(plate, import.width, import.height);
         let mut footprint = 0usize;
         let mut off = 0usize;
         let mut sum = 0u64;

@@ -21,7 +21,9 @@
 // did (editor ADR 1203). The steps, in order:
 //
 //   1. plugins with an edit session outside the document commit it
-//      (`host.document.onWillSave`, bounded);
+//      (`host.document.onWillSave`, bounded). When one cannot, the person
+//      is asked and nothing is stored meanwhile (`prepare-document.ts`,
+//      editor ADR 1259);
 //   2. the engine writes the bytes;
 //   3. an embedding host's `save` action takes them, and that is all;
 //   4. otherwise a commit in the local library (ADR 180) — alongside,
@@ -89,6 +91,7 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { documentRevision } from "../embed/revision";
+import { prepareDocument, type Preparer } from "./prepare-document";
 
 const M = defineMessages("app.savePaged", {
   pagedDocument: "Paged document",
@@ -128,11 +131,7 @@ export interface SavePagedContext {
   scope: EditorScope;
   client: SaveClient;
   /** `host.document.onWillSave`'s registry (v66). */
-  willSave: {
-    run(o: {
-      format: "paged";
-    }): Promise<{ failed: readonly string[]; timedOut: readonly string[] }>;
-  };
+  willSave: Preparer;
   /** The embedding host's save action (concept §8.3), if it has one: the
    *  bytes and the revision they hold (editor ADR 1253). Only its
    *  resolution marks that revision saved. */
@@ -332,6 +331,17 @@ export async function savePagedFile(asked: SavePagedContext): Promise<void> {
     }
     chosen = where;
   }
+  const prepared = await prepareDocument(
+    scope,
+    ctx.willSave,
+    ctx.hostSave ? "host" : "save",
+  );
+  if (prepared === "keep") return;
+  if (prepared === "proceed") {
+    // A copy of the last committed state: this document stays unsaved.
+    await writeCopy(ctx);
+    return;
+  }
   await runReported(ctx, chosen);
 }
 
@@ -343,6 +353,14 @@ export async function savePagedFile(asked: SavePagedContext): Promise<void> {
  */
 export async function savePagedCopy(asked: SavePagedContext): Promise<void> {
   const ctx = ofItsDocument(asked);
+  const prepared = await prepareDocument(ctx.scope, ctx.willSave, "copy");
+  if (prepared !== "keep") await writeCopy(ctx, prepared === "ready");
+}
+
+/** Ask where, and write the document as it stands there. Only a `whole`
+ *  one, with every module's work in it, may become the document's own
+ *  destination and mark it saved. */
+async function writeCopy(ctx: SavePagedContext, whole = false): Promise<void> {
   const { scope } = ctx;
   const handle = getOpenFileHandle(scope);
   const base = await baseNameOf(ctx);
@@ -357,13 +375,20 @@ export async function savePagedCopy(asked: SavePagedContext): Promise<void> {
     reportCancelled(scope, t(M.saveCopy));
     return;
   }
-  if (where.kind === "library" || (where.kind === "file" && where.commit)) {
+  if (
+    whole &&
+    (where.kind === "library" || (where.kind === "file" && where.commit))
+  ) {
     await runReported(ctx, where);
     return;
   }
   // A copy beside the document: its bytes, written or downloaded, and the
   // document's destination and state as they were.
   const bytes = await ctx.client.exportPaged();
+  if (where.kind === "library") {
+    await commitSave(scope, bytes.slice(), suggested);
+    return;
+  }
   const feedback = operationFeedbackOf(scope);
   if (where.kind === "download") {
     (ctx.download ?? browserDownload)(bytes, where.name);
@@ -401,7 +426,9 @@ export async function savePagedToLibrary(
   asked: SavePagedContext,
   name: string,
 ): Promise<void> {
-  await runReported(ofItsDocument(asked), { kind: "library", name });
+  const ctx = ofItsDocument(asked);
+  if ((await prepareDocument(ctx.scope, ctx.willSave, "host")) === "ready")
+    await runReported(ctx, { kind: "library", name });
 }
 
 async function runReported(
@@ -437,21 +464,6 @@ async function runSave(
   chosen: Chosen | null,
 ): Promise<void> {
   const { scope, client } = ctx;
-  // v66 — plugins with an edit session outside the document commit it
-  // first (bounded; a stuck one is reported, not waited on forever), so
-  // the file holds what is on screen.
-  const prepared = await ctx.willSave.run({ format: "paged" });
-  for (const id of [...prepared.failed, ...prepared.timedOut]) {
-    console.warn(
-      `Save (.paged): ${id} did not finish preparing (` +
-        `${prepared.failed.includes(id) ? "threw" : "timed out"}); ` +
-        `saving its last committed state`,
-    );
-    report.dispatch({
-      type: "note",
-      note: { kind: "not-prepared", plugin: id },
-    });
-  }
   const bytes = await client.exportPaged();
   // What the bytes hold: an edit landing while they are written out is
   // not part of this save.

@@ -369,7 +369,7 @@ test.describe("journey · paged.image paint", () => {
     ).toBeLessThanOrEqual(2);
   });
 
-  test("the save-back exporters re-encode the source, and PSD declines a non-PSD source @feat:image.io.save-back @feat:editor-shell.plugin-bundles @level:gesture", async ({
+  test("the save-back exporters re-encode the source, and PSD writes its layers @feat:image.io.save-back @feat:editor-shell.plugin-bundles @level:gesture", async ({
     page,
   }) => {
     const designer = new Designer(page);
@@ -404,22 +404,16 @@ test.describe("journey · paged.image paint", () => {
       );
     }
 
-    // ── PSD — DECLINES, and that is the correct answer, not a gap. The
-    //    PSD lane is a preservation lane: `psdExportBytes()` returns null
-    //    unless the session holds a parsed PSD (`state.psd`), because
-    //    "Paged never destroys a PSD" means the writer patches an existing
-    //    document rather than inventing one from a PNG. Pinned here so the
-    //    day it starts emitting bytes for a non-PSD source, someone has to
-    //    decide that deliberately. ──
+    // ── PSD — the picture's layers in a new file (image ADR 492): a
+    //    source that was never a PSD has no file to patch, so one is
+    //    written from the stack. ──
     const psd = await runExporter(page, EXPORTER.psd);
-    // eslint-disable-next-line no-console
-    console.log(`[journey] paged.image PSD export -> ${JSON.stringify(psd)}`);
-    expect(psd, "the PSD exporter IS registered").not.toEqual({
-      reason: `exporter ${EXPORTER.psd} not registered`,
-    });
-    expect(
-      psd,
-      "PSD export declines a PNG source rather than fabricating a PSD",
-    ).toEqual({ reason: "exporter returned null" });
+    expect(psd, "the PSD exporter produced bytes").not.toHaveProperty("reason");
+    if (!("reason" in psd)) {
+      expect(psd.byteLength).toBeGreaterThan(0);
+      expect(psd.magic.slice(0, 4), "the PSD export starts with 8BPS").toEqual([
+        0x38, 0x42, 0x50, 0x53,
+      ]);
+    }
   });
 });

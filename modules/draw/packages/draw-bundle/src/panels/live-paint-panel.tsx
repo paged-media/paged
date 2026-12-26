@@ -56,7 +56,6 @@ import * as React from "react";
 
 import {
   applyDeleteLivePaintFace,
-  applyRegenerateLivePaint,
   applyReleaseLivePaint,
   applySelectLivePaintFaces,
   applyMakeLivePaintGroup,
@@ -80,6 +79,8 @@ import {
   type LivePaintRegionFilter,
   type LivePaintRegionList,
 } from "../commands/live-paint-regions";
+import type { LivePaintQuestion } from "../commands/live-paint-succession";
+import { applyRegenerateLivePaint } from "../commands/live-paint-update";
 import { getLivePaintFill, setLivePaintFill } from "../handlers/live-paint";
 import { linkIndex } from "../link-index";
 import { usePanelReload } from "./use-panel-reload";
@@ -93,13 +94,20 @@ import {
   useConfirm,
 } from "@paged-media/panel-kit";
 import { RecipeAutoUpdateToggle } from "./recipe-auto-update-toggle";
+import {
+  CloseGapButton,
+  EdgeStrokeRow,
+  GapSizeRow,
+  PaintedEdges,
+  UpdateQuestions,
+} from "./live-paint-sections";
 import { PanelIntro } from "./panel-parts";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("draw.livePaintPanel", {
   summary:
     "Fill the areas where the selected paths overlap; after you edit the paths, choose Update this to update the fills.",
-  note: "A live paint group remembers its paths and a color for each area, and each filled area is a real shape placed over that region. While Update automatically is on, editing a path updates the group in the same undo step; with it off, nothing is repainted until you choose Update this, which rebuilds every area that still exists and removes the fills of areas that are gone or open. Paths must actually touch to enclose an area: gaps are not closed for you, and Show edge marks where a path stops short. Edges cannot be painted. A group can have at most 1000 paths and 100 000 areas, and one too complex to work out in reasonable time is refused. Filled areas are placed on top of the other objects, over the inner half of the strokes around them. Making and releasing a group and deleting a fill change the group's record outside undo.",
+  note: "A live paint group remembers its paths and a color for each area, and each filled area is a real shape placed over that region, under the paths that bound it. While Update automatically is on, editing a path updates the group in the same undo step; with it off, nothing is repainted until you choose Update this. An update moves each color to what its area became. If an area was split, or areas of different colors were joined, it asks, and that paint stays as it is until you answer. Hold Shift with the Bucket to paint an edge: its stroke is placed over the path, which keeps its own. Show edge marks where a path stops short; Close gaps up to treats small gaps as closed, and Close gap repairs the path. A group can have at most 1000 paths and 100 000 areas, and one too complex to work out in reasonable time is refused. Undo takes the group's record back with the artwork.",
   rowLabel:
     "{members, plural, one {# member} other {# members}} · {faces, plural, one {# painted face} other {# painted faces}}",
   heading: "Live paint",
@@ -128,20 +136,21 @@ const M = defineMessages("draw.livePaintPanel", {
   focusHint:
     "Focus or point at a region to outline it on the page; the selection stays as it is.",
   removeQuestion: "Remove the fill of {region}?",
-  removeDetails:
-    "Undo puts the shape back, but not into the group's record, so the next update removes it.",
+  removeDetails: "Undo puts it back.",
   removeAction: "Remove fill",
   releaseQuestion: "Release {name}?",
   releaseDetails:
-    "The paths and fills stay as ordinary artwork. Undo cannot restore the group's record.",
+    "The paths, fills and edge strokes stay as ordinary artwork. Undo brings the group back.",
   releaseAction: "Release",
   lossQuestion:
     "{count, plural, one {Updating will remove # fill} other {Updating will remove # fills}}.",
   lossDetails:
-    "An edited path changed these regions, so they no longer exist: {regions}. Undo restores the fills, but not the group's record.",
+    "An edited path changed these regions, so they no longer exist: {regions}. Undo restores them.",
   lossAction: "Update anyway",
+  lostEdges:
+    "{count, plural, one {# painted edge is gone, with its stroke.} other {# painted edges are gone, with their strokes.}}",
   regionFill: "{region} · {fill}",
-  lossUndo: "Undo restores the fills, but not the group's record.",
+  lossUndo: "Undo restores them.",
   openedWarn:
     "The edited edge opens region {n}. Updating will remove its {fill} fill.",
   emptyFill: "Empty",
@@ -247,6 +256,12 @@ export function makeLivePaintPanel(host: BundleHost): {
       face: string;
     } | null>(null);
 
+    // What an update has to ask about a group, once Update was chosen.
+    const [asking, setAsking] = React.useState<{
+      group: string;
+      questions: LivePaintQuestion[];
+    } | null>(null);
+
     // WHAT A RELOAD COSTS (`test/panels/live-paint-panel.dom.test.tsx`, and
     // it may only go down): the recipe part once, and — once per document
     // REVISION, not per reload — the links (out of the walk every panel
@@ -281,10 +296,11 @@ export function makeLivePaintPanel(host: BundleHost): {
         }
         // The arrangement once per document revision per group, and only
         // for a group that has something to list: one the selection names
-        // or one with painted regions.
+        // or one with something painted or bridged.
         const lists: Record<string, LivePaintRegionList> = {};
         for (const g of library.groups) {
-          if (g.id !== group?.id && g.faces.length === 0) continue;
+          const listed = g.faces.length || g.edges?.length || g.gapSize;
+          if (g.id !== group?.id && !listed) continue;
           const list = await readLivePaintRegions(host, g);
           if (!live()) return;
           if (list) lists[g.id] = list;
@@ -400,7 +416,12 @@ export function makeLivePaintPanel(host: BundleHost): {
       const loss = await livePaintRegenerateLoss(host, group);
       const regenerate = () =>
         void run(() => applyRegenerateLivePaint(host, { groupId: group.id }));
-      if (!loss || loss.lost.length === 0) {
+      if (loss && loss.questions.length > 0) {
+        setAsking({ group: group.id, questions: loss.questions });
+        return;
+      }
+      const count = loss ? loss.lost.length + loss.edges.length : 0;
+      if (!loss || count === 0) {
         regenerate();
         return;
       }
@@ -412,6 +433,8 @@ export function makeLivePaintPanel(host: BundleHost): {
           fill: fillName(f.fill),
         }),
       );
+      if (loss.edges.length > 0 && loss.lost.length > 0)
+        details.push(s.t(M.lostEdges, { count: loss.edges.length }));
       details.push(
         retired.length > 0
           ? s.t(M.lossDetails, {
@@ -430,7 +453,10 @@ export function makeLivePaintPanel(host: BundleHost): {
         `regenerate:${group.id}`,
         regenerate,
         {
-          question: s.t(M.lossQuestion, { count: loss.lost.length }),
+          question:
+            loss.lost.length > 0
+              ? s.t(M.lossQuestion, { count: loss.lost.length })
+              : s.t(M.lostEdges, { count: loss.edges.length }),
           details: details.join(" "),
           action: s.t(M.lossAction),
         },
@@ -487,6 +513,8 @@ export function makeLivePaintPanel(host: BundleHost): {
             ))}
           </FieldSelect>
         </div>
+
+        <EdgeStrokeRow host={host} swatches={swatches} />
 
         {groups.length === 0 ? (
           <div style={mutedStyle}>{s.t(M.empty)}</div>
@@ -555,6 +583,29 @@ export function makeLivePaintPanel(host: BundleHost): {
               <div style={mutedStyle}>{livePaintRowLabel(group)}</div>
               {confirm.dialogFor(`regenerate:${group.id}`)}
               {confirm.dialogFor(`release:${group.id}`)}
+              {asking?.group === group.id ? (
+                <UpdateQuestions
+                  host={host}
+                  groupId={group.id}
+                  questions={asking.questions}
+                  swatchName={fillName}
+                  run={run}
+                  onDone={() => setAsking(null)}
+                />
+              ) : null}
+              <GapSizeRow
+                host={host}
+                group={group}
+                list={regions[group.id]}
+                run={run}
+              />
+              <PaintedEdges
+                host={host}
+                group={group}
+                list={regions[group.id]}
+                swatchName={fillName}
+                run={run}
+              />
               {regions[group.id] ? (
                 <div
                   style={rowStyle}
@@ -675,6 +726,14 @@ export function makeLivePaintPanel(host: BundleHost): {
                       >
                         {s.t(M.showEdge)}
                       </button>
+                    ) : null}
+                    {open ? (
+                      <CloseGapButton
+                        host={host}
+                        groupId={group.id}
+                        gaps={region.gaps.map((g) => g.id)}
+                        run={run}
+                      />
                     ) : null}
                     {record ? (
                       <>

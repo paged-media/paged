@@ -54,6 +54,9 @@ export const S = defineMessages("image.status", {
     "WebGPU unavailable — the adjusted export needs a device.",
   commitNeedsAnImageIngestedFrom:
     "Commit needs an image ingested from a frame in the document.",
+  committedInRgb:
+    "The file has no CMYK profile, so the frame holds the picture in RGB.",
+  nothingToCommit: "Nothing has changed since the last commit.",
   committingTheImageToTheDocument: "Committing the image to the document…",
   noPatternDefinedUseDefinePattern:
     "No pattern defined — use Define pattern first.",
@@ -234,10 +237,8 @@ export const S = defineMessages("image.status", {
   exportNoteJxlLossless: "JPEG XL is written lossless.",
   exportNoteNoMetadata:
     "This format carries no metadata or color profile; none was written.",
-  layeredTiffNeedsPsd:
-    "A TIFF with layers is written from a PSD: open the image from a PSD first.",
   layeredTiffExported:
-    "{file} — a TIFF with the PSD's layers (Photoshop reopens them).",
+    "{file} — a TIFF with the image's layers (Photoshop reopens them).",
   exportProfileSet: "CMYK profile: {name}.",
   noProfileChosen: "No profile chosen.",
   saveBackReady: "{note} {file}, {bytes} bytes — ready.",
@@ -249,7 +250,10 @@ export const S = defineMessages("image.status", {
     "{file} handed to the host's save path (a browser download cannot report a cancel, so this is delivery, not proof of a file on disk).",
   saveDeclined: "The host declined to save {file}.",
   psdExport: "PSD export — {note}.",
-  psdExportFlattened: "PSD export flattened: {reason}.",
+  psdExportPending:
+    "The PSD was not exported: the panel's adjustments are in no layer yet. Add them as an adjustment layer, or use Apply to file for one flattened layer.",
+  psdExportRefused:
+    "The PSD was not exported: its layers cannot be written ({reason}).",
   gpuOnlyKernel: "WebGPU unavailable — {label} is a GPU-only kernel.",
   applied: "{label} applied.",
   sampledAverage: "Sampled {colour} at {x}, {y} ({size}×{size} average).",
@@ -339,6 +343,8 @@ export const S = defineMessages("image.status", {
     "Baked the adjustments into layer “{name}” (undoable) and reset the panel to identity — the chain now lives in those pixels.",
   croppedStraightened:
     "Cropped to {width}×{height} (straightened {angle}° — bilinear resample) (document unchanged — engine source only; Apply to recomposite).",
+  croppedType:
+    "Cropped in perspective. Text cannot follow that, so these layers are now pixels: {layers}. Undo brings the text back.",
   cropped:
     "Cropped to {width}×{height} (document unchanged — engine source only; Apply to recomposite).",
   compositedMasked:

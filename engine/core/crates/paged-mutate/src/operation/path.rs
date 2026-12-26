@@ -168,3 +168,19 @@ pub enum FaceSelectMode {
     Keep,
     Remove,
 }
+
+/// Engine ADR 1506 — one piece of a split item: a whole outline, in the
+/// item's own coordinates.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct PathPieceSpec {
+    pub anchors: Vec<PathAnchorSpec>,
+    /// Where each contour starts; empty: one contour.
+    #[serde(default)]
+    pub subpath_starts: Vec<usize>,
+    /// Which contours are open; empty: all closed.
+    #[serde(default)]
+    pub subpath_open: Vec<bool>,
+}

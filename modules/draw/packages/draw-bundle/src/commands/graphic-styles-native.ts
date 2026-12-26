@@ -26,8 +26,8 @@
 // so a file another document exported, and a bare library part, both
 // import. IMPORT adds every style of the file under a fresh id (a name
 // already in the library gets " 2", " 3", …) — nothing in the document
-// is linked or changed, so it is a library write only (outside the undo
-// stack, like every library write). EXPORT writes the whole library, or
+// is linked or changed, so it is a library write only, and one undo
+// step. EXPORT writes the whole library, or
 // the styles named, through the host's save door (and answers the JSON,
 // so a typed caller and a test need no file system).
 //
@@ -56,6 +56,7 @@ import {
   type GraphicStyleLibrary,
 } from "./graphic-styles";
 import { hostHere } from "../open-document";
+import { oneStep } from "../step-host";
 
 const M = defineMessages("draw.graphicStyleLibrary", {
   import: "Graphic Styles: Import library…",
@@ -200,7 +201,7 @@ export async function importGraphicStyles(
   host: BundleHost,
   json?: string,
 ): Promise<GraphicStyle[]> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = IMPORT_GRAPHIC_STYLES_COMMAND_ID;
   let text = json;
   if (text === undefined) {
@@ -254,7 +255,7 @@ export async function mergeGraphicStylesIn(
   ids: readonly string[],
   name?: string,
 ): Promise<GraphicStyle | null> {
-  host = hostHere(host);
+  host = oneStep(host);
   const label = MERGE_GRAPHIC_STYLES_COMMAND_ID;
   const library = await readGraphicStyleLibrary(host);
   const picked = ids

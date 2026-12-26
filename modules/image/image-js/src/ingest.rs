@@ -36,7 +36,7 @@
 use std::sync::Arc;
 
 use image_codecs::raw::{RawSource, RawTarget};
-use image_codecs::{ImageSource, MemoryByteSource, Orientation, RasterSource};
+use image_codecs::{ImageSource, MemoryByteSource, RasterSource};
 use image_core::{
     AlphaMode, ChannelLayout, ColorSpaceRef, NamedSpace, PixelFormat, Region, SampleDepth,
     TileSliceMut, Transfer,
@@ -60,6 +60,8 @@ use image_kernels::families::conv::{
 use image_kernels::families::geom::{RotateBilinearParams, GEOM_ROTATE_BILINEAR};
 use image_pipeline::Pipeline;
 use image_psd::PsdFile;
+
+use crate::orient::{apply_orientation, orient_pixels, orientation_of};
 
 #[derive(Debug, thiserror::Error)]
 pub enum IngestError {
@@ -745,10 +747,14 @@ fn decode_psd(bytes: &[u8]) -> Result<DecodedImage, IngestError> {
         width: composite.width,
         height: composite.height,
         rgba: composite.rgba.into(),
-        // An RGB PSD's own profile (resource 1039) is not applied yet —
-        // stated as assumed rather than silently claimed as managed. The
-        // CMYK branch above does read it.
-        display: crate::display::DisplayTreatment::AssumedSrgb,
+        // Its numbers stay in its own space, as its layers' do; what is
+        // written from them carries the profile (image ADR 492).
+        display: match file.resources.icc_profile() {
+            Some(p) if crate::display::is_another_rgb(p) => {
+                crate::display::DisplayTreatment::ProfileKept
+            }
+            _ => crate::display::DisplayTreatment::AssumedSrgb,
+        },
         depth_reduced: composite.depth_reduced,
     })
 }
@@ -965,17 +971,12 @@ fn decode_source(mut source: RasterSource<MemoryByteSource>) -> Result<DecodedIm
             .map(|b| f32::from_ne_bytes(*b))
             .collect();
         let px = crate::pixels::Pixels::from_rgba32f(&f);
-        let (px, w, h) = if orientation == Orientation::TopLeft {
-            (px, w, h)
-        } else {
-            let (b, w2, h2) = apply_orientation(px.to_rgba8().into_owned(), w, h, orientation);
-            (crate::pixels::Pixels::from_rgba8(b.into()), w2, h2)
-        };
+        let (px, w, h) = orient_pixels(px, w, h, orientation);
         return Ok(DecodedImage {
             width: w,
             height: h,
             display: crate::display::DisplayTreatment::Float32,
-            depth_reduced: depth_reduced || !px.is_float(),
+            depth_reduced,
             rgba: px,
         });
     }
@@ -1003,19 +1004,23 @@ fn decode_source(mut source: RasterSource<MemoryByteSource>) -> Result<DecodedIm
             }
         };
         let px = crate::pixels::Pixels::from_rgba16(&samples);
-        let (px, w, h) = if orientation == Orientation::TopLeft {
-            (px, w, h)
-        } else {
-            // Reorientation is written against RGBA8; narrow first
-            // rather than silently skip the rotation, and say so.
-            let (b, w2, h2) = apply_orientation(px.to_rgba8().into_owned(), w, h, orientation);
-            (crate::pixels::Pixels::from_rgba8(b.into()), w2, h2)
+        let (px, w, h) = orient_pixels(px, w, h, orientation);
+        // The 8-bit lane's display transform, at 16 bits.
+        let (px, display) = match embedded_icc.as_deref() {
+            Some(p) if crate::display::is_another_rgb(p) => {
+                let t = crate::color_mode::ModeTransform::to_srgb(p)?;
+                (
+                    t.project_pixels(&px, w, None),
+                    crate::display::DisplayTreatment::Managed,
+                )
+            }
+            _ => (px, crate::display::DisplayTreatment::AssumedSrgb),
         };
         return Ok(DecodedImage {
             width: w,
             height: h,
-            display: crate::display::DisplayTreatment::AssumedSrgb,
-            depth_reduced: depth_reduced || !px.is_16bit(),
+            display,
+            depth_reduced,
             rgba: px,
         });
     }
@@ -1126,58 +1131,6 @@ fn decode_source(mut source: RasterSource<MemoryByteSource>) -> Result<DecodedIm
         // it look like an 8-bit original.
         depth_reduced,
     })
-}
-
-/// The TIFF/EXIF orientation value as the eight CIPA cases (1 and any
-/// value outside 1..=8 are the identity).
-fn orientation_of(tag: u16) -> Orientation {
-    match tag {
-        2 => Orientation::TopRight,
-        3 => Orientation::BottomRight,
-        4 => Orientation::BottomLeft,
-        5 => Orientation::LeftTop,
-        6 => Orientation::RightTop,
-        7 => Orientation::RightBottom,
-        8 => Orientation::LeftBottom,
-        _ => Orientation::TopLeft,
-    }
-}
-
-/// Apply an EXIF [`Orientation`] to a tightly-packed straight-RGBA8
-/// buffer, returning the reoriented pixels and the (possibly swapped)
-/// dimensions. The eight cases are the CIPA transforms expressed as a
-/// (flip-x, flip-y, transpose) composition over destination coordinates.
-/// `TopLeft` returns the input untouched.
-fn apply_orientation(rgba: Vec<u8>, w: u32, h: u32, o: Orientation) -> (Vec<u8>, u32, u32) {
-    if o.is_identity() {
-        return (rgba, w, h);
-    }
-    let (wi, hi) = (w as usize, h as usize);
-    // For each orientation, (dst_w, dst_h) and a mapping from destination
-    // (dx, dy) back to source (sx, sy). Derived from the CIPA table; the
-    // four 90°/270° cases transpose (dst dims swap).
-    let swaps = o.swaps_dimensions();
-    let (dw, dh) = if swaps { (hi, wi) } else { (wi, hi) };
-    let mut out = vec![0u8; dw * dh * 4];
-    for dy in 0..dh {
-        for dx in 0..dw {
-            // Map destination → source per orientation.
-            let (sx, sy) = match o {
-                Orientation::TopLeft => (dx, dy), // unreachable (identity)
-                Orientation::TopRight => (wi - 1 - dx, dy), // mirror H
-                Orientation::BottomRight => (wi - 1 - dx, hi - 1 - dy), // 180°
-                Orientation::BottomLeft => (dx, hi - 1 - dy), // mirror V
-                Orientation::LeftTop => (dy, dx), // transpose
-                Orientation::RightTop => (dy, hi - 1 - dx), // 90° CW
-                Orientation::RightBottom => (wi - 1 - dy, hi - 1 - dx), // transverse
-                Orientation::LeftBottom => (wi - 1 - dy, dx), // 270° CW
-            };
-            let s = (sy * wi + sx) * 4;
-            let d = (dy * dw + dx) * 4;
-            out[d..d + 4].copy_from_slice(&rgba[s..s + 4]);
-        }
-    }
-    (out, dw as u32, dh as u32)
 }
 
 /// Run the M4 adjustments chain through Engine A's ASYNC sink and return
@@ -1914,6 +1867,7 @@ mod tests {
     }
 
     use super::*;
+    use image_codecs::Orientation;
 
     /// A 2×1 RGBA image: pixel (0,0) red, (1,0) green — a horizontal pair
     /// so flips/rotations are unambiguous. Each pixel encodes its source

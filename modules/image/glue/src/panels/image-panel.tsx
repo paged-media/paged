@@ -112,6 +112,8 @@ import { MoveSection } from "./sections/move-section";
 import { PatternSection } from "./sections/pattern-section";
 import {
   SmartObjectSection,
+  layerTarget,
+  smartObjectProps,
   SmartTransformDialog,
 } from "./sections/smart-object-section";
 import {
@@ -134,6 +136,7 @@ import {
   RotateDialog,
   TrimDialog,
 } from "./sections/image-dialogs";
+import { NewImageDialog } from "./sections/new-image-dialog";
 import { CurvesTools } from "./sections/curves-tools";
 import {
   ActiveLayerStrip,
@@ -2421,6 +2424,9 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               onCancel={() => void session.cancelContentAwareFill()}
             />
           )}
+          {s.dialog?.kind === "newImage" && (
+            <NewImageDialog session={session} busy={s.busy} />
+          )}
           {s.dialog?.kind === "imageSize" && s.source && (
             <ImageSizeDialog
               key={`${s.source.width}x${s.source.height}`}
@@ -3339,12 +3345,10 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                 session={session}
                 active={s.layers.active}
                 isSmart={s.layers.layers[s.layers.active]?.kind === "smart"}
-                gpu={s.gpu}
                 disabled={disabled}
                 scale={smartScale}
                 onScale={setSmartScale}
-                info={s.smartInfo}
-                nested={s.smartNested}
+                {...smartObjectProps(s)}
               />
             </TaskSection>
             <TaskSection id="hueSat" task="adjust">
@@ -3516,7 +3520,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                   void session.setGroupPassThrough(id, pt)
                 }
                 onMaskClear={(i) => void session.clearLayerMask(i)}
-                editTarget={s.layers.editTarget}
+                editTarget={layerTarget(s.layers)}
                 onAddMask={(i, reveal) => void session.addLayerMask(i, reveal)}
                 onEditTarget={(i, target) => session.setEditTarget(i, target)}
                 onBake={() => void session.bakeAdjustToLayer()}
@@ -3789,10 +3793,6 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               </div>
             </TaskSection>
             <TaskSection id="psd" task="layers">
-              {/* PSD layers — the structural session (mutatable tier): record
-            edits accumulate on the retained parse; Export Center's "PSD
-            (edited)" re-emits preservation-safe. The canvas composite
-            stays the import-time flatten (re-flatten is a follow-up). */}
               {s.psd && (
                 <>
                   <div style={sectionTitle}>

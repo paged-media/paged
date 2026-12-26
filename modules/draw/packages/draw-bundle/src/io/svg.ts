@@ -47,13 +47,16 @@ import type {
   ElementId,
   ExportResult,
   ImportRequest,
+  LossEntry,
   SvgImportRequest,
   SvgImportResult,
 } from "@paged-media/plugin-api";
 
 import { defineMessages, t } from "@paged-media/strings";
-import { resolveTargetPage } from "../target-page";
+import { resolveTargetPage, waitsForDocument } from "../target-page";
 import { hostHere } from "../open-document";
+import { reportLosses } from "./losses";
+import { ImportRefusal } from "./refusal";
 
 const M = defineMessages("draw.svg", {
   importerTitle: "SVG (Scalable Vector Graphics)",
@@ -83,12 +86,15 @@ export interface SvgFileImport {
   /** The elements the batch minted, in mint order (the last one the
    *  import's top item). */
   ids: ElementId[];
+  /** Why nothing landed; null when something did. */
+  refusal: ImportRefusal | null;
 }
 
 /**
  * Import SVG `bytes` through the engine (`document.importSvg`) onto the
- * active page, as ONE undo step, logging every row of its report under
- * `source` (the importer's id) and `name` (the file's). Never throws: a
+ * active page, as ONE undo step, reporting every loss under `source` (the
+ * importer's id) and `name` (the file's), after the ones `before` it (of
+ * the step that made the SVG). Never throws: a
  * host without the door, a document without a page and a refusal are
  * logged and answered with no ids.
  */
@@ -98,28 +104,34 @@ export async function importSvgFile(
   name: string,
   bytes: Uint8Array,
   options: SvgImportRequest = {},
+  before: readonly LossEntry[] = [],
 ): Promise<SvgFileImport> {
   host = hostHere(host);
   if (bytes.byteLength > MAX_SVG_BYTES) {
     host.log.warn(
       `${source}: ${name} is larger than ${MAX_SVG_BYTES >> 20} MB — not imported`,
     );
-    return { result: null, ids: [] };
+    const refusal = new ImportRefusal("tooLarge", undefined, {
+      mb: MAX_SVG_BYTES >> 20,
+    });
+    return { result: null, ids: [], refusal };
   }
   const pageId = options.pageId ?? (await resolveTargetPage(host));
   if (!pageId) {
     host.log.warn(`${source}: no target page — ${name} not imported`);
-    return { result: null, ids: [] };
+    return { result: null, ids: [], refusal: new ImportRefusal("noPage") };
   }
   const result = await host.document.importSvg(bytes, { ...options, pageId });
-  for (const note of result.report.losses) {
-    host.log.warn(`${source}: ${name}: ${note.message} (${note.count}×)`);
-  }
+  reportLosses(host, source, name, [...before, ...result.report.losses]);
   if (!result.applied) {
     host.log.warn(
       `${source}: ${name} not imported — ${result.error ?? "refused"}`,
     );
-    return { result, ids: [] };
+    return {
+      result,
+      ids: [],
+      refusal: new ImportRefusal("unreadable", result.error),
+    };
   }
   const outcome = result.outcome;
   const ids =
@@ -130,26 +142,28 @@ export async function importSvgFile(
     `${source}: imported ${name} through the engine ` +
       `(${result.report.items} items) in 1 undo step`,
   );
-  return { result, ids };
+  const refusal = ids.length === 0 ? new ImportRefusal("nothing") : null;
+  return { result, ids, refusal };
 }
 
 /**
  * Import an `.svg` file — what File ▸ Open runs. The drawing lands where
  * it is drawn and each top-level shape stays its own element. Answers the
- * minted element ids (empty when nothing applied).
+ * minted element ids; throws an `ImportRefusal` when nothing landed.
  */
 export async function importSvg(
   host: BundleHost,
   file: ImportRequest,
 ): Promise<ElementId[]> {
   host = hostHere(host);
-  const { ids } = await importSvgFile(
+  const { ids, refusal } = await importSvgFile(
     host,
     SVG_IMPORTER_ID,
     file.name,
     file.bytes,
     { origin: [0, 0], group: false },
   );
+  if (refusal) throw refusal;
   return ids;
 }
 
@@ -176,9 +190,8 @@ export async function exportSvg(
     return null;
   }
   const result = await host.document.exportSvg({ elementIds: selection });
-  for (const note of result.report.losses) {
-    host.log.warn(`${SVG_EXPORTER_ID}: ${note.message} (${note.count}×)`);
-  }
+  const fileName = await exportFileName(host, ".svg");
+  reportLosses(host, SVG_EXPORTER_ID, fileName, result.report.losses);
   if (result.svg === null) {
     host.log.warn(
       `${SVG_EXPORTER_ID}: the engine did not export (${result.error ?? "no answer"})`,
@@ -187,7 +200,7 @@ export async function exportSvg(
   }
   return {
     bytes: new TextEncoder().encode(result.svg),
-    fileName: await exportFileName(host, ".svg"),
+    fileName,
   };
 }
 
@@ -202,7 +215,9 @@ export function contributeSvgIo(host: BundleHost): Disposable {
       title: t(M.importerTitle),
       extensions: [".svg"],
       mimeTypes: [SVG_MIME],
-      import: (file) => void importSvg(host, file),
+      import: async (file) => {
+        if (!(await waitsForDocument(host, file))) await importSvg(host, file);
+      },
     }),
     host.contribute.exporter({
       id: SVG_EXPORTER_ID,

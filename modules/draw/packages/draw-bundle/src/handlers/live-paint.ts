@@ -40,6 +40,10 @@
 // (the swatch's display colour), the Selection the region tint — and a
 // paint drag fills every face it has collected.
 //
+// SHIFT works on EDGES (draw ADR 378): the edge nearest the pointer is
+// marked, and a click or a drag paints it (Bucket, with the stroke set in
+// the panel) or selects its paint (Selection).
+//
 // EVERY engine touch goes through the shared seam
 // (`handlers/planar-regions.ts`): one enumeration per gesture scope,
 // cold-start + face-cap point queries, refusals surfaced with the
@@ -76,7 +80,17 @@ import {
   selectedLivePaintGroup,
   type LivePaintRecipe,
 } from "../commands/live-paint";
-import { createRegionCache, type RegionCache } from "./planar-regions";
+import {
+  LIVE_PAINT_DEFAULT_STROKE,
+  LIVE_PAINT_DEFAULT_WEIGHT,
+  paintLivePaintEdges,
+} from "../commands/live-paint-edges";
+import { livePaintEdgeOutline } from "../commands/live-paint-preview";
+import {
+  createRegionCache,
+  nearestEdge,
+  type RegionCache,
+} from "./planar-regions";
 import { faceShape } from "./preview-shapes";
 import { hostHere } from "../open-document";
 
@@ -100,6 +114,23 @@ export function setLivePaintFill(fill: string | null): void {
   activeFill = fill;
 }
 
+/** What Shift paints an edge with; `stroke: null` takes the paint off. */
+export interface LivePaintStroke {
+  stroke: string | null;
+  weight: number;
+}
+let activeStroke: LivePaintStroke = {
+  stroke: LIVE_PAINT_DEFAULT_STROKE,
+  weight: LIVE_PAINT_DEFAULT_WEIGHT,
+};
+export const getLivePaintStroke = (): LivePaintStroke => activeStroke;
+export function setLivePaintStroke(stroke: LivePaintStroke): void {
+  activeStroke = stroke;
+}
+
+/** How near the pointer is to be to an edge, in CSS px. */
+const EDGE_REACH_PX = 8;
+
 /** Build a Live Paint gesture handler bound to `host` (the B-17 factory
  *  shape — every engine touch is a `host.*` facade). */
 export function createLivePaintHandler(
@@ -117,13 +148,58 @@ export function createLivePaintHandler(
 
   const cache: RegionCache = createRegionCache(host, {
     label,
+    edges: true,
     onFaces: (faces) => {
-      if (machine) render(machine.setRegions(faces));
+      if (!machine) return;
+      const snapshot = machine.setRegions(faces);
+      if (edgeAt) hoverEdge(edgeAt);
+      else render(snapshot);
     },
     onPointFace: (id) => {
       if (machine) render(machine.handle({ type: "region", id }));
     },
   });
+
+  /** Where the pointer is while Shift is held (null: it paints faces). */
+  let edgeAt: [number, number] | null = null;
+  /** The edges a Shift gesture has crossed; null outside one. */
+  let edgeRun: string[] | null = null;
+  let hoveredEdge: string | null = null;
+
+  const showEdges = (): void => {
+    const at = pageId;
+    const ids = new Set([
+      ...(edgeRun ?? []),
+      ...(hoveredEdge ? [hoveredEdge] : []),
+    ]);
+    const shapes = at
+      ? cache
+          .edges()
+          .filter((e) => ids.has(e.id))
+          .map((e) => livePaintEdgeOutline(e, at))
+      : [];
+    if (shapes.length === 0) host.overlay.setToolPreview(null);
+    else host.overlay.setToolPreviews(shapes);
+  };
+  const hoverEdge = (point: [number, number]): void => {
+    edgeAt = point;
+    let reach = EDGE_REACH_PX;
+    try {
+      reach = host.viewport.pxToPt(EDGE_REACH_PX);
+    } catch {
+      // A host with no viewport: the distance is in pt.
+    }
+    hoveredEdge = nearestEdge(cache.edges(), point, reach)?.id ?? null;
+    if (edgeRun && hoveredEdge && !edgeRun.includes(hoveredEdge))
+      edgeRun.push(hoveredEdge);
+    showEdges();
+    if (inputs.length >= 2) cache.sample(inputs, point, "latest");
+  };
+  const leaveEdges = (): void => {
+    edgeAt = null;
+    edgeRun = null;
+    hoveredEdge = null;
+  };
 
   const dropCache = () => {
     cache.drop();
@@ -252,6 +328,29 @@ export function createLivePaintHandler(
     if (pageId) showPicked(pageId, faces);
   };
 
+  /** Paint, or select the paint of, the edges a Shift gesture crossed. */
+  const commitEdges = async (edges: readonly string[]): Promise<void> => {
+    if (!group || edges.length === 0) return;
+    if (mode === "fill") {
+      const { stroke, weight } = activeStroke;
+      const painted = await paintLivePaintEdges(
+        host,
+        group,
+        edges,
+        stroke,
+        weight,
+        label,
+      );
+      if (painted.length > 0) dropCache();
+      return;
+    }
+    const here = hostHere(host);
+    const links = await livePaintLinks(here, group.id);
+    await here.selection.set(
+      links.edges.filter((e) => edges.includes(e.ref.edge)).map((e) => e.id),
+    );
+  };
+
   /** The faces the Selection last picked, kept on a layer of their own. */
   let picked: OverlayLayer | null = null;
   const showPicked = (at: string, faces: readonly string[]): void => {
@@ -296,6 +395,7 @@ export function createLivePaintHandler(
       group = null;
       inputs = [];
       last = null;
+      leaveEdges();
       dropCache();
       picked?.dispose();
       picked = null;
@@ -306,6 +406,12 @@ export function createLivePaintHandler(
       if (!machine || e.button !== 0 || !e.pageId || !e.pagePoint) return;
       pageId = e.pageId;
       clearPicked();
+      if (e.modifiers.shift) {
+        edgeRun = [];
+        hoverEdge(e.pagePoint);
+        return;
+      }
+      leaveEdges();
       const snapshot = machine.handle({ type: "down", point: e.pagePoint });
       render(snapshot);
       sample(e.pagePoint, snapshot.painting);
@@ -315,12 +421,24 @@ export function createLivePaintHandler(
       // interaction, so a move outside a gesture is not discarded.
       if (!machine || !e.pagePoint || !e.pageId) return;
       pageId = e.pageId;
+      if (edgeRun || (e.modifiers.shift && !last?.painting)) {
+        hoverEdge(e.pagePoint);
+        return;
+      }
+      leaveEdges();
       const snapshot = machine.handle({ type: "move", point: e.pagePoint });
       render(snapshot);
       sample(e.pagePoint, snapshot.painting);
     },
     onPointerUp(e: CanvasPointerEvent) {
       if (!machine || !e.pagePoint || e.pageId !== pageId) return;
+      if (edgeRun) {
+        const edges = edgeRun;
+        leaveEdges();
+        host.overlay.setToolPreview(null);
+        void commitEdges(edges);
+        return;
+      }
       const snap = machine.handle({ type: "up", point: e.pagePoint });
       host.overlay.setToolPreview(null);
       const faces = [...snap.collected];
@@ -332,6 +450,7 @@ export function createLivePaintHandler(
     },
     onKey(e: KeyboardEvent) {
       if (e.key === "Escape" && machine) {
+        leaveEdges();
         render(machine.handle({ type: "key", key: "Escape" }));
       }
     },

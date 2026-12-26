@@ -13,12 +13,12 @@
 // cannot stand in for it here: its reader builds the session's model and
 // normalises on the way (a one-stage chain opens as its typed op), where an
 // edit here must keep every field as stored. Versions 1–10 are read;
-// version 10 is written. What follows the manifest's last field (the
+// version 11 is written. What follows the manifest's last field (the
 // channels and paths block, the workspace block) is kept as bytes and
 // written back while the canvas is the one it was read on.
 
 const MAGIC = [0x50, 0x47, 0x49, 0x4c]; // "PGIL"
-export const PGIL_VERSION = 10;
+export const PGIL_VERSION = 11;
 
 export interface PgilRect {
   x: number;
@@ -204,6 +204,9 @@ export interface PgilLayer {
   smart: PgilSmart | null;
   typeLayer?: PgilType | null;
   ext: PgilExt;
+  /** Version 11 (image ADR 493): the inks a CMYK file gave the layer, for
+   *  the pixels they were read with; other pixels are written without. */
+  inks?: { data: Uint8Array; pixels: Uint8Array } | null;
 }
 
 export interface PgilStack {
@@ -605,6 +608,7 @@ export function readPgil(
         tail: e.rest().slice(),
       };
     }
+    const inksSlot = version >= 11 ? opt(r.i64()) : null;
     layers.push({
       id,
       name,
@@ -629,6 +633,7 @@ export function readPgil(
       typeLayer,
       ...(ops !== null ? { ops } : {}),
       ext,
+      ...(inksSlot !== null ? { inks: { data: buf(inksSlot), pixels } } : {}),
     });
   }
   const comps: PgilComp[] = [];
@@ -759,7 +764,7 @@ function trailerHolds(stack: PgilStack, t: PgilTrailer): boolean {
   );
 }
 
-/** Encode a stack as the engine's version-10 export: the manifest first,
+/** Encode a stack as the engine's version-11 export: the manifest first,
  *  then the buffers, slots assigned in the engine's order (as each field
  *  that names one is written: group masks, per layer its pixels, mask and
  *  kind's buffers, then comps, patterns, the mode's, the channels). */
@@ -889,6 +894,7 @@ export function writePgil(stack: PgilStack): Uint8Array[] {
     const eb = e.done();
     w.u32(eb.length);
     w.raw(eb);
+    w.i64(l.inks?.pixels === l.pixels ? slot(l.inks.data) : -1);
   }
   w.u32(stack.comps.length);
   for (const c of stack.comps) {

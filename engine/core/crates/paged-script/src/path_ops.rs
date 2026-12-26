@@ -285,6 +285,27 @@ pub(crate) fn paged_pathfinder_minus_back(
     }))
 }
 
+/// `paged.splitPath(elemId, pieces)` — cut a path into `pieces`, each
+/// `{ anchors, subpathStarts?, subpathOpen? }` in the path's own space
+/// (`Mutation::SplitPath`, engine ADR 1506).
+pub(crate) fn paged_split_path(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let id = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let (Some(element_id), Some(pieces)) = (
+        parse_element_id(&id),
+        from_js::<Vec<paged_mutate::operation::PathPieceSpec>>(args.get_or_undefined(1), ctx),
+    ) else {
+        return Ok(JsValue::from(false));
+    };
+    Ok(apply_bool(&Mutation::SplitPath { element_id, pieces }))
+}
+
 /// `paged.pathfinderFaces(elementIds, faceIds, mode)` — keep or drop the
 /// named faces of the planar arrangement (`Mutation::PathfinderFaces`).
 /// `mode` is the wire `FaceSelectMode`.

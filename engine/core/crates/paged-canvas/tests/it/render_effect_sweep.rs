@@ -3265,6 +3265,29 @@ fn pathfinder_cases(c: &mut Vec<Case>) {
             element_ids: overlapping_ids(m),
         }
     }));
+    c.push(paints("SplitPath", "geometry", |m| {
+        let (front, _) = two_overlapping(m);
+        let element_id = ElementId::Polygon(front);
+        let whole = m.path_anchors(&element_id).expect("a path").anchors;
+        // One corner cut away: what is left covers less.
+        let anchors = whole
+            .iter()
+            .take(3)
+            .map(|a| paged_mutate::operation::PathAnchorSpec {
+                anchor: a.anchor,
+                left: a.left,
+                right: a.right,
+            })
+            .collect();
+        Mutation::SplitPath {
+            element_id,
+            pieces: vec![paged_mutate::operation::PathPieceSpec {
+                anchors,
+                subpath_starts: vec![],
+                subpath_open: vec![],
+            }],
+        }
+    }));
     c.push(paints("PathfinderFaces", "geometry", |m| {
         let ids = overlapping_ids(m);
         let regions = m.planar_regions(&ids, None);

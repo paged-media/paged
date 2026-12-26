@@ -49,7 +49,9 @@ pub use prepress::{
     InkAtPlate, InkAtReading, InkCoverageSummary, InkSummary, PlateCoverageSummary,
 };
 pub mod protocol_history;
+mod text_outlines;
 pub use fonts::{FontAlert, FontFaceResolution, FontSummary, FontUse};
+pub use text_outlines::{TextOutlineRun, TextOutlinesResult};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 mod links;
@@ -61,7 +63,7 @@ pub use documents::{DocumentEntry, DocumentRelayout, OpenMode};
 mod host_objects;
 pub use host_objects::{HostObjectAnswer, HostObjectCall, HostObjectError};
 mod planar;
-pub use planar::{PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
+pub use planar::{PlanarEdgeWire, PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
 
 // MainToWorker / WorkerToMain are `#[serde(flatten)]`-style structs
 // over a discriminated union (`MainToWorkerKind` / `WorkerToMainKind`).
@@ -845,18 +847,18 @@ pub enum MainToWorkerKind {
     ///
     /// With `point` (element-local / raw path space, the space
     /// `PathAnchors` reports) it answers ONLY the face under that point
-    /// — Shape Builder's hover query, which costs N point-in-path tests
-    /// plus one region materialisation instead of a full enumeration.
-    /// Without it, every face comes back.
-    ///
-    /// Pure READ. Face ids are stable for the same inputs, so a hovered
-    /// id can be handed straight to the `pathfinderFaces` mutation.
+    /// — Shape Builder's hover query; without it, every face comes back.
+    /// Face ids are stable for the same inputs, so a hovered id can be
+    /// handed straight to the `pathfinderFaces` mutation.
     /// More than `paged_mutate::planar::MAX_PLANAR_INPUTS` ids is
     /// refused (`found: false`), never truncated.
     RequestPlanarRegions {
         element_ids: Vec<crate::element_selection::ElementId>,
         #[serde(default)]
         point: Option<[f32; 2]>,
+        /// Engine ADR 1508 — list the edges too (`edges`). Not with `point`.
+        #[serde(default)]
+        edges: bool,
     },
     /// Track M — list every `<Layer>` from the loaded document's
     /// designmap. Reply: `Layers`. The Layers panel polls this on
@@ -2282,8 +2284,8 @@ pub enum WorkerToMainKind {
     },
     /// v51 — `ListPagedParts` reply (paths under the requested prefix).
     PagedPartList { paths: Vec<String> },
-    /// v66 — `DeletePagedPart` ack. `existed: false` when there was no
-    /// such part (deleting an absent part is not an error).
+    /// v66 — `DeletePagedPart` ack. `existed: false` (no error): there is
+    /// no such part, or an item of the document names it (engine ADR 1505).
     PagedPartDeleted { existed: bool },
     /// v51 — `ExportPaged` reply: the `.paged` container bytes (mirrors how
     /// `IdmlExported` carries `idml_bytes` as a `number[]` on the wire).
@@ -4403,40 +4405,6 @@ pub struct PathAnchorsResult {
 
 /// B-06 — `RequestNearestPathPoint` reply payload. Coordinates are
 /// in the element's local space (the `PathAnchors` space).
-/// v66 (RFI C-69) — `RequestTextOutlines` reply payload: the frame's
-/// composed glyphs as closed outlines, in PAGE space (the space
-/// `insertPath` takes), grouped into one run per fill colour so each
-/// becomes one compound path. Outlines are exactly the shapes the
-/// renderer fills (the same `FillPath` commands), so what is inserted
-/// looks like what was on screen. Stroked text, gradients on text and
-/// overset text are not included.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TextOutlinesResult {
-    pub id: crate::element_selection::ElementId,
-    pub page_id: PageId,
-    pub runs: Vec<TextOutlineRun>,
-    /// Glyphs left out (stroked, or a non-solid paint).
-    #[serde(default)]
-    pub skipped_glyphs: u32,
-}
-
-/// One fill colour's glyph outlines (see [`TextOutlinesResult`]).
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TextOutlineRun {
-    /// sRGB, 0..1 — the colour the renderer filled with.
-    pub rgb: [f32; 3],
-    /// The CMYK the paint carried, 0..1, when it was a process colour.
-    #[serde(default)]
-    pub cmyk: Option<[f32; 4]>,
-    pub anchors: Vec<PathAnchorTriple>,
-    pub subpath_starts: Vec<u32>,
-    pub glyphs: u32,
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]

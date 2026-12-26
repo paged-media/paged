@@ -759,6 +759,7 @@ pub(super) fn apply_duplicate_nodes(
     dy: f32,
     ids: &[String],
     story_ids: &[String],
+    bare: bool,
 ) -> Result<AppliedOperation, OperationError> {
     // ---- validation: nothing is written before this block ends ----
     let (located, demand) = validate(doc, sources)?;
@@ -832,6 +833,11 @@ pub(super) fn apply_duplicate_nodes(
         // SOURCES never move (clones are appended).
         let r = ref_in_spread(spread, source).expect("validated: the source is on this spread");
         let clone = cloner.clone_ref(spread, stories, r);
+        if bare {
+            if let Some(id) = ref_self_id(spread, clone).map(str::to_string) {
+                spread.labels.remove(&id);
+            }
+        }
         match ref_home(spread, r) {
             Some(RefHome::Root(i)) => spread.frames_in_order.insert(i + 1, clone),
             Some(RefHome::Group(gi, i)) => spread.groups[gi].members.insert(i + 1, clone),
@@ -859,6 +865,7 @@ pub(super) fn apply_duplicate_nodes(
             dy,
             ids: ids.clone(),
             story_ids: story_ids.clone(),
+            bare,
         },
         inverse: Operation::RemoveDuplicates {
             sources: sources.to_vec(),
@@ -866,6 +873,7 @@ pub(super) fn apply_duplicate_nodes(
             dy,
             ids,
             story_ids,
+            bare,
         },
         invalidation: InvalidationHint {
             structural: true,
@@ -1027,6 +1035,7 @@ pub(super) fn apply_remove_duplicates(
     dy: f32,
     ids: &[String],
     story_ids: &[String],
+    bare: bool,
 ) -> Result<AppliedOperation, OperationError> {
     remove_minted(doc, ids, story_ids)?;
 
@@ -1037,6 +1046,7 @@ pub(super) fn apply_remove_duplicates(
             dy,
             ids: ids.to_vec(),
             story_ids: story_ids.to_vec(),
+            bare,
         },
         inverse: Operation::DuplicateNodes {
             sources: sources.to_vec(),
@@ -1044,6 +1054,7 @@ pub(super) fn apply_remove_duplicates(
             dy,
             ids: ids.to_vec(),
             story_ids: story_ids.to_vec(),
+            bare,
         },
         invalidation: InvalidationHint {
             structural: true,

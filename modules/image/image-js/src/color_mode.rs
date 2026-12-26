@@ -134,7 +134,10 @@ impl ColorMode {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DocMode {
     pub mode: ColorMode,
-    pub cmyk_profile: Option<Arc<[u8]>>,
+    /// The profile the document's own numbers are in: a CMYK document's
+    /// press, or an RGB file's own space when that is not sRGB (kept and
+    /// written, never converted: image ADR 492).
+    pub profile: Option<Arc<[u8]>>,
     /// An Indexed document's colours, a Multichannel document's channels,
     /// a Duotone document's specification (image ADR 484).
     pub table: Option<Arc<ModeTable>>,
@@ -296,11 +299,28 @@ impl DocMode {
         DocMode::default()
     }
 
-    /// The mode of a PSD document (`None` for RGB and for the modes the
-    /// stack has no projection for); a CMYK document's profile is its own.
+    /// The RGB space the document's numbers are in, when it is not sRGB.
+    pub fn rgb_profile(&self) -> Option<&Arc<[u8]>> {
+        self.profile
+            .as_ref()
+            .filter(|_| self.mode == ColorMode::Rgb)
+    }
+
+    /// The mode of a PSD document (`None` for plain sRGB and for the modes
+    /// the stack has no projection for); a CMYK document's profile is its
+    /// own, and so is an RGB one's that is not sRGB.
     pub fn of_psd(file: &image_psd::model::PsdFile) -> Option<DocMode> {
         use image_psd::model::ColorMode as P;
         let mode = match file.header.color_mode {
+            // 32-bit light is linear sRGB; its profile says nothing more.
+            P::Rgb if file.header.depth < 32 => {
+                let icc = file.resources.icc_profile()?;
+                return crate::display::is_another_rgb(icc).then(|| DocMode {
+                    mode: ColorMode::Rgb,
+                    profile: Some(Arc::from(icc)),
+                    table: None,
+                });
+            }
             P::Grayscale => ColorMode::Gray,
             P::Cmyk => ColorMode::Cmyk,
             P::Lab => ColorMode::Lab,
@@ -340,7 +360,7 @@ impl DocMode {
         };
         Some(DocMode {
             mode,
-            cmyk_profile: (mode == ColorMode::Cmyk)
+            profile: (mode == ColorMode::Cmyk)
                 .then(|| file.resources.icc_profile().map(Arc::from))
                 .flatten(),
             table: table.map(Arc::new),
@@ -351,7 +371,7 @@ impl DocMode {
     pub fn indexed(colours: Vec<[u8; 3]>) -> DocMode {
         DocMode {
             mode: ColorMode::Indexed,
-            cmyk_profile: None,
+            profile: None,
             table: Some(Arc::new(ModeTable::Palette {
                 colours,
                 transparent: None,
@@ -378,7 +398,7 @@ impl DocMode {
         };
         Some(DocMode {
             mode: ColorMode::Multichannel,
-            cmyk_profile: None,
+            profile: None,
             table: Some(Arc::new(ModeTable::Spots(spots))),
         })
     }
@@ -388,7 +408,7 @@ impl DocMode {
     pub fn projects(&self) -> bool {
         match self.mode {
             ColorMode::Rgb => false,
-            ColorMode::Cmyk => self.cmyk_profile.is_some(),
+            ColorMode::Cmyk => self.profile.is_some(),
             ColorMode::Gray | ColorMode::Lab | ColorMode::Duotone => true,
             ColorMode::Indexed => self.table.as_ref().is_some_and(|t| t.palette().is_some()),
             // From RGB or grey, its inks reproduce every colour they held.
@@ -416,6 +436,40 @@ impl ModeTransform {
         if !mode.projects() {
             return Ok(None);
         }
+        Self::from_space(ProfileRef::Srgb, mode).map(Some)
+    }
+
+    /// The conversion of a document in `from` to `mode`: out of its own
+    /// RGB space first, when it has one.
+    pub fn between(from: &DocMode, mode: &DocMode) -> Result<Option<ModeTransform>, IngestError> {
+        match from.rgb_profile() {
+            None => Self::new(mode),
+            Some(p) if mode.projects() => Self::from_space(ProfileRef::Icc(p), mode).map(Some),
+            Some(p) => Self::to_srgb(p).map(Some),
+        }
+    }
+
+    /// RGB numbers in the space of `profile` as sRGB.
+    pub fn to_srgb(profile: &[u8]) -> Result<ModeTransform, IngestError> {
+        let rgb = |from| {
+            Transform::new(
+                from,
+                Layout::RGB,
+                ProfileRef::Srgb,
+                Layout::RGB,
+                Rendering::default(),
+            )
+            .map_err(cms_err)
+        };
+        Ok(ModeTransform {
+            to: rgb(ProfileRef::Icc(profile))?,
+            back: rgb(ProfileRef::Srgb)?,
+            space: Space::Rgb,
+            palette: None,
+        })
+    }
+
+    fn from_space(from: ProfileRef<'_>, mode: &DocMode) -> Result<ModeTransform, IngestError> {
         let rendering = Rendering::default();
         let (profile, space) = match mode.mode {
             ColorMode::Gray | ColorMode::Duotone => (ProfileRef::Gray(GRAY_GAMMA), Space::Gray),
@@ -423,7 +477,7 @@ impl ModeTransform {
             // The table is sRGB; the transform is the identity.
             ColorMode::Indexed => (ProfileRef::Srgb, Space::Rgb),
             ColorMode::Cmyk => (
-                ProfileRef::Icc(mode.cmyk_profile.as_deref().expect("projects() checked")),
+                ProfileRef::Icc(mode.profile.as_deref().expect("projects() checked")),
                 Space::Cmyk,
             ),
             ColorMode::Rgb | ColorMode::Multichannel => {
@@ -431,8 +485,7 @@ impl ModeTransform {
             }
         };
         let dev = Layout::new(space, false);
-        let to = Transform::new(ProfileRef::Srgb, Layout::RGB, profile, dev, rendering)
-            .map_err(cms_err)?;
+        let to = Transform::new(from, Layout::RGB, profile, dev, rendering).map_err(cms_err)?;
         let back = Transform::new(profile, dev, ProfileRef::Srgb, Layout::RGB, rendering)
             .map_err(cms_err)?;
         let palette = (mode.mode == ColorMode::Indexed)
@@ -443,12 +496,12 @@ impl ModeTransform {
                     .map(<[_]>::to_vec)
             })
             .flatten();
-        Ok(Some(ModeTransform {
+        Ok(ModeTransform {
             to,
             back,
             space,
             palette,
-        }))
+        })
     }
 
     /// Project straight RGB floats (0..=1, three per pixel) in place: to
@@ -878,7 +931,7 @@ mod tests {
         assert!(ModeTransform::new(&DocMode::rgb()).unwrap().is_none());
         let naive = DocMode {
             mode: ColorMode::Cmyk,
-            cmyk_profile: None,
+            profile: None,
             table: None,
         };
         assert!(ModeTransform::new(&naive).unwrap().is_none());
@@ -888,7 +941,7 @@ mod tests {
     fn grayscale_makes_every_pixel_neutral_and_keeps_alpha__feat__image_io_depth_color_modes() {
         let t = ModeTransform::new(&DocMode {
             mode: ColorMode::Gray,
-            cmyk_profile: None,
+            profile: None,
             table: None,
         })
         .unwrap()
@@ -919,7 +972,7 @@ mod tests {
     fn lab_keeps_srgb_within_its_encoding__feat__image_io_depth_color_modes() {
         let t = ModeTransform::new(&DocMode {
             mode: ColorMode::Lab,
-            cmyk_profile: None,
+            profile: None,
             table: None,
         })
         .unwrap()
@@ -968,7 +1021,7 @@ mod tests {
     fn a_region_projects_only_its_pixels__feat__image_io_depth_color_modes() {
         let t = ModeTransform::new(&DocMode {
             mode: ColorMode::Gray,
-            cmyk_profile: None,
+            profile: None,
             table: None,
         })
         .unwrap()
@@ -988,7 +1041,7 @@ mod tests {
     fn a_16bit_projection_stays_16bit__feat__image_io_depth_color_modes() {
         let t = ModeTransform::new(&DocMode {
             mode: ColorMode::Gray,
-            cmyk_profile: None,
+            profile: None,
             table: None,
         })
         .unwrap()
@@ -1029,7 +1082,7 @@ mod tests {
         let bytes = std::fs::read(profile.path()).expect("profile");
         let t = ModeTransform::new(&DocMode {
             mode: ColorMode::Cmyk,
-            cmyk_profile: Some(Arc::from(bytes)),
+            profile: Some(Arc::from(bytes)),
             table: None,
         })
         .unwrap()

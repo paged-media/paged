@@ -111,7 +111,9 @@ export function decodeSizeFor(
  * Decode `bytes` (an original placed file) to RGBA8 through the engine,
  * DOWNSAMPLED to fit `limits` when needed. `natural` is the file's pixel
  * size when the caller knows it (a placed image does), which spares a
- * second decode of an over-cap file. Rejects — never returns a stub — when
+ * second decode of an over-cap file. With it, `side` (the longest side to
+ * decode at) is taken instead of the one `limits` give the whole file: a
+ * caller that crops afterwards fits the crop, not the file. Rejects — never returns a stub — when
  * the host has no decoder or the engine refuses the bytes.
  */
 export async function decodeRasterBytes(
@@ -119,6 +121,7 @@ export async function decodeRasterBytes(
   bytes: Uint8Array,
   limits: TraceLimits,
   natural?: { width: number; height: number },
+  side?: number,
 ): Promise<DecodedRaster> {
   if (!rasterDecoderAvailable(host)) {
     throw new Error(RASTER_DECODER_UNAVAILABLE);
@@ -143,7 +146,13 @@ export async function decodeRasterBytes(
   if (natural && natural.width > 0 && natural.height > 0) {
     sourceWidth = natural.width;
     sourceHeight = natural.height;
-    image = await decode(fit(sourceWidth, sourceHeight));
+    image = await decode(
+      side === undefined
+        ? fit(sourceWidth, sourceHeight)
+        : side < Math.max(sourceWidth, sourceHeight)
+          ? side
+          : undefined,
+    );
   } else {
     // Unknown size: decode inside the edge cap, then shrink further when
     // the area cap still binds.

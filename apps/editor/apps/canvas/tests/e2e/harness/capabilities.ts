@@ -350,6 +350,11 @@ export const CAPABILITIES: Capability[] = [
     status: "supported",
     note: "welds otherId INTO elementId; both must be open paths",
   },
+  {
+    op: "splitPath",
+    status: "supported",
+    note: "the path keeps the first piece, every other piece is a complete copy right above it; pieces are in the path's own space",
+  },
   // planar region verbs (v57, B-22)
   { op: "pathfinderDivide", status: "supported" },
   { op: "pathfinderTrim", status: "supported" },

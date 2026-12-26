@@ -34,7 +34,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [210](210-design-token-bridge.md) | One token file bridges the brand system to the UI substrate | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1209; 2026-12-17 by 1248: blue interface accent, Direct Layout roles, System theme) |
 | [211](211-no-backend.md) | The editor has no backend: documents are local files | Accepted, recorded retroactively 2026-10-02 |
 | [212](212-one-automation-surface.md) | One automation surface for tests, demos and the playground | Accepted, recorded retroactively 2026-10-02 |
-| [213](213-solo-mode.md) | Solo mode is a filter over the same app | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-22) |
+| [213](213-solo-mode.md) | Solo mode is a filter over the same app | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-22, 2026-12-24) |
 | [214](214-operation-sandwich.md) | Every operation is proven by one invariant: model, pixels, byte-identical undo | Accepted, recorded retroactively 2026-10-02 |
 | [215](215-measured-capability-table.md) | The capability table is measured, not declared | Accepted, recorded retroactively 2026-10-02 |
 | [216](216-test-tiers.md) | Test tiers, and where each one gates | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-19) |
@@ -180,6 +180,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1256](1256-an-edit-context-keeps-the-place-it-was-entered-from.md) | An edit context keeps the place it was entered from (selection, exact camera, the docks' tabs) and puts it back when the user goes back; it starts in inspection; its panels open at their homes as temporary tabs; a draft is applied before it leaves and kept on a failed apply; the question lists the unfinished adjustments; the trail offers Return to layout and says what leaving does; the levels say what they change; an absent module is named; one menu button for row menus (extensions ADR 1116) | Accepted 2026-12-18; amends 023, 024, 1214, 1215 |
 | [1257](1257-an-unsupported-browser-is-told-so.md) | A browser that cannot run the editor gets a page that says so and names the ones that can; a server without the isolation headers is named as the cause; the page shows something from the first byte | Accepted 2026-12-24 |
 | [1258](1258-the-print-check-is-the-engines-print-profile.md) | Preflight's print check runs the engine's `print` profile on demand (output intent, bleed and the art that fills it, safety margin, resolution, ink limit, thin lines) and words its findings; the press preset takes the only registered profile or PSO Coated v3, never whichever comes first; one low-resolution floor | Accepted 2026-12-25 |
+| [1259](1259-nothing-is-saved-without-saying-what-is-missing.md) | Nothing is saved without saying what is missing: a module that cannot put its work in the document stops the save, the copy, the host's `save()` or the switch, and the person decides | Accepted 2026-12-23 (amends 1203 and 1250) |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and

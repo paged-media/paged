@@ -35,6 +35,13 @@ their status says so.
 | [369](369-text-to-vector-and-generative-recolor.md) | Text to vector and Generative recolor ride the host's agent and ML doors | Accepted 2026-11-01 |
 | [370](370-vector-editing-with-feedback.md) | Vector editing with feedback: the Pen's named states, a precision magnifier, point-level controls, shape suggestions, and saying what a path operation takes | Accepted 2026-11-14; amended 2026-11-14 (the Pathfinder previews its result through the engine's dry run) |
 | [371](371-live-paint-lists-regions-and-shows-gaps.md) | Live paint lists its regions (All, Filled, Empty) and shows the gap an edit opened; an opened region loses its fill at the next update | Accepted 2026-12-18 (amends 356) |
+| [372](372-an-importer-that-returns-has-imported.md) | An importer that returns has imported: refusals reach the host | Accepted 2026-12-23 |
+| [373](373-outlines-take-all-of-the-text-or-none.md) | Create Outlines takes all of the text or none | Accepted 2026-12-23 |
+| [374](374-recolor-changes-colours-and-nothing-else.md) | Recolor changes colours and nothing else; a spot keeps its plate | Accepted 2026-12-23 |
+| [375](375-a-recipe-is-part-of-the-step-that-draws-it.md) | A recipe is part of the step that draws it; a library this version cannot read is left alone | Accepted 2026-12-23 (amends 355) |
+| [376](376-a-copy-or-a-piece-keeps-the-whole-look.md) | A copy or a piece keeps the whole look; what cannot be copied is named first | Accepted 2026-12-23 |
+| [377](377-an-edited-trace-is-replaced-only-on-request.md) | An edited trace is replaced only on request; a crop is traced at its own resolution | Accepted 2026-12-23 |
+| [378](378-live-paint-paints-edges-and-asks.md) | Live Paint paints edges, closes gaps and asks about split or joined regions | Accepted 2026-12-23 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

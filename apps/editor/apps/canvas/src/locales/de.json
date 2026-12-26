@@ -6513,6 +6513,8 @@
   "app.swatchesBrowser.deleteDetails": "{count, plural, one {Damit gefärbte Objekte verlieren diese Farbe. Rückgängig bringt es zurück.} other {Damit gefärbte Objekte verlieren diese Farben. Rückgängig bringt sie zurück.}}",
   "app.swatchesBrowser.noDeletion": "Der aktive Inhaltstyp unterstützt das Löschen von Farbfeldern nicht",
   "app.swatchesBrowser.reserved": "{name} gehört zu jedem Dokument und kann nicht gelöscht werden.",
+  "app.prepareDocument.notPrepared": "Ein Teil der Arbeit ist noch nicht im Dokument: {reason}",
+  "app.prepareDocument.slow": "es dauerte zu lange",
   "app.themePreview.tints": "Farbfelder, die mit einer Designfarbe verknüpft sind, ändern sich mit ihr.",
   "app.libraryPanel.actionFailed": "Die Bibliothek konnte dies nicht abschließen.",
   "app.printCheck.title": "Druckprüfung",

@@ -35,7 +35,7 @@
 // both HARD-gated on the path model read back after the gesture:
 //   · Knife — a freehand drag across a closed filled rectangle splits it
 //     into two closed pieces along the cut: the rectangle keeps its id
-//     and becomes the left piece, the right piece is a NEW path, and one
+//     and becomes the left piece, the right piece is a NEW rectangle, and one
 //     undo puts the uncut rectangle back (the strip probe the knife
 //     measures with must not leak into the history).
 //   · Scissors (any point) — a click MID-SEGMENT of an open path (not on
@@ -324,7 +324,7 @@ test.describe("journey · paged.draw pro tools", () => {
     expect(before, "the rectangle has a readable box").not.toBeNull();
     expect(before![0]).toBeCloseTo(150, 0);
     expect(before![1]).toBeCloseTo(350, 0);
-    const polysBefore = await treeIds(page, "polygon");
+    const rectsBefore = await treeIds(page, "rectangle");
 
     await invokeCommand(
       page,
@@ -337,10 +337,10 @@ test.describe("journey · paged.draw pro tools", () => {
 
     // The cut adds exactly ONE piece…
     await expect
-      .poll(async () => (await treeIds(page, "polygon")).length, {
+      .poll(async () => (await treeIds(page, "rectangle")).length, {
         timeout: 10_000,
       })
-      .toBe(polysBefore.length + 1);
+      .toBe(rectsBefore.length + 1);
     // …the rectangle keeps its id and is now the LEFT piece (150..250)…
     await expect
       .poll(
@@ -351,9 +351,9 @@ test.describe("journey · paged.draw pro tools", () => {
         },
       )
       .toBe(JSON.stringify([150, 250]));
-    // …and the new path is the RIGHT piece (250..350), closed.
-    const piece = (await treeIds(page, "polygon")).find(
-      (p) => !polysBefore.some((b) => b.id === p.id),
+    // …and the new item, a rectangle as well (engine ADR 1506), is the RIGHT piece (250..350), closed.
+    const piece = (await treeIds(page, "rectangle")).find(
+      (p) => !rectsBefore.some((b) => b.id === p.id),
     )!;
     const pieceX = await xExtentOf(page, piece);
     expect(pieceX?.map(Math.round), "the new piece is the right half").toEqual([
@@ -369,10 +369,10 @@ test.describe("journey · paged.draw pro tools", () => {
     //    probed with is not in the history. ──
     await designer.runCommand("paged.editor.undo");
     await expect
-      .poll(async () => (await treeIds(page, "polygon")).length, {
+      .poll(async () => (await treeIds(page, "rectangle")).length, {
         timeout: 8_000,
       })
-      .toBe(polysBefore.length);
+      .toBe(rectsBefore.length);
     await expect
       .poll(
         async () =>

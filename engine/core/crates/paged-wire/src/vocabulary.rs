@@ -158,6 +158,7 @@ mutation_vocabulary! {
     PathfinderOutline,
     PathfinderMinusBack,
     PathfinderFaces,
+    SplitPath,
     CreateSwatch,
     EditSwatch,
     DeleteSwatch,

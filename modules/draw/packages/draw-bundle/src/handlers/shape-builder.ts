@@ -114,9 +114,8 @@ import {
 import {
   planIsEngineKeep,
   shapeBuildBatchFor,
-  shapeBuildPaints,
+  shapeBuildTransforms,
 } from "../commands/shape-build";
-import { pageOriginOf, SPREAD_ORIGIN, type PageOrigin } from "../page-origin";
 import { hasOval, ovalStandIns } from "./oval-stand-ins";
 import { faceShape } from "./preview-shapes";
 import {
@@ -360,26 +359,20 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
   ): Promise<{
     faces: PlanarFaceWire[];
     matrix: Affine | null;
-    pageOrigin: PageOrigin;
     crossed: string[];
   } | null> => {
     // The frontmost input's PAGE-space transform (raw → page, what the
-    // gesture was drawn in) and its page's origin from the same read (the
-    // pieces are written with the STORED transform — `../page-origin.ts`).
+    // gesture was drawn in).
     const transformOf = (id: ElementId) =>
       here.document.pathAnchors(id).then(
-        (t) => ({
-          matrix: (t?.itemTransform ?? null) as Affine | null,
-          pageOrigin: pageOriginOf(t),
-        }),
-        () => ({ matrix: null, pageOrigin: SPREAD_ORIGIN }),
+        (t) => ({ matrix: (t?.itemTransform ?? null) as Affine | null }),
+        () => ({ matrix: null }),
       );
     if (hasOval(operands)) {
       const probe = await ovalStandIns(here, operands, "shapeBuilder");
       if (!probe) return null;
       let front: Awaited<ReturnType<typeof transformOf>> = {
         matrix: null,
-        pageOrigin: SPREAD_ORIGIN,
       };
       let regions: Awaited<ReturnType<typeof readPlanarRegions>> = null;
       try {
@@ -403,7 +396,6 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       return {
         faces: [...cache.rawFaces()],
         matrix: cache.matrix(),
-        pageOrigin: cache.pageOrigin(),
         crossed: [...snap.collected],
       };
     }
@@ -454,10 +446,8 @@ export function createShapeBuilderHandler(host: BundleHost): GestureHandler {
       mutation = shapeBuildBatchFor(plan, {
         inputs: operands,
         faces: new Map(arrangement.faces.map((f) => [f.id, f])),
-        matrix: arrangement.matrix,
-        pageOrigin: arrangement.pageOrigin,
+        transforms: await shapeBuildTransforms(here, operands),
         pageId: page,
-        paints: await shapeBuildPaints(here, plan, operands),
       });
     }
     if (!mutation) {
@@ -646,7 +636,6 @@ export async function applyShapeBuild(
   if (path.length < 2) return no("a gesture is at least two points");
   const read = await host.document.pathAnchors(operands[0]!).catch(() => null);
   const matrix = (read?.itemTransform ?? null) as Affine | null;
-  const pageOrigin = pageOriginOf(read);
   const regions = await readPlanarRegions(host, operands);
   if (!regions || !regions.found)
     return no(reportPlanarRefusal(host, "shapeBuild", regions));
@@ -662,10 +651,8 @@ export async function applyShapeBuild(
     : shapeBuildBatchFor(plan, {
         inputs: [...operands],
         faces: new Map(regions.faces.map((f) => [f.id, f])),
-        matrix,
-        pageOrigin,
+        transforms: await shapeBuildTransforms(host, operands),
         pageId,
-        paints: await shapeBuildPaints(host, plan, [...operands]),
       });
   if (!mutation) return no("the arrangement no longer holds a crossed face");
   const outcome = await host.document.mutate(mutation);

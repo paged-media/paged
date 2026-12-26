@@ -48,6 +48,8 @@ use image_psd::Container;
 use paged_resample::{resize_rgba8, warp_projective_rgba8, Filter, WarpFilter, Window};
 
 use crate::ingest::IngestError;
+use paged_blend::BlendMode;
+
 use crate::layers::mask::BoundedMask;
 use crate::layers::LayerMask;
 use crate::pixels::{LayerPixels, Pixels};
@@ -558,9 +560,9 @@ impl SmartFilterStack {
                 f.name
             ));
         }
-        if let Some(f) = self.live().find(|f| f.mode != "normal") {
+        if let Some(f) = self.live().find(|f| filter_blend(&f.mode).is_none()) {
             return Err(format!(
-                "the smart filter \"{}\" blends in {} mode, which paged does not draw for a smart filter",
+                "the smart filter \"{}\" blends in the unknown mode \"{}\"",
                 f.name, f.mode
             ));
         }
@@ -698,11 +700,8 @@ pub fn filter_from_psd(f: &SmartFilter) -> SmartFilterEntry {
         b"Mnm " => num(b"Rds ").map(|r| ("minimum", serde_json::json!({ "radius": r }))),
         _ => None,
     };
-    let mode = if f.mode.matches(b"normal") || f.mode.matches(b"Nrml") {
-        "normal".to_string()
-    } else {
-        f.mode.text_lossy()
-    };
+    let mode = f.mode.text_lossy();
+    let mode = filter_blend(&mode).map_or(mode.to_string(), |m| m.id().to_string());
     let (id, values) = mapped.map_or((String::new(), "{}".to_string()), |(i, v)| {
         (i.to_string(), v.to_string())
     });
@@ -795,10 +794,7 @@ pub fn filter_to_psd(e: &SmartFilterEntry) -> Option<SmartFilter> {
         ),
         _ => return None,
     };
-    let mode = match e.mode.as_str() {
-        "normal" | "" => key(b"normal"),
-        m => key(m.as_bytes()),
-    };
+    let mode = filter_blend(&e.mode)?;
     // The descriptor's class name is the filter's display name, which
     // Photoshop writes in its own language (`Gaußscher Weichzeichner`);
     // paged writes the English one.
@@ -810,7 +806,7 @@ pub fn filter_to_psd(e: &SmartFilterEntry) -> Option<SmartFilter> {
         filter_id,
         enabled: e.enabled,
         opacity: f64::from(e.opacity * 100.0).round(),
-        mode,
+        mode: key(mode.descriptor_id().as_bytes()),
         has_options: true,
         fg: [0.0; 3],
         bg: [255.0; 3],
@@ -961,20 +957,52 @@ pub fn dissociate(px: &[u8]) -> Vec<u8> {
         .collect()
 }
 
-/// A filter's result faded over its input by `opacity` (its blending
-/// options; Normal mode).
-pub fn fade(input: &[u8], output: &[u8], opacity: f32) -> Vec<u8> {
+/// The blend mode a smart filter names: by its id, or in a descriptor's
+/// words (a stack stored before image ADR 494).
+pub fn filter_blend(mode: &str) -> Option<BlendMode> {
+    match mode {
+        "" => Some(BlendMode::Normal),
+        m => BlendMode::from_id(m).or_else(|| BlendMode::from_descriptor(m)),
+    }
+}
+
+/// A filter's result over its input by its blending options, straight
+/// RGBA8 `cw` pixels wide. The mode mixes the colours where the input has
+/// any; the result keeps the filter's own alpha (a filter replaces its
+/// input, it is no second layer), and `opacity` fades it in. Dissolve
+/// takes a pixel or leaves it.
+pub fn blend_over(input: &[u8], output: &[u8], opacity: f32, mode: BlendMode, cw: u32) -> Vec<u8> {
     let mut out = output.to_vec();
-    if opacity >= 1.0 {
+    let opacity = opacity.clamp(0.0, 1.0);
+    if opacity >= 1.0 && mode == BlendMode::Normal {
         return out;
     }
-    for (o, b) in out
-        .as_chunks_mut::<4>()
-        .0
-        .iter_mut()
-        .zip(input.as_chunks::<4>().0.iter())
-    {
-        mix_into(o, b, opacity.max(0.0));
+    let unit = |p: &[u8; 4]| [0, 1, 2].map(|c: usize| f32::from(p[c]) / 255.0);
+    let pixels = out.as_chunks_mut::<4>().0.iter_mut();
+    for (i, (o, b)) in pixels.zip(input.as_chunks::<4>().0).enumerate() {
+        if mode == BlendMode::Dissolve {
+            let (x, y) = (i as u32 % cw.max(1), i as u32 / cw.max(1));
+            if !paged_blend::dissolve_keeps(opacity, x, y, 0) {
+                *o = *b;
+            }
+            continue;
+        }
+        let (cs, ab) = (unit(o), f32::from(b[3]) / 255.0);
+        let mixed = mode.blend(unit(b), cs);
+        let c = [0, 1, 2].map(|c: usize| cs[c] * (1.0 - ab) + mixed[c] * ab);
+        // Mixed in floats: the fade rounds once.
+        let (ao, t) = (f32::from(o[3]) / 255.0, opacity);
+        let a = ao * t + ab * (1.0 - t);
+        if a <= 0.0 {
+            *o = [0; 4];
+            continue;
+        }
+        let cb = unit(b);
+        let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+        for k in 0..3 {
+            o[k] = byte((c[k] * ao * t + cb[k] * ab * (1.0 - t)) / a);
+        }
+        o[3] = byte(a);
     }
     out
 }
@@ -1138,6 +1166,27 @@ pub fn blank_psb(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     b
 }
 
+/// The largest side a PSD can have; a larger document is a PSB.
+const PSD_MAX_SIDE: u32 = 30_000;
+
+/// An empty document for a layer stack that came from no Photoshop file
+/// (image ADR 492): a PSD, or a PSB when a side is over 30 000 px. The
+/// layered save writes its layers, mode, depth and merged image into it.
+pub fn new_document(width: u32, height: u32) -> Result<PsdFile, IngestError> {
+    let blank = vec![0u8; width as usize * height as usize * 4];
+    let mut file = PsdFile::parse(&blank_psb(width, height, &blank))
+        .map_err(|e| IngestError::Decode(e.to_string()))?;
+    if width.max(height) <= PSD_MAX_SIDE {
+        file.container = image_psd::Container::Psd;
+    }
+    // An RGB stack's values are sRGB; another mode brings its own profile.
+    file.resources.set_data(
+        crate::psd_write::ICC_PROFILE_ID,
+        &paged_color::cms::srgb_icc(),
+    );
+    Ok(file)
+}
+
 /// The bytes a nested document is saved back as: the layered save into
 /// the PSD/PSB it was opened from, or into a new PSB.
 pub fn contents_bytes(
@@ -1263,7 +1312,10 @@ mod tests {
         assert_eq!(&out[0..4], &[10, 20, 30, 255]);
         assert_eq!(out[4], 105);
         assert_eq!(&out[8..12], &[200, 100, 50, 255]);
-        assert_eq!(fade(&base, &filtered, 0.0)[..4], base[..4]);
+        assert_eq!(
+            blend_over(&base, &filtered, 0.0, BlendMode::Normal, 2)[..4],
+            base[..4]
+        );
     }
 
     #[test]
@@ -1347,5 +1399,50 @@ mod tests {
             region: [0.0; 4],
             px_per_pt: 1.0,
         };
+    }
+
+    /// Multiply of 128 over 128 is 64, faded to 96 at half opacity; the
+    /// result keeps the filter's alpha, and where the input is clear the
+    /// filter's own colour shows.
+    #[test]
+    fn a_smart_filter_blends_in_its_mode() {
+        let input = [128, 128, 128, 255, 10, 20, 30, 0];
+        let output = [128, 128, 128, 255, 200, 100, 50, 255];
+        let at = |opacity| blend_over(&input, &output, opacity, BlendMode::Multiply, 2);
+        assert_eq!(at(1.0), [64, 64, 64, 255, 200, 100, 50, 255]);
+        assert_eq!(at(0.5), [96, 96, 96, 255, 200, 100, 50, 128]);
+
+        // Dissolve leaves each pixel one of the two.
+        let (a, b) = (
+            [10, 10, 10, 255].repeat(400),
+            [240, 240, 240, 255].repeat(400),
+        );
+        let d = blend_over(&a, &b, 0.5, BlendMode::Dissolve, 20);
+        let taken = d.as_chunks::<4>().0.iter().filter(|p| p[0] == 240).count();
+        assert!((150..250).contains(&taken), "{taken}");
+        assert!(d
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|p| p[0] == 240 || p[0] == 10));
+    }
+
+    #[test]
+    fn a_smart_filters_mode_goes_to_photoshop_and_back() {
+        for m in BlendMode::MENU {
+            let entry = SmartFilterEntry {
+                id: "gaussianBlur".into(),
+                values: r#"{"radius":2.0}"#.into(),
+                name: "Gaussian Blur...".into(),
+                enabled: true,
+                opacity: 0.4,
+                mode: m.id().into(),
+                psd: None,
+            };
+            let psd = filter_to_psd(&entry).expect("has a counterpart");
+            assert!(psd.mode.matches(m.descriptor_id().as_bytes()), "{m:?}");
+            assert_eq!(filter_from_psd(&psd).mode, m.id());
+        }
+        assert!(filter_blend("sparkle").is_none());
     }
 }

@@ -88,6 +88,75 @@ impl InkPlanes {
         None
     }
 
+    /// These inks as a session stores them (image ADR 493), for the pixels
+    /// `rgba` they belong to: the bits of a sample, then `C' M' Y' K'` of
+    /// each stored pixel. The alpha is the pixels' own.
+    pub fn stored(&self, rgba: &LayerPixels) -> Option<Vec<u8>> {
+        let [cmy, k] = self.planes_for(rgba, &self.source)?;
+        let sixteen = cmy.is_16bit() || k.is_16bit();
+        let mut out = vec![if sixteen { 16 } else { 8 }];
+        for i in 0..cmy.pixel_count() {
+            for (p, c) in [(&cmy, 0), (&cmy, 1), (&cmy, 2), (&k, 0)] {
+                let v = p.sample16(i, c);
+                if sixteen {
+                    out.extend_from_slice(&v.to_le_bytes());
+                } else {
+                    out.push((v >> 8) as u8);
+                }
+            }
+        }
+        Some(out)
+    }
+
+    /// The inks [`stored`](Self::stored) wrote, for the layer's pixels.
+    pub fn from_stored(rgba: &LayerPixels, bytes: &[u8]) -> Option<InkPlanes> {
+        let source = match rgba {
+            LayerPixels::Canvas(p) => p.clone(),
+            LayerPixels::Bounded(b) => b.px.clone(),
+        };
+        let (bits, bytes) = bytes.split_first()?;
+        let n = source.pixel_count();
+        let samples: Vec<u16> = match bits {
+            8 => bytes.iter().map(|&v| u16::from(v) * 257).collect(),
+            16 => bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| u16::from_le_bytes(*p))
+                .collect(),
+            _ => return None,
+        };
+        if samples.len() != n * 4 {
+            return None;
+        }
+        let depth = if *bits == 16 {
+            image_core::SampleDepth::U16
+        } else {
+            image_core::SampleDepth::U8
+        };
+        let plane = |of: [usize; 3]| {
+            let v: Vec<u16> = (0..n)
+                .flat_map(|i| {
+                    let c = of.map(|c| samples[i * 4 + c]);
+                    [c[0], c[1], c[2], source.sample16(i, 3)]
+                })
+                .collect();
+            Pixels::from_rgba16(&v).at_depth(depth)
+        };
+        let shape = |p: Pixels| match rgba {
+            LayerPixels::Canvas(_) => Some(LayerPixels::Canvas(p)),
+            LayerPixels::Bounded(b) => {
+                crate::pixels::Bounded::new(b.rect, p, b.canvas_w, b.canvas_h)
+                    .map(LayerPixels::Bounded)
+            }
+        };
+        Some(InkPlanes {
+            cmy: shape(plane([0, 1, 2]))?,
+            k: shape(plane([3, 3, 3]))?,
+            source,
+        })
+    }
+
     /// Inks from the import's probing plates: `cmy_ink` and `k_ink` are
     /// RGBA8 in the layer's shape whose colour bytes are TRUE ink (255 =
     /// full) — `PsdFile::layer_plates_rgba8_via` with a transform that

@@ -32,7 +32,7 @@ import type {
 const MAX_KEPT_BYTES = 128 * 1024 * 1024;
 
 type Client = Pick<CanvasClient, "exportPdf"> &
-  Partial<Pick<CanvasClient, "documentRevision">>;
+  Partial<Pick<CanvasClient, "documentRevision" | "settleForPdf">>;
 
 /** One file a client: the last check's. */
 const kept = new WeakMap<
@@ -76,6 +76,8 @@ export async function exportCheckedPdf(
   },
 ): Promise<PdfExportResult> {
   const last = kept.get(client);
+  // Work still open in a module is not in the revision yet (ADR 1259).
+  if (last) await client.settleForPdf?.();
   const now = client.documentRevision;
   const of = last?.result.revision;
   if (last && now && of) {

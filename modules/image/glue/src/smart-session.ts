@@ -39,6 +39,8 @@ export const SO = defineMessages("image.smart", {
   filtersPending:
     "The smart filters of “{layer}” need WebGPU to run; it shows its unfiltered render until then.",
   maskEdited: "Filter mask of “{layer}” changed.",
+  maskPainting:
+    "Painting the filter mask of “{layer}”: black hides the filters, white shows them.",
   contentsOpen:
     "Editing the contents of “{layer}”. Save and close them to update the smart object.",
   contentsSaved: "Contents of “{layer}” saved: the smart object re-rendered.",
@@ -117,11 +119,16 @@ export interface SmartController {
     id: FilterId,
     values: FilterValues,
   ): Promise<boolean>;
-  /** Edit filter `at` (its values, switch, opacity). */
+  /** Edit filter `at` (its values, switch, opacity, blend mode). */
   setFilter(
     index: number,
     at: number,
-    patch: { values?: FilterValues; enabled?: boolean; opacity?: number },
+    patch: {
+      values?: FilterValues;
+      enabled?: boolean;
+      opacity?: number;
+      mode?: string;
+    },
   ): Promise<boolean>;
   removeFilter(index: number, at: number): Promise<boolean>;
   moveFilter(index: number, at: number, to: number): Promise<boolean>;
@@ -132,6 +139,9 @@ export interface SmartController {
     index: number,
     op: "selection" | "invert" | "clear" | "hide-all",
   ): Promise<boolean>;
+  /** Paint the filter mask with the pixel tools (an edit target, no undo
+   *  step). Its filters run once, for the strokes to mix. */
+  paintFilterMask(index: number): Promise<boolean>;
   /** EDIT CONTENTS: open the source as a nested document. */
   openContents(index?: number): Promise<boolean>;
   /** Close the open contents, saving them into the smart object (one
@@ -214,8 +224,8 @@ export function createSmartController(deps: SmartDeps): SmartController {
           e.freeImage(input);
           out = back;
         }
-        if (f.opacity < 1) {
-          const faded = e.smartFilterFade(cur, out, f.opacity).handle;
+        if (f.opacity < 1 || f.mode !== "normal") {
+          const faded = e.smartFilterBlend(cur, out, f.opacity, f.mode).handle;
           if (out !== cur) e.freeImage(out);
           out = faded;
         }
@@ -456,6 +466,7 @@ export function createSmartController(deps: SmartDeps): SmartController {
           if (patch.enabled !== undefined) f.enabled = patch.enabled;
           if (patch.opacity !== undefined)
             f.opacity = Math.min(1, Math.max(0, patch.opacity));
+          if (patch.mode) f.mode = patch.mode;
         },
         t(SO.filtersEdited, { layer: nameOf(index) }),
       );
@@ -517,6 +528,27 @@ export function createSmartController(deps: SmartDeps): SmartController {
         (e) => e.smartFilterMask(index, op),
         t(SO.maskEdited, { layer: nameOf(index) }),
       );
+    },
+
+    async paintFilterMask(index) {
+      const e = engineOr();
+      const src = deps.source();
+      if (!e || !src) return false;
+      try {
+        e.smartFilterMaskTarget(index);
+        const ran = await runFilters(e, index);
+        if (!isOpen(src)) return false;
+        if (!ran) e.layerSetEditTarget(index, "pixels");
+        deps.refreshLayers();
+        if (ran) deps.setStatus(t(SO.maskPainting, { layer: nameOf(index) }));
+        deps.emit();
+        return ran;
+      } catch (err) {
+        if (!isOpen(src)) return false;
+        e.layerSetEditTarget(index, "pixels");
+        deps.refreshLayers();
+        return fail("filter mask", err);
+      }
     },
 
     async openContents(index) {

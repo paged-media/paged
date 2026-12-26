@@ -57,9 +57,11 @@ import * as React from "react";
 
 import {
   applyImageTrace,
+  applyKeepEditedTrace,
   applyRetraceImage,
   imageTraceOf,
   retraceSourceOf,
+  type ImageTraceRecord,
 } from "../commands/image-trace";
 import {
   presetMatching,
@@ -70,6 +72,7 @@ import {
 } from "../commands/trace-presets";
 import { linkIndex } from "../link-index";
 import {
+  bytesPrint,
   sourceNameOf,
   traceEditsOf,
   type TraceEdits,
@@ -100,7 +103,7 @@ const M = defineMessages("draw.imageTracePanel", {
   ignoreWhite: "Ignore white",
   live: "Re-trace on link change",
   liveOn:
-    "On: a new link traces the image again and replaces this trace, hand edits included.",
+    "On: a new link traces the image again and replaces this trace, unless it was edited by hand.",
   liveOff: "Off: a new link leaves this trace as it is.",
   source: "Source · {name}",
   views: "Image trace views",
@@ -111,6 +114,15 @@ const M = defineMessages("draw.imageTracePanel", {
   compareNone: "Nothing to show",
   editsFound:
     "Replacing this trace discards edits in {n, plural, one {# region} other {# regions}}. Trace a copy to retain them.",
+  editsRemoved:
+    "{n, plural, one {# region was} other {# regions were}} deleted by hand and would come back.",
+  editsGroup: "The trace's group has a look of its own, which would be lost.",
+  sampled:
+    "Traced at {width} × {height} px ({percent}% of the image's resolution), {n, plural, one {# path} other {# paths}}",
+  outdated:
+    "The image changed since this trace was made. Replace the trace, trace a copy, or keep it as it is.",
+  keep: "Keep edited",
+  keepHint: "Leave this trace as it is; it no longer follows its image",
   editsNone:
     "No region of this trace was edited by hand ({n, plural, one {# region} other {# regions}} checked).",
   editsUnknown:
@@ -174,6 +186,11 @@ export function makeImageTracePanel(host: BundleHost): {
     /** The last check of the trace's hand edits (on request). */
     const [edits, setEdits] = React.useState<TraceEdits | null>(null);
     const [reloads, setReloads] = React.useState(0);
+    /** What the current trace was made from. */
+    const [made, setMade] = React.useState<{
+      record: ImageTraceRecord | null;
+      outdated: boolean;
+    }>({ record: null, outdated: false });
 
     const reload = usePanelReload(
       host,
@@ -186,6 +203,7 @@ export function makeImageTracePanel(host: BundleHost): {
           setTraced(null);
           setSource(null);
           setSourceName(null);
+          setMade({ record: null, outdated: false });
           return;
         }
         const record = imageTraceOf(
@@ -197,6 +215,14 @@ export function makeImageTracePanel(host: BundleHost): {
         const key = record
           ? `${String(found.id)}|${JSON.stringify(record.options)}`
           : null;
+        const asset = record?.print
+          ? await host.assets.getPlacedImage(String(found.id)).catch(() => null)
+          : null;
+        if (!alive()) return;
+        setMade({
+          record,
+          outdated: asset !== null && bytesPrint(asset.bytes) !== record?.print,
+        });
         setTraced(record ? (record.preset ?? "") : null);
         setSource(record ? found : null);
         setSourceName(record ? sourceNameOf(record) : null);
@@ -234,6 +260,8 @@ export function makeImageTracePanel(host: BundleHost): {
         e.edited > 0
           ? s.t(M.editsFound, { n: e.edited })
           : s.t(M.editsNone, { n: e.regions - e.unknown }),
+        e.removed > 0 ? s.t(M.editsRemoved, { n: e.removed }) : null,
+        e.group ? s.t(M.editsGroup) : null,
         e.unknown > 0 ? s.t(M.editsUnknown, { n: e.unknown }) : null,
       ]
         .filter((x): x is string => x !== null)
@@ -243,7 +271,10 @@ export function makeImageTracePanel(host: BundleHost): {
       if (!found) return;
       confirm.confirm(
         "replace",
-        () => void run(() => applyRetraceImage(host, payload())),
+        () =>
+          void run(() =>
+            applyRetraceImage(host, { ...payload(), replaceEdited: true }),
+          ),
         {
           question: s.t(M.replaceQuestion, { name: sourceName ?? "" }),
           details: editsLine(found),
@@ -413,6 +444,24 @@ export function makeImageTracePanel(host: BundleHost): {
                 ),
               })}
         </div>
+        {made.record?.count !== undefined && (
+          <div
+            style={{ ...rowStyle, opacity: 0.7 }}
+            data-draw-image-trace-sampled
+          >
+            {s.t(M.sampled, {
+              width: made.record.traced[0],
+              height: made.record.traced[1],
+              percent: Math.round(made.record.scale * 100),
+              n: made.record.count,
+            })}
+          </div>
+        )}
+        {made.outdated && (
+          <div style={rowStyle} data-draw-image-trace-outdated>
+            {s.t(M.outdated)}
+          </div>
+        )}
         <TabList label={s.t(M.views)} style={{ ...rowStyle, paddingTop: 6 }}>
           <Tab
             selected={view === "trace"}
@@ -486,6 +535,22 @@ export function makeImageTracePanel(host: BundleHost): {
               >
                 {s.t(M.copy)}
               </button>
+              {made.outdated && live && source !== null && (
+                <button
+                  type="button"
+                  style={buttonStyle}
+                  title={s.t(M.keepHint)}
+                  data-draw-image-trace-keep
+                  onClick={() =>
+                    void run(async () => {
+                      if (await applyKeepEditedTrace(host, source))
+                        setLive(false);
+                    })
+                  }
+                >
+                  {s.t(M.keep)}
+                </button>
+              )}
             </>
           )}
         </div>

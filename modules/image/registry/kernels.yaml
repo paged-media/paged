@@ -1206,7 +1206,7 @@
   oracle: none
   status: implemented
   provenance:
-    - "color balance: smoothstep shadows/midtones/highlights partition x 3 opponent axes + luminosity restore; semantics defined in-file; no reference reading"
+    - "color balance: a black point (shadows), a white point (highlights) and a power (midtones) per channel, each value measured against the other axes; FITTED to Photoshop 27.10's recorded answers (image ADR 495), no reference code read"
   tests:
     rust: ["image-conformance/tests/it/family_adjust.rs"]
 
@@ -1254,11 +1254,11 @@
   state_row: image.kernel.family-t2
   class: point
   mip_exact: true
-  gpu_tolerance: { kind: channel_eps_f16, value: 4 }
+  gpu_tolerance: { kind: channel_eps_f16, value: 20 }
   oracle: none
   status: implemented
   provenance:
-    - "photo filter: gel-absorption mix(c, c*filter, density) + optional luminosity restore; semantics defined in-file; no reference reading"
+    - "photo filter: the filter multiplies the light in XYZ (D50), density fades it from white, Preserve Luminosity as the Color blend mode; FITTED to Photoshop 27.10's recorded answers (image ADR 495), no reference code read"
   tests:
     rust: ["image-conformance/tests/it/family_adjust.rs"]
 
@@ -1302,7 +1302,7 @@
   status: implemented
   provenance:
     - "Luminance through a 256-entry RGB ramp — Photoshop's Gradient Map. NOT expressible with adjust.lut1d, which applies one table to each channel independently and so can never make output red depend on input green; a gradient map reads one luminance and returns an rgb triple."
-    - "Luma is Rec.709 (0.2126/0.7152/0.0722) on unpremultiplied rgb — the same coefficients adjust.black_white defaults to, so desaturate-then-map and gradient-map agree about what brightness means."
+    - "The luma weights are a parameter: 0.3/0.59/0.11 for a Gradient Map (fitted to Photoshop 27.10, image ADR 495), Rec.709 for a duotone"
     - "Ramp in params and linearly interpolated, for the reasons adjust.lut1d records. No reference reading."
   tests:
     rust: ["image-conformance/tests/it/family_adjust.rs"]
@@ -2083,8 +2083,8 @@
   oracle: none
   status: implemented
   provenance:
-    - "per-range CMYK shift. Range membership is by channel ORDER (a pixel is 'red' to the extent R is its max and its distance from the others is large), NOT by a hue window — the order form is smooth, has no seam at hue boundaries, and needs no wraparound special case at 0/360 degrees, which a hue window gets wrong at exactly the reds"
-    - "RELATIVE and ABSOLUTE both ship: relative scales the shift by ink already present so a pale area barely moves (Photoshop's default, and what preserves tonality), absolute adds flat"
+    - "CMYK shifts of nine colour ranges, each weighted on the SOURCE colour by channel order (reds: max - mid where R leads; yellows: mid - min where B trails; whites, blacks, neutrals by lightness) and added; the published description of Photoshop's formula, checked against Photoshop 27.10's answers (image ADR 495)"
+    - "RELATIVE scales a shift by the ink already present, ABSOLUTE does not; a black shift combines with the ink shift per channel"
     - "all-zero deltas are the IDENTITY for every range, so one parity test covers all nine"
   tests:
     rust: ["image-conformance/tests/it/family_adjust.rs"]

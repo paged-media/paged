@@ -21,12 +21,7 @@
 //! Hosts a Boa JS context inside the canvas worker so user scripts
 //! can mutate the document through the same Operation channel the
 //! Inspector + REPL already use. Per the original scripting-layer design (not published; see `docs/adr/001-boa-over-quickjs.md`)
-//! every write goes through `paged_mutate::apply`; the host functions
-//! installed here are the only path JS can take to reach it.
-//!
-//! Boa is pure Rust, so the wasm build needs nothing more than `cargo build
-//! --target wasm32-unknown-unknown` — no libc sysroot, no wasm-capable clang,
-//! no WASI polyfill (which the previous rquickjs/QuickJS-in-C path required).
+//! every write goes through `paged_mutate::apply`, by these host functions only.
 //!
 //! v1 surface (function-style + Proxy sugar via the bootstrap JS):
 //!   paged.set(idStr, pathStr, value)
@@ -928,6 +923,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("pathfinderFaces"),
             3,
         )
+        .function(guarded(paged_split_path), js_string!("splitPath"), 2)
         // opacity masks & text on a path
         .function(
             guarded(paged_apply_opacity_mask),
@@ -5718,19 +5714,19 @@ fn paged_layers(_this: &JsValue, _args: &[JsValue], _ctx: &mut Context) -> JsRes
     Ok(JsValue::from(js_string!(s)))
 }
 
-/// `paged.planarRegions([id, ...], point?)` — the planar arrangement of
-/// the named paths as a JSON `PlanarRegionsResult` (`found`, `faces`,
-/// `inputCount`, `complete`, `reason`). With `point` it answers only the
-/// face under it.
-///
-/// This is the READ half of `pathfinderFaces`: a face is addressed by
-/// the `id` this returns, so without it the verb ships with no way to
-/// name its argument.
+/// `paged.planarRegions([id, ...], point?, {edges?}?)` — the planar arrangement of the named
+/// paths as a JSON `PlanarRegionsResult`. With `point` it answers only the face under it;
+/// `edges: true` lists the edges between the places where paths meet.
+/// `pathfinderFaces` names a face by the `id` this returns.
 fn paged_planar_regions(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let ids = parse_element_id_array(args.get_or_undefined(0), ctx);
     let point = read_pair(args.get_or_undefined(1), ctx).map(|(x, y)| [x, y]);
-    let s =
-        with_model(|m| serde_json::to_string(&m.planar_regions(&ids, point)).unwrap_or_default());
+    let edges = args
+        .get_or_undefined(2)
+        .as_object()
+        .and_then(|o| prop_bool(&o, "edges", ctx));
+    let answer = |m: &CanvasModel| m.planar_regions_with(&ids, point, edges == Some(true));
+    let s = with_model(|m| serde_json::to_string(&answer(m)).unwrap_or_default());
     Ok(JsValue::from(js_string!(s)))
 }
 

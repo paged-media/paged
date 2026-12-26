@@ -1191,6 +1191,19 @@ export interface ImportRequest {
    *  arrives on the page and not only in a panel. Absent or false: add as
    *  usual. An importer that opens its own document ignores it. */
   newDocument?: boolean;
+  /** What the person asked for. `open`: the file as content of the document
+   *  on screen, which the host opened for it where it could. `place`: the
+   *  file into `target`, or into an item of its own. `replace`: in the
+   *  place of what `target` holds; its position, size and crop stay. Absent:
+   *  the caller said nothing, and the importer decides.
+   *
+   *  With an intent, resolving means the content IS in the document. An
+   *  importer that could not put it there rejects, and leaves what
+   *  `target` held as it was. */
+  intent?: "open" | "place" | "replace";
+  /** The item the file goes into (`place`, `replace`): never read it from
+   *  the selection, which may have moved on. */
+  target?: ElementId;
 }
 
 export interface ImporterContribution {

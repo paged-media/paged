@@ -37,6 +37,9 @@ const MASKING_TS = fileURLToPath(
 const MODE_TS = fileURLToPath(
   new URL("../src/mode-engine.ts", import.meta.url),
 );
+const OUTPUT_TS = fileURLToPath(
+  new URL("../src/output-engine.ts", import.meta.url),
+);
 const RETOUCH_TS = fileURLToPath(
   new URL("../src/retouch-engine.ts", import.meta.url),
 );
@@ -89,6 +92,13 @@ const UNMODELLED_ON_PURPOSE = new Map([
     // against the 100 MB app-wide budget until that consumer exists.
     "no LOD consumer until C-1 Stage-B (ADR-018)",
   ],
+  [
+    "kernel_sources",
+    // The WGSL of every kernel, which only the browser test reads
+    // (browser/page.ts): it has to come from the shipped artifact, since
+    // what it checks is what a browser makes of exactly these shaders.
+    "read by the browser test (ADR 488)",
+  ],
 ]);
 
 function declaredIn(file: string, name: string): string[] {
@@ -112,6 +122,7 @@ function declaredInTs(): string[] {
     ...declaredIn(ENGINE_TS, "ImageWasmModule"),
     ...declaredIn(MASKING_TS, "MaskingWasm"),
     ...declaredIn(MODE_TS, "ModeWasm"),
+    ...declaredIn(OUTPUT_TS, "OutputWasm"),
     ...declaredIn(RETOUCH_TS, "RetouchWasm"),
     ...declaredIn(FILTERS_TS, "FilterWasm"),
     ...declaredIn(VECTOR_TS, "VectorWasm"),

@@ -24,10 +24,10 @@
 // stack, a spreadsheet's unflushed cells) can commit it first and the
 // file holds what the user sees.
 //
-// A listener is bounded, not trusted: one that throws or hangs is
-// reported and the save goes ahead without it. A save that never
-// finishes because a plugin never answered is worse than a save that
-// carries that plugin's last committed state.
+// A listener is bounded, not trusted: one that throws or hangs is named in
+// the outcome, with its reason, and the others still run. What happens then
+// is the caller's to ask the person (`prepare-document.ts`, editor ADR
+// 1257): a save never goes on without that work in silence.
 
 export interface WillSaveEvent {
   format: "paged";
@@ -43,6 +43,8 @@ export interface WillSaveOutcome {
   failed: string[];
   /** Plugin ids whose listener did not settle within the bound. */
   timedOut: string[];
+  /** What the listeners that threw said. */
+  reasons: string[];
 }
 
 export interface WillSaveRegistry {
@@ -60,7 +62,11 @@ export function createWillSaveRegistry(): WillSaveRegistry {
       return { dispose: () => void entries.delete(entry) };
     },
     async run(e, timeoutMs = 10_000) {
-      const outcome: WillSaveOutcome = { failed: [], timedOut: [] };
+      const outcome: WillSaveOutcome = {
+        failed: [],
+        timedOut: [],
+        reasons: [],
+      };
       await Promise.all(
         [...entries].map(async ({ pluginId, listener }) => {
           let timer: ReturnType<typeof setTimeout> | undefined;
@@ -70,10 +76,12 @@ export function createWillSaveRegistry(): WillSaveRegistry {
           try {
             const r = await Promise.race([listener(e), timeout]);
             if (r === "timeout") outcome.timedOut.push(pluginId);
-          } catch {
-            // A plugin's failure is its own: the save goes on, and the
-            // outcome names the plugin.
+          } catch (err) {
+            // A plugin's failure is its own: the others finish, and the
+            // outcome names it.
             outcome.failed.push(pluginId);
+            const reason = err instanceof Error ? err.message : String(err);
+            if (reason) outcome.reasons.push(reason);
           } finally {
             clearTimeout(timer);
           }

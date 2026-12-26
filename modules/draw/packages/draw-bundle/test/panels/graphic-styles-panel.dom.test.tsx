@@ -305,7 +305,7 @@ describe("Graphic styles panel — rendered against the engine", () => {
       expect(panel.count("[data-draw-graphic-style-row]")).toBe(0);
     });
 
-    it("an OPEN panel follows a RENAME — a library write with no document event at all", async () => {
+    it("an OPEN panel follows a RENAME — a library write that touches no element", async () => {
       await h.host.selection.set([poly("s1")]);
       const style = await applySaveGraphicStyle(h.host, { name: "Before" });
       expect(style).not.toBeNull();
@@ -319,7 +319,7 @@ describe("Graphic styles panel — rendered against the engine", () => {
         panel.work,
       );
 
-      expect(panel.cost().events).toBe(0);
+      expect(panel.cost().events).toBe(1);
       expect(panel.cost().reloads).toBe(1);
       expect(panel.get(row).textContent).toContain("After");
       await applyDeleteGraphicStyle(h.host, style!.id);
@@ -373,22 +373,18 @@ describe("Graphic styles panel — rendered against the engine", () => {
       // counts the followers of every style at once
       // (`graphicStyleLinkCounts`). As found: 91 each — a metadata read
       // AND a property read for every leaf.
-      // The one exception is ZERO styles: with no library part at all the
-      // read also asks the DOCUMENT LABEL (ADR 559 — after an InDesign
-      // save the library survives only there; src/recipe-store.ts).
-      expect(readsByRecords).toEqual([
-        2 + leafReads(),
-        ...Array(5).fill(1 + leafReads()),
-      ]);
+      // The two beside the leaves are the tree and the document's label,
+      // which names the library's state (draw ADR 375).
+      expect(readsByRecords).toEqual(Array(6).fill(2 + leafReads()));
     });
 
-    it("ONE reload = 1 walk = 46 reads — one per leaf", async () => {
+    it("ONE reload = 1 walk = 47 reads — one per leaf", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
         walks: 1,
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         partReads: 1,
       });
 
@@ -399,11 +395,11 @@ describe("Graphic styles panel — rendered against the engine", () => {
         // One walk per document REVISION, shared by every panel and
         // every command on this host.
         walks: 1,
-        // 1 tree + 45 getMetadata, in parallel. As found: 91 — every
+        // The label that names the library's state, 1 tree + 45 getMetadata, in parallel. As found: 91 — every
         // leaf's properties were read as well, to answer "overridden"
         // for elements the panel shows no such thing for. TARGET 2 — a
         // tree and ONE bulk metadata read (RFI C-65).
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         partReads: 1,
       });
       expect(panel.work.count("document.getMetadata")).toBe(leafReads());
@@ -411,7 +407,7 @@ describe("Graphic styles panel — rendered against the engine", () => {
       expect(panel.work.count("document.elementProperties")).toBe(0);
     });
 
-    it("a burst of 20 document changes = ONE reload = 46 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 47 reads", async () => {
       const panel = await mountPanel(h, makeGraphicStylesPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
@@ -420,7 +416,7 @@ describe("Graphic styles panel — rendered against the engine", () => {
         // As found: 20.
         walks: 1,
         // One walk, of the revision the burst ends on. As found: 1 820.
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 20.
         partReads: 1,
       });

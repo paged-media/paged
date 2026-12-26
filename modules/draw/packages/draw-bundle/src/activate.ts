@@ -117,7 +117,7 @@ import {
 import {
   contributeLivePaintCommands,
   LIVE_PAINT_COMMAND_IDS,
-} from "./commands/live-paint";
+} from "./commands/live-paint-commands";
 import {
   contributeTextOnPathCommands,
   TEXT_ON_PATH_COMMAND_IDS,
@@ -139,6 +139,7 @@ import {
   RECIPE_UPDATE_COMMAND_IDS,
 } from "./commands/recipe-update";
 import { contributeRecipeAutoUpdate } from "./commands/recipe-auto-update";
+import { contributeRecipeHealth } from "./recipe-health";
 import {
   contributePatternCommands,
   PATTERN_COMMAND_IDS,
@@ -586,6 +587,7 @@ export function activate(host: BundleHost): BundleHandle {
   // …and the same rebuild on its own, inside the edit's undo step, where
   // the host can amend a step (engine ADR 1004).
   const recipeAutoUpdateSub = contributeRecipeAutoUpdate(host);
+  const recipeHealthSub = contributeRecipeHealth(host);
   // Phase 9 (Tier B) — Select-same (pure selection over fill / stroke /
   // stroke-weight, and since WP6.1 opacity / blending mode / appearance /
   // graphic style / symbol / shape kind; no mutation), and Global Edit
@@ -801,6 +803,7 @@ export function activate(host: BundleHost): BundleHandle {
       widthProfileCommandsSub.dispose();
       recipeUpdateCommandsSub.dispose();
       recipeAutoUpdateSub.dispose();
+      recipeHealthSub.dispose();
       livePaintCommandsSub.dispose();
       symbolCommandsSub.dispose();
       symbolMigrationSub.dispose();

@@ -89,6 +89,7 @@ pub use apply::{
     SnippetResources, SNIPPET_FORMAT,
 };
 pub use apply::{override_copy, OverrideCopy};
+pub use apply::{split_demand, split_roots};
 pub use error::OperationError;
 pub use history::{History, DEFAULT_HISTORY_CAPACITY};
 pub use notify::Notifier;

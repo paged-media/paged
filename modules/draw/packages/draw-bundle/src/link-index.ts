@@ -84,6 +84,7 @@
 // it beside the document events.
 
 import type {
+  MutationOutcome,
   BundleHost,
   Disposable,
   ElementId,
@@ -148,6 +149,11 @@ export interface LinkSnapshot {
 }
 
 export interface LinkIndex {
+  /** Run a write that changes the document's label and no element: what was
+   *  read of the elements is kept, unless something else changed meanwhile. */
+  aroundLabelWrite(
+    write: () => Promise<MutationOutcome>,
+  ): Promise<MutationOutcome>;
   /** The scene tree of the current revision — one read per revision. */
   tree(): Promise<SceneTreeNode[]>;
   /** Every leaf's envelope — one walk per revision, shared by every
@@ -341,6 +347,29 @@ function createLinkIndex(host: BundleHost, remember = true): LinkIndex {
     return current;
   };
 
+  /** The changes heard while a library's label is written. */
+  let labelWrite: (number | undefined)[] | null = null;
+  const aroundLabelWrite = async (
+    write: () => Promise<MutationOutcome>,
+  ): Promise<MutationOutcome> => {
+    if (labelWrite) return write();
+    const before = revision();
+    const heard: (number | undefined)[] = (labelWrite = []);
+    try {
+      const out = await write();
+      const own =
+        out.applied && heard.length === 1 && heard[0] === out.appliedSeq;
+      // No element changed: the tree and the envelopes still hold. What was
+      // asked of the document beside them is asked again.
+      if (own && out.appliedSeq !== undefined)
+        current = { ...before, memo: new Map() };
+      else if (heard.length > 0) emit();
+      return out;
+    } finally {
+      labelWrite = null;
+    }
+  };
+
   const treeOf = (rev: Revision): Promise<SceneTreeNode[]> => {
     if (rev.tree) return rev.tree;
     const read: Promise<SceneTreeNode[]> = host.document.tree().catch(() => {
@@ -505,6 +534,12 @@ function createLinkIndex(host: BundleHost, remember = true): LinkIndex {
   const follow = (): void => {
     try {
       host.document.onDidChange((change) => {
+        if (labelWrite && change.kind === "mutationApplied") {
+          // Whose change this is, the write's answer says.
+          labelWrite.push(change.appliedSeq);
+          invalidate();
+          return;
+        }
         invalidate();
         // After a drag the next read is fresh, but no panel asked to hear
         // about one: nothing is reloaded for it.
@@ -542,6 +577,7 @@ function createLinkIndex(host: BundleHost, remember = true): LinkIndex {
     peek: <T>(key: string) =>
       revision().memo.get(key) as Promise<T> | undefined,
     invalidate,
+    aroundLabelWrite,
     onDidChange(listener) {
       listeners.add(listener);
       return {
@@ -608,6 +644,8 @@ export function shareLinkIndexWhileShown(
     invalidate: () => {
       if (shown()) linkIndex(host).invalidate();
     },
+    aroundLabelWrite: (write) =>
+      shown() ? linkIndex(host).aroundLabelWrite(write) : write(),
     onDidChange: (listener) => linkIndex(host).onDidChange(listener),
   });
 }

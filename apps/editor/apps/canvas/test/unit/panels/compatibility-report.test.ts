@@ -175,5 +175,17 @@ describe("the bundles' loss rows are reports", () => {
     expect(
       operationOfKey("media.paged.pdf", "media.paged.pdf.vectors"),
     ).toEqual({ direction: "import", format: "pdf" });
+    // Draw and Image have several formats: the key names the one meant,
+    // and a set without one is never called an SVG or a PSD import.
+    expect(
+      operationOfKey("media.paged.draw", "media.paged.draw/export/dxf"),
+    ).toEqual({ direction: "export", format: "dxf" });
+    expect(operationOfKey("media.paged.draw", "import/eps")).toEqual({
+      direction: "import",
+      format: "eps",
+    });
+    expect(operationOfKey("media.paged.image", "sessions").format).toBe(
+      "image",
+    );
   });
 });

@@ -72,7 +72,7 @@ import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
 import { announceRecipeChange } from "../link-index";
-import { readRecipeBytes, writeRecipeBytes } from "../recipe-store";
+import { readRecipeBytes, writeRecipeInPlace } from "../recipe-store";
 import { resolveTargetPage } from "../target-page";
 import {
   graphicPaintFor,
@@ -185,7 +185,7 @@ export async function writePerspectiveLibrary(
   lib: PerspectiveLibrary,
 ): Promise<void> {
   try {
-    await writeRecipeBytes(
+    await writeRecipeInPlace(
       host,
       PERSPECTIVE_PART,
       serializePerspectiveLibrary(lib),

@@ -859,7 +859,6 @@
   "shell.saveStatus.inLibrary": "In der Bibliothek dieses Browsers",
   "shell.saveStatus.libraryFailed": "Die Bibliothek dieses Browsers hat keine Version dieser Speicherung behalten.",
   "shell.saveStatus.noChanges": "Keine Änderungen",
-  "shell.saveStatus.notPrepared": "{plugin} wurde nicht rechtzeitig fertig; sein zuletzt übernommener Stand wurde gespeichert.",
   "shell.saveStatus.notSavedYet": "Noch nicht gespeichert",
   "shell.saveStatus.notSynced": "Lokal gespeichert · Nicht synchronisiert",
   "shell.saveStatus.notSyncedBecause": "{target} konnte nicht geschrieben werden: {reason}.",
@@ -2032,6 +2031,14 @@
   "shell.viewTool.proof": "Proof",
   "shell.controlBar.ctxMode": "Arbeitsbereich {mode}",
   "shell.controlBar.customizeFor": "Leiste anpassen für",
+  "shell.unprepared.title": "Ein Teil der Arbeit ist noch nicht im Dokument",
+  "shell.unprepared.bodySave": "Er ließ sich nicht hinzufügen, deshalb wurde nichts gespeichert. Die Arbeit ist hier noch offen.",
+  "shell.unprepared.bodySwitch": "Er ließ sich nicht hinzufügen. Wenn Sie jetzt zum anderen Dokument wechseln, geht er verloren.",
+  "shell.unprepared.noReason": "Es dauert länger als erwartet.",
+  "shell.unprepared.keep": "Weiter bearbeiten",
+  "shell.unprepared.retry": "Erneut versuchen",
+  "shell.unprepared.saveCopy": "Kopie ohne diesen Teil speichern",
+  "shell.unprepared.switchAnyway": "Ohne diesen Teil wechseln",
   "shell.directLayout.allPanelsWords": "Bedienfeld suchen",
   "shell.frameContent.embeddedPicture": "Eingebettetes Bild"
 }

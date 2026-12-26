@@ -83,6 +83,7 @@ fn duplicate(sources: &[NodeId], dx: f32, dy: f32) -> Operation {
         dy,
         ids: Vec::new(),
         story_ids: Vec::new(),
+        bare: false,
     }
 }
 
@@ -957,6 +958,7 @@ fn supplied_ids_are_used_and_checked() {
         dy: 1.0,
         ids: ids.iter().map(|s| s.to_string()).collect(),
         story_ids: Vec::new(),
+        bare: false,
     };
     let before = snapshot(&doc);
     // Too many, and an id that is already in the document.

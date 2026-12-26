@@ -7,13 +7,13 @@
     "script": "tooling/oracle/indesign/roundtrip/lib/read-document.jsx",
     "script_sha256": "4486a78fdd3b45a88c6ef6b18911bc34b94f6cf7ddc3c4d433d3d5e256f4dc08",
     "runner": "tooling/oracle/indesign/roundtrip/run-roundtrip.sh",
-    "recorded_at": "2026-10-20T01:20:37.307Z",
+    "recorded_at": "2026-12-23T17:13:09.714Z",
     "host_os": "macOS 26.4",
     "pdf_preset": "[Qualitativ hochwertiger Druck]"
   },
   "idml": {
-    "path": "packages/draw-bundle/test/fixtures/roundtrip/repeat-expanded.idml",
-    "sha256": "c43e3df0e8773aca35b8ce3fc128f3fe127e0026d63c7f9306af31d5cf86bc7e"
+    "path": "modules/draw/packages/draw-bundle/test/fixtures/roundtrip/repeat-expanded.idml",
+    "sha256": "dec373d0b7a12eb941623a28666f5c90217f366075b6ffc8419834cdeba7fa83"
   },
   "units": "pt",
   "coordinates": "page-local, origin top-left of the page, Y down (ruler origin PAGE, zero point 0,0, script measurement unit POINTS); bounds as [minX, minY, maxX, maxY]",
@@ -51,8 +51,8 @@
       "layer": "Layer 1",
       "visible": true,
       "locked": false,
-      "geometricBounds": [150.693862,194.45033,449.306134,525.54967],
-      "visibleBounds": [150.193862,193.95033,449.806134,526.04967],
+      "geometricBounds": [150.693861,194.45033,449.306119,525.54967],
+      "visibleBounds": [150.193861,193.95033,449.806119,526.04967],
       "z": 0
     },
     {
@@ -67,13 +67,13 @@
       "layer": "Layer 1",
       "visible": true,
       "locked": false,
-      "geometricBounds": [160.475784,264.726158,248.998624,345.273846],
-      "visibleBounds": [159.975784,264.226158,249.498624,345.773846],
+      "geometricBounds": [160.475784,264.726159,248.998616,345.273841],
+      "visibleBounds": [159.975784,264.226159,249.498616,345.773841],
       "fill": {"name":"rt-violet","type":"Color","model":"PROCESS","space":"RGB","value":[130,60,180]},
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,
-      "gradientFillStart": [0,0],
+      "gradientFillStart": [-161.76915,439.80762],
       "stroke": {"name":"Black","type":"Color","model":"PROCESS","space":"CMYK","value":[0,0,0,100]},
       "strokeTint": -1,
       "strokeWeight": 1,
@@ -100,8 +100,8 @@
           "closed": true,
           "pathType": "CLOSED_PATH",
           "anchors": [
-            {"anchor":[248.03848,330],"left":[259.01923,370.98077],"right":[237.05771,289.01923]},
-            {"anchor":[161.43593,280],"left":[150.45517,239.01924],"right":[172.4167,320.98077]}
+            {"anchor":[248.03847,330],"left":[259.019232,370.980762],"right":[237.057708,289.019238]},
+            {"anchor":[161.43593,280],"left":[150.455168,239.019238],"right":[172.416692,320.980762]}
           ]
         }
       ]
@@ -118,13 +118,13 @@
       "layer": "Layer 1",
       "visible": true,
       "locked": false,
-      "geometricBounds": [150.693862,388.434511,258.780545,441.565489],
-      "visibleBounds": [150.193862,387.934511,259.280545,442.065489],
+      "geometricBounds": [150.693861,388.434493,258.780539,441.565467],
+      "visibleBounds": [150.193861,387.934493,259.280539,442.065467],
       "fill": {"name":"rt-violet","type":"Color","model":"PROCESS","space":"RGB","value":[130,60,180]},
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,
-      "gradientFillStart": [0,0],
+      "gradientFillStart": [138.23085,799.8076],
       "stroke": {"name":"Black","type":"Color","model":"PROCESS","space":"CMYK","value":[0,0,0,100]},
       "strokeTint": -1,
       "strokeWeight": 1,
@@ -151,8 +151,8 @@
           "closed": true,
           "pathType": "CLOSED_PATH",
           "anchors": [
-            {"anchor":[248.03848,390],"left":[289.01923,400.98077],"right":[207.05771,379.01923]},
-            {"anchor":[161.43593,440],"left":[120.45517,429.01923],"right":[202.4167,450.98077]}
+            {"anchor":[248.03847,389.99998],"left":[289.019232,400.980742],"right":[207.057708,379.019218]},
+            {"anchor":[161.43593,439.99998],"left":[120.455168,429.019218],"right":[202.416692,450.980742]}
           ]
         }
       ]
@@ -175,7 +175,7 @@
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,
-      "gradientFillStart": [0,0],
+      "gradientFillStart": [600,720],
       "stroke": {"name":"Black","type":"Color","model":"PROCESS","space":"CMYK","value":[0,0,0,100]},
       "strokeTint": -1,
       "strokeWeight": 1,
@@ -220,13 +220,13 @@
       "layer": "Layer 1",
       "visible": true,
       "locked": false,
-      "geometricBounds": [351.001376,374.726154,439.524207,455.273846],
-      "visibleBounds": [350.501376,374.226154,440.024207,455.773846],
+      "geometricBounds": [351.001404,374.726159,439.524236,455.273841],
+      "visibleBounds": [350.501404,374.226159,440.024236,455.773841],
       "fill": {"name":"rt-violet","type":"Color","model":"PROCESS","space":"RGB","value":[130,60,180]},
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,
-      "gradientFillStart": [0,0],
+      "gradientFillStart": [761.76917,280.19238],
       "stroke": {"name":"Black","type":"Color","model":"PROCESS","space":"CMYK","value":[0,0,0,100]},
       "strokeTint": -1,
       "strokeWeight": 1,
@@ -253,8 +253,8 @@
           "closed": true,
           "pathType": "CLOSED_PATH",
           "anchors": [
-            {"anchor":[351.96152,390],"left":[340.98077,349.01923],"right":[362.9423,430.98077]},
-            {"anchor":[438.56406,440],"left":[449.54483,480.98077],"right":[427.5833,399.01923]}
+            {"anchor":[351.96155,390],"left":[340.980788,349.019238],"right":[362.942312,430.980762]},
+            {"anchor":[438.56409,440],"left":[449.544852,480.980762],"right":[427.583328,399.019238]}
           ]
         }
       ]
@@ -271,13 +271,13 @@
       "layer": "Layer 1",
       "visible": true,
       "locked": false,
-      "geometricBounds": [341.219455,278.434511,449.306134,331.565489],
-      "visibleBounds": [340.719455,277.934511,449.806134,332.065489],
+      "geometricBounds": [341.219441,278.434508,449.306119,331.565482],
+      "visibleBounds": [340.719441,277.934508,449.806119,332.065482],
       "fill": {"name":"rt-violet","type":"Color","model":"PROCESS","space":"RGB","value":[130,60,180]},
       "fillTint": -1,
       "gradientFillAngle": 0,
       "gradientFillLength": 0,
-      "gradientFillStart": [0,0],
+      "gradientFillStart": [461.76913,-79.807625],
       "stroke": {"name":"Black","type":"Color","model":"PROCESS","space":"CMYK","value":[0,0,0,100]},
       "strokeTint": -1,
       "strokeWeight": 1,
@@ -304,8 +304,8 @@
           "closed": true,
           "pathType": "CLOSED_PATH",
           "anchors": [
-            {"anchor":[351.96152,330],"left":[310.98077,319.01923],"right":[392.9423,340.98077]},
-            {"anchor":[438.56406,280],"left":[479.54483,290.98077],"right":[397.5833,269.01923]}
+            {"anchor":[351.96151,329.999995],"left":[310.980748,319.019233],"right":[392.942272,340.980757]},
+            {"anchor":[438.56405,279.999995],"left":[479.544812,290.980757],"right":[397.583288,269.019233]}
           ]
         }
       ]

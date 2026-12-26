@@ -129,7 +129,6 @@ export {
   faceTable,
   knifeBatchFor,
   knifeCandidates,
-  knifePieceHandle,
   knifePiecesFrom,
   knifeStripBatchFor,
   knifeStripHandle,
@@ -314,9 +313,6 @@ export {
   patternSourceOf,
   patternTileOf,
   withPatternKey,
-  patternInsertBatchFor,
-  bindPatternCopies,
-  patternFinishBatchFor,
   patternReleaseBatchFor,
   patternDeleteBatchFor,
   readPatternLibrary,
@@ -351,7 +347,6 @@ export {
   type PatternSource,
   type PatternPlan,
   type PatternCopy,
-  type PatternCopyBinding,
 } from "./commands/pattern";
 // …and its PANEL — pattern editing mode: the copies preview the tile,
 // Save swatch / Done write the engine pattern swatch (WP6.9, engine ADR
@@ -497,11 +492,9 @@ export {
 // persistent face/edge ids — only a per-call planar query whose ids
 // index into the ORDERED member list — so a group here is a recipe in a
 // document container part and a painted face is real inserted artwork.
-// Gap tolerance and edge stroking are NOT built and commands/live-paint.ts
-// says exactly why. Pure model + the exact wire builders exported for the
-// conformance spec (the no-second-copy rule).
+// Pure model + the exact wire builders exported for the conformance spec
+// (the no-second-copy rule).
 export {
-  LIVE_PAINT_COMMAND_IDS,
   LIVE_PAINT_COMMAND_CATEGORY,
   LIVE_PAINT_PART,
   LIVE_PAINT_LIBRARY_VERSION,
@@ -541,15 +534,13 @@ export {
   resolveLivePaintGroup,
   livePaintArrangement,
   livePaintFaceAt,
-  emitLivePaintFills,
+  emitLivePaint,
   fillLivePaintFaces,
   applyMakeLivePaintGroup,
   applyFillLivePaintFace,
-  applyRegenerateLivePaint,
   applySelectLivePaintFaces,
   applyDeleteLivePaintFace,
   applyReleaseLivePaint,
-  contributeLivePaintCommands,
   type LivePaintFaceRecord,
   type LivePaintRecipe,
   type LivePaintLibrary,
@@ -559,6 +550,24 @@ export {
   type LivePaintFillPlan,
   type LivePaintFaceBinding,
 } from "./commands/live-paint";
+export {
+  LIVE_PAINT_COMMAND_IDS,
+  contributeLivePaintCommands,
+} from "./commands/live-paint-commands";
+export {
+  applyRegenerateLivePaint,
+  planLivePaintUpdate,
+} from "./commands/live-paint-update";
+export {
+  applyPaintLivePaintEdge,
+  PAINT_LIVE_PAINT_EDGE_COMMAND_ID,
+} from "./commands/live-paint-edges";
+export {
+  applyCloseLivePaintGap,
+  applySetLivePaintGapSize,
+  CLOSE_LIVE_PAINT_GAP_COMMAND_ID,
+  SET_LIVE_PAINT_GAP_SIZE_COMMAND_ID,
+} from "./commands/live-paint-gaps";
 export {
   livePaintFaceOutline,
   livePaintFillOutline,
@@ -930,6 +939,8 @@ export {
   epsPlacementFor,
   AI_IMPORTER_ID,
   EPS_IMPORTER_ID,
+  PDF_CHOOSE_PAGE,
+  PDF_INSPECT,
   PDF_PLACE_VECTORS,
 } from "./io/vector-files";
 export {
@@ -1278,6 +1289,7 @@ export {
   applyImageTrace,
   applyImageTracePlan,
   applyRetraceImage,
+  applyKeepEditedTrace,
   retraceSourceOf,
   traceGenerationOf,
   strokeTableFor,
@@ -1312,6 +1324,13 @@ export {
   changedLinks,
   type LiveRetrace,
 } from "./commands/image-trace-live";
+export { decodeSideFor, clipToOutline } from "./commands/trace-crop";
+export {
+  bytesPrint,
+  isUntouched,
+  traceEditsOf,
+  type TraceEdits,
+} from "./commands/trace-edits";
 export {
   makeImageTracePanel,
   IMAGE_TRACE_PANEL_NOTE,
@@ -1476,7 +1495,7 @@ export {
 } from "./commands/path-ops";
 export {
   rewritePathOps,
-  insertOpenPieceOps,
+  splitPathMutationFor,
   readEditablePath,
 } from "./commands/path-rewrite";
 export {
@@ -1487,7 +1506,6 @@ export {
   runJoinScrub,
   runPathErase,
   runReshapeAt,
-  erasePieceHandle,
   JOIN_SCRUB_COMMAND_ID,
   PATH_ERASE_COMMAND_ID,
   RESHAPE_AT_COMMAND_ID,

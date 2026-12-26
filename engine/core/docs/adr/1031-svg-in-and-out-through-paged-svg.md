@@ -1,6 +1,6 @@
 # ADR 1031 — SVG in and out through `paged-svg`
 
-- **Status:** Accepted 2026-10-24.
+- **Status:** Accepted 2026-10-24; amended 2026-12-24 (patterns are read, ADR 1509).
 - **Scope:** protocol v77. The new crate `crates/paged-svg` (import and export);
   `paged-canvas` (`svg_io.rs`, the `RequestSvgImport` / `ExportSvg` messages and their
   replies); `paged-canvas-wasm` (`dispatch.rs`); `paged-mutate`
@@ -83,7 +83,8 @@ list's linear light written as sRGB. A page, or some items (`elementIds`: the vi
 to what they draw), or a region; `minify` writes one line.
 
 **Every loss is named.** Both halves return an `SvgReport`: one row per code, its severity
-(`approximated` / `dropped`), a sentence and a count. Import codes: `filter`, `pattern`,
+(`approximated` / `dropped`), a sentence and a count. Import codes: `filter`, `pattern.*`
+(what a tile cannot hold, ADR 1509),
 `image.external`, `text.noFont`, `text.outlined`, `gradient.spread`, `gradient.focal`,
 `gradient.radialSkew`, `gradient.stroke`, `gradient.stopOpacity`, `stroke.nonUniform`,
 `stroke.dashOffset`, `stroke.miterClip`, `paintOrder`, `path.openCompound`, `path.nonFinite`,

@@ -28,11 +28,11 @@ import type { PathAnchorTriple } from "./wire.js";
  * the level BELOW element hit-testing (the areas overlapping paths
  * divide the plane into), which is what a Shape Builder needs.
  *
- * Coordinates are in the RAW path space `pathAnchors` reports —
- * per-element `itemTransform`s are NOT composed in (the arrangement runs
- * on the anchors as stored, exactly like `pathfinderBoolean`). A consumer
- * that draws faces on canvas maps them with the frontmost input's
- * `itemTransform`, the same chain the anchor overlays use.
+ * Coordinates are in the FIRST input's own path space, the one
+ * `pathAnchors` reports for it: every other input is mapped into it
+ * (engine ADR 1504), so inputs with different transforms divide the plane
+ * as they look. A consumer that draws faces on canvas maps them with the
+ * first input's `itemTransform`, the chain the anchor overlays use.
  */
 export interface PlanarFace {
   /** Stable id (`"<signature>#<component>"`, e.g. `"0-1#0"`) — stable
@@ -69,7 +69,7 @@ export interface PlanarFace {
  * subpath is arranged closed, an open one by the segment from its last
  * anchor back to its first; a gap is that segment where no input draws
  * it and at least one of the open path's ends meets no other edge.
- * Coordinates are raw path space, like the faces'.
+ * Coordinates are the first input's own path space, like the faces'.
  */
 export interface PlanarGap {
   /** `"<input>/<subpath>"` — the open subpath the gap belongs to. */
@@ -91,6 +91,36 @@ export interface PlanarGap {
   /** The faces the gap opens: the closing segment completes their
    *  outline, and without it they reach the outside. */
   faceIds: string[];
+}
+
+/**
+ * Engine ADR 1508 — one EDGE of the arrangement: the part of a path
+ * between two places where paths meet, in the faces' space. Listed only
+ * when the request asks for `edges`.
+ */
+export interface PlanarEdge {
+  /** The id of its first piece (one of a face's `edgeIds`); stable for
+   *  the same inputs, like a face's id. */
+  id: string;
+  /** Indices into the REQUEST's `elementIds` of the paths that draw it
+   *  (more than one where they coincide). */
+  inputs: number[];
+  /** The curve, open unless `closed`. */
+  anchors: PathAnchorTriple[];
+  /** The path meets nothing: the edge is its whole outline. */
+  closed: boolean;
+  /** `false` for the segment that only closes an open path. */
+  drawn: boolean;
+  /** Its pieces, as a face's `edgeIds` name them. */
+  edgeIds: string[];
+  /** The faces beside it: none, one or two. */
+  faceIds: string[];
+}
+
+/** What else a `planarRegions` call asks for. */
+export interface PlanarRegionsOptions {
+  /** Engine ADR 1508 — list the edges too. Not with a `point`. */
+  edges?: boolean;
 }
 
 /**
@@ -127,4 +157,7 @@ export interface PlanarRegionsResult {
    *  in input order; with a `point`, the gaps that open the face under
    *  it. Absent when there is none (and from an engine before it). */
   gaps?: PlanarGap[];
+  /** Engine ADR 1508 — every edge, when the request asked for `edges`
+   *  (absent otherwise, and from an engine before it). */
+  edges?: PlanarEdge[];
 }

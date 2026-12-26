@@ -15,6 +15,7 @@ import { RankLookupSection } from "../src/panels/sections/rank-lookup-section";
 import { SelectModifySection } from "../src/panels/sections/select-modify-section";
 import { PatternSection } from "../src/panels/sections/pattern-section";
 import { SmartObjectSection } from "../src/panels/sections/smart-object-section";
+import type { SmartInfo } from "../src/smart-engine";
 import type { ImageSession } from "../src/session";
 
 afterEach(() => cleanup());
@@ -132,6 +133,63 @@ describe("panel sections", () => {
     expect(isDisabled(byData(root, "data-image-make-smart"))).toBe(true);
     fireEvent.click(byData(root, "data-image-render-smart"));
     expect(calls).toEqual(["makeLayerSmart(0)", "renderLayerSmart(0,0.5)"]);
+  });
+
+  it("Smart object: a filter's blend mode and Paint on the filter mask", () => {
+    const calls: unknown[] = [];
+    const session = {
+      smart: () => ({
+        setFilter: (...a: unknown[]) => calls.push(["setFilter", ...a]),
+        paintFilterMask: (...a: unknown[]) => calls.push(["paint", ...a]),
+      }),
+      setEditTarget: (...a: unknown[]) => calls.push(["target", ...a]),
+    } as unknown as Parameters<typeof SmartObjectSection>[0]["session"];
+    const filter = {
+      id: "gaussianBlur",
+      name: "Blur",
+      values: {},
+      enabled: true,
+      opacity: 1,
+      mode: "normal",
+      known: true,
+    };
+    const props = {
+      session,
+      active: 2,
+      isSmart: true,
+      gpu: true,
+      disabled: false,
+      scale: 1,
+      onScale: () => {},
+      blendModes: ["normal", "soft_light"],
+      info: {
+        file: null,
+        vector: null,
+        warped: false,
+        pendingFilters: false,
+        filters: {
+          enabled: true,
+          maskEnabled: true,
+          maskLinked: false,
+          hasMask: false,
+          filters: [filter],
+        },
+      } as unknown as SmartInfo,
+    };
+    let root: ParentNode = render(<SmartObjectSection {...props} />).container;
+    const blend = byData(root, "data-image-smart-filter-blend", "0");
+    fireEvent.change(blend, { target: { value: "soft_light" } });
+    const paint = byData(root, "data-image-smart-mask-paint");
+    expect(paint.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(paint);
+    cleanup();
+    root = render(<SmartObjectSection {...props} paintingMask />).container;
+    fireEvent.click(byData(root, "data-image-smart-mask-paint"));
+    expect(calls).toEqual([
+      ["setFilter", 2, 0, { mode: "soft_light" }],
+      ["paint", 2],
+      ["target", 2, "pixels"],
+    ]);
   });
 
   it("Canvas: each rotate/flip button calls its op; Apply size passes size and anchor", () => {

@@ -160,6 +160,7 @@ describe("Recolor Artwork — the pure halves", () => {
         },
       ],
     ]),
+    native: new Map(),
     swatches: [],
     leaves: [A, B],
   };
@@ -198,6 +199,37 @@ describe("Recolor Artwork — the pure halves", () => {
     expect(env.data.appearance.fills[0].tint).toBe(30);
     expect(env.data.appearance.fills[0].color).not.toBe("Color/ured");
     expect(plan.rewritten).toBe(3);
+  });
+
+  it("a spot colour keeps its plate unless it is named or conversion is asked for (draw ADR 374)", () => {
+    const library = [
+      { ref: "Color/a", rgb: [250, 10, 10] as const },
+      { ref: "Color/b", rgb: [0, 120, 70] as const },
+    ] as never;
+    for (const mode of ["harmony", "reduce", "library"] as const) {
+      const request = recolorRequestFrom({ mode, rotate: 90, count: 1 });
+      const kept = recolorTargetsFor(colors, request, library);
+      expect(kept.has("Color/uspot")).toBe(false);
+      // Nothing else is moved onto the spot's plate either.
+      expect([...kept.values()]).not.toContainEqual({
+        kind: "swatch",
+        ref: "Color/uspot",
+      });
+      expect(
+        recolorTargetsFor(
+          colors,
+          { ...request, convertSpots: true },
+          library,
+        ).has("Color/uspot"),
+      ).toBe(true);
+    }
+    const plan = recolorBatchFor(
+      read,
+      new Map([["Color/uspot", { kind: "rgb", rgb: [1, 2, 3] }]]),
+      mint,
+      true,
+    );
+    expect(plan.created.map((c) => c.model)).toEqual(["process"]);
   });
 
   it("targets are deterministic and only name colours that change", () => {
@@ -301,7 +333,14 @@ describe("paged.draw commands, no engine — Image Trace options and Re-trace", 
       expect(r.steps()).toBe(1);
       r.reset();
       r.fake.setSelection([IMAGE]);
+      // The fake keeps no paint, so nothing shows the trace is untouched:
+      // it is not replaced unasked (ADR 377).
       await r.run(`${C}.retraceImage`, { preset: "lineArt" });
+      expect(r.sent()).toEqual([]);
+      await r.run(`${C}.retraceImage`, {
+        preset: "lineArt",
+        replaceEdited: true,
+      });
       expect(r.steps()).toBe(1);
       expect(r.sent()).toHaveLength(1);
       const leaves = r.leaves();

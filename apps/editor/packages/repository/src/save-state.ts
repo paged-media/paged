@@ -83,9 +83,7 @@ export interface SaveProblem {
 /** Something a save did that is no failure but belongs in its account. */
 export type SaveNote =
   /** The local library did not keep the save (the file write went on). */
-  | { kind: "library-failed"; detail: string | null }
-  /** A plugin did not finish preparing; its last committed state was saved. */
-  | { kind: "not-prepared"; plugin: string };
+  { kind: "library-failed"; detail: string | null };
 
 /** Where the open document came from. */
 export type DocumentOrigin =

@@ -20,8 +20,9 @@
 //
 // THE COLOUR GROUP is read off the selection, every paint slot that
 // carries a swatch: each leaf's FILL and STROKE, every STOP of a gradient
-// a fill or stroke uses, and every layer of a draw APPEARANCE stack (the
-// metadata stacks, ADR 354). A group is walked to its leaves. One entry
+// a fill or stroke uses, and every layer of an item's APPEARANCE: the
+// engine's own list (engine ADR 1012) and the older metadata stacks (ADR
+// 354). A group is walked to its leaves. One entry
 // per distinct swatch, with its display colour (`swatchDisplay`, so a
 // CMYK, spot or Lab swatch shows as the canvas shows it), its colour
 // model and its WEIGHT — how many slots use it, which is what "the
@@ -46,7 +47,15 @@
 // gradient whose stops change is created anew with the new stops (the
 // original gradient may be used by artwork outside the selection, so it
 // is not edited), and the selection's refs are re-pointed. Nothing is
-// edited in place, so artwork outside the selection keeps its colours.
+// edited in place, so artwork outside the selection keeps its colours. A
+// re-created gradient is the old one with other stop colours: its kind
+// (conic included), each stop's place, midpoint and opacity, and a stop's
+// own colour that names no swatch are carried over (draw ADR 374).
+//
+// A SPOT COLOUR KEEPS ITS PLATE (draw ADR 374). Harmony, reduce and library
+// leave spot colours as they are: an ink is a decision about the press, not
+// a shade. `convertSpots` recolours them too, to process colours; a `map`
+// row changes the one it names.
 //
 // TINTS OF A SPOT COLOUR STAY TINTS. A tint is the element's own
 // `frameFillTint` over the swatch it references; the recolour re-points
@@ -90,6 +99,11 @@ import {
   withAppearance,
   type AppearanceStack,
 } from "./appearance";
+import {
+  appearanceMutation,
+  layersOfValue,
+  type NativePaintLayer,
+} from "./appearance-native";
 import { stampDrawMetadata } from "./draw-metadata";
 import { batchMutationFor } from "./batch-handles";
 import { hostHere } from "../open-document";
@@ -149,7 +163,8 @@ export type PaintSlot =
   | { element: ElementId; kind: "fill" | "stroke"; ref: string }
   | {
       element: ElementId;
-      kind: "appearanceFill" | "appearanceStroke";
+      /** `nativeLayer`: a layer of the item's `frameAppearance`. */
+      kind: "appearanceFill" | "appearanceStroke" | "nativeLayer";
       layer: number;
       ref: string;
     };
@@ -163,6 +178,8 @@ export interface ArtworkRead {
   gradients: Map<string, GradientDetailWire>;
   /** The draw envelope of every leaf that carries an appearance stack. */
   envelopes: Map<string, PluginMetadataEnvelope | null>;
+  /** The native appearance of every leaf that has a coloured layer. */
+  native: Map<string, NativePaintLayer[]>;
   /** The document's swatches (for a library and for name reuse). */
   swatches: { ref: string; name: string; rgb: Rgb; model: string }[];
   /** The leaves read. */
@@ -245,6 +262,7 @@ export async function readArtworkColors(
   const leaves = await selectionLeaves(host, ids);
   const slots: PaintSlot[] = [];
   const envelopes = new Map<string, PluginMetadataEnvelope | null>();
+  const native = new Map<string, NativePaintLayer[]>();
   const index = linkIndex(host);
   const tintsOf = new Map<string, Set<number>>();
   for (const leaf of leaves) {
@@ -257,6 +275,14 @@ export async function readArtworkColors(
       set.add(v);
       tintsOf.set(ref, set);
     };
+    const layers = layersOfValue(
+      entries.find((e) => e.path === "frameAppearance")?.value,
+    );
+    layers?.forEach((l, layer) => {
+      if (!isRecolorable(l.color)) return;
+      native.set(keyOf(leaf), layers);
+      slots.push({ element: leaf, kind: "nativeLayer", layer, ref: l.color });
+    });
     for (const e of entries) {
       const v = e.value;
       if (!v || v.type !== "colorRef" || !isRecolorable(v.value)) continue;
@@ -346,7 +372,7 @@ export async function readArtworkColors(
         ? [{ ref: s.selfId, name: s.name, rgb: d.rgb, model: d.model }]
         : [];
     });
-  return { colors, slots, gradients, envelopes, swatches, leaves };
+  return { colors, slots, gradients, envelopes, native, swatches, leaves };
 }
 
 // ------------------------------------------------- pure: choosing colours
@@ -381,6 +407,8 @@ export interface RecolorRequest {
   /** Swatch refs that keep their colour whatever the way (a protected
    *  ink, Direct Layout 24.11). */
   locked?: readonly string[];
+  /** Recolour spot colours too, as process colours. */
+  convertSpots: boolean;
 }
 
 export const RECOLOR_DEFAULTS: RecolorRequest = {
@@ -392,6 +420,7 @@ export const RECOLOR_DEFAULTS: RecolorRequest = {
   count: 3,
   colorGroup: null,
   map: {},
+  convertSpots: false,
 };
 
 /** Parse a payload over {@link RECOLOR_DEFAULTS}. Pure. */
@@ -410,6 +439,7 @@ export function recolorRequestFrom(payload: unknown): RecolorRequest {
     out.rotate = p.rotate;
   if (typeof p.recolorNeutrals === "boolean")
     out.recolorNeutrals = p.recolorNeutrals;
+  if (typeof p.convertSpots === "boolean") out.convertSpots = p.convertSpots;
   if (typeof p.count === "number" && Number.isFinite(p.count))
     out.count = Math.max(1, Math.floor(p.count));
   if (typeof p.colorGroup === "string" && p.colorGroup.length > 0)
@@ -458,18 +488,23 @@ export function requestHarmony(
  * that CHANGE are in the map. Pure, deterministic.
  */
 export function recolorTargetsFor(
-  colors: readonly ArtworkColor[],
+  all: readonly ArtworkColor[],
   request: RecolorRequest,
   library: readonly { ref: string; rgb: Rgb }[] = [],
 ): Map<string, RecolorTarget> {
   const out = new Map<string, RecolorTarget>();
+  // A spot keeps its plate, and nothing else is moved onto it.
+  const colors =
+    request.mode === "map" || request.convertSpots
+      ? all
+      : all.filter((c) => c.model !== "spot");
   const weighted: WeightedColor[] = colors.map((c) => ({
     rgb: c.rgb,
     weight: c.weight,
   }));
   if (colors.length === 0) return out;
   if (request.mode === "harmony") {
-    const harmony = requestHarmony(colors, request);
+    const harmony = requestHarmony(all, request);
     const mapped = recolorToHarmony(weighted, harmony, {
       recolorNeutrals: request.recolorNeutrals,
     });
@@ -536,6 +571,13 @@ export interface RecolorPlan {
   rewritten: number;
 }
 
+/** A read gradient's kind as a write names it. */
+const GRADIENT_KINDS: Record<string, string | undefined> = {
+  linear: "Linear",
+  radial: "Radial",
+  conic: "Conic",
+};
+
 const colorRef = (
   elementId: ElementId,
   path: "frameFillColor" | "frameStrokeColor",
@@ -553,6 +595,7 @@ export function recolorBatchFor(
   read: ArtworkRead,
   targets: ReadonlyMap<string, RecolorTarget>,
   mint: RecolorMint = defaultRecolorMint,
+  convertSpots = false,
 ): RecolorPlan {
   const ops: Mutation[] = [];
   const created: RecolorPlan["created"] = [];
@@ -564,7 +607,7 @@ export function recolorBatchFor(
     if (!target) return null;
     if (target.kind === "swatch") return target.ref;
     const hex = rgbToHex(target.rgb);
-    const spot = modelOf(ref) === "spot";
+    const spot = !convertSpots && modelOf(ref) === "spot";
     const key = `${spot ? "spot" : "process"}|${hex}`;
     const seen = minted.get(key);
     if (seen) return seen;
@@ -606,15 +649,18 @@ export function recolorBatchFor(
   // Gradients whose stops change are created anew.
   const gradients = new Map<string, string>();
   for (const [gid, detail] of read.gradients) {
+    if (!detail.stops.some((s) => targets.has(s.stopColorRef))) continue;
+    const kind = GRADIENT_KINDS[detail.kind.toLowerCase()];
+    // A kind this does not know could only be written as another one.
+    if (!kind) continue;
     const stops = detail.stops.map((s) => ({
       stopColor: newRefFor(s.stopColorRef) ?? s.stopColorRef,
       locationPct: s.locationPct,
       midpointPct: s.midpointPct,
-      changed: targets.has(s.stopColorRef),
+      ...(s.opacityPct == null ? {} : { opacityPct: s.opacityPct }),
+      ...(s.color == null ? {} : { color: s.color }),
     }));
-    if (!stops.some((s) => s.changed)) continue;
     const id = mint.gradient();
-    const kind = detail.kind.toLowerCase() === "radial" ? "Radial" : "Linear";
     ops.push({
       op: "createGradient",
       args: {
@@ -622,11 +668,7 @@ export function recolorBatchFor(
           selfId: id,
           name: `${detail.name} (recolored)`,
           kind,
-          stops: stops.map((s) => ({
-            stopColor: s.stopColor,
-            locationPct: s.locationPct,
-            midpointPct: s.midpointPct,
-          })),
+          stops,
         },
       },
     });
@@ -635,6 +677,10 @@ export function recolorBatchFor(
   const replaced = (ref: string): string | null =>
     isGradientRef(ref) ? (gradients.get(ref) ?? null) : newRefFor(ref);
   let rewritten = 0;
+  const layered = new Map<
+    string,
+    { id: ElementId; layers: NativePaintLayer[] }
+  >();
   const stacks = new Map<string, { id: ElementId; stack: AppearanceStack }>();
   for (const slot of read.slots) {
     const next = replaced(slot.ref);
@@ -652,6 +698,14 @@ export function recolorBatchFor(
     }
     if (!("layer" in slot)) continue;
     const key = keyOf(slot.element);
+    if (slot.kind === "nativeLayer") {
+      const layers = layered.get(key)?.layers ?? [
+        ...(read.native.get(key) ?? []),
+      ];
+      layers[slot.layer] = { ...layers[slot.layer]!, color: next };
+      layered.set(key, { id: slot.element, layers });
+      continue;
+    }
     let entry = stacks.get(key);
     if (!entry) {
       const stack = appearanceOf(read.envelopes.get(key) ?? null);
@@ -663,6 +717,8 @@ export function recolorBatchFor(
     const layer = list[slot.layer];
     if (layer) list[slot.layer] = { ...layer, color: next } as never;
   }
+  for (const { id, layers } of layered.values())
+    ops.push(appearanceMutation(id, layers));
   for (const [key, { id, stack }] of stacks) {
     ops.push(
       stampDrawMetadata(
@@ -748,7 +804,12 @@ export async function applyRecolorArtwork(
     host.log.info(`${label}: every color already is its target — no-op`);
     return none;
   }
-  const plan = recolorBatchFor(read, targets);
+  const plan = recolorBatchFor(
+    read,
+    targets,
+    defaultRecolorMint,
+    request.convertSpots,
+  );
   const outcome = await host.document.mutate(plan.batch);
   if (!outcome.applied) {
     host.log.warn(

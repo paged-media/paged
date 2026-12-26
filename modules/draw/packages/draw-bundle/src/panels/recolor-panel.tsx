@@ -106,6 +106,7 @@ const M = defineMessages("draw.recolorPanel", {
   rule: "Rule",
   rotate: "Rotation",
   neutrals: "Recolor black, white and grays too",
+  convertSpots: "Convert spot colors to process",
   count: "Number of colors",
   group: "Swatches",
   allSwatches: "All document swatches",
@@ -461,6 +462,14 @@ export function makeRecolorPanel(host: BundleHost): {
           </div>
         </TabPanel>
 
+        {colors.some((c) => c.model === "spot") && (
+          <Checkbox
+            label={s.t(M.convertSpots)}
+            checked={request.convertSpots}
+            onChange={(on) => set({ convertSpots: on })}
+            inputProps={{ "data-draw-recolor-convert-spots": "" } as object}
+          />
+        )}
         <div style={{ ...rowStyle, fontWeight: 600, paddingTop: 8 }}>
           {s.t(M.map)}
         </div>

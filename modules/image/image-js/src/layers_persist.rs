@@ -92,6 +92,10 @@
 //! object model's TypeScript codec still edits them. Every adjustment layer
 //! is ops in memory: an older manifest's MIGRATES when it opens.
 //!
+//! Version 11 (image ADR 493) ends each layer with an i64 slot of the inks
+//! its CMYK file gave it (−1: none): u8 bits a sample, then
+//! `255 − ink` as `C M Y K` for each stored pixel, 16-bit samples little-endian.
+//!
 //! The history is not persisted: a reopened stack starts with none.
 
 use std::sync::Arc;
@@ -108,7 +112,7 @@ use super::{
 use crate::ingest::{AdjustParams, IngestError};
 
 const MAGIC: &[u8; 4] = b"PGIL";
-const VERSION: u32 = 10;
+const VERSION: u32 = 11;
 
 struct W(Vec<u8>);
 
@@ -729,6 +733,10 @@ impl LayerStack {
                 w.u32(e.0.len() as u32);
                 w.0.extend_from_slice(&e.0);
             }
+            if version >= 11 {
+                let inks = l.ext.inks.0.as_ref().and_then(|k| k.stored(&l.rgba));
+                w.i64(inks.map_or(-1, |b| i64::from(slot(b.into()))));
+            }
         }
         if version >= 4 {
             w.u32(self.comps.len() as u32);
@@ -806,7 +814,7 @@ impl LayerStack {
         // The colour mode (ADR 479).
         if version >= 6 {
             w.u8(self.mode.mode.code());
-            match &self.mode.cmyk_profile {
+            match &self.mode.profile {
                 Some(p) => {
                     let s = slot(Arc::clone(p));
                     w.i64(i64::from(s));
@@ -1073,7 +1081,7 @@ impl LayerStack {
                 let mut e = block(&mut r)?;
                 LayerExt {
                     // A session reopens without its PSD records: its
-                    // layers save as built ones (and without their inks).
+                    // layers save as built ones. Their inks follow.
                     source: None,
                     inks: Default::default(),
                     fill_opacity: e.f32()?.clamp(0.0, 1.0),
@@ -1109,6 +1117,17 @@ impl LayerStack {
             } else {
                 LayerExt::default()
             };
+            let mut ext = ext;
+            if version >= 11 {
+                let at = r.i64()?;
+                if at >= 0 {
+                    let inks = crate::planes::InkPlanes::from_stored(&rgba, &buffer(at as u32)?)
+                        .ok_or_else(|| {
+                            IngestError::Decode(format!("layer \"{name}\": its inks are mis-sized"))
+                        })?;
+                    ext.inks = super::InkCell(Some(Arc::new(inks)));
+                }
+            }
             layers.push(Layer {
                 kind,
                 id,
@@ -1232,7 +1251,7 @@ impl LayerStack {
             })?;
             let at = r.i64()?;
             if at >= 0 {
-                mode.cmyk_profile = Some(buffer(at as u32)?);
+                mode.profile = Some(buffer(at as u32)?);
             }
             if version >= 9 {
                 let at = r.i64()?;

@@ -9,7 +9,7 @@ $ paged read planar-regions doc.paged oval:nope
       "faces": [],
       "found": false,
       "inputCount": 0,
-      "reason": "Oval(\"nope\") carries no path geometry"
+      "reason": "Oval(\"nope\"): it carries no path geometry"
     }
   }
 }

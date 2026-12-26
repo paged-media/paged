@@ -40,6 +40,8 @@ import importPdfResult from "../schema/import-pdf.result.json";
 
 import inspectArgs from "../schema/inspect-pdf.args.json";
 import inspectResult from "../schema/inspect-pdf.result.json";
+import chooseArgs from "../schema/choose-page.args.json";
+import chooseResult from "../schema/choose-page.result.json";
 import placeArgs from "../schema/place-vectors.args.json";
 import placeResult from "../schema/place-vectors.result.json";
 import convertArgs from "../schema/convert-placed.args.json";
@@ -53,6 +55,9 @@ import {
   type PlaceVectorsArgs,
   type PlaceVectorsResult,
 } from "./vectors/place";
+import { importFlow, type ImportFlow } from "./vectors/import-flow";
+import { IMPORT_VECTORS_PANEL } from "./vectors/import-panel";
+import { M as IMPORT } from "./vectors/import-text";
 import { pdfTemplateFields } from "./template-fields";
 
 const M = defineMessages("publish.pdfCommands", {
@@ -69,6 +74,7 @@ export const IMPORT_PDF_COMMAND = "media.paged.pdf.importPdf";
  *  Import ▸ PDF or AI as Vectors… dialog drives the first two, the Object
  *  menu entry the third. */
 export const INSPECT_PDF_COMMAND = "media.paged.pdf.inspectPdf";
+export const CHOOSE_PAGE_COMMAND = "media.paged.pdf.choosePage";
 export const PLACE_VECTORS_COMMAND = "media.paged.pdf.placeVectors";
 export const CONVERT_PLACED_COMMAND = "media.paged.pdf.convertPlacedToVectors";
 export const IMPORT_PDF_ARGS_TYPE = importPdfArgs as ValueType;
@@ -98,7 +104,26 @@ function openDoor(
   return null;
 }
 
-export function contributePdfCommands(host: BundleHost): ObjectModelHandle {
+/** `media.paged.pdf.choosePage`: hand a file to the import panel, where the
+ *  person picks its page and how it arrives. Answers whether it was opened:
+ *  a host without panels has nobody to ask. */
+async function choosePage(
+  host: BundleHost,
+  flow: ImportFlow,
+  args: { bytes: Uint8Array; name: string },
+): Promise<{ opened: boolean; pageCount: number }> {
+  const info = await inspectPdf(host, args.bytes);
+  const pageCount = info.pages.length;
+  if (!host.supports("shell.openPanel@1")) return { opened: false, pageCount };
+  flow.offer({ name: args.name, bytes: args.bytes }, info);
+  host.shell.openPanel(IMPORT_VECTORS_PANEL);
+  return { opened: true, pageCount };
+}
+
+export function contributePdfCommands(
+  host: BundleHost,
+  flow: ImportFlow = importFlow(host),
+): ObjectModelHandle {
   const importPdf: TypedCommandContribution<
     PdfImportArgs,
     { mode: "editable" | "image"; pageCount: number; sourcePageCount: number }
@@ -121,6 +146,16 @@ export function contributePdfCommands(host: BundleHost): ObjectModelHandle {
     args: inspectArgs as ValueType,
     result: inspectResult as ValueType,
     handler: (_ctx, args) => inspectPdf(host, args.bytes),
+  };
+  const choose: TypedCommandContribution<
+    { bytes: Uint8Array; name: string },
+    { opened: boolean; pageCount: number }
+  > = {
+    id: CHOOSE_PAGE_COMMAND,
+    title: t(IMPORT.choosePage),
+    args: chooseArgs as ValueType,
+    result: chooseResult as ValueType,
+    handler: (_ctx, args) => choosePage(host, flow, args),
   };
   /** The answer as the schema types it: no `root` when none is known. */
   const answer = (r: PlaceVectorsResult) => {
@@ -147,6 +182,7 @@ export function contributePdfCommands(host: BundleHost): ObjectModelHandle {
     commands: [
       importPdf as TypedCommandContribution,
       inspect as TypedCommandContribution,
+      choose as TypedCommandContribution,
       place as TypedCommandContribution,
       convert as TypedCommandContribution,
     ],

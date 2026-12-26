@@ -508,7 +508,7 @@ describe("host.document.onWillSave — the editor's save", () => {
     await t.dispose();
   });
 
-  test("Save waits for the listener; a throwing listener does not stop the save", async () => {
+  test("Save waits for every listener, and hears which one could not commit, and why", async () => {
     expect(t.host.supports("document.onWillSave@1")).toBe(true);
     const order: string[] = [];
     const a = t.host.document.onWillSave(async (e) => {
@@ -522,8 +522,13 @@ describe("host.document.onWillSave — the editor's save", () => {
     const outcome = await t.editorApp!.willSave.run({ format: "paged" });
     order.push("exported");
     expect(order).toEqual(["committed", "exported"]);
-    // The SDK contains the throw (it is logged), so the save sees no failure.
-    expect(outcome).toEqual({ failed: [], timedOut: [] });
+    // Logged by the SDK and handed on: the save asks the person (editor
+    // ADR 1259) instead of writing a file that lacks the work.
+    expect(outcome).toEqual({
+      failed: [t.sibling().manifest.id],
+      timedOut: [],
+      reasons: ["sibling failed"],
+    });
     a.dispose();
     b.dispose();
     expect(t.editorApp!.willSave.size()).toBe(0);

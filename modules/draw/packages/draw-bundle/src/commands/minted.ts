@@ -124,7 +124,7 @@ interface Creation {
 }
 
 /** What `batch` creates, read off the batch itself: a creating child is
- *  one a `bindCreated` names, or a `createGroup`. (An insert the batch
+ *  one a `bindCreated` names, a `createGroup`, or a `splitPath`. (An insert the batch
  *  does NOT bind is unknown here on purpose — the count then disagrees
  *  with the engine's and `bindMinted` refuses, rather than this module
  *  keeping a copy of the engine's list of creating ops.) */
@@ -150,6 +150,11 @@ function creationsOf(batch: MutationInput): Creation[] | null {
       }
     } else if (op.op === "createGroup") {
       out.push({ handle: null, group: true });
+    } else if (op.op === "splitPath") {
+      // One item per piece after the first (engine ADR 1506).
+      const { pieces } = args as { pieces: readonly unknown[] };
+      for (let k = 1; k < pieces.length; k++)
+        out.push({ handle: null, group: false });
     }
     previous = op.op;
   }

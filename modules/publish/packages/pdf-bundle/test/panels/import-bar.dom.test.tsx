@@ -181,6 +181,7 @@ describe("the vector placement's control bar (09.70)", () => {
     await openCreaseGuide(view.container);
     expect(barControls().map((c) => c.id)).toEqual([
       `${NS}.source.page`,
+      `${NS}.source.as`,
       `${NS}.placement.target`,
       `${NS}.placement.scale`,
       `${NS}.placement.size`,

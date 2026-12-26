@@ -1145,6 +1145,7 @@ pub(super) fn emit_text_path_into(
                 }),
                 is_stroke: false,
                 structure: runs.current,
+                owner: None,
             });
         }
         page.list.push(paged_compose::DisplayCommand::FillPath {

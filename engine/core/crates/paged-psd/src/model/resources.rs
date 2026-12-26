@@ -221,6 +221,55 @@ impl ImageResources {
         })
     }
 
+    /// Declare `ppi` on both axes (id 1005), keeping the record's display
+    /// units. A file that already says so is left as it is, byte for byte;
+    /// one without the record gains it in id order. Answers whether
+    /// anything changed; a value that is no resolution changes nothing.
+    pub fn set_ppi(&mut self, ppi: f64) -> bool {
+        let fixed = (ppi * 65536.0).round();
+        if !(fixed >= 1.0 && fixed <= f64::from(u32::MAX)) {
+            return false;
+        }
+        let fixed = fixed as u32;
+        let was = self.resolution().copied();
+        if was.is_some_and(|r| r.h_res_fixed == fixed && r.v_res_fixed == fixed) {
+            return false;
+        }
+        let units = was.unwrap_or(ResolutionInfo {
+            h_res_fixed: fixed,
+            h_res_unit: 1,
+            width_unit: 1,
+            v_res_fixed: fixed,
+            v_res_unit: 1,
+            height_unit: 1,
+        });
+        let body = ResourceBody::ResolutionInfo(ResolutionInfo {
+            h_res_fixed: fixed,
+            v_res_fixed: fixed,
+            ..units
+        });
+        if let Some(b) = self.blocks.iter_mut().find(|b| b.id == RES_RESOLUTION_INFO) {
+            b.body = body;
+            b.raw_block = None;
+            return true;
+        }
+        let at = self
+            .blocks
+            .iter()
+            .position(|b| b.id > RES_RESOLUTION_INFO)
+            .unwrap_or(self.blocks.len());
+        self.blocks.insert(
+            at,
+            ImageResourceBlock {
+                id: RES_RESOLUTION_INFO,
+                name: PascalString::new(""),
+                body,
+                raw_block: None,
+            },
+        );
+        true
+    }
+
     /// The grid-and-guides record (id 1032), when the file has a
     /// well-formed one.
     pub fn grid_and_guides(&self) -> Option<&GridAndGuides> {

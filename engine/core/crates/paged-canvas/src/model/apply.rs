@@ -46,6 +46,13 @@ fn created_element_ids(
             .filter_map(page_item_element_id)
             .collect();
     }
+    // Engine ADR 1506 — a cut mints one item per piece after the first.
+    if matches!(op, paged_mutate::Operation::SplitPath { .. }) {
+        return paged_mutate::split_roots(op)
+            .iter()
+            .filter_map(page_item_element_id)
+            .collect();
+    }
     // ADR 193 — a paste mints one copy per copied root, back to front.
     if matches!(op, paged_mutate::Operation::InsertSnippet { .. }) {
         return paged_mutate::snippet_roots(op)
@@ -362,6 +369,11 @@ pub(super) fn created_element_id(
     // batch follows.
     if matches!(op, paged_mutate::Operation::DuplicateNodes { .. }) {
         return paged_mutate::duplicate_roots(doc, op)
+            .last()
+            .and_then(page_item_element_id);
+    }
+    if matches!(op, paged_mutate::Operation::SplitPath { .. }) {
+        return paged_mutate::split_roots(op)
             .last()
             .and_then(page_item_element_id);
     }
@@ -975,6 +987,7 @@ impl CanvasModel {
                 mutation,
                 Mutation::Batch { .. }
                     | Mutation::DuplicateElements { .. }
+                    | Mutation::SplitPath { .. }
                     | Mutation::PasteElements { .. }
                     | Mutation::OverrideMasterItems { .. }
             ) {
@@ -1103,6 +1116,17 @@ impl CanvasModel {
                     .err()
                     .map(|e| e.to_string())
                     .unwrap_or_else(|| "the duplicate could not be translated".to_string());
+                return Err(crate::channel::WorkerError::NotImplemented {
+                    what: format!("frame mutation failed: {why}"),
+                });
+            }
+            // Engine ADR 1506 — likewise a cut.
+            Mutation::SplitPath { element_id, pieces } => {
+                let node = element_to_node_id(element_id);
+                let why = paged_mutate::split_demand(&self.scene, &node, pieces.len())
+                    .err()
+                    .map(|e| e.to_string())
+                    .unwrap_or_else(|| "the cut could not be translated".to_string());
                 return Err(crate::channel::WorkerError::NotImplemented {
                     what: format!("frame mutation failed: {why}"),
                 });

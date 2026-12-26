@@ -1101,7 +1101,7 @@ export interface RunContent {
 
 // B-22 (protocol v57) — the planar-region read door's result shapes, and
 // (engine ADR 1395) its edge ids and gaps, live in planar.ts.
-export type { PlanarFace, PlanarGap, PlanarRegionsResult } from "./planar.js";
+export type * from "./planar.js";
 
 /** One swatch's on-screen colour (`DocumentSurface.swatchDisplay`). */
 export interface SwatchDisplay {
@@ -2384,9 +2384,9 @@ export interface PartsSurface {
   /** List part paths under `prefix` (relative) — this plugin's namespace only,
    *  returned as relative paths. */
   list(prefix?: string): Promise<string[]>;
-  /** Delete the part at `path` (protocol 66, `storage.parts@2`). Resolves
-   *  `true` when it existed. A part the loaded file carries is dropped
-   *  from the next save, not only hidden. Not undoable, like `write`. */
+  /** Delete the part at `path` (`storage.parts@2`), from the next save, too.
+   *  `true` when it went; `false` when there was none, or an item's metadata
+   *  names it, which keeps it (engine ADR 1505). Not undoable, like `write`. */
   delete(path: string): Promise<boolean>;
 }
 

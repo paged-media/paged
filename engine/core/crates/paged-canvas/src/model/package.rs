@@ -417,7 +417,9 @@ impl CanvasModel {
     /// from the live overlay and tombstone it so a part the LOADED
     /// container carries is hidden from read/list and left out of the next
     /// `export_paged`. Same namespace + caller gate as
-    /// [`Self::set_paged_part_as`]. Returns whether the part existed.
+    /// [`Self::set_paged_part_as`]. Returns whether the part was deleted:
+    /// `false` when there was none, and when an item of the document names
+    /// it (engine ADR 1505), which keeps it.
     /// Not undoable, like the write: parts live outside the mutation
     /// channel.
     pub fn delete_paged_part_as(
@@ -440,6 +442,9 @@ impl CanvasModel {
             }
         }
         let existed = self.get_paged_part(path).is_some();
+        if existed && self.item_names_part(path) {
+            return Ok(false);
+        }
         self.paged_parts.remove(path);
         let in_source = self
             .source_archive

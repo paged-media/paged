@@ -391,6 +391,8 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         "command",
         "command",
         ...Array<string>(7).fill("command"),
+        // Live Paint's edge, gap size and close-gap commands (ADR 378).
+        ...Array<string>(3).fill("command"),
         // W3.2 — the vectorGraphic edit context (B-02), recorded
         // through the harness's editContext registration hook.
         "editContext",

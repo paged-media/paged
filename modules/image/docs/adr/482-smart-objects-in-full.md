@@ -126,8 +126,8 @@ a placement grown past what the source holds draws them again at the resolution 
 - The manifest is version 7; a version-6 smart object opens at its old placement (the top-left
   corner at its scale). The TypeScript codec mirrors it byte for byte.
 - `paged-warp` is the file WP4.1's branch adds, unchanged, so the merge is clean.
-- Not here: drawing a warp (`customEnvelopeWarp`), smart filters in modes other than Normal,
-  smart filters on 16-bit documents' pass (the pass is 8-bit), painting the filter mask with the
-  brush (it is set from the selection, inverted, cleared or switched), linked files read without a
+- A filter blends in any mode and the filter mask is painted since
+  [ADR 494](494-specialist-layers-stay-editable.md).
+- Not here: drawing a warp (`customEnvelopeWarp`), smart filters on 16-bit documents' pass (the pass is 8-bit), linked files read without a
   picker, Photoshop's Convert to Linked and New Smart Object via Copy, multi-page (PDF/AI) sources
   and layer comps of the contents.

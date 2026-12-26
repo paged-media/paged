@@ -37,9 +37,14 @@ import type {
 import { t, useStrings } from "@paged-media/strings";
 import { useSyncExternalStore, type CSSProperties } from "react";
 
-import { flowView, type ImportFlow } from "./import-flow";
+import {
+  ARRIVE_AS,
+  flowView,
+  type ArriveAs,
+  type ImportFlow,
+} from "./import-flow";
 import { SCALE_MAX, SCALE_MIN, splitReport } from "./import-plan";
-import { M } from "./import-text";
+import { AS_LABEL, BLOCKED, M } from "./import-text";
 
 const NS = "media.paged.pdf.bar";
 
@@ -81,6 +86,25 @@ export function importBar(
             label: strings.t(M.pageOf, { page: i + 1, count }),
           }))}
           onChange={(next) => flow.setPage(Number(next))}
+        />
+      </span>
+    );
+  }
+
+  function ImportAs(_props: ControlProps) {
+    const strings = useStrings();
+    const { state } = useFlow();
+    const Select = host.widgets.Select;
+    return (
+      <span data-pdf-bar="as" style={row}>
+        <Select
+          value={state.as}
+          ariaLabel={strings.t(M.arriveAs)}
+          options={ARRIVE_AS.map((as) => ({
+            value: as,
+            label: strings.t(AS_LABEL[as]),
+          }))}
+          onChange={(next) => flow.setAs(next as ArriveAs)}
         />
       </span>
     );
@@ -157,6 +181,8 @@ export function importBar(
     const { state } = useFlow();
     const Select = host.widgets.Select;
     const note = strings.t(M.outlineNote);
+    // Only artwork has text to handle.
+    if (state.as !== "artwork") return <span style={readout}>—</span>;
     return (
       <span data-pdf-bar="text" style={row} title={note}>
         <Select
@@ -240,18 +266,20 @@ export function importBar(
                 target: view.destination.name,
                 scale: view.scale,
               })
-            : view.blocked === "blank"
-              ? strings.t(M.scaleBlank)
-              : view.blocked === "range"
-                ? strings.t(M.scaleOutOfRange)
-                : view.blocked === "noTarget"
-                  ? strings.t(M.noTarget)
-                  : undefined
+            : view.blocked
+              ? strings.t(BLOCKED[view.blocked])
+              : undefined
         }
         onClick={() => void flow.place()}
         style={primary}
       >
-        {strings.t(state.busy ? M.placing : M.place)}
+        {strings.t(
+          state.busy
+            ? M.placing
+            : state.as === "artwork"
+              ? M.place
+              : M.placePage,
+        )}
       </button>
     );
   }
@@ -315,6 +343,10 @@ export function importBar(
       custom("source", "page", t(M.sourcePage), SourcePage, {
         minWidth: 96,
         priority: 85,
+      }),
+      custom("source", "as", t(M.arriveAs), ImportAs, {
+        minWidth: 140,
+        priority: 80,
       }),
       custom("placement", "target", t(M.destination), Destination, {
         minWidth: 96,

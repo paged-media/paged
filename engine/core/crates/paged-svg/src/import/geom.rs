@@ -56,6 +56,24 @@ impl Affine {
         [x, y]
     }
 
+    /// The map back, unless this one flattens the plane.
+    pub fn inverse(&self) -> Option<Affine> {
+        let [a, b, c, d, e, f] = self.0;
+        let det = a * d - b * c;
+        if !det.is_finite() || det.abs() < 1e-12 {
+            return None;
+        }
+        let (ia, ib, ic, id) = (d / det, -b / det, -c / det, a / det);
+        Some(Affine([
+            ia,
+            ib,
+            ic,
+            id,
+            -(ia * e + ic * f),
+            -(ib * e + id * f),
+        ]))
+    }
+
     /// The factor a length scales by on average: `√|det|`.
     pub fn mean_scale(&self) -> f32 {
         let [a, b, c, d, ..] = self.0;
@@ -213,6 +231,18 @@ pub fn finite(contours: &[Contour]) -> bool {
                 .all(|v| v.is_finite())
         })
     })
+}
+
+/// The anchors under `m`.
+pub fn under(anchors: &[PathAnchorSpec], m: Affine) -> Vec<PathAnchorSpec> {
+    anchors
+        .iter()
+        .map(|a| PathAnchorSpec {
+            anchor: m.apply(a.anchor),
+            left: m.apply(a.left),
+            right: m.apply(a.right),
+        })
+        .collect()
 }
 
 /// The anchors moved by `(dx, dy)`.

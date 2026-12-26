@@ -52,87 +52,6 @@ use crate::module::geometry::rewrite_tail_for_overprint;
 /// (and the authored Bezier outline for path-shaped ones), the
 /// inscribed ellipse for ovals, the authored outline for polygons.
 /// C-28 — the `Self` id behind a `FrameRef` (leaf kinds and groups).
-/// Queue one contiguous command block for the z-slot of the text frame
-/// `frame_id` on `page_idx`. A frame with no recorded slot (no `Self`
-/// id, or a page the walk never gave it) keeps the block where it is.
-fn record_text_block(
-    pending: &mut [Vec<text_slots::TextBlock>],
-    slots: &HashMap<(usize, String), crate::module::TextSlot>,
-    frame_id: Option<&str>,
-    page_idx: usize,
-    start: usize,
-    end: usize,
-) {
-    record_text_block_of(pending, slots, frame_id, false, page_idx, start, end);
-}
-
-/// [`record_text_block`] for a frame that may be hidden: a hidden frame's
-/// block is queued to be dropped (its text is laid out, so the thread
-/// flows through it, but it does not paint).
-fn record_text_block_of(
-    pending: &mut [Vec<text_slots::TextBlock>],
-    slots: &HashMap<(usize, String), crate::module::TextSlot>,
-    frame_id: Option<&str>,
-    hidden: bool,
-    page_idx: usize,
-    start: usize,
-    end: usize,
-) {
-    if start >= end || page_idx >= pending.len() {
-        return;
-    }
-    if hidden {
-        pending[page_idx].push(text_slots::TextBlock {
-            start,
-            end,
-            slot: start,
-            z_seq: 0,
-            drop: true,
-        });
-        return;
-    }
-    let Some(id) = frame_id else { return };
-    let Some(slot) = slots.get(&(page_idx, id.to_string())) else {
-        return;
-    };
-    if slot.slot > start {
-        // The slot is inside or after the block — the text already sits
-        // where it belongs (a frame with nothing above it).
-        return;
-    }
-    pending[page_idx].push(text_slots::TextBlock {
-        start,
-        end,
-        slot: slot.slot,
-        z_seq: slot.z_seq,
-        drop: false,
-    });
-}
-
-/// Queue one block per chain frame, given the block's per-frame cut
-/// points (see [`text_slots::segment_story_block`]) and where the whole
-/// block ends.
-fn record_story_blocks(
-    pending: &mut [Vec<text_slots::TextBlock>],
-    slots: &HashMap<(usize, String), crate::module::TextSlot>,
-    document: &Document,
-    chain: &[&TextFrame],
-    page_idx: usize,
-    segments: &[(usize, usize)],
-    block_end: usize,
-) {
-    for (n, (chain_idx, start)) in segments.iter().enumerate() {
-        let end = segments.get(n + 1).map(|(_, s)| *s).unwrap_or(block_end);
-        let frame = chain.get(*chain_idx);
-        let frame_id = frame.and_then(|f| f.self_id.as_deref());
-        // W2.5 — a hidden frame (`Visible="false"`, or on a hidden layer)
-        // keeps its part of the thread but paints none of it.
-        let hidden = frame
-            .is_some_and(|f| !f.visible || !is_layer_visible(document, f.item_layer.as_deref()));
-        record_text_block_of(pending, slots, frame_id, hidden, page_idx, *start, end);
-    }
-}
-
 pub(super) fn frame_ref_self_id(
     spread: &paged_model::Spread,
     fr: paged_model::FrameRef,
@@ -2700,13 +2619,15 @@ pub(super) fn build_document_inner(
                 pages[*page_idx]
                     .story_layout
                     .extend(delta.story_layout.iter().cloned());
-                record_text_block(
+                let block_end = pages[*page_idx].list.commands.len();
+                text_slots::record_text_block(
+                    &mut pages,
                     &mut pending_text,
                     &text_slots,
                     master_frame.self_id.as_deref(),
                     *page_idx,
                     base,
-                    pages[*page_idx].list.commands.len(),
+                    block_end,
                 );
                 continue;
             }
@@ -2769,13 +2690,15 @@ pub(super) fn build_document_inner(
         emitter.apply_polygon_clip(&mut pages);
         emitter.apply_container_clip(&mut pages, &container_clips);
         emitter.apply_blend_groups(&mut pages);
-        record_text_block(
+        let block_end = pages[*page_idx].list.commands.len();
+        text_slots::record_text_block(
+            &mut pages,
             &mut pending_text,
             &text_slots,
             master_frame.self_id.as_deref(),
             *page_idx,
             cmd_base,
-            pages[*page_idx].list.commands.len(),
+            block_end,
         );
         let anchored_q = emitter.take_anchored_image_queue();
         let new_breaks = emitter.take_breaks();
@@ -3204,7 +3127,8 @@ pub(super) fn build_document_inner(
                         let base = pages[*page_idx].list.commands.len();
                         splice_body_story_page_delta(&mut pages[*page_idx], page_delta);
                         let block_end = pages[*page_idx].list.commands.len();
-                        record_story_blocks(
+                        text_slots::record_story_blocks(
+                            &mut pages,
                             &mut pending_text,
                             &text_slots,
                             document,
@@ -3811,7 +3735,8 @@ pub(super) fn build_document_inner(
                 snap.1,
                 block_end,
             );
-            record_story_blocks(
+            text_slots::record_story_blocks(
+                &mut pages,
                 &mut pending_text,
                 &text_slots,
                 document,

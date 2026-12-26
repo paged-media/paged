@@ -44,7 +44,8 @@ export function maskEffect(session: ImageSession): {
 } {
   const layers = session.state().layers;
   const onMask =
-    layers.editTarget === "mask" && !!activeLayer(session)?.hasMask;
+    layers.editTarget === "mask" &&
+    (!!layers.filterMask || !!activeLayer(session)?.hasMask);
   return { onMask, gray: maskGray(session.state().colors.fg) };
 }
 

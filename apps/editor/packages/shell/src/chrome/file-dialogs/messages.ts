@@ -81,3 +81,16 @@ export const FILE_CONFLICT = defineMessages("shell.fileConflict", {
   overwrite: "Replace file",
   review: "Review…",
 });
+
+export const UNPREPARED = defineMessages("shell.unprepared", {
+  title: "Some work is not in the document yet",
+  bodySave:
+    "It could not be added, so nothing has been saved. The work is still open here.",
+  bodySwitch:
+    "It could not be added. If you switch to the other document now, it is lost.",
+  noReason: "It is taking longer than expected.",
+  keep: "Keep editing",
+  retry: "Try again",
+  saveCopy: "Save a copy without it",
+  switchAnyway: "Switch without it",
+});

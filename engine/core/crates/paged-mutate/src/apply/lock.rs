@@ -356,6 +356,7 @@ pub(super) fn refuse_if_locked(doc: &Document, op: &Operation) -> Result<(), Ope
         Operation::JoinPaths { kept, other } => [kept, other]
             .into_iter()
             .try_for_each(|n| check_leaf(doc, n, "join it")),
+        Operation::SplitPath { node, .. } => check_leaf(doc, node, "cut it"),
         Operation::PathfinderRegion { elements, .. }
         | Operation::PathfinderFaces { elements, .. } => elements
             .iter()

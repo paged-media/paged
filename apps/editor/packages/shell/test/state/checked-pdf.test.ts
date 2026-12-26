@@ -45,7 +45,13 @@ function engine() {
   const now = { docId: "doc-1", revision: 1 };
   let exports = 0;
   let fail = false;
+  let open = false;
   const client = {
+    settleForPdf: () => {
+      if (open) now.revision += 1;
+      open = false;
+      return Promise.resolve();
+    },
     get documentRevision() {
       return { ...now };
     },
@@ -65,6 +71,9 @@ function engine() {
     client,
     now,
     exports: () => exports,
+    editInModule: () => {
+      open = true;
+    },
     failNext: () => {
       fail = true;
     },
@@ -104,6 +113,14 @@ describe("an export after a check", () => {
     const unchecked = engine();
     await exportCheckedPdf(unchecked.client, X4, {});
     expect(unchecked.exports()).toBe(1);
+  });
+
+  test("work still open in a module since the check: a new export, with it", async () => {
+    const e = engine();
+    await check(e);
+    e.editInModule();
+    await exportCheckedPdf(e.client, X4, {});
+    expect(e.exports()).toBe(2);
   });
 
   test("a check that fails leaves no earlier file behind", async () => {

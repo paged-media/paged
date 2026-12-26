@@ -82,6 +82,9 @@ pub struct ExportSpec {
     pub compression: TiffCompression,
     /// The CMYK output profile for [`ExportMode::Cmyk`].
     pub cmyk_profile: Option<Vec<u8>>,
+    /// The RGB space the pixels are in, when it is not sRGB: embedded, or
+    /// converted to sRGB where the file cannot carry it.
+    pub rgb_profile: Option<Vec<u8>>,
     pub intent: paged_raster::Intent,
 }
 
@@ -100,6 +103,7 @@ impl ExportSpec {
             sixteen: false,
             compression: TiffCompression::Lzw,
             cmyk_profile: None,
+            rgb_profile: None,
             intent: paged_raster::Intent::RelativeColorimetric,
         }
     }
@@ -224,7 +228,31 @@ pub struct Exported {
 /// The session's straight RGBA, at 8 or 16 bits.
 pub enum Rgba<'a> {
     U8(&'a [u8]),
+    Owned8(Vec<u8>),
     U16(Vec<u16>),
+}
+
+impl Rgba<'_> {
+    /// These pixels out of `profile`'s RGB space into sRGB, at their depth.
+    fn into_srgb(self, profile: &[u8], width: u32) -> Result<Rgba<'static>, IngestError> {
+        use crate::pixels::Pixels;
+        let t = crate::color_mode::ModeTransform::to_srgb(profile)?;
+        let (px, deep) = match self {
+            Rgba::U8(b) => (Pixels::from_rgba8(std::sync::Arc::from(b)), false),
+            Rgba::Owned8(b) => (Pixels::from_rgba8(std::sync::Arc::from(b)), false),
+            Rgba::U16(v) => (Pixels::from_rgba16(&v), true),
+        };
+        let out = t.project_pixels(&px, width, None);
+        Ok(if deep {
+            Rgba::U16(
+                (0..out.pixel_count() * 4)
+                    .map(|i| out.sample16(i / 4, i % 4))
+                    .collect(),
+            )
+        } else {
+            Rgba::Owned8(out.to_rgba8().into_owned())
+        })
+    }
 }
 
 /// Write `pixels` (`width` x `height` straight RGBA) as `spec` says,
@@ -273,8 +301,26 @@ pub fn export(
         notes.push(ExportNote::NoMetadata);
     }
 
+    let kept = spec
+        .rgb_profile
+        .as_ref()
+        .filter(|_| spec.mode == ExportMode::Rgb && spec.embed_profile && !carries_none);
+    let pixels = match &spec.rgb_profile {
+        Some(p) if kept.is_none() => pixels.into_srgb(p, width)?,
+        _ => pixels,
+    };
+
     // Samples as the target depth, RGBA.
+    let owned;
+    let pixels = match pixels {
+        Rgba::Owned8(b) => {
+            owned = b;
+            Rgba::U8(&owned)
+        }
+        p => p,
+    };
     let data = match pixels {
+        Rgba::Owned8(_) => unreachable!("borrowed above"),
         Rgba::U8(b) => {
             if b.len() != n * 4 {
                 return Err(IngestError::Decode(format!(
@@ -357,7 +403,7 @@ pub fn export(
         if spec.mode == ExportMode::Gray {
             notes.push(ExportNote::GrayUntagged);
         } else {
-            icc = Some(paged_raster::srgb_icc());
+            icc = Some(kept.cloned().unwrap_or_else(paged_raster::srgb_icc));
         }
     }
 
@@ -390,6 +436,58 @@ pub fn export(
     };
     let bytes = paged_raster::encode(&img, spec.format, &options).map_err(err)?;
     Ok(Exported { bytes, notes })
+}
+
+/// A CMYK document's composite as the TIFF its frame holds (image ADR
+/// 493): `inks` as [`LayerStack::composite_cmyk`] gives them, in the
+/// document's `profile`, at 8 or 16 bits, the alpha beside them when any
+/// pixel is not opaque.
+///
+/// [`LayerStack::composite_cmyk`]: crate::layers::LayerStack::composite_cmyk
+pub fn cmyk_tiff(
+    inks: &[u16],
+    (width, height): (u32, u32),
+    sixteen: bool,
+    profile: Option<&[u8]>,
+    ppi: Option<f64>,
+) -> Result<Vec<u8>, IngestError> {
+    let opaque = inks.as_chunks::<5>().0.iter().all(|p| p[4] == u16::MAX);
+    let kept = if opaque { 4 } else { 5 };
+    let samples = inks
+        .as_chunks::<5>()
+        .0
+        .iter()
+        .flat_map(|p| p[..kept].iter().copied());
+    let data = if sixteen {
+        Samples::U16(samples.collect())
+    } else {
+        Samples::U8(
+            samples
+                .map(|v| ((u32::from(v) + 128) / 257) as u8)
+                .collect(),
+        )
+    };
+    let alpha = if opaque {
+        Alpha::None
+    } else {
+        Alpha::Unassociated
+    };
+    let img = RasterImage::from_samples(width, height, ColorModel::Cmyk, alpha, data);
+    let options = EncodeOptions {
+        ppi: ppi.filter(|p| p.is_finite() && *p > 0.0).map(|p| (p, p)),
+        metadata: Metadata {
+            icc: profile.map(<[u8]>::to_vec),
+            ..Metadata::default()
+        },
+        tiff: TiffEncodeOptions {
+            compression: TiffCompression::Lzw,
+            predictor: true,
+            rows_per_strip: None,
+        },
+        ..EncodeOptions::default()
+    };
+    paged_raster::encode(&img, EncodeFormat::Tiff, &options)
+        .map_err(|e| IngestError::Decode(e.to_string()))
 }
 
 /// At most 256 distinct RGBA colours and no partial alpha: what a GIF

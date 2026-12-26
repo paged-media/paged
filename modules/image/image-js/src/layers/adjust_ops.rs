@@ -106,6 +106,9 @@ fn ps(v: f32) -> f32 {
     (v * 1e4).round() / 1e4
 }
 
+/// The tint a Black & White offers first, Photoshop's.
+const DEFAULT_TINT: [f32; 3] = [225.0 / 255.0, 211.0 / 255.0, 179.0 / 255.0];
+
 /// The identity colour cube at the kernel's edge.
 pub fn identity_cube() -> Vec<f32> {
     tables::identity_cube(LUT3D_EDGE)
@@ -122,12 +125,18 @@ fn chain_stages(op: &RasterOp) -> Option<(u8, u8)> {
             ..
         } => (1, 1),
         RasterOp::WhiteBalance { .. } => (2, 2),
-        RasterOp::BrightnessContrast { .. } => (5, 5),
+        // Photoshop's is a table, not the chain's straight line.
+        RasterOp::BrightnessContrast {
+            keep_ends: false, ..
+        } => (5, 5),
         RasterOp::ColorBalance { .. } => (6, 6),
         RasterOp::PhotoFilter { .. } => (7, 7),
         RasterOp::ChannelMixer { .. } => (8, 8),
         RasterOp::Vibrance { .. } => (9, 10),
-        RasterOp::BlackWhite { .. } => (11, 11),
+        // A tinted one is two kernels, run directly.
+        RasterOp::BlackWhite {
+            tint_color: None, ..
+        } => (11, 11),
         RasterOp::Posterize { .. } => (12, 12),
         RasterOp::Threshold { .. } => (13, 13),
         RasterOp::HueSaturation { .. } | RasterOp::Recolor { .. } => (15, 15),
@@ -171,6 +180,14 @@ fn op_tables(op: &RasterOp) -> Option<Tables> {
             // the composite one, which is always applied (identity or not).
             Some((rgb, Some(tables::levels_table(&master))))
         }
+        RasterOp::BrightnessContrast {
+            brightness,
+            contrast,
+            keep_ends: true,
+        } => Some((
+            None,
+            paged_image_adjust::non_identity(tables::keep_ends_table(*brightness, *contrast)),
+        )),
         RasterOp::Curves { points, channels } => {
             Some(paged_image_adjust::curves_tables(points, channels.as_ref()))
         }
@@ -189,6 +206,7 @@ fn set_stage(p: &mut AdjustParams, op: &RasterOp) {
         RasterOp::BrightnessContrast {
             brightness,
             contrast,
+            ..
         } => {
             p.brightness = brightness;
             p.contrast = contrast;
@@ -243,6 +261,7 @@ fn set_stage(p: &mut AdjustParams, op: &RasterOp) {
             cyans,
             blues,
             magentas,
+            ..
         } => {
             p.black_white = BlackWhiteParams {
                 enabled: true,
@@ -286,8 +305,9 @@ fn set_stage(p: &mut AdjustParams, op: &RasterOp) {
 /// not one.
 fn direct_ops(op: &RasterOp) -> Option<Vec<(&'static KernelDef, Vec<u8>)>> {
     use image_kernels::families::adjust::{
-        ADJUST_GRADIENT_MAP, ADJUST_LUT3D, ADJUST_SELECTIVE_COLOR,
+        ADJUST_BLACK_WHITE, ADJUST_GRADIENT_MAP, ADJUST_LUT3D, ADJUST_SELECTIVE_COLOR,
     };
+    use paged_kernels::params::AdjustBlackWhiteParams;
     Some(match op {
         RasterOp::GradientMap { stops, reverse } => {
             let p = paged_image_adjust::gradient_map_params(stops, *reverse);
@@ -296,6 +316,23 @@ fn direct_ops(op: &RasterOp) -> Option<Vec<(&'static KernelDef, Vec<u8>)>> {
         RasterOp::Duotone { shadow, highlight } => {
             let p = paged_kernels::params::AdjustGradientMapParams::two_stop(*shadow, *highlight);
             vec![(&ADJUST_GRADIENT_MAP, p.as_bytes().to_vec())]
+        }
+        RasterOp::BlackWhite {
+            reds,
+            yellows,
+            greens,
+            cyans,
+            blues,
+            magentas,
+            tint_color: Some(tint),
+        } => {
+            let grey =
+                AdjustBlackWhiteParams::new(*reds, *yellows, *greens, *cyans, *blues, *magentas);
+            let tint = paged_image_adjust::tint_params(*tint);
+            vec![
+                (&ADJUST_BLACK_WHITE, grey.as_bytes().to_vec()),
+                (&ADJUST_GRADIENT_MAP, tint.as_bytes().to_vec()),
+            ]
         }
         RasterOp::SelectiveColor { ranges, absolute } => {
             paged_image_adjust::selective_color_params(ranges, *absolute)
@@ -378,6 +415,7 @@ impl AdjustmentOps {
             ops.push(RasterOp::BrightnessContrast {
                 brightness: p.brightness,
                 contrast: p.contrast,
+                keep_ends: false,
             });
         }
         if p.color_balance != ColorBalanceParams::default() {
@@ -416,6 +454,7 @@ impl AdjustmentOps {
                 cyans: w[3],
                 blues: w[4],
                 magentas: w[5],
+                tint_color: None,
             });
         }
         if let Some(levels) = p.posterize {
@@ -516,6 +555,7 @@ impl AdjustmentOps {
             "brightnessContrast" => RasterOp::BrightnessContrast {
                 brightness: 0.0,
                 contrast: 1.0,
+                keep_ends: true,
             },
             "levels" => RasterOp::levels(LevelsRecord::IDENTITY),
             "curves" => RasterOp::curves(Vec::new()),
@@ -538,6 +578,7 @@ impl AdjustmentOps {
                 cyans: 0.6,
                 blues: 0.2,
                 magentas: 0.8,
+                tint_color: None,
             },
             "photoFilter" => RasterOp::PhotoFilter {
                 color: [236.0 / 255.0, 138.0 / 255.0, 0.0],
@@ -595,7 +636,7 @@ impl AdjustmentOps {
     /// vibrance            vibrance, saturation
     /// hueSaturation       colorize, colorize h s l, master h s l, 6 × (h s l)
     /// colorBalance        shadows ×3, midtones ×3, highlights ×3
-    /// blackWhite          reds, yellows, greens, cyans, blues, magentas
+    /// blackWhite          reds, yellows, greens, cyans, blues, magentas, tinted, r, g, b
     /// photoFilter         r, g, b, density, preserve
     /// channelMixer        3 × [r, g, b, const], monochrome
     /// invert              —
@@ -627,6 +668,7 @@ impl AdjustmentOps {
             RasterOp::BrightnessContrast {
                 brightness,
                 contrast,
+                ..
             } => vec![lv(*brightness), pc(contrast - 1.0)],
             RasterOp::Levels {
                 in_black,
@@ -702,10 +744,16 @@ impl AdjustmentOps {
                 cyans,
                 blues,
                 magentas,
-            } => [reds, yellows, greens, cyans, blues, magentas]
-                .iter()
-                .map(|w| pc(**w))
-                .collect(),
+                tint_color,
+            } => {
+                let mut v: Vec<f32> = [reds, yellows, greens, cyans, blues, magentas]
+                    .iter()
+                    .map(|w| pc(**w))
+                    .collect();
+                v.push(b(tint_color.is_some()));
+                v.extend(tint_color.unwrap_or(DEFAULT_TINT).map(lv));
+                v
+            }
             RasterOp::PhotoFilter {
                 color,
                 density,
@@ -803,6 +851,7 @@ impl AdjustmentOps {
                 RasterOp::BrightnessContrast {
                     brightness: c(values[0], -150.0, 150.0) / 255.0,
                     contrast: 1.0 + c(values[1], -50.0, 100.0) / 100.0,
+                    keep_ends: true,
                 }
             }
             "levels" => {
@@ -922,7 +971,8 @@ impl AdjustmentOps {
                 }
             }
             "blackWhite" => {
-                want(6)?;
+                // The tint came later: a block without it is untinted.
+                want(if values.len() == 6 { 6 } else { 10 })?;
                 let w: [f32; 6] = std::array::from_fn(|i| c(values[i], -200.0, 300.0) / 100.0);
                 RasterOp::BlackWhite {
                     reds: w[0],
@@ -931,6 +981,10 @@ impl AdjustmentOps {
                     cyans: w[3],
                     blues: w[4],
                     magentas: w[5],
+                    tint_color: values
+                        .get(6)
+                        .is_some_and(|&t| on(t))
+                        .then(|| [byte(values[7]), byte(values[8]), byte(values[9])]),
                 }
             }
             "photoFilter" => {

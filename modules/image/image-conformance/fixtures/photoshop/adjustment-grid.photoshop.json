@@ -1,0 +1,356 @@
+{
+  "fixture": "adjustment-grid",
+  "produced_by": {
+    "app": "Adobe Photoshop",
+    "version": "27.10.0",
+    "build": "27.10.0 (20260824.r.26 9d9635d)",
+    "locale": "de_DE",
+    "color_settings": "Europe General Purpose 3",
+    "script": "tooling/oracle/photoshop/probes/adjustment-grid.jsx",
+    "script_sha256": "d29826417513bd7f1383f6969f605b6f3a7cc7b41a7383290de12b34c0b62a4b",
+    "runner": "tooling/oracle/photoshop/run-probe.sh",
+    "recorded_at": "2026-12-25T07:52:51.166Z",
+    "host_os": "macOS 26.4"
+  },
+  "stimulus_size": 128,
+  "cases": [
+    {
+      "id": "identity",
+      "params": {
+        "kind": "none"
+      },
+      "output": "adjustment-grid/identity.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib-100_0",
+      "params": {
+        "kind": "vibA",
+        "vibrance": -100,
+        "saturation": 0
+      },
+      "output": "adjustment-grid/vib-100_0.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib-50_0",
+      "params": {
+        "kind": "vibA",
+        "vibrance": -50,
+        "saturation": 0
+      },
+      "output": "adjustment-grid/vib-50_0.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib25_0",
+      "params": {
+        "kind": "vibA",
+        "vibrance": 25,
+        "saturation": 0
+      },
+      "output": "adjustment-grid/vib25_0.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib50_0",
+      "params": {
+        "kind": "vibA",
+        "vibrance": 50,
+        "saturation": 0
+      },
+      "output": "adjustment-grid/vib50_0.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib100_0",
+      "params": {
+        "kind": "vibA",
+        "vibrance": 100,
+        "saturation": 0
+      },
+      "output": "adjustment-grid/vib100_0.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib0_50",
+      "params": {
+        "kind": "vibA",
+        "vibrance": 0,
+        "saturation": 50
+      },
+      "output": "adjustment-grid/vib0_50.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib0_-50",
+      "params": {
+        "kind": "vibA",
+        "vibrance": 0,
+        "saturation": -50
+      },
+      "output": "adjustment-grid/vib0_-50.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib60_30",
+      "params": {
+        "kind": "vibA",
+        "vibrance": 60,
+        "saturation": 30
+      },
+      "output": "adjustment-grid/vib60_30.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "vib-40_30",
+      "params": {
+        "kind": "vibA",
+        "vibrance": -40,
+        "saturation": 30
+      },
+      "output": "adjustment-grid/vib-40_30.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "bc30_40",
+      "params": {
+        "kind": "brit",
+        "brightness": 30,
+        "contrast": 40
+      },
+      "output": "adjustment-grid/bc30_40.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "bc-60_-30",
+      "params": {
+        "kind": "brit",
+        "brightness": -60,
+        "contrast": -30
+      },
+      "output": "adjustment-grid/bc-60_-30.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "pf_warm",
+      "params": {
+        "kind": "phfl",
+        "color": [
+          236,
+          138,
+          0
+        ],
+        "density": 25,
+        "keep": true
+      },
+      "output": "adjustment-grid/pf_warm.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "pf_blue",
+      "params": {
+        "kind": "phfl",
+        "color": [
+          0,
+          109,
+          255
+        ],
+        "density": 60,
+        "keep": false
+      },
+      "output": "adjustment-grid/pf_blue.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "cb",
+      "params": {
+        "kind": "blnc",
+        "shadows": [
+          10,
+          -20,
+          30
+        ],
+        "midtones": [
+          -15,
+          25,
+          0
+        ],
+        "highlights": [
+          5,
+          0,
+          -40
+        ],
+        "keep": true
+      },
+      "output": "adjustment-grid/cb.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "sc_r",
+      "params": {
+        "kind": "selc",
+        "ranges": [
+          [
+            "Rds ",
+            40,
+            -30,
+            60,
+            0
+          ],
+          [
+            "Ntrl",
+            0,
+            20,
+            -10,
+            10
+          ],
+          [
+            "Blks",
+            0,
+            0,
+            0,
+            20
+          ],
+          [
+            "Whts",
+            10,
+            0,
+            0,
+            0
+          ],
+          [
+            "Ylws",
+            -20,
+            0,
+            30,
+            0
+          ]
+        ],
+        "absolute": false
+      },
+      "output": "adjustment-grid/sc_r.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "sc_a",
+      "params": {
+        "kind": "selc",
+        "ranges": [
+          [
+            "Rds ",
+            40,
+            -30,
+            60,
+            0
+          ],
+          [
+            "Ntrl",
+            0,
+            20,
+            -10,
+            10
+          ],
+          [
+            "Blks",
+            0,
+            0,
+            0,
+            20
+          ],
+          [
+            "Whts",
+            10,
+            0,
+            0,
+            0
+          ],
+          [
+            "Ylws",
+            -20,
+            0,
+            30,
+            0
+          ]
+        ],
+        "absolute": true
+      },
+      "output": "adjustment-grid/sc_a.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "gm",
+      "params": {
+        "kind": "grdm",
+        "stops": [
+          [
+            0,
+            [
+              20,
+              10,
+              80
+            ]
+          ],
+          [
+            2048,
+            [
+              200,
+              60,
+              40
+            ]
+          ],
+          [
+            4096,
+            [
+              250,
+              240,
+              200
+            ]
+          ]
+        ]
+      },
+      "output": "adjustment-grid/gm.png",
+      "profile": "none",
+      "bits": 16
+    },
+    {
+      "id": "bw_tint",
+      "params": {
+        "kind": "blwh",
+        "weights": [
+          40,
+          60,
+          40,
+          60,
+          20,
+          80
+        ],
+        "tint": [
+          225,
+          211,
+          179
+        ]
+      },
+      "output": "adjustment-grid/bw_tint.png",
+      "profile": "none",
+      "bits": 16
+    }
+  ]
+}

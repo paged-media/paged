@@ -55,6 +55,10 @@ export interface DecodedRGBA {
   /** A 16-bit source's samples (`width*height*4`), which the session
    *  registers instead of `rgba` so the document keeps its depth. */
   samples16?: Uint16Array;
+  /** A float source's samples, linear light, registered the same way. */
+  samples32f?: Float32Array;
+  /** The decoder reduced the source's depth. */
+  depthReduced?: boolean;
 }
 
 /** The decode pool surface the session drives. */
@@ -124,6 +128,10 @@ export async function createDecodePool(
           ...(reply.samples16
             ? { samples16: new Uint16Array(reply.samples16) }
             : {}),
+          ...(reply.samples32f
+            ? { samples32f: new Float32Array(reply.samples32f) }
+            : {}),
+          ...(reply.depthReduced ? { depthReduced: true } : {}),
         });
       } else {
         p.reject(new Error(reply.error));

@@ -217,6 +217,22 @@ describe("a plugin under several open documents", () => {
     expect(await undoSteps(host.forDocument(a)!)).toBe(0);
   });
 
+  test("what it cannot write there keeps the document on screen until the person says so", async () => {
+    const { s, host, a, b } = await both();
+    host.document.onWillSave(async () => {
+      throw new Error("The frame is locked.");
+    });
+    await show("A");
+    expect(host.document.activeId()).toBe(b);
+    expect(document.body.textContent).toContain("The frame is locked.");
+    await s.click("unprepared-keep");
+    expect(host.document.activeId()).toBe(b);
+    await show("A");
+    await s.click("unprepared-proceed");
+    await settle();
+    expect(host.document.activeId()).toBe(a);
+  });
+
   test("what it still holds is an edit the close asks about", async () => {
     const { s, host, b } = await both();
     let held = true;

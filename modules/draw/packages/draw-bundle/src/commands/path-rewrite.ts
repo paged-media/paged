@@ -25,10 +25,7 @@
 //     kept) and `frameBounds` following it, the two writes core's own
 //     Divide gives a carrier (`commands/knife.ts`). The bounds matter:
 //     the engine does not recompute them from a `framePath` write.
-//   · INSERT an open piece: `insertPath { open: true }` in PAGE space,
-//     named by `bindCreated`, painted like the path it came from.
-//   · OPEN a closed contour: `pathOpenAt`, before a rewrite, because the
-//     rewrite cannot change the open flag.
+//   · CUT a path into pieces: `splitPath`, which carries the open flags.
 
 import type {
   BundleHost,
@@ -44,8 +41,7 @@ import {
   type AnchorTriple,
 } from "@paged-media/vector-geometry";
 
-import { bindCreatedMutationFor, handleElementId } from "./batch-handles";
-import { framePathMutationFor, type CompoundPaint } from "./compound-path";
+import { framePathMutationFor } from "./compound-path";
 
 /** `framePath` + `frameBounds` for `table` (inner space). */
 export function rewritePathOps(
@@ -90,62 +86,29 @@ export function anchorsToPage(
   }));
 }
 
-/** The paint ops a new piece inherits. */
-export function paintOps(id: ElementId, paint: CompoundPaint): MutationInput[] {
-  const ops: MutationInput[] = [
-    {
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameFillColor",
-        value: { type: "colorRef", value: paint.fill },
-      },
-    },
-    {
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameStrokeColor",
-        value: { type: "colorRef", value: paint.stroke },
-      },
-    },
-  ];
-  if (typeof paint.weight === "number") {
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameStrokeWeight",
-        value: { type: "length", value: paint.weight },
-      },
-    });
-  }
-  return ops;
-}
-
-/** Insert an OPEN piece (page space) named `handle`, painted `paint`. */
-export function insertOpenPieceOps(
-  pageId: string,
-  pageAnchors: readonly AnchorTriple[],
-  handle: string,
-  paint: CompoundPaint,
-): MutationInput[] {
-  return [
-    {
-      op: "insertPath",
-      args: {
-        pageId,
-        anchors: pageAnchors.map((a) => ({
-          anchor: [a.anchor[0], a.anchor[1]] as [number, number],
-          left: [a.left[0], a.left[1]] as [number, number],
-          right: [a.right[0], a.right[1]] as [number, number],
+/** CUT `id` into `pieces` (tables in its own inner space): it keeps the
+ *  first, and the engine makes every further one a complete copy of it, with
+ *  its paint where the whole showed it (engine ADR 1506, draw ADR 376). */
+export function splitPathMutationFor(
+  id: ElementId,
+  pieces: readonly AnchorTable[],
+): MutationInput {
+  const pair = (p: readonly [number, number]): [number, number] => [p[0], p[1]];
+  return {
+    op: "splitPath",
+    args: {
+      elementId: id,
+      pieces: pieces.map((t) => ({
+        anchors: t.anchors.map((a) => ({
+          anchor: pair(a.anchor),
+          left: pair(a.left),
+          right: pair(a.right),
         })),
-        open: true,
-      },
+        subpathStarts: [...t.subpathStarts],
+        subpathOpen: t.subpathOpen ? [...t.subpathOpen] : [],
+      })),
     },
-    bindCreatedMutationFor(handle),
-    ...paintOps(handleElementId(handle), paint),
-  ];
+  };
 }
 
 /** A `pathAnchors` read as a table, and its transform. */

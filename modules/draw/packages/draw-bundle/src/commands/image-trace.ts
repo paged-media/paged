@@ -161,6 +161,13 @@ import {
 import { decodeRasterBytes, rasterDecoderAvailable } from "../io/raster-decode";
 
 import { DRAW_METADATA_KEY } from "./draw-metadata";
+import { clipToOutline, decodeSideFor } from "./trace-crop";
+import {
+  bytesPrint,
+  isUntouched,
+  traceEditsOf,
+  type TraceEdits,
+} from "./trace-edits";
 import { shapeKeyOf } from "./trace-shape";
 import { framePathMutationFor } from "./compound-path";
 import {
@@ -180,7 +187,7 @@ import { insertPathMutationFor } from "../handlers/insert-path";
 import { groupHolding, leafIdsOf, linkIndex } from "../link-index";
 
 import { registerCommand } from "../command-registry";
-import { defineMessages } from "@paged-media/strings";
+import { defineMessages, t } from "@paged-media/strings";
 import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
@@ -190,6 +197,14 @@ const M = defineMessages("draw.imageTrace", {
   retrace:
     "Image: Re-trace with new options (replaces the traced regions in one undo step)",
   options: "Image: Image Trace options…",
+  replaceTrace: "replace the trace",
+  keptEdited:
+    "It was edited by hand. Keep it, trace a copy, or replace it in the Image trace panel.",
+  keptUnknown:
+    "It was traced before hand edits were tracked, so it may carry some. Keep it, trace a copy, or replace it in the Image trace panel.",
+  changedMeanwhile:
+    "The image or its trace changed while it was being traced. Trace it again.",
+  review: "Review…",
 });
 export const IMAGE_TRACE_COMMAND_CATEGORY = "Image";
 
@@ -254,6 +269,11 @@ export interface ImageTraceRecord {
    *  generation, so the earlier trace stays as it is. Absent on a record
    *  written before generations (its regions carry none either). */
   generation?: string;
+  /** How many regions it made, so a deleted one is missed (draw ADR 377).
+   *  Absent on an older record. */
+  count?: number;
+  /** The fingerprint of the bytes it was traced from (`bytesPrint`). */
+  print?: string;
 }
 
 /** Read the trace record out of an envelope, or null. Tolerant of
@@ -283,6 +303,8 @@ export function imageTraceOf(
     live: r.live === true,
     oneShot: r.live !== true,
     ...(typeof r.generation === "string" ? { generation: r.generation } : {}),
+    ...(typeof r.count === "number" ? { count: r.count } : {}),
+    ...(typeof r.print === "string" ? { print: r.print } : {}),
   };
 }
 
@@ -296,6 +318,10 @@ export interface TracedRegionMarker {
   shape?: string;
   /** The swatch it was painted with when traced. */
   paint?: string;
+  /** That swatch's colour when traced (`#rrggbb`). */
+  color?: string;
+  /** A centreline's stroke weight when traced. */
+  weight?: number;
 }
 
 /** Read the traced-region marker out of an envelope, or null. */
@@ -313,6 +339,8 @@ export function tracedRegionOf(
     ...(typeof r.gen === "string" ? { gen: r.gen } : {}),
     ...(typeof r.shape === "string" ? { shape: r.shape } : {}),
     ...(typeof r.paint === "string" ? { paint: r.paint } : {}),
+    ...(typeof r.color === "string" ? { color: r.color } : {}),
+    ...(typeof r.weight === "number" ? { weight: r.weight } : {}),
   };
 }
 
@@ -383,6 +411,8 @@ export interface TracePlan {
   preset?: TracePresetId | null;
   /** Re-trace when the link changes (recorded). */
   live?: boolean;
+  /** The fingerprint of the bytes traced (recorded). */
+  print?: string;
 }
 
 /** A unique-enough swatch id nonce — the `io/svg.ts` convention (a
@@ -621,6 +651,7 @@ export function tracePlanFor(args: {
   options: Required<TraceOptions>;
   preset?: TracePresetId | null;
   live?: boolean;
+  print?: string;
 }): TracePlan {
   const swatches: { id: string; color: Rgb }[] = [];
   const byHex = new Map<string, string>();
@@ -673,6 +704,7 @@ export function tracePlanFor(args: {
       scale: args.scale,
     },
     sourcePixels: args.sourcePixels,
+    ...(args.print ? { print: args.print } : {}),
     options: args.options,
     truncated: args.result.truncated,
     preset: args.preset ?? null,
@@ -872,12 +904,12 @@ export function traceFinishBatchFor(args: {
     const marker: TracedRegionMarker = {
       of: args.plan.source,
       ...(args.record.generation ? { gen: args.record.generation } : {}),
-      shape: shapeKeyOf(
-        binding.region.table.anchors.map(
-          (a) => [a.anchor[0], a.anchor[1]] as const,
-        ),
-      ),
+      shape: shapeKeyOf(binding.region.table.anchors),
       paint: binding.region.swatchId,
+      color: rgbToHex(binding.region.color).toLowerCase(),
+      ...(typeof binding.region.strokeWeight === "number"
+        ? { weight: binding.region.strokeWeight }
+        : {}),
     };
     ops.push(stamp(binding.keep, { v: 1, data: { tracedRegion: marker } }));
   }
@@ -974,6 +1006,8 @@ export async function applyImageTracePlan(
     live: plan.live === true,
     oneShot: plan.live !== true,
     generation: `g${Date.now().toString(36)}${(generationSeq++).toString(36)}`,
+    count: plan.regions.length,
+    ...(plan.print ? { print: plan.print } : {}),
   };
   const batch = traceBatchFor({ plan, record, sourceEnvelope, previous });
   const traced = await mutateMinting(host, batch);
@@ -1245,10 +1279,20 @@ async function tracePlanOf(
 
     let raster;
     try {
-      raster = await decodeRasterBytes(host, source.bytes, budget, {
-        width: source.width,
-        height: source.height,
-      });
+      raster = await decodeRasterBytes(
+        host,
+        source.bytes,
+        budget,
+        { width: source.width, height: source.height },
+        decodeSideFor({
+          bounds: source.bounds,
+          links: source.links,
+          selfId: String(source.id.id),
+          width: source.width,
+          height: source.height,
+          budget,
+        }),
+      );
     } catch (err) {
       host.log.warn(
         `${label}: ${err instanceof Error ? err.message : String(err)}`,
@@ -1300,8 +1344,26 @@ async function tracePlanOf(
       );
       return null;
     }
-    const pixels = cropRaster(raster.data, raster.width, visible);
     const [cropX, cropY, tracedWidth, tracedHeight] = visible;
+    const pixelToFrame = pixelToPageAffine(
+      source.bounds,
+      null,
+      raster.width,
+      raster.height,
+      placement,
+      [cropX, cropY],
+    );
+    const cropped = cropRaster(raster.data, raster.width, visible);
+    const pixels = pixelToFrame
+      ? clipToOutline({
+          data: cropped,
+          width: tracedWidth,
+          height: tracedHeight,
+          outline: await host.document.pathAnchors(source.id).catch(() => null),
+          bounds: source.bounds,
+          pixelToFrame,
+        })
+      : cropped;
     if (tracedWidth !== raster.width || tracedHeight !== raster.height) {
       host.log.debug(
         `${label}: tracing the visible ${tracedWidth}×${tracedHeight} px ` +
@@ -1374,6 +1436,7 @@ async function tracePlanOf(
     options,
     preset: meta.preset,
     live: meta.live,
+    print: bytesPrint(source.bytes),
   });
 }
 
@@ -1478,6 +1541,10 @@ const OPTION_KEYS = Object.keys(TRACE_DEFAULTS);
  *
  * Payload: `{ sourceId?, preset?, live?, …options }`; options not named
  * keep the record's values. Answers the new region ids.
+ *
+ * A trace that was edited by hand, or that cannot tell, is NOT replaced
+ * (draw ADR 377): the person is told, with a way to the panel where the choice
+ * is made. `replaceEdited: true` is that choice.
  */
 export async function applyRetraceImage(
   host: BundleHost,
@@ -1513,14 +1580,96 @@ export async function applyRetraceImage(
   const live = typeof p.live === "boolean" ? p.live : record.live === true;
   const source = await traceSourceFor(host, sourceId, label);
   if (!source) return [];
-  const previous = await traceGenerationOf(host, sourceId, record);
+  const mayReplace = async (): Promise<boolean> => {
+    if (p.replaceEdited === true) return true;
+    const edits = await traceEditsOf(host, sourceId);
+    if (edits && isUntouched(edits)) return true;
+    reportEditedTrace(host, sourceId, edits, label);
+    return false;
+  };
+  if (!(await mayReplace())) return [];
   const plan = await tracePlanOf(host, source, options, {
     label,
     preset,
     live,
   });
   if (!plan) return [];
+  // A trace takes seconds, and the document stays open meanwhile: what is
+  // replaced is the trace that was asked about, of the picture that was read.
+  const now = imageTraceOf(
+    await host.document.getMetadata(sourceId).catch(() => null),
+  );
+  const asset = await host.assets
+    .getPlacedImage(String(sourceId.id))
+    .catch(() => null);
+  if (
+    now?.generation !== record.generation ||
+    !asset ||
+    bytesPrint(asset.bytes) !== plan.print
+  ) {
+    reportChangedMeanwhile(host, label);
+    return [];
+  }
+  if (!(await mayReplace())) return [];
+  const previous = await traceGenerationOf(host, sourceId, record);
   return applyImageTracePlan(host, plan, previous, label);
+}
+
+/** Say that a trace edited by hand was left alone, and offer the choice. */
+function reportEditedTrace(
+  host: BundleHost,
+  sourceId: ElementId,
+  edits: TraceEdits | null,
+  label: string,
+): void {
+  const reason = t(
+    edits && edits.edited + edits.removed === 0 && !edits.group
+      ? M.keptUnknown
+      : M.keptEdited,
+  );
+  host.log.info(`${label}: ${reason}`);
+  if (!host.supports("notify@1")) return;
+  host.notify({
+    action: t(M.replaceTrace),
+    outcome: "blocked",
+    reason,
+    documentChanged: false,
+    remedy: {
+      label: t(M.review),
+      command: IMAGE_TRACE_OPTIONS_COMMAND_ID,
+      args: { sourceId },
+    },
+    key: `image-trace-edited:${String(sourceId.id)}`,
+  });
+}
+
+function reportChangedMeanwhile(host: BundleHost, label: string): void {
+  host.log.info(`${label}: ${t(M.changedMeanwhile)}`);
+  if (!host.supports("notify@1")) return;
+  host.notify({
+    action: t(M.replaceTrace),
+    outcome: "conflict",
+    reason: t(M.changedMeanwhile),
+    documentChanged: false,
+  });
+}
+
+/** Leave an edited trace as it is: it no longer follows its image. */
+export async function applyKeepEditedTrace(
+  host: BundleHost,
+  sourceId: ElementId,
+): Promise<boolean> {
+  host = hostHere(host);
+  const envelope = await host.document.getMetadata(sourceId).catch(() => null);
+  const record = imageTraceOf(envelope);
+  if (!record) return false;
+  const outcome = await host.document.mutate(
+    stamp(
+      sourceId,
+      withImageTrace(envelope, { ...record, live: false, oneShot: true }),
+    ),
+  );
+  return outcome.applied;
 }
 
 /** Register the image-trace commands. The titles carry the scope
@@ -1550,6 +1699,8 @@ export function contributeImageTraceCommand(host: BundleHost): Disposable {
       // existed: a trace with the default options.
       handler: async (_paged, payload) => {
         if (host.supports("shell.openPanel@1")) {
+          const of = (payload as { sourceId?: unknown } | null)?.sourceId;
+          if (isElementIdLike(of)) await hostHere(host).selection.set([of]);
           await host.shell.openPanel(IMAGE_TRACE_PANEL_ID);
           return;
         }

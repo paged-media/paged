@@ -215,6 +215,7 @@ impl LayerStack {
         src.pending_filters = false;
         l.rgba = crate::pixels::Pixels::from_rgba8(Arc::from(out.into_boxed_slice())).into();
         self.structure_generation += 1;
+        self.keep_filter_plates(index, base, filtered);
         Ok(())
     }
 

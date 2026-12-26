@@ -412,6 +412,28 @@ mod tests {
         assert_eq!(fold(&s, ctx)[..], before[..]);
     }
 
+    /// The device refusing a kernel used to leave zeros, shown and saved as a
+    /// transparent picture. The CPU folds it instead, and the fold after that
+    /// is the device's again.
+    #[test]
+    fn a_fold_the_device_refuses_is_folded_without_it() {
+        if device().is_none() {
+            return;
+        }
+        // A context of its own: the refusal must not reach another test.
+        let ctx = pollster::block_on(GpuContext::new()).expect("device");
+        let mut s = square();
+        let top = s.len() - 1;
+        s.set_style(top, Some(shadow())).expect("style");
+        ctx.refuse_next_work();
+        let without = fold(&s, &ctx);
+        assert_eq!(at(&without, 16, 5), [0, 0, 0, 255], "the shadow");
+        assert_eq!(at(&without, 16, 16), [200, 0, 0, 255], "the layer");
+        assert_eq!(at(&without, 2, 2), [255, 255, 255, 255], "the background");
+        s.set_style(top, None).expect("no style");
+        assert_eq!(at(&fold(&s, &ctx), 16, 5), [255, 255, 255, 255]);
+    }
+
     #[test]
     #[allow(non_snake_case)]
     fn layer_opacity_fades_the_layer_and_its_effects_as_one__feat__image_layers_styles() {

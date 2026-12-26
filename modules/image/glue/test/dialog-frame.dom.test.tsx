@@ -8,6 +8,8 @@ import { useState } from "react";
 
 import { DialogFrame } from "../src/panels/sections/dialog-frame";
 import { RotateDialog, TrimDialog } from "../src/panels/sections/image-dialogs";
+import { typeNumber } from "./number-field";
+import { NewImageDialog } from "../src/panels/sections/new-image-dialog";
 import { NewGuideDialog } from "../src/panels/sections/workspace-section";
 import { LayerName } from "../src/panels/sections/layer-name";
 
@@ -197,5 +199,40 @@ describe("[image.layers.layer-management] renaming a layer in place", () => {
     fireEvent.change(h.field()!, { target: { value: "Clouds" } });
     fireEvent.blur(h.field()!);
     expect(h.onRename.mock.calls).toEqual([["Clouds"]]);
+  });
+});
+
+describe("New image…", () => {
+  it("hands over what was set, and refuses a size no image has", () => {
+    const newImage = mock(async () => true);
+    const closeDialog = mock(async () => {});
+    const view = render(
+      <NewImageDialog
+        session={{ newImage, closeDialog } as never}
+        busy={false}
+      />,
+    );
+    const at = (hook: string) =>
+      view.container.querySelector(`[data-new-image-${hook}]`)!;
+    const type = (hook: string, value: string) => {
+      fireEvent.change(at(hook), { target: { value } });
+    };
+    const width = (v: string) => typeNumber(at("width"), v);
+    width("40000");
+    expect((at("create") as HTMLButtonElement).disabled).toBe(true);
+    expect(view.getByRole("alert").textContent).toMatch(/30,?000 pixels/);
+    width("800");
+    type("color", "cmyk");
+    type("bits", "16");
+    type("background", "transparent");
+    fireEvent.click(at("create"));
+    expect(newImage).toHaveBeenCalledWith({
+      width: 800,
+      height: 1200,
+      ppi: 300,
+      color: "cmyk",
+      bits: 16,
+      background: "transparent",
+    });
   });
 });

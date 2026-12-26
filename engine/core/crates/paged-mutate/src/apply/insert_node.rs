@@ -892,7 +892,7 @@ pub(super) fn apply_insert_node(
         .is_some()
         .then(|| crate::text_defaults::TextDefaults::read(&doc.designmap.labels));
 
-    // Engine ADR 1503 — read before the item is in the lists.
+    // Engine ADR 1516 — read before the item is in the lists.
     let front = super::new_item_layer::front_open_layer(&doc.designmap);
 
     let spread = find_spread_mut(doc, parent_id)

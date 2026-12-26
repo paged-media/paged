@@ -160,6 +160,42 @@ describe("the Filter dialog", () => {
     k.dispose();
   });
 
+  it("Cancel leaves the redo list and the unsaved state as they were", async () => {
+    const k = await open();
+    // One step done, one undone, and all of it saved.
+    await k.session.canvasOp("flip-h");
+    await k.session.addLayer("Second");
+    await k.session.undo();
+    expect(await k.session.commitToDocument()).toBe(true);
+    const before = k.session.state().history!;
+    expect(before.redoIds).toHaveLength(1);
+
+    await k.session.openFilterDialog("emboss");
+    expect(k.session.state().uncommitted).toBe(true);
+    expect(await k.session.cancelFilterDialog()).toBe(true);
+    const after = k.session.state();
+    expect(after.history?.undoIds).toEqual(before.undoIds);
+    expect(after.history?.redoIds).toEqual(before.redoIds);
+    expect(after.uncommitted).toBe(false);
+    // The step that was there to redo still is.
+    await k.session.redo();
+    expect(k.session.state().layers.layers.map((l) => l.name)).toContain(
+      "Second",
+    );
+    k.dispose();
+  });
+
+  it("a preview that was saved and then cancelled is unsaved again", async () => {
+    const k = await open();
+    await k.session.openFilterDialog("emboss");
+    expect(await k.session.commitToDocument()).toBe(true);
+    expect(k.session.state().uncommitted).toBe(false);
+    await k.session.cancelFilterDialog();
+    // The document holds the filtered picture, the image does not.
+    expect(k.session.state().uncommitted).toBe(true);
+    k.dispose();
+  });
+
   it("the before/after toggle and Preview take the filter off the canvas, and OK still applies", async () => {
     const k = await open();
     await k.session.openFilterDialog("emboss");

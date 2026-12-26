@@ -1046,6 +1046,7 @@ impl Mapper {
                         RasterOp::BrightnessContrast {
                             brightness: bright.clamp(-1.0, 1.0) as f32,
                             contrast: (slope as f32).min(10.0),
+                            keep_ends: false,
                         },
                     )
                 }
@@ -1065,6 +1066,7 @@ impl Mapper {
                         cyans: 0.7,
                         blues: 0.11,
                         magentas: 0.41,
+                        tint_color: None,
                     },
                 ),
                 ImageEffect::BiLevel { threshold } => (

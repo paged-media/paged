@@ -3150,11 +3150,10 @@ mod tests {
         p.segments.push(PathSegment::LineTo { x: 1.0, y: 1.0 });
         p.segments.push(PathSegment::LineTo { x: 0.0, y: 1.0 });
         p.segments.push(PathSegment::Close);
-        let path_id = list.paths.push_anon(p);
         let transform = XF([3.0, 0.0, 0.0, 3.0, origin.0, origin.1]);
         let paint = Paint::Solid(Color::rgba(0.0, 0.0, 0.0, 1.0));
         list.commands.push(Cmd::FillPath {
-            path_id,
+            path_id: list.paths.push_anon(p),
             paint,
             transform,
         });
@@ -3172,6 +3171,7 @@ mod tests {
                 text: None,
                 is_stroke: false,
                 structure: table.current,
+                owner: None,
             });
             list.glyph_runs = Some(table);
         }

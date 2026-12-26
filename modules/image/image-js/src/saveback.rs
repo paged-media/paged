@@ -820,6 +820,26 @@ mod tests {
         f.write().expect("serialize")
     }
 
+    /// A stack that came from no Photoshop file gets a new one: a PSD
+    /// tagged sRGB, or a PSB past the PSD's largest side (image ADR 492).
+    #[test]
+    fn a_stack_without_a_file_is_written_into_a_new_one() {
+        let s = layered_stack();
+        let mut f = crate::smart::new_document(4, 2).expect("new");
+        psd_write_stack(&mut f, &s, &[77u8; 4 * 2 * 4]).expect("write");
+        let back = PsdFile::parse(&f.write().expect("serialize")).expect("parses");
+        let from_file = PsdFile::parse(&write_layered()).expect("parses");
+        assert_eq!(back.container, image_psd::Container::Psd);
+        assert_eq!(
+            back.layer_mask.layers.len(),
+            from_file.layer_mask.layers.len()
+        );
+        assert!(back.resources.blocks.iter().any(|b| b.id == 1039));
+
+        let wide = crate::smart::new_document(30_001, 1).expect("new");
+        assert_eq!(wide.container, image_psd::Container::Psb);
+    }
+
     #[test]
     #[allow(non_snake_case)]
     fn a_layer_stack_is_written_as_psd_layers__feat__image_io_save_back() {
@@ -945,7 +965,7 @@ mod tests {
             s.set_depth(depth).expect("depth");
             let doc = DocMode {
                 mode,
-                cmyk_profile: None,
+                profile: None,
                 table: None,
             };
             s.set_mode(doc.clone()).expect("mode");
@@ -1135,7 +1155,7 @@ mod tests {
         assert!(s
             .set_mode(DocMode {
                 mode: M::Duotone,
-                cmyk_profile: None,
+                profile: None,
                 table: None,
             })
             .is_err());
@@ -1150,7 +1170,7 @@ mod tests {
         use crate::color_mode::{ColorMode as M, DocMode};
         let gray = DocMode {
             mode: M::Gray,
-            cmyk_profile: None,
+            profile: None,
             table: None,
         };
         let mut s = layered_stack();

@@ -47,6 +47,12 @@ export function makeTypeOverlay(session: ImageSession) {
     const box = layoutBox({ ...src, text: edit.text });
     const [x, y] = imageToPage(edit.fit, [box.left, box.top]);
     const scale = edit.fit.scale;
+    // Turned text is typed turned: about its origin on the page.
+    const at = imageToPage(edit.fit, [src.frame.x, src.frame.y]);
+    const [ox, oy] = [page.x + at[0], page.y + at[1]];
+    const turn = src.transform
+      ? `translate(${ox} ${oy}) matrix(${src.transform.join(" ")} 0 0) translate(${-ox} ${-oy})`
+      : undefined;
     const run = src.runs[0];
     const align = src.paragraphs[0]?.align ?? "left";
     const textAlign = align.startsWith("justify")
@@ -56,7 +62,7 @@ export function makeTypeOverlay(session: ImageSession) {
       ? `rgb(${run.color[0]}, ${run.color[1]}, ${run.color[2]})`
       : "black";
     return (
-      <g data-image-type-overlay={edit.index}>
+      <g data-image-type-overlay={edit.index} transform={turn}>
         <rect
           x={page.x + x}
           y={page.y + y}

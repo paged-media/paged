@@ -338,9 +338,7 @@ describe("DL-24.04 — Live paint: Show edge marks the gap before an update", ()
     expect(dialog).toContain(
       "The edited edge opens region 17. Updating will remove its Vermilion fill.",
     );
-    expect(dialog).toContain(
-      "Undo restores the fills, but not the group's record.",
-    );
+    expect(dialog).toContain("Undo restores them.");
     // Nothing is written before the answer.
     expect(await fillsOf()).toContain("8#0");
     await panel.click("[data-confirm-action]");

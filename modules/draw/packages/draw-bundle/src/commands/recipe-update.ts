@@ -67,11 +67,8 @@ import {
   blendSpineOf,
   readBlendLibrary,
 } from "./blend";
-import {
-  applyRegenerateLivePaint,
-  livePaintMemberOf,
-  readLivePaintLibrary,
-} from "./live-paint";
+import { livePaintMemberOf, readLivePaintLibrary } from "./live-paint";
+import { applyRegenerateLivePaint } from "./live-paint-update";
 import {
   applyUpdateObjectsOnPath,
   onPathObjectOf,

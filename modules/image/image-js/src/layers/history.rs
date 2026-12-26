@@ -38,7 +38,9 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
-use image_graph::journal::{FlatImage, JournalBudget, DEFAULT_MAX_BYTES, DEFAULT_MAX_ENTRIES};
+use image_graph::journal::{
+    FlatImage, JournalBudget, TileJournal, DEFAULT_MAX_BYTES, DEFAULT_MAX_ENTRIES,
+};
 
 use super::{LayerStack, Snapshot, Step, MAX_STRUCTURE_STEPS};
 use crate::ingest::IngestError;
@@ -95,7 +97,50 @@ pub struct SnapshotInfo {
     pub height: u32,
 }
 
+/// The whole stack at one moment, its undo and redo lists included
+/// (image ADR 489). Cheap: pixels and journal tiles are shared `Arc`s.
+#[derive(Debug, Clone)]
+pub struct HistoryMark {
+    state: Snapshot,
+    journal: TileJournal,
+    steps: Vec<Step>,
+    undone: Vec<Step>,
+    dropped_steps: u64,
+    history_states: super::HistoryStates,
+    edit_mask: bool,
+}
+
 impl LayerStack {
+    /// The stack as it is now, for [`Self::history_restore`].
+    pub fn history_mark(&self) -> HistoryMark {
+        HistoryMark {
+            state: self.snapshot(),
+            journal: self.journal.clone(),
+            steps: self.steps.clone(),
+            undone: self.undone.clone(),
+            dropped_steps: self.dropped_steps,
+            history_states: self.history_states.clone(),
+            edit_mask: self.edit_mask,
+        }
+    }
+
+    /// Back to `mark` as if nothing had happened since. An undo is not
+    /// that: it leaves the undone step on the redo list, and the step has
+    /// already cleared what was there. Step ids and the generation only
+    /// count up, so nothing keyed by them can mistake one state for
+    /// another.
+    pub fn history_restore(&mut self, mark: HistoryMark) {
+        let generation = self.history().generation;
+        self.restore(mark.state);
+        self.journal = mark.journal;
+        self.steps = mark.steps;
+        self.undone = mark.undone;
+        self.dropped_steps = mark.dropped_steps;
+        self.history_states = mark.history_states;
+        self.edit_mask = mark.edit_mask;
+        self.structure_generation = generation + 1 - self.journal.generation();
+    }
+
     pub(super) fn take_step_id(&mut self) -> u64 {
         let id = self.next_step_id;
         self.next_step_id += 1;
@@ -338,6 +383,35 @@ mod tests {
 
     fn active(s: &LayerStack) -> Vec<u8> {
         s.active().rgba.to_rgba8().into_owned()
+    }
+
+    #[test]
+    fn a_mark_puts_back_the_pixels_the_undo_and_the_redo_list() {
+        let mut s = LayerStack::from_image(4, 4, px(4, 4, 10)).expect("stack");
+        paint(&mut s, 20);
+        s.recorded("New layer", None, |st| Ok(st.add("Second")))
+            .expect("add");
+        s.undo().expect("undo");
+        let (undo, redo) = s.step_ids();
+        assert_eq!((undo.len(), redo.len()), (1, 1));
+        let mark = s.history_mark();
+        let before = s.history().generation;
+
+        // Two previews of a dialog, each taken back.
+        for v in [30, 40] {
+            paint(&mut s, v);
+            assert!(!s.history().can_redo, "a preview ends the redo list");
+            s.history_restore(mark.clone());
+            assert_eq!(active(&s), px(4, 4, 20).to_vec());
+            assert_eq!(s.step_ids(), (undo.clone(), redo.clone()));
+        }
+        assert!(s.history().generation > before, "the generation counts up");
+        // Both lists still replay.
+        assert_eq!(s.redo().as_deref(), Some("New layer"));
+        assert_eq!(s.layers().len(), 2);
+        s.undo().expect("undo the layer");
+        assert_eq!(s.undo().as_deref(), Some("Paint"));
+        assert_eq!(active(&s), px(4, 4, 10).to_vec());
     }
 
     #[test]

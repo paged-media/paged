@@ -350,7 +350,6 @@ impl Adjustment {
             Adjustment::BrightnessContrast { legacy, auto, .. } => {
                 (*legacy || *auto).then_some("a legacy or automatic Brightness/Contrast")
             }
-            Adjustment::BlackWhite { tint, .. } => tint.then_some("a tinted Black & White"),
             Adjustment::ColorBalance {
                 preserve_luminosity,
                 ..
@@ -359,13 +358,32 @@ impl Adjustment {
             Adjustment::PhotoFilter { color, .. } => {
                 matches!(color, FilterColor::Xyz(_)).then_some("a Photo Filter color stored as XYZ")
             }
-            Adjustment::GradientMap { stops, opacity, .. } => {
+            Adjustment::GradientMap {
+                stops,
+                opacity,
+                method,
+                tail,
+                ..
+            } => {
+                let last = stops.len().saturating_sub(1) as u32;
                 if stops.len() < 2 {
                     Some("a Gradient Map with fewer than two color stops")
                 } else if stops[..stops.len() - 1].iter().any(|s| s.midpoint != 50) {
                     Some("a Gradient Map with moved midpoints")
                 } else if opacity.iter().any(|o| o.opacity != 255) {
                     Some("a Gradient Map with transparency")
+                } else if method != b"Gcls" {
+                    Some("a Gradient Map with an interpolation other than classic")
+                } else if tail.get(..4).is_some_and(|t| t != &GRADIENT_MAP_TAIL[..4]) {
+                    Some("a Gradient Map with changed smoothness")
+                } else if stops
+                    .iter()
+                    .zip(0u32..)
+                    .any(|(s, i)| (s.location * last).abs_diff(4096 * i) > last)
+                {
+                    // Photoshop's curve through uneven stops is not
+                    // measured (image ADR 495).
+                    Some("a Gradient Map with unevenly spaced color stops")
                 } else {
                     None
                 }
@@ -374,6 +392,7 @@ impl Adjustment {
             | Adjustment::Exposure { .. }
             | Adjustment::Invert
             | Adjustment::Vibrance { .. }
+            | Adjustment::BlackWhite { .. }
             | Adjustment::ChannelMixer { .. }
             | Adjustment::Posterize { .. }
             | Adjustment::Threshold { .. }

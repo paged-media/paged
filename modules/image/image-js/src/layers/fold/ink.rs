@@ -223,11 +223,39 @@ pub(in crate::layers) enum PlaneSpace {
 }
 
 impl LayerStack {
+    /// A flat CMYK picture just opened keeps its mode, profile and inks
+    /// (image ADR 493). `false`: `inks` are not this one layer's.
+    pub fn adopt_flat_inks(&mut self, inks: &crate::flat_inks::FlatInks) -> bool {
+        let [layer] = &mut self.layers[..] else {
+            return false;
+        };
+        let Some(planes) =
+            crate::planes::InkPlanes::from_ink_rgba8(&layer.rgba, &inks.cmy, &inks.k)
+        else {
+            return false;
+        };
+        layer.ext.inks = crate::layers::InkCell(Some(std::sync::Arc::new(planes)));
+        self.adopt_mode(crate::color_mode::DocMode {
+            mode: crate::color_mode::ColorMode::Cmyk,
+            profile: Some(std::sync::Arc::from(&inks.profile[..])),
+            table: None,
+        });
+        true
+    }
+
+    /// Take the mode a document was OPENED in (a CMYK, Grayscale or Lab
+    /// file): its pixels already are that mode's colours, so nothing is
+    /// projected and nothing is recorded — the layered save then writes
+    /// the file's own mode back (image ADR 481).
+    pub fn adopt_mode(&mut self, mode: crate::color_mode::DocMode) {
+        self.mode = mode;
+    }
+
     /// The CMYK document's transform (its profile), when it has one.
     /// Compiled per call (a few milliseconds): the transform is not
     /// `Send`, and the stack keeps nothing that is not.
     pub(in crate::layers) fn ink_transform(&self) -> Result<Option<ModeTransform>, IngestError> {
-        if self.mode.mode != ColorMode::Cmyk || self.mode.cmyk_profile.is_none() {
+        if self.mode.mode != ColorMode::Cmyk || self.mode.profile.is_none() {
             return Ok(None);
         }
         ModeTransform::new(&self.mode)
@@ -241,7 +269,7 @@ impl LayerStack {
         &self,
     ) -> Result<Option<(PlaneSpace, ModeTransform)>, IngestError> {
         let space = match self.mode.mode {
-            ColorMode::Cmyk if self.mode.cmyk_profile.is_some() => PlaneSpace::Ink,
+            ColorMode::Cmyk if self.mode.profile.is_some() => PlaneSpace::Ink,
             ColorMode::Gray if self.depth() != image_core::SampleDepth::F32 => PlaneSpace::Gray,
             ColorMode::Lab => PlaneSpace::Lab,
             _ => return Ok(None),
@@ -268,6 +296,91 @@ impl LayerStack {
         plates: &[(usize, Plate)],
         depth: image_core::SampleDepth,
     ) -> Result<Option<Pixels>, IngestError> {
+        let folded = self.fold_planes(ctx, plates, depth).await?;
+        let sixteen = depth != image_core::SampleDepth::U8;
+        Ok(folded.map(|(space, t, folded)| match space {
+            PlaneSpace::Ink => crate::planes::rgb_of_ink_planes(&t, &folded[0], &folded[1], depth),
+            PlaneSpace::Gray => crate::planes::rgb_of_gray_plane(&t, &folded[0], depth),
+            PlaneSpace::Lab => {
+                crate::planes::rgb_of_lab_planes(&t, &folded[0], &folded[1], sixteen, depth)
+            }
+        }))
+    }
+
+    /// The composite of a CMYK document (one with a profile) as its inks:
+    /// `C M Y K alpha`, five samples a pixel, 65535 = full, at 16 bits.
+    /// Folded in the inks when the plan is separable, so an untouched ink
+    /// stays the number it was; else the RGB composite through the profile
+    /// (image ADR 493). `None`: not such a document.
+    pub async fn composite_cmyk(
+        &self,
+        ctx: Option<&GpuContext>,
+    ) -> Result<Option<Vec<u16>>, IngestError> {
+        let Some(t) = self.ink_transform()? else {
+            return Ok(None);
+        };
+        let depth = self.depth();
+        let fresh = self.stale_fill_renders(ctx).await?;
+        let plates = self.plates_indexed_with(None, &fresh);
+        let folded = if plates.is_empty() {
+            None
+        } else {
+            match ctx {
+                Some(ctx) => match ctx
+                    .validated(self.fold_planes(Some(ctx), &plates, depth))
+                    .await
+                {
+                    Ok(f) => f?,
+                    Err(_) => {
+                        self.forget_fold();
+                        self.fold_planes(None, &plates, depth).await?
+                    }
+                },
+                None => self.fold_planes(None, &plates, depth).await?,
+            }
+        };
+        if let Some((_, _, p)) = folded {
+            return Ok(Some(
+                (0..p[0].pixel_count())
+                    .flat_map(|i| {
+                        let ink = |k: usize, c: usize| u16::MAX - p[k].sample16(i, c);
+                        [
+                            ink(0, 0),
+                            ink(0, 1),
+                            ink(0, 2),
+                            ink(1, 0),
+                            p[0].sample16(i, 3),
+                        ]
+                    })
+                    .collect(),
+            ));
+        }
+        let px = self.composite_px(ctx, None).await?;
+        let rgb: Vec<f32> = (0..px.pixel_count())
+            .flat_map(|i| [0, 1, 2].map(|c| f32::from(px.sample16(i, c)) / 65535.0))
+            .collect();
+        Ok(Some(
+            t.device_of(&rgb)
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .flat_map(|(i, d)| {
+                    let q = d.map(|v| (v.clamp(0.0, 1.0) * 65535.0).round() as u16);
+                    [q[0], q[1], q[2], q[3], px.sample16(i, 3)]
+                })
+                .collect(),
+        ))
+    }
+
+    /// The planes the document's own space folds to, or `None` when it has
+    /// none or its plan is not separable.
+    async fn fold_planes(
+        &self,
+        ctx: Option<&GpuContext>,
+        plates: &[(usize, Plate)],
+        depth: image_core::SampleDepth,
+    ) -> Result<Option<(PlaneSpace, ModeTransform, Vec<Pixels>)>, IngestError> {
         let Some((space, t)) = self.plane_transform()? else {
             return Ok(None);
         };
@@ -342,12 +455,6 @@ impl LayerStack {
         for p in planes {
             folded.push(self.fold_steps_tiled(ctx, p, deep, side, false).await?);
         }
-        Ok(Some(match space {
-            PlaneSpace::Ink => crate::planes::rgb_of_ink_planes(&t, &folded[0], &folded[1], depth),
-            PlaneSpace::Gray => crate::planes::rgb_of_gray_plane(&t, &folded[0], depth),
-            PlaneSpace::Lab => {
-                crate::planes::rgb_of_lab_planes(&t, &folded[0], &folded[1], sixteen, depth)
-            }
-        }))
+        Ok(Some((space, t, folded)))
     }
 }

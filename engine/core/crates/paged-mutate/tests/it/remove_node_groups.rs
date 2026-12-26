@@ -686,3 +686,51 @@ fn dissolving_an_empty_group_from_a_file_is_undoable() {
     apply(&mut doc, &applied.inverse).expect("undo");
     assert_eq!(snapshot(&doc), before, "the group back, whole, in its slot");
 }
+
+/// Engine ADR 1507 — siblings inside a group are grouped inside it, at the
+/// lowest one's place, and undo puts each back where it was.
+#[test]
+fn members_of_one_group_are_grouped_inside_it_and_undo_is_exact() {
+    let mut doc = fixture();
+    let ids = ["c75a", "c75b", "c75c", "c75d"];
+    let nodes: Vec<NodeId> = ids
+        .iter()
+        .enumerate()
+        .map(|(i, id)| add_rect(&mut doc, id, 100.0 * i as f32))
+        .collect();
+    let outer = group(&mut doc, &nodes);
+    let before = snapshot(&doc);
+    let spec = |members: &[NodeId], clip: bool| Operation::CreateGroup {
+        spec: GroupSpec {
+            self_id: None,
+            members: members.to_vec(),
+            parent: None,
+            item_transform: None,
+            opacity: None,
+            blend_mode: None,
+            clip,
+        },
+    };
+    // The first and the third: scattered.
+    let made = apply(
+        &mut doc,
+        &spec(&[nodes[0].clone(), nodes[2].clone()], false),
+    )
+    .expect("a group inside a group");
+    let Operation::CreateGroup { spec: echo } = &made.op else {
+        panic!("echo")
+    };
+    let inner = echo.self_id.clone().expect("minted");
+    assert_eq!(members(&doc, &outer), [&inner, "c75b", "c75d"]);
+    assert_eq!(members(&doc, &inner), ["c75a", "c75c"]);
+    apply(&mut doc, &made.inverse).expect("undo");
+    assert_eq!(snapshot(&doc), before);
+
+    // A clip group's clipping path is not grouped away.
+    let mut doc = fixture();
+    let nodes: Vec<NodeId> = ids.map(|id| add_rect(&mut doc, id, 100.0)).to_vec();
+    apply(&mut doc, &spec(&nodes, true)).expect("a clip group");
+    let before = snapshot(&doc);
+    assert!(apply(&mut doc, &spec(&nodes[2..], false)).is_err());
+    assert_eq!(snapshot(&doc), before);
+}

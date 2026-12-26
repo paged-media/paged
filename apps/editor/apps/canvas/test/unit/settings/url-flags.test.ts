@@ -127,8 +127,11 @@ describe("setting url.solo", () => {
     expectHostParameter("url.solo", "embedded");
     const draw = profileFromSearch("?solo=paged.draw");
     expect(draw.problems).toEqual([]);
+    // Draw alone still reads an Illustrator file, or one page of a PDF: the
+    // PDF module comes with it, and nothing else does.
     expect(draw.profile.bundles).toEqual([
       SOLO_PROFILES["paged.draw"]!.bundleId,
+      "media.paged.pdf",
     ]);
     expect(draw.profile.storageScope).toBe(
       `.solo.${SOLO_PROFILES["paged.draw"]!.bundleId}`,
@@ -171,7 +174,7 @@ describe("setting url.solo", () => {
     }
   });
 
-  test("every declared profile boots its one bundle in its own storage scope", () => {
+  test("every declared profile boots its bundle, and the ones it names beside it, in its own storage scope", () => {
     covers("setting:url.solo");
     const names = Object.keys(SOLO_PROFILES).sort();
     expect(names).toEqual([
@@ -189,7 +192,10 @@ describe("setting url.solo", () => {
       );
       const solo = SOLO_PROFILES[name]!;
       expect(problems).toEqual([]);
-      expect(profile.bundles).toEqual([solo.bundleId]);
+      expect(profile.bundles).toEqual([
+        solo.bundleId,
+        ...(name === "paged.draw" ? ["media.paged.pdf"] : []),
+      ]);
       expect(profile.storageScope).toBe(`.solo.${solo.bundleId}`);
       expect(profile.modes).not.toBe("all");
     }

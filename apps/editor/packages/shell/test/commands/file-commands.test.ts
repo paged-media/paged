@@ -311,7 +311,12 @@ describe("File ▸ Open… (paged.file.openIdml)", () => {
     );
     await h.registry.invoke("paged.file.openIdml");
     expect(seen).toEqual([
-      { name: "Budget.xlsx", bytes: [7, 7], mimeType: "x/xlsx" },
+      {
+        name: "Budget.xlsx",
+        bytes: [7, 7],
+        mimeType: "x/xlsx",
+        intent: "open",
+      },
     ]);
     expect(parked).toBe("Budget.xlsx");
     expect(takePendingImportSource(h.editor.scope)).toBeNull();
@@ -678,13 +683,6 @@ describe("a file dropped on the canvas (F-03)", () => {
       ["Could not place photo.png: the file is empty. Nothing changed.", 2],
     ]);
   });
-
-  test("from the picker, with a document open, a picture opens through its importer", async () => {
-    const picked = editor(2);
-    await dropFile(picked.e, png(), null, sinks);
-    expect(picked.placed).toEqual([]);
-    expect(picked.imported).toEqual(["photo.png"]);
-  });
 });
 
 // UX audit F-03, no document open (ADR 262): every accepted file gives a
@@ -771,6 +769,26 @@ describe("a file opened with no document (F-03)", () => {
       [300, 900],
     ]);
     expect(placed).toHaveLength(1);
+  });
+
+  test("with a document open, a picture that is opened is a document too, never a preview beside it (ADR 262, amended)", async () => {
+    const h = harness({ dirty: true, confirm: true });
+    const placed = withPlace(h);
+    const imported = importerInto(h, ".png", false);
+    await dropFile(h.editor as never, pngOf(800, 600), null, sinks);
+    expect(h.prompts).toHaveLength(1);
+    expect(h.calls.newBlankDocument).toHaveLength(1);
+    expect(placed[0]!.fillPage).toBeDefined();
+    expect(imported).toEqual([]);
+  });
+
+  test("where that would replace an edited document, 'no' keeps it", async () => {
+    const h = harness({ dirty: true, confirm: false });
+    const placed = withPlace(h);
+    await dropFile(h.editor as never, pngOf(800, 600), null, sinks);
+    expect(h.prompts).toHaveLength(1);
+    expect(h.calls.newBlankDocument).toBeUndefined();
+    expect(placed).toEqual([]);
   });
 
   test("a picture larger than InDesign's largest page opens scaled down whole", async () => {

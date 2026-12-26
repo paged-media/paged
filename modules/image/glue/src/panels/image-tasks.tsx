@@ -76,6 +76,7 @@ const M = defineMessages("image.tasks", {
   noMatch: "Nothing matches “{query}”.",
   pixels: "Pixels",
   mask: "Layer mask",
+  filterMask: "Filter mask",
   selected: "{percent}% selected",
   zoom: "{percent}% zoom",
   point: "Input {input} · Output {output}",
@@ -270,7 +271,15 @@ export function ImageTargetLine({
   const parts = [
     source.name,
     layer?.name ?? null,
-    layer ? t(layers.editTarget === "mask" ? M.mask : M.pixels) : null,
+    layer
+      ? t(
+          layers.filterMask
+            ? M.filterMask
+            : layers.editTarget === "mask"
+              ? M.mask
+              : M.pixels,
+        )
+      : null,
     selection
       ? t(M.selected, { percent: Math.round(selection.coverage * 100) })
       : null,

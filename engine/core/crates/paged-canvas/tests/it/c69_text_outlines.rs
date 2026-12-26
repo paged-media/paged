@@ -209,3 +209,76 @@ fn a_minted_frame_with_typed_text_reads_back_outlines() {
     let glyphs: u32 = r.runs.iter().map(|r| r.glyphs).sum();
     assert_eq!(glyphs, 2, "{r:?}");
 }
+
+/// Insert a text frame at `bounds` holding `text`; answers its id.
+fn add(m: &mut CanvasModel, bounds: (f32, f32, f32, f32), text: &str) -> String {
+    use paged_canvas::{channel::Mutation, PageId};
+    let page = m.scene().spreads[0].spread.pages[0]
+        .self_id
+        .clone()
+        .expect("page id");
+    let out = m
+        .apply_mutation(&Mutation::InsertTextFrame {
+            page_id: PageId(page),
+            bounds,
+        })
+        .expect("frame");
+    let Some(ElementId::TextFrame(frame)) = out.created_id else {
+        panic!("expected a text frame");
+    };
+    let story_id = m.scene().spreads[0]
+        .spread
+        .text_frames
+        .iter()
+        .find(|f| f.self_id.as_deref() == Some(frame.as_str()))
+        .and_then(|f| f.parent_story.clone())
+        .expect("minted story");
+    m.apply_mutation(&Mutation::InsertText {
+        story_id,
+        offset: 0,
+        text: text.into(),
+        cell: None,
+    })
+    .expect("text");
+    frame
+}
+
+fn outlines(m: &CanvasModel, frame: &str) -> paged_canvas::channel::TextOutlinesResult {
+    m.text_outlines(&ElementId::TextFrame(frame.into()))
+        .expect("answers")
+}
+
+fn glyphs(r: &paged_canvas::channel::TextOutlinesResult) -> u32 {
+    r.runs.iter().map(|r| r.glyphs).sum()
+}
+
+fn blank() -> CanvasModel {
+    let opts = CanvasOptions {
+        fonts: vec![read_inter()],
+        ..CanvasOptions::default()
+    };
+    CanvasModel::load("doc", &paged_canvas::blank::blank_idml(612.0, 792.0), opts).expect("load")
+}
+
+// Engine ADR 1100 — a glyph is outlined with the frame it is text of. By
+// position, two frames over each other each answered all seven glyphs.
+#[test]
+fn frames_that_lie_over_each_other_keep_their_own_glyphs() {
+    let mut m = blank();
+    let a = add(&mut m, (100.0, 40.0, 200.0, 400.0), "abc");
+    let b = add(&mut m, (100.0, 40.0, 200.0, 400.0), "defg");
+    let (a, b) = (outlines(&m, &a), outlines(&m, &b));
+    assert_eq!((glyphs(&a), glyphs(&b)), (3, 4));
+    assert!(!a.overset && a.thread.is_empty(), "{a:?}");
+}
+
+#[test]
+fn text_that_no_frame_shows_is_reported() {
+    let mut m = blank();
+    let f = add(
+        &mut m,
+        (100.0, 40.0, 116.0, 100.0),
+        "one two three four five six seven eight nine ten",
+    );
+    assert!(outlines(&m, &f).overset);
+}

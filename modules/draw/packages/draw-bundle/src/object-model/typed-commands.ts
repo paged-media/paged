@@ -351,13 +351,27 @@ export const TWINS: readonly TwinSpec[] = [
     "group",
     "livePaint",
     "groupId",
-    { faces: { kind: "list", of: TEXT } },
+    {
+      faces: { kind: "list", of: TEXT },
+      edges: { kind: "list", of: TEXT },
+    },
     { result: SELECTION_RESULT },
   ),
   recipeVerb("deleteLivePaintFace", "group", "livePaint", "groupId", {
     faces: { kind: "list", of: TEXT },
   }),
   recipeVerb("releaseLivePaint", "group", "livePaint", "groupId"),
+  recipeVerb("paintLivePaintEdge", "group", "livePaint", "groupId", {
+    edges: { kind: "list", of: TEXT },
+    stroke: COLOR,
+    weight: LEN,
+  }),
+  recipeVerb("setLivePaintGapSize", "group", "livePaint", "groupId", {
+    size: LEN,
+  }),
+  recipeVerb("closeLivePaintGap", "group", "livePaint", "groupId", {
+    gap: TEXT,
+  }),
   // Type on a path (protocol 58).
   twin(
     "attachTextToPath",
@@ -531,6 +545,7 @@ export const TWINS: readonly TwinSpec[] = [
     base: TEXT,
     rotate: DEG,
     recolorNeutrals: BOOL,
+    convertSpots: BOOL,
     count: INT,
     colorGroup: TEXT,
     map: {

@@ -37,6 +37,7 @@ import {
   DXF_IMPORTER_ID,
   EPS_IMPORTER_ID,
   MAX_SVG_BYTES,
+  PDF_INSPECT,
   PDF_PLACE_VECTORS,
   SVG_IMPORTER_ID,
   bootInterchange,
@@ -456,6 +457,7 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
             ...target.objects,
             invoke: async (command: string, args: Record<string, unknown>) => {
               calls.push({ command, args });
+              if (command === PDF_INSPECT) return { pages: [{}] };
               return {
                 placed: true,
                 root,
@@ -481,20 +483,69 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
       mimeType: "application/illustrator",
     });
     expect(placed).toEqual(root);
-    expect(calls).toHaveLength(1);
-    expect(calls[0]!.command).toBe(PDF_PLACE_VECTORS);
-    expect(calls[0]!.args).toMatchObject({ bytes, name: "art.ai", page: 1 });
+    expect(calls.map((c) => c.command)).toEqual([
+      PDF_INSPECT,
+      PDF_PLACE_VECTORS,
+    ]);
+    expect(calls[1]!.args).toMatchObject({ bytes, name: "art.ai", page: 1 });
     expect(warnings.some((w) => /Illustrator's own data/.test(w))).toBe(true);
+  });
+
+  // The first artboard of several is not the file (publish ADR 658,
+  // amendment 2026-12-24).
+  it("an Illustrator file of several artboards goes to the page picker, never its first page to the document", async () => {
+    const calls: string[] = [];
+    let picker = true;
+    let inspect: () => unknown = () => ({ pages: [{}, {}, {}] });
+    const fake = new Proxy(h.host, {
+      get(target, key, receiver) {
+        if (key === "supports")
+          return (f: string) => f === "objects.shared@1" || target.supports(f);
+        if (key === "objects")
+          return {
+            ...target.objects,
+            invoke: async (command: string) => {
+              calls.push(command);
+              if (command === PDF_INSPECT) return inspect();
+              return { opened: picker, pageCount: 3 };
+            },
+          };
+        const v = Reflect.get(target, key, receiver);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const { host } = logging(fake);
+    const boards = file("boards.ai", "%PDF-1.5\n");
+    const before = await leaves();
+    // The host hears "nothing imported, nothing wrong".
+    await expect(importAi(host, boards)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+    // Nobody to ask: refused, with the way to choose.
+    picker = false;
+    await expect(importAi(host, boards)).rejects.toThrow(
+      /has 3 pages; choose one/,
+    );
+    expect(calls).not.toContain(PDF_PLACE_VECTORS);
+    // Saved without PDF content: said so, not "damaged".
+    inspect = () => {
+      throw new Error("aiWithoutPdf: no PDF");
+    };
+    await expect(importAi(host, boards)).rejects.toThrow(
+      /Create PDF Compatible File/,
+    );
+    expect(await leaves()).toEqual(before);
   });
 
   it("a file past the SVG door's size is refused before it reaches the engine", async () => {
     const { host, warnings } = logging(h.host);
-    const ids = await importSvg(host, {
-      name: "huge.svg",
-      bytes: new Uint8Array(MAX_SVG_BYTES + 1),
-      mimeType: "image/svg+xml",
-    });
-    expect(ids).toEqual([]);
+    await expect(
+      importSvg(host, {
+        name: "huge.svg",
+        bytes: new Uint8Array(MAX_SVG_BYTES + 1),
+        mimeType: "image/svg+xml",
+      }),
+    ).rejects.toThrow(/larger than 32 MB/);
     expect(warnings.join("\n")).toMatch(/huge\.svg is larger than 32 MB/);
     // The engine still answers.
     expect((await leaves()).length).toBeGreaterThan(0);
@@ -502,12 +553,118 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
 
   it("without paged.pdf an Illustrator file is refused by name", async () => {
     const { host, warnings } = logging(h.host);
-    const placed = await importAi(host, {
-      name: "art.ai",
-      bytes: new TextEncoder().encode("%PDF-1.5\n"),
-      mimeType: "application/illustrator",
-    });
-    expect(placed).toBeNull();
+    await expect(
+      importAi(host, {
+        name: "art.ai",
+        bytes: new TextEncoder().encode("%PDF-1.5\n"),
+        mimeType: "application/illustrator",
+      }),
+    ).rejects.toThrow(/PDF module, which is not loaded/);
     expect(warnings.join("\n")).toMatch(/art\.ai not imported/);
+  });
+
+  // Draw ADR 372: the host reports an import as done when the importer's
+  // promise resolves, so one that landed nothing has to reject.
+  it.each([
+    ["broken.svg", "<svg><path d=", /damaged, empty or not a drawing/],
+    ["not-a-drawing.svg", "hello", /damaged, empty or not a drawing/],
+    [
+      "empty.svg",
+      '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>',
+      /damaged, empty or not a drawing/,
+    ],
+    ["no-box.eps", "%!PS-Adobe-3.0 EPSF-3.0\nshowpage\n", /bounding box/],
+    ["art.ai", "%PDF-1.5\n", /PDF module/],
+  ])(
+    "the importer of %s rejects and changes nothing",
+    async (name, text, why) => {
+      const importer = h
+        .importersContributed()
+        .find((c) => c.extensions.some((e) => name.endsWith(e)))!;
+      const before = await leaves();
+      const log = async () =>
+        (await h.host.document.undoLog({ limit: 1 })).undo.at(-1)?.appliedSeq;
+      const step = await log();
+      await expect(
+        Promise.resolve(importer.import(file(name, text))),
+      ).rejects.toThrow(why);
+      expect(await leaves()).toEqual(before);
+      expect(await log()).toBe(step);
+    },
+  );
+
+  it("an importer's promise resolves only once the drawing is there", async () => {
+    const importer = h
+      .importersContributed()
+      .find((c) => c.id === SVG_IMPORTER_ID)!;
+    const before = (await leaves()).length;
+    await importer.import(
+      file(
+        "one.svg",
+        '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>',
+      ),
+    );
+    expect((await leaves()).length).toBe(before + 1);
+    await h.host.document.undo();
+  });
+
+  it.skipIf(!built)(
+    "what an import could not carry is a report under its own format, and a clean one takes it back",
+    async () => {
+      const said: [string, number][] = [];
+      const { host: base } = logging(h.host);
+      const host = new Proxy(base, {
+        get(target, key, receiver) {
+          if (key === "diagnostics")
+            return {
+              set: (k: string, rows: readonly { source?: string }[]) =>
+                said.push([k, rows.length]),
+            };
+          const v = Reflect.get(target, key, receiver);
+          return typeof v === "function" ? v.bind(target) : v;
+        },
+      });
+      await importDxf(host, file("plan.dxf", DXF));
+      expect(said.map(([k]) => k)).toEqual(["import/dxf"]);
+      expect(said[0]![1]).toBeGreaterThan(0);
+      await h.host.document.undo();
+      await importSvg(
+        host,
+        file(
+          "clean.svg",
+          '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>',
+        ),
+      );
+      expect(said[1]).toEqual(["import/svg", 0]);
+      await h.host.document.undo();
+    },
+  );
+
+  // Editor ADR 262: the host opens a document for a file that only adds
+  // content, when the importer returns with nothing open, and asks again.
+  it("with nothing open, opening a drawing waits for the host's new document", async () => {
+    const empty = await openHost();
+    try {
+      empty.loadBundle(drawBundle);
+      for (const name of ["a.svg", "a.dxf", "a.ai", "a.eps"]) {
+        const importer = empty
+          .importersContributed()
+          .find((c) => c.extensions.some((e) => name.endsWith(e)))!;
+        await importer.import({ ...file(name, "x"), intent: "open" });
+        // Asked again with the document, or by anyone else, it answers for
+        // the file itself.
+        await expect(
+          Promise.resolve(
+            importer.import({
+              ...file(name, "x"),
+              intent: "open",
+              newDocument: true,
+            }),
+          ),
+        ).rejects.toThrow();
+      }
+    } finally {
+      empty.dispose();
+    }
   });
 });

@@ -56,6 +56,7 @@ pub mod counters;
 pub mod display;
 pub mod export;
 pub mod fill;
+pub mod flat_inks;
 pub mod focus;
 pub mod heal;
 pub mod ingest;
@@ -64,6 +65,9 @@ pub mod layers;
 pub mod magnetic;
 pub mod masking;
 pub mod mip;
+pub mod orient;
+#[cfg(test)]
+mod own_space_tests;
 pub mod patchmatch;
 pub mod paths;
 pub mod pixels;
@@ -143,7 +147,9 @@ mod wasm {
     // WP5.6: Warp, Liquify, Puppet Warp, Content-Aware Scale (ADR 483).
     mod warps;
     // Fills, the bucket and the regions a click would change (ADR 487).
+    mod document_doors;
     mod fill_doors;
+    mod kernels;
     use fill_doors::{active_layer_rgba8, flood, PaintFill};
 
     thread_local! {
@@ -174,11 +180,6 @@ mod wasm {
     #[wasm_bindgen]
     pub fn abi_version() -> u32 {
         super::abi_version()
-    }
-
-    #[wasm_bindgen]
-    pub fn kernel_count() -> usize {
-        super::kernel_count()
     }
 
     /// The hash of the sources this wasm was built from
@@ -395,6 +396,7 @@ mod wasm {
             D::CmykUncalibrated => 4,
             D::HdrClipped => 5,
             D::Float32 => 6,
+            D::ProfileKept => 7,
         }
     }
 
@@ -1893,7 +1895,8 @@ mod wasm {
         let own = LAYERS.with(|l| {
             l.borrow()
                 .as_ref()
-                .and_then(|d| d.stack.mode().cmyk_profile.clone())
+                .filter(|d| d.stack.mode().mode == crate::color_mode::ColorMode::Cmyk)
+                .and_then(|d| d.stack.mode().profile.clone())
         });
         let profile: Option<&[u8]> = if cmyk_profile.is_empty() {
             own.as_deref()
@@ -1938,7 +1941,7 @@ mod wasm {
         }
         let doc_mode = crate::color_mode::DocMode {
             mode,
-            cmyk_profile: (mode == crate::color_mode::ColorMode::Cmyk && !cmyk_profile.is_empty())
+            profile: (mode == crate::color_mode::ColorMode::Cmyk && !cmyk_profile.is_empty())
                 .then(|| Arc::from(cmyk_profile.into_boxed_slice())),
             table: None,
         };
@@ -3643,13 +3646,13 @@ mod wasm {
         shadow: &[f32],
         highlight: &[f32],
     ) -> Result<DecodedHandle, JsValue> {
-        use image_kernels::families::adjust::{AdjustGradientMapParams, ADJUST_GRADIENT_MAP};
+        use image_kernels::families::adjust::ADJUST_GRADIENT_MAP;
         if shadow.len() != 3 || highlight.len() != 3 {
             return Err(JsValue::from_str(
                 "gradient map endpoints must be 3 floats each (rgb in 0..1)",
             ));
         }
-        let params = AdjustGradientMapParams::two_stop(
+        let params = paged_image_adjust::two_stop_map(
             [shadow[0], shadow[1], shadow[2]],
             [highlight[0], highlight[1], highlight[2]],
         );
@@ -3943,21 +3946,6 @@ mod wasm {
         )
     }
 
-    /// The ppi a PNG or JPEG declares (`pHYs`, JFIF density), or
-    /// undefined. Metadata only — read on open for Image Size.
-    #[wasm_bindgen]
-    pub fn read_ppi(bytes: &[u8]) -> Option<f32> {
-        crate::readouts::read_ppi(bytes)
-    }
-
-    /// `bytes` (an encoded PNG or JPEG) declaring `ppi`; any other format
-    /// comes back unchanged. The exporters call it with Image Size's
-    /// resolution.
-    #[wasm_bindgen]
-    pub fn stamp_ppi(bytes: &[u8], ppi: f32) -> js_sys::Uint8Array {
-        js_sys::Uint8Array::from(&crate::readouts::stamp_ppi(bytes, ppi)[..])
-    }
-
     /// OTHER — Maximum (`kind` "max", grey dilation) or Minimum ("min",
     /// grey erosion), 3×3.
     #[wasm_bindgen]
@@ -4053,7 +4041,7 @@ mod wasm {
                 "unknown selective-colour range {range} (0 reds .. 8 blacks)"
             )));
         }
-        let params = SelectiveColorParams::new(range, cyan, magenta, yellow, black, absolute);
+        let params = SelectiveColorParams::one(range, [cyan, magenta, yellow, black], absolute);
         apply_point_kernel(handle, &ADJUST_SELECTIVE_COLOR, params.as_bytes()).await
     }
 
@@ -4814,6 +4802,9 @@ mod wasm {
         include!("ml_doors.rs");
     }
 
+    mod output_doors {
+        include!("output_doors.rs");
+    }
     /// Replace an engine-held image's pixels in place (same handle, same
     /// extent) and drop its mip pyramid, which the new pixels invalidate.
     /// [`set_image_pixels`] for a composite whose extent may differ from
@@ -5063,6 +5054,7 @@ mod wasm {
             });
             return Ok(1);
         }
+        output_doors::adopt_own_space(image_handle, psd_handle);
         let (import, mut stack) = PSDS.with(|m| {
             let map = m.borrow();
             let file = map
@@ -5334,13 +5326,10 @@ mod wasm {
                 })
                 .collect();
             format!(
-                "{{\"active\":{},\"editTarget\":\"{}\",\"layers\":[{}],\"groups\":[{}],\"comps\":[{}]}}",
+                "{{\"active\":{},\"editTarget\":\"{}\",\"filterMask\":{},\"layers\":[{}],\"groups\":[{}],\"comps\":[{}]}}",
                 doc.stack.active_index(),
-                if doc.stack.edit_target_is_mask() {
-                    "mask"
-                } else {
-                    "pixels"
-                },
+                doc.stack.edit_target_name(),
+                doc.stack.filter_mask_target().is_some(),
                 rows.join(","),
                 groups.join(","),
                 comps.join(",")
@@ -5915,7 +5904,7 @@ mod wasm {
         let ctx = GPU.with(|g| g.borrow().clone());
         let (cw, ch) = with_stack(|d| Ok((d.stack.width(), d.stack.height())))?;
         let px = render
-            .warped(ctx.as_deref(), &source.warp, cw, ch)
+            .warped(ctx.as_deref(), &source, cw, ch)
             .await
             .map_err(ingest_err)?;
         recorded_edit("New Type Layer", None, |st| {
@@ -5943,7 +5932,7 @@ mod wasm {
         let ctx = GPU.with(|g| g.borrow().clone());
         let (cw, ch) = with_stack(|d| Ok((d.stack.width(), d.stack.height())))?;
         let px = render
-            .warped(ctx.as_deref(), &source.warp, cw, ch)
+            .warped(ctx.as_deref(), &source, cw, ch)
             .await
             .map_err(ingest_err)?;
         let merge = (!session.is_empty()).then(|| format!("type:{index}:{session}"));
@@ -8099,6 +8088,7 @@ mod wasm {
         if !cmyk_profile.is_empty() {
             spec.cmyk_profile = Some(cmyk_profile.to_vec());
         }
+        spec.rgb_profile = output_doors::own_profile();
         let source = (!source.is_empty()).then_some(source);
         let out = crate::export::export(pixels, width, height, &spec, source)
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
@@ -8304,13 +8294,17 @@ mod wasm {
     pub fn psd_open(bytes: &[u8]) -> Result<u32, JsValue> {
         let file =
             image_psd::PsdFile::parse(bytes).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        Ok(retain_psd(file))
+    }
+
+    fn retain_psd(file: image_psd::PsdFile) -> u32 {
         let handle = NEXT_PSD.with(|n| {
             let h = n.get();
             n.set(h + 1);
             h
         });
         PSDS.with(|m| m.borrow_mut().insert(handle, file));
-        Ok(handle)
+        handle
     }
 
     /// The layer list as JSON, in record order:

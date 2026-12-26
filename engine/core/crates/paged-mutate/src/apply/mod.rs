@@ -350,14 +350,16 @@ pub(crate) fn apply_inner(
             dy,
             ids,
             story_ids,
-        } => apply_duplicate_nodes(doc, sources, *dx, *dy, ids, story_ids),
+            bare,
+        } => apply_duplicate_nodes(doc, sources, *dx, *dy, ids, story_ids, *bare),
         Operation::RemoveDuplicates {
             sources,
             dx,
             dy,
             ids,
             story_ids,
-        } => apply_remove_duplicates(doc, sources, *dx, *dy, ids, story_ids),
+            bare,
+        } => apply_remove_duplicates(doc, sources, *dx, *dy, ids, story_ids, *bare),
         Operation::InsertSnippet {
             snippet,
             spread,
@@ -572,6 +574,12 @@ pub(crate) fn apply_inner(
             faces,
             mode,
         } => planar_ops::apply_pathfinder_faces(doc, elements, faces, *mode),
+        Operation::SplitPath {
+            node,
+            pieces,
+            ids,
+            story_ids,
+        } => split_path::apply_split_path(doc, node, pieces, ids, story_ids),
         Operation::PasteInto {
             container,
             child,
@@ -1390,7 +1398,8 @@ fn apply_pathfinder(
         Vec::with_capacity(1 + others.len());
     for node in std::iter::once(kept).chain(others.iter()) {
         let (anchors, starts) = read_path(doc, node)?;
-        inputs.push((anchors, starts));
+        let way = planar_ops::way_between(doc, kept, node)?;
+        inputs.push((shared_space::into_shared(way, anchors), starts));
     }
     // 2. Run the boolean.
     let internal_kind = match kind {
@@ -1626,7 +1635,9 @@ mod expand_appearance;
 mod range_label;
 pub use duplicate_nodes::{duplicate_demand, duplicate_roots, DuplicateDemand};
 pub use duplicate_page::{clone_page_ids, spread_copy};
+pub use split_path::{split_demand, split_roots};
 mod snippet;
+mod split_path;
 mod symbol;
 pub use snippet::{
     extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,
@@ -1697,12 +1708,13 @@ mod field_runs;
 mod path_topology;
 mod place_image;
 mod planar_ops;
+mod shared_space;
 
 /// `NodeSpec::Table::to_parse_table` mints its cells through the same
 /// helper the row / column inserts use, so a table's first cells and
 /// every cell added to it later wear the same InDesign defaults.
 pub(crate) use path_topology::new_table_cell;
-pub use planar_ops::{element_path, element_path_open};
+pub use planar_ops::{arrangement_paths, ArrangementPath};
 mod relink_image;
 mod remove_node;
 mod reorder;

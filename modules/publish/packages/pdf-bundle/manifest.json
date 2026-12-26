@@ -42,6 +42,12 @@
           "result": "schema/inspect-pdf.result.json"
         },
         {
+          "id": "media.paged.pdf.choosePage",
+          "title": "Choose a page of a PDF or AI file",
+          "args": "schema/choose-page.args.json",
+          "result": "schema/choose-page.result.json"
+        },
+        {
           "id": "media.paged.pdf.placeVectors",
           "title": "Place PDF or AI page as vectors",
           "args": "schema/place-vectors.args.json",

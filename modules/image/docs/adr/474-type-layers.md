@@ -36,15 +36,15 @@ the PSD as a `TySh` block.
 - **A PSD's type layers open as type**: `TySh` is parsed (descriptor, text engine data) into a
   source, the pixels stay Photoshop's render and the block is kept; an unedited layer writes its
   own block back byte for byte, an edited one writes a new block from its source.
-- **What a type layer cannot follow becomes pixels**: a canvas rotation, flip or straighten
-  rasterizes it (upright text cannot follow); a crop or Canvas Size moves its frame; Image Size
-  scales its source and re-renders it. Painting on it is refused until Layer ▸ Rasterize.
+- **A type layer follows the canvas** (amended by [ADR 494](494-specialist-layers-stay-editable.md)):
+  a move, crop, turn, flip, straighten or Image Size maps its source. A perspective crop makes it
+  pixels and says so. Painting on it is refused until Layer ▸ Rasterize.
 - **Raster type stays** as Type ▸ Paint text into layer.
 
 ## Consequences
 
-- An edited PSD type layer loses the engine settings the source does not model (kerning pairs,
-  OpenType features, a stroke on the glyphs, a rotated transform).
+- An edited PSD type layer keeps its transform and the engine settings the source does not model
+  (ADR 494); those settings are not drawn.
 - Point type's frame is an estimate wide enough not to wrap; its anchor sits on the first
   baseline through the fixed first-baseline offset.
 - Type on a path waits for the image's Paths panel (WP5.11).

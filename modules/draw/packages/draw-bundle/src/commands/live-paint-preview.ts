@@ -32,12 +32,14 @@ import type {
 import { applyAffine } from "@paged-media/vector-geometry";
 import type { RegionFace } from "@paged-media/vector-tools";
 
-import type { PageGap } from "../handlers/planar-regions";
-import {
-  livePaintArrangement,
-  type LivePaintFaceRecord,
-  type LivePaintRecipe,
+import type { PageEdge, PageGap } from "../handlers/planar-regions";
+import type {
+  LivePaintEdgeRecord,
+  LivePaintFaceRecord,
+  LivePaintRecipe,
 } from "./live-paint";
+import type { LivePaintQuestion } from "./live-paint-succession";
+import { planLivePaintUpdate } from "./live-paint-update";
 
 /** The outline of a painted region's fill, one dashed path per contour,
  *  in page space; empty when the fill cannot be read. */
@@ -92,10 +94,11 @@ export function livePaintFaceOutline(
   }));
 }
 
-/** What an update would do to `group` now: how many regions the members
- *  enclose, and the recorded painted regions that would lose their fill —
- *  every one, and (`opened`) those that still exist but a gap opens.
- *  Null when the arrangement cannot be read (the reason is logged). */
+/** What an update would cost `group` now: how many regions the members
+ *  enclose, the painted ones that would lose their fill — every one, and
+ *  (`opened`) those that still exist but a gap opens —, the painted edges
+ *  that are gone, and what it would ask. Null when the arrangement cannot
+ *  be read (the reason is logged). */
 export async function livePaintRegenerateLoss(
   host: BundleHost,
   group: LivePaintRecipe,
@@ -103,21 +106,27 @@ export async function livePaintRegenerateLoss(
   regions: number;
   lost: LivePaintFaceRecord[];
   opened: LivePaintFaceRecord[];
+  edges: LivePaintEdgeRecord[];
+  questions: LivePaintQuestion[];
 } | null> {
-  const arrangement = await livePaintArrangement(
-    host,
-    group,
-    "Live paint preview",
-  );
-  if (!arrangement) return null;
-  const ids = new Set(arrangement.faces.map((f) => f.id));
+  const plan = await planLivePaintUpdate(host, group, "Live paint preview");
+  if (!plan) return null;
+  const { arrangement, faces } = plan;
   return {
     regions: arrangement.faces.length,
-    lost: group.faces.filter(
-      (f) => !ids.has(f.face) || arrangement.opened.has(f.face),
-    ),
-    opened: group.faces.filter((f) => arrangement.opened.has(f.face)),
+    lost: faces.lost,
+    opened: faces.lost.filter((f) => arrangement.opened.has(f.face)),
+    edges: plan.edges.lost,
+    questions: plan.questions,
   };
+}
+
+/** Where `edge` is, on page `pageId`. */
+export function livePaintEdgeOutline(
+  edge: Pick<PageEdge, "anchors" | "closed">,
+  pageId: string,
+): ToolPreviewShape {
+  return { pageId, anchors: edge.anchors, close: edge.closed };
 }
 
 /** Show edge: where `gap` is, on page `pageId` — the segment no member

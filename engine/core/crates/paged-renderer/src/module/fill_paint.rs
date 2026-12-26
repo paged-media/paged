@@ -337,67 +337,10 @@ fn place_linear_at_start(
     }
 }
 
-/// Where InDesign starts a linear gradient on a ROTATED frame that states
-/// no `GradientFillStart`, and how long it makes it: `(start, length)` in
-/// the frame's inner coordinates, or `None` for a frame at 0°, which keeps
-/// the upright default (`pipeline::color_paint::linear_gradient_endpoints`:
-/// the inner box's bottom-left corner, the box's width).
-///
-/// Asked of InDesign 20.0.1 by opening frames turned every 15° and reading
-/// back the start and length it writes (ADR 147). Only the rotation θ of
-/// the item's transform counts — a scale, shear or flip leaves the answer
-/// of the rotation alone (a horizontal flip is θ = 180°). With the box
-/// turned by θ into its parent's axes:
-///
-/// * the length is the width of that turned box;
-/// * at exactly 90°, 180° and 270° the start is a corner of the inner box:
-///   top-right, bottom-right and bottom-left;
-/// * strictly between 0° and 180° it is the left-centre of the turned box,
-///   carried back into inner coordinates;
-/// * strictly between 180° and 360° it is the inner corner the turn puts
-///   furthest left.
-///
-/// The angle stays the frame's `GradientFillAngle`, in inner coordinates,
-/// so the axis turns with the frame from that start.
+/// [`paged_geom::gradient_axis::rotated_linear_default`] on a [`Rect`].
 fn rotated_linear_default(bbox: Rect, item_transform: Option<[f32; 6]>) -> Option<([f32; 2], f32)> {
-    let [a, b, ..] = item_transform?;
-    if a.hypot(b) < 1e-6 {
-        return None;
-    }
-    let theta = (-b).atan2(a).to_degrees().rem_euclid(360.0);
-    const EPS: f32 = 1e-3;
-    let near = |t: f32| (theta - t).abs() < EPS;
-    if near(0.0) || near(360.0) {
-        return None;
-    }
-    let (sin, cos) = theta.to_radians().sin_cos();
-    // Inner → parent, rotation only (an IDML transform maps the inner
-    // y-down plane with `b = −sin θ`, `c = sin θ`).
-    let turn = |x: f32, y: f32| (cos * x + sin * y, -sin * x + cos * y);
-    let (x0, y0, x1, y1) = (bbox.x, bbox.y, bbox.x + bbox.w, bbox.y + bbox.h);
-    let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)];
-    let turned = corners.map(|(x, y)| turn(x, y));
-    let min_x = turned.iter().map(|p| p.0).fold(f32::INFINITY, f32::min);
-    let max_x = turned.iter().map(|p| p.0).fold(f32::NEG_INFINITY, f32::max);
-    let min_y = turned.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
-    let max_y = turned.iter().map(|p| p.1).fold(f32::NEG_INFINITY, f32::max);
-    let length = max_x - min_x;
-    let start = if near(90.0) {
-        [x1, y0]
-    } else if near(180.0) {
-        [x1, y1]
-    } else if near(270.0) {
-        [x0, y1]
-    } else if theta < 180.0 {
-        let (px, py) = (min_x, (min_y + max_y) * 0.5);
-        [cos * px - sin * py, sin * px + cos * py]
-    } else {
-        let i = (0..4)
-            .min_by(|&i, &j| turned[i].0.total_cmp(&turned[j].0))
-            .unwrap_or(0);
-        [corners[i].0, corners[i].1]
-    };
-    Some((start, length))
+    let Rect { x, y, w, h } = bbox;
+    paged_geom::gradient_axis::rotated_linear_default([x, y, w, h], item_transform)
 }
 
 /// An explicit `GradientFillStart` + `GradientFillLength` centres a

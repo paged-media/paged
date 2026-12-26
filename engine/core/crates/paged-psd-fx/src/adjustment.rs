@@ -176,6 +176,7 @@ pub fn raster_op(adj: &Adjustment) -> RasterOp {
         } => RasterOp::BrightnessContrast {
             brightness: *brightness as f32 / 255.0,
             contrast: 1.0 + *contrast as f32 / 100.0,
+            keep_ends: true,
         },
         Adjustment::ColorBalance {
             shadows,
@@ -195,7 +196,11 @@ pub fn raster_op(adj: &Adjustment) -> RasterOp {
             vibrance: *vibrance as f32 / 100.0,
             saturation: *saturation as f32 / 100.0,
         },
-        Adjustment::BlackWhite { weights, .. } => {
+        Adjustment::BlackWhite {
+            weights,
+            tint,
+            tint_rgb,
+        } => {
             let w = weights.map(|w| w as f32 / 100.0);
             RasterOp::BlackWhite {
                 reds: w[0],
@@ -204,6 +209,7 @@ pub fn raster_op(adj: &Adjustment) -> RasterOp {
                 cyans: w[3],
                 blues: w[4],
                 magentas: w[5],
+                tint_color: tint.then(|| tint_rgb.map(|v| (v as f32 / 255.0).clamp(0.0, 1.0))),
             }
         }
         Adjustment::PhotoFilter {
@@ -314,6 +320,7 @@ pub fn psd_adjustment(op: &RasterOp) -> Option<Adjustment> {
         RasterOp::BrightnessContrast {
             brightness,
             contrast,
+            ..
         } => Adjustment::BrightnessContrast {
             brightness: (brightness * 255.0).round() as i32,
             contrast: pct(contrast - 1.0),
@@ -347,10 +354,13 @@ pub fn psd_adjustment(op: &RasterOp) -> Option<Adjustment> {
             cyans,
             blues,
             magentas,
+            tint_color,
         } => Adjustment::BlackWhite {
             weights: [reds, yellows, greens, cyans, blues, magentas].map(|w| pct(*w)),
-            tint: false,
-            tint_rgb: BLACK_WHITE_DEFAULT_TINT,
+            tint: tint_color.is_some(),
+            tint_rgb: tint_color.map_or(BLACK_WHITE_DEFAULT_TINT, |t| {
+                t.map(|v| f64::from((v * 255.0).round()))
+            }),
         },
         RasterOp::PhotoFilter {
             color,
@@ -467,8 +477,8 @@ mod tests {
             },
             Adjustment::BlackWhite {
                 weights: [40, 60, 40, 60, 20, 80],
-                tint: false,
-                tint_rgb: BLACK_WHITE_DEFAULT_TINT,
+                tint: true,
+                tint_rgb: [200.0, 40.0, 90.0],
             },
             Adjustment::PhotoFilter {
                 color: FilterColor::Rgb([65535, 32896, 0]),

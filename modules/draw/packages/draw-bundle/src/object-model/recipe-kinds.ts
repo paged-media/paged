@@ -496,6 +496,22 @@ export const LIVE_PAINT_SCHEMA: readonly PropertySchema[] = [
     'Each painted face id and its swatch ("" = unpainted). Paint through fillLivePaintFace.',
   ),
   derived("faceCount", INT, "How many faces carry a paint."),
+  ro(
+    "edges",
+    {
+      kind: "list",
+      of: {
+        kind: "struct",
+        fields: { edge: TEXT, stroke: TEXT, weight: LEN },
+      },
+    },
+    "Each painted edge id, its swatch and its weight. Paint through paintLivePaintEdge.",
+  ),
+  ro(
+    "gapSize",
+    LEN,
+    "A gap no wider than this counts as closed (0: none does). Set through setLivePaintGapSize.",
+  ),
 ];
 
 /** The pure manifest view of the five kinds. */
@@ -598,11 +614,19 @@ export function makeRecipeKinds(
         const x = r as unknown as {
           inputs: ElementRef[];
           faces: { face: string; fill: string | null }[];
+          edges?: { edge: string; stroke: string; weight: number }[];
+          gapSize?: number;
         };
         return {
           inputs: refs(x.inputs),
           faces: x.faces.map((f) => ({ face: f.face, fill: f.fill ?? "" })),
           faceCount: x.faces.filter((f) => f.fill !== null).length,
+          edges: (x.edges ?? []).map(({ edge, stroke, weight }) => ({
+            edge,
+            stroke,
+            weight,
+          })),
+          gapSize: x.gapSize ?? 0,
         };
       },
       verbs: {

@@ -43,6 +43,7 @@ mod remove_node_nested;
 mod remove_threaded_frame;
 mod reorder_ops;
 mod replace_image_bytes;
+mod split_path;
 mod stroke_alignment;
 mod style_definition_type;
 mod symbols;

@@ -45,11 +45,12 @@
 // then the frame's `deleteFrame` — insert-then-delete is the order the
 // engine accepts in one batch (minted.spec.ts).
 //
-// WHAT IS NOT OUTLINED, and the engine says so in `skippedGlyphs`:
-// stroked text and text painted with a gradient. OVERSET text is not
-// outlined either — it is not on the page, exactly as Illustrator drops
-// it — and the frame is deleted all the same, so the log names the count
-// when there was any overset (the frame's story is lost with it).
+// ALL OF THE TEXT OR NONE (draw ADR 373). The frame goes, and its story with
+// it, so what the outlines lack would be lost: stroked or gradient-filled
+// glyphs, overset text, and text the thread shows in a frame that is not
+// selected. A frame with any of these is refused by name, before anything
+// is written, and with it the whole command: half a selection converted is
+// not what was asked for either.
 //
 // A HOST ON AN OLDER ENGINE (protocol < 66) has no `requestTextOutlines`;
 // the raw read answers null and the command refuses by name rather than
@@ -80,12 +81,17 @@ import {
 } from "../page-origin";
 
 import { registerCommand } from "../command-registry";
-import { defineMessages } from "@paged-media/strings";
+import { defineMessages, t } from "@paged-media/strings";
 import { hostHere } from "../open-document";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
 const M = defineMessages("draw.createOutlines", {
   title: "Type: Create outlines",
+  refused: "The text was not converted: {reason}",
+  overset: "some of it does not fit its frame",
+  thread: "it runs on into frames that are not selected",
+  skipped:
+    "{count, plural, one {# letter has a stroke or a gradient} other {# letters have a stroke or a gradient}}",
 });
 export const CREATE_OUTLINES_COMMAND_ID =
   "media.paged.draw.command.createOutlines";
@@ -258,7 +264,22 @@ async function existingSwatches(
   return out;
 }
 
-/** Outline every selected text frame. Answers the frames replaced. */
+/** What converting `frame` would lose, or null: `selected` holds the ids of
+ *  the frames converted with it. */
+function lossOf(
+  result: TextOutlinesWire,
+  selected: ReadonlySet<string>,
+): string | null {
+  if (result.overset) return t(M.overset);
+  if (result.thread?.some((f) => !selected.has(String(f.id))))
+    return t(M.thread);
+  if (result.skippedGlyphs > 0)
+    return t(M.skipped, { count: result.skippedGlyphs });
+  return null;
+}
+
+/** Outline every selected text frame. Answers the frames replaced. Throws,
+ *  with nothing written, when some of the text would be lost. */
 export async function applyCreateOutlines(
   host: BundleHost,
 ): Promise<ElementId[]> {
@@ -281,6 +302,7 @@ export async function applyCreateOutlines(
     .catch(() => [])) {
     origins.set(String(g.id.id), { pageId: g.pageId, origin: pageOriginOf(g) });
   }
+  const selected = new Set(frames.map((f) => String(f.id)));
   const ops: MutationInput[] = [];
   const done: ElementId[] = [];
   for (const frame of frames) {
@@ -292,12 +314,8 @@ export async function applyCreateOutlines(
       );
       continue;
     }
-    if (result.skippedGlyphs > 0) {
-      host.log.warn(
-        `${CREATE_OUTLINES_COMMAND_ID}: ${result.skippedGlyphs} glyph(s) of ${String(frame.id)} ` +
-          "are stroked or gradient-filled and were not outlined",
-      );
-    }
+    const loss = lossOf(result, selected);
+    if (loss) throw new Error(t(M.refused, { reason: loss }));
     const read = origins.get(String(frame.id));
     const batch = createOutlinesBatchFor({
       frame,

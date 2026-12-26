@@ -1612,10 +1612,7 @@ pub struct GlyphRunEntry {
     /// Groups glyphs that share an outline set, which is what the PDF
     /// exporter keys one embedded font on.
     ///
-    /// It does NOT resolve to face bytes. It used to claim it did, and
-    /// the exporter believed it: every lookup missed, so every PDF this
-    /// engine produced had its text drawn as outlines with no text
-    /// layer at all. Use [`Self::face`] for bytes.
+    /// It does NOT resolve to face bytes: use [`Self::face`] for them.
     pub font_id: u32,
     /// The face these outlines came from, bytes and weight; `None` when no
     /// bytes answer for them and the exporter keeps drawing outlines.
@@ -1640,6 +1637,8 @@ pub struct GlyphRunEntry {
     /// structure (ADR 182): the producer's [`GlyphRunTable::current`]
     /// when the glyph was captured. `None` for text no paragraph owns.
     pub structure: Option<StructKey>,
+    /// The text frame whose text this is ([`GlyphRunTable::own`]).
+    pub owner: Option<std::sync::Arc<str>>,
 }
 
 /// A paragraph of the document's logical structure (ADR 182): its
@@ -2257,6 +2256,7 @@ mod tests {
             text: None,
             is_stroke: false,
             structure: None,
+            owner: None,
         };
         list.glyph_runs = Some(GlyphRunTable {
             entries: (0..5).map(entry).collect(),

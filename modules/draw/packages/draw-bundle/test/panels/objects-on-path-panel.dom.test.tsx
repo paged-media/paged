@@ -339,13 +339,13 @@ describe("Objects on path panel — rendered against the engine", () => {
       expect(walksByRecords).toEqual([1, 1, 1, 1, 1, 1]);
     });
 
-    it("ONE reload = 1 walk = 56 reads", async () => {
+    it("ONE reload = 1 walk = 57 reads", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       expect(panel.cost()).toEqual({
         events: 0,
         reloads: 1,
         walks: 1,
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         partReads: 1,
       });
 
@@ -355,16 +355,16 @@ describe("Objects on path panel — rendered against the engine", () => {
         reloads: 1,
         // One walk per document REVISION, shared. As found: 6 — (R + 1).
         walks: 1,
-        // 1 tree + 55 getMetadata, in parallel. As found: 336. TARGET 2 —
+        // The label that names the library's state, 1 tree + 55 getMetadata, in parallel. As found: 336. TARGET 2 —
         // a tree and ONE bulk metadata read (RFI C-65).
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 2 (the panel, then the resolve).
         partReads: 1,
       });
       expect(panel.work.count("document.getMetadata")).toBe(leafReads());
     });
 
-    it("a burst of 20 document changes = ONE reload = 56 reads", async () => {
+    it("a burst of 20 document changes = ONE reload = 57 reads", async () => {
       const panel = await mountPanel(h, makeObjectsOnPathPanel);
       expect(await documentBurst(h, panel)).toEqual({
         events: 20,
@@ -373,7 +373,7 @@ describe("Objects on path panel — rendered against the engine", () => {
         // As found: 120.
         walks: 1,
         // One walk, of the revision the burst ends on. As found: 6 720.
-        reads: 1 + leafReads(),
+        reads: 2 + leafReads(),
         // As found: 40.
         partReads: 1,
       });

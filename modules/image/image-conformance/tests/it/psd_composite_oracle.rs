@@ -203,6 +203,7 @@ fn evaluate(bytes: &[u8], ctx: &image_gpu::GpuContext) -> Result<Row, String> {
                 use image_js::display::DisplayTreatment as D;
                 match img.display {
                     D::Managed => "managed",
+                    D::ProfileKept => "profile-kept",
                     D::AssumedSrgb => "assumed-srgb",
                     D::ProfileRejected => "profile-rejected",
                     D::CmykConverted => "cmyk-converted",

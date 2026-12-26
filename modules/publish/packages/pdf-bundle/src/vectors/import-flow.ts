@@ -31,15 +31,18 @@ import type { PdfInfo, PageInfo } from "./ir";
 import {
   fitScale,
   placedSize,
+  rasterProblem,
   scaleProblem,
+  type RasterProblem,
   type ScaleProblem,
 } from "./import-plan";
+import type { LossLine } from "./losses";
+import { placePage } from "./place-page";
 import {
   inspectPdf,
   placeVectors,
   previewVectors,
   type PageBox,
-  type PlaceVectorsResult,
   type PreviewVectorsResult,
 } from "./place";
 
@@ -87,9 +90,17 @@ export type FlowNotice =
 
 export type TextHandling = "frames" | "outlines";
 
+/** How the page arrives: as editable artwork, as the file itself in a
+ *  frame, or as pixels. */
+export type ArriveAs = "artwork" | "file" | "pixels";
+export const ARRIVE_AS: readonly ArriveAs[] = ["artwork", "file", "pixels"];
+
 export interface FlowState {
   file: { name: string; bytes: Uint8Array } | null;
   info: PdfInfo | null;
+  as: ArriveAs;
+  /** The resolution of pixels; null when it was cleared. */
+  ppi: number | null;
   /** The source page, 1-based. */
   page: number;
   /** The destination page; null: the page in view. */
@@ -101,7 +112,7 @@ export interface FlowState {
   box: PageBox;
   busy: boolean;
   notice: FlowNotice | null;
-  answer: PlaceVectorsResult | null;
+  answer: { losses: LossLine[] } | null;
   doc: { pages: DocPage[]; active: string | null };
   /** The dry run for `key` (null result: it failed). */
   dry: { key: string; result: PreviewVectorsResult | null } | null;
@@ -114,8 +125,9 @@ export interface FlowView {
   scale: number | null;
   problem: ScaleProblem | null;
   size: { widthPt: number; heightPt: number } | null;
-  /** Why Place waits: no scale, a scale out of range, no page to place on. */
-  blocked: ScaleProblem | "noTarget" | null;
+  /** Why Place waits: no scale, a scale out of range, no page to place on,
+   *  or a resolution that makes no picture. */
+  blocked: ScaleProblem | RasterProblem | "noTarget" | null;
   /** The dry run's key for the current choices; null when none is due. */
   dryKey: string | null;
   /** The dry run of the current choices, once it answered. */
@@ -139,8 +151,18 @@ export function flowView(s: FlowState): FlowView {
     source && problem === null && scale !== null
       ? placedSize(source, scale)
       : null;
-  const blocked = problem ?? (destination ? null : "noTarget");
-  const dryOn = s.info !== null && scale !== null && !problem && !s.answer;
+  const blocked =
+    problem ??
+    (destination ? null : "noTarget") ??
+    (s.as === "pixels" && source && scale !== null
+      ? rasterProblem(source, scale, s.ppi)
+      : null);
+  const dryOn =
+    s.as === "artwork" &&
+    s.info !== null &&
+    scale !== null &&
+    !problem &&
+    !s.answer;
   const dryKey =
     s.file && dryOn && destination
       ? [s.page, destination.id, s.box, scale, s.text].join("\u0000")
@@ -163,6 +185,8 @@ const ACCEPT = [".pdf", ".ai", "application/pdf", "application/illustrator"];
 const INITIAL: FlowState = {
   file: null,
   info: null,
+  as: "artwork",
+  ppi: 300,
   page: 1,
   target: null,
   typedScale: undefined,
@@ -182,6 +206,11 @@ export interface ImportFlow {
   open(): () => void;
   /** Pick a file and read it. */
   choose(): Promise<void>;
+  /** Take a file that was already picked, read; the choices start over. */
+  offer(file: { name: string; bytes: Uint8Array }, info: PdfInfo): void;
+  setAs(as: ArriveAs): void;
+  /** A resolution typed, or null: cleared. */
+  setPpi(ppi: number | null): void;
   setPage(page: number): void;
   setTarget(pageId: string): void;
   /** A scale typed, or null: cleared. */
@@ -246,7 +275,10 @@ export function importFlow(host: BundleHost): ImportFlow {
       const read = () => {
         const mine = ++reads;
         void readDocPages(hostHere(host)).then((doc) => {
-          if (!stale && mine === reads) set({ doc });
+          if (stale || mine !== reads) return;
+          // A page chosen in a document that is gone is no choice here.
+          const kept = doc.pages.some((p) => p.id === state.target);
+          set(kept ? { doc } : { doc, target: null });
         });
       };
       read();
@@ -296,6 +328,21 @@ export function importFlow(host: BundleHost): ImportFlow {
       if (!read.ok) return set({ notice: { kind: "failed", why: read.why } });
       set({ info: read.r, page: 1, notice: null });
     },
+    offer(file, info) {
+      dryFor = null;
+      set({
+        file,
+        info,
+        page: 1,
+        typedScale: undefined,
+        busy: false,
+        answer: null,
+        dry: null,
+        notice: null,
+      });
+    },
+    setAs: (as) => set({ as }),
+    setPpi: (ppi) => set({ ppi }),
     setPage: (page) => set({ page }),
     setTarget: (target) => set({ target }),
     setScale: (typedScale) => set({ typedScale }),
@@ -306,17 +353,30 @@ export function importFlow(host: BundleHost): ImportFlow {
       const { file, info } = state;
       if (!file || !info || !view.destination || view.scale === null)
         return false;
-      if (view.problem || state.busy) return false;
+      if (view.blocked || state.busy || !view.source) return false;
+      const { as, ppi } = state;
       set({ busy: true, notice: null });
-      const outcome = await placeVectors(host, {
-        bytes: file.bytes,
-        name: file.name,
-        page: state.page,
-        pageId: view.destination.id,
-        pageBox: state.box,
-        scale: view.scale,
-        text: state.text,
-      }).then(
+      const placing: Promise<{ losses: LossLine[] }> =
+        as === "artwork"
+          ? placeVectors(host, {
+              bytes: file.bytes,
+              name: file.name,
+              page: state.page,
+              pageId: view.destination.id,
+              pageBox: state.box,
+              scale: view.scale,
+              text: state.text,
+            })
+          : placePage(host, {
+              bytes: file.bytes,
+              name: file.name,
+              page: state.page,
+              source: view.source,
+              target: view.destination,
+              scale: view.scale,
+              ...(as === "pixels" && ppi !== null ? { ppi } : {}),
+            }).then(() => ({ losses: [] }));
+      const outcome = await placing.then(
         (r) => ({ ok: true as const, r }),
         (err: unknown) => ({
           ok: false as const,

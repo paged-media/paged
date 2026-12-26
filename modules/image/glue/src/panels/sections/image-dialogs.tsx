@@ -71,14 +71,14 @@ const M = defineMessages("image.dialogs", {
     "takes the image's own colors (at most 256); Web the 216 Web colors.",
 });
 
-const dialogStyle = {
+export const dialogStyle = {
   border: `1px solid ${color.border}`,
   borderRadius: 4,
   padding: space[2],
   margin: `${space[2]} 0`,
 } as const;
 
-const title = { fontWeight: 600, marginBottom: space[1] } as const;
+export const title = { fontWeight: 600, marginBottom: space[1] } as const;
 
 function Buttons({
   okLabel,

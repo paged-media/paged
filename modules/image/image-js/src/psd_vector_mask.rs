@@ -60,8 +60,10 @@
 //! The user mask beside a vector mask multiplies with it: the render
 //! Photoshop caches for the pair is their product.
 
+use std::sync::Arc;
+
 use image_gpu::coverage::SelectionCoverage;
-use image_psd::layer_pixels::{LayerPlate, MaskPlate};
+use image_psd::layer_pixels::{GroupPlate, LayerPlate, MaskPlate};
 use image_psd::vector_mask::{FillRule, PathOp, PathPoint, VectorMask};
 
 /// Point samples per pixel, across.
@@ -399,12 +401,46 @@ fn plate_mask_with(
     let rect = plate
         .rect
         .filter(|_| plate.adjustment.is_none() && plate.style.is_none());
-    let params = plate.mask_params;
+    fold_masks(
+        plate.mask.clone(),
+        plate.vector_mask.as_ref().filter(|_| with_vector),
+        plate.mask_params,
+        rect,
+        width,
+        height,
+    )
+}
+
+/// The one mask a GROUP brings to the stack, and whether it applies: its
+/// folder's user mask and vector mask, folded as a layer's are. The stack
+/// holds no paths for a group, so the vector mask is drawn into the mask.
+pub fn group_mask(
+    group: &GroupPlate,
+    width: u32,
+    height: u32,
+) -> (Option<Arc<SelectionCoverage>>, bool) {
+    let vector = group.vector_mask.as_ref();
+    let mask = fold_masks(group.mask.clone(), vector, None, None, width, height);
+    let enabled = mask.as_ref().is_none_or(|m| m.enabled);
+    let coverage = mask.map(|m| {
+        SelectionCoverage::from_data(width, height, m.coverage).expect("a canvas-extent mask")
+    });
+    (coverage.map(Arc::new), enabled)
+}
+
+fn fold_masks(
+    user: Option<MaskPlate>,
+    vector: Option<&VectorMask>,
+    params: Option<image_psd::model::MaskParameters>,
+    rect: Option<image_core::Region>,
+    width: u32,
+    height: u32,
+) -> Option<MaskPlate> {
     // The record's density/feather, applied as Photoshop applies them —
     // live, on the canvas, before the cut (a feather reaches past the
     // layer's rectangle): measured, feather = a Gaussian of that sigma,
     // density d = 1 − d·(1 − m).
-    let user = plate.mask.clone().map(|m| match params {
+    let user = user.map(|m| match params {
         Some(p) if p.user_density != 255 || p.user_feather > 0.0 => {
             let mut c = m.canvas_coverage(width, height, 0);
             feather_mask(&mut c, width, height, p.user_feather);
@@ -424,7 +460,7 @@ fn plate_mask_with(
             _ => m,
         },
     });
-    let vector = plate.vector_mask.as_ref().filter(|_| with_vector).map(|v| {
+    let vector = vector.map(|v| {
         let mut coverage = rasterize(v, width, height).data().to_vec();
         if let Some(p) = params {
             feather_mask(&mut coverage, width, height, p.vector_feather);

@@ -254,6 +254,7 @@ impl LayerStack {
             }
         }
         self.masking.edit_channel = id;
+        self.masking.filter_mask = None;
         self.masking.channel_preview = None;
         Ok(())
     }

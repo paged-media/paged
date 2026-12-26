@@ -40,6 +40,11 @@ import {
   type MaskingEngine,
   type MaskingWasm,
 } from "./masking-engine";
+import {
+  outputEngine,
+  type OutputEngine,
+  type OutputWasm,
+} from "./output-engine";
 import { modeEngine, type ModeEngine, type ModeWasm } from "./mode-engine";
 import type { GlobalLight, LayerStyle } from "./layer-style";
 import {
@@ -50,7 +55,14 @@ import {
 import { type SmartEngine, type SmartWasm, wrapSmart } from "./smart-engine";
 import { type MlEngine, type MlWasm, wrapMl } from "./ml-engine";
 import { isNodeRealm, wasmBindgenModule } from "@paged-media/wasm-boot";
-import { defineMessages, t } from "@paged-media/strings";
+import { displayTreatmentOf, type DisplayTreatment } from "./display-treatment";
+
+export {
+  displayTreatmentLabel,
+  displayTreatmentOf,
+  isCmykConversion,
+  type DisplayTreatment,
+} from "./display-treatment";
 
 import {
   wrapRetouch,
@@ -536,22 +548,6 @@ export interface DecodedInfo {
   depthReduced: boolean;
 }
 
-/** How the ingest lane treated the source's colour. `managed` means an
- *  embedded ICC profile compiled and the pixels were transformed into the
- *  working sRGB space; `assumed-srgb` / `profile-rejected` are honest
- *  pass-throughs. The two `cmyk-*` states say the source was CMYK and was
- *  CONVERTED to RGB at ingest — through its embedded profile, or through
- *  the device formula when it had none — so the session works in RGB. */
-export type DisplayTreatment =
-  | "managed"
-  | "assumed-srgb"
-  | "profile-rejected"
-  | "cmyk-converted"
-  | "cmyk-uncalibrated"
-  | "hdr-clipped"
-  /** A float source held as 32-bit float, linear light (image ADR 484). */
-  | "float-32";
-
 /** The DecodedInfo every kernel-apply returns. One place, because six
  *  hand-written copies of the same field list is six chances to forget
  *  `depthReduced` and have a 16-bit source silently stop reporting. */
@@ -579,61 +575,6 @@ export interface TypeRenderPixels {
  *  kernel's `kind` discriminant. */
 export const WARP_KINDS = ["pinch", "spherize", "twirl", "wave"] as const;
 export type WarpKindName = (typeof WARP_KINDS)[number];
-
-/** Map the wasm discriminant (image-js `display_code`) to the name. */
-export function displayTreatmentOf(code: number | undefined): DisplayTreatment {
-  switch (code) {
-    case 0:
-      return "managed";
-    case 2:
-      return "profile-rejected";
-    case 3:
-      return "cmyk-converted";
-    case 4:
-      return "cmyk-uncalibrated";
-    case 5:
-      return "hdr-clipped";
-    case 6:
-      return "float-32";
-    default:
-      return "assumed-srgb";
-  }
-}
-
-/** A short phrase for the panel's colour row. */
-const TREATMENT = defineMessages("image.colourTreatment", {
-  managed: "ICC managed",
-  profileRejected: "sRGB assumed (profile rejected)",
-  cmykConverted: "CMYK, converted to sRGB",
-  cmykUncalibrated: "CMYK, converted to sRGB without a profile",
-  hdrClipped: "HDR, clipped to sRGB (no tone mapping)",
-  float32: "32-bit float, linear light (shown at exposure 0)",
-  assumed: "sRGB assumed",
-});
-
-export function displayTreatmentLabel(treatment: DisplayTreatment): string {
-  switch (treatment) {
-    case "managed":
-      return t(TREATMENT.managed);
-    case "profile-rejected":
-      return t(TREATMENT.profileRejected);
-    case "cmyk-converted":
-      return t(TREATMENT.cmykConverted);
-    case "cmyk-uncalibrated":
-      return t(TREATMENT.cmykUncalibrated);
-    case "hdr-clipped":
-      return t(TREATMENT.hdrClipped);
-    case "float-32":
-      return t(TREATMENT.float32);
-    default:
-      return t(TREATMENT.assumed);
-  }
-}
-
-/** The source was CMYK and its pixels are an RGB conversion of the ink. */
-export function isCmykConversion(t: DisplayTreatment): boolean {
-  return t === "cmyk-converted" || t === "cmyk-uncalibrated";
-}
 
 /** The stable engine contract the bundle codes against. Every method
  *  forwards to the wasm surface; the facade only renames + shapes. */
@@ -1123,9 +1064,10 @@ export type EditTarget = "pixels" | "mask";
 export interface LayerStackInfo {
   /** Index of the layer edits land in; -1 when no stack is open. */
   active: number;
-  /** Where paint lands on the active layer. "mask" only while that layer
-   *  has a mask (the engine resets it otherwise). */
+  /** Where paint lands on the active layer: its pixels, or a mask it has
+   *  (`filterMask`: the mask of a smart object's filters). */
   editTarget: EditTarget;
+  filterMask?: boolean;
   layers: LayerInfo[];
   /** Groups, keyed by the `group` field on each layer. */
   groups: LayerGroupInfo[];
@@ -1376,6 +1318,7 @@ export interface ImageEngine
   extends
     MaskingEngine,
     ModeEngine,
+    OutputEngine,
     RetouchEngine<DecodedInfo>,
     MlEngine<DecodedInfo>,
     FilterEngine,
@@ -2472,7 +2415,7 @@ export interface ImageEngine
 
 // ---------------------------------------------------- wasm surface shape
 
-interface DecodedHandleWasm {
+export interface DecodedHandleWasm {
   handle: number;
   width: number;
   height: number;
@@ -2487,12 +2430,35 @@ interface DecodedHandleWasm {
   free(): void;
 }
 
+/** The panel's values as the engine's adjust doors take them. */
+const adjustArgs = (p: AdjustParams) =>
+  [
+    p.exposureEv,
+    p.brightness,
+    p.contrast,
+    p.saturation,
+    p.temp,
+    p.tint,
+    p.levels.inBlack,
+    p.levels.inWhite,
+    p.levels.gamma,
+    p.levels.outBlack,
+    p.levels.outWhite,
+    packCurves(p),
+    p.blurSigma,
+    p.sharpenAmount,
+    p.hueDegrees,
+    p.invert,
+    packAdjustExt(p),
+  ] as const;
+
 /** The snake_case wasm-bindgen surface (image-js) — a structural subset
  *  of manifest/wasm/image_js.d.ts, only the members the bundle drives. */
 export interface ImageWasmModule
   extends
     MaskingWasm,
     ModeWasm,
+    OutputWasm,
     RetouchWasm,
     MlWasm,
     FilterWasm,
@@ -3340,6 +3306,7 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
   return {
     ...maskingEngine(wasm),
     ...modeEngine(wasm),
+    ...outputEngine(wasm, adjustArgs),
     ...wrapRetouch(wasm, decodedInfoOf),
     ...wrapMl(wasm, decodedInfoOf),
     ...filterEngineOf(wasm, decodedInfoOf),
@@ -3434,26 +3401,7 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
       // One extended door for the whole panel set — the flat ext block
       // carries the kernel-breadth stages so the boundary does not grow
       // an argument per adjustment.
-      return wasm.adjust_image_ext(
-        handle,
-        p.exposureEv,
-        p.brightness,
-        p.contrast,
-        p.saturation,
-        p.temp,
-        p.tint,
-        p.levels.inBlack,
-        p.levels.inWhite,
-        p.levels.gamma,
-        p.levels.outBlack,
-        p.levels.outWhite,
-        packCurves(p),
-        p.blurSigma,
-        p.sharpenAmount,
-        p.hueDegrees,
-        p.invert,
-        packAdjustExt(p),
-      );
+      return wasm.adjust_image_ext(handle, ...adjustArgs(p));
     },
     async fillGradient(handle, kind, c0, c1) {
       const h = await wasm.fill_gradient(
@@ -3945,12 +3893,7 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     layers() {
       const parsed = JSON.parse(wasm.layers_list()) as LayerStackInfo;
       if (parsed.layers.length === 0) return EMPTY_LAYER_STACK;
-      // An engine older than the edit target has no field: pixels.
-      return {
-        ...parsed,
-        editTarget: parsed.editTarget === "mask" ? "mask" : "pixels",
-        comps: parsed.comps ?? [],
-      };
+      return parsed;
     },
     layersHistory() {
       // The engine answers the JSON literal `null` when no stack is open.

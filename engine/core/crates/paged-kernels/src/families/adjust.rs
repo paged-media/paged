@@ -593,21 +593,15 @@ fn adjust(a: vec4<f32>) -> vec4<f32> {
 
 // ─────────────────────────── color_balance ─────────────────────────
 //
-// Shadows/midtones/highlights × cyan-red/magenta-green/yellow-blue with
-// luminosity preservation. On UNpremultiplied rgb:
-//   lum = 0.3r + 0.59g + 0.11b
-//   w_s = 1 − smoothstep(0, 0.5, lum)     (shadows weight)
-//   w_h = smoothstep(0.5, 1, lum)         (highlights weight)
-//   w_m = 1 − w_s − w_h                   (midtones weight)
-//   r' = r + sh_cr·w_s + mid_cr·w_m + hi_cr·w_h   (cyan↔red axis, +→red)
-//   g' = g + sh_mg·w_s + mid_mg·w_m + hi_mg·w_h   (magenta↔green, +→green)
-//   b' = b + sh_yb·w_s + mid_yb·w_m + hi_yb·w_h   (yellow↔blue, +→blue)
-//   c'' = clamp(c' + splat(lum − lum(c')), 0, 1)  (luminosity restore)
-// The three weights form a smooth partition of unity over the tonal
-// range (smoothstep is the WGSL builtin 3t²−2t³ Hermite, mirrored
-// exactly by the scalar reference). All params 0 = identity (the
-// luminosity-restore delta is then 0 and clamp is a no-op on in-gamut
-// colors). Re-premultiplied, alpha preserved.
+// Shadows/midtones/highlights × cyan-red/magenta-green/yellow-blue, as
+// Photoshop computes it with Preserve Luminosity on (image ADR 495): each
+// channel through ONE curve, a black point, a white point and a power,
+//   black = (max(shadows) − shadow) · 100/255
+//   white = 1 − (highlight − min(highlights)) · 100/255
+//   power = 2^((max(midtones) + min(midtones))/2 − midtone)
+//   c'    = clamp((c − black) / (white − black), 0, 1)^power
+// Luminosity is kept by measuring each value against the others: equal
+// values on the three axes change nothing. All params 0 = identity.
 
 const COLOR_BALANCE_PARAMS_FIELDS: &[ParamField] = &[
     ParamField {
@@ -648,8 +642,8 @@ const COLOR_BALANCE_PARAMS_FIELDS: &[ParamField] = &[
     },
 ];
 
-/// Tonal-range-weighted opponent-axis offsets with luminosity restore on
-/// unpremult rgb; re-premultiplied, alpha preserved.
+/// A black point, a white point and a power per channel on unpremult rgb;
+/// re-premultiplied, alpha preserved.
 pub static ADJUST_COLOR_BALANCE: KernelDef = KernelDef {
     id: "adjust.color_balance",
     class: KernelClass::Point,
@@ -664,9 +658,7 @@ pub static ADJUST_COLOR_BALANCE: KernelDef = KernelDef {
     gpu_tolerance: Tolerance::ChannelEpsF16(8),
 };
 
-// Fixed evaluation order: weights first, then the three per-channel
-// three-term sums (left to right), then the luminosity restore. The
-// scalar reference mirrors every step.
+// The scalar reference (`cpu::color_balance`) mirrors every step.
 const COLOR_BALANCE_WGSL: &str = adjust_wgsl!(
     "struct Params {
     sh_cr: f32,
@@ -683,19 +675,17 @@ const COLOR_BALANCE_WGSL: &str = adjust_wgsl!(
     "
 fn adjust(a: vec4<f32>) -> vec4<f32> {
     let c = unpremul_rgb(a);
-    let lum = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
-    let ws = 1.0 - smoothstep(0.0, 0.5, lum);
-    let wh = smoothstep(0.5, 1.0, lum);
-    let wm = 1.0 - ws - wh;
-    let rr = c.r + params.sh_cr * ws + params.mid_cr * wm + params.hi_cr * wh;
-    let gg = c.g + params.sh_mg * ws + params.mid_mg * wm + params.hi_mg * wh;
-    let bb = c.b + params.sh_yb * ws + params.mid_yb * wm + params.hi_yb * wh;
-    let lum2 = 0.3 * rr + 0.59 * gg + 0.11 * bb;
-    let cp = clamp(
-        vec3<f32>(rr, gg, bb) + vec3<f32>(lum - lum2),
-        vec3<f32>(0.0),
-        vec3<f32>(1.0)
-    );
+    let sh = vec3<f32>(params.sh_cr, params.sh_mg, params.sh_yb);
+    let mi = vec3<f32>(params.mid_cr, params.mid_mg, params.mid_yb);
+    let hi = vec3<f32>(params.hi_cr, params.hi_mg, params.hi_yb);
+    let k = 100.0 / 255.0;
+    let black = (vec3<f32>(max(sh.r, max(sh.g, sh.b))) - sh) * k;
+    let white = vec3<f32>(1.0) - (hi - vec3<f32>(min(hi.r, min(hi.g, hi.b)))) * k;
+    let mid = (max(mi.r, max(mi.g, mi.b)) + min(mi.r, min(mi.g, mi.b))) * 0.5;
+    let power = exp2(vec3<f32>(mid) - mi);
+    let span = max(white - black, vec3<f32>(1.0 / 255.0));
+    let t = clamp((c - black) / span, vec3<f32>(0.0), vec3<f32>(1.0));
+    let cp = pow(t, power);
     return vec4<f32>(cp * a.a, a.a);
 }
 "
@@ -903,14 +893,14 @@ fn adjust(a: vec4<f32>) -> vec4<f32> {
 
 // ─────────────────────────── photo_filter ──────────────────────────
 //
-// A colored-gel filter: the filter color multiplies the light passing
-// through (absorption model), `density` fades the effect in, and the
-// preserve-luminosity flag restores the original luma:
-//   tinted = c · filter_rgb
-//   c'     = mix(c, tinted, density)
-//   if preserve ≠ 0: c'' = clamp(c' + splat(lum(c) − lum(c')), 0, 1)
+// Photoshop's Photo Filter (image ADR 495): the filter multiplies the
+// light, in XYZ relative to D50, and `density` fades it from white:
+//   t  = xyz(lin(c)) · mix(1, xyz(lin(filter)) / white, density)
+//   c' = enc(clamp(rgb(t), 0, 1))
+//   if preserve ≠ 0: c' takes the luminosity of c, as the Color blend
+//   mode does (0.3/0.59/0.11, clipped towards that luminosity)
 // on UNpremultiplied rgb; re-premultiplied, alpha preserved. density 0 =
-// identity.
+// identity. The scalar reference is `cpu::photo_filter`.
 
 const PHOTO_FILTER_PARAMS_FIELDS: &[ParamField] = &[
     ParamField {
@@ -935,8 +925,8 @@ const PHOTO_FILTER_PARAMS_FIELDS: &[ParamField] = &[
     },
 ];
 
-/// c' = mix(c, c·filter, density) with optional luminosity restore on
-/// unpremult rgb; re-premultiplied, alpha preserved.
+/// The light through a coloured filter, in XYZ, with optional luminosity
+/// restore; on unpremult rgb, re-premultiplied, alpha preserved.
 pub static ADJUST_PHOTO_FILTER: KernelDef = KernelDef {
     id: "adjust.photo_filter",
     class: KernelClass::Point,
@@ -948,7 +938,7 @@ pub static ADJUST_PHOTO_FILTER: KernelDef = KernelDef {
     wgsl: PHOTO_FILTER_WGSL,
     module: true,
     mip_exact: true,
-    gpu_tolerance: Tolerance::ChannelEpsF16(4),
+    gpu_tolerance: Tolerance::ChannelEpsF16(20),
 };
 
 const PHOTO_FILTER_WGSL: &str = adjust_wgsl!(
@@ -961,15 +951,41 @@ const PHOTO_FILTER_WGSL: &str = adjust_wgsl!(
     _abi_pad: u32,
 }",
     "
+fn pf_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+fn pf_encoded(l: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(l, vec3<f32>(1.0 / 2.4)) - vec3<f32>(0.055), l * 12.92, l <= vec3<f32>(0.0031308));
+}
 fn adjust(a: vec4<f32>) -> vec4<f32> {
-    let c = unpremul_rgb(a);
-    let fcol = vec3<f32>(params.fr, params.fg, params.fb);
-    let tinted = c * fcol;
-    var cp = mix(c, tinted, vec3<f32>(params.density));
+    if (params.density <= 0.0) {
+        return a;
+    }
+    let c = clamp(unpremul_rgb(a), vec3<f32>(0.0), vec3<f32>(1.0));
+    let to_xyz = mat3x3<f32>(
+        vec3<f32>(0.4360747, 0.2225045, 0.0139322),
+        vec3<f32>(0.3850649, 0.7168786, 0.0971045),
+        vec3<f32>(0.1430804, 0.0606169, 0.7141733));
+    let to_rgb = mat3x3<f32>(
+        vec3<f32>(3.1338561, -0.9787684, 0.0719453),
+        vec3<f32>(-1.6168667, 1.9161415, -0.2289914),
+        vec3<f32>(-0.4906146, 0.0334540, 1.4052427));
+    let white = vec3<f32>(0.96422, 1.0, 0.82521);
+    let filt = to_xyz * pf_linear(vec3<f32>(params.fr, params.fg, params.fb)) / white;
+    let through = (to_xyz * pf_linear(c)) * (vec3<f32>(1.0) + params.density * (filt - vec3<f32>(1.0)));
+    var cp = pf_encoded(clamp(to_rgb * through, vec3<f32>(0.0), vec3<f32>(1.0)));
     if (params.preserve != 0u) {
-        let lum0 = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
-        let lum1 = 0.3 * cp.r + 0.59 * cp.g + 0.11 * cp.b;
-        cp = clamp(cp + vec3<f32>(lum0 - lum1), vec3<f32>(0.0), vec3<f32>(1.0));
+        let w = vec3<f32>(0.3, 0.59, 0.11);
+        let lum = dot(c, w);
+        cp = cp + vec3<f32>(lum - dot(cp, w));
+        let lo = min(cp.r, min(cp.g, cp.b));
+        if (lo < 0.0) {
+            cp = vec3<f32>(lum) + (cp - vec3<f32>(lum)) * lum / max(lum - lo, 1e-6);
+        }
+        let hi = max(cp.r, max(cp.g, cp.b));
+        if (hi > 1.0) {
+            cp = vec3<f32>(lum) + (cp - vec3<f32>(lum)) * (1.0 - lum) / max(hi - lum, 1e-6);
+        }
     }
     return vec4<f32>(cp * a.a, a.a);
 }
@@ -1416,16 +1432,21 @@ fn adjust(a: vec4<f32>) -> vec4<f32> {
 // params-carrying pattern (the ABI is frozen; see lut1d), same
 // interpolation for the same measured reason.
 //
-// Luma is Rec.709 on unpremultiplied rgb — the same coefficients
-// `adjust.black_white` defaults to, so a desaturate-then-map and a
-// gradient map agree about what "brightness" means.
+// The luma weights are a parameter: Photoshop's Gradient Map reads
+// 0.3/0.59/0.11 (image ADR 495), a duotone of Office or CSS Rec.709.
 
-const GRADIENT_MAP_FIELDS: &[ParamField] = &[ParamField {
-    name: "ramp",
-    wgsl_ty: "array<vec4<f32>, 256>",
-}];
+const GRADIENT_MAP_FIELDS: &[ParamField] = &[
+    ParamField {
+        name: "ramp",
+        wgsl_ty: "array<vec4<f32>, 256>",
+    },
+    ParamField {
+        name: "luma",
+        wgsl_ty: "vec4<f32>",
+    },
+];
 
-/// out.rgb = ramp[luma709(unpremul(a))]; out.a = a.a.
+/// out.rgb = ramp[dot(unpremul(a), luma)]; out.a = a.a.
 pub static ADJUST_GRADIENT_MAP: KernelDef = KernelDef {
     id: "adjust.gradient_map",
     class: KernelClass::Point,
@@ -1443,6 +1464,7 @@ pub static ADJUST_GRADIENT_MAP: KernelDef = KernelDef {
 const GRADIENT_MAP_WGSL: &str = adjust_wgsl!(
     "struct Params {
     ramp: array<vec4<f32>, 256>,
+    luma: vec4<f32>,
 }",
     "
 fn ramp_at(i: i32) -> vec3<f32> {
@@ -1451,7 +1473,7 @@ fn ramp_at(i: i32) -> vec3<f32> {
 
 fn adjust(a: vec4<f32>) -> vec4<f32> {
     let c = unpremul_rgb(a);
-    let luma = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+    let luma = clamp(dot(c, params.luma.rgb), 0.0, 1.0);
     let t = luma * 255.0;
     let lo = i32(floor(t));
     let mapped = mix(ramp_at(lo), ramp_at(lo + 1), t - floor(t));
@@ -1462,57 +1484,47 @@ fn adjust(a: vec4<f32>) -> vec4<f32> {
 
 // ── Selective Color ────────────────────────────────────────────────
 //
-// Photoshop's Selective Color shifts CMYK within one colour RANGE at a
-// time — "make the reds less magenta" without touching the blues. It is
-// the last unbuilt row of the §14.1 adjustments table.
+// Photoshop's Selective Color shifts CMYK within a colour RANGE ("make the
+// reds less magenta" without touching the blues), nine ranges at once.
 //
-// THE RANGE MEMBERSHIP IS THE WHOLE DESIGN, and it is not a hue window.
-// Photoshop's ranges are defined by channel ORDER: a pixel is "red" to
-// the extent that R is its max and its distance from the other two is
-// large. That formulation gives a SMOOTH weight with no seams at hue
-// boundaries and no wraparound special case at 0°/360° — which a hue
-// window needs and gets wrong at exactly the reds.
+// A range is channel ORDER, not a hue window: a pixel is red by how far R
+// leads the middle channel, yellow by how far the middle one leads B.
+// Whites and blacks go by the lightest and darkest channel, neutrals by
+// how near both are to the middle.
 //
-// RELATIVE vs ABSOLUTE is the other real choice and both ship: relative
-// scales the shift by how much of that ink is already there (so a pale
-// area barely moves), absolute adds it flat. Relative is Photoshop's
-// default because it preserves tonality; absolute is what you reach for
-// when relative will not go far enough.
+// Every range is measured on the SOURCE colour and the changes are added,
+// as Photoshop does it (image ADR 495): running the ranges one after the
+// other would measure the second on what the first made.
+//
+// RELATIVE scales a change by the ink the pixel has, ABSOLUTE does not.
 
-/// Selective-colour params: the target range, CMYK deltas in [-1,1],
-/// and the relative/absolute mode.
+/// Selective Color params: per range (cyan, magenta, yellow, black) in
+/// [-1,1], and the relative/absolute mode.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, ::bytemuck::Pod, ::bytemuck::Zeroable)]
 pub struct SelectiveColorParams {
     /// 0 reds · 1 yellows · 2 greens · 3 cyans · 4 blues · 5 magentas
     /// · 6 whites · 7 neutrals · 8 blacks
-    pub range: u32,
-    pub cyan: f32,
-    pub magenta: f32,
-    pub yellow: f32,
-    pub black: f32,
-    /// 0 = relative (scale by existing ink), 1 = absolute.
-    pub absolute: u32,
+    pub ranges: [[f32; 4]; 9],
+    /// `[0]`: 0 = relative (scale by existing ink), 1 = absolute.
+    pub absolute: [u32; 4],
 }
 
-#[allow(clippy::new_without_default, clippy::too_many_arguments)]
 impl SelectiveColorParams {
-    pub fn new(
-        range: u32,
-        cyan: f32,
-        magenta: f32,
-        yellow: f32,
-        black: f32,
-        absolute: bool,
-    ) -> Self {
+    pub fn new(ranges: [[f32; 4]; 9], absolute: bool) -> Self {
         Self {
-            range,
-            cyan,
-            magenta,
-            yellow,
-            black,
-            absolute: u32::from(absolute),
+            ranges,
+            absolute: [u32::from(absolute), 0, 0, 0],
         }
+    }
+
+    /// One range's change (an unknown range changes nothing).
+    pub fn one(range: u32, cmyk: [f32; 4], absolute: bool) -> Self {
+        let mut ranges = [[0.0; 4]; 9];
+        if let Some(r) = ranges.get_mut(range as usize) {
+            *r = cmyk;
+        }
+        Self::new(ranges, absolute)
     }
 
     pub fn as_bytes(&self) -> &[u8] {
@@ -1520,8 +1532,7 @@ impl SelectiveColorParams {
     }
 }
 
-/// Per-range CMYK shift. All-zero deltas are the IDENTITY for every
-/// range, so one parity test covers all nine.
+/// Per-range CMYK shifts, summed. All-zero deltas are the identity.
 pub static ADJUST_SELECTIVE_COLOR: KernelDef = KernelDef {
     id: "adjust.selective_color",
     class: KernelClass::Point,
@@ -1530,28 +1541,12 @@ pub static ADJUST_SELECTIVE_COLOR: KernelDef = KernelDef {
         size: ::core::mem::size_of::<SelectiveColorParams>(),
         fields: &[
             ParamField {
-                name: "range",
-                wgsl_ty: "u32",
-            },
-            ParamField {
-                name: "cyan",
-                wgsl_ty: "f32",
-            },
-            ParamField {
-                name: "magenta",
-                wgsl_ty: "f32",
-            },
-            ParamField {
-                name: "yellow",
-                wgsl_ty: "f32",
-            },
-            ParamField {
-                name: "black",
-                wgsl_ty: "f32",
+                name: "ranges",
+                wgsl_ty: "array<vec4<f32>, 9>",
             },
             ParamField {
                 name: "absolute",
-                wgsl_ty: "u32",
+                wgsl_ty: "vec4<u32>",
             },
         ],
     },
@@ -1566,12 +1561,8 @@ const ADJUST_SELECTIVE_COLOR_WGSL: &str = "\
 // AGPL-3.0-only OR LicenseRef-PMEL; (c) And The Next GmbH.
 
 struct Params {
-    range: u32,
-    cyan: f32,
-    magenta: f32,
-    yellow: f32,
-    black: f32,
-    absolute: u32,
+    ranges: array<vec4<f32>, 9>,
+    absolute: vec4<u32>,
 }
 
 @group(0) @binding(0) var in0 : texture_2d<f32>;
@@ -1579,34 +1570,12 @@ struct Params {
 @group(2) @binding(0) var mask : texture_2d<f32>;
 @group(3) @binding(0) var outp : texture_storage_2d<rgba16float, write>;
 
-// Membership by channel ORDER, not by hue angle — smooth, and with no
-// wraparound case at the reds.
-fn weight_for(rgb: vec3<f32>, range: u32) -> f32 {
-    let mx = max(rgb.r, max(rgb.g, rgb.b));
-    let mn = min(rgb.r, min(rgb.g, rgb.b));
-    let mid = rgb.r + rgb.g + rgb.b - mx - mn;
-    let chroma = mx - mn;
-
-    // Achromatic ranges first: they are about LIGHTNESS, and a pixel
-    // with no chroma belongs to no hue range at all.
-    if (range == 6u) { return clamp((mn - 0.5) * 2.0, 0.0, 1.0); }        // whites
-    if (range == 8u) { return clamp((0.5 - mx) * 2.0, 0.0, 1.0); }        // blacks
-    if (range == 7u) {                                                     // neutrals
-        return clamp(1.0 - chroma * 2.0, 0.0, 1.0)
-             * clamp(1.0 - abs(mx + mn - 1.0), 0.0, 1.0);
-    }
-    if (chroma <= 0.0) { return 0.0; }
-
-    // PRIMARIES are max-dominant; SECONDARIES are min-deficient. The
-    // weight is how cleanly the pixel fits that pattern.
-    var w = 0.0;
-    if (range == 0u) { w = select(0.0, (mx - mid) / chroma, rgb.r >= mx); }        // reds
-    else if (range == 2u) { w = select(0.0, (mx - mid) / chroma, rgb.g >= mx); }   // greens
-    else if (range == 4u) { w = select(0.0, (mx - mid) / chroma, rgb.b >= mx); }   // blues
-    else if (range == 1u) { w = select(0.0, (mid - mn) / chroma, rgb.b <= mn); }   // yellows
-    else if (range == 3u) { w = select(0.0, (mid - mn) / chroma, rgb.r <= mn); }   // cyans
-    else if (range == 5u) { w = select(0.0, (mid - mn) / chroma, rgb.g <= mn); }   // magentas
-    return clamp(w, 0.0, 1.0) * clamp(chroma * 2.0, 0.0, 1.0);
+// One channel's change under one range: `ink` is the range's change of
+// that channel's ink, `black` its black, held to what the channel can move.
+fn shift(v: vec3<f32>, cmyk: vec4<f32>) -> vec3<f32> {
+    var e = (vec3<f32>(-1.0) - cmyk.rgb) * cmyk.a - cmyk.rgb;
+    if (params.absolute.x == 0u) { e = e * (vec3<f32>(1.0) - v); }
+    return clamp(e, -v, vec3<f32>(1.0) - v);
 }
 
 @compute @workgroup_size(16, 16, 1)
@@ -1637,31 +1606,22 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
     if (s > 0.0) { rgb = rgb / s; }
     rgb = clamp(rgb, vec3<f32>(0.0), vec3<f32>(1.0));
 
-    let w = weight_for(rgb, params.range);
-    // RGB → CMYK. k is the black generation; a fully black pixel has
-    // no chromatic ink to scale, which the guard below preserves.
-    let k = 1.0 - max(rgb.r, max(rgb.g, rgb.b));
-    let inv = 1.0 - k;
-    var cmy = vec3<f32>(0.0);
-    if (inv > 0.0) { cmy = (vec3<f32>(inv) - (rgb - vec3<f32>(0.0))) / inv; }
-    cmy = clamp(cmy, vec3<f32>(0.0), vec3<f32>(1.0));
-
-    let delta = vec3<f32>(params.cyan, params.magenta, params.yellow) * w;
-    var cmy2 : vec3<f32>;
-    var k2 : f32;
-    if (params.absolute == 1u) {
-        cmy2 = cmy + delta;
-        k2 = k + params.black * w;
-    } else {
-        // RELATIVE — scale by the ink already present, so a pale area
-        // barely moves. This is what preserves tonality.
-        cmy2 = cmy + cmy * delta;
-        k2 = k + k * params.black * w;
-    }
-    cmy2 = clamp(cmy2, vec3<f32>(0.0), vec3<f32>(1.0));
-    k2 = clamp(k2, 0.0, 1.0);
-
-    let out_rgb = (vec3<f32>(1.0) - cmy2) * (1.0 - k2);
+    let mx = max(rgb.r, max(rgb.g, rgb.b));
+    let mn = min(rgb.r, min(rgb.g, rgb.b));
+    let mid = rgb.r + rgb.g + rgb.b - mx - mn;
+    // How far the leading channel leads, and how far the last one trails.
+    let lead = mx - mid;
+    let trail = mid - mn;
+    var out_rgb = rgb;
+    out_rgb += shift(rgb, params.ranges[0]) * select(0.0, lead, rgb.r >= mx);
+    out_rgb += shift(rgb, params.ranges[1]) * select(0.0, trail, rgb.b <= mn);
+    out_rgb += shift(rgb, params.ranges[2]) * select(0.0, lead, rgb.g >= mx);
+    out_rgb += shift(rgb, params.ranges[3]) * select(0.0, trail, rgb.r <= mn);
+    out_rgb += shift(rgb, params.ranges[4]) * select(0.0, lead, rgb.b >= mx);
+    out_rgb += shift(rgb, params.ranges[5]) * select(0.0, trail, rgb.g <= mn);
+    out_rgb += shift(rgb, params.ranges[6]) * clamp(2.0 * mn - 1.0, 0.0, 1.0);
+    out_rgb += shift(rgb, params.ranges[7]) * (1.0 - abs(mx - 0.5) - abs(mn - 0.5));
+    out_rgb += shift(rgb, params.ranges[8]) * clamp(1.0 - 2.0 * mx, 0.0, 1.0);
     // Re-associate on the way out, matching the sibling convention
     // `vec4(c * a.a, a.a)`.
     let result = vec4<f32>(

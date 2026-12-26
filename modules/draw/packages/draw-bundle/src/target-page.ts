@@ -21,7 +21,11 @@
 // every command that lands new artwork. (They lived beside the SVG
 // importer, which no longer lowers anything itself: draw ADR 364.)
 
-import type { BundleHost, Mutation } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ImportRequest,
+  Mutation,
+} from "@paged-media/plugin-api";
 import type { AnchorTable } from "@paged-media/vector-geometry";
 
 /** One `insertPath` per contour of `table` (the EXACT shape the
@@ -69,4 +73,15 @@ export async function resolveTargetPage(
     /* fall through */
   }
   return null;
+}
+
+/** Whether an importer returns without a word because nothing is open: the
+ *  host then opens a document for the file and asks again, with
+ *  `newDocument` (editor ADR 262). */
+export async function waitsForDocument(
+  host: BundleHost,
+  file: ImportRequest,
+): Promise<boolean> {
+  if (file.intent !== "open" || file.newDocument) return false;
+  return (await resolveTargetPage(host).catch(() => null)) === null;
 }

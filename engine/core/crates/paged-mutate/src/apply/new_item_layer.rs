@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1503 — the layer a new page item goes on.
+//! Engine ADR 1516 — the layer a new page item goes on.
 
 use paged_model::{DesignMap, FrameRef, Spread};
 

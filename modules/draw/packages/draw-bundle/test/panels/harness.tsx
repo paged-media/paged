@@ -440,7 +440,9 @@ export async function selectDuringWalk(
   let walked = false;
   document.tree = async function heldOpen(this: unknown) {
     const roots = await tree.call(this);
-    if (!walked) {
+    // The panel's own walk: the automatic update walks this document, too,
+    // and on a busy machine it can come first.
+    if (!walked && panel.work.count("document.tree") > 0) {
       walked = true;
       await h.host.selection.set(ids);
       await new Promise((r) => setTimeout(r, 0));

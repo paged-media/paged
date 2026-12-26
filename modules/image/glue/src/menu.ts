@@ -141,6 +141,9 @@ defineMessages("menu", {
   "High pass…": "High pass…",
   "Image rotation": "Image rotation",
   "Image size…": "Image size…",
+  "New image…": "New image…",
+  Insert: "Insert",
+  "Documents and embeds": "Documents and embeds",
   Mode: "Mode",
   "8 bits per channel": "8 bits per channel",
   "16 bits per channel": "16 bits per channel",
@@ -435,6 +438,16 @@ export function contributeMenu(
       }),
     );
   }
+  // A new image is an item on the page: beside the other modules' inserts,
+  // and not in the image's own menu (the brief's eighteen rows).
+  handles.push(
+    host.contribute.menu({
+      path: "Insert/Documents and embeds/New image…",
+      command: `${C}.newImage`,
+      group: "content",
+      order: 53,
+    }),
+  );
   host.log.info(`contributed ${handles.length} menu entries`);
   return {
     dispose() {

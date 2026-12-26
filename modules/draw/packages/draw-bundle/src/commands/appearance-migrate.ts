@@ -34,7 +34,7 @@
 //
 // GRAPHIC STYLES move with them: the library part is converted to native
 // styles (v2, `nativeStyleOf`) and written back — a container write,
-// outside the undo stack like every library write — and every element
+// outside the undo stack, as every migration writes — and every element
 // whose link was IN SYNC before gets its revision re-stamped to what it
 // now reads, in a second batch that AMENDS the first (engine ADR 1004),
 // so a style's followers do not turn up "overridden" by the move.
@@ -72,7 +72,7 @@ import {
   GRAPHIC_STYLES_PART,
   type GraphicStyleRef,
 } from "./graphic-styles";
-import { readRecipeBytes } from "../recipe-store";
+import { readRecipeBytes, writeRecipeInPlace } from "../recipe-store";
 import { migrateAppearanceMutations } from "./appearance-native";
 import { batchChildrenOf, batchMutationFor } from "./batch-handles";
 import { parentGroupOf } from "./parentage";
@@ -196,7 +196,11 @@ export async function migrateAppearanceStacks(
     await readRecipeBytes(host, GRAPHIC_STYLES_PART).catch(() => null),
   );
   if (raw.styles.some((st) => !isNativeStyleAppearance(st.appearance)))
-    library = await writeGraphicStyleLibrary(host, nativeLibraryOf(raw));
+    library = await writeGraphicStyleLibrary(
+      host,
+      nativeLibraryOf(raw),
+      writeRecipeInPlace,
+    );
   if (moved === 0 && stamps.length === 0 && !library) return null;
   host.log.info(
     `${label}: ${moved} appearance(s) moved onto the engine's native appearance` +

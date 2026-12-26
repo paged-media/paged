@@ -41,12 +41,9 @@
 //     stroke to `Swatch/None`), which a knife must not do.
 //   · `pathfinderBoolean` subtract keeps the target whole as ONE compound
 //     path of all the pieces: not "separate closed pieces".
-// So the engine supplies the faces and this module builds the result:
-// the target is REWRITTEN to piece 0 (`framePath` + `frameBounds`, the
-// same two writes core's own Divide gives a carrier — so the target keeps
-// its id, its stroke, its effects, its metadata, its slot) and every
-// other piece is INSERTED, named by `bindCreated` and painted like the
-// target in the same batch.
+// So the engine supplies the faces, and `splitPath` (engine ADR 1506) cuts
+// the target into them: the target keeps its id, metadata and slot as piece
+// 0, and every other piece is a complete copy of it.
 //
 // THE STRIP HAS TO EXIST TO BE QUERIED, and that is the one unusual step.
 // The arrangement door takes element ids, not geometry, so the strips are
@@ -76,16 +73,12 @@
 // a target the cut does not divide into at least two pieces — a cut that
 // only nicks it — is left exactly as it was.
 //
-// WHAT A PIECE CARRIES. Piece 0 is the target itself, so it keeps
-// everything. Every other piece is a fresh path with the target's fill,
-// stroke colour and stroke weight — the same set core's own Divide gives
-// the fresh polygons it mints — mapped through the target's transform
-// into page space (the `insertPath` convention). It lands at the top of
-// the page's z-order and outside any group the target was in: the insert
-// lane's residual, the one Release Compound Path also names.
+// WHAT A PIECE CARRIES. Everything the target has: every fill, stroke and
+// effect, its opacity, its transform, its group and its place in the stack
+// (right above piece 0). A gradient runs across the pieces as it ran across
+// the whole. Only the target's labels stay with piece 0 alone (draw ADR 376).
 //
-// ONE UNDO STEP: every target's rewrite, every inserted piece and its
-// paint ride one batch (`knifeBatchFor`), measured in
+// ONE UNDO STEP: every target's cut rides one batch (`knifeBatchFor`), measured in
 // `test/headless/knife.spec.ts`.
 
 import type {
@@ -96,7 +89,6 @@ import type {
   SceneTreeNode,
 } from "@paged-media/plugin-api";
 import {
-  applyAffine,
   boundsOverlap,
   contourRanges,
   inverseApplyAffine,
@@ -111,23 +103,16 @@ import {
   type Vec2,
 } from "@paged-media/vector-geometry";
 
-import {
-  compoundPaintOf,
-  framePathMutationFor,
-  type CompoundPaint,
-} from "./compound-path";
-import { bindMinted, mutateMinting } from "./minted";
+import { bindMinted, mintedIds, mutateMinting } from "./minted";
+import { splitPathMutationFor } from "./path-rewrite";
+import { insertRawPathOps } from "./shape-build";
 import {
   pageOriginOf,
   SPREAD_ORIGIN,
-  spreadTableOf,
+  storedTransformOf,
   type PageOrigin,
 } from "../page-origin";
-import {
-  batchMutationFor,
-  bindCreatedMutationFor,
-  handleElementId,
-} from "./batch-handles";
+import { batchMutationFor } from "./batch-handles";
 import { hostHere } from "../open-document";
 
 /** The strip's width in pt — the narrowest the arrangement's 1/64 pt
@@ -145,10 +130,6 @@ export const KNIFE_MIN_PIECE_AREA_PT2 =
 
 /** The batch-local handle of target `i`'s strip in the PROBE batch. */
 export const knifeStripHandle = (i: number): string => `knife_s${i}`;
-
-/** The batch-local handle of target `i`'s inserted piece `k` (k ≥ 1). */
-export const knifePieceHandle = (i: number, k: number): string =>
-  `knife_p${i}_${k}`;
 
 /** One target, resolved: its table in its OWN (inner) space, its
  *  transform, and the cut mapped into that same space. */
@@ -169,7 +150,6 @@ export interface KnifeTarget {
 export interface KnifePlan {
   target: KnifeTarget;
   pieces: AnchorTable[];
-  paint: CompoundPaint;
 }
 
 /** Why a candidate was not cut — logged, and returned for the spec. */
@@ -190,15 +170,6 @@ export interface KnifeResult {
 }
 
 // ------------------------------------------------------------ the pure half
-
-const isIdentity = (m: Affine | null): boolean =>
-  !m ||
-  (m[0] === 1 &&
-    m[1] === 0 &&
-    m[2] === 0 &&
-    m[3] === 1 &&
-    m[4] === 0 &&
-    m[5] === 0);
 
 const triple = (a: {
   anchor: readonly number[];
@@ -258,153 +229,50 @@ export function knifePiecesFrom(
     });
 }
 
-/** The PROBE batch: one strip per target, inserted in the target's own
- *  inner coordinates and pinned there with `framePath` (the arrangement
- *  compares RAW anchors, so the strip has to share the target's raw
- *  frame, whatever `insertPath` does with a page origin). */
+/** The PROBE batch: one strip per target, in the target's own inner
+ *  coordinates and with its stored transform, so it lies on the target
+ *  where the cut was drawn. (The arrangement is in the target's space, the
+ *  first item's: engine ADR 1504.) */
 export function knifeStripBatchFor(
-  targets: readonly Pick<KnifeTarget, "pageId" | "cutInner">[],
+  targets: readonly Pick<
+    KnifeTarget,
+    "pageId" | "cutInner" | "transform" | "pageOrigin"
+  >[],
 ): MutationInput | null {
   const ops: MutationInput[] = [];
   for (let i = 0; i < targets.length; i++) {
-    const strip = sliverAround(targets[i]!.cutInner, KNIFE_STRIP_WIDTH_PT);
+    const { pageId, cutInner, transform, pageOrigin } = targets[i]!;
+    const strip = sliverAround(cutInner, KNIFE_STRIP_WIDTH_PT);
     if (!strip) return null;
-    const table: AnchorTable = {
-      anchors: strip,
-      subpathStarts: [0],
-      subpathOpen: [false],
-    };
     ops.push(
-      {
-        op: "insertPath",
-        args: {
-          pageId: targets[i]!.pageId,
-          anchors: strip.map(triple),
-          open: false,
-        },
-      },
-      bindCreatedMutationFor(knifeStripHandle(i)),
-      framePathMutationFor(handleElementId(knifeStripHandle(i)), table),
+      ...insertRawPathOps(
+        pageId,
+        { anchors: strip, subpathStarts: [0], subpathOpen: [false] },
+        knifeStripHandle(i),
+        storedTransformOf(transform, pageOrigin ?? SPREAD_ORIGIN),
+      ),
     );
   }
   return ops.length > 0 ? batchMutationFor(ops) : null;
 }
 
-/** `table` (inner space of a target with transform `m`) in PAGE space. */
-function toPage(table: AnchorTable, m: Affine | null): AnchorTable {
-  if (isIdentity(m)) return table;
-  const map = (p: readonly [number, number] | Vec2): [number, number] => {
-    const q = applyAffine(m, p[0], p[1]);
-    return [q[0], q[1]];
-  };
-  return {
-    anchors: table.anchors.map((a) => ({
-      anchor: map(a.anchor),
-      left: map(a.left),
-      right: map(a.right),
-    })),
-    subpathStarts: [...table.subpathStarts],
-    ...(table.subpathOpen ? { subpathOpen: [...table.subpathOpen] } : {}),
-  };
-}
-
-/** The paint ops a piece inherits (fill, stroke colour, stroke weight). */
-function paintOpsFor(id: ElementId, paint: CompoundPaint): MutationInput[] {
-  const ops: MutationInput[] = [
-    {
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameFillColor",
-        value: { type: "colorRef", value: paint.fill },
-      },
-    },
-    {
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameStrokeColor",
-        value: { type: "colorRef", value: paint.stroke },
-      },
-    },
-  ];
-  if (typeof paint.weight === "number") {
-    ops.push({
-      op: "setElementProperty",
-      args: {
-        elementId: id,
-        path: "frameStrokeWeight",
-        value: { type: "length", value: paint.weight },
-      },
-    });
-  }
-  return ops;
-}
-
 /**
- * THE CUT — ONE batch for every divided target: per target, every extra
- * piece inserted (page space), named, re-tabled when it has holes and
- * painted like the target; then the target rewritten to piece 0 with its
- * frame box following. The re-table is in SPREAD space: `framePath` stores
- * a fresh path's anchors as given while `insertPath` adds the page's
- * origin, so a holed piece's table gets that origin too
- * (`../page-origin.ts`) — without it the piece lands off by the origin on a
- * page that does not start at its spread's. `deletes` are appended LAST (the engine refuses a
- * batch that deletes and then inserts) — only the guarded fallback of
- * the probe passes any.
+ * THE CUT — ONE batch for every divided target: one `splitPath` each (the
+ * target keeps piece 0; every other piece is a complete copy of it, in its
+ * place in the stack). `deletes` are appended LAST; only the guarded fallback
+ * of the probe passes any.
  */
 export function knifeBatchFor(
   plans: readonly KnifePlan[],
   deletes: readonly ElementId[] = [],
 ): MutationInput {
-  const ops: MutationInput[] = [];
-  plans.forEach((plan, i) => {
-    const m = plan.target.transform;
-    plan.pieces.slice(1).forEach((piece, j) => {
-      const k = j + 1;
-      const handle = knifePieceHandle(i, k);
-      const page = toPage(piece, m);
-      const ranges = contourRanges(page.anchors.length, page.subpathStarts);
-      const [from, to] = ranges[0] ?? [0, page.anchors.length];
-      ops.push(
-        {
-          op: "insertPath",
-          args: {
-            pageId: plan.target.pageId,
-            anchors: page.anchors.slice(from, to).map(triple),
-            open: false,
-          },
-        },
-        bindCreatedMutationFor(handle),
-      );
-      if (ranges.length > 1) {
-        ops.push(
-          framePathMutationFor(
-            handleElementId(handle),
-            spreadTableOf(page, plan.target.pageOrigin ?? SPREAD_ORIGIN),
-          ),
-        );
-      }
-      ops.push(...paintOpsFor(handleElementId(handle), plan.paint));
-    });
-    const keep = plan.pieces[0]!;
-    ops.push(framePathMutationFor(plan.target.id, keep));
-    const box = tableBounds(keep);
-    if (box) {
-      ops.push({
-        op: "setElementProperty",
-        args: {
-          elementId: plan.target.id,
-          path: "frameBounds",
-          value: { type: "bounds", value: box },
-        },
-      });
-    }
-  });
-  for (const id of deletes) {
-    ops.push({ op: "deleteFrame", args: { frameId: String(id.id) } });
-  }
-  return batchMutationFor(ops);
+  return batchMutationFor([
+    ...plans.map((p) => splitPathMutationFor(p.target.id, p.pieces)),
+    ...deletes.map((id): MutationInput => ({
+      op: "deleteFrame",
+      args: { frameId: String(id.id) },
+    })),
+  ]);
 }
 
 // ------------------------------------------------------------ the reads
@@ -535,9 +403,6 @@ export async function knifeTargetOf(
 
 // ------------------------------------------------------------- the verb
 
-const sameId = (a: ElementId, b: ElementId): boolean =>
-  a.kind === b.kind && String(a.id) === String(b.id);
-
 /**
  * Cut along `cutPage` (an open polyline, page-local pt on `pageId`).
  * Mutations: the PROBE batch (strips), one `undo` withdrawing it, then
@@ -603,7 +468,7 @@ export async function applyKnife(
     }
     const pieces = knifePiecesFrom(regions.faces, t.cutInner);
     if (pieces.length < 2) continue; // a nick, not a cut — left alone
-    plans.push({ target: t, pieces, paint: await compoundPaintOf(host, t.id) });
+    plans.push({ target: t, pieces });
   }
 
   // 3. WITHDRAW THE PROBE — guarded (module header).
@@ -645,15 +510,15 @@ export async function applyKnife(
     );
     return result;
   }
-  const named = bindMinted(written, batch);
-  for (let i = 0; i < plans.length; i++) {
-    const plan = plans[i]!;
+  // In the batch's order: each target's further pieces, target by target.
+  const made = mintedIds(written);
+  let at = 0;
+  for (const plan of plans) {
     result.cut.push(plan.target.id);
-    result.pieces.push(plan.target.id);
-    for (let k = 1; k < plan.pieces.length; k++) {
-      const id = named?.byHandle.get(knifePieceHandle(i, k));
-      if (id && !deletes.some((d) => sameId(d, id))) result.pieces.push(id);
-    }
+    result.pieces.push(
+      plan.target.id,
+      ...made.slice(at, (at += plan.pieces.length - 1)),
+    );
   }
   result.undoSteps = deletes.length > 0 ? 2 : 1;
   await host.selection.set(result.pieces);

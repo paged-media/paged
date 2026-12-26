@@ -226,11 +226,11 @@ fn image_mode_conversions_agree_with_photoshop__feat__image_io_depth_color_modes
     let mut report = Vec::new();
     let mut failed = false;
     for case in MODES {
-        let cmyk_profile = (case.mode == ColorMode::Cmyk)
+        let profile = (case.mode == ColorMode::Cmyk)
             .then(|| profile_of(&format!("mode-conversions/{}.cmyk.psd", case.id)));
         let t = ModeTransform::new(&DocMode {
             mode: case.mode,
-            cmyk_profile,
+            profile,
             table: None,
         })
         .expect("transform")

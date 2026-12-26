@@ -53,3 +53,12 @@ holds state the document does not have until the plugin commits it. Four gaps fo
 - [ADR 012](012-k1-modal-session-undo-coalescing.md) — the context-owned undo these labels describe.
 - [ADR 305](305-doors-always-present.md) — always present, honest fallback, flag per backend.
 - [ADR 320](320-binary-lanes-for-scene-images-and-parts.md) — the part writes a will-save commit uses.
+
+## Amendment — 2026-12-23
+
+A listener that rejects is still logged, and the rejection now reaches the host. Until then the
+host could not tell a bundle that had committed its state from one that had failed to, and wrote a
+file that lacked the work and called it saved. What the host does with it is
+[editor ADR 1259](../../../../apps/editor/docs/adr/1259-nothing-is-saved-without-saying-what-is-missing.md):
+it asks the person. The message of the error is shown to them. The harness's `inMemoryWillSave().fire()`
+rejects with the first failure once every listener is done.

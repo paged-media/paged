@@ -113,3 +113,11 @@ keys scoped to its document context ([ADR 307](307-the-slide-profile.md)).
 The panel rail is deleted ([ADR 1251](1251-direct-layout-shell.md)), so a preset's `panelRail` list
 went too: a panel it named is registered through the preset's panels, and the All panels picker,
 the Window menu and a group's "+" offer it.
+
+## Amendment 2026-12-24: paged.draw finishes a job
+
+The draw preset takes the PDF module beside its own bundle (`alsoBundles`): Illustrator files and PDF pages
+are read by it, and without it the importer could only refuse. It also takes the surfaces an illustration is
+finished with: Artboards and the Artboard tool, the Mesh tool, Character and Paragraph, Asset export, Export
+center, Outputs, Preflight and Separations. Pages, masters, stories and styles stay out. The journey
+`draw-artboards.journey.spec.ts` runs one job of three artboards in the preset and in the full editor.

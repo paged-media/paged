@@ -220,6 +220,22 @@ fn on_chord(dcel: &Dcel, e: usize, c: &OpenChord) -> bool {
         .all(|t| dist_to_polyline(edge.cubic.eval(*t), &c.flat) < COINCIDENT_EPS)
 }
 
+/// The edges nobody draws: every input such an edge separates only closes
+/// a subpath there.
+pub(crate) fn undrawn_edges(dcel: &Dcel, chords: &[OpenChord]) -> Vec<bool> {
+    (0..dcel.edges.len())
+        .map(|e| {
+            !chords.is_empty()
+                && !dcel.edges[e].toggles.is_empty()
+                && dcel.edges[e].toggles.iter().all(|t| {
+                    chords
+                        .iter()
+                        .any(|c| c.input as u32 == *t && on_chord(dcel, e, c))
+                })
+        })
+        .collect()
+}
+
 /// The gaps of an arrangement, each with the output faces it opens
 /// (indices into the arrangement's faces). `face_of[f]` is the output
 /// face elementary face `f` belongs to; `None` for a face no input

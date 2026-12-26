@@ -298,7 +298,7 @@ test.describe("journey · protocol 66 binary doors", () => {
     });
     expect(waited).toEqual({
       ran: true,
-      outcome: { failed: [], timedOut: ["journey.stuck"] },
+      outcome: { failed: [], reasons: [], timedOut: ["journey.stuck"] },
     });
   });
 });

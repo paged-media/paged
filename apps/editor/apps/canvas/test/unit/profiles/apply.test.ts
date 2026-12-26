@@ -116,7 +116,10 @@ describe("applyProfile", () => {
           menus: ["*"],
         },
       ]);
-      expect(s.bundles).toEqual([{ id: solo.bundleId, lane: "boot" }]);
+      expect(s.bundles).toEqual([
+        { id: solo.bundleId, lane: "boot" },
+        ...(solo.alsoBundles ?? []).map((id) => ({ id, lane: "boot" })),
+      ]);
       expect(s.initialMode).toBe("design");
       expect(s.initialDocumentSizePt).toEqual(solo.documentSizePt);
       expect(s.plain).toBe(false);

@@ -2845,9 +2845,11 @@ dependencies = [
  "paged-colour-math",
  "paged-geom",
  "paged-image-adjust",
+ "paged-model",
  "paged-pixel",
  "paged-psd",
  "paged-psd-fx",
+ "paged-raster",
  "paged-resample",
  "paged-test-resources",
  "paged-warp",
@@ -2906,6 +2908,7 @@ dependencies = [
  "js-sys",
  "paged-blend",
  "paged-color",
+ "paged-geom",
  "paged-image-adjust",
  "paged-kernels",
  "paged-layer-fx",
@@ -4840,6 +4843,7 @@ dependencies = [
  "bytemuck",
  "naga",
  "paged-blend",
+ "paged-colour-math",
 ]
 
 [[package]]

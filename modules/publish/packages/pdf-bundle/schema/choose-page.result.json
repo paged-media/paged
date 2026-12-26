@@ -1,0 +1,12 @@
+{
+  "kind": "struct",
+  "fields": {
+    "opened": {
+      "kind": "bool"
+    },
+    "pageCount": {
+      "kind": "number",
+      "integer": true
+    }
+  }
+}

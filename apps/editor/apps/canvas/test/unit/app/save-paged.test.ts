@@ -24,9 +24,11 @@ import { describe, expect, test } from "bun:test";
 
 import type { DocumentEntry, LibraryClient } from "@paged-media/repository";
 import {
+  attachUnpreparedSurface,
   commitOpenedFile,
   createEditorScope,
   currentFileConflict,
+  currentUnprepared,
   getOpenFileHandle,
   operationFeedbackOf,
   saveStateOf,
@@ -35,7 +37,11 @@ import {
   type WritableFileHandle,
 } from "@paged-media/shell";
 
-import { savePagedFile, type SaveClient } from "../../../src/app/save-paged";
+import {
+  savePagedCopy,
+  savePagedFile,
+  type SaveClient,
+} from "../../../src/app/save-paged";
 
 const BYTES = new Uint8Array([80, 75, 3, 4]);
 
@@ -362,6 +368,111 @@ describe("savePagedFile reports what each step did", () => {
       }),
     ).rejects.toThrow("engine");
     expect(store.get().kind).toBe("failed");
+    expect(store.get().dirty).toBe(true);
+  });
+});
+
+// Editor ADR 1259 — a module that cannot put its work in the document.
+describe("work that is not in the document", () => {
+  const failing = (times: number) => {
+    const calls: unknown[] = [];
+    return {
+      calls,
+      run: async (e: unknown) => {
+        calls.push(e);
+        const fails = calls.length <= times;
+        return {
+          failed: fails ? ["media.paged.image"] : [],
+          timedOut: [],
+          reasons: fails ? ["the frame is locked"] : [],
+        };
+      },
+    };
+  };
+  const save = (times: number, answers: ("retry" | "keep" | "proceed")[]) => {
+    const s = setup();
+    setLibrary(s.scope, library());
+    let written = 0;
+    setOpenFileHandle(
+      s.scope,
+      handle(async () => {
+        written += 1;
+      }),
+    );
+    attachUnpreparedSurface(s.scope);
+    const asked: { purpose: string; reasons: readonly string[] }[] = [];
+    const willSave = failing(times);
+    const answer = async () => {
+      for (const a of answers) {
+        for (let i = 0; i < 50 && !currentUnprepared(s.scope); i++)
+          await Promise.resolve();
+        const q = currentUnprepared(s.scope)!;
+        asked.push({ purpose: q.purpose, reasons: q.reasons });
+        q.answer(a);
+      }
+    };
+    const c = client();
+    const ctx = {
+      scope: s.scope,
+      client: c,
+      willSave,
+      sourceName: "Annual",
+      download: s.download,
+    };
+    return { ...s, c, ctx, asked, answer, willSave, written: () => written };
+  };
+
+  test("Keep editing: nothing is written, nothing reads as saved", async () => {
+    const s = save(1, ["keep"]);
+    await Promise.all([savePagedFile(s.ctx), s.answer()]);
+    expect(s.asked).toEqual([
+      { purpose: "save", reasons: ["the frame is locked"] },
+    ]);
+    expect(s.written()).toBe(0);
+    expect(s.downloads).toEqual([]);
+    expect(s.c.savedAt).toBeNull();
+    expect(s.store.get().dirty).toBe(true);
+    expect(s.kinds).not.toContain("synced");
+  });
+
+  test("Try again runs the modules again, and then saves", async () => {
+    const s = save(1, ["retry"]);
+    await Promise.all([savePagedFile(s.ctx), s.answer()]);
+    expect(s.willSave.calls).toHaveLength(2);
+    expect(s.written()).toBe(1);
+    expect(s.store.get().kind).toBe("synced");
+  });
+
+  test("Save a copy without it: a copy is written, the document stays unsaved", async () => {
+    const s = save(1, ["proceed"]);
+    await Promise.all([savePagedFile(s.ctx), s.answer()]);
+    expect(s.written()).toBe(0);
+    expect(s.downloads).toEqual(["Annual-copy.paged"]);
+    expect(s.c.savedAt).toBeNull();
+    expect(s.store.get().dirty).toBe(true);
+  });
+
+  test("Save a copy prepares the document too", async () => {
+    const s = save(1, ["keep"]);
+    await Promise.all([savePagedCopy(s.ctx), s.answer()]);
+    expect(s.asked[0]?.purpose).toBe("copy");
+    expect(s.downloads).toEqual([]);
+  });
+
+  test("with no dialog to ask with, the save fails and says why", async () => {
+    const { scope, store, downloads, download } = setup();
+    const c = client();
+    await expect(
+      savePagedFile({
+        scope,
+        client: c,
+        willSave: failing(1),
+        sourceName: "Annual",
+        download,
+      }),
+    ).rejects.toThrow("the frame is locked");
+    expect(downloads).toEqual([]);
+    expect(c.savedAt).toBeNull();
     expect(store.get().dirty).toBe(true);
   });
 });

@@ -252,7 +252,8 @@ describe("Image ▸ Trim / Image rotation / Image size over the real document", 
     expect(k.session.state().dialog).toEqual({ kind: "imageSize" });
     k.session.setResolution(300);
     expect(k.session.state().ppi).toBe(300);
-    expect(imageShape(k.session)).toEqual(before);
+    // An edit of the image like any other (ADR 489): a save writes it.
+    expect(imageShape(k.session)).toEqual({ ...before, uncommitted: true });
     expect(k.changes()).toBe(0);
     k.dispose();
   });

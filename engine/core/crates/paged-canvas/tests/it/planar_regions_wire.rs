@@ -383,6 +383,33 @@ fn v57_region_mutation_wire_shapes_round_trip() {
     }
 }
 
+/// Engine ADR 1508 — the edges come when they are asked for, in the faces'
+/// space, and name the faces beside them.
+#[test]
+fn the_edges_are_listed_on_request() {
+    let m = model();
+    let plain = m.planar_regions(&both(), None);
+    assert!(plain.edges.is_empty());
+    let json = serde_json::to_string(&plain).unwrap();
+    assert!(!json.contains("\"edges\""), "absent unless asked: {json}");
+
+    let reply = m.planar_regions_with(&both(), None, true);
+    assert_eq!(reply.faces.len(), plain.faces.len());
+    assert!(!reply.edges.is_empty());
+    for edge in &reply.edges {
+        assert!(edge.drawn && edge.anchors.len() >= 2, "{edge:?}");
+        for id in &edge.face_ids {
+            let face = reply.faces.iter().find(|f| f.id == *id).expect("a face");
+            for piece in &edge.edge_ids {
+                assert!(face.edge_ids.contains(piece), "{id} / {piece}");
+            }
+        }
+    }
+    let hit = m.planar_regions_with(&both(), Some([15.0, 15.0]), true);
+    assert_eq!(hit.faces.len(), 1);
+    assert!(hit.edges.is_empty(), "one face lists no edges");
+}
+
 #[test]
 fn v57_planar_regions_request_and_reply_wire_shapes() {
     use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
@@ -390,6 +417,7 @@ fn v57_planar_regions_request_and_reply_wire_shapes() {
     let request = MainToWorkerKind::RequestPlanarRegions {
         element_ids: both(),
         point: Some([15.0, 15.0]),
+        edges: false,
     };
     let json = serde_json::to_string(&request).unwrap();
     assert!(json.contains("requestPlanarRegions"), "{json}");
