@@ -212,7 +212,11 @@ export class CanvasClient {
    * notifications and flow through `subscribe(...)` instead.
    */
   async send(kind: MainToWorkerKind): Promise<WorkerToMain> {
-    if (kind.kind === "exportPdfBegin") await this.settleForPdf();
+    if (kind.kind === "exportPdfBegin") {
+      // With nothing to wait for the export begins now, on this revision.
+      const settling = this.settleForPdf();
+      if (settling) await settling;
+    }
     // Engine ADR 1300 — a gesture holds the document: a write this client
     // sends while its own gesture is live waits for it to settle, so it is
     // ordered after the gesture instead of refused inside it.
@@ -1170,9 +1174,10 @@ export class CanvasClient {
 
   /** Put the modules' open work into the document, as a PDF export does
    *  before it begins (editor ADR 1259); rejects with the reason it cannot.
-   *  Await it before judging whether an earlier PDF is still current. */
-  async settleForPdf(): Promise<void> {
-    await this.core.shared.beforePdfExport?.(this);
+   *  Await it before judging whether an earlier PDF is still current;
+   *  undefined when there is nothing to wait for. */
+  settleForPdf(): Promise<void> | undefined {
+    return this.core.shared.beforePdfExport?.(this);
   }
 
   /**

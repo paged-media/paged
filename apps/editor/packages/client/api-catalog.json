@@ -560,7 +560,7 @@
         {
           "name": "CanvasClient.settleForPdf",
           "kind": "method",
-          "signature": "async settleForPdf(): Promise<void>",
+          "signature": "settleForPdf(): Promise<void> | undefined",
           "summary": "Put the modules' open work into the document, as a PDF export does before it begins (editor ADR 1259); rejects with the reason it cannot."
         },
         {
