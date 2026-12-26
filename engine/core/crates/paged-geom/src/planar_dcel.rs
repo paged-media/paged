@@ -426,7 +426,8 @@ impl Dcel {
                 let (cx, cy) = cell(*p);
                 for dx in -1..=1 {
                     for dy in -1..=1 {
-                        if let Some(list) = grid.get(&(cx + dx, cy + dy)) {
+                        let near = (cx.saturating_add(dx), cy.saturating_add(dy));
+                        if let Some(list) = grid.get(&near) {
                             for j in list {
                                 if dist(points[*j as usize], *p) < MERGE_EPS {
                                     uf.union(i as u32, *j);
@@ -533,7 +534,10 @@ impl Dcel {
                     key((x1 + COINCIDENT_EPS, y1 + COINCIDENT_EPS)),
                 );
                 let mut splits: Vec<(f64, u32)> = Vec::new();
-                if (k1.0 - k0.0 + 1) * (k1.1 - k0.1 + 1) <= 4096 {
+                // Saturating: a far-off coordinate sits in the last cell of
+                // `i64`, and a wrapped count would pass for a small one.
+                let span = |lo: i64, hi: i64| hi.saturating_sub(lo).saturating_add(1);
+                if span(k0.0, k1.0).saturating_mul(span(k0.1, k1.1)) <= 4096 {
                     for cx in k0.0..=k1.0 {
                         for cy in k0.1..=k1.1 {
                             let Some(list) = grid.get(&(cx, cy)) else {
