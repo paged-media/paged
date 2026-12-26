@@ -495,7 +495,11 @@ impl<'a> Device<'a> for ListDevice<'_> {
         opacity: f32,
         mask: Option<SoftMask<'a>>,
         mode: PdfBlend,
+        _isolated: bool,
+        _knockout: bool,
     ) {
+        // Every placed group composites as an isolated, non-knockout one; the
+        // PDF's own /I and /K are not modelled here.
         self.open_group(opacity, mask, mode);
     }
 
