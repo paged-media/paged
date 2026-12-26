@@ -32,6 +32,13 @@ rows with a value: [
     }
   },
   {
+    "path": "itemLayer",
+    "value": {
+      "type": "text",
+      "value": "ulayer1"
+    }
+  },
+  {
     "path": "frameTextWrapOffsets",
     "value": {
       "type": "bounds",
