@@ -1,7 +1,7 @@
 diff -ruN a/Cargo.toml b/Cargo.toml
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -43,14 +43,6 @@
+@@ -39,14 +39,6 @@
  name = "hayro_interpret"
  path = "src/lib.rs"
  
@@ -19,36 +19,20 @@ diff -ruN a/Cargo.toml b/Cargo.toml
 diff -ruN a/src/color/mod.rs b/src/color/mod.rs
 --- a/src/color/mod.rs
 +++ b/src/color/mod.rs
-@@ -560,7 +560,8 @@
- }
- 
- impl Color {
--    pub(crate) fn new(color_space: ColorSpace, components: ColorComponents, opacity: f32) -> Self {
-+    /// A color of `color_space`.
-+    pub fn new(color_space: ColorSpace, components: ColorComponents, opacity: f32) -> Self {
-         Self {
-             color_space,
-             components,
-@@ -572,6 +573,22 @@
-     #[inline]
-     pub fn to_rgba(&self) -> AlphaColor {
-         self.color_space.to_rgba(&self.components, self.opacity)
-+    }
-+
-+    /// The CMYK components (0..=1) of a color given in `DeviceCMYK`.
-+    pub fn device_cmyk(&self) -> Option<[f32; 4]> {
-+        match (self.color_space.0.as_ref(), self.components.as_slice()) {
-+            (ColorSpaceType::DeviceCmyk(_), &[c, m, y, k]) => Some([c, m, y, k]),
-+            _ => None,
-+        }
-+    }
-+
-+    /// The gray (0 = black) of a color given in `DeviceGray`.
-+    pub fn device_gray(&self) -> Option<f32> {
-+        match (self.color_space.0.as_ref(), self.components.as_slice()) {
-+            (ColorSpaceType::DeviceGray(_), &[gray]) => Some(gray),
-+            _ => None,
-+        }
+@@ -295,6 +295,16 @@
+         Self(Arc::new(ColorSpaceType::DeviceCmyk(DeviceCmyk)))
      }
  
-     /// Create a color from RGBA.
++    /// Whether this is `DeviceCMYK`.
++    pub fn is_device_cmyk(&self) -> bool {
++        matches!(self.0.as_ref(), ColorSpaceType::DeviceCmyk(_))
++    }
++
++    /// Whether this is `DeviceGray`.
++    pub fn is_device_gray(&self) -> bool {
++        matches!(self.0.as_ref(), ColorSpaceType::DeviceGray(_))
++    }
++
+     pub(crate) fn pattern() -> Self {
+         Self(Arc::new(ColorSpaceType::Pattern(Pattern::new(
+             Self::device_gray(),

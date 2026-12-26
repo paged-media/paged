@@ -19,7 +19,7 @@
 //! The colours and ramps of a placed PDF page as display-list paints
 //! (engine ADR 154, amendment of 2026-12-25).
 
-use hayro_interpret::color::Color as PdfColor;
+use hayro_interpret::color::ColorSpace;
 use hayro_interpret::pattern::{Pattern, ShadingPattern};
 use hayro_interpret::shading::ShadingType;
 use hayro_interpret::Paint as PdfPaint;
@@ -35,14 +35,18 @@ const RAMP_PIECES: usize = 64;
 /// the black plate alone); CMYK shows through the document's profile `icc`,
 /// as the document's own swatches do. Any other colour is the sRGB hayro
 /// hands over, in the linear light the list composites in.
-fn resolve(color: &PdfColor, icc: Option<&paged_color::IccTransform>) -> (Color, Option<[f32; 4]>) {
-    let [r, g, b, a] = color.to_rgba().components();
+fn resolve(
+    space: &ColorSpace,
+    values: &[f32],
+    opacity: f32,
+    icc: Option<&paged_color::IccTransform>,
+) -> (Color, Option<[f32; 4]>) {
+    let [r, g, b, a] = space.to_rgba(values, opacity).components();
     let shown = Color::rgba(linear(r), linear(g), linear(b), a);
-    if let Some(gray) = color.device_gray() {
-        return (shown, Some([0.0, 0.0, 0.0, 1.0 - gray]));
-    }
-    let Some([c, m, y, k]) = color.device_cmyk() else {
-        return (shown, None);
+    let [c, m, y, k] = match *values {
+        [gray] if space.is_device_gray() => return (shown, Some([0.0, 0.0, 0.0, 1.0 - gray])),
+        [c, m, y, k] if space.is_device_cmyk() => [c, m, y, k],
+        _ => return (shown, None),
     };
     let Some(icc) = icc else {
         return (shown, Some([c, m, y, k]));
@@ -67,17 +71,24 @@ pub(super) fn paint(
     list: &mut DisplayList,
 ) -> Option<Paint> {
     match p {
-        PdfPaint::Color(color) => Some(match resolve(color, icc) {
-            (rgb, Some([c, m, y, k])) if inks => Paint::Cmyk {
-                c,
-                m,
-                y,
-                k,
-                rgb,
-                spot: None,
+        PdfPaint::Color(color) => Some(
+            match resolve(
+                color.color_space(),
+                color.components(),
+                color.to_rgba().components()[3],
+                icc,
+            ) {
+                (rgb, Some([c, m, y, k])) if inks => Paint::Cmyk {
+                    c,
+                    m,
+                    y,
+                    k,
+                    rgb,
+                    spot: None,
+                },
+                (shown, _) => Paint::Solid(shown),
             },
-            (shown, _) => Paint::Solid(shown),
-        }),
+        ),
         PdfPaint::Pattern(pattern) => match &**pattern {
             Pattern::Shading(s) => ramp(s, transform, icc, inks, list),
             Pattern::Tiling(_) => None,
@@ -114,12 +125,12 @@ fn ramp(
         (p.x as f32, p.y as f32)
     };
     let mut stops = Vec::with_capacity(RAMP_PIECES + 3);
+    let mut values = vec![0.0; function.num_outputs()];
     for i in 0..=RAMP_PIECES {
         let offset = i as f32 / RAMP_PIECES as f32;
         let t = domain[0] + (domain[1] - domain[0]) * offset;
-        let values = function.eval(&[t].into_iter().collect())?;
-        let color = PdfColor::new(s.shading.color_space.clone(), values, s.opacity);
-        let (color, ink) = resolve(&color, icc);
+        function.eval(&[t], &mut values)?;
+        let (color, ink) = resolve(&s.shading.color_space, &values, s.opacity, icc);
         stops.push(GradientStop {
             offset,
             color,
@@ -128,10 +139,11 @@ fn ramp(
     }
     // Beyond an end that is not extended the shading paints its background,
     // or nothing: a stop just inside the end stands for the edge.
-    let outside = s.shading.background.as_ref().map(|b| {
-        let color = PdfColor::new(s.shading.color_space.clone(), b.clone(), s.opacity);
-        resolve(&color, icc)
-    });
+    let outside = s
+        .shading
+        .background
+        .as_ref()
+        .map(|b| resolve(&s.shading.color_space, b, s.opacity, icc));
     let edge = |stop: GradientStop, offset: f32| {
         let (color, ink) = outside.unwrap_or((
             Color {

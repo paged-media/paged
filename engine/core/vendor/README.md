@@ -221,45 +221,20 @@ re-lock both workspaces.
 |             |                                                                 |
 | ----------- | --------------------------------------------------------------- |
 | Upstream    | <https://github.com/LaurenzV/hayro>, `hayro-interpret`          |
-| Version     | 0.8.0 from crates.io                                            |
-| `.crate`    | sha256 `ac9df074ff163a63864cec9b0bf640ccbff8abf4e44481df7369ce0ac172ffbe` |
-| Licence     | Apache-2.0 OR MIT (`hayro-interpret/LICENSE-APACHE`, `LICENSE-MIT`); its fonts and profile name theirs in `hayro-interpret/assets` |
+| Version     | 0.10.0 from crates.io                                            |
+| `.crate`    | sha256 `dfbe7770c59913e595be4ac3b3b05b1330d3dd9a36506f79aa38f6d42bf87d5b` |
+| Licence     | Apache-2.0 OR MIT (`hayro-interpret/LICENSE-APACHE`, `LICENSE-MIT`); the profile names its own in `hayro-interpret/assets` |
 | Patch       | `hayro-interpret.patch`                                         |
 | Decision    | `docs/adr/154-a-placed-pdf-is-drawn-from-its-own-operations.md`, the amendment of 2026-12-25 |
 
-**Why.** The interpreter hands a colour out as sRGB and nothing else, so black
-text in a placed PDF printed in four inks. The patch adds two methods,
-`Color::device_cmyk` and `Color::device_gray`: the components of a colour given
-in those spaces, and makes `Color::new` public, for the colours of a shading.
+**Why.** A colour hands out its components but not which space they are in, so
+black text in a placed PDF would print in four inks. The patch adds two
+methods, `ColorSpace::is_device_cmyk` and `ColorSpace::is_device_gray`.
 
 **What the copy leaves out.** The examples, `Cargo.lock` and cargo's
 `.cargo_vcs_info.json`. Every other file is byte-identical to the published
 crate, except for the patch.
 
-**Drop** when a release hands out a colour's space and components: delete
+**Drop** when a release says which space a colour is in: delete
 `vendor/hayro-interpret`, `hayro-interpret.patch`, this section and the
 `hayro-interpret` lines of both `[patch.crates-io]` tables, then re-lock.
-
-## hayro-syntax
-
-|             |                                                                 |
-| ----------- | --------------------------------------------------------------- |
-| Upstream    | <https://github.com/LaurenzV/hayro>, `hayro-syntax`             |
-| Version     | 0.8.0 from crates.io                                            |
-| `.crate`    | sha256 `6cdc818d8d265dcb42081d488f7599df4f73fb79e9d347ecedcd3c23809d2026` |
-| Licence     | Apache-2.0 OR MIT (`hayro-syntax/LICENSE-APACHE`, `LICENSE-MIT`) |
-| Patch       | `hayro-syntax.patch`                                            |
-| Decision    | engine `Cargo.toml`, the comment on its `[patch.crates-io]` line |
-
-**Why.** `ArrayIter::next` unwrapped the read of an array item that the
-validating skip had accepted but that does not read, so a damaged PDF ended the
-engine (`panic = abort` in the wasm worker). A fuzzed file found it
-(`fuzz/regressions/pdf_import-array-item-unreadable.pdf`). The patch is 0.9.0's own
-version of the function: the iterator ends there instead.
-
-**What the copy leaves out.** Cargo's `.cargo_vcs_info.json` and `Cargo.lock`.
-Every other file is byte-identical to the published crate, except for the patch.
-
-**Drop** with the move to hayro 0.9 (`hayro-interpret` and `hayro-syntax`
-together): delete `vendor/hayro-syntax`, `hayro-syntax.patch`, this section and
-the `hayro-syntax` lines of both `[patch.crates-io]` tables, then re-lock.

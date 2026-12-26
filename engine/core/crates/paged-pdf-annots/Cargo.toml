@@ -16,4 +16,4 @@ serde = { workspace = true }
 # The object model of the PDF reader the renderer and the PDF import already
 # use (hayro-interpret depends on it); `default-features = false` leaves the
 # image decoders and the unsafe flate backend to those crates.
-hayro-syntax = { version = "0.8", default-features = false, features = ["std"] }
+hayro-syntax = { version = "0.10", default-features = false, features = ["std"] }
