@@ -147,13 +147,15 @@ jobs:
       # the CPU resample paged.image's actions run on (image ADR 467), is held
       # to the same rule, and so are paged-kernels (the kernel twins moved from
       # image-kernels, engine ADR 1037; image-ci's kernel-layering guard) and
-      # paged-blend (the dependency-free blend-mode crate, engine ADR 1034).
+      # paged-blend (the dependency-free blend-mode crate, engine ADR 1034) and
+      # paged-colour-math (dependency-free too: the one sRGB curve, which the
+      # Photo Filter twin converts with, engine ADR 1013).
       # Each guard asserts an EMPTY match, so a hit fails the step.
-      - name: guard — paged-pixel, paged-psd, paged-resample, paged-kernels and paged-blend stay leaf crates
+      - name: guard — paged-pixel, paged-psd, paged-resample, paged-kernels, paged-blend and paged-colour-math stay leaf crates
         run: |
-          if cargo tree -p paged-pixel -p paged-psd -p paged-resample -p paged-kernels -p paged-blend --edges normal --prefix none \
-               | grep -E '^(paged-|image-|idml-)' | grep -vE '^paged-(pixel|psd|resample|kernels|blend) '; then
-            echo "::error::paged-pixel / paged-psd / paged-resample / paged-kernels / paged-blend reached another engine or module crate"
+          if cargo tree -p paged-pixel -p paged-psd -p paged-resample -p paged-kernels -p paged-blend -p paged-colour-math --edges normal --prefix none \
+               | grep -E '^(paged-|image-|idml-)' | grep -vE '^paged-(pixel|psd|resample|kernels|blend|colour-math) '; then
+            echo "::error::paged-pixel / paged-psd / paged-resample / paged-kernels / paged-blend / paged-colour-math reached another engine or module crate"
             exit 1
           fi
       # The shipped wasm carries no conformance code: paged.image's
