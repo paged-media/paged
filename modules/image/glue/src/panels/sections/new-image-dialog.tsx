@@ -19,6 +19,7 @@
 // Image ▸ New image… (image ADR 490).
 
 import { useState } from "react";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import {
@@ -104,7 +105,7 @@ export function NewImageDialog({
   ) => (
     <div style={row}>
       <span>{label}</span>
-      <select
+      <FieldSelect
         aria-label={label}
         {...hook(key)}
         value={o[key]}
@@ -115,7 +116,7 @@ export function NewImageDialog({
             {t(text)}
           </option>
         ))}
-      </select>
+      </FieldSelect>
     </div>
   );
   return (
@@ -132,7 +133,7 @@ export function NewImageDialog({
       {choice("color", t(M.color), COLOR)}
       <div style={row}>
         <span>{t(M.depth)}</span>
-        <select
+        <FieldSelect
           aria-label={t(M.depth)}
           data-new-image-bits
           value={o.bits}
@@ -140,7 +141,7 @@ export function NewImageDialog({
         >
           <option value={8}>8</option>
           <option value={16}>16</option>
-        </select>
+        </FieldSelect>
       </div>
       {choice("background", t(M.background), BACKGROUND)}
       <div style={note} role={fits ? undefined : "alert"}>

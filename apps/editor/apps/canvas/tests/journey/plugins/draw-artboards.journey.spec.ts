@@ -80,17 +80,15 @@ const open = (page: Page, name: string, bytes: Uint8Array | Buffer) =>
 
 /** Bytes the page makes, brought here. */
 async function bytesOf(page: Page, what: "paged" | "pdf"): Promise<Buffer> {
-  const b64 = await page.evaluate(async (kind) => {
+  const made = await page.evaluate(async (kind) => {
     const { client } = (globalThis as unknown as Canvas).__canvas;
     const bytes =
       kind === "paged"
         ? await client.exportPaged()
         : (await client.exportPdf({})).bytes;
-    let s = "";
-    for (const b of bytes) s += String.fromCharCode(b);
-    return btoa(s);
+    return Array.from(bytes);
   }, what);
-  return Buffer.from(b64, "base64");
+  return Buffer.from(made);
 }
 
 for (const [where, search] of [

@@ -47,6 +47,7 @@ use image_kernels::families::adjust::{
     ADJUST_LUT3D, ADJUST_PHOTO_FILTER, ADJUST_POSTERIZE, ADJUST_SATURATION, ADJUST_THRESHOLD,
     ADJUST_VIBRANCE, ADJUST_WHITE_BALANCE,
 };
+use paged_color::math::{linear_to_srgb, srgb_to_linear};
 
 /// `unpremul_rgb` — the module preamble helper (a==0 → 0).
 fn unpremul(a: Px) -> [f32; 3] {
@@ -540,20 +541,8 @@ pub(crate) fn photo_filter_ref(a: Px, _b: Px, p: &AdjustPhotoFilterParams) -> Px
     ];
     let mul =
         |m: [[f64; 3]; 3], v: [f64; 3]| m.map(|r| r.iter().zip(v).map(|(a, b)| a * b).sum::<f64>());
-    let lin = |c: f64| {
-        if c <= 0.04045 {
-            c / 12.92
-        } else {
-            ((c + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let enc = |l: f64| {
-        if l <= 0.0031308 {
-            l * 12.92
-        } else {
-            1.055 * l.powf(1.0 / 2.4) - 0.055
-        }
-    };
+    let lin = |c: f64| f64::from(srgb_to_linear(c as f32));
+    let enc = |l: f64| f64::from(linear_to_srgb(l as f32));
     let c = unpremul(a).map(|x| f64::from(x).clamp(0.0, 1.0));
     let filter = mul(M, [p.fr, p.fg, p.fb].map(|x| lin(f64::from(x))));
     let white = mul(M, [1.0; 3]);

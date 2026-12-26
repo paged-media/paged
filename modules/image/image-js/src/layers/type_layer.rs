@@ -80,12 +80,9 @@ pub const UPRIGHT: [f64; 4] = [1.0, 0.0, 0.0, 1.0];
 
 /// `a` after `b` (both `[xx, xy, yx, yy]`).
 fn compose(a: [f64; 4], b: [f64; 4]) -> [f64; 4] {
-    [
-        a[0] * b[0] + a[2] * b[1],
-        a[1] * b[0] + a[3] * b[1],
-        a[0] * b[2] + a[2] * b[3],
-        a[1] * b[2] + a[3] * b[3],
-    ]
+    let whole = |m: [f64; 4]| [m[0], m[1], m[2], m[3], 0.0, 0.0];
+    let [xx, xy, yx, yy, ..] = paged_geom::affine64::multiply(&whole(a), &whole(b));
+    [xx, xy, yx, yy]
 }
 
 /// The scale of `m` and `m` without it, whole numbers where it is within

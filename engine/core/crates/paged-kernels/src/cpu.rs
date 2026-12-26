@@ -47,6 +47,7 @@ use crate::params::{
     AdjustWhiteBalanceParams, ConvGaussianParams, ConvUnsharpParams, GAUSSIAN_MAX_RADIUS,
 };
 pub use crate::px::Px;
+use paged_colour_math::{linear_to_srgb_f32, srgb_to_linear_f32};
 
 /// The module preamble's `unpremul_rgb` (zero alpha → 0).
 fn unpremul_rgb(a: Px) -> [f32; 3] {
@@ -240,11 +241,11 @@ pub fn photo_filter(a: Px, p: &AdjustPhotoFilterParams) -> Px {
     let c = unpremul_rgb(a).map(|x| x.clamp(0.0, 1.0));
     let dot = |m: [f32; 3], v: [f32; 3]| m[0] * v[0] + m[1] * v[1] + m[2] * v[2];
     let mul = |m: [[f32; 3]; 3], v: [f32; 3]| m.map(|row| dot(row, v));
-    let filter = mul(SRGB_TO_XYZ_D50, [p.fr, p.fg, p.fb].map(srgb_to_linear));
-    let light = mul(SRGB_TO_XYZ_D50, c.map(srgb_to_linear));
+    let filter = mul(SRGB_TO_XYZ_D50, [p.fr, p.fg, p.fb].map(srgb_to_linear_f32));
+    let light = mul(SRGB_TO_XYZ_D50, c.map(srgb_to_linear_f32));
     let through =
         [0, 1, 2].map(|i| light[i] * (1.0 + p.density * (filter[i] / D50_WHITE[i] - 1.0)));
-    let mut cp = mul(XYZ_D50_TO_SRGB, through).map(|v| linear_to_srgb(v.clamp(0.0, 1.0)));
+    let mut cp = mul(XYZ_D50_TO_SRGB, through).map(|v| linear_to_srgb_f32(v.clamp(0.0, 1.0)));
     if p.preserve != 0 {
         let lum = lum3(c);
         let d = lum - lum3(cp);
@@ -274,22 +275,6 @@ const XYZ_D50_TO_SRGB: [[f32; 3]; 3] = [
     [-0.978_768_4, 1.916_141_5, 0.033_454],
     [0.071_945_3, -0.228_991_4, 1.405_242_7],
 ];
-
-fn srgb_to_linear(c: f32) -> f32 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-fn linear_to_srgb(l: f32) -> f32 {
-    if l <= 0.003_130_8 {
-        l * 12.92
-    } else {
-        1.055 * l.powf(1.0 / 2.4) - 0.055
-    }
-}
 
 /// `adjust.channel_mixer`.
 pub fn channel_mixer(a: Px, p: &AdjustChannelMixerParams) -> Px {

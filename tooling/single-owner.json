@@ -72,6 +72,7 @@
       "description": "convert sRGB and linear light with paged_color::math",
       "allowReason": "the kernels' WGSL source strings run on the GPU and cannot call Rust; each carries the same curve as its CPU twin",
       "allow": [
+        "engine/core/crates/paged-kernels/src/families/adjust.rs",
         "engine/core/crates/paged-kernels/src/families/adjust_ext.rs",
         "engine/core/crates/paged-kernels/src/families/develop.rs",
         "engine/core/crates/paged-kernels/src/families/select.rs"

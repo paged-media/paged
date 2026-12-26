@@ -22,6 +22,8 @@ cpu = []
 [dependencies]
 # The blend formulas the compose twin shares with the engine (engine ADR 1034).
 paged-blend = { path = "../paged-blend" }
+# The sRGB transfer of the Photo Filter twin (image ADR 495).
+paged-colour-math = { path = "../paged-colour-math" }
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 
 [dev-dependencies]
