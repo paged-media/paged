@@ -78,8 +78,9 @@
 //! server's pool (default: the machine's parallelism) each answer one call
 //! at a time, and every call gets its own engine session and scratch
 //! directory, so concurrent calls share nothing. Calls beyond the instances
-//! wait in a queue of `--queue` (default 64); a call that finds the queue
-//! full is answered 503 at once, so a caller can back off instead of
+//! wait in a queue of `--queue` (default 64) that holds at most
+//! `--queue-bytes` (default 1 GiB); a call that finds the queue full is
+//! answered 503 at once, so a caller can back off instead of
 //! hanging.
 //!
 //! Isolation (engine ADR 1328): each instance is a child process of the
@@ -124,6 +125,9 @@ use crate::options::DocumentOptions;
 
 /// Calls carry whole documents; anything larger is refused.
 const BODY_MAX: usize = 256 * 1024 * 1024;
+
+/// What a call that finds no instance and no room to wait is told.
+const QUEUE_FULL: &str = "every engine worker is busy and the queue is full; retry later";
 
 /// How long the server waits on a silent caller before dropping it.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
@@ -222,8 +226,8 @@ fn call_cmyk_profile(icc: &str) -> Result<Vec<u8>> {
 pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
     let assets = &ctx.assets;
     let scratch = std::env::temp_dir().join(format!(
-        "paged-engine-{}-{}-{}",
-        std::process::id(),
+        "{}{}-{}",
+        ctx.scratch,
         call_suffix(),
         paged_serve::random_hex(8)
     ));
@@ -508,6 +512,8 @@ pub struct CallContext {
     pub assets: OpenOptions,
     pub profiles: Vec<NamedProfile>,
     pub budget: ScriptBudget,
+    /// What the names of the calls' scratch folders start with.
+    pub scratch: String,
 }
 
 /// What answers one call: [`run_call`], or a test's stand-in.
@@ -523,11 +529,38 @@ pub struct CallSettings {
     pub profiles: Option<PathBuf>,
     /// `--script-timeout`, in milliseconds.
     pub script_timeout_ms: Option<u64>,
+    /// The server's name in its calls' scratch folders ([`scratch_prefix`]):
+    /// what a killed instance leaves is known by it, and removed by the
+    /// instance's next call or the server's end.
+    #[serde(default)]
+    pub scratch: Option<String>,
+}
+
+/// What the scratch folders of a server's calls (or of one instance's)
+/// start with. `tag` is the server's own random name, so nobody else's
+/// folder has it.
+fn scratch_prefix(tag: &str, instance: Option<usize>) -> String {
+    match instance {
+        Some(i) => format!("paged-engine-{tag}-{i}-"),
+        None => format!("paged-engine-{tag}-"),
+    }
+}
+
+/// Remove the scratch folders whose name starts with `prefix`.
+fn remove_scratch(prefix: &str) {
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with(prefix) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 impl CallSettings {
     /// The context every call of an instance runs with.
-    fn context(&self) -> Result<CallContext, String> {
+    fn context(&self, info: &InstanceInfo) -> Result<CallContext, String> {
         let profiles = match &self.profiles {
             Some(dir) => paged_host::profiles::load_profiles(dir).map_err(|e| format!("{e:#}"))?,
             None => Vec::new(),
@@ -540,6 +573,10 @@ impl CallSettings {
             assets: self.assets.clone(),
             profiles,
             budget,
+            scratch: match &self.scratch {
+                Some(tag) => scratch_prefix(tag, Some(info.index)),
+                None => format!("paged-engine-{}-", std::process::id()),
+            },
         })
     }
 }
@@ -551,6 +588,8 @@ impl CallSettings {
 pub struct Concurrency {
     pub workers: usize,
     pub queue: usize,
+    /// The bytes of the calls that wait, together.
+    pub queue_bytes: usize,
     /// Warm spares per instance (engine ADR 1365).
     pub spares: usize,
 }
@@ -564,7 +603,16 @@ impl Concurrency {
         Concurrency {
             workers,
             queue,
+            queue_bytes: paged_serve::DEFAULT_QUEUE_BYTES,
             spares: 0,
+        }
+    }
+
+    /// With at most `bytes` of calls waiting.
+    pub fn with_queue_bytes(self, bytes: usize) -> Concurrency {
+        Concurrency {
+            queue_bytes: bytes,
+            ..self
         }
     }
 
@@ -599,10 +647,17 @@ fn answer_of(result: Result<Value>) -> (u16, Value) {
 struct RunWorker {
     ctx: CallContext,
     run: Runner,
+    /// The prefix of what an earlier process of this instance may have left;
+    /// taken by the first call. Not before: a warm spare is built while the
+    /// process it stands by for still runs its calls.
+    leftovers: Option<String>,
 }
 
 impl Worker for RunWorker {
     fn call(&mut self, request: &[u8]) -> Vec<u8> {
+        if let Some(prefix) = self.leftovers.take() {
+            remove_scratch(&prefix);
+        }
         let (status, body) = match serde_json::from_slice::<Value>(request) {
             Ok(call) => answer_of((self.run)(&self.ctx, &call)),
             Err(e) => (
@@ -624,17 +679,24 @@ impl Worker for RunWorker {
 
 /// An instance's worker: what `paged internal-instance serve` runs in a
 /// child, and a thread runs in the server.
-pub fn instance_worker(settings: &CallSettings, run: Runner) -> Result<Box<dyn Worker>, String> {
+pub fn instance_worker(
+    settings: &CallSettings,
+    info: &InstanceInfo,
+    run: Runner,
+) -> Result<Box<dyn Worker>, String> {
+    let ctx = settings.context(info)?;
+    let leftovers = settings.scratch.is_some().then(|| ctx.scratch.clone());
     Ok(Box::new(RunWorker {
-        ctx: settings.context()?,
+        ctx,
         run,
+        leftovers,
     }))
 }
 
 /// Instances as threads of the server, each call answered by `run`.
 pub fn thread_isolation(settings: CallSettings, run: Runner) -> Isolation {
-    Isolation::Thread(Arc::new(move |_: &InstanceInfo| {
-        instance_worker(&settings, run)
+    Isolation::Thread(Arc::new(move |info: &InstanceInfo| {
+        instance_worker(&settings, info, run)
     }))
 }
 
@@ -662,6 +724,7 @@ impl RunService {
                 name: "paged-engine".into(),
                 instances: conc.workers,
                 queue: conc.queue,
+                queue_bytes: conc.queue_bytes,
                 call_timeout,
                 spares: conc.spares,
                 events,
@@ -739,10 +802,7 @@ impl RunService {
                 504,
                 &json!({ "error": "the call ran past the server's time limit; its instance was restarted" }),
             ),
-            Err(CallError::Busy) => json_response(
-                503,
-                &json!({ "error": "every engine worker is busy and the queue is full; retry later" }),
-            ),
+            Err(CallError::Busy) => json_response(503, &json!({ "error": QUEUE_FULL })),
             Err(CallError::Stopped | CallError::Restarted) => {
                 json_response(503, &json!({ "error": "every engine worker has stopped" }))
             }
@@ -773,6 +833,10 @@ impl Service for RunService {
             other => other.to_string(),
         };
         json_response(why.status(), &json!({ "error": error }))
+    }
+
+    fn overloaded(&self) -> Response {
+        json_response(503, &json!({ "error": QUEUE_FULL }))
     }
 }
 
@@ -851,7 +915,9 @@ pub fn run(args: ServeArgs) -> Result<()> {
         assets,
         profiles: None,
         script_timeout_ms: timeout.map(|t| t.as_millis() as u64),
+        scratch: Some(paged_serve::random_hex(8)),
     };
+    let scratch = settings.scratch.clone();
     if let Some(home) = &home {
         // The home's faces are read when a document asks for them (engine
         // ADR 1331).
@@ -871,16 +937,22 @@ pub fn run(args: ServeArgs) -> Result<()> {
             Isolation::Process(crate::instance::child_command("serve", &settings)?)
         }
     };
-    let service = RunService::start(
+    let service = Arc::new(RunService::start(
         args.conc.with_spares(args.runtime.spares),
         isolation,
         timeout.map(paged_serve::kill_after),
         event_log(home.as_ref())?,
-    )?;
+    )?);
     let pool = service.pool().clone();
     let mut server = Server::new(Config {
         header_timeout: READ_TIMEOUT,
         body_timeout: READ_TIMEOUT,
+        // The calls that wait and one of any size on every instance.
+        max_body_bytes: args
+            .conc
+            .workers
+            .saturating_mul(BODY_MAX)
+            .saturating_add(args.conc.queue_bytes),
         log: request_log(home.as_ref())?,
         ..Config::default()
     });
@@ -903,7 +975,7 @@ pub fn run(args: ServeArgs) -> Result<()> {
         server = server
             .listen(
                 (args.bind.as_str(), args.port),
-                Routes::new().fallback(Arc::new(service)),
+                Routes::new().fallback(service.clone()),
             )
             .with_context(|| format!("binding {}:{}", args.bind, args.port))?;
     }
@@ -943,6 +1015,11 @@ pub fn run(args: ServeArgs) -> Result<()> {
         eprintln!("listening on {}", addrs.join(", "));
     }
     server.join();
+    // The last instances end with their pool; what a killed one left goes.
+    drop((service, admin, pool));
+    if let Some(tag) = scratch {
+        remove_scratch(&scratch_prefix(&tag, None));
+    }
     Ok(())
 }
 
@@ -1014,5 +1091,35 @@ mod tests {
         let answer = service.reject(&Rejection::TooLarge { limit: BODY_MAX });
         assert_eq!(answer.status, 413);
         assert_eq!(answer.body, br#"{"error":"the document is too large"}"#);
+    }
+
+    /// A child killed in a call leaves its scratch folder: the instance's
+    /// next call removes it, and nobody else's.
+    #[test]
+    fn what_a_killed_instance_left_goes_with_its_next_call() {
+        let tag = paged_serve::random_hex(8);
+        let info = |index| InstanceInfo {
+            pool: "test".into(),
+            index,
+            generation: 2,
+        };
+        let settings = CallSettings {
+            scratch: Some(tag.clone()),
+            ..settings()
+        };
+        let left = |i| std::env::temp_dir().join(format!("{}left", scratch_prefix(&tag, Some(i))));
+        for i in [1, 10] {
+            std::fs::create_dir(left(i)).unwrap();
+            std::fs::write(left(i).join("in.paged"), b"x").unwrap();
+        }
+        let seen: Runner = |ctx, _| Ok(json!(ctx.scratch));
+        let mut worker = instance_worker(&settings, &info(1), seen).unwrap();
+        assert!(left(1).exists(), "a spare being built removes nothing");
+        let answer: Value = serde_json::from_slice(&worker.call(b"{}")).unwrap();
+        assert_eq!(answer["body"], json!(scratch_prefix(&tag, Some(1))));
+        assert!(!left(1).exists());
+        assert!(left(10).exists(), "another instance's");
+        remove_scratch(&scratch_prefix(&tag, None));
+        assert!(!left(10).exists());
     }
 }

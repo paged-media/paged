@@ -114,7 +114,11 @@ pub(crate) fn prepare(bytes: &[u8]) -> Option<SvgArt> {
     // Over the size and complexity limits (`paged_svg::limits`) the SVG
     // is not read at all: the raster lane, which applies them too,
     // declines it as well.
-    let tree = match paged_svg::limits::read_tree(bytes, usvg::Options::default()) {
+    let tree = match paged_svg::limits::read_tree(
+        bytes,
+        &usvg::Options::default(),
+        usvg::Resolvers::default(),
+    ) {
         Ok(tree) => tree,
         Err(e) => {
             tracing::warn!(error = %e, "placed SVG not read");
@@ -611,8 +615,10 @@ fn color(c: usvg::Color, alpha: f32) -> Color {
     Color::rgba(linear(c.red), linear(c.green), linear(c.blue), alpha)
 }
 
-fn blend(mode: usvg::BlendMode) -> BlendMode {
-    match mode {
+/// `None` for the additive mode, which the display list does not have.
+fn blend(mode: usvg::BlendMode) -> Option<BlendMode> {
+    Some(match mode {
+        usvg::BlendMode::PlusLighter => return None,
         usvg::BlendMode::Normal => BlendMode::Normal,
         usvg::BlendMode::Multiply => BlendMode::Multiply,
         usvg::BlendMode::Screen => BlendMode::Screen,
@@ -629,7 +635,7 @@ fn blend(mode: usvg::BlendMode) -> BlendMode {
         usvg::BlendMode::Saturation => BlendMode::Saturation,
         usvg::BlendMode::Color => BlendMode::Color,
         usvg::BlendMode::Luminosity => BlendMode::Luminosity,
-    }
+    })
 }
 
 struct Walk {
@@ -704,6 +710,7 @@ impl Walk {
         if !g.filters().is_empty() || g.mask().is_some() {
             return None;
         }
+        let mode = blend(g.blend_mode())?;
         let mut clips = 0;
         if let Some(clip) = g.clip_path() {
             clips = self.clip(clip, transform(g.abs_transform()))?;
@@ -711,10 +718,15 @@ impl Walk {
         let composite =
             g.opacity().get() < 1.0 || g.blend_mode() != usvg::BlendMode::Normal || g.isolate();
         if composite {
-            let r = g.abs_layer_bounding_box();
+            // A group that draws nothing has no bounds.
+            let bounds = g
+                .abs_layer_bounding_box()
+                .map_or((0.0, 0.0, 0.0, 0.0), |r| {
+                    (r.left(), r.top(), r.right(), r.bottom())
+                });
             self.ops.push(Op::BeginGroup {
-                bounds: (r.left(), r.top(), r.right(), r.bottom()),
-                blend: blend(g.blend_mode()),
+                bounds,
+                blend: mode,
                 opacity: g.opacity().get(),
             });
         }
@@ -828,6 +840,7 @@ impl Walk {
                     .map(|s| GradientStop {
                         offset: s.offset().get(),
                         color: color(s.color(), s.opacity().get() * opacity),
+                        ink: None,
                     })
                     .collect(),
             )

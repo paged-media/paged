@@ -1,0 +1,16 @@
+[package]
+name = "paged-pdfx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Reads a finished PDF back: its boxes, fonts, pictures and output intent, and where it breaks the PDF/X level it claims. Native only; no other engine crate builds on it."
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+# Default features add chrono (PDF date helpers) and rayon, neither used.
+lopdf = { version = "0.48", default-features = false }

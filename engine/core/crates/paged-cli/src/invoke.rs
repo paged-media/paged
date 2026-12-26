@@ -153,7 +153,7 @@ pub fn run(
         Some(dest) => {
             let format = crate::export::format_for(dest)?;
             let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
-            std::fs::write(dest, &bytes).with_context(|| format!("write {}", dest.display()))?;
+            paged_host::write_whole(dest, &bytes)?;
         }
     }
     println!("{}", serde_json::to_string(&applied)?);

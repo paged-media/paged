@@ -249,10 +249,7 @@ impl DocSession {
     /// which lays the document out again. Answers whether it was added.
     pub fn register_face(&mut self, entry: paged_canvas::FontEntry) -> Result<bool> {
         if self.core.model.is_none() {
-            return Ok(paged_canvas::push_font_entry(
-                &mut self.core.font_registry,
-                entry,
-            ));
+            return Ok(self.stage_face(entry));
         }
         let family = entry.family.clone();
         let reply = self.send(MainToWorkerKind::RegisterFont {
@@ -267,14 +264,26 @@ impl DocSession {
             format!("register font {family:?}"))
     }
 
+    /// Register a face for the session's next document, leaving the one
+    /// loaded as it is. Answers whether it was added.
+    pub fn stage_face(&mut self, entry: paged_canvas::FontEntry) -> bool {
+        paged_canvas::push_font_entry(&mut self.core.font_registry, entry)
+    }
+
     /// The source of links and faces the session's next load builds with
     /// (engine ADRs 1330, 1331), and the loaded document too: a document
     /// loaded with one keeps it.
     pub fn set_assets(&mut self, assets: Option<std::sync::Arc<crate::assets::HostAssets>>) {
-        self.core.asset_source = assets
+        self.core.host.asset_source = assets
             .clone()
             .map(|a| a as std::sync::Arc<dyn paged_canvas::AssetSource>);
         self.assets = assets;
+    }
+
+    /// Whether the session's next load is written out, not edited (engine
+    /// ADR 1512, `CanvasOptions::for_output`).
+    pub fn set_for_output(&mut self, for_output: bool) {
+        self.core.host.for_output = for_output;
     }
 
     /// The source of links and faces the session builds with.

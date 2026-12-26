@@ -52,11 +52,11 @@ pub struct FontUsage {
     pub to_unicode: BTreeMap<u16, String>,
     pub embeddable: Option<bool>,
     pub outlined_runs: usize,
-    /// The id that resolves to FACE BYTES for this usage — not the
-    /// pool's own key, which is the glyph-outline id. One variable face
-    /// at two weights is two pooled fonts and one set of bytes; using
-    /// the key to fetch them finds nothing at all.
-    pub face_id: Option<u32>,
+    /// The face of this usage, BYTES and weight — not the pool's own key,
+    /// which is the glyph-outline id. One variable face at two weights is
+    /// two pooled fonts and one set of bytes; using the key to fetch them
+    /// finds nothing at all.
+    pub face: Option<paged_compose::FontFace>,
 }
 
 impl FontPool {
@@ -72,13 +72,13 @@ impl FontPool {
         &mut self,
         refs: &mut RefAllocator,
         font_id: u32,
-        face_id: Option<u32>,
+        face: Option<paged_compose::FontFace>,
         glyph_id: u32,
         text: Option<&str>,
     ) -> (String, Ref, u16, bool) {
         let usage = self.fonts.entry(font_id).or_insert_with(|| FontUsage {
             type0_ref: refs.alloc(),
-            face_id,
+            face,
             remapper: subsetter::GlyphRemapper::new(),
             to_unicode: BTreeMap::new(),
             embeddable: None,
@@ -203,7 +203,7 @@ pub fn write_fonts(
     };
     for (font_id, usage) in &pool.fonts {
         let name = format!("F{font_id}");
-        let Some(face_bytes) = usage.face_id.and_then(|f| fonts.font_bytes(f)) else {
+        let Some(face_bytes) = usage.face.and_then(|f| fonts.font_bytes(f.bytes)) else {
             diagnostics.push(ExportDiagnostic::FontNotEmbeddable {
                 font_id: *font_id,
                 runs_outlined: usage.remapper.num_gids() as usize,
@@ -227,7 +227,7 @@ pub fn write_fonts(
 
         // The face of a collection the layout shaped with: the subset,
         // its metrics and its widths all come from that one face.
-        let face_index = usage.face_id.map_or(0, |f| fonts.face_index(f));
+        let face_index = usage.face.map_or(0, |f| fonts.face_index(f.bytes));
         // Subset with the SAME remapper the content streams used. Engine
         // ADR 1355 — a font whose used share of glyphs reaches the
         // threshold is embedded whole: the remaining glyphs are added
@@ -247,32 +247,46 @@ pub fn write_fonts(
             })
         });
         let glyph_remapper = whole_remapper.as_ref().unwrap_or(&usage.remapper);
-        let subset = subsetter::subset(face_bytes, face_index, glyph_remapper)
-            .map_err(|e| ExportError::Subset(format!("{e:?}")))?;
-        let is_cff = {
-            let face = ttf_parser::Face::parse(face_bytes, face_index).ok();
-            face.map(|f| {
-                f.tables().cff.is_some()
-                    || f.raw_face()
-                        .table(ttf_parser::Tag::from_bytes(b"CFF2"))
-                        .is_some()
-            })
-            .unwrap_or(false)
-        };
-
-        // Metrics for the CIDFont (from the ORIGINAL face; ids are
-        // remapped in the subset, widths must be in subset-gid
-        // space).
-        let face = ttf_parser::Face::parse(face_bytes, face_index)
+        // Metrics for the CIDFont (from the ORIGINAL face, at the weight
+        // the text was set in; ids are remapped in the subset, widths must
+        // be in subset-gid space).
+        let mut face = ttf_parser::Face::parse(face_bytes, face_index)
             .map_err(|e| ExportError::Subset(format!("face parse: {e:?}")))?;
+        // A PDF font is one instance: a variable face is subset at its
+        // weight. An outline of the newer CFF2 kind becomes a TrueType one
+        // on the way, which is the only form a PDF has for it.
+        let weight = usage.face.and_then(|f| f.weight);
+        let is_cff = face.tables().cff.is_some();
+        let is_cff2 = !is_cff
+            && (face.raw_face())
+                .table(ttf_parser::Tag::from_bytes(b"CFF2"))
+                .is_some();
+        let subset = if weight.is_some() || is_cff2 {
+            let at: Vec<_> = (weight.iter())
+                .map(|w| (subsetter::Tag::new(b"wght"), *w))
+                .collect();
+            subsetter::subset_with_variations(face_bytes, face_index, &at, glyph_remapper)
+        } else {
+            subsetter::subset(face_bytes, face_index, glyph_remapper)
+        }
+        .map_err(|e| ExportError::Subset(format!("{e:?}")))?;
+        if let Some(weight) = weight {
+            let _ = face.set_variation(ttf_parser::Tag::from_bytes(b"wght"), weight);
+        }
         let units = face.units_per_em() as f32;
         let scale = 1000.0 / units;
 
         let old_gids: Vec<u16> = glyph_remapper.remapped_gids().collect();
+        let mut own_name = postscript_name(&face).unwrap_or_else(|| format!("PAGED{font_id}"));
+        if let Some(weight) = weight {
+            // An instance is named after its axis values, as Adobe's
+            // Technical Note 5902 has it.
+            own_name.push_str(&format!("_{weight}wght"));
+        }
         let base_name = if whole_remapper.is_some() {
-            format!("PAGED{font_id}")
+            own_name
         } else {
-            format!("{}+PAGED{}", subset_tag(&old_gids), font_id)
+            format!("{}+{own_name}", subset_tag(*font_id, &old_gids))
         };
 
         // Engine ADR 1335 — PDF 1.3 has no OpenType font file: under the
@@ -426,13 +440,30 @@ pub fn write_fonts(
     Ok(out)
 }
 
+/// The face's PostScript name, which ISO 32000 asks of `/BaseFont`, where
+/// it is one: printable ASCII without PDF's delimiters, 63 characters at
+/// most.
+fn postscript_name(face: &ttf_parser::Face) -> Option<String> {
+    let name = face
+        .names()
+        .into_iter()
+        .filter(|n| n.name_id == ttf_parser::name_id::POST_SCRIPT_NAME)
+        .find_map(|n| n.to_string())?;
+    let fits = (1..=63).contains(&name.len())
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && !b"[](){}<>/%#+".contains(&b));
+    fits.then_some(name)
+}
+
 /// The conventional 6-letter subset tag, derived deterministically
-/// from the glyph set (NOT random — determinism).
-fn subset_tag(gids: &[u16]) -> String {
+/// from the font and the glyph set (NOT random — determinism): two
+/// instances of one variable font share a name and may use the same glyphs.
+fn subset_tag(font_id: u32, gids: &[u16]) -> String {
     // FNV-1a's constants over whole glyph ids rather than bytes.
     let mut h = paged_pixel::FNV1A_32_OFFSET;
-    for g in gids {
-        h ^= *g as u32;
+    for v in std::iter::once(font_id).chain(gids.iter().map(|g| u32::from(*g))) {
+        h ^= v;
         h = h.wrapping_mul(paged_pixel::FNV1A_32_PRIME);
     }
     let mut tag = String::with_capacity(6);
@@ -446,23 +477,28 @@ fn subset_tag(gids: &[u16]) -> String {
 
 /// A cheap grouping key for consecutive text runs of one paint.
 pub(crate) fn paint_key(p: &paged_compose::Paint) -> u64 {
+    let alpha = |c: &paged_compose::Color| (c.a.clamp(0.0, 1.0) * 255.0) as u64;
     match p {
         paged_compose::Paint::Solid(c) => {
             let r = (c.r * 1000.0) as u64;
             let g = (c.g * 1000.0) as u64;
             let b = (c.b * 1000.0) as u64;
-            let a = (c.a * 1000.0) as u64;
-            1 << 60 | r << 40 | g << 24 | b << 8 | a & 0xFF
+            1 << 60 | r << 40 | g << 24 | b << 8 | alpha(c)
         }
         paged_compose::Paint::Cmyk {
-            c, m, y, k, spot, ..
+            c,
+            m,
+            y,
+            k,
+            spot,
+            rgb,
         } => {
             let cc = (*c * 255.0) as u64;
             let mm = (*m * 255.0) as u64;
             let yy = (*y * 255.0) as u64;
             let kk = (*k * 255.0) as u64;
             let s = spot.map(|s| s.0 as u64 + 1).unwrap_or(0);
-            2 << 60 | cc << 44 | mm << 32 | yy << 20 | kk << 8 | s & 0xFF
+            2 << 60 | alpha(rgb) << 52 | cc << 44 | mm << 32 | yy << 20 | kk << 8 | s & 0xFF
         }
         paged_compose::Paint::LinearGradient(id) => 3 << 60 | id.0 as u64,
         paged_compose::Paint::RadialGradient(id) => 4 << 60 | id.0 as u64,
@@ -481,17 +517,47 @@ mod tests {
         let mut refs = crate::writer::RefAllocator::new();
         // .notdef is pinned at 0, so the first real glyph gets 1,
         // the second 2, and a REPEAT of the first stays 1.
-        let (_, _, a, _) = pool.use_glyph(&mut refs, 7, Some(7), 42, Some("A"));
-        let (_, _, b, _) = pool.use_glyph(&mut refs, 7, Some(7), 17, Some("B"));
-        let (_, _, a2, _) = pool.use_glyph(&mut refs, 7, Some(7), 42, Some("A"));
+        let (_, _, a, _) = pool.use_glyph(
+            &mut refs,
+            7,
+            Some(paged_compose::FontFace::plain(7)),
+            42,
+            Some("A"),
+        );
+        let (_, _, b, _) = pool.use_glyph(
+            &mut refs,
+            7,
+            Some(paged_compose::FontFace::plain(7)),
+            17,
+            Some("B"),
+        );
+        let (_, _, a2, _) = pool.use_glyph(
+            &mut refs,
+            7,
+            Some(paged_compose::FontFace::plain(7)),
+            42,
+            Some("A"),
+        );
         assert_eq!((a, b, a2), (1, 2, 1));
         // ToUnicode keys by the REMAPPED gid.
         let usage = pool.fonts.get(&7).unwrap();
         assert_eq!(usage.to_unicode.get(&1).map(String::as_str), Some("A"));
         assert_eq!(usage.to_unicode.get(&2).map(String::as_str), Some("B"));
         // Same font ⇒ same resource name + ref; other font differs.
-        let (name_a, ref_a, _, _) = pool.use_glyph(&mut refs, 7, Some(7), 99, None);
-        let (name_b, ref_b, _, _) = pool.use_glyph(&mut refs, 8, Some(8), 99, None);
+        let (name_a, ref_a, _, _) = pool.use_glyph(
+            &mut refs,
+            7,
+            Some(paged_compose::FontFace::plain(7)),
+            99,
+            None,
+        );
+        let (name_b, ref_b, _, _) = pool.use_glyph(
+            &mut refs,
+            8,
+            Some(paged_compose::FontFace::plain(8)),
+            99,
+            None,
+        );
         assert_eq!(name_a, "F7");
         assert_eq!(name_b, "F8");
         assert_ne!(ref_a, ref_b);
@@ -506,7 +572,7 @@ mod tests {
         let entry = paged_compose::GlyphRunEntry {
             command_index: 0,
             font_id: 1,
-            face_id: Some(1),
+            face: Some(paged_compose::FontFace::plain(1)),
             glyph_id: 5,
             font_size: 12.0,
             // sx = 12/1000 (point_size/upem), y negated, at (100, 200).
@@ -532,24 +598,42 @@ mod tests {
         let mut pool = FontPool::default();
         let mut refs = crate::writer::RefAllocator::new();
         // A ligature glyph maps to all of its letters.
-        let (_, _, lig, mapped) = pool.use_glyph(&mut refs, 3, Some(3), 80, Some("ffl"));
+        let (_, _, lig, mapped) = pool.use_glyph(
+            &mut refs,
+            3,
+            Some(paged_compose::FontFace::plain(3)),
+            80,
+            Some("ffl"),
+        );
         assert!(mapped);
         assert_eq!(pool.fonts[&3].to_unicode[&lig], "ffl");
         assert_eq!(utf16_hex("ffl"), "00660066006C");
         // The same glyph for other characters: ToUnicode keeps the first,
         // and the caller is told to name this use.
-        let (_, _, again, mapped) = pool.use_glyph(&mut refs, 3, Some(3), 80, Some("fl"));
+        let (_, _, again, mapped) = pool.use_glyph(
+            &mut refs,
+            3,
+            Some(paged_compose::FontFace::plain(3)),
+            80,
+            Some("fl"),
+        );
         assert_eq!(again, lig);
         assert!(!mapped);
         assert_eq!(pool.fonts[&3].to_unicode[&lig], "ffl");
         // A glyph with no known character says nothing either way.
-        let (_, _, _, mapped) = pool.use_glyph(&mut refs, 3, Some(3), 80, None);
+        let (_, _, _, mapped) = pool.use_glyph(
+            &mut refs,
+            3,
+            Some(paged_compose::FontFace::plain(3)),
+            80,
+            None,
+        );
         assert!(mapped);
 
         let entry = paged_compose::GlyphRunEntry {
             command_index: 0,
             font_id: 3,
-            face_id: Some(3),
+            face: Some(paged_compose::FontFace::plain(3)),
             glyph_id: 80,
             font_size: 10.0,
             transform: paged_compose::Transform([0.01, 0.0, 0.0, -0.01, 0.0, 0.0]),
@@ -578,11 +662,12 @@ mod tests {
 
     #[test]
     fn subset_tag_is_deterministic_and_wellformed() {
-        let a = subset_tag(&[0, 1, 2, 3]);
-        let b = subset_tag(&[0, 1, 2, 3]);
-        let c = subset_tag(&[0, 1, 2, 4]);
+        let a = subset_tag(7, &[0, 1, 2, 3]);
+        let b = subset_tag(7, &[0, 1, 2, 3]);
+        let c = subset_tag(7, &[0, 1, 2, 4]);
         assert_eq!(a, b);
         assert_ne!(a, c);
+        assert_ne!(a, subset_tag(8, &[0, 1, 2, 3]), "another font");
         assert_eq!(a.len(), 6);
         assert!(a.chars().all(|ch| ch.is_ascii_uppercase()));
     }

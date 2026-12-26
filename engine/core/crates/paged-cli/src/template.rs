@@ -128,7 +128,7 @@ pub fn fill(
     let mut session = open(template, opts)?;
     fill_session(&mut session, read_values(values)?)?;
     let bytes = export_bytes(&mut session, format, pdf)?;
-    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    paged_host::write_whole(out, &bytes)?;
     println!("{} — {format}, {} bytes", out.display(), bytes.len());
     Ok(())
 }

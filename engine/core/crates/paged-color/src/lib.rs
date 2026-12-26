@@ -47,10 +47,12 @@ pub mod math;
 /// ~8 colour tests ended up silently skipping (see the module docs).
 /// One CMYK-profile precedence for every caller — the production half
 /// of what [`test_profiles`] does for tests.
+mod profile_info;
 pub mod profiles;
 pub mod test_profiles;
 
 pub use cmm::{Cmm, DisplaySetup, ExportPolicy, GamutStatus, IccCmm, Intent, WorkingColor};
+pub use profile_info::profile_description;
 
 #[derive(Debug, thiserror::Error)]
 pub enum IccError {

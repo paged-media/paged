@@ -598,7 +598,11 @@ mod tests {
     use super::*;
 
     fn stop(offset: f32, c: Color) -> GradientStop {
-        GradientStop { offset, color: c }
+        GradientStop {
+            offset,
+            color: c,
+            ink: None,
+        }
     }
 
     #[test]

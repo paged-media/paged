@@ -114,17 +114,16 @@ pub struct FontTable {
     ///      exposed). Two runs with the same bytes but different
     ///      `wght` use distinct cache keys → distinct cached Faces.
     pub(super) faces: HashMap<(u32, u32), paged_text::Face<'static>>,
-    /// Glyph-outline id (`fnv(bytes) ^ wght_bits`) to the id that
-    /// resolves to FACE BYTES (`fnv(bytes)`) — `None` for an instance
-    /// whose outlines have a `wght` variation baked in, where the bytes
-    /// alone would reproduce the wrong weight.
+    /// Glyph-outline id (`fnv(bytes) ^ wght_bits`) to the face its
+    /// outlines come from: the id that resolves to FACE BYTES
+    /// (`fnv(bytes)`), and the `wght` where it is not the face's default.
     ///
     /// This map is the inverse the exporter could not compute: an XOR
     /// with an unknown weight is not invertible, so the table that
     /// mixed the ids has to be the one that unmixes them.
     /// [`Self::font_ref`] is the question every glyph-emitting site
     /// asks.
-    pub(super) outline_to_bytes: HashMap<u32, Option<u32>>,
+    pub(super) outline_to_bytes: HashMap<u32, paged_compose::FontFace>,
     /// Bytes kept alive for `faces` to point into. One entry per
     /// distinct `font_id` (the wght variant is irrelevant — same
     /// buffer, just different variation state on the Face).
@@ -239,6 +238,14 @@ impl FontTable {
     pub fn resolution(&self, family: &str, style: Option<&str>) -> Option<(u32, bool)> {
         self.bytes_for(Some(family), style)
             .map(|(bytes, substituted)| (font_id(&bytes), substituted))
+    }
+
+    /// The face a run asking for `(family, style)` is drawn from, at its
+    /// weight. `None` when the table holds no such face.
+    pub fn instance(&self, family: &str, style: Option<&str>) -> Option<paged_compose::FontFace> {
+        let (id, _) = self.resolution(family, style)?;
+        self.font_ref(id ^ wght_for_font_style(style).to_bits())
+            .face
     }
 
     /// The font keys each story's shaped runs ask for, keyed by the
@@ -473,7 +480,7 @@ impl FontTable {
         let face_bytes: HashMap<u32, Bytes> = id_to_bytes;
         let mut faces: HashMap<(u32, u32), paged_text::Face<'static>> =
             HashMap::with_capacity(face_keys.len());
-        let mut outline_to_bytes: HashMap<u32, Option<u32>> = HashMap::new();
+        let mut outline_to_bytes: HashMap<u32, paged_compose::FontFace> = HashMap::new();
         let wght_tag = ttf_parser::Tag::from_bytes(b"wght");
         for (font_id, wght_bits) in face_keys {
             let Some(buf) = face_bytes.get(&font_id) else {
@@ -528,12 +535,16 @@ impl FontTable {
             // default to 400, which is exactly what an unstyled run
             // asks for). Setting an axis to the value it already has
             // changes no outline. Testing for the axis rather than for
-            // a MOVED axis would keep the embed path shut for nearly
-            // every document.
+            // a MOVED axis would embed an instance (which loses the
+            // face's hinting) for nearly every document.
             let at_default = wght_axis.is_none_or(|a| (a.def_value - wght).abs() < 0.01);
             // The same mixing `build_engine` does when it builds
             // `font_ids`, recorded so it can be undone.
-            outline_to_bytes.insert(font_id ^ wght_bits, at_default.then_some(font_id));
+            let instance = paged_compose::FontFace {
+                bytes: font_id,
+                weight: (!at_default).then_some(wght),
+            };
+            outline_to_bytes.insert(font_id ^ wght_bits, instance);
             faces.insert((font_id, wght_bits), face);
         }
         // Parse metrics for every distinct byte buffer we ended up
@@ -651,14 +662,11 @@ impl FontTable {
     ///
     /// An id this table never issued (the synthetic `u32::MAX` the ruby
     /// and scene-layer lanes use) has no bytes to embed and comes back
-    /// with `bytes: None` — outlines, exactly as before.
+    /// with `face: None` — outlines.
     pub(super) fn font_ref(&self, outline_id: u32) -> paged_compose::FontRef {
-        match self.outline_to_bytes.get(&outline_id) {
-            Some(Some(bytes)) => paged_compose::FontRef {
-                outline: outline_id,
-                bytes: Some(*bytes),
-            },
-            _ => paged_compose::FontRef::varied(outline_id),
+        paged_compose::FontRef {
+            outline: outline_id,
+            face: self.outline_to_bytes.get(&outline_id).copied(),
         }
     }
 
@@ -871,6 +879,15 @@ pub(super) fn base_horizontal(face: &ttf_parser::Face, tag: &[u8; 4]) -> Option<
         let coord = values + usize::from(u16_at(values + 4 + 2 * ideo)?);
         u16_at(coord + 2).map(|v| v as i16)
     })
+}
+
+/// The face glyph outlines are read from, at the weight `wght` where it has
+/// a weight axis: the instance the text was shaped with.
+pub(super) fn outline_face(bytes: &Bytes, wght: f32) -> Option<ttf_parser::Face<'_>> {
+    let mut face = ttf_parser::Face::parse(bytes, 0).ok()?;
+    // `None` without the axis: the face has the one weight.
+    let _ = face.set_variation(ttf_parser::Tag::from_bytes(b"wght"), wght);
+    Some(face)
 }
 
 pub(super) fn parse_font_metrics(bytes: &[u8]) -> Option<FontMetrics> {

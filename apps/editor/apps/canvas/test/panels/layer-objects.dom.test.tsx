@@ -265,12 +265,39 @@ describe("Layers objects: the tree's arithmetic", () => {
 });
 
 describe("Layers objects: the panel", () => {
-  test("one tree: items on no layer in their own group; a group expands to its members", async () => {
+  test("a new document's items are on its Layer 1, none on no layer", async () => {
     covers("panel:paged.layers");
     const h = await mount();
     await ready(h);
-    // A blank document has no <Layer>: its items are in the group of
-    // the items on no layer, never under a stand-in layer.
+    const shown = [
+      ...h.root.querySelectorAll<HTMLElement>("[data-object-layer]"),
+    ];
+    expect(shown).toHaveLength(1);
+    expect(shown[0]!.textContent).toContain("Layer 1");
+    expect(h.root.querySelector("[data-tree-orphans]")).toBeNull();
+    expect(objRow(h, h.scene.group)).not.toBeNull();
+    expect(objRows(h)[0]).toBe(elementKey(h.scene.hidden));
+  });
+
+  test("one tree: items on no layer in their own group; a group expands to its members", async () => {
+    covers("panel:paged.layers");
+    const h = await mountPanel(LayersPanel, {
+      id: "paged.layers",
+      scene: async (ctx) => {
+        const layers = (await ctx.client.collection("layers")) as Array<{
+          selfId: string;
+        }>;
+        for (const { selfId } of layers)
+          await apply(ctx.client, {
+            op: "layerRemove",
+            args: { layerId: selfId },
+          } as Mutation);
+        return shapesScene(ctx);
+      },
+    });
+    await ready(h);
+    // A document without a <Layer>: its items are in the group of the
+    // items on no layer, never under a stand-in layer.
     expect(await h.client.collection("layers")).toEqual([]);
     expect(h.root.querySelectorAll("[data-object-layer]")).toHaveLength(0);
     const orphans = h.root.querySelector<HTMLElement>("[data-tree-orphans]")!;

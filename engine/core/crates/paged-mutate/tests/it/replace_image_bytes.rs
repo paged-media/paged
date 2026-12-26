@@ -82,7 +82,7 @@ fn rect<'a>(doc: &'a Document, id: &str) -> &'a paged_model::Rectangle {
 fn replace(frame: NodeId, bytes: Option<&[u8]>) -> Operation {
     Operation::ReplaceImageBytes {
         frame,
-        bytes: bytes.map(<[u8]>::to_vec),
+        bytes: bytes.map(bytes::Bytes::copy_from_slice),
         // Forward op: the apply layer captures the prior flag itself.
         prior_has_image_element: None,
     }

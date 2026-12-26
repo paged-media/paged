@@ -305,6 +305,7 @@ fn library_list() {
     );
     // A library whose document record is not JSON is an input error.
     fx.write("broken/repos/brochure/meta.json", "not json");
+    fx.write("broken/repos/brochure/refs.json", "{}");
     fx.run(&["library", "list", "--library", "broken"])
         .code(1)
         .golden("paged library list", "input-corrupt-record");
@@ -1148,6 +1149,28 @@ fn preflight() {
     fx.run(&["preflight", "blank.paged"])
         .code(0)
         .golden("paged preflight", "blank");
+    // Against a printer's specification; no CMYK profile, so no output
+    // intent, which `--strict` fails on.
+    fx.run(&["preflight", "blank.paged", "--profile", "print"])
+        .code(0)
+        .golden("paged preflight", "print");
+    fx.run(&["preflight", "blank.paged", "--profile", "print", "--strict"])
+        .code(1);
+    fx.write("spec.json", r#"{ "bleedPt": 0 }"#);
+    fx.run(&["preflight", "blank.paged", "--spec", "spec.json"])
+        .code(0)
+        .golden("paged preflight", "print-spec");
+    fx.write("typo.json", r#"{ "bleed": 0 }"#);
+    fx.run(&["preflight", "blank.paged", "--spec", "typo.json"])
+        .code(1);
+    // A finished PDF is read back.
+    fx.run(&["export", "blank.paged", "-o", "blank.pdf"])
+        .code(0);
+    fx.run(&["preflight", "blank.pdf", "--strict"])
+        .code(0)
+        .golden("paged preflight", "finished-pdf");
+    fx.run(&["preflight", "blank.pdf", "--profile", "print"])
+        .code(1);
 }
 
 /// Engine ADR 1388: one name approves; a contract the document breaks, or

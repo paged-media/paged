@@ -42,7 +42,7 @@ undo come for free.
 paged render  <doc> [--page N|ID] [--all] [--dpi N] -o <file|dir>
 paged inspect <doc> [--json]
 paged script  <doc> <script.js> [-o out.paged|.idml|.pdf] [--render p.png]
-paged export  <doc> --format idml|paged|pdf -o <file>
+paged export  <doc> -o <file.pdf|.idml|.paged> [--format idml|paged|pdf]
 paged new     [--size letter|a4|WxH] [--format paged|idml] -o <file>
 paged place   <doc> <frame> <image|.svg> [--fit MODE] -o <file>   # bytes in; SVG as native items
 paged diff    <reference.png> <candidate.png> [--json] [--heatmap f.png]
@@ -52,7 +52,7 @@ paged parts   list|read|write <doc> …     # a .paged container's content parts
 paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
 paged session                       # the paged-run NDJSON protocol
-paged serve   [--port N] [--instances N] [--queue N]   # paged's HTTP API (also: engine-serve)
+paged serve   [--port N] [--instances N] [--queue N] [--queue-bytes N]   # paged's HTTP API (also: engine-serve)
 paged links   list <doc> [--json] | relink <doc> <link> <file> -o <f> | embed <doc> [link]… -o <f>
 paged sign-off <doc> --by NAME [--note T] [--json] -o <f>   # approve the publication contract
 paged fonts   <doc> [--json]                         # what serves each font: the missing-font report
@@ -340,7 +340,7 @@ JSON `400`. `GET /healthz` answers `ok`.
 Concurrency: `--instances` (earlier `--workers`) instances of the server's pool (default:
 the machine's parallelism) each answer one call at a time, every call on an engine session
 and scratch directory of its own, so concurrent calls share no document state. Calls beyond
-the instances wait in a queue of `--queue` calls (default 64); one more is answered `503` at
+the instances wait in a queue of `--queue` calls (default 64) and `--queue-bytes` (default 1 GiB); one more is answered `503` at
 once, for the caller to retry. Each instance is a child process its supervisor starts again
 when it ends (`--isolation process`, the default; `thread` for development): a call that
 panics or crashes its instance (an abort, a stack overflow, running out of memory) is

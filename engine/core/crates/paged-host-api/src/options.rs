@@ -93,6 +93,12 @@ pub struct OpenOptions {
     /// read wherever it is, as on the operator's own machine.
     #[serde(skip)]
     pub link_roots: Option<Vec<PathBuf>>,
+    /// The document is opened to be written out, not edited (engine ADR
+    /// 1512): it is laid out once, as the exports draw it. A command that
+    /// only exports, renders or checks sets it; a script's options never
+    /// carry it.
+    #[serde(skip)]
+    pub for_output: bool,
 }
 
 /// One `FROM=TO` entry of [`OpenOptions::link_map`]: `None` without the
@@ -805,11 +811,53 @@ impl DataComposeOptions {
 /// How to preflight a document (engine ADR 1352): `paged preflight`'s flags
 /// fill them, a script's `doc.preflight(options)` object deserialises into
 /// them. Every field has a default.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PreflightOptions {
-    /// The profile's name (default `basic`).
+    /// The profile's name (default `basic`; `print` when `print` is given).
     pub profile: Option<String>,
+    /// What the printer asks for, for the `print` profile; absent, sheet-fed
+    /// offset on coated paper ([`PrintSpec::default`]).
+    pub print: Option<PrintSpec>,
+}
+
+/// A printer's specification: what the `print` preflight profile checks a
+/// document against. A field left out keeps its default.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PrintSpec {
+    /// The printing condition, as a profile's name or a registered one.
+    pub output_intent: String,
+    /// The bleed on every trimmed side.
+    pub bleed_pt: f32,
+    /// How far text and pictures keep from the trim.
+    pub safety_pt: f32,
+    /// Below this a picture is a warning.
+    pub min_ppi: f32,
+    /// Below this a picture is an error.
+    pub error_ppi: f32,
+    /// The most ink on one spot, all plates together, in percent.
+    pub ink_limit_pct: f32,
+    /// The thinnest line that prints.
+    pub min_line_pt: f32,
+    /// Whether spot colours are printed as their own plates.
+    pub spot_colors: bool,
+}
+
+impl Default for PrintSpec {
+    fn default() -> Self {
+        let mm = 72.0 / 25.4;
+        PrintSpec {
+            output_intent: "PSO Coated v3".into(),
+            bleed_pt: 3.0 * mm,
+            safety_pt: 3.0 * mm,
+            min_ppi: 300.0,
+            error_ppi: 150.0,
+            ink_limit_pct: 300.0,
+            min_line_pt: 0.25,
+            spot_colors: false,
+        }
+    }
 }
 
 /// A sign-off (engine ADR 1388): who approves the document's publication

@@ -98,13 +98,13 @@ fn ir_maps_to_paged_ocf_with_editable_text_and_images() {
     let pgm = zip_entry(&ocf, paged_store::DOCUMENT_PGM_PATH).expect("pgm part present");
     // Images ride as blob parts beside the model part (pgm v4), so the
     // model is read back with the container's blobs.
-    let blobs: std::collections::HashMap<String, Vec<u8>> = {
+    let blobs: std::collections::HashMap<String, bytes::Bytes> = {
         let zip = zip::ZipArchive::new(std::io::Cursor::new(&ocf)).unwrap();
         zip.file_names()
             .map(|n| n.unwrap())
             .filter_map(|n| {
                 let name = paged_store::blob_name_of(&n)?.to_string();
-                Some((name, zip_entry(&ocf, &n)?))
+                Some((name, zip_entry(&ocf, &n)?.into()))
             })
             .collect()
     };

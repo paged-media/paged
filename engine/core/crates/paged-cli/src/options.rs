@@ -110,6 +110,7 @@ impl DocumentOptions {
             link_folders: self.link_folders.clone(),
             link_map: self.link_map.clone(),
             link_roots: None,
+            for_output: false,
         }
     }
 
@@ -117,6 +118,20 @@ impl DocumentOptions {
     /// opened with them ([`OpenOptions::check_cmyk_profile`]).
     pub fn check_cmyk_profile(&self) -> Result<()> {
         Ok(self.host().check_cmyk_profile()?)
+    }
+
+    /// [`Self::open`] for a command that only writes `path` out (a PDF,
+    /// pages, a check of either): laid out once, as the exports draw it.
+    pub fn open_for_output(
+        &self,
+        session: &mut Session,
+        path: &std::path::Path,
+    ) -> Result<DocumentHandle> {
+        let opts = OpenOptions {
+            for_output: true,
+            ..self.host()
+        };
+        Ok(session.open(path, &opts)?)
     }
 
     /// Register the assets, load `path`, and settle the working colour

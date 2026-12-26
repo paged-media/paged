@@ -164,15 +164,7 @@ pub(crate) fn prepare(bytes: &[u8], options: &PipelineOptions<'_>) -> Option<Eps
         tracing::info!(code = %what.code, what = %what.message, "EPS feature skipped");
     }
     let [x0, y0, x1, y1] = art.bbox;
-    let cmyk = options
-        .cmyk_icc_profile
-        .and_then(|p| match options.cmyk_transform_cache {
-            Some(cache) => cache.get(p, options.cmyk_intent, options.cmyk_bpc),
-            None => {
-                super::color_paint::build_cmyk_transform(p, options.cmyk_intent, options.cmyk_bpc)
-                    .map(super::color_paint::CmykTransformRef::Owned)
-            }
-        });
+    let cmyk = super::color_paint::cmyk_transform(options);
     let icc = cmyk.as_deref();
     let mut ops = Vec::with_capacity(art.elements.len());
     for e in &art.elements {
@@ -238,21 +230,28 @@ pub(crate) fn prepare(bytes: &[u8], options: &PipelineOptions<'_>) -> Option<Eps
                         (true, [cx as f32, cy as f32, r1 as f32, 0.0])
                     }
                 };
+                let mut stops: Vec<GradientStop> = g
+                    .stops
+                    .iter()
+                    .map(|(t, c)| match to_paint(c, icc) {
+                        Paint::Cmyk {
+                            c, m, y, k, rgb, ..
+                        } => GradientStop {
+                            offset: *t,
+                            color: rgb,
+                            ink: Some([c, m, y, k]),
+                        },
+                        Paint::Solid(c) => GradientStop::new(*t, c),
+                        _ => GradientStop::new(*t, Color::BLACK),
+                    })
+                    .collect();
+                if stops.iter().any(|s| s.ink.is_none()) {
+                    stops.iter_mut().for_each(|s| s.ink = None);
+                }
                 Op::Ramp(Ramp {
                     radial,
                     coords,
-                    stops: g
-                        .stops
-                        .iter()
-                        .map(|(t, c)| GradientStop {
-                            offset: *t,
-                            color: match to_paint(c, icc) {
-                                Paint::Cmyk { rgb, .. } => rgb,
-                                Paint::Solid(c) => c,
-                                _ => Color::BLACK,
-                            },
-                        })
-                        .collect(),
+                    stops,
                     quad: path_data(&quad),
                     transform: transform_of(&g.transform),
                 })

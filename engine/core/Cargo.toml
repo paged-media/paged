@@ -26,6 +26,7 @@ members = [
     "crates/paged-ocf",
     "crates/paged-pdf-annots",
     "crates/paged-pdf-page",
+    "crates/paged-pdfx",
     "crates/paged-svg",
     "crates/paged-ps",
     "crates/paged-blend",
@@ -162,7 +163,7 @@ members = [
 ]
 # A vendored copy that is not a member: `cargo fmt --all` and clippy leave it
 # alone (vendor/README.md).
-exclude = ["vendor/vello_shaders", "vendor/flo_curves", "vendor/hayro-syntax"]
+exclude = ["vendor/vello_shaders", "vendor/flo_curves", "vendor/hayro-syntax", "vendor/hayro-interpret"]
 
 [workspace.package]
 version = "0.0.0"
@@ -186,7 +187,7 @@ too_many_arguments = "allow"
 paged-test-resources = { path = "../../platform/shared/test-resources" }
 thiserror = "2"
 anyhow = "1"
-bytes = "1"
+bytes = { version = "1", features = ["serde"] }
 # zip 9's `deflate` feature turns on flate2's zlib-rs backend (and zopfli),
 # and flate2 picks one backend for the whole graph, PDF export and PNG
 # included. Take `deflate-flate2` instead and ask for flate2's
@@ -255,8 +256,8 @@ kurbo = "0.13"
 png = "0.18"
 # The fontations stack, pinned once (engine ADR 1058): shaping (harfrust) and glyph
 # outlines and metrics (skrifa) of paged-text, image-js and pptx-fonts.
-harfrust = "0.14"
-skrifa = "0.48"
+harfrust = "0.16"
+skrifa = "0.50"
 # paged.draw's image-trace kernel, the colour clustering, path walking and spline
 # fitting under vtracer (MIT/Apache-2.0). It pulls bit-vec, num-traits and
 # flo_curves 0.3. READ THIS BEFORE BUMPING: the engine's [patch] below replaces
@@ -382,7 +383,7 @@ idml-import = { path = "crates/idml-import" }
 # depth, and it is what protects a build that does not carry this patch.
 [patch.crates-io]
 flo_curves = { path = "vendor/flo_curves" }
-# vello_shaders 0.11.0 with one change to `shader/fine.wgsl`: an image is
+# vello_shaders 0.12.1 with one change to `shader/fine.wgsl`: an image is
 # sampled in image space and its atlas offset is added to the integer texel
 # index, so where Vello's persistent image atlas happens to place a picture
 # cannot change its pixels (ADR 209). Upstream adds the offset to the f32
@@ -403,6 +404,10 @@ sqzer-rav1d = { path = "vendor/sqzer-rav1d" }
 # A fuzzed PDF found it. The change is `vendor/hayro-syntax.patch`; REMOVE THIS
 # LINE with the move to hayro 0.9 (hayro-interpret and hayro-syntax together).
 hayro-syntax = { path = "vendor/hayro-syntax" }
+# hayro-interpret 0.8.0 with `Color::device_cmyk` and `device_gray`: a placed PDF's DeviceCMYK and
+# DeviceGray colours keep their inks (engine ADR 154, amendment of 2026-12-25).
+# The published crate hands out the sRGB only. `vendor/hayro-interpret.patch`.
+hayro-interpret = { path = "vendor/hayro-interpret" }
 # tintbox 0.5.0, a pure-Rust Little CMS 2.19, forked: the engine's one CMM
 # on every target (engine ADR 003, amendment of 2026-11-30). Every change to
 # the published crate is `vendor/tintbox.patch`, and none may change a
@@ -436,6 +441,67 @@ strip = true
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+# Run once at a person's request, never in a frame or an edit: size over speed.
+[profile.wasm-release.package.paged-introspect]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-introspect-wasm]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-preflight]
+opt-level = "s"
+
+# The PostScript interpreter runs once for a placed EPS picture.
+[profile.wasm-release.package.paged-ps]
+opt-level = "s"
+
+# With the container code, whose zip reader and writer are generic: they are
+# compiled in the crate that uses them.
+[profile.wasm-release.package.paged-ocf]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-repo]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-repo-wasm]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-snippet]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-svg]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-template]
+opt-level = "s"
+
+# The shipped paged.image wasm (modules/image/scripts/build-wasm.sh). It sets a
+# type layer now and then, where the canvas shapes text at every keystroke, and
+# opens an EXR or writes a JPEG XL once: those are built for size here only.
+[profile.wasm-image]
+inherits = "wasm-release"
+
+[profile.wasm-image.package.avif-parse]
+opt-level = "s"
+
+[profile.wasm-image.package.exr]
+opt-level = "s"
+
+[profile.wasm-image.package.harfrust]
+opt-level = "s"
+
+[profile.wasm-image.package.read-fonts]
+opt-level = "s"
+
+[profile.wasm-image.package.serde_json]
+opt-level = "s"
+
+[profile.wasm-image.package.skrifa]
+opt-level = "s"
+
+[profile.wasm-image.package.zune-jpegxl]
+opt-level = "s"
 
 # The shipped paged.draw wasm (modules/draw/scripts/build-wasm.sh): size first,
 # and no unwinding. A profile applies to the whole build, so it is named, and the

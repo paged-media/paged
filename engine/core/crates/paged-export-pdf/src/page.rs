@@ -40,6 +40,7 @@ use crate::writer::{DocState, FinishedPage, PageResources, PendingForm, PendingF
 use crate::{ExportDiagnostic, ExportError, ExportInput};
 
 mod brackets;
+mod feather;
 mod flat;
 use brackets::find_symbol_end;
 pub(crate) use brackets::{find_group_end, find_soft_mask_parts};
@@ -584,77 +585,6 @@ impl<'a, 'b> Walker<'a, 'b> {
         feathered_run(&self.list.commands, at, range_end)
     }
 
-    /// Paint `at..=end` under a luminosity soft mask built from the
-    /// feather's coverage — the PDF construct for "this object fades
-    /// out at its edges", and the one InDesign itself exports.
-    fn emit_feathered_run(
-        &mut self,
-        content: &mut Content,
-        stack: &mut StateStack,
-        at: usize,
-        feather_idx: usize,
-        end: usize,
-    ) -> bool {
-        let dpi = self.input.options.effect_dpi.max(72.0);
-        let mask = match &self.list.commands[feather_idx] {
-            DisplayCommand::Feather {
-                path_id,
-                transform,
-                params,
-            } => self
-                .list
-                .paths
-                .get(*path_id)
-                .and_then(|p| crate::transparency::feather_mask(p, transform, params, dpi)),
-            DisplayCommand::DirectionalFeather {
-                path_id,
-                transform,
-                params,
-            } => self.list.paths.get(*path_id).and_then(|p| {
-                crate::transparency::directional_feather_mask(p, transform, params, dpi)
-            }),
-            _ => None,
-        };
-        let Some(mask) = mask else { return false };
-        // The whole run: a marker-opened one holds the fill, which must
-        // not open a run of its own inside the masked walk.
-        self.feather_consumed.extend(at..=end);
-
-        let mask_ref = crate::transparency::write_gray_mask_image(self.state, &mask);
-        // The mask form paints just that image; everything the form does
-        // not cover reads as the backdrop (black ⇒ hidden), which is
-        // what a feather wants outside the object's own box.
-        let name = format!("Xm{}", self.xobject_counter);
-        self.xobject_counter += 1;
-        self.resources.x_objects.insert(name.clone(), mask_ref);
-        let mut form = Content::new();
-        crate::transparency::place_stamp(&mut form, &mask.grid, &name, (0.0, 0.0));
-        let form_ref = self.state.refs.alloc();
-        self.pending_forms.push(PendingForm {
-            form_ref,
-            data: form.finish().to_vec(),
-            bbox: self.content_bbox,
-            group: PendingFormGroup::LuminosityGray,
-        });
-        let gs_ref = self.state.refs.alloc();
-        {
-            let mut gs = self.state.pdf.ext_graphics(gs_ref);
-            let mut sm = gs.soft_mask();
-            sm.subtype(pdf_writer::types::MaskType::Luminosity);
-            sm.group(form_ref);
-            sm.backdrop([0.0]);
-            sm.finish();
-            gs.finish();
-        }
-        let gs_name = format!("GsSm{}", self.resources.ext_g_states.len());
-        self.resources.ext_g_states.insert(gs_name.clone(), gs_ref);
-        content.save_state();
-        content.set_parameters(Name(gs_name.as_bytes()));
-        self.walk(content, stack, at..end + 1);
-        content.restore_state();
-        true
-    }
-
     /// Engine ADR 1034 — draw the bake of the Photoshop-mode group that
     /// opens at `begin`: an RGB image XObject with its alpha as `/SMask`
     /// over the bake's rectangle. The bake holds the backdrop with the
@@ -738,10 +668,8 @@ impl<'a, 'b> Walker<'a, 'b> {
                     continue;
                 }
             }
-            if let Some((feather_idx, end)) =
-                self.feathered_run(i, range.end).filter(|_| !self.flat)
-            {
-                if self.emit_feathered_run(content, stack, i, feather_idx, end) {
+            if let Some((_, end)) = self.feathered_run(i, range.end).filter(|_| !self.flat) {
+                if self.emit_feathered_run(content, stack, i, end) {
                     i = end + 1;
                     continue;
                 }
@@ -752,24 +680,23 @@ impl<'a, 'b> Walker<'a, 'b> {
             if let Some(entries) = self.glyph_by_cmd.get(&(i as u32)) {
                 let entry = entries[0];
                 let overprint = self.overprints(i);
-                // `face_id`, not `font_id`. The first resolves to face
+                // `face`, not `font_id`. The first resolves to face
                 // BYTES; the second is the glyph-outline cache key with
                 // the wght mixed in. Asking with the second missed
                 // every time, and a miss reads as "this font forbids
                 // embedding" — so every PDF came out with its text
                 // drawn as outlines and nothing said why.
                 //
-                // `face_id: None` is the honest case: the outlines have
-                // a wght variation baked in, so the bytes alone would
-                // render the wrong weight and outlines are correct.
+                // `face: None` is the honest case: no bytes answer for
+                // the outlines, and outlines are correct.
                 let embeddable = match self.outline_font.get(&entry.font_id) {
                     Some(ok) => *ok,
                     None => {
                         let ok = entry
-                            .face_id
+                            .face
                             .and_then(|face| {
                                 let fonts = input.fonts?;
-                                Some((fonts.font_bytes(face)?, fonts.face_index(face)))
+                                Some((fonts.font_bytes(face.bytes)?, fonts.face_index(face.bytes)))
                             })
                             .map(|(bytes, index)| {
                                 self.state
@@ -819,7 +746,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                                 let (name, fref, new_gid, mapped) = self.state.fonts.use_glyph(
                                     &mut self.state.refs,
                                     e.font_id,
-                                    e.face_id,
+                                    e.face,
                                     e.glyph_id,
                                     text.as_deref(),
                                 );
@@ -834,10 +761,11 @@ impl<'a, 'b> Walker<'a, 'b> {
                             .or_insert(font_ref);
                         let upem = *self.upem_cache.entry(entry.font_id).or_insert_with(|| {
                             entry
-                                .face_id
+                                .face
                                 .and_then(|face| {
                                     let fonts = input.fonts?;
-                                    Some((fonts.font_bytes(face)?, fonts.face_index(face)))
+                                    let index = fonts.face_index(face.bytes);
+                                    Some((fonts.font_bytes(face.bytes)?, index))
                                 })
                                 .and_then(|(b, index)| ttf_parser::Face::parse(b, index).ok())
                                 .map(|f| f.units_per_em() as f32)
@@ -1099,16 +1027,12 @@ impl<'a, 'b> Walker<'a, 'b> {
                     if let Some(img) = list.image(*image_id) {
                         // Placed size for the downsampling gate: the
                         // transform maps the unit square to the page.
-                        let t = transform.0;
-                        let placed = (
-                            (t[0] * t[0] + t[1] * t[1]).sqrt(),
-                            (t[2] * t[2] + t[3] * t[3]).sqrt(),
-                        );
-                        if let Some(img_ref) = crate::image::write_image(
+                        let placed = crate::picture::placed_size(transform);
+                        if let Some(img_ref) = crate::picture::write_image(
                             self.state,
                             img,
                             image_id.0,
-                            Some(placed),
+                            placed,
                             &input.options.images,
                             input.profiles.cmyk_working,
                             self.diagnostics,
@@ -1161,28 +1085,10 @@ impl<'a, 'b> Walker<'a, 'b> {
                         );
                     }
                 }
-                DisplayCommand::GradientFeather {
-                    path_id,
-                    transform,
-                    params,
-                } => {
-                    if let Some(path) = list.paths.get(*path_id) {
-                        crate::transparency::emit_gradient_feather(
-                            content,
-                            self.state,
-                            &mut self.resources,
-                            &mut self.pending_forms,
-                            path,
-                            transform,
-                            params,
-                        );
-                    }
-                }
                 // C-28 opacity mask. The display-list bracket lowers
                 // 1:1 onto PDF's native soft-mask machinery, reusing
                 // the SAME `PendingFormGroup::LuminosityGray` path the
-                // gradient feather already drives (its only producer
-                // until now): the ARTWORK range becomes an isolated
+                // feathers drive: the ARTWORK range becomes an isolated
                 // group Form XObject, the ExtGState's `/SMask` points
                 // at it, and the masked range paints under that gs.
                 //   BeginSoftMask      → capture artwork → form
@@ -1197,7 +1103,9 @@ impl<'a, 'b> Walker<'a, 'b> {
                     let mut artwork = Content::new();
                     let mut artwork_stack = StateStack::new();
                     self.form_depth += 1;
+                    let was = std::mem::replace(&mut self.state.mask_artwork, true);
                     self.walk(&mut artwork, &mut artwork_stack, i + 1..mid.min(range.end));
+                    self.state.mask_artwork = was;
                     self.form_depth -= 1;
                     artwork_stack.flush(&mut artwork);
                     let form_ref = self.state.refs.alloc();
@@ -1325,7 +1233,9 @@ impl<'a, 'b> Walker<'a, 'b> {
                 // to (see `feathered_run`). Reaching one here means the
                 // frame had no fill to mask — an image-only frame — and
                 // there is nothing to feather.
-                DisplayCommand::Feather { .. } | DisplayCommand::DirectionalFeather { .. } => {
+                DisplayCommand::Feather { .. }
+                | DisplayCommand::DirectionalFeather { .. }
+                | DisplayCommand::GradientFeather { .. } => {
                     tracing::debug!("paged-export-pdf: feather with no fill to mask");
                 }
                 // Opens a feathered run (`feathered_run`); paints nothing.
@@ -1380,11 +1290,8 @@ impl<'a, 'b> Walker<'a, 'b> {
     ) {
         content.save_state();
         if mesh.is_translucent() {
-            if let Some(alpha) = crate::color::write_mesh_shading(
-                self.state,
-                mesh,
-                crate::color::ShadeChannels::Alpha,
-            ) {
+            let channels = crate::color::ShadeChannels::Alpha;
+            if let Some(alpha) = crate::color::write_mesh_shading(self.state, mesh, channels) {
                 let mut mask = Content::new();
                 mask.transform(transform.0);
                 let name = format!("Sh{}", self.resources.shadings.len());
@@ -1562,57 +1469,9 @@ impl<'a, 'b> Walker<'a, 'b> {
             );
         }
         // Engine ADR 1007 — a ramp with translucent stops paints under a
-        // luminosity soft mask of its alpha. The mask is set before the
-        // path's transform, so it lives in page space; its form repeats
-        // the transform to lay the alpha shading where the colour one goes.
-        if let Some(stops) = gradient_stops(list, paint) {
-            if crate::color::stops_translucent(stops) {
-                let page_path = transform_path(path, transform);
-                let bbox = path_bbox(&page_path);
-                let mut mask = Content::new();
-                let alpha_sh = match paint {
-                    Paint::LinearGradient(id) => list.linear_gradient(*id).map(|g| {
-                        mask.transform(transform.0);
-                        crate::color::write_linear_shading_of(
-                            self.state,
-                            self.input,
-                            g,
-                            path_bbox(path),
-                            crate::color::ShadeChannels::Alpha,
-                        )
-                    }),
-                    Paint::RadialGradient(id) => list.radial_gradient(*id).map(|g| {
-                        mask.transform(transform.0);
-                        crate::color::write_radial_shading_of(
-                            self.state,
-                            self.input,
-                            g,
-                            path_bbox(path),
-                            crate::color::ShadeChannels::Alpha,
-                        )
-                    }),
-                    Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| {
-                        let (center, start) = page_sweep(g, transform);
-                        crate::color::write_sweep_shading(
-                            self.state,
-                            &g.stops,
-                            center,
-                            start,
-                            bbox,
-                            crate::color::ShadeChannels::Alpha,
-                        )
-                    }),
-                    _ => None,
-                };
-                if let Some(sh) = alpha_sh {
-                    let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh);
-                    mask.shading(Name(name.as_bytes()));
-                    let gs = self.alpha_mask_gs(mask, bbox);
-                    content.set_parameters(Name(gs.as_bytes()));
-                }
-            }
-        }
+        // luminosity soft mask of its alpha.
+        let reach = || path_bbox(&transform_path(path, transform));
+        self.mask_translucent_ramp(content, paint, transform, reach);
         match paint {
             // Engine ADR 1041 — a tiling pattern through `/Pattern`.
             Paint::Pattern(id) => {
@@ -1624,56 +1483,18 @@ impl<'a, 'b> Walker<'a, 'b> {
                     crate::path::fill(content, path);
                 }
             }
-            Paint::SweepGradient(id) => {
-                if let Some(g) = list.sweep_gradient(*id) {
-                    // Engine ADR 1007 — the sweep is defined in page
-                    // space (its angle is the page's, as the rasterisers
-                    // read it), so the path is too.
-                    let page_path = transform_path(path, transform);
+            Paint::LinearGradient(_) | Paint::RadialGradient(_) | Paint::SweepGradient(_) => {
+                // Clip to the path and paint the shading, both in page
+                // space, where the ramp is placed.
+                let page_path = transform_path(path, transform);
+                let area = path_bbox(&page_path);
+                let color = crate::color::ShadeChannels::Color;
+                if let Some(shading) = self.ramp_shading(paint, transform, area, color) {
                     crate::path::emit_path(content, &page_path);
                     crate::path::clip(content, &page_path);
                     content.end_path();
-                    let (center, start) = page_sweep(g, transform);
-                    let sh_ref = crate::color::write_sweep_shading(
-                        self.state,
-                        &g.stops,
-                        center,
-                        start,
-                        path_bbox(&page_path),
-                        crate::color::ShadeChannels::Color,
-                    );
                     let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh_ref);
-                    content.shading(Name(name.as_bytes()));
-                }
-            }
-            Paint::LinearGradient(id) => {
-                if let Some(g) = list.linear_gradient(*id) {
-                    // Clip to the path, then paint the shading over the
-                    // path's bbox in local space.
-                    content.transform(transform.0);
-                    crate::path::emit_path(content, path);
-                    crate::path::clip(content, path);
-                    content.end_path();
-                    let bbox = path_bbox(path);
-                    let sh_ref =
-                        crate::color::write_linear_shading(self.state, self.input, g, bbox);
-                    let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh_ref);
-                    content.shading(Name(name.as_bytes()));
-                }
-            }
-            Paint::RadialGradient(id) => {
-                if let Some(g) = list.radial_gradient(*id) {
-                    content.transform(transform.0);
-                    crate::path::emit_path(content, path);
-                    crate::path::clip(content, path);
-                    content.end_path();
-                    let bbox = path_bbox(path);
-                    let sh_ref =
-                        crate::color::write_radial_shading(self.state, self.input, g, bbox);
-                    let name = format!("Sh{}", self.resources.shadings.len());
-                    self.resources.shadings.insert(name.clone(), sh_ref);
+                    self.resources.shadings.insert(name.clone(), shading);
                     content.shading(Name(name.as_bytes()));
                 }
             }
@@ -1692,6 +1513,68 @@ impl<'a, 'b> Walker<'a, 'b> {
             }
         }
         content.restore_state();
+    }
+
+    /// The shading of a gradient `paint` in page space, where the
+    /// rasterizers place it (`on_page`); `area` bounds a sweep. `None` for
+    /// another paint, and for a ramp that draws nothing.
+    fn ramp_shading(
+        &mut self,
+        paint: &Paint,
+        transform: &Transform,
+        area: paged_compose::Rect,
+        channels: crate::color::ShadeChannels,
+    ) -> Option<pdf_writer::Ref> {
+        use crate::color::{write_shading, write_sweep_shading, ShadingGeometry};
+        let list = self.list;
+        let stops = gradient_stops(list, paint).filter(|s| s.len() >= 2)?;
+        let geometry = match paint {
+            Paint::LinearGradient(id) => {
+                let ((sx, sy), (ex, ey)) = list.linear_gradient(*id)?.on_page(transform);
+                ShadingGeometry::Axial([sx, sy, ex, ey])
+            }
+            Paint::RadialGradient(id) => {
+                let ((x, y), r) = list.radial_gradient(*id)?.on_page(transform)?;
+                ShadingGeometry::Radial([x, y, 0.0, x, y, r])
+            }
+            Paint::SweepGradient(id) => {
+                let (center, start) = list.sweep_gradient(*id)?.on_page(transform);
+                let state = &mut *self.state;
+                return Some(write_sweep_shading(
+                    state, self.input, stops, center, start, area, channels,
+                ));
+            }
+            _ => return None,
+        };
+        Some(write_shading(
+            self.state, self.input, stops, geometry, channels,
+        ))
+    }
+
+    /// Engine ADR 1007 — set the luminosity soft mask of a ramp with
+    /// translucent stops: its alpha, laid where its colour is, over `area`.
+    /// Nothing for another paint.
+    fn mask_translucent_ramp(
+        &mut self,
+        content: &mut Content,
+        paint: &Paint,
+        transform: &Transform,
+        area: impl FnOnce() -> paged_compose::Rect,
+    ) {
+        if !gradient_stops(self.list, paint).is_some_and(crate::color::stops_translucent) {
+            return;
+        }
+        let area = area();
+        let alpha = crate::color::ShadeChannels::Alpha;
+        let Some(shading) = self.ramp_shading(paint, transform, area, alpha) else {
+            return;
+        };
+        let name = format!("Sh{}", self.resources.shadings.len());
+        self.resources.shadings.insert(name.clone(), shading);
+        let mut mask = Content::new();
+        mask.shading(Name(name.as_bytes()));
+        let gs = self.alpha_mask_gs(mask, area);
+        content.set_parameters(Name(gs.as_bytes()));
     }
 
     fn emit_stroke(
@@ -1724,89 +1607,17 @@ impl<'a, 'b> Walker<'a, 'b> {
         // A gradient stroke: PDF strokes have no shading operator, so
         // the shading becomes a pattern and paints through the
         // `/Pattern` colour space (the annual's page-56 gradient stroke
-        // printed solid black before this). The shading spans the
-        // stroked path's bbox in document space; the pattern matrix is
-        // the page CTM, which maps that space to the page's default
-        // space the pattern is defined in.
-        let shading = match paint {
-            Paint::LinearGradient(id) => list.linear_gradient(*id).map(|g| {
-                crate::color::write_linear_shading(
-                    self.state,
-                    self.input,
-                    g,
-                    path_bbox(&transformed),
-                )
-            }),
-            Paint::RadialGradient(id) => list.radial_gradient(*id).map(|g| {
-                crate::color::write_radial_shading(
-                    self.state,
-                    self.input,
-                    g,
-                    path_bbox(&transformed),
-                )
-            }),
-            Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| {
-                let (center, start) = page_sweep(g, transform);
-                crate::color::write_sweep_shading(
-                    self.state,
-                    &g.stops,
-                    center,
-                    start,
-                    stroke_bbox(&transformed, stroke.width),
-                    crate::color::ShadeChannels::Color,
-                )
-            }),
-            _ => None,
-        };
+        // printed solid black before this). The shading lies in document
+        // space; the pattern matrix is the page CTM, which maps that space
+        // to the page's default space the pattern is defined in.
+        let reach = stroke_bbox(&transformed, stroke.width);
+        let color = crate::color::ShadeChannels::Color;
+        let shading = self.ramp_shading(paint, transform, reach, color);
         // Engine ADR 1007 — a translucent ramp strokes under a soft mask
-        // of its alpha, the same shading in DeviceGray over the stroke's
-        // reach (the stroke itself bounds what it paints).
+        // of its alpha over the stroke's reach (the stroke itself bounds
+        // what it paints).
         if shading.is_some() {
-            if let Some(stops) = gradient_stops(list, paint) {
-                if crate::color::stops_translucent(stops) {
-                    let reach = stroke_bbox(&transformed, stroke.width);
-                    let alpha = match paint {
-                        Paint::LinearGradient(id) => list.linear_gradient(*id).map(|g| {
-                            crate::color::write_linear_shading_of(
-                                self.state,
-                                self.input,
-                                g,
-                                path_bbox(&transformed),
-                                crate::color::ShadeChannels::Alpha,
-                            )
-                        }),
-                        Paint::RadialGradient(id) => list.radial_gradient(*id).map(|g| {
-                            crate::color::write_radial_shading_of(
-                                self.state,
-                                self.input,
-                                g,
-                                path_bbox(&transformed),
-                                crate::color::ShadeChannels::Alpha,
-                            )
-                        }),
-                        Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| {
-                            let (center, start) = page_sweep(g, transform);
-                            crate::color::write_sweep_shading(
-                                self.state,
-                                &g.stops,
-                                center,
-                                start,
-                                reach,
-                                crate::color::ShadeChannels::Alpha,
-                            )
-                        }),
-                        _ => None,
-                    };
-                    if let Some(sh) = alpha {
-                        let name = format!("Sh{}", self.resources.shadings.len());
-                        self.resources.shadings.insert(name.clone(), sh);
-                        let mut mask = Content::new();
-                        mask.shading(Name(name.as_bytes()));
-                        let gs = self.alpha_mask_gs(mask, reach);
-                        content.set_parameters(Name(gs.as_bytes()));
-                    }
-                }
-            }
+            self.mask_translucent_ramp(content, paint, transform, || reach);
         }
         // Engine ADR 1041 — a pattern stroke paints through `/Pattern`.
         let tiling = match paint {
@@ -1925,15 +1736,6 @@ fn gradient_stops<'a>(
         Paint::SweepGradient(id) => list.sweep_gradient(*id).map(|g| g.stops.as_slice()),
         _ => None,
     }
-}
-
-/// Engine ADR 1007 — a sweep gradient's centre and start angle in page
-/// space: the centre through the transform, the angle turned by the
-/// transform's rotation (`paged_gpu::vello_map::sweep_rotation`).
-fn page_sweep(g: &paged_compose::SweepGradient, t: &Transform) -> ((f32, f32), f32) {
-    let [a, b, ..] = t.0;
-    let turn = if a.hypot(b) < 1e-9 { 0.0 } else { b.atan2(a) };
-    (t.apply(g.center.0, g.center.1), g.start_angle + turn)
 }
 
 /// A path's bbox grown by half a stroke width (and a miter's reach).
@@ -2235,6 +2037,8 @@ mod tests {
             a: 1.0,
         });
         assert_eq!(paint_key(&red), paint_key(&red2));
+        let see_through = |a| Paint::Solid(Color::rgba(1.0, 0.0, 0.0, a));
+        assert_ne!(paint_key(&red), paint_key(&see_through(0.488)));
         assert_ne!(paint_key(&red), paint_key(&blue));
 
         let cmyk = |spot: Option<SpotInkId>| Paint::Cmyk {

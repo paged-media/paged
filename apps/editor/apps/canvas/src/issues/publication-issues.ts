@@ -36,6 +36,9 @@
 //     (overset text on that frame, a missing link on that picture) joins
 //     it: ONE issue, reported by layout and PDF (the brief's 21.06). A PDF
 //     result that no longer holds marks its issues for a recheck;
+//   · the print check's findings (editor ADR 1258), once it ran: on the
+//     item each names, else its page; an edit marks them for a recheck. A
+//     picture already listed as low-resolution is not listed twice;
 //   · the compatibility report (editor ADR 1222): what an import left out
 //     or converted, on the pages and items it names;
 //   · paged.data's issues on the diagnostics channel: missing data — the
@@ -55,6 +58,7 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
+  LOW_RES_PPI,
   rememberReturnView,
   setIssueActivator,
   setPublicationIssues,
@@ -73,6 +77,7 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useCompatReports } from "../panels/review/compatibility-report-store";
+import { usePrintFindings } from "../panels/output/print-check";
 import { useProblems } from "../panels/review/problems-store";
 import { revealItems, revealPage } from "./reveal-targets";
 
@@ -85,9 +90,6 @@ const M = defineMessages("app.publicationIssues", {
   importLoss: "Import: {what}",
   missingData: "Missing data: {what}",
 });
-
-/** The editor's low-resolution floor (Publication health's). */
-export const LOW_RES_PPI = 150;
 
 /** The panel that lists the issues with their fixes. */
 export const HEALTH_PANEL = "paged.publication-health";
@@ -256,6 +258,7 @@ export function usePublicationIssuesSource(): void {
   const pdf = useCheckView("pdf");
   const findings = pdf.result?.findings ?? [];
   const pdfRecheck = pdf.result !== null && pdf.status !== "current";
+  const print = usePrintFindings();
   const reports = useCompatReports();
   const problemsStore = useProblems();
   const problems = useSyncExternalStore(
@@ -330,6 +333,27 @@ export function usePublicationIssuesSource(): void {
       sources: ["pdf"],
       ...(pdfRecheck ? { recheck: true } : {}),
       cause: causeOf(f.code),
+    });
+  });
+  const lowRes = new Set(
+    pending.flatMap((p) =>
+      p.kind === "low-res" && p.element ? [elementKeyOf(p.element)] : [],
+    ),
+  );
+  print.findings.forEach((f, i) => {
+    if (f.code === "print.ppi" && f.item && lowRes.has(elementKeyOf(f.item)))
+      return;
+    const index = f.pageIndex ?? undefined;
+    pending.push({
+      id: `output-standard:${f.code}:${i}`,
+      kind: "output-standard",
+      severity: f.severity === "error" ? "error" : "warning",
+      label: f.message,
+      ...(f.item ? { element: f.item } : {}),
+      ...(index !== undefined && pageIds[index]
+        ? { pageIndex: index, pageId: pageIds[index] }
+        : {}),
+      ...(print.recheck ? { recheck: true } : {}),
     });
   });
   for (const r of reports) {

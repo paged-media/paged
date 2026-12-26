@@ -23,7 +23,7 @@
 //! the path buffer lets repeated shapes (especially glyphs) share
 //! tessellated data.
 
-use std::hash::{Hash, Hasher};
+use crate::gradient::{LinearGradient, RadialGradient, SweepGradient};
 
 /// Linear-RGB colour. All compositing happens in linear light; gamma
 /// conversion is the GPU backend's responsibility.
@@ -144,55 +144,6 @@ pub struct SpotInk {
     pub name: String,
     pub cmyk_alternate: [u8; 4],
     pub lab: Option<[f32; 3]>,
-}
-
-/// One stop in a gradient: a colour at a normalised offset (0..=1).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GradientStop {
-    pub offset: f32,
-    pub color: Color,
-}
-
-/// Linear gradient definition. Endpoints are unit coordinates
-/// (`(0, 0)..(1, 0)` is left → right; `(0, 0)..(0, 1)` is
-/// top → bottom). The path's transform maps the unit square to its
-/// final geometry, so the same gradient reused on N rectangles
-/// renders correctly on each.
-#[derive(Debug, Clone)]
-pub struct LinearGradient {
-    pub start: (f32, f32),
-    pub end: (f32, f32),
-    pub stops: Vec<GradientStop>,
-}
-
-/// Radial gradient definition. `center` is in unit-rect coords
-/// (`(0.5, 0.5)` is the centre of the path's local rect); `radius`
-/// is in the same coord space (`0.5` covers half the unit rect).
-/// IDML's `GradientFillStart` + `GradientFillLength` translate to
-/// page-space center + half-length, but the renderer currently
-/// places the radial gradient at the unit-rect centre with full
-/// radius — that matches the common case (Oval-with-radial fills).
-#[derive(Debug, Clone)]
-pub struct RadialGradient {
-    pub center: (f32, f32),
-    pub radius: f32,
-    pub stops: Vec<GradientStop>,
-}
-
-/// Sweep (conic) gradient definition. Colours ramp by polar angle
-/// around `center`, beginning at `start_angle` (radians, measured from
-/// the +x axis and turning clockwise in our y-down space) and wrapping
-/// once around the full turn. `center` is in the path's local
-/// coordinates — the fill's `transform` maps it into page space, so
-/// the same gradient reused on N paths places correctly on each, like
-/// [`LinearGradient`] / [`RadialGradient`]. This is the third gradient
-/// pool; both rasterizers map it to `peniko::Gradient::new_sweep`
-/// (radians, one full turn from `start_angle`).
-#[derive(Debug, Clone)]
-pub struct SweepGradient {
-    pub center: (f32, f32),
-    pub start_angle: f32,
-    pub stops: Vec<GradientStop>,
 }
 
 /// 2×3 affine transform stored as `[a b c d tx ty]` —
@@ -439,7 +390,7 @@ pub struct PathBuffer {
     /// Cache key → PathId. Callers are responsible for making a shape's
     /// key unique for their domain; glyph outlines intern under
     /// [`PathKey::Glyph`] ([`Self::intern_glyph`]).
-    cache: std::collections::HashMap<PathKey, PathId>,
+    cache: rustc_hash::FxHashMap<PathKey, PathId>,
     /// The intern key each path was stored under (`None` for an
     /// anonymous push), parallel to `paths`. A cached emission records
     /// these so its replay re-registers the keys, exactly as the emit it
@@ -587,9 +538,8 @@ impl PathBuffer {
     }
 }
 
-/// Cache key for a glyph outline. Hashed to give `PathBuffer::intern`
-/// a `u64`. Designers note: `font_id` is a user-space integer; callers
-/// are responsible for making it stable across a render.
+/// Cache key for a glyph outline. `font_id` is a user-space integer;
+/// callers are responsible for making it stable across a render.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GlyphCacheKey {
     pub font_id: u32,
@@ -597,10 +547,12 @@ pub struct GlyphCacheKey {
 }
 
 impl GlyphCacheKey {
+    /// One value per key: both halves, mixed by SplitMix64's finisher.
     pub fn to_u64(self) -> u64 {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        self.hash(&mut h);
-        h.finish()
+        let z = (self.font_id as u64) << 32 | self.glyph_id as u64;
+        let z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
     }
 }
 
@@ -1663,13 +1615,11 @@ pub struct GlyphRunEntry {
     /// It does NOT resolve to face bytes. It used to claim it did, and
     /// the exporter believed it: every lookup missed, so every PDF this
     /// engine produced had its text drawn as outlines with no text
-    /// layer at all. Use [`Self::face_id`] for bytes.
+    /// layer at all. Use [`Self::face`] for bytes.
     pub font_id: u32,
-    /// The id that DOES resolve to face bytes (`fnv(face bytes)`), or
-    /// `None` when these outlines came from a baked `wght` variation —
-    /// where the bytes alone would render the wrong weight, so the
-    /// exporter must keep drawing outlines.
-    pub face_id: Option<u32>,
+    /// The face these outlines came from, bytes and weight; `None` when no
+    /// bytes answer for them and the exporter keeps drawing outlines.
+    pub face: Option<crate::FontFace>,
     pub glyph_id: u32,
     pub font_size: f32,
     /// The EXACT affine the outline command received — reused
@@ -2298,7 +2248,7 @@ mod tests {
         let entry = |i: u32| GlyphRunEntry {
             command_index: i,
             font_id: 0,
-            face_id: None,
+            face: None,
             glyph_id: i,
             font_size: 10.0,
             transform: Transform::IDENTITY,

@@ -25,4 +25,5 @@ mod data_merge;
 mod font_soak;
 mod fonts;
 mod links;
+mod render_all;
 mod xml;

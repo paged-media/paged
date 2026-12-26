@@ -811,28 +811,37 @@ mod wasm {
                     continue;
                 }
                 let (x_pt, y_pt) = built_page.canvas_origin;
-                let corners = [
-                    apply(camera, x_pt, y_pt),
-                    apply(camera, x_pt + built_page.width_pt, y_pt),
-                    apply(
-                        camera,
-                        x_pt + built_page.width_pt,
-                        y_pt + built_page.height_pt,
-                    ),
-                    apply(camera, x_pt, y_pt + built_page.height_pt),
-                ];
-                let min_x = corners.iter().map(|p| p.0).fold(f32::INFINITY, f32::min);
-                let max_x = corners
-                    .iter()
-                    .map(|p| p.0)
-                    .fold(f32::NEG_INFINITY, f32::max);
-                let min_y = corners.iter().map(|p| p.1).fold(f32::INFINITY, f32::min);
-                let max_y = corners
-                    .iter()
-                    .map(|p| p.1)
-                    .fold(f32::NEG_INFINITY, f32::max);
-                let is_visible =
-                    max_x > 0.0 && min_x < viewport_w && max_y > 0.0 && min_y < viewport_h;
+                // Whether a page-local rect reaches into the surface.
+                let shows = |r: paged_compose::Rect| {
+                    let (x0, y0) = (x_pt + r.x, y_pt + r.y);
+                    let corners = [
+                        apply(camera, x0, y0),
+                        apply(camera, x0 + r.w, y0),
+                        apply(camera, x0 + r.w, y0 + r.h),
+                        apply(camera, x0, y0 + r.h),
+                    ];
+                    let all = |out: fn(&(f32, f32), (f32, f32)) -> bool| {
+                        corners.iter().all(|c| out(c, (viewport_w, viewport_h)))
+                    };
+                    !(all(|c, _| c.0 <= 0.0)
+                        || all(|c, v| c.0 >= v.0)
+                        || all(|c, _| c.1 <= 0.0)
+                        || all(|c, v| c.1 >= v.1))
+                };
+                let (w, h) = (built_page.width_pt, built_page.height_pt);
+                let trim = paged_compose::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    w,
+                    h,
+                };
+                // A page draws past its trim (its bleed, its pasteboard; engine
+                // ADR 1306). How far is asked only of a page that can reach.
+                let is_visible = shows(trim)
+                    || (shows(paged_gpu::screen::pasteboard_reach(w, h))
+                        && shows(self.scene_cache.extent(doc, idx, || {
+                            paged_canvas::view::page_extent(built_page).rect
+                        })));
                 if is_visible {
                     let overprints = mode == paged_canvas::ViewMode::OverprintPreview
                         && paged_compose::draws_overprint(&built_page.list);
@@ -843,11 +852,18 @@ mod wasm {
                     };
                     if self.scene_cache.get((doc, idx, view)).is_none() {
                         let scene = build_view_scene(model, built_page, view, border);
-                        self.scene_cache.insert((doc, idx, view), scene);
+                        let size = paged_gpu::scene_size::scene_size(&scene);
+                        self.scene_cache.insert_sized((doc, idx, view), scene, size);
                     }
                     visible.push((idx, view, x_pt, y_pt));
                 }
             }
+
+            // Only now, with the frame's pages known: none of them may leave
+            // before pass 2 draws it.
+            let shown: Vec<_> = visible.iter().map(|v| (doc, v.0, v.1)).collect();
+            self.scene_cache
+                .trim_bytes(crate::scene_cache::DEFAULT_MAX_BYTES, &shown);
 
             // Pass 2: the (scene, transform) list. Every visible page's
             // entry is present after pass 1.

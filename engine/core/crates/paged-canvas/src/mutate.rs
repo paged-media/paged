@@ -43,6 +43,7 @@
 //! run topologies.
 
 use crate::selection::TextCellAddr;
+pub use crate::text_snapshot::{ParagraphSnapshot, StoryAnchors};
 use paged_model::CharacterRun;
 use paged_scene::Document;
 use serde::{Deserialize, Serialize};
@@ -116,18 +117,6 @@ pub enum TextOp {
     },
 }
 
-/// v69 — paragraphs captured by a `DeleteRange` for its undo. Compared by
-/// their serialisation (`CharacterRun` has no `PartialEq`; same approach as
-/// [`runs_mergeable`]).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ParagraphSnapshot(pub Vec<paged_model::Paragraph>);
-
-impl PartialEq for ParagraphSnapshot {
-    fn eq(&self, other: &Self) -> bool {
-        serde_json::to_vec(&self.0).ok() == serde_json::to_vec(&other.0).ok()
-    }
-}
-
 impl TextOp {
     /// W1.13 — the cell qualifier this op addresses (`None` for body).
     pub fn cell(&self) -> &Option<TextCellAddr> {
@@ -176,6 +165,12 @@ fn on_char_boundary(paragraphs: &[paged_model::Paragraph], offset: u32) -> bool 
 /// affected story id. Caller (CanvasModel::apply_mutation) wraps
 /// the returned inverse into its applied-log + invalidates caches.
 pub fn apply(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpError> {
+    if let Some(anchors) = StoryAnchors::restored_by(op) {
+        let applied = apply_text_op(doc, op)?;
+        anchors.put_back(doc, &applied.story_id);
+        return Ok(applied);
+    }
+    let anchors = StoryAnchors::before(doc, op);
     // Engine ADR 1002 — where the edit stands among the story's tagged
     // ranges, in story characters, before it applies.
     let tagged = match op {
@@ -232,7 +227,8 @@ pub fn apply(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpError
             }),
         _ => None,
     };
-    let applied = apply_text_op(doc, op)?;
+    let mut applied = apply_text_op(doc, op)?;
+    StoryAnchors::keep(anchors, &mut applied.inverse);
     if let Some((story_id, at, before_paragraphs, deleted)) = anchored {
         if let Some(s) = doc.stories.iter_mut().find(|s| s.self_id == story_id) {
             let count = |ps: &[paged_model::Paragraph]| -> u32 {
@@ -634,7 +630,7 @@ fn apply_restore_paragraphs(
     } else {
         (locate_para_local(paragraphs, offset).0, 1)
     };
-    paragraphs.splice(at..at + remove, snapshot.0.iter().cloned());
+    paragraphs.splice(at..at + remove, snapshot.paragraphs.iter().cloned());
     Ok(AppliedText {
         story_id: story_id.into(),
         inverse: TextOp::DeleteRange {
@@ -1076,7 +1072,11 @@ fn apply_delete_range(
     //      d. Drop paragraphs (start_para+1..=end_para).
     let (start_para, start_local) = locate_para_local(paragraphs, start);
     let (end_para, end_local) = locate_para_local(paragraphs, end);
-    let snapshot = ParagraphSnapshot(paragraphs[start_para..=end_para].to_vec());
+    let snapshot = ParagraphSnapshot {
+        paragraphs: paragraphs[start_para..=end_para].to_vec(),
+        // `apply` adds the story's, which a stream of paragraphs cannot see.
+        anchors: None,
+    };
     // The formatting of the text where the deletion starts. A delete that
     // empties the paragraph keeps it as an empty run, so what is typed
     // next is set in it, as InDesign keeps a cleared paragraph's

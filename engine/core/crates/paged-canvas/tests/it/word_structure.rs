@@ -769,3 +769,30 @@ fn show_field_codes_is_a_document_flag__feat__doc_word_fields() {
     m.undo().expect("undo");
     assert_eq!(m.scene().canonical_hash(), before);
 }
+
+/// A bookmark inside deleted text stands at the cut; undoing the deletion
+/// puts it back in its text.
+#[test]
+fn undoing_a_deletion_puts_its_bookmark_back__feat__doc_word_cross_references() {
+    let mut m = headed_model();
+    let s1 = section_story_id(0);
+    let at = char_at(&m, &s1, 5) + 3;
+    m.apply_mutation(&Mutation::InsertTextAnchor {
+        story_id: s1.clone(),
+        offset: at,
+        content_offset: None,
+        name: "Here".into(),
+    })
+    .expect("bookmark");
+    let before = story(&m, &s1).destinations.clone();
+    m.apply_mutation(&Mutation::DeleteRange {
+        story_id: s1.clone(),
+        start: 1,
+        end: at + 20,
+        cell: None,
+    })
+    .expect("delete");
+    assert_ne!(story(&m, &s1).destinations, before);
+    m.undo().expect("undo");
+    assert_eq!(story(&m, &s1).destinations, before);
+}

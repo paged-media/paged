@@ -231,7 +231,7 @@ describe("Preflight: findings", () => {
   // The links collection carries every placement's effective PPI (Health
   // and Output readiness count the low-res ones from it), yet the section
   // said those checks waited for the engine. Fixed: it runs the check.
-  test("PN-302: Images & bleed reports the effective-PPI check the links already carry, not a seam", async () => {
+  test("PN-302: Image resolution reports the effective-PPI check the links already carry, not a seam", async () => {
     covers("panel:paged.preflight");
     const h = await mount(linksDocument());
     const links = (await h.client.collection("links")) as Array<{
@@ -239,7 +239,7 @@ describe("Preflight: findings", () => {
     }>;
     expect(links.map((l) => l.effectivePpi)).toEqual([72, 300]);
     const section = [...h.root.querySelectorAll("button")].find(
-      (b) => b.textContent === "Images & bleed",
+      (b) => b.textContent === "Image resolution",
     )!;
     await h.click(section);
     expect(h.root.textContent).not.toContain(
@@ -309,5 +309,61 @@ describe("Preflight: a check describes one revision and one job", () => {
     await check(h);
     expect(pill(h.root, "validation-state")?.text).toBe("No findings");
     expect(h.root.querySelector("[data-preflight-stale]")).toBeNull();
+  });
+});
+
+describe("Preflight: the print check", () => {
+  const run = async (h: H) => {
+    await h.click(action(h.root, "run-print-check"));
+    await h.settle();
+  };
+  const codes = (h: H) =>
+    findings(h).map((f) => f.getAttribute("data-finding-code"));
+
+  test("no document: it cannot run", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount("none");
+    expect(action(h.root, "run-print-check").disabled).toBe(true);
+  });
+
+  test("the engine's print findings, worded here, opening their page; nothing is exported", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount(checksDocument());
+    const from = h.mark();
+    await run(h);
+    expect(
+      h.sent(undefined, from).filter((m) => m.kind.startsWith("export")),
+    ).toEqual([]);
+    expect(h.mutations()).toEqual([]);
+    expect(codes(h)).toContain("print.outputIntent");
+    expect(codes(h)).toContain("print.bleed");
+    expect(h.root.textContent).toContain(
+      "No output intent is loaded; PSO Coated v3 is needed.",
+    );
+    expect(h.root.textContent).toContain(
+      "The bleed is 0 mm; 3 mm is needed on every side.",
+    );
+    expect(
+      h.root.querySelector("[data-print-check-spec]")?.textContent,
+    ).toContain("PSO Coated v3: 3 mm bleed, 3 mm safety margin, 300 ppi");
+    expect(h.root.querySelector("[data-print-check-ready]")).toBeNull();
+    expect(h.root.querySelector("[data-print-check-earlier]")).toBeNull();
+  });
+
+  test("an edit marks the answer as earlier; checking again clears it", async () => {
+    covers("panel:paged.preflight");
+    const h = await mount(checksDocument());
+    await withInter(h);
+    await run(h);
+    await h.act(() =>
+      h.client.mutate({
+        op: "insertText",
+        args: { storyId: CHECKS.story, offset: 0, text: "More. " },
+      }),
+    );
+    await h.settle();
+    expect(h.root.querySelector("[data-print-check-earlier]")).not.toBeNull();
+    await run(h);
+    expect(h.root.querySelector("[data-print-check-earlier]")).toBeNull();
   });
 });

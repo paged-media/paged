@@ -174,6 +174,29 @@ impl ReadBudget {
     }
 }
 
+/// Whether a package just written can be read back under `limits`: a save
+/// that no reader would open again is refused while the document is still
+/// in memory.
+pub fn check_reopens<R: Read + std::io::Seek>(
+    archive: &mut zip::ZipArchive<R>,
+    package_len: u64,
+    limits: ReadLimits,
+) -> zip::result::ZipResult<Result<(), BudgetError>> {
+    if let Err(e) = ReadBudget::open(archive, package_len, limits) {
+        return Ok(Err(e));
+    }
+    for i in 0..archive.len() {
+        let entry = archive.by_index_raw(i)?;
+        if entry.size() > limits.entry_bytes {
+            return Ok(Err(BudgetError::EntryTooLarge {
+                name: entry.name()?.into_owned(),
+                limit: limits.entry_bytes,
+            }));
+        }
+    }
+    Ok(Ok(()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,5 +284,32 @@ mod tests {
             .read::<TestError>("a", 1024, &part[..])
             .expect("fits");
         assert_eq!(data.len(), 1024);
+    }
+
+    #[test]
+    fn a_written_package_past_the_read_limits_is_refused() {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for name in ["a", "b"] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(&[7; 100]).unwrap();
+        }
+        let bytes = zip.finish().unwrap().into_inner();
+        let check = |entry_bytes, total_bytes| {
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+            let limits = ReadLimits {
+                entry_bytes,
+                total_bytes,
+                ..ReadLimits::default()
+            };
+            check_reopens(&mut archive, bytes.len() as u64, limits).unwrap()
+        };
+        assert_eq!(check(100, 200), Ok(()));
+        assert!(matches!(
+            check(99, 200),
+            Err(BudgetError::EntryTooLarge { .. })
+        ));
+        assert!(check(100, 199).is_err());
     }
 }

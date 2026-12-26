@@ -66,7 +66,12 @@ fn placed_svgs_match_the_resvg_reference_within_their_budgets() {
         let name = entry["name"].as_str().expect("name");
         seen.push(name.to_string());
         let bytes = std::fs::read(dir.join(format!("{name}.svg"))).expect("svg");
-        let tree = usvg::Tree::from_data(&bytes, &usvg::Options::default()).expect("parse");
+        let tree = usvg::Tree::from_data(
+            &bytes,
+            &usvg::Options::default(),
+            &usvg::Resolvers::default(),
+        )
+        .expect("parse");
         let (w, h) = (
             tree.size().width().ceil() as u32,
             tree.size().height().ceil() as u32,

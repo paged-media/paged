@@ -37,7 +37,7 @@ use super::helpers::{find_oval_mut, find_polygon_mut, find_rectangle_mut};
 /// The picture fields of a graphic frame, as one value.
 struct Picture {
     link: Option<String>,
-    bytes: Option<Vec<u8>>,
+    bytes: Option<bytes::Bytes>,
     transform: Option<[f32; 6]>,
     has_image_element: bool,
 }
@@ -46,7 +46,7 @@ pub(super) fn apply_relink_image(
     doc: &mut Document,
     frame: &NodeId,
     image_uri: Option<&str>,
-    bytes: Option<&[u8]>,
+    bytes: Option<&bytes::Bytes>,
     image_transform: Option<[f32; 6]>,
     metadata_json: Option<&str>,
     // Inverse-only: the frame's `has_image_element` to restore; a forward
@@ -80,7 +80,7 @@ pub(super) fn apply_relink_image(
     // anchored frame's own (engine ADR 1313).
     if matches!(frame, NodeId::Rectangle(_)) && find_rectangle_mut(doc, &id).is_none() {
         if let Some(af) = super::helpers::find_anchored_frame_mut(doc, &id) {
-            let next_bytes = bytes.map(<[u8]>::to_vec);
+            let next_bytes = bytes.cloned();
             let prior_link = std::mem::replace(&mut af.image_link, image_uri.map(str::to_string));
             let prior_bytes = std::mem::replace(&mut af.image_bytes, next_bytes.clone());
             let prior_transform = std::mem::replace(&mut af.image_item_transform, image_transform);
@@ -111,12 +111,12 @@ pub(super) fn apply_relink_image(
     let next = Picture {
         link: image_uri.map(str::to_string),
         has_image_element: has_image_element.unwrap_or(true),
-        bytes: bytes.map(<[u8]>::to_vec),
+        bytes: bytes.cloned(),
         transform: image_transform,
     };
     let prior = {
         let swap = |link: &mut Option<String>,
-                    bytes: &mut Option<Vec<u8>>,
+                    bytes: &mut Option<bytes::Bytes>,
                     transform: &mut Option<[f32; 6]>,
                     has: &mut bool,
                     next: Picture| {
@@ -200,7 +200,7 @@ pub(super) fn apply_relink_image(
         op: Operation::RelinkImage {
             frame: frame.clone(),
             image_uri: image_uri.map(str::to_string),
-            bytes: bytes.map(<[u8]>::to_vec),
+            bytes: bytes.cloned(),
             image_transform,
             metadata_json: metadata_json.map(str::to_string),
             has_image_element: Some(has_image_element.unwrap_or(true)),

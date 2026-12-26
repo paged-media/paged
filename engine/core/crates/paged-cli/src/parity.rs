@@ -783,10 +783,14 @@ pub const OPTION_MAPS: &[OptionMap] = &[
     OptionMap {
         flags: "preflight",
         host_type: "PreflightOptions",
-        fields: &[("profile", &["profile"])],
+        fields: &[("profile", &["profile"]), ("spec", &["print"])],
         unflagged: &[],
         not_options: &[
             ("doc", "the document: paged.open's path"),
+            (
+                "strict",
+                "how the command exits; a script reads the report's `ok`",
+            ),
             (
                 "json",
                 "how the command prints its report; a script receives it as a value",

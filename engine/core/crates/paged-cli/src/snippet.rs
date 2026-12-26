@@ -43,7 +43,7 @@ pub fn export(doc: &Path, assets: &DocumentOptions, items: &[String], out: &Path
         })
         .collect::<Result<Vec<_>>>()?;
     let text = paged_snippet::export_snippet(session.model()?, &ids).map_err(|e| anyhow!(e))?;
-    std::fs::write(out, text.as_bytes()).with_context(|| format!("write {}", out.display()))?;
+    paged_host::write_whole(out, text.as_bytes())?;
     println!("{} — idms, {} bytes", out.display(), text.len());
     Ok(())
 }
@@ -84,7 +84,7 @@ pub fn place(
     )
     .map_err(|e| anyhow!(e))?;
     let bytes = export_bytes(&mut session, format, pdf)?;
-    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    paged_host::write_whole(out, &bytes)?;
     println!(
         "{} — {format}, {} bytes: {} item(s) placed",
         out.display(),

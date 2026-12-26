@@ -16,6 +16,7 @@ workspace = true
 schema = ["dep:schemars", "paged-model/schema", "paged-template/schema"]
 
 [dependencies]
+bytes = { workspace = true }
 paged-model = { path = "../paged-model", features = ["wire"] }
 paged-scene = { path = "../paged-scene" }
 paged-template = { path = "../paged-template" }
@@ -54,7 +55,6 @@ idml-import = { path = "../idml-import" }
 paged-gen = { path = "../paged-gen" }
 paged-renderer = { path = "../paged-renderer" }
 paged-compose = { path = "../paged-compose" }
-bytes = { workspace = true }
 # W1.16 — the anchored-object round-trip test builds an in-memory IDML
 # package (anchored frame nested in a story) to drive `Document::open`.
 zip = { workspace = true }

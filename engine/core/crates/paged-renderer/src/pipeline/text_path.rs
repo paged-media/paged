@@ -848,17 +848,9 @@ pub(super) fn emit_text_path_into(
     let mut text = String::new();
     // Faces are indexed; outline + font_id parallel arrays.
     let mut face_bytes: Vec<Bytes> = Vec::new();
+    let mut face_wghts: Vec<f32> = Vec::new();
+    // The outline ids, the weight mixed in as the body text's are.
     let mut face_font_ids: Vec<u32> = Vec::new();
-
-    let find_or_push_face =
-        |bytes: &Bytes, face_bytes: &mut Vec<Bytes>, face_font_ids: &mut Vec<u32>| -> usize {
-            if let Some(i) = face_bytes.iter().position(|b| b.as_ptr() == bytes.as_ptr()) {
-                return i;
-            }
-            face_bytes.push(bytes.clone());
-            face_font_ids.push(font_id(bytes));
-            face_bytes.len() - 1
-        };
 
     let default_paint = options.fallback_text_paint;
     for paragraph in &parsed_story.story.paragraphs {
@@ -891,7 +883,17 @@ pub(super) fn emit_text_path_into(
             let Some(face_bytes_b) = face_bytes_b else {
                 continue;
             };
-            let face_idx = find_or_push_face(&face_bytes_b, &mut face_bytes, &mut face_font_ids);
+            let wght = wght_for_font_style(resolved.font_style.as_deref());
+            let outline_id = font_id(&face_bytes_b) ^ wght.to_bits();
+            let face_idx = face_font_ids
+                .iter()
+                .position(|id| *id == outline_id)
+                .unwrap_or_else(|| {
+                    face_bytes.push(face_bytes_b.clone());
+                    face_wghts.push(wght);
+                    face_font_ids.push(outline_id);
+                    face_bytes.len() - 1
+                });
             let point_size = resolved.point_size.unwrap_or(options.default_point_size);
             let paint = resolved
                 .fill_color
@@ -910,7 +912,7 @@ pub(super) fn emit_text_path_into(
             // on a miss (e.g. a run whose bytes resolved through the
             // fallback path that `harvest_face_keys` didn't see).
             let font_id = font_id(&face_bytes_b);
-            let wght_bits = wght_for_font_style(resolved.font_style.as_deref()).to_bits();
+            let wght_bits = wght.to_bits();
             let owned_face: Option<paged_text::Face> =
                 if font_table.face(font_id, wght_bits).is_none() {
                     let Some(mut rf) = paged_text::Face::from_bytes(&face_bytes_b, 0) else {
@@ -963,8 +965,8 @@ pub(super) fn emit_text_path_into(
     // `face_bytes` / `face_font_ids` so per-glyph emit can index in
     // O(1).
     let mut outline_faces: Vec<Option<ttf_parser::Face>> = Vec::with_capacity(face_bytes.len());
-    for b in &face_bytes {
-        outline_faces.push(ttf_parser::Face::parse(b.as_ref(), 0).ok());
+    for (b, wght) in face_bytes.iter().zip(&face_wghts) {
+        outline_faces.push(outline_face(b, *wght));
     }
 
     // Total text width in pt (advance precision is 1/64).
@@ -977,9 +979,11 @@ pub(super) fn emit_text_path_into(
     // over which the text flows; outside this range the path is
     // visible but the text doesn't draw. Clamp to the tessellated
     // path so a bogus bracket doesn't shoot glyphs off the end.
-    let start_b = text_path.start_bracket.unwrap_or(0.0).clamp(0.0, total_len);
-    let end_b = text_path
-        .end_bracket
+    let set = |bracket: Option<f32>| bracket.filter(|b| b.is_finite());
+    let start_b = set(text_path.start_bracket)
+        .unwrap_or(0.0)
+        .clamp(0.0, total_len);
+    let end_b = set(text_path.end_bracket)
         .unwrap_or(total_len)
         .clamp(start_b, total_len);
     let usable_len = (end_b - start_b).max(0.0);
@@ -1128,9 +1132,7 @@ pub(super) fn emit_text_path_into(
             runs.push(paged_compose::GlyphRunEntry {
                 command_index: page.list.commands.len() as u32,
                 font_id: face_font_ids[g.face_idx],
-                // text-on-path never mixes a wght into its ids, so the
-                // outline id IS the byte-resolvable one.
-                face_id: Some(face_font_ids[g.face_idx]),
+                face: font_table.font_ref(face_font_ids[g.face_idx]).face,
                 glyph_id: g.glyph_id,
                 font_size: g.point_size,
                 transform: final_xf,

@@ -1,0 +1,8 @@
+$ paged preflight blank.paged --spec spec.json
+--- exit: 0
+--- stdout
+preflight print: 1 error(s), 0 warning(s)
+error	print.outputIntent	the printer needs an output intent and none is loaded
+unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
+--- stderr
+(empty)

@@ -162,7 +162,7 @@ fn a_part_whose_image_blob_is_gone_names_the_blob() {
     let mut doc = paged_scene::Document::default();
     let mut spread = paged_model::Spread::default();
     let mut rect = paged_model::Rectangle::new("r1", paged_model::Bounds::ZERO);
-    rect.image_bytes = Some(vec![1, 2, 3, 4]);
+    rect.image_bytes = Some(vec![1, 2, 3, 4].into());
     spread.rectangles.push(rect);
     doc.spreads.push(paged_scene::ParsedSpread {
         src: "Spreads/Spread_s1.xml".into(),
@@ -170,7 +170,7 @@ fn a_part_whose_image_blob_is_gone_names_the_blob() {
     });
     let (pgm, blobs) = paged_store::to_parts(&doc).expect("parts");
     assert_eq!(blobs.len(), 1, "the image is one blob part");
-    let by_name: std::collections::HashMap<String, Vec<u8>> = blobs
+    let by_name: std::collections::HashMap<String, bytes::Bytes> = blobs
         .iter()
         .map(|(path, bytes)| {
             (

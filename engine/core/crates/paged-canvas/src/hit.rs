@@ -336,6 +336,66 @@ impl CanvasModel {
         hits.into_iter().map(|(_, id)| id).collect()
     }
 
+    /// The item that draws `rect` (page-local `[top, left, bottom, right]`)
+    /// on the page: the one whose box is `rect`'s to a few points, else the
+    /// smallest one around its middle. Unlike a hit test it finds locked
+    /// items and those under others. For a check that measured the drawn
+    /// page and names what it found.
+    pub fn item_drawing(&self, page_id: &PageId, rect: [f32; 4]) -> Option<ElementId> {
+        const SAME_BOX_PT: f32 = 4.0;
+        let page = self.page(page_id)?;
+        let [t, l, b, r] = rect;
+        let corners = [(l, t), (r, t), (r, b), (l, b)].map(|p| {
+            let (x, y) = invert_spread_transform(page.spread_transform, p);
+            (x + page.spread_origin.0, y + page.spread_origin.1)
+        });
+        let fold = |f: fn(f32, f32) -> f32, i: f32, x: bool| {
+            corners.iter().map(|c| if x { c.0 } else { c.1 }).fold(i, f)
+        };
+        let (l, r) = (
+            fold(f32::min, f32::INFINITY, true),
+            fold(f32::max, f32::NEG_INFINITY, true),
+        );
+        let (t, b) = (
+            fold(f32::min, f32::INFINITY, false),
+            fold(f32::max, f32::NEG_INFINITY, false),
+        );
+        let (cx, cy) = ((l + r) * 0.5, (t + b) * 0.5);
+        let designmap = &self.scene().designmap;
+        let renders = paged_scene::build_layer_render_map(designmap);
+        let layer_z = paged_scene::layer_z_index(designmap);
+        let spread = self.scene().spreads.iter().find(|s| {
+            s.spread
+                .pages
+                .iter()
+                .any(|p| p.self_id.as_deref() == Some(page_id.as_str()))
+        })?;
+        let mut same: Option<(f32, ElementId)> = None;
+        let mut around: Option<(f32, ElementId)> = None;
+        for c in collect_candidates(&spread.spread, &layer_z) {
+            if !paged_scene::lookup_layer_render_visible(&renders, c.item_layer.as_deref()) {
+                continue;
+            }
+            let q = transform_bbox(c.bounds, c.item_transform);
+            let off = [q.left - l, q.right - r, q.top - t, q.bottom - b]
+                .into_iter()
+                .fold(0.0f32, |m, d| m.max(d.abs()));
+            if off <= SAME_BOX_PT && same.as_ref().is_none_or(|(o, _)| off < *o) {
+                same = Some((off, c.element_id.clone()));
+            }
+            let area = (q.right - q.left) * (q.bottom - q.top);
+            if q.left <= cx
+                && cx <= q.right
+                && q.top <= cy
+                && cy <= q.bottom
+                && around.as_ref().is_none_or(|(a, _)| area < *a)
+            {
+                around = Some((area, c.element_id.clone()));
+            }
+        }
+        same.or(around).map(|(_, id)| id)
+    }
+
     /// Hit-test a document-space point inside a page. Returns the
     /// topmost selectable element under the point, in paint order.
     ///

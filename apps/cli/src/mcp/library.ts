@@ -40,6 +40,7 @@ import {
   readFileSync,
   readSync,
   renameSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -137,6 +138,13 @@ export async function loadRepositoryWasm(dir: string): Promise<RepoModule> {
   return mod;
 }
 
+/**
+ * Whether `dir` holds a document: `meta.json` is written last, but an import
+ * before it was could fail with only that written.
+ */
+const complete = (dir: string): boolean =>
+  existsSync(join(dir, "meta.json")) && existsSync(join(dir, "refs.json"));
+
 export const validName = (name: string): boolean =>
   /^[a-z0-9-]{1,64}$/.test(name);
 
@@ -168,7 +176,7 @@ export class DiskLibrary {
 
   /** Whether the library holds a document named `name`. */
   exists(name: string): boolean {
-    return validName(name) && existsSync(join(this.dir(name), "meta.json"));
+    return validName(name) && complete(this.dir(name));
   }
 
   list(): Record<string, unknown>[] {
@@ -176,11 +184,9 @@ export class DiskLibrary {
     if (!existsSync(repos)) return [];
     const out: Record<string, unknown>[] = [];
     for (const d of readdirSync(repos)) {
-      const meta = join(repos, d, "meta.json");
-      if (existsSync(meta))
-        out.push(
-          JSON.parse(readFileSync(meta, "utf8")) as Record<string, unknown>,
-        );
+      if (!complete(join(repos, d))) continue;
+      const meta = readFileSync(join(repos, d, "meta.json"), "utf8");
+      out.push(JSON.parse(meta) as Record<string, unknown>);
     }
     return out.sort(
       (a, b) => Number(b["updatedAt"] ?? 0) - Number(a["updatedAt"] ?? 0),
@@ -190,7 +196,7 @@ export class DiskLibrary {
   /** The repository `name`, with its commits, trees and chunk lists read in. */
   open(name: string): WasmRepository {
     const dir = this.dir(name);
-    if (!existsSync(join(dir, "meta.json")))
+    if (!complete(dir))
       throw new Error(`no document \`${name}\` in ${this.root}`);
     const repo = new this.mod.Repository(LOCAL_OWNER);
     const packs = join(dir, "packs");
@@ -272,17 +278,15 @@ export class DiskLibrary {
   /** Opens a file as a new document named `name`; returns the head. */
   import(name: string, file: Uint8Array, fileName: string): string {
     const dir = this.dir(name);
-    if (existsSync(join(dir, "meta.json")))
-      throw new Error(`a document named \`${name}\` exists`);
-    mkdirSync(join(dir, "packs"), { recursive: true });
+    if (complete(dir)) throw new Error(`a document named \`${name}\` exists`);
     const now = Date.now();
-    writeFileSync(
-      join(dir, "meta.json"),
-      JSON.stringify({ id: name, name, createdAt: now, updatedAt: now }),
-    );
     const repo = new this.mod.Repository(LOCAL_OWNER);
     try {
+      // In memory first: a file that is no document leaves nothing.
       const head = repo.importFile(file, fileName, "main", LOCAL_OWNER, now);
+      // What an import that did not finish left.
+      for (const left of ["packs", "refs.json", "evidence.jsonl", "meta.json"])
+        rmSync(join(dir, left), { recursive: true, force: true });
       this.persist(name, repo);
       return head;
     } finally {

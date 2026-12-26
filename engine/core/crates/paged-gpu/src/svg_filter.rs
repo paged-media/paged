@@ -18,8 +18,10 @@
 
 //! SVG filter effects (`filter="url(#f)"`) on a placed SVG.
 //!
-//! `usvg` resolves a filter into its region and a list of primitives,
-//! each with its subregion, colour space and inputs in user space. This
+//! `usvg` reads a filter into its region and a list of primitives, each
+//! with its subregion, colour space and inputs in user space, its numbers
+//! as the file wrote them: a value the specification does not allow is
+//! caught here, where a primitive reads it. This
 //! runs them over the filtered group's pixels as the Filter Effects
 //! specification describes, at the device scale the SVG is drawn at.
 //! Every image is premultiplied RGBA8 over the whole layer and records
@@ -34,10 +36,26 @@
 use std::rc::Rc;
 use std::sync::OnceLock;
 
-use usvg::filter::{self as fe, ColorInterpolation as Space, Input, Kind};
+use usvg::filtra_types::{self as fe, Input, Primitive};
 use vello_cpu::kurbo::{Affine, Point, Rect};
 
 use crate::blur;
+
+/// The colour space an image holds or a primitive works in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Space {
+    Srgb,
+    LinearRgb,
+}
+
+impl From<fe::ColorInterpolation> for Space {
+    fn from(c: fe::ColorInterpolation) -> Self {
+        match c {
+            fe::ColorInterpolation::LinearRgb => Space::LinearRgb,
+            fe::ColorInterpolation::Srgb | fe::ColorInterpolation::Auto => Space::Srgb,
+        }
+    }
+}
 
 /// A layer's pixels: premultiplied RGBA8, row-major.
 #[derive(Clone)]
@@ -138,13 +156,30 @@ fn int_rect(r: Rect) -> Option<IRect> {
     })
 }
 
+/// A `usvg` rectangle as the user-space one it is.
+pub(crate) fn user_rect(r: usvg::NonZeroRect) -> Rect {
+    Rect::new(
+        r.left() as f64,
+        r.top() as f64,
+        r.right() as f64,
+        r.bottom() as f64,
+    )
+}
+
+/// A primitive's subregion; `None` when it has no area.
+fn subregion(r: fe::Rect) -> Option<Rect> {
+    let (x, y) = (r.x as f64, r.y as f64);
+    (r.width > 0.0 && r.height > 0.0)
+        .then(|| Rect::new(x, y, x + r.width as f64, y + r.height as f64))
+}
+
 /// The device-space box around a user-space rectangle.
-pub(crate) fn device_rect(r: usvg::NonZeroRect, ts: Affine) -> Rect {
+pub(crate) fn device_rect(r: Rect, ts: Affine) -> Rect {
     let corners = [
-        Point::new(r.left() as f64, r.top() as f64),
-        Point::new(r.right() as f64, r.top() as f64),
-        Point::new(r.right() as f64, r.bottom() as f64),
-        Point::new(r.left() as f64, r.bottom() as f64),
+        Point::new(r.x0, r.y0),
+        Point::new(r.x1, r.y0),
+        Point::new(r.x1, r.y1),
+        Point::new(r.x0, r.y1),
     ]
     .map(|p| ts * p);
     let mut out = Rect::from_points(corners[0], corners[1]);
@@ -186,8 +221,8 @@ fn linear_to_srgb_table() -> &'static [u8; 256] {
 
 fn table(to: Space) -> &'static [u8; 256] {
     match to {
-        Space::LinearRGB => srgb_to_linear_table(),
-        Space::SRGB => linear_to_srgb_table(),
+        Space::LinearRgb => srgb_to_linear_table(),
+        Space::Srgb => linear_to_srgb_table(),
     }
 }
 
@@ -253,14 +288,19 @@ impl Img {
     }
 }
 
-/// A colour (sRGB, 0..=255) at `opacity`, premultiplied, in `space`.
-fn flood_px(c: usvg::Color, opacity: f32, space: Space) -> [u8; 4] {
-    let mut rgb = [c.red, c.green, c.blue];
-    if space == Space::LinearRGB {
-        let t = srgb_to_linear_table();
-        rgb = rgb.map(|v| t[v as usize]);
+/// A filter colour's channels, 0..=255, in `space`.
+fn rgb8(c: fe::Color, space: Space) -> [u8; 3] {
+    let rgb = [c.r, c.g, c.b].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+    match space {
+        Space::Srgb => rgb,
+        Space::LinearRgb => rgb.map(|v| srgb_to_linear_table()[v as usize]),
     }
-    let a = (opacity.clamp(0.0, 1.0) * 255.0).round() as u8;
+}
+
+/// A colour at `opacity`, premultiplied, in `space`.
+fn flood_px(c: fe::Color, opacity: f32, space: Space) -> [u8; 4] {
+    let rgb = rgb8(c, space);
+    let a = (c.with_opacity(opacity).a * 255.0).round() as u8;
     premultiply([rgb[0], rgb[1], rgb[2], a])
 }
 
@@ -275,21 +315,28 @@ pub(crate) type DrawGroup<'a> = dyn FnMut(&usvg::Group, Affine, u32, u32) -> Buf
 /// cannot apply (an empty or unbounded region, no primitives) leaves the
 /// layer empty: the specification does not render an element whose
 /// filter is in error.
-pub(crate) fn apply(filter: &fe::Filter, ts: Affine, layer: &mut Buf, draw: &mut DrawGroup<'_>) {
+pub(crate) fn apply(
+    filter: &usvg::filter::Filter,
+    ts: Affine,
+    layer: &mut Buf,
+    draw: &mut DrawGroup<'_>,
+) {
     let full = IRect {
         x0: 0,
         y0: 0,
         x1: layer.w as i32,
         y1: layer.h as i32,
     };
-    let region = int_rect(device_rect(filter.rect(), ts)).and_then(|r| r.intersect(full));
-    let prims = filter.primitives();
+    let region =
+        int_rect(device_rect(user_rect(filter.rect()), ts)).and_then(|r| r.intersect(full));
+    let prims = filter.nodes();
     let (Some(region), false) = (region, prims.is_empty()) else {
         layer.clear();
         return;
     };
     let mut run = Run {
         prims,
+        subregions: filter.subregions(),
         ts,
         scale: axis_scale(ts),
         region,
@@ -297,15 +344,12 @@ pub(crate) fn apply(filter: &fe::Filter, ts: Affine, layer: &mut Buf, draw: &mut
         alpha: None,
         results: vec![None; prims.len()],
     };
-    // Which result each reference names (the latest before it with that
-    // name), so a result is dropped after its last reader.
+    // A result is dropped after its last reader.
     let mut last_use = vec![0usize; prims.len()];
     for (k, p) in prims.iter().enumerate() {
-        for input in inputs(p.kind()) {
-            if let Input::Reference(name) = input {
-                if let Some(j) = run.resolve(k, name) {
-                    last_use[j] = last_use[j].max(k);
-                }
+        for input in &p.inputs {
+            if let Input::Result(j) = input {
+                last_use[*j] = last_use[*j].max(k);
             }
         }
     }
@@ -319,33 +363,15 @@ pub(crate) fn apply(filter: &fe::Filter, ts: Affine, layer: &mut Buf, draw: &mut
         }
     }
     let out = run.results.pop().flatten().expect("the last result");
-    let mut buf = out.into_space(Space::SRGB).take();
+    let mut buf = out.into_space(Space::Srgb).take();
     buf.keep_only(Some(region));
     *layer = buf;
 }
 
-fn inputs(kind: &Kind) -> Vec<&Input> {
-    match kind {
-        Kind::Blend(f) => vec![f.input1(), f.input2()],
-        Kind::Composite(f) => vec![f.input1(), f.input2()],
-        Kind::DisplacementMap(f) => vec![f.input1(), f.input2()],
-        Kind::Merge(f) => f.inputs().iter().collect(),
-        Kind::ColorMatrix(f) => vec![f.input()],
-        Kind::ComponentTransfer(f) => vec![f.input()],
-        Kind::ConvolveMatrix(f) => vec![f.input()],
-        Kind::DiffuseLighting(f) => vec![f.input()],
-        Kind::SpecularLighting(f) => vec![f.input()],
-        Kind::DropShadow(f) => vec![f.input()],
-        Kind::GaussianBlur(f) => vec![f.input()],
-        Kind::Morphology(f) => vec![f.input()],
-        Kind::Offset(f) => vec![f.input()],
-        Kind::Tile(f) => vec![f.input()],
-        Kind::Flood(_) | Kind::Image(_) | Kind::Turbulence(_) => vec![],
-    }
-}
-
 struct Run<'a> {
-    prims: &'a [fe::Primitive],
+    prims: &'a [fe::Node<usvg::Group>],
+    /// Each primitive's subregion, its defaults resolved (user space).
+    subregions: Vec<fe::Rect>,
     ts: Affine,
     scale: (f32, f32),
     region: IRect,
@@ -355,14 +381,16 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    fn resolve(&self, k: usize, name: &str) -> Option<usize> {
-        (0..k).rev().find(|&j| self.prims[j].result() == name)
+    /// The `n`th input of primitive `k`.
+    fn input(&mut self, k: usize, n: usize) -> Img {
+        let input = self.prims[k].inputs.get(n);
+        self.image(input.copied().unwrap_or(Input::SourceGraphic))
     }
 
-    fn input(&mut self, k: usize, input: &Input) -> Img {
+    fn image(&mut self, input: Input) -> Img {
         let source = |buf: Rc<Buf>, region| Img {
             buf,
-            space: Space::SRGB,
+            space: Space::Srgb,
             region,
         };
         match input {
@@ -381,12 +409,10 @@ impl Run<'_> {
                     .clone();
                 source(alpha, self.region)
             }
-            Input::Reference(name) => {
-                match self.resolve(k, name).and_then(|j| self.results[j].clone()) {
-                    Some(img) => img,
-                    None => source(self.source.clone(), self.region),
-                }
-            }
+            Input::Result(j) => match &self.results[j] {
+                Some(img) => img.clone(),
+                None => source(self.source.clone(), self.region),
+            },
         }
     }
 
@@ -397,22 +423,15 @@ impl Run<'_> {
     fn primitive(&mut self, k: usize, draw: &mut DrawGroup<'_>) -> Img {
         let prims = self.prims;
         let p = &prims[k];
-        let space = p.color_interpolation();
+        let space = Space::from(p.color_interpolation);
         let (sx, sy) = self.scale;
-        let mut sub = int_rect(device_rect(p.rect(), self.ts));
-        // An offset keeps the subregion of what it moves.
-        if let Kind::Offset(f) = p.kind() {
-            if let Input::Reference(name) = f.input() {
-                if let Some(img) = self.resolve(k, name).and_then(|j| self.results[j].as_ref()) {
-                    sub = Some(img.region);
-                }
-            }
-        }
+        let user = subregion(self.subregions[k]);
+        let sub = user.and_then(|r| int_rect(device_rect(r, self.ts)));
         let clip = sub.and_then(|s| s.intersect(self.region));
-        let (buf, space) = match p.kind() {
-            Kind::GaussianBlur(f) => {
-                let input = self.input(k, f.input());
-                let (dx, dy) = (f.std_dev_x().get() * sx, f.std_dev_y().get() * sy);
+        let (buf, space) = match &p.primitive {
+            Primitive::GaussianBlur(f) => {
+                let input = self.input(k, 0);
+                let (dx, dy) = (deviation(f.std_dev_x) * sx, deviation(f.std_dev_y) * sy);
                 if dx <= 1e-6 && dy <= 1e-6 {
                     let s = input.space;
                     (input.take(), s)
@@ -422,127 +441,126 @@ impl Run<'_> {
                     (buf, space)
                 }
             }
-            Kind::Offset(f) => {
-                let input = self.input(k, f.input());
+            Primitive::Offset(f) => {
+                let input = self.input(k, 0);
                 let s = input.space;
-                let (dx, dy) = (f.dx() * sx, f.dy() * sy);
+                let (dx, dy) = (f.dx * sx, f.dy * sy);
                 if dx.abs() <= 1e-6 && dy.abs() <= 1e-6 {
                     (input.take(), s)
                 } else {
                     (shift(&input.buf, dx.round() as i32, dy.round() as i32), s)
                 }
             }
-            Kind::Flood(f) => {
+            Primitive::Flood(f) => {
                 let mut buf = self.blank();
-                buf.px
-                    .fill(flood_px(f.color(), f.opacity().get(), Space::SRGB));
-                (buf, Space::SRGB)
+                buf.px.fill(flood_px(f.color, f.opacity, Space::Srgb));
+                (buf, Space::Srgb)
             }
-            Kind::DropShadow(f) => {
-                let input = self.input(k, f.input()).into_space(space);
+            Primitive::DropShadow(f) => {
+                let input = self.input(k, 0).into_space(space);
                 (drop_shadow(f, &input.buf, space, self.scale), space)
             }
-            Kind::Composite(f) => {
-                let a = self.input(k, f.input1()).into_space(space);
-                let b = self.input(k, f.input2()).into_space(space);
-                (composite(f.operator(), &a.buf, &b.buf), space)
+            Primitive::Composite(f) => {
+                let a = self.input(k, 0).into_space(space);
+                let b = self.input(k, 1).into_space(space);
+                (composite(f.operator, &a.buf, &b.buf), space)
             }
-            Kind::Merge(f) => {
+            Primitive::Merge(_) => {
                 let mut acc = self.blank();
-                for input in f.inputs() {
-                    let img = self.input(k, input).into_space(space);
+                for n in 0..p.inputs.len() {
+                    let img = self.input(k, n).into_space(space);
                     for (d, s) in acc.px.iter_mut().zip(img.buf.px.iter()) {
                         *d = over(*s, *d);
                     }
                 }
                 (acc, space)
             }
-            Kind::Blend(f) => {
-                let a = self.input(k, f.input1()).into_space(space);
-                let b = self.input(k, f.input2()).into_space(space);
-                (blend(f.mode(), &a.buf, &b.buf), space)
+            Primitive::Blend(f) => {
+                let a = self.input(k, 0).into_space(space);
+                let b = self.input(k, 1).into_space(space);
+                (blend(f.mode, &a.buf, &b.buf), space)
             }
-            Kind::ColorMatrix(f) => {
-                let mut buf = self.input(k, f.input()).into_space(space).take();
-                color_matrix(f.kind(), &mut buf);
+            Primitive::ColorMatrix(f) => {
+                let mut buf = self.input(k, 0).into_space(space).take();
+                color_matrix(f, &mut buf);
                 (buf, space)
             }
-            Kind::ComponentTransfer(f) => {
-                let mut buf = self.input(k, f.input()).into_space(space).take();
+            Primitive::ComponentTransfer(f) => {
+                let mut buf = self.input(k, 0).into_space(space).take();
                 component_transfer(f, &mut buf);
                 (buf, space)
             }
-            Kind::ConvolveMatrix(f) => {
-                let input = self.input(k, f.input()).into_space(space);
-                (convolve(f, &input.buf), space)
+            Primitive::ConvolveMatrix(f) => {
+                let input = self.input(k, 0).into_space(space);
+                match Kernel::new(f) {
+                    Some(kernel) => (convolve(&kernel, &input.buf), space),
+                    // A kernel with the wrong number of entries passes
+                    // the input through.
+                    None => (input.take(), space),
+                }
             }
-            Kind::Morphology(f) => {
-                let input = self.input(k, f.input()).into_space(space);
-                let (rx, ry) = (f.radius_x().get() * sx, f.radius_y().get() * sy);
-                if rx > 0.0 && ry > 0.0 {
-                    (morphology(f.operator(), rx, ry, &input.buf), space)
+            Primitive::Morphology(f) => {
+                let input = self.input(k, 0).into_space(space);
+                let (rx, ry) = (f.radius_x, f.radius_y);
+                // A negative radius, or none on either axis, passes the
+                // input through; a zero on one axis leaves that axis alone.
+                if rx >= 0.0 && ry >= 0.0 && rx + ry > 0.0 {
+                    (morphology(f.operator, rx * sx, ry * sy, &input.buf), space)
                 } else {
                     (input.take(), space)
                 }
             }
-            Kind::Tile(f) => {
-                let input = self.input(k, f.input());
+            Primitive::Tile(_) => {
+                let input = self.input(k, 0);
                 let s = input.space;
                 (tile(&input.buf, input.region), s)
             }
-            Kind::Image(f) => {
+            Primitive::Image(f) => {
                 let at = sub.map_or((0, 0), |r| (r.x0, r.y0));
                 let place = Affine::new([sx as f64, 0.0, 0.0, sy as f64, at.0 as f64, at.1 as f64]);
-                (
-                    draw(f.root(), place, self.source.w, self.source.h),
-                    Space::SRGB,
-                )
+                (draw(f, place, self.source.w, self.source.h), Space::Srgb)
             }
-            Kind::DisplacementMap(f) => {
-                let input = self.input(k, f.input1());
+            Primitive::DisplacementMap(f) => {
+                let input = self.input(k, 0);
                 let s = input.space;
-                let map = self.input(k, f.input2()).into_space(space);
+                let map = self.input(k, 1).into_space(space);
                 (displace(f, &input.buf, &map.buf, self.scale), s)
             }
-            Kind::Turbulence(f) => {
+            Primitive::Turbulence(f) => {
                 let mut buf = self.blank();
                 if let Some(c) = clip {
-                    turbulence(f, p.rect(), self.ts, c, &mut buf);
+                    turbulence(f, self.subregions[k], self.ts, c, &mut buf);
                 }
                 (buf, space)
             }
-            Kind::DiffuseLighting(f) => {
-                let input = self.input(k, f.input());
-                let light = Light::new(f.light_source(), self.ts);
-                let color = light_color(f.lighting_color(), space);
+            Primitive::DiffuseLighting(f) => {
+                let input = self.input(k, 0);
+                let light = Light::new(f.light_source, self.ts);
+                let color = rgb8(f.lighting_color, space).map(f32::from);
                 (
                     lighting(
                         &input.buf,
                         &light,
-                        f.surface_scale(),
+                        f.surface_scale,
                         color,
-                        Shade::Diffuse(f.diffuse_constant()),
+                        Shade::Diffuse(f.diffuse_constant),
                     ),
                     space,
                 )
             }
-            Kind::SpecularLighting(f) => {
-                let input = self.input(k, f.input());
-                let light = Light::new(f.light_source(), self.ts);
-                let color = light_color(f.lighting_color(), space);
-                let shade = Shade::Specular(f.specular_constant(), f.specular_exponent());
+            Primitive::SpecularLighting(f) => {
+                let input = self.input(k, 0);
+                let light = Light::new(f.light_source, self.ts);
+                let color = rgb8(f.lighting_color, space).map(f32::from);
+                let shade = Shade::Specular(f.specular_constant, f.specular_exponent);
                 (
-                    lighting(&input.buf, &light, f.surface_scale(), color, shade),
+                    lighting(&input.buf, &light, f.surface_scale, color, shade),
                     space,
                 )
             }
         };
         let mut buf = buf;
-        // An offset moves content within the filter region, whatever its
-        // subregion says, and keeps that subregion for what reads it (an
-        // `feTile`), as resvg does.
-        let offset = matches!(p.kind(), Kind::Offset(_));
-        buf.keep_only(if offset { Some(self.region) } else { clip });
+        buf.keep_only(clip);
         Img {
             buf: Rc::new(buf),
             space,
@@ -552,6 +570,11 @@ impl Run<'_> {
 }
 
 // ── Primitives ───────────────────────────────────────────────────────
+
+/// A standard deviation as the blur takes it: a negative one is none.
+fn deviation(v: f32) -> f32 {
+    v.max(0.0)
+}
 
 /// Below this σ (device px) a blur takes the exact Gaussian; from it up,
 /// five boxes. Box widths are whole pixels, so below it their variance
@@ -609,19 +632,19 @@ fn drop_shadow(f: &fe::DropShadow, input: &Buf, space: Space, (sx, sy): (f32, f3
         h: input.h,
         px: input.px.iter().map(|p| [0, 0, 0, p[3]]).collect(),
     };
-    let (bx, by) = (f.std_dev_x().get() * sx, f.std_dev_y().get() * sy);
+    let (bx, by) = (deviation(f.std_dev_x) * sx, deviation(f.std_dev_y) * sy);
     if bx > 1e-6 || by > 1e-6 {
         gaussian(&mut shadow, bx, by);
     }
-    let color = flood_px(f.color(), f.opacity().get(), space);
+    let color = flood_px(f.color, f.opacity, space);
     for p in &mut shadow.px {
         let a = p[3];
         *p = color.map(|c| mul8(c, a));
     }
     let mut out = shift(
         &shadow,
-        (f.dx() * sx).round() as i32,
-        (f.dy() * sy).round() as i32,
+        (f.dx * sx).round() as i32,
+        (f.dy * sy).round() as i32,
     );
     for (d, s) in out.px.iter_mut().zip(input.px.iter()) {
         *d = over(*s, *d);
@@ -665,6 +688,7 @@ fn composite(op: fe::CompositeOperator, a: &Buf, b: &Buf) -> Buf {
             Op::Out => (255 - d[3], 0),
             Op::Atop => (d[3], 255 - s[3]),
             Op::Xor => (255 - d[3], 255 - s[3]),
+            Op::Lighter => (255, 255),
             Op::Arithmetic { .. } => unreachable!(),
         };
         *o =
@@ -675,7 +699,7 @@ fn composite(op: fe::CompositeOperator, a: &Buf, b: &Buf) -> Buf {
 
 /// `feBlend`: `a` (in) blended onto `b` (in2), the W3C compositing
 /// formula `co = cs·(1 − αb) + cb·(1 − αs) + αs·αb·B(Cb, Cs)`.
-fn blend(mode: usvg::BlendMode, a: &Buf, b: &Buf) -> Buf {
+fn blend(mode: fe::BlendMode, a: &Buf, b: &Buf) -> Buf {
     let mut out = Buf::new(a.w, a.h);
     for ((o, s), d) in out.px.iter_mut().zip(&a.px).zip(&b.px) {
         if s[3] == 0 {
@@ -709,9 +733,9 @@ fn blend(mode: usvg::BlendMode, a: &Buf, b: &Buf) -> Buf {
 
 /// `B(Cb, Cs)` of an SVG blend mode: the shared formulas, with colour
 /// burn in the W3C order SVG specifies.
-fn blend_rgb(mode: usvg::BlendMode, cb: [f32; 3], cs: [f32; 3]) -> [f32; 3] {
+fn blend_rgb(mode: fe::BlendMode, cb: [f32; 3], cs: [f32; 3]) -> [f32; 3] {
+    use fe::BlendMode as M;
     use paged_blend::formulas as f;
-    use usvg::BlendMode as M;
     let sep = |b: fn(f32, f32) -> f32| std::array::from_fn(|c| b(cb[c], cs[c]));
     match mode {
         M::Normal => cs,
@@ -733,8 +757,8 @@ fn blend_rgb(mode: usvg::BlendMode, cb: [f32; 3], cs: [f32; 3]) -> [f32; 3] {
     }
 }
 
-fn color_matrix(kind: &fe::ColorMatrixKind, buf: &mut Buf) {
-    use fe::ColorMatrixKind as K;
+fn color_matrix(kind: &fe::ColorMatrix, buf: &mut Buf) {
+    use fe::ColorMatrix as K;
     let rgb3 = |m: [f32; 9]| {
         let mut full = [0.0f32; 20];
         for r in 0..3 {
@@ -744,10 +768,9 @@ fn color_matrix(kind: &fe::ColorMatrixKind, buf: &mut Buf) {
         full
     };
     let m: [f32; 20] = match kind {
-        K::Matrix(v) if v.len() == 20 => std::array::from_fn(|i| v[i]),
-        K::Matrix(_) => return,
+        K::Matrix(v) => *v,
         K::Saturate(s) => {
-            let s = s.get().max(0.0);
+            let s = s.max(0.0);
             rgb3([
                 0.213 + 0.787 * s,
                 0.715 - 0.715 * s,
@@ -845,7 +868,7 @@ fn transfer_table(f: &fe::TransferFunction) -> Option<[u8; 256]> {
 }
 
 fn component_transfer(f: &fe::ComponentTransfer, buf: &mut Buf) {
-    let tables = [f.func_r(), f.func_g(), f.func_b(), f.func_a()].map(transfer_table);
+    let tables = [&f.red, &f.green, &f.blue, &f.alpha].map(transfer_table);
     if tables.iter().all(Option::is_none) {
         return;
     }
@@ -860,14 +883,57 @@ fn component_transfer(f: &fe::ComponentTransfer, buf: &mut Buf) {
     }
 }
 
-fn convolve(f: &fe::ConvolveMatrix, src: &Buf) -> Buf {
-    let m = f.matrix();
-    let (cols, rows) = (m.columns() as i32, m.rows() as i32);
-    let (tx, ty) = (m.target_x() as i32, m.target_y() as i32);
+/// `feConvolveMatrix`'s attributes, checked.
+struct Kernel<'a> {
+    cols: usize,
+    rows: usize,
+    target: (i32, i32),
+    values: &'a [f32],
+    divisor: f32,
+    bias: f32,
+    edge_mode: fe::EdgeMode,
+    preserve_alpha: bool,
+}
+
+impl<'a> Kernel<'a> {
+    /// `None` when the kernel does not have `order` entries. A target
+    /// outside the kernel, or a divisor of zero, is the default one.
+    fn new(f: &'a fe::ConvolveMatrix) -> Option<Self> {
+        let (cols, rows) = (f.order_x as usize, f.order_y as usize);
+        if f.kernel.is_empty() || Some(f.kernel.len()) != cols.checked_mul(rows) {
+            return None;
+        }
+        let target = |t: Option<i32>, order: usize| match t {
+            Some(t) if t >= 0 && (t as usize) < order => t,
+            _ => (order / 2) as i32,
+        };
+        // Rounded, so a sum of zero that floating point misses is zero.
+        let sum = (f.kernel.iter().sum::<f32>() * 1e6).round() / 1e6;
+        let divisor = match f.divisor {
+            Some(d) if d != 0.0 && d.is_finite() => d,
+            _ if sum == 0.0 => 1.0,
+            _ => sum,
+        };
+        Some(Kernel {
+            cols,
+            rows,
+            target: (target(f.target_x, cols), target(f.target_y, rows)),
+            values: &f.kernel,
+            divisor,
+            bias: f.bias,
+            edge_mode: f.edge_mode,
+            preserve_alpha: f.preserve_alpha,
+        })
+    }
+}
+
+fn convolve(m: &Kernel<'_>, src: &Buf) -> Buf {
+    let (cols, rows) = (m.cols as i32, m.rows as i32);
+    let (tx, ty) = m.target;
     let (w, h) = (src.w as i32, src.h as i32);
-    let divisor = f.divisor().get();
-    let bias = f.bias();
-    let keep_alpha = f.preserve_alpha();
+    let divisor = m.divisor;
+    let bias = m.bias;
+    let keep_alpha = m.preserve_alpha;
     let mut out = Buf::new(src.w, src.h);
     for y in 0..h {
         for x in 0..w {
@@ -875,7 +941,7 @@ fn convolve(f: &fe::ConvolveMatrix, src: &Buf) -> Buf {
             for oy in 0..rows {
                 for ox in 0..cols {
                     let (mut px, mut py) = (x - tx + ox, y - ty + oy);
-                    match f.edge_mode() {
+                    match m.edge_mode {
                         fe::EdgeMode::None => {
                             if px < 0 || py < 0 || px >= w || py >= h {
                                 continue;
@@ -889,9 +955,13 @@ fn convolve(f: &fe::ConvolveMatrix, src: &Buf) -> Buf {
                             px = px.rem_euclid(w);
                             py = py.rem_euclid(h);
                         }
+                        fe::EdgeMode::Mirror => {
+                            px = mirror(px, w);
+                            py = mirror(py, h);
+                        }
                     }
                     // The kernel is applied rotated by 180°.
-                    let k = m.get((cols - ox - 1) as u32, (rows - oy - 1) as u32);
+                    let k = m.values[((rows - oy - 1) * cols + (cols - ox - 1)) as usize];
                     let mut p = src.px[(py * w + px) as usize];
                     if keep_alpha {
                         p = unpremultiply(p);
@@ -925,6 +995,17 @@ fn convolve(f: &fe::ConvolveMatrix, src: &Buf) -> Buf {
         }
     }
     out
+}
+
+/// `v` folded back into `0..n` at the image's edges, the edge pixel
+/// repeated.
+fn mirror(v: i32, n: i32) -> i32 {
+    let v = v.rem_euclid(2 * n);
+    if v < n {
+        v
+    } else {
+        2 * n - 1 - v
+    }
 }
 
 /// `feMorphology`: per channel the minimum (erode) or maximum (dilate)
@@ -991,14 +1072,14 @@ fn displace(f: &fe::DisplacementMap, src: &Buf, map: &Buf, (sx, sy): (f32, f32))
         fe::ColorChannel::B => p[2],
         fe::ColorChannel::A => p[3],
     };
-    let (kx, ky) = (f.scale() * sx, f.scale() * sy);
+    let (kx, ky) = (f.scale * sx, f.scale * sy);
     let mut out = Buf::new(src.w, src.h);
     let w = src.w as i32;
     for y in 0..src.h as i32 {
         for x in 0..w {
             let m = unpremultiply(map.px[(y * w + x) as usize]);
-            let dx = kx * (pick(m, f.x_channel_selector()) as f32 / 255.0 - 0.5);
-            let dy = ky * (pick(m, f.y_channel_selector()) as f32 / 255.0 - 0.5);
+            let dx = kx * (pick(m, f.x_channel) as f32 / 255.0 - 0.5);
+            let dy = ky * (pick(m, f.y_channel) as f32 / 255.0 - 0.5);
             out.px[(y * w + x) as usize] = src.get(
                 (x as f32 + dx).round() as i32,
                 (y as f32 + dy).round() as i32,
@@ -1187,33 +1268,36 @@ fn turbulence_at(
     sum
 }
 
-fn turbulence(f: &fe::Turbulence, sub: usvg::NonZeroRect, ts: Affine, clip: IRect, buf: &mut Buf) {
+fn turbulence(f: &fe::Turbulence, sub: fe::Rect, ts: Affine, clip: IRect, buf: &mut Buf) {
     let det = ts.determinant();
     if det.abs() < 1e-12 {
         return;
     }
     let inv = ts.inverse();
-    let noise = Noise::new(f.seed());
-    let fractal = f.kind() == fe::TurbulenceKind::FractalNoise;
-    let freq = (
-        f.base_frequency_x().get() as f64,
-        f.base_frequency_y().get() as f64,
-    );
-    let tile = f.stitch_tiles().then(|| {
-        [
-            sub.x() as f64,
-            sub.y() as f64,
-            sub.width() as f64,
-            sub.height() as f64,
-        ]
-    });
+    let noise = Noise::new(f.seed as i32);
+    let fractal = f.kind == fe::TurbulenceType::FractalNoise;
+    // A negative frequency or octave count is not a value: the attribute
+    // takes its initial one.
+    let (fx, fy) = (f.base_frequency_x, f.base_frequency_y);
+    let freq = if fx >= 0.0 && fy >= 0.0 {
+        (fx as f64, fy as f64)
+    } else {
+        (0.0, 0.0)
+    };
+    let octaves = u32::try_from(f.num_octaves).unwrap_or(1);
+    let tile = f.stitch_tiles.then_some([
+        sub.x as f64,
+        sub.y as f64,
+        sub.width as f64,
+        sub.height as f64,
+    ]);
     let w = buf.w as usize;
     for y in clip.y0..clip.y1 {
         for x in clip.x0..clip.x1 {
             let p = inv * Point::new(x as f64, y as f64);
             let mut c = [0u8; 4];
             for (ch, v) in c.iter_mut().enumerate() {
-                let t = turbulence_at(&noise, ch, [p.x, p.y], freq, f.num_octaves(), fractal, tile);
+                let t = turbulence_at(&noise, ch, [p.x, p.y], freq, octaves, fractal, tile);
                 let t = if fractal { (t + 1.0) / 2.0 } else { t };
                 *v = (t.clamp(0.0, 1.0) * 255.0).round() as u8;
             }
@@ -1263,32 +1347,27 @@ impl Light {
             [p.x as f32, p.y as f32, z * sz]
         };
         match source {
-            fe::LightSource::DistantLight(l) => {
+            fe::LightSource::Distant(l) => {
                 let (az, el) = (l.azimuth.to_radians(), l.elevation.to_radians());
                 Light::Distant([az.cos() * el.cos(), az.sin() * el.cos(), el.sin()])
             }
-            fe::LightSource::PointLight(l) => Light::Point(place(l.x, l.y, l.z)),
-            fe::LightSource::SpotLight(l) => {
+            fe::LightSource::Point(l) => Light::Point(place(l.x, l.y, l.z)),
+            fe::LightSource::Spot(l) => {
                 let at = place(l.x, l.y, l.z);
                 let to = place(l.points_at_x, l.points_at_y, l.points_at_z);
                 Light::Spot {
                     at,
                     dir: norm3(sub3(to, at)),
-                    exponent: l.specular_exponent.get(),
+                    exponent: if l.specular_exponent >= 0.0 {
+                        l.specular_exponent
+                    } else {
+                        1.0
+                    },
                     cone: l.limiting_cone_angle,
                 }
             }
         }
     }
-}
-
-fn light_color(c: usvg::Color, space: Space) -> [f32; 3] {
-    let mut rgb = [c.red, c.green, c.blue];
-    if space == Space::LinearRGB {
-        let t = srgb_to_linear_table();
-        rgb = rgb.map(|v| t[v as usize]);
-    }
-    rgb.map(|v| v as f32)
 }
 
 enum Shade {
@@ -1389,7 +1468,9 @@ mod tests {
         let svg = format!(
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">{body}</svg>"##
         );
-        let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("parse");
+        let tree =
+            usvg::Tree::from_str(&svg, &usvg::Options::default(), &usvg::Resolvers::default())
+                .expect("parse");
         let n = (40.0 * scale) as u32;
         (
             crate::svg::rasterize_svg(&tree, n, n, scale).expect("render"),

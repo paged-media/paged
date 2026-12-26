@@ -51,7 +51,7 @@ fn open(name: &str) -> paged_scene::Document {
         if name == paged_store::DOCUMENT_PGM_PATH {
             pgm = b;
         } else if let Some(n) = paged_store::blob_name_of(&name) {
-            blobs.insert(n.to_string(), b);
+            blobs.insert(n.to_string(), b.into());
         }
     }
     paged_store::from_parts(&pgm, blobs).unwrap()

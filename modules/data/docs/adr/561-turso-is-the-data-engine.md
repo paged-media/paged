@@ -25,7 +25,7 @@ into the engine's `RecordSet`. It cost:
 ## Decision
 
 The sources live in a store inside the data engine: an in-memory Turso database
-(`turso_core` 0.8.3, MIT, a Rust implementation of SQLite), compiled into `data-js`.
+(`turso_core` 0.8.4, MIT, a Rust implementation of SQLite), compiled into `data-js`.
 
 - **Reading files is the engine's.** `data-store::read` turns CSV/TSV, JSON, Parquet and XLSX
   into typed tables in Rust:

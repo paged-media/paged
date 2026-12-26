@@ -177,8 +177,7 @@ impl Client {
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(transport)?;
         }
-        let mut file = std::fs::File::create(to).map_err(transport)?;
         let mut reader = response.body_mut().with_config().limit(u64::MAX).reader();
-        std::io::copy(&mut reader, &mut file).map_err(transport)
+        paged_host::write_whole_with(to, |file| std::io::copy(&mut reader, file)).map_err(transport)
     }
 }

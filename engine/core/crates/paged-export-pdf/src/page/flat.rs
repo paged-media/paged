@@ -158,6 +158,7 @@ pub(crate) fn feathered_run(
         match &commands[j] {
             DisplayCommand::Feather { path_id, .. }
             | DisplayCommand::DirectionalFeather { path_id, .. }
+            | DisplayCommand::GradientFeather { path_id, .. }
                 if same(path_id) =>
             {
                 feather.get_or_insert(j);
@@ -167,7 +168,6 @@ pub(crate) fn feathered_run(
             | DisplayCommand::InnerGlow { path_id, .. }
             | DisplayCommand::BevelEmboss { path_id, .. }
             | DisplayCommand::Satin { path_id, .. }
-            | DisplayCommand::GradientFeather { path_id, .. }
                 if same(path_id) =>
             {
                 end = j;

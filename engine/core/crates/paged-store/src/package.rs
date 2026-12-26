@@ -352,13 +352,18 @@ pub fn read_document(paged: &[u8]) -> Result<Document, String> {
         }
         let mut bytes = Vec::new();
         entry
-            .take(MAX_ENTRY_BYTES)
+            .take(MAX_ENTRY_BYTES + 1)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
+        if bytes.len() as u64 > MAX_ENTRY_BYTES {
+            return Err(format!(
+                "the part {name} holds more than the {MAX_ENTRY_BYTES} bytes one part may"
+            ));
+        }
         if is_model {
             model = Some(bytes);
         } else if let Some(blob) = crate::blob_name_of(&name) {
-            blobs.insert(blob.to_string(), bytes);
+            blobs.insert(blob.to_string(), bytes.into());
         }
     }
     let model = model.ok_or("the document has no native model part")?;
@@ -423,12 +428,12 @@ pub fn wrap_document_with_parts(
     let mut own: BTreeMap<&str, &[u8]> = parts
         .iter()
         .filter(|(path, _)| path.starts_with(PAGED_PREFIX))
-        .map(|(path, bytes)| (path.as_str(), bytes.as_slice()))
+        .map(|(path, bytes)| (path.as_str(), &bytes[..]))
         .collect();
     own.extend(
         blobs
             .iter()
-            .map(|(path, bytes)| (path.as_str(), bytes.as_slice())),
+            .map(|(path, bytes)| (path.as_str(), &bytes[..])),
     );
     // The native model part: what the load path actually uses.
     own.insert(crate::DOCUMENT_PGM_PATH, &pgm);

@@ -178,6 +178,7 @@ fn shade_paint(
             .map(|g| GradientStop {
                 offset: g.offset,
                 color: col(g.color),
+                ink: None,
             })
             .collect()
     };
@@ -595,10 +596,12 @@ mod tests {
                 GradientStop {
                     offset: 0.0,
                     color: paged_compose::Color::WHITE,
+                    ink: None,
                 },
                 GradientStop {
                     offset: 1.0,
                     color: paged_compose::Color::BLACK,
+                    ink: None,
                 },
             ],
         });

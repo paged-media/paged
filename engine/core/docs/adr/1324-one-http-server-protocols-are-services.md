@@ -170,3 +170,15 @@ answer line commands beside HTTP. §7's `paged serve` gains `--instances` (`--wo
 `--isolation` (process by default), `--script-timeout`, `--port-per-instance`, `--admin-port` and
 `--home`; an instance that crashed is answered 500 and a call past the limit 504, and the greeting
 names the address bound.
+
+## Amendment 2026-12-25 — a request is refused by its head, and the bodies held are bounded
+
+- **`Service::authorize`** answers a request from its head before its body is read. The job API and
+  the admin endpoint check their keys there, so a caller without a key gets the same `401` as before
+  but cannot make the server hold a body. What a refused client still sends is read past and dropped
+  up to 1 MiB and two seconds, and the connection goes on; past that, or when the client asked with
+  `Expect: 100-continue`, it closes. The hook runs on the server's own thread and must not block.
+- **`Config::max_body_bytes`** (1 GiB) bounds the request bodies a server holds at once, over all its
+  listeners: what has arrived of the ones being read, and the ones whose requests are being answered.
+  A request past it is answered `503` in the service's shape (`Service::overloaded`). `paged serve`
+  sets it to its queue's bytes and one body of the largest size per instance.

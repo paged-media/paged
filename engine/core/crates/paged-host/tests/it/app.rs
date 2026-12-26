@@ -378,6 +378,7 @@ fn exports_go_through_the_command_line_s_functions() {
             "standard",
             "print",
             "print-marks",
+            "print-coated",
             "print-x1a",
             "print-x3",
             "press",

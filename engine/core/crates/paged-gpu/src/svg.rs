@@ -135,7 +135,7 @@ impl Svg {
         ctx.set_transform(Affine::IDENTITY);
         ctx.push_layer(
             None,
-            Some(BlendMode::new(mix(group.blend_mode()), Compose::SrcOver)),
+            Some(blend(group.blend_mode())),
             Some(group.opacity().get()),
             mask,
             None,
@@ -172,7 +172,10 @@ impl Svg {
                 Affine::new([a / sx, b / sx, c / sy, d / sy, e, f]),
             )
         };
-        let bbox = crate::svg_filter::device_rect(group.layer_bounding_box(), local);
+        let Some(bbox) = group.layer_bounding_box() else {
+            return;
+        };
+        let bbox = crate::svg_filter::device_rect(crate::svg_filter::user_rect(bbox), local);
         let (rx0, ry0, rx1, ry1) = self.reach;
         let reach = if axis_aligned {
             Rect::new(rx0 as f64, ry0 as f64, rx1 as f64, ry1 as f64)
@@ -577,8 +580,12 @@ fn extend(spread: usvg::SpreadMethod) -> Extend {
     }
 }
 
-fn mix(mode: usvg::BlendMode) -> Mix {
-    match mode {
+fn blend(mode: usvg::BlendMode) -> BlendMode {
+    let mix = match mode {
+        // Not a mixing formula: the layer adds to what is under it.
+        usvg::BlendMode::PlusLighter => {
+            return BlendMode::new(Mix::Normal, Compose::PlusLighter);
+        }
         usvg::BlendMode::Normal => Mix::Normal,
         usvg::BlendMode::Multiply => Mix::Multiply,
         usvg::BlendMode::Screen => Mix::Screen,
@@ -595,7 +602,8 @@ fn mix(mode: usvg::BlendMode) -> Mix {
         usvg::BlendMode::Saturation => Mix::Saturation,
         usvg::BlendMode::Color => Mix::Color,
         usvg::BlendMode::Luminosity => Mix::Luminosity,
-    }
+    };
+    BlendMode::new(mix, Compose::SrcOver)
 }
 
 fn to_buf(pix: &Pixmap) -> crate::svg_filter::Buf {
@@ -644,7 +652,9 @@ mod tests {
 
     /// Render `svg` (a 40 × 40 user space) at 1 px per unit.
     fn render(svg: &str) -> Vec<u8> {
-        let tree = usvg::Tree::from_str(svg, &usvg::Options::default()).expect("parse");
+        let tree =
+            usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
+                .expect("parse");
         rasterize_svg(&tree, 40, 40, 1.0).expect("render")
     }
 
@@ -768,6 +778,7 @@ mod tests {
         let tree = usvg::Tree::from_str(
             &doc(r#"<rect x="10" y="10" width="10" height="10" fill="black"/>"#),
             &usvg::Options::default(),
+            &usvg::Resolvers::default(),
         )
         .expect("parse");
         let px = rasterize_svg(&tree, 80, 80, 2.0).expect("render");

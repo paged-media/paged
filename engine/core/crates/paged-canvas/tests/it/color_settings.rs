@@ -371,3 +371,42 @@ fn the_kept_cmyk_transform_follows_the_colour_settings() {
     set(&mut model, "RelativeColorimetric", true);
     assert_eq!(digests(&model), rel_col, "and back");
 }
+
+/// The first build of a saved document converts with the rendering intent
+/// and black point it was saved with, as every later build does.
+#[test]
+fn a_reopened_document_is_first_drawn_with_its_own_intent() {
+    let Some(profile) = find_profile() else {
+        skip!(
+            Resource::Icc,
+            "{}",
+            paged_color::test_profiles::NO_PROFILE_HINT
+        );
+    };
+    let load = |bytes: &[u8]| {
+        let opts = CanvasOptions {
+            cmyk_icc_profile: Some(profile.clone()),
+            ..CanvasOptions::default()
+        };
+        CanvasModel::load("doc1", bytes, opts).expect("load")
+    };
+    let digests =
+        |m: &CanvasModel| -> Vec<u64> { m.built().pages.iter().map(|p| p.list.digest()).collect() };
+    let mut model = load(&small_idml());
+    let default = digests(&model);
+    model
+        .apply_mutation(&Mutation::SetColorSettings {
+            cmyk_profile_name: None,
+            rgb_policy: None,
+            intent: Some("RelativeColorimetric".into()),
+            bpc: Some(false),
+            output_intent_profile_name: None,
+        })
+        .expect("set colour settings");
+    let set = digests(&model);
+    assert_ne!(set, default, "the setting changes the render");
+    let saved = model
+        .export_paged(paged_canvas::channel::PROTOCOL_VERSION.0)
+        .expect("save");
+    assert_eq!(digests(&load(&saved)), set, "drawn as it was saved");
+}

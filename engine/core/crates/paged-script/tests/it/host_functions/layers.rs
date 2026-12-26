@@ -26,12 +26,14 @@ fn layers(m: &mut CanvasModel) -> Value {
     json_of(&ok(m, "paged.layers()"))
 }
 
-/// A blank document (which lists no layer) with two: `Art` and `Ink`.
+/// A blank document with two layers, `Art` and `Ink`, in place of its
+/// "Layer 1".
 fn two_layers() -> CanvasModel {
     let mut m = blank();
     ok(
         &mut m,
-        "paged.layerInsert(0, 'Art'); paged.layerInsert(1, 'Ink')",
+        "paged.layerInsert(0, 'Art'); paged.layerInsert(1, 'Ink'); \
+         paged.layerRemove(JSON.parse(paged.layers()).find(l => l.name === 'Layer 1').selfId)",
     );
     assert_eq!(layers(&mut m).as_array().map(Vec::len), Some(2));
     m

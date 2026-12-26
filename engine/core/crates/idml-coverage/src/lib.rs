@@ -387,6 +387,7 @@ fn readers(fns: &[FnBody], structs: &StructMap) -> HashMap<String, Reader> {
     r.insert("attr".into(), base(Some(1), "string"));
     r.insert("attr_unescaped".into(), base(Some(1), "string"));
     r.insert("parse_f".into(), base(Some(1), "number"));
+    r.insert("table_rows".into(), base(Some(1), "number"));
     r.insert("parse_tint_attr".into(), base(Some(1), "tint"));
     r.insert("label_value".into(), base(None, "string"));
     loop {

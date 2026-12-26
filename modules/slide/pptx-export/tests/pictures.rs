@@ -136,7 +136,7 @@ fn place(doc: &mut Document, id: &str, bytes: Vec<u8>) {
     let sp = &mut doc.spreads[0].spread;
     let r = Rectangle {
         item_transform: Some([1.0, 0.0, 0.0, 1.0, 100.0, 80.0]),
-        image_bytes: Some(bytes),
+        image_bytes: Some(bytes.into()),
         ..Rectangle::new(
             id,
             Bounds {

@@ -34,7 +34,7 @@ fn images(model: &CanvasModel) -> BTreeMap<String, Vec<u8>> {
         .spreads
         .iter()
         .flat_map(|s| s.spread.rectangles.iter())
-        .filter_map(|r| Some((r.self_id.clone()?, r.image_bytes.clone()?)))
+        .filter_map(|r| Some((r.self_id.clone()?, r.image_bytes.as_ref()?.to_vec())))
         .collect()
 }
 

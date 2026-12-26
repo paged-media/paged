@@ -52,3 +52,12 @@ exits non-zero when a binding failed (goldens and callers rely on it).
 
 `data::problems` is the messages of the run's `data.*` findings
 ([ADR 1384](1384-a-data-runs-findings-are-preflight-findings.md)); what withholds is unchanged.
+
+## Amendment 2026-12-25 — every output is written whole
+
+Decision 2 holds for every file a command, the application host or a job writes for its caller:
+`paged_host::write_whole` is the one writer (and `write_whole_with`, for what is streamed). It keeps
+what a plain write kept. A symbolic link stays and its target is written. An existing file keeps its
+permissions, and refuses the write when they do. A destination that is not a regular file (a pipe,
+`/dev/stdout`) is written straight, and so is a file whose folder takes no new file or that is mounted
+by itself, where nothing can be renamed over it.

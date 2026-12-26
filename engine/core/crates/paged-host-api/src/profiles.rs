@@ -23,7 +23,7 @@
 //! `{ profile }`, the host interface's `PdfSettings::Profile`); another
 //! product's preset names are an adapter's to map onto these.
 
-use crate::options::{PdfExportOptions, PAGE_SIZES};
+use crate::options::{PdfExportOptions, PrintSpec, PAGE_SIZES};
 use crate::{ExportProfile, NewDocument, ProfileKind};
 
 /// Engine ADR 1357 — the document profiles besides the page sizes (each
@@ -78,6 +78,12 @@ pub const PDF_PROFILES: &[(&str, &str)] = &[
     (
         "print-marks",
         "PDF/X-4 for print with crop and registration marks, colour bars and page info",
+    ),
+    (
+        "print-coated",
+        "PDF/X-4 for sheet-fed offset on coated paper: PSO Coated v3 (FOGRA51) as the output \
+         intent, 3 mm of bleed, pictures above 450 ppi resampled to 300 (monochrome above 1800 \
+         to 1200)",
     ),
     (
         "print-x1a",
@@ -141,6 +147,16 @@ pub fn pdf_profile(name: &str) -> Option<PdfExportOptions> {
             standard: "pdfx4".into(),
             ..base
         },
+        // What the `print` preflight profile's defaults ask for.
+        "print-coated" => {
+            let spec = PrintSpec::default();
+            print_pictures(PdfExportOptions {
+                standard: "pdfx4".into(),
+                output_intent: Some(spec.output_intent),
+                bleed: Some([spec.bleed_pt; 4]),
+                ..base
+            })
+        }
         "print-marks" => PdfExportOptions {
             standard: "pdfx4".into(),
             marks: true,

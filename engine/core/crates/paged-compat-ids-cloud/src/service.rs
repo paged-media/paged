@@ -352,20 +352,22 @@ impl CloudService {
         self.job(route, mapped)
     }
 
-    fn bundle(&self, request: &Request, id: &str) -> Response {
+    /// Why a bundle's download URL is refused: its signature is not this
+    /// server's, or it has expired.
+    fn unsigned(&self, request: &Request) -> Option<Response> {
         let signer = &self.jobs.config().signer;
-        if let Err(e) = signer.check(
-            "GET",
-            &request.path,
-            request.query.as_deref(),
-            now_ms() / 1000,
-        ) {
-            let code = match e {
-                paged_jobs::sign::SignatureError::Expired => "url_expired",
-                _ => "bad_signature",
-            };
-            return error(403, code, e.to_string());
-        }
+        let query = request.query.as_deref();
+        let e = signer
+            .check("GET", &request.path, query, now_ms() / 1000)
+            .err()?;
+        let code = match e {
+            paged_jobs::sign::SignatureError::Expired => "url_expired",
+            _ => "bad_signature",
+        };
+        Some(error(403, code, e.to_string()))
+    }
+
+    fn bundle(&self, id: &str) -> Response {
         match self.scripts.zip(id) {
             Some(bytes) => Response::with_body(200, "application/zip", bytes),
             None => error(404, "not_found", format!("no script {id}")),
@@ -378,24 +380,35 @@ impl Service for CloudService {
         "paged-ids-cloud"
     }
 
+    /// Everything a request's head decides: the signed downloads, and who may
+    /// use the other routes.
+    fn authorize(&self, request: &Request) -> Option<Response> {
+        let path = request.path.trim_end_matches('/');
+        let parts: Vec<&str> = path.split('/').skip(1).collect();
+        // A signed download URL is its own credential.
+        if let ["ids-cloud", "scripts", _, "bundle.zip"] = parts.as_slice() {
+            if request.method != "GET" {
+                return Some(error(405, "method_not_allowed", "GET a bundle"));
+            }
+            return self.unsigned(request);
+        }
+        let message = match self.auth.check(request).err()? {
+            AuthError::Missing => "send paged's API key as the bearer token or x-api-key",
+            AuthError::Unknown => "the API key is not one of this server's",
+        };
+        Some(error(401, "unauthorized", message).header("www-authenticate", "Bearer"))
+    }
+
     fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
+        if let Some(answer) = self.authorize(&request) {
+            return answer;
+        }
         let path = request.path.trim_end_matches('/').to_string();
         let parts: Vec<&str> = path.split('/').skip(1).collect();
-        let method = request.method.as_str();
-        // A signed download URL is its own credential.
         if let ["ids-cloud", "scripts", id, "bundle.zip"] = parts.as_slice() {
-            if method != "GET" {
-                return error(405, "method_not_allowed", "GET a bundle");
-            }
-            return self.bundle(&request, id);
+            return self.bundle(id);
         }
-        if let Err(e) = self.auth.check(&request) {
-            let message = match e {
-                AuthError::Missing => "send paged's API key as the bearer token or x-api-key",
-                AuthError::Unknown => "the API key is not one of this server's",
-            };
-            return error(401, "unauthorized", message).header("www-authenticate", "Bearer");
-        }
+        let method = request.method.as_str();
         let registering = method == "POST" && parts.as_slice() == ["v3", "scripts"];
         if !registering && request.body.len() > MAX_REQUEST {
             return error(
@@ -501,6 +514,10 @@ impl Service for CloudService {
 
     fn max_body(&self) -> usize {
         scripts::MAX_BUNDLE + 256 * 1024
+    }
+
+    fn overloaded(&self) -> Response {
+        error(503, "unavailable", paged_serve::OVERLOADED)
     }
 
     fn reject(&self, why: &Rejection) -> Response {

@@ -32,8 +32,8 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use paged_compose::{
-    BlendMode, Color, DisplayCommand, DisplayList, FillRule, LineCap, LineJoin, Paint, PathSegment,
-    SoftMaskType, Stroke, Transform,
+    BlendMode, Color, DisplayCommand, DisplayList, FillRule, FontFace, LineCap, LineJoin, Paint,
+    PathSegment, SoftMaskType, Stroke, Transform,
 };
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
@@ -84,13 +84,13 @@ pub struct ExportFont {
 
 /// Names the fonts of a list's glyph runs.
 pub trait FontName {
-    /// The face a glyph run's `face_id` names.
-    fn font(&self, face_id: u32) -> Option<ExportFont>;
+    /// The name of the face a glyph run is set in.
+    fn font(&self, face: FontFace) -> Option<ExportFont>;
 }
 
 /// No font is known: text mode writes outlines.
 impl FontName for () {
-    fn font(&self, _: u32) -> Option<ExportFont> {
+    fn font(&self, _: FontFace) -> Option<ExportFont> {
         None
     }
 }
@@ -785,9 +785,10 @@ impl<'a> Writer<'a> {
         let Some(ch) = e.unicode else {
             return false;
         };
-        // `font_id` keys the outline cache (the weight mixed in); the
-        // face's bytes, and so its name, are under `face_id`.
-        let Some(font) = self.input.fonts.font(e.face_id.unwrap_or(e.font_id)) else {
+        let Some(face) = e.face else {
+            return false;
+        };
+        let Some(font) = self.input.fonts.font(face) else {
             return false;
         };
         let k = font.units_per_em / e.font_size.max(1e-6);
@@ -819,9 +820,12 @@ impl<'a> Writer<'a> {
             esc(&font.family),
             self.num(e.font_size)
         );
+        if let Some(weight) = face.weight {
+            let _ = write!(el, " font-weight=\"{weight}\"");
+        }
         if let Some(style) = font.style.as_deref() {
             let s = style.to_ascii_lowercase();
-            if s.contains("bold") {
+            if s.contains("bold") && face.weight.is_none() {
                 el.push_str(" font-weight=\"bold\"");
             }
             if s.contains("italic") || s.contains("oblique") {

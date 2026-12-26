@@ -1834,7 +1834,7 @@ pub(super) fn emit_frame_scene_layer(
                 // A scene-layer face is the plugin's (ADR 126): its id keys
                 // the outline cache but resolves to no document bytes, so
                 // nothing embeds it — outlines, as before the text layer.
-                paged_compose::FontRef::varied(face.font_id),
+                paged_compose::FontRef::outlines_only(face.font_id),
                 t.size,
                 |_| paint,
                 origin,

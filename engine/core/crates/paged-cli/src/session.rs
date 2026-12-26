@@ -197,8 +197,11 @@ fn default_dpi() -> f32 {
 /// `paged session` are both this function — one protocol, one
 /// implementation, so the two can never answer differently.
 pub fn run() -> Result<()> {
-    let stdin = io::stdin();
-    let mut stdout = io::stdout();
+    serve(io::stdin().lock(), io::stdout())
+}
+
+/// The protocol over any pair of streams.
+fn serve(mut input: impl BufRead, mut stdout: impl Write) -> Result<()> {
     let mut live = Live::default();
 
     // Handshake: announce liveness + the engine protocol the host is
@@ -212,13 +215,19 @@ pub fn run() -> Result<()> {
         }),
     )?;
 
-    for line in stdin.lock().lines() {
-        let line = line?;
-        let line = line.trim();
+    let mut line = Vec::new();
+    loop {
+        line.clear();
+        if input.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        // Read as bytes: a line that is not UTF-8 is one bad request, not
+        // the end of the session.
+        let line = line.trim_ascii();
         if line.is_empty() {
             continue;
         }
-        let req: Request = match serde_json::from_str(line) {
+        let req: Request = match serde_json::from_slice(line) {
             Ok(req) => req,
             Err(e) => {
                 emit(
@@ -232,7 +241,9 @@ pub fn run() -> Result<()> {
             break;
         }
         let resp =
-            handle(&mut live, req).unwrap_or_else(|e| json!({"ok": false, "error": e.to_string()}));
+            // The whole chain: "read a.idml" alone does not say why.
+            handle(&mut live, req)
+                .unwrap_or_else(|e| json!({"ok": false, "error": format!("{e:#}")}));
         emit(&mut stdout, &resp)?;
     }
     Ok(())
@@ -527,7 +538,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                 dpi,
                 &format!("render page {}", page_id.0),
             )?;
-            std::fs::write(&out, &png.png_bytes).with_context(|| format!("write {out}"))?;
+            paged_host::write_whole(&out, &png.png_bytes)?;
             Ok(json!({
                 "ok": true,
                 "out": out,
@@ -562,7 +573,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                 }
             };
             let byte_count = bytes.len();
-            std::fs::write(&out, &bytes).with_context(|| format!("write {out}"))?;
+            paged_host::write_whole(&out, &bytes)?;
             Ok(json!({ "ok": true, "out": out, "format": format, "bytes": byte_count }))
         }
         Request::Quit => unreachable!("quit is handled in the main loop"),
@@ -636,5 +647,40 @@ impl EngineSession {
     pub fn request(&mut self, req: Value) -> Result<Value> {
         let req: Request = serde_json::from_value(req).context("not a session request")?;
         handle(&mut self.live, req)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answers(input: &[u8]) -> Vec<Value> {
+        let mut out = Vec::new();
+        serve(input, &mut out).expect("the session ends with its input");
+        out.split(|b| *b == b'\n')
+            .filter(|l| !l.is_empty())
+            .map(|l| serde_json::from_slice(l).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_line_that_is_not_utf_8_is_one_bad_request() {
+        let mut input = b"{\"cmd\":\"describe\",\"x\":\"\xff\xfe\"}\n\xff\n".to_vec();
+        input.extend_from_slice(b"{\"cmd\":\"describe\"}\r\n");
+        let answers = answers(&input);
+        assert_eq!(answers.len(), 4, "the greeting and an answer each");
+        for bad in &answers[1..3] {
+            assert_eq!(bad["ok"], false);
+            let error = bad["error"].as_str().unwrap();
+            assert!(error.starts_with("bad request: "), "{error}");
+        }
+        assert_eq!(answers[3]["ok"], true);
+    }
+
+    #[test]
+    fn an_error_says_its_cause() {
+        let missing = answers(b"{\"cmd\":\"load\",\"path\":\"/nowhere/a.idml\"}\n");
+        let error = missing[1]["error"].as_str().unwrap();
+        assert!(error.starts_with("read /nowhere/a.idml: "), "{error}");
     }
 }

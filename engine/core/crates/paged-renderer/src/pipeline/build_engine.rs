@@ -440,7 +440,7 @@ pub(super) fn frame_column_geometry(f: &TextFrame) -> paged_flow::RegionGeometry
     paged_flow::RegionGeometry {
         width_pt: (f.bounds.width() - inset_left - inset_right).max(0.0),
         height_pt: f.bounds.height().max(0.0),
-        columns: f.column_count.unwrap_or(1).max(1),
+        columns: paged_model::text_columns(f.column_count),
         column_gap_pt: f.column_gutter.unwrap_or(DEFAULT_COLUMN_GUTTER_PT),
     }
 }
@@ -464,7 +464,7 @@ fn expand_column_chain(
     }
     let mut out: Vec<TextFrame> = Vec::with_capacity(chain.len());
     for f in chain {
-        let n = f.column_count.unwrap_or(1).max(1);
+        let n = paged_model::text_columns(f.column_count);
         if n == 1 {
             out.push((*f).clone());
             continue;
@@ -1094,9 +1094,8 @@ pub(super) fn build_document_inner(
 
     // Perf-S — when the caller supplies a persistent cache, decode
     // results survive across `build_document` calls; otherwise fall
-    // back to a per-call scratch. The match holds the RefMut alive
-    // for the duration of the build via the `_owned_borrow` binding
-    // — dropping it would invalidate the `&mut HashMap` reference.
+    // back to a per-call scratch. `_owned_borrow` holds the RefMut alive
+    // for the duration of the build.
     let mut local_image_cache: HashMap<String, paged_compose::DecodedImage> = HashMap::new();
     let mut _owned_borrow: Option<
         std::cell::RefMut<'_, HashMap<String, paged_compose::DecodedImage>>,
@@ -1109,6 +1108,7 @@ pub(super) fn build_document_inner(
             }
             None => &mut local_image_cache,
         };
+    super::predecode::decode_ahead(document, options, layer_visible, decoded_image_cache);
 
     // Master-spread pass — runs first so master items end up at the
     // bottom of each page's display list (page-level frames overlay on
@@ -7811,8 +7811,7 @@ fn emit_paragraph_lines(
             // the body run's face but parses fresh because the
             // existing `outline_faces[cap_face_idx]` instance lives
             // borrowed by the body emit loop below.
-            let bytes_ref = bytes_pool[cap_face_idx].as_ref();
-            let outline = ttf_parser::Face::parse(bytes_ref, 0).ok();
+            let outline = outline_face(&bytes_pool[cap_face_idx], wghts[cap_face_idx]);
             // Drop-cap paint: pick from the first run's resolved
             // fill (same as the body's run-0 paint).
             let fallback_paint = em.options.fallback_text_paint;
@@ -8194,7 +8193,7 @@ fn emit_paragraph_lines(
     // The faces ruby and a custom kenten mark print in, where a run names
     // its own (`RubyFont`, `KentenFont`) and the font table holds it; the
     // base's otherwise.
-    let mark_face_bytes: Vec<[Option<Bytes>; 2]> = if japanese {
+    let mark_face_bytes: Vec<[Option<(Bytes, f32)>; 2]> = if japanese {
         resolved_runs
             .iter()
             .map(|r| {
@@ -8202,7 +8201,7 @@ fn emit_paragraph_lines(
                     let (bytes, substituted) = em
                         .font_table
                         .bytes_for(family.as_deref(), style.as_deref())?;
-                    (!substituted).then_some(bytes)
+                    (!substituted).then(|| (bytes, wght_for_font_style(style.as_deref())))
                 };
                 let m = &r.marks;
                 [
@@ -8218,18 +8217,8 @@ fn emit_paragraph_lines(
     } else {
         Vec::new()
     };
-    let mark_faces: Vec<[Option<(paged_text::Face, ttf_parser::Face, u32)>; 2]> = mark_face_bytes
-        .iter()
-        .map(|pair| {
-            [0, 1].map(|i| {
-                let b = pair[i].as_ref()?;
-                Some((
-                    paged_text::Face::from_bytes(b, 0)?,
-                    ttf_parser::Face::parse(b, 0).ok()?,
-                    font_id(b) ^ 400f32.to_bits(),
-                ))
-            })
-        })
+    let mark_faces: Vec<_> = (mark_face_bytes.iter())
+        .map(|pair| [0, 1].map(|i| super::ruby::own_face(pair[i].as_ref()?)))
         .collect();
     // A styled run's ruby (`which` 0) or custom kenten (1) face.
     let mark_face = |k: usize, which: usize| -> Option<super::ruby::MarkFace> {
@@ -9979,7 +9968,7 @@ fn emit_paragraph_lines(
         // bytes are run 0's face's, so a PDF sets it as text, not shapes.
         let cap_font = paged_compose::FontRef {
             outline: cap_font_id,
-            bytes: em.font_table.font_ref(cap_font_id ^ 0xD0DC_AAA0u32).bytes,
+            face: em.font_table.font_ref(cap_font_id ^ 0xD0DC_AAA0u32).face,
         };
         emit_glyph_slice(
             &positioned,

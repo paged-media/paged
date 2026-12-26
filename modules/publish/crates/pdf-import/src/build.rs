@@ -220,7 +220,7 @@ fn bounds_of(r: RectIr) -> Bounds {
 /// Push an inline-image rectangle and record its draw order.
 fn push_image(spread: &mut Spread, ids: &mut IdGen, rect: RectIr, bytes: Vec<u8>) {
     let mut r = blank_rectangle(ids.id("img"), bounds_of(rect));
-    r.image_bytes = Some(bytes);
+    r.image_bytes = Some(bytes.into());
     r.has_image_element = true;
     // image_item_transform: None ⇒ stretch the image to the frame bounds,
     // which is exactly what a rasterized page/image wants.

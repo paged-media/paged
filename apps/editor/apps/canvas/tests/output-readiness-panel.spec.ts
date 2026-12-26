@@ -75,8 +75,8 @@ test.describe("Output readiness panel", () => {
     await expect(linksRow).toHaveAttribute("data-readiness-pass", "false");
     await expect(linksRow).toContainText(`${missing} missing`);
 
-    // HONEST row: no engine accessor measures artwork at the bleed — a
-    // visible seam, never a fabricated verdict, with Inspect to look.
+    // HONEST row: the print check has not run, so nothing measured the
+    // artwork at the bleed — a visible seam, with Inspect to look.
     const bleedRow = page.locator('[data-readiness-row="bleed"]');
     await expect(bleedRow).toHaveAttribute("data-seam", "");
     await expect(bleedRow).toContainText("Inspect");

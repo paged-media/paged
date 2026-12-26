@@ -6324,8 +6324,8 @@ fn rewrite_story_part(
                 // `</Footnote>` (when depth returns to 0) restores normal
                 // flow. The inner `</CharacterStyleRange>` must NOT trigger
                 // a host-run flush, and the inner `</ParagraphStyleRange>`
-                // must NOT touch the story cursors.
-                if e.name().as_ref() == b"Footnote" {
+                // must NOT touch the story cursors. One in unread text is its.
+                if opaque_depth == 0 && e.name().as_ref() == b"Footnote" {
                     footnote_depth = footnote_depth.saturating_sub(1);
                     body.push_in_note(Event::End(e.into_owned()));
                     buf.clear();

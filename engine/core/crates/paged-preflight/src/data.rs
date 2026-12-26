@@ -278,6 +278,7 @@ mod tests {
                 "overset".into(),
             )],
             rules: Vec::new(),
+            print: None,
         };
         add_data(&mut report, &apply());
         assert!(!report.ok);

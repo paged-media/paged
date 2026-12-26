@@ -72,7 +72,7 @@ fn page_item(
     x: f32,
     y: f32,
     layer: Option<String>,
-) -> Result<(NodeId, String, Option<Vec<u8>>), OperationError> {
+) -> Result<(NodeId, String, Option<bytes::Bytes>), OperationError> {
     let id = af.self_id.clone().unwrap_or_default();
     let b = af.bounds.unwrap_or(Bounds {
         top: 0.0,

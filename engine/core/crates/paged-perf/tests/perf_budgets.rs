@@ -201,3 +201,22 @@ fn an_edit_in_a_growing_story_takes_few_grow_passes() {
     assert!(c.grow_passes <= 1, "an edit re-grew from scratch: {c:?}");
     assert!(c.story_emits <= 2, "{c:?}");
 }
+
+/// Checking a document and then exporting it lays it out for the export
+/// once: the second session, and any snapshot, reads the first one's
+/// build until the document changes.
+#[test]
+fn a_check_then_an_export_build_the_document_once() {
+    let mut w = paged_perf::build(320);
+    let begin = |w: &mut Workload| {
+        paged_canvas::export::CanvasExportSession::begin(&w.model, &Default::default())
+            .expect("begin");
+    };
+    let (check, _) = work(&mut w, begin);
+    assert!(check.story_emits > 0, "the check builds: {check:?}");
+    let (export, _) = work(&mut w, begin);
+    assert_eq!(export.story_emits, 0, "the export built again: {export:?}");
+    keystroke(&mut w, 500);
+    let (after, _) = work(&mut w, begin);
+    assert_eq!(after.story_emits, check.story_emits, "{after:?}");
+}

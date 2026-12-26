@@ -577,7 +577,7 @@ impl Scratch {
         }
         let ctx = match self.ctx.as_mut() {
             Some(ctx) => {
-                ctx.reset_and_resize(w as u16, h as u16);
+                crate::vello_map::reset_to(ctx, w as u16, h as u16);
                 ctx
             }
             None => self.ctx.insert(RenderContext::new_with(
@@ -3163,7 +3163,7 @@ mod tests {
             table.push(paged_compose::GlyphRunEntry {
                 command_index: 0,
                 font_id: 0,
-                face_id: None,
+                face: None,
                 glyph_id: 1,
                 font_size: 3.0,
                 transform,
@@ -6016,14 +6016,8 @@ mod tests {
             start: (0.0, 0.0),
             end: (1.0, 0.0),
             stops: vec![
-                paged_compose::GradientStop {
-                    offset: 0.0,
-                    color: Color::rgba(0.0, 0.0, 0.0, 1.0),
-                },
-                paged_compose::GradientStop {
-                    offset: 1.0,
-                    color: Color::rgba(1.0, 1.0, 1.0, 1.0),
-                },
+                paged_compose::GradientStop::new(0.0, Color::rgba(0.0, 0.0, 0.0, 1.0)),
+                paged_compose::GradientStop::new(1.0, Color::rgba(1.0, 1.0, 1.0, 1.0)),
             ],
         });
         soft_masked_black_rect(

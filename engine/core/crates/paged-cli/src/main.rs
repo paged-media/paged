@@ -72,7 +72,7 @@ fn main() -> Result<()> {
             out,
             pdf,
             assets,
-        } => paged_cli::export::run(&doc, &assets, &format, &pdf, &out),
+        } => paged_cli::export::run(&doc, &assets, format.as_deref(), &pdf, &out),
         Command::Script {
             doc,
             script,
@@ -83,8 +83,7 @@ fn main() -> Result<()> {
             // `paged script doc.paged` names a document and no script, as it
             // always did: refused as a missing script, not run as one.
             if doc.is_none() && paged_cli::script::names_a_document(&script) {
-                use clap::CommandFactory;
-                let mut cmd = Cli::command();
+                let mut cmd = paged_cli::cli::command_tree();
                 cmd.build();
                 let sub = cmd
                     .find_subcommand_mut("script")
@@ -100,9 +99,19 @@ fn main() -> Result<()> {
         Command::Preflight {
             doc,
             profile,
+            spec,
+            strict,
             json,
             assets,
-        } => paged_cli::preflight::run(&doc, &assets, profile, json),
+        } => {
+            let ask = paged_cli::preflight::Ask {
+                profile,
+                spec,
+                strict,
+                json,
+            };
+            paged_cli::preflight::run(&doc, &assets, &ask)
+        }
         Command::SignOff {
             doc,
             by,
@@ -474,6 +483,7 @@ fn main() -> Result<()> {
             bind,
             workers,
             queue,
+            queue_bytes,
             isolation,
             script_timeout,
             port_per_instance,
@@ -485,7 +495,7 @@ fn main() -> Result<()> {
             port,
             bind,
             assets,
-            conc: paged_cli::serve::Concurrency::new(workers, queue),
+            conc: paged_cli::serve::Concurrency::new(workers, queue).with_queue_bytes(queue_bytes),
             isolation,
             script_timeout,
             port_per_instance,
@@ -540,6 +550,7 @@ fn main() -> Result<()> {
                     retention,
                     max_jobs,
                     max_queued,
+                    max_queued_bytes,
                     max_input_bytes,
                     url_ttl,
                     allow_origins,
@@ -565,6 +576,7 @@ fn main() -> Result<()> {
                     retention_hours: retention,
                     max_jobs,
                     max_queued,
+                    max_queued_bytes,
                     max_input_bytes,
                     url_ttl,
                     allow_origins,

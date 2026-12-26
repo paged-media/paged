@@ -273,7 +273,7 @@ pub fn converter(
     let script = paged_compat_ids_dom::converter::script(options);
     match out {
         Some(path) => {
-            std::fs::write(path, &script).with_context(|| format!("write {}", path.display()))?;
+            paged_host::write_whole(path, &script)?;
             eprintln!(
                 "wrote {}: run it in InDesign (File > Scripts)",
                 path.display()

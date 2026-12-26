@@ -571,7 +571,7 @@ impl<'a> Lowering<'a> {
         };
         let mut r = Rectangle {
             item_transform: Some(item_transform),
-            image_bytes: Some(bytes),
+            image_bytes: Some(bytes.into()),
             has_image_element: true,
             stroke_weight: Some(0.0),
             ..Rectangle::new(id, bounds)
@@ -733,7 +733,7 @@ impl<'a> Lowering<'a> {
         let mut r = Rectangle {
             item_transform: Some(IDENTITY),
             image_item_transform: Some(t.as_coeffs().map(|v| v as f32)),
-            image_bytes: Some(bytes),
+            image_bytes: Some(bytes.into()),
             has_image_element: true,
             stroke_weight: Some(0.0),
             ..Rectangle::new(id, bounds)

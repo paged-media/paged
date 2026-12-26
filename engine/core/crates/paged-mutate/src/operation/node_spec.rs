@@ -191,7 +191,7 @@ pub enum NodeSpec {
         json: String,
         #[serde(default)]
         #[tsify(type = "number[] | null")]
-        image_bytes: Option<Vec<u8>>,
+        image_bytes: Option<bytes::Bytes>,
     },
     /// S-03 — a `<Table>` created inside a story (parent
     /// `NodeId::Story`). Unlike the frame arms there is NO

@@ -445,7 +445,7 @@ fn write_bytes(out: Option<&Path>, found: bool, bytes: &[u8], what: &str) -> Res
             "no {what} to write — the engine answered found: false"
         ));
     }
-    std::fs::write(path, bytes)?;
+    paged_host::write_whole(path, bytes)?;
     eprintln!("{what}: {} bytes → {}", bytes.len(), path.display());
     Ok(())
 }
@@ -757,7 +757,7 @@ pub fn run(what: &ReadCommand) -> Result<()> {
             )?;
             match &reply {
                 WorkerToMainKind::SwatchLibraryExported { ase_bytes } => {
-                    std::fs::write(out, ase_bytes.as_slice())?;
+                    paged_host::write_whole(out, ase_bytes.as_slice())?;
                     eprintln!(
                         "swatch library: {} bytes → {}",
                         ase_bytes.as_slice().len(),

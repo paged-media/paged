@@ -308,6 +308,32 @@ pub fn fit_dashes(path: &PathData, transform: &Transform, pattern: &[f32]) -> Op
     Some(out)
 }
 
+/// The most pieces a dashed stroke is laid out in.
+const MAX_PIECES: f32 = 1e6;
+
+/// Whether `stroke`'s dashes or marks can be laid out over the path: a
+/// number out of a broken file makes a line of more pieces than anything
+/// draws, on which a step of one dash is lost to rounding and the layout
+/// never ends. Such a stroke is drawn solid.
+fn lays_out(list: &DisplayList, path_id: PathId, stroke: &Stroke, transform: &Transform) -> bool {
+    let period = if stroke.dash.marks != StrokeMarks::None {
+        stroke.width
+    } else if stroke.dash.is_solid() {
+        return true;
+    } else {
+        stroke.dash.as_slice().iter().sum()
+    };
+    let Some(path) = list.paths.get(path_id) else {
+        return true;
+    };
+    let length: f32 = contours(path, transform)
+        .iter()
+        .flat_map(|(sides, _)| sides)
+        .map(Side::len)
+        .sum();
+    length / period.max(1e-3) <= MAX_PIECES
+}
+
 /// Push a stroke of `path_id` under `transform`. A dashed stroke is laid
 /// out the way InDesign lays it out ([`fit_dashes`]) and pushed as page-
 /// space geometry with no dash; anything else is pushed as it is.
@@ -318,6 +344,10 @@ pub fn push_stroke(
     paint: Paint,
     transform: Transform,
 ) {
+    let mut stroke = stroke;
+    if !lays_out(list, path_id, &stroke, &transform) {
+        stroke.dash = Default::default();
+    }
     if stroke.dash.marks != StrokeMarks::None {
         if let Some(path) = list.paths.get(path_id) {
             let marks =
@@ -384,6 +414,26 @@ mod tests {
             PathSegment::MoveTo { x: 0.0, y: 0.0 },
             PathSegment::LineTo { x: l, y: 0.0 },
         ])
+    }
+
+    /// At 4 billion points a step of 6 pt no longer moves an `f32`.
+    #[test]
+    fn a_line_past_any_page_is_solid_and_ends() {
+        let mut list = DisplayList::default();
+        let path_id = list.paths.push_anon(line(4.0e9));
+        let mut stroke = Stroke::new(1.0);
+        stroke.dash = crate::DashPattern::from_slice(&[4.0, 2.0]);
+        push_stroke(
+            &mut list,
+            path_id,
+            stroke,
+            Paint::Solid(crate::Color::BLACK),
+            Transform::IDENTITY,
+        );
+        let [DisplayCommand::StrokePath { stroke, .. }] = &list.commands[..] else {
+            panic!("{:?}", list.commands);
+        };
+        assert!(stroke.dash.is_solid());
     }
 
     /// Dash starts along the first contour of each piece.

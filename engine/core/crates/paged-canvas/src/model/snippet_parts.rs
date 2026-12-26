@@ -221,7 +221,7 @@ impl CanvasModel {
             }
             SnippetPart {
                 path,
-                bytes: fits.then_some(bytes),
+                bytes: fits.then(|| bytes.into()),
             }
         })
         .collect()
@@ -231,7 +231,7 @@ impl CanvasModel {
     /// the path it takes here. Only those its own items name: a clipboard
     /// is another page's text as often as ours.
     fn parts_to_paste(&self, snippet: &ItemSnippet) -> Vec<(String, String, Vec<u8>)> {
-        let carried: BTreeMap<&str, &Vec<u8>> = snippet
+        let carried: BTreeMap<&str, &bytes::Bytes> = snippet
             .parts
             .iter()
             .filter_map(|p| Some((p.path.as_str(), p.bytes.as_ref()?)))

@@ -39,10 +39,10 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 use crate::display_list::{
-    BlendMode, Color, DecodedImage, DisplayCommand, DisplayList, DropShadow, GradientStop,
-    InnerShadow, LinearGradient, Paint, PathData, PathSegment, RadialGradient, Rect, Stroke,
-    SweepGradient, Transform,
+    BlendMode, Color, DecodedImage, DisplayCommand, DisplayList, DropShadow, InnerShadow, Paint,
+    PathData, PathSegment, Rect, Stroke, Transform,
 };
+use crate::gradient::{GradientStop, LinearGradient, RadialGradient, SweepGradient};
 
 /// Serde for refcounted RGBA buffers: the same `number[]` JSON shape a
 /// `Vec<u8>` has, so the wire did not change when the storage did.
@@ -483,6 +483,7 @@ fn scene_stops_to_display(stops: &[SceneGradientStop]) -> Vec<GradientStop> {
                 b: s.b,
                 a: s.a,
             }),
+            ink: None,
         })
         .collect();
     out.sort_by(|a, b| a.offset.total_cmp(&b.offset));

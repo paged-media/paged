@@ -26,7 +26,7 @@
 
 use std::collections::BTreeSet;
 
-use clap::{Args, CommandFactory};
+use clap::Args;
 use paged_cli::parity::{Counterpart, CAPABILITIES, COMMANDS, OPTION_MAPS};
 use serde_json::Value;
 
@@ -194,7 +194,7 @@ fn flags_of(source: &str) -> BTreeSet<String> {
     if let Some(flags) = group(source) {
         return flags;
     }
-    let cli = paged_cli::cli::Cli::command();
+    let cli = paged_cli::cli::command_tree();
     // `data merge`: a subcommand's subcommand.
     let cmd = source.split(' ').fold(&cli, |cmd, name| {
         cmd.find_subcommand(name)

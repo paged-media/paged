@@ -166,3 +166,22 @@ fn a_document_closed_takes_its_decodes_and_leaves_the_others() {
     assert_eq!(image_store::stats().decodes, s.decodes + 1);
     image_store::set_owner(0);
 }
+
+#[test]
+fn a_dropped_owner_takes_its_decodes_and_leaves_the_others() {
+    image_store::clear();
+    let first = image_store::StoreOwner::new();
+    let second = image_store::StoreOwner::new();
+    let a = page(lazy(jpeg(64, 64), 64, 64), 64.0);
+    let b = page(lazy(jpeg(32, 32), 32, 32), 32.0);
+    first.claim();
+    let _ = draw(&a, 64.0, 72.0);
+    second.claim();
+    let _ = draw(&b, 32.0, 72.0);
+    assert_eq!(image_store::stats().entries, 2);
+    drop(first);
+    assert_eq!(image_store::stats().bytes, 32 * 32 * 4);
+    drop(second);
+    assert_eq!(image_store::stats().entries, 0);
+    image_store::set_owner(0);
+}

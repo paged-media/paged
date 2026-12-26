@@ -67,7 +67,7 @@ impl CanvasModel {
                 let node = self.picture_frame(element_id)?;
                 Some(Operation::ReplaceImageBytes {
                     frame: node,
-                    bytes: bytes.as_ref().map(|b| b.0.clone()),
+                    bytes: bytes.as_ref().map(|b| b.0.clone().into()),
                     // Forward op — the apply layer captures the prior flag.
                     prior_has_image_element: None,
                 })
@@ -87,7 +87,7 @@ impl CanvasModel {
                     | paged_mutate::NodeId::Polygon(id) => id.clone(),
                     _ => String::new(),
                 };
-                let bytes = bytes.as_ref().map(|b| b.0.clone());
+                let bytes = bytes.as_ref().map(|b| bytes::Bytes::from(b.0.clone()));
                 let new_size = match &bytes {
                     Some(b) => paged_raster::probe(b).ok().map(|i| (i.width, i.height)),
                     None => paged_renderer::pipeline::cached_picture(

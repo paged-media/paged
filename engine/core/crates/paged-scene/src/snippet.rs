@@ -78,7 +78,7 @@ pub struct SnippetPart {
     pub path: String,
     /// Its bytes (base64 in the JSON); `None` for one too large to carry.
     #[serde(default, with = "paged_model::image_bytes")]
-    pub bytes: Option<Vec<u8>>,
+    pub bytes: Option<bytes::Bytes>,
 }
 
 /// The document resources a snippet's items reference, by `Self` id.

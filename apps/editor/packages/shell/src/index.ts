@@ -1092,6 +1092,7 @@ export * from "./checks";
 export {
   exportAllowed,
   fixCommandOf,
+  LOW_RES_PPI,
   pageSpan,
   pdfPreviewFacts,
   pdfReadiness,

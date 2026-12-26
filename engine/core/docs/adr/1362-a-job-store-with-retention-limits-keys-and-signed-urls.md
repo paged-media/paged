@@ -64,3 +64,13 @@ common case (a developer's server on their own machine).
   oldest ended job; inputs past the limit failing; an operation past its time failing; an expired,
   an altered and a missing signature refused, and a signature for another job's path; keys asked
   for everywhere but on a signed URL; a server without keys refusing a public address.
+
+## Amendment 2026-12-25 — the queue is bounded in bytes, and a store is one server's
+
+- `--max-queued-bytes` (1 GiB) bounds the requests of the jobs waiting, inline inputs included; one
+  more is `queue-full` (429), as past `--max-queued`. A job is always taken when none waits. A waiting
+  job that is cancelled lets its inline bytes go.
+- A job that is refused no longer removes an ended one: room is made only for a job that is taken.
+- A server holds its store's `lock` file while it runs, and a second server on the store is refused
+  with an error that names `--store`. Each used to remove the other's jobs as a previous run's. The
+  system drops the lock when the process ends, however it ends.

@@ -93,7 +93,7 @@ impl App {
     ) -> Result<ExportReport, HostError> {
         let native = self.writable(to)?;
         let text = crate::xml::export(self.session(doc)?.model()?, options)?;
-        std::fs::write(&native, &text)
+        crate::write_whole_with(&native, |f| std::io::Write::write_all(f, text.as_bytes()))
             .map_err(|e| HostError::new(HostErrorKind::Io, format!("{to}: {e}")))?;
         Ok(ExportReport {
             files: vec![to.clone()],

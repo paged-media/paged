@@ -51,26 +51,38 @@ pub struct Grid {
 /// resampling invisible.
 const MAX_MASK_PX: u64 = 4_000_000;
 
+/// The farthest an effect reaches past its object, in points: far past the
+/// 250 pt InDesign takes for a size.
+const MAX_PAD_PT: f32 = 2_000.0;
+
 impl Grid {
     /// The grid covering `path` under `transform`, inflated by `pad_pt`
     /// on every side. `None` for a degenerate path.
     pub fn for_path(path: &PathData, transform: &Transform, pad_pt: f32, dpi: f32) -> Option<Grid> {
         let (min, max) = path_bounds_in_page(path, transform)?;
-        let pad = pad_pt.max(0.0);
+        let pad = pad_pt.clamp(0.0, MAX_PAD_PT);
         let origin_pt = (min.0 - pad, min.1 - pad);
         let size_pt = (
             (max.0 - min.0 + pad * 2.0).max(0.01),
             (max.1 - min.1 + pad * 2.0).max(0.01),
         );
+        if ![origin_pt.0, origin_pt.1, size_pt.0, size_pt.1]
+            .iter()
+            .all(|v| v.is_finite())
+        {
+            return None;
+        }
         let mut scale = dpi.max(1.0) / 72.0;
         let px = |sc: f32| -> u64 {
             let w = (size_pt.0 * sc).ceil().max(1.0) as u64;
             let h = (size_pt.1 * sc).ceil().max(1.0) as u64;
-            w * h
+            w.saturating_mul(h)
         };
         if px(scale) > MAX_MASK_PX {
             let shrink = (MAX_MASK_PX as f32 / px(scale) as f32).sqrt();
-            scale = (scale * shrink).max(0.5);
+            // No lower limit: the grid holds the whole object, however
+            // large (a poster, a banner), never a corner of it.
+            scale *= shrink;
         }
         let width_px = ((size_pt.0 * scale).ceil() as u32).clamp(1, 4096);
         let height_px = ((size_pt.1 * scale).ceil() as u32).clamp(1, 4096);
@@ -763,8 +775,9 @@ pub fn inner_glow_stamps(
     }]
 }
 
-/// Satin — the difference between two copies of the shape offset in
-/// opposite directions along the angle, blurred; a soft interference
+/// Satin — the difference between two copies of the shape, each moved by
+/// the distance in opposite directions along the angle, blurred (asked of
+/// InDesign 20.0.1: `effects`, the satin pages); a soft interference
 /// band that follows the outline.
 pub fn satin_stamps(
     path: &PathData,
@@ -778,10 +791,7 @@ pub fn satin_stamps(
         return Vec::new();
     };
     let rad = satin.angle_deg.to_radians();
-    let (dx, dy) = (
-        satin.distance * 0.5 * rad.cos(),
-        -satin.distance * 0.5 * rad.sin(),
-    );
+    let (dx, dy) = (satin.distance * rad.cos(), -satin.distance * rad.sin());
     let interior = MaskRaster::interior(grid, path, transform, (0.0, 0.0));
     let mut a = MaskRaster::interior(grid, path, transform, (dx, dy));
     let mut b = MaskRaster::interior(grid, path, transform, (-dx, -dy));

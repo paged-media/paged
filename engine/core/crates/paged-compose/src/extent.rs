@@ -86,8 +86,6 @@
 //! styles lay a facet `Size` wide on the page outside the outline, and
 //! `soften` blurs whichever facet it is afterwards.
 
-use std::collections::HashMap;
-
 use crate::display_list::{
     DecodedImage, DisplayCommand, DisplayList, LineJoin, PathBuffer, PathId, PathSegment, Rect,
     Stroke, Transform,
@@ -242,17 +240,21 @@ fn transform_extent(e: Extent, t: &Transform) -> Extent {
 /// per command.
 #[derive(Default)]
 struct PathBboxes {
-    by_id: HashMap<PathId, Option<Extent>>,
+    /// By path index; the outer `None` is a path not measured yet.
+    by_id: Vec<Option<Option<Extent>>>,
 }
 
 impl PathBboxes {
     fn local(&mut self, paths: &PathBuffer, id: PathId) -> Option<Extent> {
-        if let Some(hit) = self.by_id.get(&id) {
+        let at = id.0 as usize;
+        if let Some(Some(hit)) = self.by_id.get(at) {
             return *hit;
         }
-        let computed = paths.get(id).and_then(path_local_bbox);
-        self.by_id.insert(id, computed);
-        computed
+        let path = paths.get(id)?;
+        if self.by_id.len() <= at {
+            self.by_id.resize(at + 1, None);
+        }
+        *self.by_id[at].insert(path_local_bbox(path))
     }
 
     fn page(&mut self, paths: &PathBuffer, id: PathId, t: &Transform) -> Option<Extent> {
@@ -561,6 +563,15 @@ fn measure_groups(
     paths: &PathBuffer,
     images: &[DecodedImage],
 ) -> Vec<GroupFit> {
+    let groups = commands.iter().any(|c| {
+        matches!(
+            c,
+            DisplayCommand::BeginBlendGroup { .. } | DisplayCommand::PushLayer { .. }
+        )
+    });
+    if !groups {
+        return Vec::new();
+    }
     let mut cache = PathBboxes::default();
     let mut open: Vec<Open> = Vec::new();
     // Running intersection of the active clips; `None` entries mean
@@ -680,10 +691,12 @@ fn measure_groups(
             DisplayCommand::EndSoftMask(_) => {
                 clips.pop();
             }
-            other => {
+            // Paint outside every group fits nothing: it is not measured.
+            other if !open.is_empty() => {
                 let e = painted_extent(other, paths, images, &mut cache);
                 contribute(&mut open, &clips, e);
             }
+            _ => {}
         }
     }
 
@@ -850,6 +863,46 @@ pub fn command_extents(list: &DisplayList) -> Vec<Option<Rect>> {
         .iter()
         .map(|cmd| {
             painted_extent(cmd, &list.paths, &list.images, &mut cache)
+                .filter(|e| e.is_finite())
+                .map(Extent::to_rect)
+        })
+        .collect()
+}
+
+/// [`command_extents`] inside the clips in force: what of each command is
+/// seen. `None` as well for a command clipped away and for an opacity
+/// mask's artwork, which is not drawn.
+pub fn visible_extents(list: &DisplayList) -> Vec<Option<Rect>> {
+    let mut cache = PathBboxes::default();
+    let mut clips: Vec<Option<Extent>> = Vec::new();
+    let mut in_artwork = 0usize;
+    list.commands
+        .iter()
+        .map(|cmd| {
+            match cmd {
+                DisplayCommand::PushClip { path_id, transform } => {
+                    clips.push(cache.page(&list.paths, *path_id, transform));
+                }
+                DisplayCommand::PopClip(_) | DisplayCommand::EndSoftMask(_) => {
+                    clips.pop();
+                }
+                DisplayCommand::BeginSoftMask { .. } => in_artwork += 1,
+                DisplayCommand::BeginMaskedContent(_) => {
+                    in_artwork = in_artwork.saturating_sub(1);
+                    clips.push(None);
+                }
+                _ => {}
+            }
+            if in_artwork > 0 {
+                return None;
+            }
+            clips
+                .iter()
+                .flatten()
+                .try_fold(
+                    painted_extent(cmd, &list.paths, &list.images, &mut cache)?,
+                    |e, c| e.intersect(*c),
+                )
                 .filter(|e| e.is_finite())
                 .map(Extent::to_rect)
         })

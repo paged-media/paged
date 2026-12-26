@@ -36,7 +36,7 @@ use super::*;
 /// `image::load_from_memory` path allocated in one shot. 4096px keeps
 /// us safely under one rasteriser tile target while still hitting
 /// 300dpi for any frame up to ~13.6" on the longest edge.
-const DECODE_MAX_RASTER_PX: u32 = 4096;
+pub(super) const DECODE_MAX_RASTER_PX: u32 = 4096;
 
 /// An Encapsulated PostScript file: PostScript text, or the DOS EPS
 /// binary container. Only its preview is drawn (no interpreter).
@@ -133,7 +133,9 @@ pub(super) fn is_svg_magic(bytes: &[u8]) -> bool {
 fn decode_svg_bytes(bytes: &[u8], max_px: u32) -> Option<paged_compose::DecodedImage> {
     // The guarded parse (`paged_svg::limits`): an SVG over the size and
     // complexity limits decodes to nothing, as an unreadable one does.
-    let tree = paged_svg::limits::read_tree(bytes, usvg::Options::default()).ok()?;
+    let tree =
+        paged_svg::limits::read_tree(bytes, &usvg::Options::default(), usvg::Resolvers::default())
+            .ok()?;
     let svg_w: f32 = tree.size().width().ceil().max(1.0);
     let svg_h: f32 = tree.size().height().ceil().max(1.0);
     let longest = svg_w.max(svg_h);

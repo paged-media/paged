@@ -26,7 +26,6 @@
 
 mod support;
 
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use paged_model::{Bounds, FrameRef, MediaItem, MediaKind, MediaPlay, MediaSource, Rectangle};
@@ -50,7 +49,7 @@ fn text(bytes: &[u8], name: &str) -> String {
 }
 
 /// The deck as import builds it, and its media parts.
-fn imported(bytes: &[u8]) -> (Document, BTreeMap<String, Vec<u8>>) {
+fn imported(bytes: &[u8]) -> (Document, paged_store::BlobParts) {
     let ir = pptx_import::import_pptx(bytes).unwrap();
     let deck = slide_resolve::resolve(&ir);
     let pkg = paged_ooxml::opc::OpcPackage::read(bytes).unwrap();
@@ -79,7 +78,7 @@ fn plan_of(doc: &Document) -> ExportPlan {
     }
 }
 
-fn export(bytes: &[u8], doc: &Document, media: &BTreeMap<String, Vec<u8>>) -> Exported {
+fn export(bytes: &[u8], doc: &Document, media: &paged_store::BlobParts) -> Exported {
     let paged =
         paged_store::package::wrap_document_with_parts(doc, "deck", 960.0, 540.0, media).unwrap();
     export_with(bytes, &plan_of(doc), Some(&paged)).unwrap()
@@ -140,8 +139,8 @@ fn video_and_audio_import_as_movie_and_sound_frames__feat__plugin_slide_media() 
         "{path}"
     );
     assert_eq!(
-        media.get(path),
-        part(&bytes, "ppt/media/media1.mp4").as_ref(),
+        media.get(path).map(|b| b.to_vec()),
+        part(&bytes, "ppt/media/media1.mp4"),
         "the media part is the deck's bytes"
     );
 
@@ -225,18 +224,18 @@ fn an_edited_medium_is_written_with_its_trim_and_timing__feat__plugin_slide_medi
 /// A movie made in the editor: `clip` placed on slide 2 with a poster.
 fn place_movie(
     doc: &mut Document,
-    media: &mut BTreeMap<String, Vec<u8>>,
+    media: &mut paged_store::BlobParts,
     clip: &[u8],
     play: MediaPlay,
 ) {
     let path = paged_store::media_part_path(clip, "mp4");
-    media.insert(path.clone(), clip.to_vec());
+    media.insert(path.clone(), clip.to_vec().into());
     let poster =
         b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10\0\0\0\x09\x08\x06\0\0\0\0\0\0\0".to_vec();
     let sp = &mut doc.spreads[1].spread;
     let r = Rectangle {
         item_transform: Some([1.0, 0.0, 0.0, 1.0, 100.0, 80.0]),
-        image_bytes: Some(poster),
+        image_bytes: Some(poster.into()),
         has_image_element: true,
         media: Some(MediaItem {
             mime: Some("video/mp4".into()),

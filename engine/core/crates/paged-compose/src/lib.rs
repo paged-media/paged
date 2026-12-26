@@ -28,12 +28,14 @@ pub mod dash_fit;
 pub mod display_list;
 pub mod extent;
 pub mod glyph;
+mod gradient;
 pub mod gradient_sample;
 pub mod ink_routing;
 pub mod layer_fx;
 pub mod mask;
 pub mod mesh;
 pub mod overprint_black;
+mod path_print;
 pub mod pattern;
 pub mod perf;
 pub mod pixel_layer;
@@ -48,17 +50,17 @@ pub use display_list::{
     BevelDirection, BevelEmboss, BevelStyle, BevelTechnique, BlendMode, CellKey, Color,
     DashPattern, DecodedImage, DirectionalFeather, DisplayCommand, DisplayList, DropShadow,
     Feather, FeatherCornerType, FillRule, GlyphCacheKey, GlyphRunEntry, GlyphRunTable,
-    GradientFeather, GradientFeatherKind, GradientFeatherStop, GradientId, GradientStop, ImageId,
-    InnerGlow, InnerShadow, LayerEffect, LineCap, LineJoin, LinearGradient, LinkRegion,
-    LinkRegionTable, LinkTarget, OuterGlow, Paint, PathBuffer, PathData, PathId, PathKey,
-    PathSegment, RadialGradient, Rect, Satin, SoftMaskType, SpotInk, SpotInkId, Stroke,
-    StrokeMarks, StructKey, SweepGradient, SymbolForm, Transform,
+    GradientFeather, GradientFeatherKind, GradientFeatherStop, GradientId, ImageId, InnerGlow,
+    InnerShadow, LayerEffect, LineCap, LineJoin, LinkRegion, LinkRegionTable, LinkTarget,
+    OuterGlow, Paint, PathBuffer, PathData, PathId, PathKey, PathSegment, Rect, Satin,
+    SoftMaskType, SpotInk, SpotInkId, Stroke, StrokeMarks, StructKey, SymbolForm, Transform,
 };
 pub use extent::{
     command_extents, fit_transparency_group_bounds, lift_photoshop_fill_blends,
-    transparency_group_overflow, GroupFit, GROUP_AA_PAD_PT,
+    transparency_group_overflow, visible_extents, GroupFit, GROUP_AA_PAD_PT,
 };
 pub use glyph::{GlyphOutliner, TtfOutliner, UnitSquareOutliner};
+pub use gradient::{GradientStop, LinearGradient, RadialGradient, SweepGradient};
 pub use ink_routing::{InkDestination, InkRouting, RoutedInks};
 pub use mesh::{
     mesh_raster, FreeformShading, FreeformSource, MeshId, MeshKind, MeshRaster, MeshShading,
@@ -82,8 +84,8 @@ pub use scene_layer::{
     emit_scene_layer, scene_paint_to_color, SceneBlendMode, SceneGradient, SceneGradientStop,
     SceneItem, SceneLayer, ScenePaint, ScenePathSeg, SceneTextItem,
 };
-pub use text::FontRef;
 pub use text::{
     emit_glyph_slice, emit_glyph_slice_blend, emit_glyph_slice_stroke, emit_paragraph,
     emit_paragraph_blend,
 };
+pub use text::{FontFace, FontRef};

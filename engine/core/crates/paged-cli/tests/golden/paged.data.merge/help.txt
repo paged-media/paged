@@ -58,7 +58,7 @@ Options:
           Answer the merge's report as JSON
 
       --profile <PROFILE>
-          A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value
+          A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value
 
       --standard <STANDARD>
           "pdf17" (default), "pdfx4", "pdfx1a" or "pdfx3". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve

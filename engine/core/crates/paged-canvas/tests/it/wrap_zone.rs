@@ -399,3 +399,98 @@ fn the_side_is_a_property_written_and_undone() {
         .collect();
     assert_eq!(back, plain);
 }
+
+/// A link source whose one file can change on disk.
+#[derive(Debug, Default)]
+struct OneFile(std::sync::Mutex<Option<Vec<u8>>>);
+
+impl paged_renderer::AssetSource for OneFile {
+    fn link(&self, _uri: &str) -> Option<bytes::Bytes> {
+        self.0.lock().unwrap().clone().map(bytes::Bytes::from)
+    }
+}
+
+/// A 40 px square picture, opaque left of `opaque`.
+fn cut_out(opaque: u32) -> Vec<u8> {
+    let img = image::RgbaImage::from_fn(40, 40, |x, _| {
+        image::Rgba([200, 40, 40, if x < opaque { 255 } else { 0 }])
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, image::ImageFormat::Png)
+        .expect("png");
+    out.into_inner()
+}
+
+/// An alpha wrap follows the file its link names: one that was missing and
+/// arrives, one that changes, and another document's file of the same name.
+#[test]
+fn an_alpha_wrap_follows_the_picture_its_link_names() {
+    const URI: &str = "file:///cut-out.png";
+    let open = |file: &std::sync::Arc<OneFile>| {
+        let mut m = CanvasModel::new_blank_layout(
+            "alpha-wrap",
+            612.0,
+            792.0,
+            1,
+            false,
+            CanvasOptions {
+                asset_source: Some(file.clone()),
+                ..CanvasOptions::default()
+            },
+        )
+        .expect("a blank");
+        let page = m.pages()[0].self_id.clone();
+        let frame = m
+            .apply_mutation(&wire(
+                "insertFrame",
+                json!({ "pageId": page, "bounds": [100.0, 100.0, 140.0, 140.0] }),
+            ))
+            .expect("insertFrame")
+            .created_id
+            .expect("created")
+            .raw_id()
+            .to_string();
+        m.apply_mutation(&Mutation::PlaceImage {
+            element_id: frame.clone(),
+            uri: URI.into(),
+            fit: None,
+        })
+        .expect("place");
+        let at = format!("rectangle:{frame}");
+        for (path, value) in [
+            ("frameTextWrapMode", "Contour"),
+            ("frameTextWrapContourType", "AlphaChannel"),
+        ] {
+            set(&mut m, &at, path, json!({ "type": "text", "value": value }));
+        }
+        (m, at)
+    };
+    let contour = |m: &CanvasModel, item: &str| match m.lookup(&LookupQuery::WrapContour {
+        item_id: item.to_string(),
+    }) {
+        LookupAnswer::WrapContour(Some(c)) => c,
+        other => panic!("a contour, not {other:?}"),
+    };
+    let source = |m: &CanvasModel, item: &str| contour(m, item).contour_source;
+
+    let file = std::sync::Arc::new(OneFile::default());
+    let (mut m, at) = open(&file);
+    assert_eq!(source(&m, &at).as_deref(), Some("notAvailable"));
+
+    // The file arrives.
+    *file.0.lock().unwrap() = Some(cut_out(10));
+    m.reload_links(&[URI.to_string()]).expect("reload");
+    assert_eq!(source(&m, &at).as_deref(), Some("alphaChannel"));
+    let narrow = contour(&m, &at);
+
+    // It changes.
+    *file.0.lock().unwrap() = Some(cut_out(30));
+    m.reload_links(&[URI.to_string()]).expect("reload");
+    let wide = contour(&m, &at);
+    assert_ne!(wide, narrow);
+
+    // Another document's link of the same name is its own file.
+    let other = std::sync::Arc::new(OneFile(std::sync::Mutex::new(Some(cut_out(10)))));
+    let (o, at) = open(&other);
+    assert_ne!(contour(&o, &at), wide);
+}

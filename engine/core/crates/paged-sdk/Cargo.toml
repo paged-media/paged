@@ -20,7 +20,7 @@ default = []
 # build for wasm32 — `viewer/build-wasm.sh` always enables it. The
 # forward SDK is WebGPU-only; the CPU rasterizer (vello_cpu) is NOT
 # linked (see the `default-features = false` on paged-renderer below).
-gpu = ["paged-gpu/vello-backend", "dep:paged-gpu", "dep:wasm-bindgen-futures"]
+gpu = ["paged-gpu/vello-backend", "dep:wasm-bindgen-futures"]
 
 [dependencies]
 idml-import = { path = "../idml-import" }
@@ -30,7 +30,7 @@ idml-import = { path = "../idml-import" }
 paged-renderer = { path = "../paged-renderer", default-features = false }
 paged-compose = { path = "../paged-compose" }
 paged-model = { path = "../paged-model" }
-paged-gpu = { path = "../paged-gpu", optional = true, default-features = false }
+paged-gpu = { path = "../paged-gpu", default-features = false }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { workspace = true }

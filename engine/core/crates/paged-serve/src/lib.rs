@@ -83,11 +83,12 @@ pub use home::Home;
 pub use log::{Log, RequestLog};
 pub use pool::{
     kill_after, Affinity, BuildWorker, CallError, ChildCommand, InstanceInfo, InstanceState,
-    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory, WARM_ENV,
+    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory,
+    DEFAULT_QUEUE_BYTES, WARM_ENV,
 };
 pub use server::{
     Commands, Config, Routes, Server, ServerHandle, Stopper, CALL_THREAD_KEEP_ALIVE,
-    DEFAULT_MAX_CONNECTIONS, DEFAULT_MAX_HEAD,
+    DEFAULT_MAX_BODY_BYTES, DEFAULT_MAX_CONNECTIONS, DEFAULT_MAX_HEAD,
 };
 pub use types::{ConnId, ConnectionCtx, HttpVersion, Rejection, Request, Response};
 
@@ -103,6 +104,15 @@ pub trait Service: Send + Sync + 'static {
     /// Answer one request.
     fn call(&self, request: Request, conn: &mut ConnectionCtx) -> Response;
 
+    /// Answer a request from its head alone (`head`'s body is empty), before
+    /// its body is read: a service that asks for a key refuses the request
+    /// here, so a caller without one cannot make the server hold a body.
+    /// `None` reads the body and goes on to [`Service::call`]. It runs on the
+    /// server's own thread: it must not block.
+    fn authorize(&self, _head: &Request) -> Option<Response> {
+        None
+    }
+
     /// The largest request body this service reads. A larger one is refused
     /// with [`Service::reject`] before it is read.
     fn max_body(&self) -> usize {
@@ -114,7 +124,17 @@ pub trait Service: Send + Sync + 'static {
     fn reject(&self, why: &Rejection) -> Response {
         Response::text(why.status(), why.to_string())
     }
+
+    /// The answer when the bodies the server holds leave no room for this
+    /// request's ([`Config::max_body_bytes`]), in the protocol's own shape.
+    /// The connection closes after it.
+    fn overloaded(&self) -> Response {
+        Response::text(503, OVERLOADED)
+    }
 }
+
+/// What a caller is told when the server holds too many bodies already.
+pub const OVERLOADED: &str = "the server holds as many request bodies as it may; retry later";
 
 /// The body limit of a service that names none.
 pub const DEFAULT_MAX_BODY: usize = 64 * 1024 * 1024;

@@ -358,10 +358,10 @@ describe("Offline or failed", () => {
     const failed = q(h, "[data-preflight-links-failed]")!;
     expect(failed.textContent).toContain("The placed links could not be read.");
     expect(h.root.textContent).not.toContain("No placed links.");
-    // Images & bleed, opened: the resolution is not said to pass.
+    // Image resolution, opened: the resolution is not said to pass.
     await h.click(
       [...h.root.querySelectorAll("button")].find((b) =>
-        b.textContent?.includes("Images & bleed"),
+        b.textContent?.includes("Image resolution"),
       )!,
     );
     expect(q(h, "[data-preflight-images-unchecked]")?.textContent).toBe(

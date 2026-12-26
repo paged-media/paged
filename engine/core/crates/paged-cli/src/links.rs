@@ -23,7 +23,7 @@
 
 use std::path::Path;
 
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 use paged_host::links::{self, DocumentFont, LinkInfo};
 
 use crate::engine::Session;
@@ -60,7 +60,7 @@ fn print_links(rows: &[LinkInfo]) {
 fn write(session: &mut Session, out: &Path, pdf: &PdfOptions) -> Result<()> {
     let format = format_for(out)?;
     let bytes = export_bytes(session, format, pdf)?;
-    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    paged_host::write_whole(out, &bytes)?;
     println!("→ {} — {format}, {} bytes", out.display(), bytes.len());
     Ok(())
 }

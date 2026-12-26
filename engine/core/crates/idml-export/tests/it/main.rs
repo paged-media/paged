@@ -96,6 +96,7 @@ mod toc_style_roundtrip;
 mod tracked_insertion_edit;
 mod transparency_targets_roundtrip;
 mod unmodelled_item_roundtrip;
+mod unread_text_footnote;
 mod word_attrs;
 mod word_direction;
 mod xml_element_edit;

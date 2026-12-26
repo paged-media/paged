@@ -73,7 +73,7 @@ pub const OLDEST_READABLE_PGM: u32 = 3;
 pub const BLOB_PREFIX: &str = paged_ocf::PAGED_BLOB_PREFIX;
 
 /// Image blobs by container path, as [`to_parts`] returns them.
-pub type BlobParts = std::collections::BTreeMap<String, Vec<u8>>;
+pub type BlobParts = std::collections::BTreeMap<String, bytes::Bytes>;
 
 /// The blob name inside a container path under [`BLOB_PREFIX`].
 pub fn blob_name_of(path: &str) -> Option<&str> {
@@ -219,7 +219,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, PgmError> {
 /// [`PgmError::MissingBlob`].
 pub fn from_parts(
     bytes: &[u8],
-    blobs: std::collections::HashMap<String, Vec<u8>>,
+    blobs: std::collections::HashMap<String, bytes::Bytes>,
 ) -> Result<Document, PgmError> {
     let held: std::collections::HashSet<String> = blobs.keys().cloned().collect();
     let pgm: Pgm = match paged_model::image_bytes::resolve(blobs, || serde_json::from_slice(bytes))
@@ -229,6 +229,12 @@ pub fn from_parts(
     };
     check_version(pgm.format_version)?;
     let mut doc = pgm.model;
+    let spreads = doc.spreads.iter_mut().map(|s| &mut s.spread);
+    let masters = doc.master_spreads.values_mut().map(|m| &mut m.spread);
+    let symbols = doc.symbols.iter_mut().map(|s| &mut s.items);
+    for spread in spreads.chain(masters).chain(symbols) {
+        spread.limit_nesting();
+    }
     doc.rebuild_indexes();
     Ok(doc)
 }

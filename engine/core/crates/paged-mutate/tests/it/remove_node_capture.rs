@@ -255,7 +255,7 @@ fn deleting_and_undoing_restores_the_whole_node_for_every_kind() {
         &mut doc,
         &Operation::ReplaceImageBytes {
             frame: nodes[0].clone(),
-            bytes: Some(vec![0x89, b'P', b'N', b'G', 1, 2, 3, 4, 5]),
+            bytes: Some(vec![0x89, b'P', b'N', b'G', 1, 2, 3, 4, 5].into()),
             prior_has_image_element: None,
         },
     )
