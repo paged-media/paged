@@ -74,7 +74,7 @@ directory has no `Cargo.toml`, so its commands run `cargo` in `engine/core` (or 
   `cargo metadata --format-version 1 > /dev/null` rather than merging by hand.
 - **The wasm-bindgen CLI** is the version in the root lockfile; `tooling/rust/build-wasm.sh`
   compares it with the lock of the module's workspace (`--manifest-path` for a member of
-  another workspace). A module may keep an exact pin on the crate (draw: `=0.2.129`).
+  another workspace). A module may keep an exact pin on the crate (draw: `=0.2.131`).
 
 ## Dependency splits found by the spike
 
@@ -82,7 +82,7 @@ directory has no `Cargo.toml`, so its commands run `cargo` in `engine/core` (or 
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | quick-xml 0.41 / 0.42          | Not a blocker, and not alignable today. ooxmlsdk (doc, slide, `paged-ooxml`'s `dom`) requires `^0.41` up to its newest release; `calamine` 0.37 (`paged-data-xlsx`) requires 0.42; the IDML reader and writer cannot move to 0.42 (docs/archive/migration/rust-majors.md). The engine's lock already holds both. Only data's graph reaches 0.42, only the OOXML modules and IDML reach 0.41. |
 | getrandom 0.3 / 0.4            | Not a blocker. The engine's lock holds 0.2, 0.3 and 0.4 already; each wasm links what its own crates reach.                                                                                                                                                                                                                                                                                  |
-| wasm-bindgen `=0.2.129` (draw) | Not a blocker. Every lock in the repository (bar the Blitz spike) already resolves 0.2.129, the CLI version `tooling/bootstrap.sh` installs.                                                                                                                                                                                                                                                 |
+| wasm-bindgen `=0.2.131` (draw) | Not a blocker. Every lock in the repository (bar the Blitz spike) resolves 0.2.131, the CLI version `tooling/bootstrap.sh` installs.                                                                                                                                                                                                                                                         |
 | zip 9 / 9.0.4                  | Not a blocker. All requirements are `^9`, the locks resolve 9.10.0. zip 8.6 stays where ooxmlsdk's `parts` feature brings it.                                                                                                                                                                                                                                                                |
 
 ## Order

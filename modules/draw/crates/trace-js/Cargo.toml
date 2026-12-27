@@ -30,7 +30,7 @@ serde_json = { workspace = true }
 # must be the same version or the generated glue does not match the module.
 # tooling/rust/build-wasm.sh re-checks this against Cargo.lock and refuses to
 # build on a mismatch.
-wasm-bindgen = "=0.2.129"
+wasm-bindgen = "=0.2.131"
 console_error_panic_hook = { workspace = true }
 # The `dxf` crate mints a UUID per drawing (uuid v4); on
 # wasm32-unknown-unknown uuid needs a randomness source, and `js` is the

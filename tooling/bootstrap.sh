@@ -7,7 +7,7 @@
 #   tooling/bootstrap.sh          # check, then offer to install what's missing
 #   tooling/bootstrap.sh --check  # check only; exits 1 when something is missing
 set -eu
-WASM_BINDGEN=0.2.129
+WASM_BINDGEN=0.2.131
 BINARYEN=126
 
 mode=${1:-ask}
