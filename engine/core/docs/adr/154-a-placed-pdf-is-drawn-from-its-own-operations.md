@@ -148,3 +148,12 @@ The same page drew other things wrong, silently:
   lists as `images.unrenderable`.
 - An opacity mask's artwork, whatever it comes from, is written as it shows and never as inks; the
   PDF/X-1a and X-3 flattener converted it with the page's colours and so changed how much it hides.
+
+## Amendment, 2026-12-26: hayro 0.10
+
+`hayro-interpret` 0.10 says a colour's space and components itself; the vendored patch adds only
+`ColorSpace::is_device_cmyk` and `is_device_gray`. It also tells the device whether a transparency
+group is isolated or a knockout group. The wasm builds compile the interpreter and hayro's fonts for
+size (`[profile.wasm-release.package.hayro-*]`): the PDF import is 80 KB smaller and the introspect
+module 57 KB, and placing a page as vectors takes 0.6% longer, measured over 22 pages with the same
+output.

@@ -761,8 +761,8 @@ fn a_colour_function_maps_each_corner__feat__plugin_pdf_import_transparency() {
 
 #[test]
 fn opacity_and_background_ride_along__feat__plugin_pdf_import_transparency() {
-    // The fill alpha of a graphics state, and a /Background the native
-    // mesh cannot paint (it paints its patches only).
+    // The fill alpha of a graphics state. `sh` paints no /Background
+    // (ISO 32000-1, table 77), so nothing is lost.
     let shading = support::Obj(
         one_coons_patch()
             .0
@@ -783,11 +783,35 @@ fn opacity_and_background_ride_along__feat__plugin_pdf_import_transparency() {
     let m = meshes(&page.items);
     assert_eq!(m.len(), 1);
     assert!((m[0].1 - 0.5).abs() < 1e-3, "the fill alpha: {}", m[0].1);
-    assert_eq!(loss(&page.losses, "shading.mesh_background"), 1);
+    assert_eq!(loss(&page.losses, "shading.mesh_background"), 0);
     let (_, polys) = placed(&bytes, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
     let poly = polys.iter().find(|p| p.fill_mesh.is_some()).unwrap();
     let t = poly.fill_transparency.as_ref().expect("fill transparency");
     assert!((t.opacity.unwrap() - 50.0).abs() < 0.5);
+}
+
+/// A pattern paints its shading's /Background, which the native mesh cannot
+/// (it paints its patches only).
+#[test]
+fn a_mesh_pattern_reports_its_background__feat__plugin_pdf_import_transparency() {
+    let shading = support::Obj(
+        one_coons_patch()
+            .0
+            .replacen("<< ", "<< /Background [1 1 1] ", 1),
+    );
+    let bytes = pdf(
+        200.0,
+        200.0,
+        &format!("/Pattern << /P0 {} 0 R >>", obj(1, 1)),
+        "/Pattern cs /P0 scn 0 0 200 200 re f",
+        &[
+            shading,
+            support::Obj(format!("<< /PatternType 2 /Shading {} 0 R >>", obj(1, 0))),
+        ],
+    );
+    let page = read(&bytes);
+    assert_eq!(meshes(&page.items).len(), 1);
+    assert_eq!(loss(&page.losses, "shading.mesh_background"), 1);
 }
 
 #[test]

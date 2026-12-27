@@ -293,15 +293,15 @@ impl Reader {
     }
 
     /// Every embedded font program, keyed as the interpreter keys its font
-    /// (the font dictionary's cache key): what a glyph's name is read from
+    /// (its program's key): what a glyph's name is read from
     /// when the PDF maps it to no text.
     pub fn font_programs_by_key(&self) -> std::collections::HashMap<u128, Vec<u8>> {
         use hayro_interpret::hayro_syntax::object::dict::keys::{
             BASE_FONT, DESCENDANT_FONTS, FONT_DESC, FONT_FILE2, FONT_FILE3,
         };
         use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object, Stream};
-        use hayro_interpret::CacheKey;
         let mut out = std::collections::HashMap::new();
+        let fonts = hayro_font::FontCache::new();
         for obj in self.pdf.objects() {
             let Object::Dict(d) = obj else { continue };
             if d.get::<Name<'_>>(BASE_FONT).is_none() {
@@ -319,16 +319,19 @@ impl Reader {
             else {
                 continue;
             };
+            let Some(key) = program_key(&fonts, &d) else {
+                continue;
+            };
             if let Ok(bytes) = stream.decoded() {
-                out.insert(d.cache_key(), bytes.into_owned());
+                out.insert(key, bytes.into_owned());
             }
         }
         out
     }
 
     /// Every font the file defines, keyed as the interpreter keys it (the
-    /// font dictionary's cache key, which a glyph's `font_cache_key`
-    /// returns): its PostScript name and what its descriptor says. A Type 1
+    /// key of its program, so fonts the file does not embed and that take the
+    /// same substitute share one): its PostScript name and what its descriptor says. A Type 1
     /// font's program does not name itself to the interpreter; its
     /// dictionary does.
     pub fn font_faces(&self) -> std::collections::HashMap<u128, ir::FontFace> {
@@ -336,11 +339,14 @@ impl Reader {
             BASE_FONT, DESCENDANT_FONTS, FLAGS, FONT_DESC, FONT_WEIGHT, ITALIC_ANGLE,
         };
         use hayro_interpret::hayro_syntax::object::{Array, Dict, Name, Object};
-        use hayro_interpret::CacheKey;
         let mut out = std::collections::HashMap::new();
+        let fonts = hayro_font::FontCache::new();
         for obj in self.pdf.objects() {
             let Object::Dict(d) = obj else { continue };
             let Some(base) = d.get::<Name<'_>>(BASE_FONT) else {
+                continue;
+            };
+            let Some(key) = program_key(&fonts, &d) else {
                 continue;
             };
             let ps = strip_subset(base.as_str());
@@ -360,7 +366,7 @@ impl Reader {
             let flags = desc.as_ref().and_then(|d| d.get::<i32>(FLAGS)).unwrap_or(0);
             let lower = ps.to_ascii_lowercase();
             out.insert(
-                d.cache_key(),
+                key,
                 ir::FontFace {
                     postscript_name: ps,
                     weight,
@@ -373,6 +379,21 @@ impl Reader {
             );
         }
         out
+    }
+}
+
+/// The key of the program a font dictionary draws with, as a glyph's
+/// identifier returns it.
+fn program_key<'a>(
+    fonts: &hayro_font::FontCache<'a>,
+    dict: &hayro_interpret::hayro_syntax::object::Dict<'a>,
+) -> Option<u128> {
+    let settings = hayro_interpret::InterpreterSettings::default();
+    let font = fonts.font(dict, &settings.font_resolver, &settings.cmap_resolver)?;
+    let code = hayro_font::CharCode { value: 0, len: 1 };
+    match font.glyph(hayro_font::GlyphId::NOTDEF, code) {
+        hayro_font::FontGlyph::Outline(glyph) => Some(glyph.identifier().font_key()),
+        hayro_font::FontGlyph::Type3(_) => None,
     }
 }
 

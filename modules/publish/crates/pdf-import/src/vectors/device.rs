@@ -181,7 +181,7 @@ impl Collector {
                 clip: None,
                 opacity,
                 blend,
-                // hayro does not hand over a group's /I and /K; PDF's
+                // A group's /I and /K are not carried over; PDF's
                 // default for both is false.
                 isolated: false,
                 knockout: false,
@@ -363,12 +363,15 @@ impl Collector {
         if count > self.opts.max_tiles as u64 {
             self.loss("pattern.tiling_flattened");
             let mut sub = self.nested();
-            tp.interpret(&mut sub, tp.matrix, false);
+            tp.interpret(&mut sub, tp.matrix);
             let (cell, _) = sub.finish();
             let rgb = first_solid(&cell).unwrap_or([0.5, 0.5, 0.5]);
             return Some(Item::Path(PathItem {
                 contours,
-                fill: Some(Paint::Solid { rgb, opacity: 1.0 }),
+                fill: Some(Paint::Solid {
+                    rgb,
+                    opacity: tp.opacity,
+                }),
                 stroke: None,
                 fill_rule,
                 opacity: 1.0,
@@ -380,12 +383,18 @@ impl Collector {
         for i in i0..=i1 {
             for j in j0..=j1 {
                 let at = tp.matrix * Affine::translate((i as f64 * xs, j as f64 * ys));
-                tp.interpret(&mut sub, at, false);
+                tp.interpret(&mut sub, at);
             }
         }
         let (items, losses) = sub.finish();
         self.absorb(losses);
-        Some(clipped(contours, fill_rule, items))
+        // The fill's own opacity covers the pattern as a whole; hayro
+        // leaves it to the device.
+        let mut item = clipped(contours, fill_rule, items);
+        if let Item::Group(g) = &mut item {
+            g.opacity = tp.opacity;
+        }
+        Some(item)
     }
 
     fn stroke(&mut self, dev: &BezPath, sp: &StrokeProps, props: &DrawProps<'_>) {
@@ -408,7 +417,7 @@ impl Collector {
                     Pattern::Shading(sh) => {
                         let enc = sh.encode();
                         let at = self.region_of(dev).center();
-                        let [r, g, b, _] = enc.sample(enc.base_transform * at);
+                        let [r, g, b, _] = paint::sample_line(&enc, at, at, 0)[0];
                         [r, g, b]
                     }
                     Pattern::Tiling(_) => [0.5, 0.5, 0.5],
@@ -727,6 +736,8 @@ impl<'a> Device<'a> for Collector {
         opacity: f32,
         mask: Option<SoftMask<'a>>,
         blend_mode: BlendMode,
+        _isolated: bool,
+        _knockout: bool,
     ) {
         let mask = mask.and_then(|m| self.mask(&m));
         self.stack.push(Open {
@@ -842,7 +853,7 @@ impl<'a> Device<'a> for Collector {
                     }
                     advance = o.advance_width().map(|w| w * sx / 1000.0);
                     if font_key.is_none() {
-                        font_key = Some(o.font_cache_key());
+                        font_key = Some(o.identifier().font_key());
                     }
                     let glyph_path = m * o.outline();
                     // The ink's height above the baseline, in ems: a

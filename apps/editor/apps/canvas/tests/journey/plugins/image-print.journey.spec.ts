@@ -126,7 +126,7 @@ async function openCmyk(page: Page): Promise<void> {
     .toContain("patches");
 }
 
-test("journey · a CMYK picture is four inks in the PDF, before and after an edit and on reopening @feat:image.editor.commit @level:gesture", async ({
+test("journey · a CMYK picture is four inks in the PDF, before and after an edit and on reopening @feat:image.cms.print @level:gesture", async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -186,7 +186,7 @@ test("journey · a CMYK picture is four inks in the PDF, before and after an edi
   expect(imageData(reopened)).toBe(imageData(committed));
 });
 
-test("journey · an image commit and a recolor elsewhere leave the other plates alone @feat:image.editor.commit @level:gesture", async ({
+test("journey · an image commit and a recolor elsewhere leave the other plates alone @feat:image.cms.print @level:gesture", async ({
   page,
 }) => {
   test.setTimeout(120_000);
