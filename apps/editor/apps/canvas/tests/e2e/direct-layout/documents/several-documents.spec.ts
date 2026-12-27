@@ -131,16 +131,25 @@ const selection = (page: Page) =>
 const viewport = (page: Page) =>
   page.locator('[data-canvas-surface="viewport"]');
 
-/** The canvas as it stands once two looks in a row agree. */
+/** How long the canvas has to look the same to be finished. After a zoom it
+ *  shows the page it has, stretched, and draws it sharp once the scale has
+ *  held for 200 ms (`SETTLE_MS` in the render worker): two equal looks closer
+ *  together than that can both be of the stretched one. */
+const STILL_MS = 1_000;
+
+/** The canvas as it stands once it has looked the same for `STILL_MS`. */
 async function picture(page: Page): Promise<Buffer> {
   let last = await viewport(page).screenshot();
+  let since = Date.now();
   await expect
     .poll(
       async () => {
         const next = await viewport(page).screenshot();
-        const same = next.equals(last);
-        last = next;
-        return same;
+        if (!next.equals(last)) {
+          last = next;
+          since = Date.now();
+        }
+        return Date.now() - since >= STILL_MS;
       },
       { message: "the canvas settles", timeout: 20_000, intervals: [250] },
     )
