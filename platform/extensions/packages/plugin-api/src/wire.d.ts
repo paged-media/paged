@@ -8367,7 +8367,7 @@ export class CanvasWorker {
      * for a JSON mutation. Returns the `Mutate` reply envelope as JSON
      * (`notAmendable` when the step may no longer be joined).
      */
-    amendWithBytesDirect(seq: number, applied_seq: number, mutation_json: string, bytes: Uint8Array, doc?: string | null): string;
+    amendWithBytesDirect(seq: number, applied_seq: number, mutation_json: string, bytes: Uint8Array | number[], doc?: string | null): string;
     /**
      * Phase 3 — caret geometry for a JSON-encoded
      * `ContentSelection`. Returns a JSON-encoded `CaretGeometry`
@@ -8385,7 +8385,7 @@ export class CanvasWorker {
      * `undefined` when the bytes do not decode. A pure read: no
      * document is touched.
      */
-    decodeImageDirect(bytes: Uint8Array, max_dim?: number | null): object | undefined;
+    decodeImageDirect(bytes: Uint8Array | number[], max_dim?: number | null): object | undefined;
     /**
      * Why the GPU device was lost (a GPU-process crash, a driver
      * reset), once it has been; `undefined` while it serves or when
@@ -8451,7 +8451,7 @@ export class CanvasWorker {
      * replaces (absent: the active one); `open: "add"` opens it beside
      * the open documents.
      */
-    loadDocumentDirect(seq: number, bytes: Uint8Array, font?: Uint8Array | null, cmyk_icc_profile?: Uint8Array | null, first_pages?: Uint32Array | null, doc?: string | null, open?: string | null): string;
+    loadDocumentDirect(seq: number, bytes: Uint8Array | number[], font?: Uint8Array | number[] | null, cmyk_icc_profile?: Uint8Array | number[] | null, first_pages?: Uint32Array | number[] | null, doc?: string | null, open?: string | null): string;
     /**
      * S-13 — measure a text run against the loaded document's font
      * registry. Returns a plain JS object
@@ -8472,7 +8472,7 @@ export class CanvasWorker {
      * commit lane for processed pixels without a `number[]`. Returns
      * the `Mutate` reply envelope as JSON.
      */
-    mutateWithBytesDirect(seq: number, mutation_json: string, bytes: Uint8Array, doc?: string | null): string;
+    mutateWithBytesDirect(seq: number, mutation_json: string, bytes: Uint8Array | number[], doc?: string | null): string;
     constructor();
     /**
      * v84 (engine ADR 1314) — whether page `index` is composed: a page
@@ -8553,7 +8553,7 @@ export class CanvasWorker {
      * `doc` makes it that document's own face, absent a session face.
      * Returns the `fontRegistered` envelope as JSON.
      */
-    registerFontDirect(seq: number, family: string, style: string | null | undefined, bytes: Uint8Array, scope?: string | null, doc?: string | null): string;
+    registerFontDirect(seq: number, family: string, style: string | null | undefined, bytes: Uint8Array | number[], scope?: string | null, doc?: string | null): string;
     /**
      * Sub-phase D — render `page_id` to a PNG via the Vello GPU
      * path (off-surface). Returns `None` if GPU is not
@@ -8672,7 +8672,7 @@ export class CanvasWorker {
      * envelope as JSON, like `handleMessage`. Only the pages showing
      * the frame lose their cached scene.
      */
-    submitSceneImageDirect(seq: number, element_id: string, caller: string | null | undefined, rgba: Uint8Array, width: number, height: number, x: number, y: number, w: number, h: number, doc?: string | null): string;
+    submitSceneImageDirect(seq: number, element_id: string, caller: string | null | undefined, rgba: Uint8Array | number[], width: number, height: number, x: number, y: number, w: number, h: number, doc?: string | null): string;
     /**
      * v66 — patch rectangles of the image `submitSceneImageDirect`
      * set: `rects` is a `Uint32Array` of `x, y, w, h` (image pixels)
@@ -8680,7 +8680,7 @@ export class CanvasWorker {
      * Validated whole before any byte moves. Returns the
      * `sceneLayerApplied` envelope as JSON.
      */
-    submitSceneImageTilesDirect(seq: number, element_id: string, caller: string | null | undefined, rects: Uint32Array, rgba: Uint8Array, doc?: string | null): string;
+    submitSceneImageTilesDirect(seq: number, element_id: string, caller: string | null | undefined, rects: Uint32Array | number[], rgba: Uint8Array | number[], doc?: string | null): string;
     /**
      * The bytes of the last `handleMessageDetached` reply that named
      * `detached`, once; `undefined` when there are none.
@@ -8717,7 +8717,7 @@ export class CanvasWorker {
      * v66 — `WritePagedPart` with a `Uint8Array` body. Returns the
      * `pagedPartWritten` / `pagedPartFailed` envelope as JSON.
      */
-    writePagedPartDirect(seq: number, path: string, caller: string | null | undefined, bytes: Uint8Array, doc?: string | null): string;
+    writePagedPartDirect(seq: number, path: string, caller: string | null | undefined, bytes: Uint8Array | number[], doc?: string | null): string;
     /**
      * Protocol version constant; the JS side compares against
      * its bundled value before sending `LoadDocument`.
@@ -8805,18 +8805,18 @@ export interface InitOutput {
     readonly dav1d_version: () => number;
     readonly dav1d_version_api: () => number;
     readonly dav1d_set_cpu_flags_mask: (a: number) => void;
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___js_sys_1fdef4cfb0b6ff54___Function_fn_wasm_bindgen_37b72a91dce759de___JsValue_____wasm_bindgen_37b72a91dce759de___sys__Undefined___js_sys_1fdef4cfb0b6ff54___Function_fn_wasm_bindgen_37b72a91dce759de___JsValue_____wasm_bindgen_37b72a91dce759de___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true__49: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wasm_bindgen_37b72a91dce759de___sys__JsNullable_wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_37b72a91dce759de___JsError___true__50: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_37b72a91dce759de___convert__closures_____invoke___wgpu_c6675951321f6433___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___js_sys_525d26b6564e6c2f___Function_fn_wasm_bindgen_10c0ce710dcc4631___JsValue_____wasm_bindgen_10c0ce710dcc4631___sys__Undefined___js_sys_525d26b6564e6c2f___Function_fn_wasm_bindgen_10c0ce710dcc4631___JsValue_____wasm_bindgen_10c0ce710dcc4631___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true__49: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wasm_bindgen_10c0ce710dcc4631___sys__JsNullable_wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_10c0ce710dcc4631___JsError___true__50: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_10c0ce710dcc4631___convert__closures_____invoke___wgpu_d6bdec69bc2f96f2___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_destroy_closure: (a: number, b: number) => void;
     readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
