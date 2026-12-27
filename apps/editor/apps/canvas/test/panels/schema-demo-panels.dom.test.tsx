@@ -287,7 +287,8 @@ describe("Structure (schema tree), paged.schema-tree-demo", () => {
     const h = await treeMount();
     const layers = section(h, "Layers");
     const ids = rowsOf(layers);
-    expect(ids).toHaveLength(2);
+    // The blank document's Layer 1, the scene's layer and "Second".
+    expect(ids).toHaveLength(3);
     const before = ids;
     const from = h.mark();
     await h.act(() =>
@@ -304,7 +305,11 @@ describe("Structure (schema tree), paged.schema-tree-demo", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].op).toBe("layerMove");
     expect(sent[0].args.layerId).toBe(before[0]);
-    expect(rowsOf(section(h, "Layers"))).toEqual([before[1], before[0]]);
+    expect(rowsOf(section(h, "Layers"))).toEqual([
+      before[1],
+      before[0],
+      before[2],
+    ]);
   });
 
   // The inline rename opens only on a double-click; a keyboard user has
@@ -351,6 +356,11 @@ describe("DL-23.04, the schema tree's keyboard move", () => {
         }>;
         const id = (name: string) =>
           layers.find((l) => l.name === name)!.selfId;
+        // Only these three: the blank document's own layer goes.
+        await apply(client, {
+          op: "layerRemove",
+          args: { layerId: id("Layer 1") },
+        } as never);
         return {
           text: id("Text"),
           artwork: id("Artwork"),

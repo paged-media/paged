@@ -68,6 +68,23 @@ export async function apply(
   return reply.payload;
 }
 
+/** A scene built on a document without a layer, as an imported file can be:
+ *  the blank document's "Layer 1" goes first, so the scene's items are on
+ *  no layer and its own layers are the only ones. */
+export const withoutLayers =
+  <S>(scene: SceneBuilder<S>): SceneBuilder<S> =>
+  async (ctx) => {
+    const layers = (await ctx.client.collection("layers")) as Array<{
+      selfId: string;
+    }>;
+    for (const { selfId } of layers)
+      await apply(ctx.client, {
+        op: "layerRemove",
+        args: { layerId: selfId },
+      } as Mutation);
+    return scene(ctx);
+  };
+
 async function created(
   client: CanvasClient,
   mutation: Mutation,
@@ -329,10 +346,12 @@ export type RichScene = TextScene &
 
 export const richScene: SceneBuilder<RichScene> = async (ctx) => {
   const { client } = ctx;
-  const resources = await resourcesScene(ctx);
   const text = await textScene(ctx);
   const shapes = await shapesScene(ctx);
   const table = await tableScene(ctx);
+  // After the items: a new item goes on the front open layer, and none of
+  // them is on Artwork.
+  const resources = await resourcesScene(ctx);
   await apply(client, {
     op: "applyStyle",
     args: {

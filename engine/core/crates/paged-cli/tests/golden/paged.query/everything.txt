@@ -2,7 +2,8 @@ $ paged query doc.paged '*'
 --- exit: 0
 --- stdout
 doc
-layer:Layer/u0
+layer:Layer/u1
+layer:ulayer1
 spread:us
 page:usp
 textFrame:u1

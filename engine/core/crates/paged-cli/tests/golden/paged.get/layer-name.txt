@@ -1,4 +1,4 @@
-$ paged get doc.paged layer:Layer/u0 layerName
+$ paged get doc.paged layer:Layer/u1 layerName
 --- exit: 0
 --- stdout
 {

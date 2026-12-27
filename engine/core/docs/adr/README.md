@@ -314,6 +314,7 @@ is not written yet.
 | [1513](1513-pictures-are-prepared-ahead-on-a-native-host.md) | A PDF export prepares its pictures ahead, one a thread, on a native host and writes them in page order, so the file is the same; a picture placed again is written once | Accepted 2026-12-25 |
 | [1514](1514-the-viewer-session-owns-what-it-holds.md) | The viewer session owns its decoded pictures, GPU resources and presenters and gives them back; a scene's budget counts its pictures; a page is on screen while its bleed or pasteboard art is; an engine trap is one fatal error; the canvas keeps its CSS size | Accepted 2026-12-25 |
 | [1515](1515-an-exports-name-says-its-format.md) | `paged export` takes its format from the output's name (`.pdf`, `.idml`, `.paged`), refuses a `--format` that contradicts it and a PDF flag on another format | Accepted 2026-12-25 |
+| [1516](1516-a-new-document-has-one-layer-and-a-new-item-goes-on-a-layer.md) | A new document has one layer, "Layer 1"; a new item goes on the frontmost layer that draws, prints and is not locked, a group member on its group's, and joins the items in front of every layer when its spread holds any | Accepted 2026-12-25 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

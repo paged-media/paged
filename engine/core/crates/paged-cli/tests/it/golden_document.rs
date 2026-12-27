@@ -698,7 +698,7 @@ fn get() {
     fx.run(&["get", "missing.paged", "doc", "pageCount"])
         .code(1)
         .golden("paged get", "input-missing-doc");
-    fx.run(&["get", "doc.paged", "layer:Layer/u0", "layerName"])
+    fx.run(&["get", "doc.paged", "layer:Layer/u1", "layerName"])
         .code(0)
         .golden("paged get", "layer-name");
     fx.run(&["get", "doc.paged", "oval:u2", "frameFillColor"])

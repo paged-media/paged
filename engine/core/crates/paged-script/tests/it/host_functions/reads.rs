@@ -109,17 +109,15 @@ fn stories() {
 fn layers() {
     covers!("script:paged.layers");
     let mut m = blank();
-    assert_eq!(
-        reads(&mut m, "paged.layers()"),
-        "[]",
-        "a blank document lists no layer"
-    );
+    let blank_layers = array(&mut m, "paged.layers()");
+    assert_eq!(blank_layers.len(), 1, "a blank document has one layer");
+    assert_eq!(blank_layers[0]["name"], "Layer 1");
     ok(
         &mut m,
         "paged.layerInsert(0, 'Art'); paged.layerInsert(1, 'Ink')",
     );
     let layers = array(&mut m, "paged.layers()");
-    assert_eq!(layers.len(), 2);
+    assert_eq!(layers.len(), 3);
     has_keys(
         &layers[0],
         &["selfId", "name", "visible", "locked", "printable", "z"],

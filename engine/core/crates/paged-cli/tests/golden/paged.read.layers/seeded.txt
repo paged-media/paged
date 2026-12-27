@@ -10,9 +10,18 @@ $ paged read layers doc.paged
         "name": "Art",
         "parentId": null,
         "printable": true,
-        "selfId": "Layer/u0",
+        "selfId": "Layer/u1",
         "visible": true,
         "z": 0
+      },
+      {
+        "locked": false,
+        "name": "Layer 1",
+        "parentId": null,
+        "printable": true,
+        "selfId": "ulayer1",
+        "visible": true,
+        "z": 1
       }
     ]
   }

@@ -32,7 +32,7 @@ import { covers } from "@paged-media/test-kit";
 import { computeAccessibleName } from "dom-accessibility-api";
 
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
-import { richScene } from "./fixtures";
+import { richScene, withoutLayers } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { choosePanelMenu } from "./support/panel-menu";
 import { addr, set, text } from "./support/frames";
@@ -51,7 +51,10 @@ type Layer = {
 };
 
 const mount = () =>
-  mountPanel(LayersPanel, { id: "paged.layers", scene: richScene });
+  mountPanel(LayersPanel, {
+    id: "paged.layers",
+    scene: withoutLayers(richScene),
+  });
 
 const layers = async (h: AnyH) =>
   (await h.client.collection("layers")) as Layer[];

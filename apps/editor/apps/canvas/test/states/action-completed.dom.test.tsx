@@ -45,7 +45,7 @@ import { covers } from "@paged-media/test-kit";
 import { editCommands } from "../../src/commands/app/edit";
 import type { AppCommandHandlers } from "../../src/commands/app/handlers";
 import { LayersPanel } from "../../src/panels/structure/layers-panel";
-import { richScene } from "../panels/fixtures";
+import { richScene, withoutLayers } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
 import { text } from "../panels/support/frames";
 
@@ -128,7 +128,7 @@ describe("Completed", () => {
     covers("panel:paged.layers", "command:paged.layers.remove");
     const h = await mountPanel(LayersWithFeedback, {
       id: "paged.layers",
-      scene: richScene,
+      scene: withoutLayers(richScene),
     });
     registerUndo(h);
     const id = h.scene.layer;
