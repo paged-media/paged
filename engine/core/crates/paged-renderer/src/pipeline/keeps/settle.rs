@@ -26,7 +26,7 @@
 //!
 //! While a pass runs, [`Settler`] keeps the emitter's state at the start of
 //! the latest paragraphs. Once a paragraph and the one after it are placed,
-//! its keep options are judged ([`super::keeps::paragraph_break`], the same
+//! its keep options are judged ([`super::paragraph_break`], the same
 //! decision the whole-pass check makes). A break it needs is forced at once:
 //! the output goes back to where the paragraph began and the pass continues
 //! from there. A break only moves text after it, so each decision is taken on
@@ -38,9 +38,9 @@
 
 use std::collections::VecDeque;
 
-use super::footnotes::{rollback_page, snapshot_page, BodyStoryPageReset};
-use super::keeps::paragraph_break;
-use super::{anchored, BuiltPage, PipelineStats, StoryEmitter};
+use super::super::footnotes::{rollback_page, snapshot_page, BodyStoryPageReset};
+use super::super::{anchored, BuiltPage, PipelineStats, StoryEmitter};
+use super::paragraph_break;
 
 /// How many paragraph starts are kept. A break can make the paragraph before
 /// it break a rule in turn (a run of headings), so the pass may go back more
@@ -51,7 +51,7 @@ const KEPT_STARTS: usize = 24;
 thread_local! {
     /// Settle every break by whole passes, as before: the layout to compare
     /// this module's with.
-    pub(super) static WHOLE_PASSES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(in crate::pipeline) static WHOLE_PASSES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The emitter and the pages where one paragraph began.
@@ -64,7 +64,7 @@ struct Start {
     prev_line_height_exact: Option<f64>,
     numbered_counter: u32,
     prev_was_numbered: bool,
-    list_levels: super::numbering::ListLevels,
+    list_levels: super::super::numbering::ListLevels,
     frame_first_line: Option<(u32, u32)>,
     last_placed_frame: Option<usize>,
     overset_reported: bool,
@@ -90,7 +90,7 @@ struct Start {
     stats: PipelineStats,
 }
 
-pub(super) struct Settler {
+pub(in crate::pipeline) struct Settler {
     starts: VecDeque<Start>,
     /// Snapshot every page, not only the current one.
     all_pages: bool,
@@ -103,7 +103,7 @@ impl Settler {
     /// `None` when the story's flow cannot be taken back to a paragraph's
     /// start: numbering shared with other stories, regions laid out by a
     /// span plan, or a chain that returns to an earlier page.
-    pub(super) fn new(em: &StoryEmitter, story: &paged_model::Story) -> Option<Self> {
+    pub(in crate::pipeline) fn new(em: &StoryEmitter, story: &paged_model::Story) -> Option<Self> {
         #[cfg(test)]
         if WHOLE_PASSES.get() {
             return None;
@@ -123,7 +123,7 @@ impl Settler {
     }
 
     /// Keep the state paragraph `paragraph` begins in.
-    pub(super) fn begin(
+    pub(in crate::pipeline) fn begin(
         &mut self,
         em: &StoryEmitter,
         pages: &[BuiltPage],
@@ -172,11 +172,32 @@ impl Settler {
         });
     }
 
+    /// Before paragraph `j` is placed: judge the paragraph whose next one was
+    /// just placed, and after the last one (`end`) the two still open. The
+    /// paragraph to go on from, when one needs a break.
+    #[allow(clippy::too_many_arguments)]
+    pub(in crate::pipeline) fn back(
+        &mut self,
+        em: &mut StoryEmitter,
+        pages: &mut [BuiltPage],
+        story_start: &[BodyStoryPageReset],
+        first: usize,
+        j: usize,
+        end: bool,
+        stats: &mut PipelineStats,
+    ) -> Option<usize> {
+        let open = if end { 1 } else { 2 };
+        (open..=2).rev().find_map(|n| {
+            let p = j.checked_sub(n).filter(|&p| p >= first)?;
+            self.settle(em, pages, story_start, p, stats)
+        })
+    }
+
     /// Judge paragraph `p`, placed together with the paragraph after it (if
     /// there is one). When a keep option needs a break this pass did not
     /// force, force it, take the output back to where `p` began and return
     /// `p`: the pass continues from there.
-    pub(super) fn settle(
+    fn settle(
         &mut self,
         em: &mut StoryEmitter,
         pages: &mut [BuiltPage],
@@ -268,5 +289,51 @@ impl Start {
         em.placements.truncate(self.paragraph);
         em.keep_specs.truncate(self.paragraph);
         em.applied_breaks.retain(|&q| (q as usize) < self.paragraph);
+    }
+}
+
+impl StoryEmitter<'_> {
+    /// ADR 028 — the breaks the NEXT pass must force for this pass's keep
+    /// options to hold (`forced` itself when every rule held).
+    pub(in crate::pipeline) fn keep_breaks(&self) -> super::ForcedBreaks {
+        super::keep_breaks(
+            &self.placements,
+            &self.keep_specs,
+            &self.forced_breaks,
+            &self.applied_breaks,
+            &self.reserved_footnote_64,
+        )
+    }
+
+    /// Whether `next` ([`Self::keep_breaks`]) holds a break this pass was not
+    /// laid out with. One it was given and did not apply had no part in the
+    /// layout, so dropping it changes nothing.
+    pub(in crate::pipeline) fn asks_for_a_pass(&self, next: &super::ForcedBreaks) -> bool {
+        next.iter()
+            .any(|(p, b)| self.forced_breaks.get(p) != Some(b))
+    }
+
+    /// ADR 028 — whether the line about to be placed must open the next
+    /// frame for a keep option, recording the break as applied. Only when
+    /// something already sits in this frame (an empty frame gains nothing
+    /// from a break), and only in the frame the break was decided in, while
+    /// that frame starts where it did and holds back the same footnote
+    /// space: otherwise the text has moved and the break is stale (`keeps`
+    /// module doc).
+    pub(in crate::pipeline) fn take_forced_break(&mut self) -> bool {
+        let here = self.last_placed_frame == Some(self.frame_idx)
+            && self
+                .forced_breaks
+                .get(&self.paragraph_idx)
+                .is_some_and(|b| {
+                    b.line == self.para_line
+                        && b.frame == self.frame_idx
+                        && b.frame_start == self.frame_first_line
+                        && Some(&b.reserve_64) == self.reserved_footnote_64.get(self.frame_idx)
+                });
+        if here {
+            self.applied_breaks.insert(self.paragraph_idx);
+        }
+        here
     }
 }

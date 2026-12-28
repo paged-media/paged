@@ -3477,23 +3477,25 @@ pub(super) fn build_document_inner(
                 marks.extend(plan.prefix_marks().iter().cloned());
             }
             let mut relaid: Option<usize> = None;
-            let mut settler = super::settle::Settler::new(&emitter, &parsed.story);
+            let mut settler = super::keeps::settle::Settler::new(&emitter, &parsed.story);
             let paragraphs = &parsed.story.paragraphs;
             let mut j = start;
             loop {
-                // ADR 028 — a break the paragraph before the one just placed
-                // needs is forced here, and the pass goes back to it. After
-                // the last paragraph the two still open are judged.
-                if let Some(s) = settler.as_mut() {
-                    let open = if j == paragraphs.len() { 1 } else { 2 };
-                    let back = (open..=2).rev().find_map(|n| {
-                        let p = j.checked_sub(n).filter(|&p| p >= start)?;
-                        s.settle(&mut emitter, &mut pages, &pre_reset, p, &mut total_stats)
-                    });
-                    if let Some(p) = back {
-                        marks.truncate(p);
-                        j = p;
-                    }
+                // ADR 028 — a keep break is settled where it is found.
+                if let Some(p) = settler.as_mut().and_then(|s| {
+                    let last = j == paragraphs.len();
+                    s.back(
+                        &mut emitter,
+                        &mut pages,
+                        &pre_reset,
+                        start,
+                        j,
+                        last,
+                        &mut total_stats,
+                    )
+                }) {
+                    marks.truncate(p);
+                    j = p;
                 }
                 let Some(paragraph) = paragraphs.get(j) else {
                     break;
@@ -3608,11 +3610,7 @@ pub(super) fn build_document_inner(
             // ADR 028 — the breaks the next pass must force; equal to
             // `forced_breaks` when this pass satisfied every keep option.
             let next_forced = emitter.keep_breaks();
-            // A break the pass did not apply had no part in it: dropping it
-            // changes nothing, so only a new one asks for another pass.
-            let keeps_changed = next_forced
-                .iter()
-                .any(|(p, b)| emitter.forced_breaks.get(p) != Some(b));
+            let keeps_changed = emitter.asks_for_a_pass(&next_forced);
             forced_breaks = next_forced;
 
             // Plan where the story's notes go and fold the room each frame
@@ -5434,18 +5432,6 @@ impl<'a> StoryEmitter<'a> {
         })
     }
 
-    /// ADR 028 — the breaks the NEXT pass must force for this pass's keep
-    /// options to hold (`forced` itself when every rule held).
-    pub(super) fn keep_breaks(&self) -> super::keeps::ForcedBreaks {
-        super::keeps::keep_breaks(
-            &self.placements,
-            &self.keep_specs,
-            &self.forced_breaks,
-            &self.applied_breaks,
-            &self.reserved_footnote_64,
-        )
-    }
-
     pub(super) fn emit_paragraph(
         &mut self,
         paragraph: &paged_model::Paragraph,
@@ -5497,30 +5483,6 @@ impl<'a> StoryEmitter<'a> {
     /// An explicit leading at the frame's shrink-to-fit.
     pub(super) fn fit_leading(&self, leading: f32) -> f32 {
         self.text_fit.map_or(leading, |f| leading * f.line_factor())
-    }
-
-    /// ADR 028 — whether the line about to be placed must open the next
-    /// frame for a keep option, recording the break as applied. Only when
-    /// something already sits in this frame (an empty frame gains nothing
-    /// from a break), and only in the frame the break was decided in, while
-    /// that frame starts where it did and holds back the same footnote
-    /// space: otherwise the text has moved and the break is stale (`keeps`
-    /// module doc).
-    fn take_forced_break(&mut self) -> bool {
-        let here = self.last_placed_frame == Some(self.frame_idx)
-            && self
-                .forced_breaks
-                .get(&self.paragraph_idx)
-                .is_some_and(|b| {
-                    b.line == self.para_line
-                        && b.frame == self.frame_idx
-                        && b.frame_start == self.frame_first_line
-                        && Some(&b.reserve_64) == self.reserved_footnote_64.get(self.frame_idx)
-                });
-        if here {
-            self.applied_breaks.insert(self.paragraph_idx);
-        }
-        here
     }
 
     /// Record where the current top-level paragraph's next line landed

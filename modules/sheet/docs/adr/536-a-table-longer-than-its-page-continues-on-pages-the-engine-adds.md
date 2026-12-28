@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2026-12-28. Amends [ADR 510](510-excel-inside-the-frame.md) (what a fresh
   placement writes) for ranges that do not fit their page.
-- **Scope:** `packages/sheet-bundle` (`lower.ts`: `flowPlacement`, the frame's height op;
+- **Scope:** `packages/sheet-bundle` (`flow-placement.ts`, `lower.ts`;
   `session.ts`: `preparePlacement`; `lists.ts`), `packages/sheet-host-model`
   (`lower-to-table.ts`).
 

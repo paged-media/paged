@@ -118,6 +118,7 @@ import {
 } from "../../sheet-host-model/src";
 
 import type { FrameBox, SheetEngine } from "./engine";
+import { tableFrameHeightOp } from "./flow-placement";
 import { append, maxOf, minOf } from "./lists";
 import { seqTracking } from "./refresh-step";
 import { readKnownSwatchIds } from "./swatch-mints";
@@ -293,36 +294,6 @@ export function fittedPlacement(
   const height = Math.min(tableFrameHeightPt(content, fit), MAX_HEIGHT_PT);
   return { pageId: placement.pageId, bounds: [top, left, top + height, right] };
 }
-
-/** Where a table `heightPt` tall goes when it reaches past the bottom edge
- *  of its page (sheet ADR 536): from the placement's corner, kept inside the
- *  margins, down to the bottom margin. Null when the table ends on the page,
- *  or the page is not known. */
-export async function flowPlacement(
-  host: BundleHost,
-  placement: Placement,
-  heightPt: number,
-): Promise<Placement | null> {
-  const pages = await host.document.collection<PageSummary>("pages");
-  const page = pages.find((p) => p.selfId === placement.pageId);
-  if (!page) return null;
-  const [top, left, , right] = placement.bounds;
-  if (top + heightPt <= page.sizePt[1]) return null;
-  const marginTop = page.marginTopPt ?? 0;
-  const bottom = page.sizePt[1] - (page.marginBottomPt ?? 0);
-  const x = Math.max(left, page.marginLeftPt ?? 0);
-  // Little room under the corner: the table starts at the top margin.
-  const y = bottom - top < MIN_FLOW_HEIGHT_PT ? marginTop : top;
-  const start = Math.max(y, marginTop);
-  if (bottom - start < MIN_FLOW_HEIGHT_PT) return null;
-  return {
-    pageId: placement.pageId,
-    bounds: [start, x, bottom, x + (right - left)],
-  };
-}
-
-/** The least height (pt) a flowing table's first frame is worth. */
-const MIN_FLOW_HEIGHT_PT = 72;
 
 /** The active page id (meta first, else the first page). Mirrors
  *  plugin-web's `activePageId`. */
@@ -1542,43 +1513,6 @@ async function newStoryId(
   const after = await host.document.collection<{ selfId: string }>("stories");
   const fresh = after.map((s) => s.selfId).filter((id) => !before.has(id));
   return fresh.length === 1 ? fresh[0] : null;
-}
-
-/** A placed table's frame grows with its table (Text Frame Options ▸ Auto-
- *  Size, height only): the fitted height is measured with the host's font
- *  metrics, and a host that lays the cells out in other faces (a browser
- *  with real fonts, a document whose styles the cells take) needs rows taller
- *  than measured. The engine's layout is the word on that, so the frame
- *  takes its table's height, and keeps it when the workbook's data grows. */
-function tableFrameAutoSizeOp(frameId: string): Mutation {
-  return {
-    op: "setElementProperty",
-    args: {
-      elementId: { kind: "textFrame", id: frameId },
-      path: "textFrameAutoSizing",
-      value: { type: "text", value: "HeightOnly" },
-    },
-  } as Mutation;
-}
-
-/** Sheet ADR 536 — a table longer than its page continues on pages the
- *  engine adds after it (engine ADR 026), as a Word document's text does.
- *  They are laid out, not authored: fewer rows take them away again. */
-function tableFrameFlowOp(frameId: string): Mutation {
-  return {
-    op: "setFlowGrowRule",
-    args: {
-      storyId: frameId,
-      grow: true,
-      maxPages: null,
-      copyFrameOptions: false,
-    },
-  };
-}
-
-/** How a fresh placement's frame takes a table's height. */
-function tableFrameHeightOp(frameId: string, flow: boolean | undefined) {
-  return flow ? tableFrameFlowOp(frameId) : tableFrameAutoSizeOp(frameId);
 }
 
 export async function lowerSelectionToFrame(

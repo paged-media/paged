@@ -203,3 +203,20 @@ export function nextFrame(cb: () => void): void {
   raf(once);
   setTimeout(once, 100);
 }
+
+/** The IDML styles un-styled story text falls back to: the basic
+ *  paragraph style, else the root "no paragraph style". */
+export const BASIC_PARAGRAPH_STYLES = [
+  "ParagraphStyle/$ID/NormalParagraphStyle",
+  "ParagraphStyle/$ID/[No paragraph style]",
+];
+
+/** The methods that replace the workbook. */
+export const REPLACES = [
+  "import",
+  "importCsv",
+  "importOds",
+  "newWorkbook",
+  "sourceFromDataset",
+  "sourceFromDataTable",
+] as const;

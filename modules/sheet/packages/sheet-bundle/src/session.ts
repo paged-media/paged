@@ -93,7 +93,6 @@ import {
   type LowerLaneOptions,
   pageContent,
   placementContent,
-  flowPlacement,
   placementForContent,
   pageBodyTracks,
   placementWindow,
@@ -112,6 +111,7 @@ import {
   writeShapePresets,
   type LoweredTableInfo,
 } from "./lower";
+import { flowing } from "./flow-placement";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
@@ -297,13 +297,6 @@ export interface CellRegion {
 }
 
 const OTHER_CHANGE: SessionChange = { kind: "other" };
-
-/** The IDML styles un-styled story text falls back to: the basic
- *  paragraph style, else the root "no paragraph style". */
-const BASIC_PARAGRAPH_STYLES = [
-  "ParagraphStyle/$ID/NormalParagraphStyle",
-  "ParagraphStyle/$ID/[No paragraph style]",
-];
 
 /** A tiny synchronous event emitter (one channel: "did the session
  *  state change"). Avoids dragging a dependency for a single signal. */
@@ -1127,6 +1120,8 @@ export {
   type PasteOptions,
 } from "./session-helpers";
 import {
+  BASIC_PARAGRAPH_STYLES,
+  REPLACES,
   combinePaste,
   nextFrame,
   regionsOf,
@@ -4120,8 +4115,8 @@ export function createWorkbookSession(
     range: string,
     opts: PlaceOptions,
   ): Promise<{ range: string; opts: LowerLaneOptions } | null> {
-    let kind = opts.sizing ?? "window";
-    let flow = false;
+    const kind = opts.sizing ?? "window";
+    let flow: Awaited<ReturnType<typeof flowing>> = null;
     const print = {
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
@@ -4192,19 +4187,12 @@ export function createWorkbookSession(
           ],
         };
       }
-      // Sheet ADR 536 — more rows than the page holds: the range goes on
-      // the page whole, over as many pages as it needs. A window is cut to
-      // its box, so this is a frame of a fixed range.
-      if (placement && kind === "window" && !opts.below && !opts.view) {
-        const height = content.rows.reduce((a, r) => a + r.heightPt, 0);
-        const over = await flowPlacement(host, placement, height);
-        if (over) {
-          kind = "fit";
-          flow = true;
-          content = pageContent(engine, sheet, range);
-          placement = over;
-        }
-      }
+      // Sheet ADR 536 — a range longer than its page flows over pages.
+      if (placement && kind === "window" && !opts.below && !opts.view)
+        flow = await flowing(host, placement, content, () =>
+          pageContent(engine, sheet, range),
+        );
+      if (flow) ({ placement, content } = flow);
     } catch (err) {
       host.log.warn("lowerSelection: could not lower the range", err);
       return null;
@@ -4217,12 +4205,12 @@ export function createWorkbookSession(
         // sizes it to the table the engine lays out — unless the caller
         // fixed the box.
         fitHeight: kind !== "fixed",
-        ...(flow ? { flow } : {}),
+        ...(flow ? { flow: true } : {}),
         contentVersion: revision,
         content,
         // ADR 510 — the frame is a window onto the sheet (plan G4: with
         // the caller's view, print options and box).
-        sizing: kind === "fit" ? "fit" : "window",
+        sizing: flow || kind === "fit" ? "fit" : "window",
         view: { topLeft, lock: opts.view?.lock ?? false },
         print,
         ...(boxPt ? { boxPt } : {}),
@@ -7692,13 +7680,3 @@ export function createWorkbookSession(
   }
   return api;
 }
-
-/** The methods that replace the workbook. */
-const REPLACES = [
-  "import",
-  "importCsv",
-  "importOds",
-  "newWorkbook",
-  "sourceFromDataset",
-  "sourceFromDataTable",
-] as const satisfies readonly (keyof WorkbookSession)[];

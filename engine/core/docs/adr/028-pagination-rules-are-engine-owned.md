@@ -249,7 +249,7 @@ of the chain. A Word document has widow control on every paragraph: opening one 
 27 s, one keystroke 26 s, and the time grew with the square of the length.
 
 **Decision.** While a pass runs, the emitter's state at the start of the latest paragraphs is kept
-(`crates/paged-renderer/src/pipeline/settle.rs`). Once a paragraph and the one after it are placed,
+(`crates/paged-renderer/src/pipeline/keeps/settle.rs`). Once a paragraph and the one after it are placed,
 its keep options are judged by the same function the whole-pass check uses
 (`keeps::paragraph_break`). A break it needs is forced at once and the pass goes back to where the
 paragraph began.

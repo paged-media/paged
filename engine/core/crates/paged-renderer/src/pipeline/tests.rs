@@ -6109,7 +6109,7 @@ fn kept_story(n: usize, notes: bool) -> (Document, String) {
 fn keep_breaks_settle_inside_one_pass() {
     let font = inter_font_bytes();
     let build = |doc: &Document, whole: bool| {
-        super::settle::WHOLE_PASSES.set(whole);
+        super::keeps::settle::WHOLE_PASSES.set(whole);
         let before = paged_compose::perf::snapshot();
         let built = build_document(
             doc,
@@ -6119,7 +6119,7 @@ fn keep_breaks_settle_inside_one_pass() {
             },
         )
         .expect("build");
-        super::settle::WHOLE_PASSES.set(false);
+        super::keeps::settle::WHOLE_PASSES.set(false);
         let emits = paged_compose::perf::snapshot().since(&before).story_emits;
         (built, emits)
     };

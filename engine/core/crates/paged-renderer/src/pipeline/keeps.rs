@@ -54,6 +54,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+pub(super) mod settle;
+
 /// One forced break: line `line` of a paragraph opens the frame after
 /// `frame`, decided while `frame` began with line `frame_start`
 /// (`(paragraph, line)`) and held back `reserve_64` (1/64 pt) for its
