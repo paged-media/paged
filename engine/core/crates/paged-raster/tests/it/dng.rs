@@ -414,6 +414,35 @@ fn a_raw_image_of_too_many_samples_is_refused() {
     }
 }
 
+/// The size is the file's word: 134 million pixels in 879 bytes were
+/// developed (5 seconds, 3.5 GB), the samples the file lacks read as zero.
+/// Uncompressed samples are there in full, and a lossless JPEG sample takes
+/// at least one bit.
+#[test]
+fn a_raw_image_larger_than_its_bytes_is_refused() {
+    let refused = |bytes: Vec<u8>, why: &str| match decode(&bytes, DecodeOptions::default()) {
+        Err(Error::Malformed { format, detail }) => {
+            assert_eq!(format, Format::Dng);
+            assert!(detail.contains(why), "{detail}");
+        }
+        other => panic!("{other:?}"),
+    };
+    for compression in [1, 7] {
+        let mut tags = dng_tags(8_388_624, 16, 32803, 1);
+        raw_tiff::set(&mut tags, 259, V::Short(vec![compression]));
+        let bytes = raw_tiff::write(&[Page::strips(tags, vec![vec![0; 512]])], true);
+        refused(bytes, "fewer bytes than the raw image needs");
+    }
+    // The file is long enough, the strip is one sample short.
+    let mut short = le16(&cfa_samples());
+    short.truncate(short.len() - 2);
+    let tags = dng_tags(W as u32, H as u32, 32803, 1);
+    refused(
+        raw_tiff::write(&[Page::strips(tags, vec![short])], true),
+        "a short strip or tile",
+    );
+}
+
 #[test]
 fn unsupported_compressions_are_named() {
     let mut tags = dng_tags(W as u32, H as u32, 32803, 1);

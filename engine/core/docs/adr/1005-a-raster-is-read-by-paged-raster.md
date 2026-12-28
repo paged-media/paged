@@ -273,6 +273,9 @@ any dependency allocates from it:
   with a header check before rendering; measured at 15.4 bytes a pixel for lossless RGB and
   20.5 for RGBA, about 70 and 50 megapixels.
 - **DNG:** width × height × samples per pixel is capped, not only the pixel count.
+  Since 2026-12-28 the samples must also be in the file: uncompressed strips and tiles in
+  full, lossless JPEG at one bit a sample or more. The fuzzer's 879-byte DNG of 134 million
+  pixels took 5 seconds and 3.5 GB (`raster-dng-size-past-its-bytes.dng`).
 - TIFF, the `image` crate formats, EPS previews and the PSD composite already had limits.
 
 Evidence: `tests/budget.rs` (an allocator that records the largest request), the reproducer

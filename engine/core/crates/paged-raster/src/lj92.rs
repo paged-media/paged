@@ -268,6 +268,10 @@ fn scan(
         .and_then(|n| n.checked_mul(nc))
         .filter(|n| *n <= 1 << 30)
         .ok_or("a lossless JPEG frame larger than the decode limits")?;
+    // Every sample takes a Huffman code of at least one bit.
+    if total > bits.data.len().saturating_mul(8) {
+        return Err("fewer bytes than the lossless JPEG frame needs".into());
+    }
     let mut out = vec![0u16; total];
     let row_len = width * nc;
     let initial = 1i32 << (precision as i32 - i32::from(point) - 1);

@@ -306,6 +306,17 @@ impl<'b> Dng<'b> {
         if offsets.len() < across * down || counts.len() < across * down {
             return Err(malformed("fewer strips or tiles than the image needs"));
         }
+        // The size is the file's word, the bytes are not: samples the file
+        // cannot hold are refused before anything is allocated for them.
+        // A lossless JPEG sample takes at least one bit.
+        let least_bits = match compression {
+            1 => bits as usize,
+            7 => 1,
+            _ => 0, // refused by name below
+        };
+        if w * h * spp * least_bits > self.bytes.len().saturating_mul(8) {
+            return Err(malformed("fewer bytes than the raw image needs"));
+        }
         let mut out = vec![0u16; w * h * spp];
         for ty in 0..down {
             for tx in 0..across {
@@ -317,6 +328,9 @@ impl<'b> Dng<'b> {
                     .ok_or_else(|| malformed("a strip or tile runs past the end"))?;
                 let rows = if tiled { th } else { th.min(h - ty * th) };
                 let tile = match compression {
+                    1 if chunk.len() < (tw * spp * bits as usize).div_ceil(8) * rows => {
+                        return Err(malformed("a short strip or tile"));
+                    }
                     1 => unpack(chunk, tw * spp, rows, bits, self.h.little_endian()),
                     7 => {
                         let f = lj92::decode(chunk).map_err(malformed)?;
