@@ -79,6 +79,15 @@ as matching the host engine's vello and wgpu versions, although neither is linke
 The artifact is large. Commit `6fdb2c6` raised the manifest ceiling from 4 MiB to 64 MiB
 because the built wasm was 8.83 MB.
 
+## Amendment — 2026-12-28 (a patched usvg under the pin)
+
+Blitz parses inline `<svg>` and SVG pictures with usvg 0.46.0, which unwraps a pattern, mask or
+filter region that leaves the f32 range on its shape: one such SVG in a web frame panicked, and a
+panic ends the wasm renderer. Upstream fixed it in linebender/resvg#1330, for a later usvg than
+this pin can take, so `web-render` builds `vendor/usvg`, 0.46.0 with that change carried over.
+The paint, mask or filter is left out and the frame renders. Blitz itself is untouched, and the
+engine's own usvg has the same fix (engine ADR 1031).
+
 ## Related
 
 - [ADR 011](011-web-rendering-fork-defer-to-scenelayer.md) — the engine choice and the scene-layer route

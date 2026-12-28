@@ -99,8 +99,8 @@ export const MODULES = {
     // Its own Cargo workspace (Cargo.lock beside it); no path dependencies.
     crate: "packages/web-render",
     walk: false,
-    // assets/: the vendored font is compiled in.
-    crateDirs: ["src", "assets"],
+    // assets/: the vendored font is compiled in. vendor/: patched crates.
+    crateDirs: ["src", "assets", "vendor"],
     crateFiles: ["Cargo.toml", "Cargo.lock"],
     extra: [],
     rootFiles: [],

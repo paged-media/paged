@@ -119,6 +119,7 @@ engine/core/crates/paged-data-core/functions/
 # --- Third-party code and data, lockfiles ---------------------------------
 modules/slide/vendor/
 engine/core/vendor/
+modules/web/packages/web-render/vendor/
 modules/publish/packages/pdf-bundle/bin/
 engine/core/crates/paged-text/patterns/
 bun.lock

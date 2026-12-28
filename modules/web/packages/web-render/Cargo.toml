@@ -110,6 +110,10 @@ required-features = ["blitz"]
 name = "faces_resources"
 required-features = ["blitz"]
 
+[[test]]
+name = "svg_regions"
+required-features = ["blitz"]
+
 [[example]]
 name = "dump_geometry"
 required-features = ["blitz"]
@@ -147,3 +151,10 @@ required-features = ["blitz"]
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+# usvg 0.46.0 (Blitz's pin) with linebender/resvg#1330 carried over: a
+# pattern, mask or filter region that leaves the f32 range is skipped. The
+# published crate unwraps it, and a panic ends the wasm renderer (web ADR 401,
+# amendment of 2026-12-28). `vendor/README.md` says when to drop it.
+[patch.crates-io]
+usvg = { path = "vendor/usvg" }
