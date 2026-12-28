@@ -1,5 +1,25 @@
+diff --git a/src/parser/converter.rs b/src/parser/converter.rs
+index c5b6250bc..97c02c7bc 100644
+--- a/src/parser/converter.rs
++++ b/src/parser/converter.rs
+@@ -52,6 +52,7 @@ pub struct Cache<'a> {
+     radial_gradient_index: usize,
+     pattern_index: usize,
+     clip_path_index: usize,
++    #[cfg_attr(not(feature = "text"), allow(dead_code))]
+     text_path_index: usize,
+     mask_index: usize,
+     filter_index: usize,
+@@ -122,6 +123,7 @@ impl<'a> Cache<'a> {
+         }
+     }
+ 
++    #[cfg_attr(not(feature = "text"), allow(dead_code))]
+     pub(crate) fn gen_text_path_id(&mut self) -> NonEmptyString {
+         loop {
+             self.text_path_index += 1;
 diff --git a/src/parser/filter.rs b/src/parser/filter.rs
-index f7250b890..3d9ca2768 100644
+index 87ae15542..ddb4e5c2d 100644
 --- a/src/parser/filter.rs
 +++ b/src/parser/filter.rs
 @@ -104,14 +104,6 @@ pub(crate) fn convert(
@@ -35,7 +55,7 @@ index f7250b890..3d9ca2768 100644
  
          let mut filter = filtra_types::Filter::from_functions(&[function], region);
          filter.region = region;
-@@ -203,7 +204,9 @@ fn convert_url(
+@@ -207,7 +208,9 @@ fn convert_url(
  
      if units == Units::ObjectBoundingBox {
          if let Some(object_bbox) = object_bbox {
@@ -47,10 +67,10 @@ index f7250b890..3d9ca2768 100644
              log::warn!("Filters on zero-sized shapes are not allowed.");
              return Err(());
 diff --git a/src/parser/mask.rs b/src/parser/mask.rs
-index fe279886f..c074d1154 100644
+index ab11e6cf3..35c9fbf24 100644
 --- a/src/parser/mask.rs
 +++ b/src/parser/mask.rs
-@@ -65,7 +65,7 @@ pub(crate) fn convert(
+@@ -55,7 +55,7 @@ pub(crate) fn convert(
      let mut mask_all = false;
      if units == Units::ObjectBoundingBox {
          if let Some(bbox) = object_bbox() {
@@ -60,7 +80,7 @@ index fe279886f..c074d1154 100644
              // When mask units are `objectBoundingBox` and bbox is zero-sized - the whole
              // element should be masked.
 diff --git a/src/parser/paint_server.rs b/src/parser/paint_server.rs
-index c66fcb344..2177d6e03 100644
+index c3fee5367..4287916a6 100644
 --- a/src/parser/paint_server.rs
 +++ b/src/parser/paint_server.rs
 @@ -1031,7 +1031,7 @@ impl Paint {

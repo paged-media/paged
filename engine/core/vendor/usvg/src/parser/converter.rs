@@ -52,6 +52,7 @@ pub struct Cache<'a> {
     radial_gradient_index: usize,
     pattern_index: usize,
     clip_path_index: usize,
+    #[cfg_attr(not(feature = "text"), allow(dead_code))]
     text_path_index: usize,
     mask_index: usize,
     filter_index: usize,
@@ -122,6 +123,7 @@ impl<'a> Cache<'a> {
         }
     }
 
+    #[cfg_attr(not(feature = "text"), allow(dead_code))]
     pub(crate) fn gen_text_path_id(&mut self) -> NonEmptyString {
         loop {
             self.text_path_index += 1;
