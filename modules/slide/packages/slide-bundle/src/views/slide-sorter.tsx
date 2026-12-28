@@ -45,6 +45,7 @@ import {
   sectionsOf,
   type Section,
 } from "../sections.js";
+import { transitionName } from "../effect-names.js";
 import {
   setStateMutation,
   type Slide,
@@ -354,7 +355,7 @@ export function makeSlideSorter(
               <option value="">{t(SHOW.noTransition)}</option>
               {SORTER_TRANSITIONS.map((k) => (
                 <option key={k} value={k}>
-                  {k}
+                  {transitionName(k)}
                 </option>
               ))}
             </FieldSelect>

@@ -18,6 +18,17 @@ const M = defineMessages("image.canvas", {
   flipV: "Flip ↕",
   size: "Size",
   anchor: "Anchor",
+  width: "Width",
+  height: "Height",
+  topLeft: "Top left",
+  top: "Top",
+  topRight: "Top right",
+  left: "Left",
+  center: "Center",
+  right: "Right",
+  bottomLeft: "Bottom left",
+  bottom: "Bottom",
+  bottomRight: "Bottom right",
   applySize: "Apply size",
   note:
     "Rotate, flip and Canvas Size move every layer and mask exactly. Added " +
@@ -31,6 +42,13 @@ const OPS: Array<[CanvasOpKind, string]> = [
   ["rotate-180", M.rotate180],
   ["flip-h", M.flipH],
   ["flip-v", M.flipV],
+];
+
+/** The nine anchors' names, row by row. */
+const ANCHORS = [
+  [M.topLeft, M.top, M.topRight],
+  [M.left, M.center, M.right],
+  [M.bottomLeft, M.bottom, M.bottomRight],
 ];
 
 export interface CanvasSize {
@@ -74,18 +92,21 @@ export function CanvasSection({
           min={1}
           value={size.width}
           onChange={(v) => onSize({ ...size, width: v })}
-          ariaLabel={t(M.size)}
+          ariaLabel={t(M.width)}
         />
         <span style={mono}>×</span>
         <NumberField
           min={1}
           value={size.height}
           onChange={(v) => onSize({ ...size, height: v })}
+          ariaLabel={t(M.height)}
         />
       </div>
       <div style={row}>
         <span>{t(M.anchor)}</span>
         <span
+          role="group"
+          aria-label={t(M.anchor)}
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(3, 18px)",
@@ -98,6 +119,8 @@ export function CanvasSection({
                 key={`${ax}${ay}`}
                 type="button"
                 data-image-anchor={`${ax},${ay}`}
+                aria-label={t(ANCHORS[ay]![ax]!)}
+                title={t(ANCHORS[ay]![ax]!)}
                 aria-pressed={size.anchorX === ax && size.anchorY === ay}
                 style={{ width: 18, height: 18, padding: 0 }}
                 onClick={() => onSize({ ...size, anchorX: ax, anchorY: ay })}

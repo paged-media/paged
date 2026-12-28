@@ -79,6 +79,7 @@ export const M = defineMessages("app.objectTree", {
   kindGroup: "Group",
   kindInstance: "Symbol instance",
   kindOther: "Object",
+  embeddedPicture: "Embedded picture",
   hint: "Alt+Shift+O moves between the canvas and this tree.",
   find: "Find by name or description",
 });
@@ -183,16 +184,19 @@ export function kindGlyph(kind: string, picture = false): string {
  *  opening words (read per revision). */
 export interface RowContext {
   layers: ReadonlyMap<string, LayerSummary>;
-  /** A picture's file name, by its frame's `Self`. */
-  files: ReadonlyMap<string, string>;
+  /** A picture's file name, by its frame's `Self`; null for one whose
+   *  bytes are the document's own, which has no file. */
+  files: ReadonlyMap<string, string | null>;
   /** A page's folio (its name), by its 1-based number. */
   folios: ReadonlyMap<number, string>;
   /** A story's opening words, by its id. */
   excerpts: ReadonlyMap<string, string>;
 }
 
-/** The file a link's URI names: its last path segment, decoded. */
-export function fileNameOf(uri: string): string {
+/** The file a link's URI names: its last path segment, decoded. Null for a
+ *  picture stored in the document: its `inline:` address is the engine's. */
+export function fileNameOf(uri: string): string | null {
+  if (uri.startsWith("inline:")) return null;
   const tail = uri.split(/[\\/]/).pop() ?? uri;
   try {
     return decodeURIComponent(tail);
@@ -212,7 +216,9 @@ export function itemWords(
   const self = node.id ? String((node.id as { id?: unknown }).id) : "";
   const excerpt =
     facts?.storyId != null ? ctx.excerpts.get(facts.storyId) || null : null;
-  const file = ctx.files.get(self) ?? null;
+  const file = ctx.files.has(self)
+    ? (ctx.files.get(self) ?? strings.t(M.embeddedPicture))
+    : null;
   const holds =
     excerpt ??
     file ??

@@ -296,6 +296,9 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
   );
 }
 
+/** The error colour as text: 4.5:1 on a panel in light and dark. */
+const DANGER =
+  "color-mix(in srgb, var(--status-error, #c1121f) 85%, var(--pg-fg, #1a1a1a))";
 const pad: CSSProperties = { padding: 10, fontSize: 12 };
 const tabs: CSSProperties = { display: "flex", gap: 4, marginBottom: 6 };
 const tab: CSSProperties = {
@@ -370,12 +373,12 @@ const badge: CSSProperties = {
   borderRadius: 12,
 };
 const dangerBadge: CSSProperties = {
-  border: "1px solid var(--pg-danger, #b42318)",
-  color: "var(--pg-danger, #b42318)",
+  border: "1px solid var(--status-error, #c1121f)",
+  color: DANGER,
 };
 const warnBadge: CSSProperties = {
-  border: "1px dashed var(--pg-warning, #b54708)",
-  color: "var(--pg-warning, #b54708)",
+  border: "1px dashed var(--pg-warning-fg, #953912)",
+  color: "var(--pg-warning-fg, #953912)",
 };
 const oversetRow: CSSProperties = {
   display: "flex",
@@ -393,5 +396,5 @@ const link: CSSProperties = {
   minHeight: 24,
   padding: 0,
 };
-const danger: CSSProperties = { color: "var(--pg-danger, #b42318)" };
-const warn: CSSProperties = { color: "var(--pg-warning, #b54708)" };
+const danger: CSSProperties = { color: DANGER };
+const warn: CSSProperties = { color: "var(--pg-warning-fg, #953912)" };

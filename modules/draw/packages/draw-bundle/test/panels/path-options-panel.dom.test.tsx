@@ -1142,6 +1142,9 @@ describe("DL-24.09 — Path options: four task groups, Cancel leaves no trace", 
     expect(h.overlayLayers().every((l) => l.shapes.length === 0)).toBe(true);
 
     // Switch to Create: its first operation opens, Simplify is out of view.
+    expect(panel.text()).toContain(
+      "4 commands here: choose one below to set its values.",
+    );
     await panel.click('[data-draw-pathopts-group="create"]');
     await drive(() => Promise.resolve(), panel.work);
     expect(panel.attr(PANEL, "data-draw-pathopts-panel")).toBe("arc");

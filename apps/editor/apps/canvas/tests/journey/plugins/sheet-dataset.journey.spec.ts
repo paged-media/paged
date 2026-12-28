@@ -23,8 +23,8 @@
 //
 // The sheetFromDataset command opens the datasets panel (the consumer entry).
 // In a STANDALONE editor with no paged.data provider wired, the panel shows
-// its HONEST EMPTY STATE (§2.1 graceful absence: "install or enable
-// paged.data, or no data-provider registry is wired") — and that IS the
+// its HONEST EMPTY STATE (§2.1 graceful absence: "No datasets yet", and
+// where to publish one) — and that IS the
 // editor-surface under test: the command routes, the panel mounts, and the
 // consumer UI is exercised + asserted. When a provider IS wired (the paired
 // data-provider journey), the same panel lists datasets with a Source button.
@@ -107,7 +107,7 @@ test.describe("journey · paged.sheet data-provider consumer", () => {
       // journey (which wires paged.data's provider).
       const empty = page.locator("[data-datasets-empty]");
       await expect(empty).toBeVisible({ timeout: 8_000 });
-      await expect(empty).toContainText("paged.data");
+      await expect(empty).toContainText("No datasets yet");
       collected.push(
         "no data-provider registry wired in this standalone editor — the consumer " +
           "panel's honest empty state is asserted; the live seed-from-dataset path is " +

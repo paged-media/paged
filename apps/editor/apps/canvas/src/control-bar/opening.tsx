@@ -60,7 +60,8 @@ const OPENING = [BAR_CONTEXT.opening] as const;
 
 function FileName() {
   const { loading } = useDocument();
-  if (!loading) return null;
+  // A new document has no file.
+  if (!loading?.name) return null;
   return (
     <span
       data-control-field="opening-file"

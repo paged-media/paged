@@ -145,6 +145,53 @@ export const PROPERTIES = defineMessages("sheet.properties", {
   table: "Table",
 });
 
+/** The rows of the properties panel, by the property they edit. */
+export const FIELD = defineMessages("sheet.field", {
+  name: "Name",
+  iterative: "Iterative calculation",
+  chartStyle: "Chart style",
+  elementStyles: "Element styles",
+  seriesColors: "Series colors",
+  freezeRows: "Frozen rows",
+  freezeCols: "Frozen columns",
+  value: "Value",
+  formula: "Formula",
+  input: "Input",
+  numberFormat: "Number format",
+  fontName: "Font",
+  fontSize: "Font size",
+  bold: "Bold",
+  italic: "Italic",
+  underline: "Underline",
+  fontColor: "Font color",
+  fill: "Fill",
+  hAlign: "Horizontal alignment",
+  vAlign: "Vertical alignment",
+  wrap: "Wrap text",
+  values: "Values",
+  inputs: "Inputs",
+  formulaFill: "Formula fill",
+  refersTo: "Refers to",
+  scope: "Scope",
+  kind: "Chart type",
+  title: "Title",
+  legend: "Legend",
+  series: "Series",
+  categories: "Labels",
+  color: "Color",
+  categoryAxisTitle: "Category axis title",
+  valueAxisTitle: "Value axis title",
+  valueAxisMin: "Value axis minimum",
+  valueAxisMax: "Value axis maximum",
+  range: "Range",
+  totalsRow: "Totals row",
+  tableStyle: "Table style",
+  bandedRows: "Banded rows",
+  bandedColumns: "Banded columns",
+  firstColumn: "First column",
+  lastColumn: "Last column",
+});
+
 /** Copy and paste answers (the grid's status line). */
 export const NOTICES = defineMessages("sheet.notice", {
   copied:
@@ -388,7 +435,7 @@ export const DATASETS = defineMessages("sheet.datasets", {
   kicker: "Datasets",
   search: "Find a table or dataset",
   empty:
-    "No datasets yet. Publish a query as a dataset in paged.data, and it appears here.",
+    "No datasets yet. Publish a query as a dataset in the Data overview panel, and it appears here.",
   fields: "{count, plural, one {# field} other {# fields}}",
   fieldsNamed: "{count, plural, one {# field} other {# fields}}: {names}",
   updateAvailable: " · update available",
@@ -404,7 +451,7 @@ export const DATASETS = defineMessages("sheet.datasets", {
     "A sheet made from a dataset is a snapshot saved with the document; choose Update when a newer revision is available.",
   tablesKicker: "Document data",
   tablesEmpty:
-    "No tables. Import a source in paged.data, and its tables appear here to edit.",
+    "No tables. Import a source in the Data overview panel, and its tables appear here to edit.",
   edit: "Edit",
   view: "View",
   editTitle:

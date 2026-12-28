@@ -173,15 +173,19 @@ const fieldOf = (h: H, path: string) =>
   h.root.querySelector<HTMLElement>(`[data-plugin-property-field="${path}"]`)!;
 
 describe.skipIf(!built)("paged.slide's panels in the editor", () => {
-  test("a panel says nothing without its target: all four outside a deck, the slide's three in a deck with nothing selected", async () => {
+  test("without its target a panel says only what to do: all four outside a deck, the slide's three in a deck with nothing selected", async () => {
     const said = (h: H) =>
       (h.root.querySelector("[data-schema-panel]")?.textContent ?? "").trim();
-    // Outside a deck: no heading, note or command row ("Enter a position
-    // from 1 to …" with no deck to count) stands in an empty panel.
+    // Outside a deck: one sentence, and no heading, note or command row
+    // ("Enter a position from 1 to …" with no deck to count) beside it.
     for (const id of Object.values(PANEL)) {
       const h = await mountModulePanel(slideBundle, id, {});
       await h.settle();
-      expect(said(h), `${id} outside a deck`).toBe("");
+      expect(said(h), `${id} outside a deck`).toBe(
+        id === PANEL.deck
+          ? "Open a presentation to see its size, slides and fonts here."
+          : "Open a presentation to see its slides here.",
+      );
       unmountAll();
     }
     // In a deck with nothing selected the deck's summary is there; the
@@ -190,7 +194,11 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
     for (const id of [PANEL.slide, PANEL.transition, PANEL.placeholder]) {
       const h = await mountModulePanel(slideBundle, id, { document });
       await h.settle();
-      expect(said(h), `${id} with nothing selected`).toBe("");
+      expect(said(h), `${id} with nothing selected`).toBe(
+        id === PANEL.placeholder
+          ? "Select a placeholder on a slide to edit it here."
+          : "Select something on a slide to see its settings here.",
+      );
       unmountAll();
     }
     const h = await mountModulePanel(slideBundle, PANEL.deck, { document });

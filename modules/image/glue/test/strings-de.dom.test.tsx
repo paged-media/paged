@@ -26,6 +26,7 @@ import {
   createStrings,
   setActiveStrings,
 } from "@paged-media/strings";
+import { propertyRowsOf } from "@paged-media/plugin-sdk";
 import { cleanup, render } from "@testing-library/react";
 
 // The bundle's entry registers the German catalogue.
@@ -115,6 +116,32 @@ describe("the image bundle in German", () => {
     const panel = imagePropertiesPanel();
     expect(panel.title).toBe("Bildeigenschaften");
     expect(panel.sections.map((s) => s.title)).toContain("Ebenen");
+  });
+
+  it("names the layer rows, the blend modes and the marks in German", () => {
+    german();
+    const rows = propertyRowsOf(imagePropertiesPanel()).map((r) => r.field);
+    const of = (path: string) => rows.find((r) => r.path === path)!;
+    expect(
+      ["visible", "opacity", "blendMode", "locked", "clipped", "source"].map(
+        (p) => of(p).label,
+      ),
+    ).toEqual([
+      "Sichtbar",
+      "Deckkraft",
+      "Füllmethode",
+      "Gesperrt",
+      "Schnittmaske",
+      "Quelle",
+    ]);
+    expect(of("blendMode").options).toContainEqual({
+      value: "multiply",
+      label: "Multiplizieren",
+    });
+    expect(of("colorLabel").options).toContainEqual({
+      value: "none",
+      label: "Keine Farbe",
+    });
   });
 
   it("stays English by default", () => {

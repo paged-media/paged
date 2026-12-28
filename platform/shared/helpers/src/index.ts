@@ -98,6 +98,7 @@ export {
   dashPairsFromLengths,
   type DashPair,
 } from "./dash.ts";
+export { listingHost } from "./listing-host.ts";
 export {
   gradientSpecWithStop,
   type GradientRead,

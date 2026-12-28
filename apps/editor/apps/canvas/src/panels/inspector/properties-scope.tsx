@@ -110,9 +110,7 @@ export function SelectionScope(props: {
           ))}
         </ul>
       )}
-      <div className="pg-ui-xs pt-1" style={{ opacity: 0.75 }}>
-        {strings.t(M.relativeHint)}
-      </div>
+      <div className="pg-ui-xs pt-1">{strings.t(M.relativeHint)}</div>
     </div>
   );
 }

@@ -30,6 +30,7 @@ import {
   createBlankDocument,
   editedWhileLoading,
   loadDocumentFile,
+  nameOfFile,
   openFailureKey,
 } from "../document-loader";
 import { sessionOfFile, showAlreadyOpen } from "../documents/already-open";
@@ -57,7 +58,7 @@ import {
   isReplaceDeclined,
 } from "../replace-guard";
 import { setCurrentLibraryDocument } from "../library-document";
-import { setOpenFileHandle } from "../open-file-handle";
+import { commitOpenedFile, setOpenFileHandle } from "../open-file-handle";
 import { setupFromPayload } from "../new-document-presets";
 import { applyDocumentSetup } from "./new-document";
 
@@ -340,9 +341,15 @@ async function openThroughImporter(
       intent: "open",
     });
     // The blank document was minted for this file and holds nothing
-    // else: what the importer placed in it is the file, not an edit.
-    if (placed === "added" || placed === "opened")
-      liveDocumentOf(editor).client.markSaved();
+    // else: what the importer placed in it is the file, not an edit. As
+    // for a document an importer opens, the file names it and is its
+    // imported source, never where it saves: the first save asks.
+    if (placed === "added" || placed === "opened") {
+      const made = liveDocumentOf(editor);
+      documentRecordOf(made.scope).setSourceName(nameOfFile(file.name));
+      commitOpenedFile(made.scope, { file });
+      made.client.markSaved();
+    }
   }
 }
 

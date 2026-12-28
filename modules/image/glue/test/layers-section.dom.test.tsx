@@ -140,11 +140,11 @@ describe("the panel's Layers section", () => {
   });
 
   it("populates each row's blend picker from the engine's registry list", () => {
-    expect(text()).toContain("screen");
+    expect(text()).toContain("Screen");
     cleanup();
     // With no engine list the row still shows its OWN mode rather than a
     // plausible-looking hardcoded one.
-    expect(text({ blendModes: [] })).toContain("multiply");
+    expect(text({ blendModes: [] })).toContain("Multiply");
   });
 
   it("refuses to offer removal of the only layer", () => {

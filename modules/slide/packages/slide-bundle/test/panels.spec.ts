@@ -51,6 +51,7 @@ import {
   SLIDE_SCHEMA,
 } from "../src/object-model";
 import { SLIDE_PANEL_FIELDS } from "../src/panel-fields";
+import { SLIDE_BIND, publishSlidePanelBindings } from "../src/panel-bindings";
 import { slidePanels } from "../src/panels";
 import { SMARTART_PANEL_ID } from "../src/smartart";
 import { DESIGN_PANEL_ID } from "../src/design";
@@ -95,6 +96,51 @@ describe("[plugin-slide.object-model] slide panels are property rows", () => {
       expect(rows.map((r) => r.path)).toEqual([...list.fields]);
       for (const r of rows) expect(r.kind).toBe(list.kind);
     }
+  });
+
+  it("without a target each panel says what to do, one sentence at a time", async () => {
+    const deck = `${P}/deck/d`;
+    const said = async (query: (s: string) => string[], ids: unknown[]) => {
+      const values = new Map<string, unknown>();
+      const none = { dispose() {} };
+      const sub = publishSlidePanelBindings({
+        objects: {
+          query: async (s: string) => query(s),
+          get: async () => ({ kind: "absent" }),
+          onDidChange: () => none,
+        },
+        bindings: {
+          publish: (n: string, x: unknown) => values.set(n, x),
+          delete: (n: string) => values.delete(n),
+        },
+        selection: { get: () => ids, onDidChange: () => none },
+        document: { onDidOpen: () => none, onDidChange: () => none },
+      } as never);
+      for (let i = 0; i < 50 && !values.has(SLIDE_BIND.noPlaceholder); i++)
+        await new Promise((r) => setTimeout(r, 1));
+      sub.dispose();
+      return [
+        values.get(SLIDE_BIND.noDeck),
+        values.get(SLIDE_BIND.noSlide),
+        values.get(SLIDE_BIND.noPlaceholder),
+      ];
+    };
+    expect(await said(() => [], [])).toEqual([true, false, false]);
+    expect(await said((s) => (s === `${P}/deck` ? [deck] : []), [])).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    // Every panel holds the sentence for a missing deck.
+    for (const schema of slidePanels())
+      expect(
+        schema.sections.some(
+          (s) =>
+            (s.visible as { bind?: string } | undefined)?.bind ===
+            SLIDE_BIND.noDeck,
+        ),
+        schema.id,
+      ).toBe(true);
   });
 
   it("covers EVERY writable row of every kind (read-only and derived rows are readouts)", () => {

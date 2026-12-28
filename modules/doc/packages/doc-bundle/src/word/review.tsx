@@ -1093,6 +1093,8 @@ const rowBox: React.CSSProperties = {
 const rowFocused: React.CSSProperties = {
   border: "1px solid var(--pg-focus, #2b6cb0)",
   background: "var(--pg-selected-ref, #e8eefc)",
+  // On the selected tint the muted text is too faint; it takes the tint's.
+  ["--pg-muted-fg" as string]: "var(--pg-selected-ref-fg)",
 };
 const linkButton: React.CSSProperties = {
   border: "none",

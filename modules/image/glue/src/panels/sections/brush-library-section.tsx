@@ -33,10 +33,10 @@ const M = defineMessages("image.brushLibrary", {
   active: "Active · {name}",
   noneActive: "No preset active",
   import: "Import…",
-  open: "Open Brush Presets",
+  open: "Open brush presets",
   format:
     "Photoshop `.abr` files carry brush parameters, not pixels: importing " +
-    "adds their presets to the Brush Presets library, beside your own.",
+    "adds their presets to the brush presets library, beside your own.",
 });
 
 export function BrushLibrarySection({

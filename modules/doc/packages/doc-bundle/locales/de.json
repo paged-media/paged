@@ -393,5 +393,16 @@
   "doc.bar.returnLabel": "Zurück",
   "doc.bar.layout": "Layout",
   "doc.bar.returnTitle": "Das Word-Dokument verlassen und zum Layout zurückkehren",
-  "doc.bar.returnOpen": "Dieses Word-Dokument ist das ganze Dokument: Es gibt kein Layout, zu dem Sie zurückkehren könnten."
+  "doc.bar.returnOpen": "Dieses Word-Dokument ist das ganze Dokument: Es gibt kein Layout, zu dem Sie zurückkehren könnten.",
+  "doc.bundle.fileName": "Dateiname",
+  "doc.bundle.blockCount": "Blöcke",
+  "doc.bundle.mergeFields": "Seriendruckfelder",
+  "doc.bundle.mergeValue": "Wert",
+  "doc.bundle.paragraphStyle": "Absatzformat",
+  "doc.bundle.text": "Text",
+  "doc.bundle.paragraph": "Absatz",
+  "doc.bundle.table": "Tabelle",
+  "doc.bundle.image": "Bild",
+  "doc.bundle.noteReference": "Notenverweis",
+  "doc.word.documentDefaults": "Dokumentstandard"
 }

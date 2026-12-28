@@ -48,17 +48,20 @@ import type {
   PanelSchemaRow,
 } from "@paged-media/plugin-api";
 import { propertyRows, publishObjectList } from "@paged-media/plugin-sdk";
+import { listingHost } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import {
+  CHART_KINDS,
   PLUGIN_ID,
   WORKBOOK_ADDRESS,
   cellAddressOf,
   rangeAddressOf,
 } from "../object-model";
-import { PANELS, PROPERTIES } from "../messages";
+import { FIELD, PANELS, PROPERTIES } from "../messages";
 import { rectOfA1 } from "../../../sheet-host-model/src";
 import type { WorkbookSession } from "../session";
+import { tokenLabel } from "./format-section";
 
 export const PROPERTIES_PANEL_ID = "media.paged.sheet.panel.properties";
 
@@ -169,19 +172,48 @@ const list = (rows: string, select: string): PanelSchemaRow => ({
 /** List / struct presentation per (kind.path). A range's rows are fixed
  *  by its shape (a write must match it), so its value grids edit row by
  *  row without add / remove / reorder; a chart's series are a stack of
- *  struct items titled by their name. */
-const ROW_OPTIONS: Readonly<
+ *  struct items titled by their name. The words are the panel's own, in the
+ *  editor's locale. */
+const rowOptions = (): Readonly<
   Record<string, Omit<PanelSchemaPropertyRow, "field" | "path" | "address">>
-> = {
+> => ({
   "range.values": { items: { add: false, remove: false, reorder: false } },
   "range.inputs": { items: { add: false, remove: false, reorder: false } },
   "chart.series": {
     items: {
-      fields: ["name", "values", "categories", "color"],
+      fields: (["name", "values", "categories", "color"] as const).map(
+        (field) => ({ field, label: t(FIELD[field]) }),
+      ),
       itemLabel: "name",
       newItem: { values: "", categories: "", name: "", color: "" },
     },
   },
+  "chart.kind": {
+    options: CHART_KINDS.map((value) => ({
+      value,
+      label: tokenLabel(t, value),
+    })),
+  },
+  "workbook.chartStyle": {
+    fields: [
+      { field: "roles", label: t(FIELD.elementStyles) },
+      { field: "seriesColorGroup", label: t(FIELD.seriesColors) },
+    ],
+  },
+});
+
+/** A row's label where its message is not named after its path. */
+const LABELS: Readonly<Record<string, string>> = {
+  "range.formula": FIELD.formulaFill,
+  "table.style": FIELD.tableStyle,
+  "chart.roles": FIELD.elementStyles,
+  "chart.seriesColorGroup": FIELD.seriesColors,
+};
+
+const labelOfRow = (kind: FieldKind, path: string): string => {
+  const own = (FIELD as Readonly<Record<string, string>>)[path];
+  const key = LABELS[`${kind}.${path}`] ?? own;
+  return key ? t(key) : path;
 };
 
 /** A group's section title, in the editor's locale. */
@@ -201,12 +233,16 @@ const section = (
   lead: PanelSchemaRow[] = [],
 ) => {
   const kind = kindOf(group);
+  const options = rowOptions();
   return {
     title: GROUP_TITLES[group] ? t(GROUP_TITLES[group]) : group,
     rows: [
       ...lead,
       ...propertyRows(qualified(kind), pathsOf(group), address, {
-        row: (p) => ROW_OPTIONS[`${kind}.${p}`] ?? {},
+        row: (p) => ({
+          label: labelOfRow(kind, p),
+          ...options[`${kind}.${p}`],
+        }),
       }),
     ],
   };
@@ -325,6 +361,9 @@ export function publishPropertyBindings(
   const labelSub = host.bindings.onDidChange((name) => {
     if (name === BIND.cell || name === BIND.range) publishLabels();
   });
+  const chartHost = listingHost(host, (path, value) =>
+    path === "kind" ? tokenLabel(t, String(value)) : value,
+  );
   const lists = [
     publishObjectList(host, {
       rows: BIND.sheets,
@@ -337,7 +376,8 @@ export function publishPropertyBindings(
       selector: () => qualified("namedRange"),
       secondaryPath: "refersTo",
     }),
-    publishObjectList(host, {
+    // A chart's type reads in words ("Stacked column").
+    publishObjectList(chartHost, {
       rows: BIND.charts,
       select: BIND.chart,
       selector: () => qualified("chart"),

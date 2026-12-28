@@ -260,7 +260,7 @@ export async function loadDocumentFile(
   cb.resetForNewDocument();
   // U14 — the file's name (extension stripped) is the document's
   // fallback display identity when its meta has no documentName.
-  cb.setSourceName?.(file.name.replace(/\.[^.]+$/, "") || null);
+  cb.setSourceName?.(nameOfFile(file.name));
 
   if (cb.libraryDocument)
     setCurrentLibraryDocument(cb.scope, cb.libraryDocument);
@@ -309,6 +309,12 @@ export async function loadDocumentFile(
   // while the tail ran. A document that cannot say is taken as edited: the
   // flag errs on the side of asking.
   opened.editedWhileLoading = await engineReportsEdited(client);
+}
+
+/** What a document opened from the file `fileName` is called: the file's
+ *  name without its type. */
+export function nameOfFile(fileName: string): string | null {
+  return fileName.replace(/\.[^.]+$/, "") || null;
 }
 
 /** Did the platform refuse to hand over the file's bytes (it was moved, not
@@ -444,7 +450,7 @@ export async function createBlankDocument(
   const loads = cb.scope.get(LOADS);
   const load = beginLoad(cb.scope);
   cb.setStatus("creating new document…");
-  const loading: LoadingState = { name: "Untitled", bytes: 0 };
+  const loading: LoadingState = { name: "", bytes: 0 };
   cb.setLoading({ ...loading, stage: "recognized" });
 
   const fontBytes = await fetchDefaultFont();

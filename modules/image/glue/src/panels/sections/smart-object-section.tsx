@@ -20,6 +20,7 @@ import {
   space,
 } from "@paged-media/panel-kit";
 
+import { blendModeLabel } from "../../words";
 import { mono, note, row, sectionTitle } from "./styles";
 import { NumberField } from "./number-field";
 
@@ -319,7 +320,7 @@ export function SmartObjectSection({
               >
                 {[...new Set([...blendModes, f.mode])].map((m) => (
                   <option key={m} value={m}>
-                    {m.replace(/_/g, " ")}
+                    {blendModeLabel(m)}
                   </option>
                 ))}
               </FieldSelect>

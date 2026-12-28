@@ -50,6 +50,7 @@ import { subscribeOf, useLive } from "@paged-media/react-live";
 import { useStrings, formatFixed } from "@paged-media/strings";
 import * as React from "react";
 
+import { effectName } from "../effect-names.js";
 import { ANIM } from "../messages.js";
 import type { SlidesStore } from "../slides-model.js";
 import type { AnimationAuthoring } from "./authoring.js";
@@ -191,7 +192,8 @@ export function makeAnimationsPanel(
     const presets = gallery.filter(
       (g) =>
         g.class === cls &&
-        (query === "" || g.name.toLowerCase().includes(query.toLowerCase())),
+        (query === "" ||
+          effectName(g.name).toLowerCase().includes(query.toLowerCase())),
     );
     /** Up and Down choose an effect; Alt with them moves it, and the
      *  status names what it now plays after. */
@@ -211,7 +213,7 @@ export function makeAnimationsPanel(
         return;
       }
       const named = (x: EffectInfo) =>
-        `${x.name} · ${shapeLabel(x.target, page)}`;
+        `${effectName(x.name)} · ${shapeLabel(x.target, page)}`;
       const moved = list.effects[at];
       if (!moved || to === at || !moved.editable) return;
       const rest = list.effects.filter((_, k) => k !== at);
@@ -369,7 +371,7 @@ export function makeAnimationsPanel(
                   fontSize: 11,
                 }}
               >
-                {g.name}
+                {effectName(g.name)}
               </button>
             ))}
           </div>
@@ -432,7 +434,9 @@ export function makeAnimationsPanel(
             previous={(() => {
               const p =
                 effect.index > 0 ? list.effects[effect.index - 1] : undefined;
-              return p ? `${p.name} · ${shapeLabel(p.target, page)}` : null;
+              return p
+                ? `${effectName(p.name)} · ${shapeLabel(p.target, page)}`
+                : null;
             })()}
             effect={effect}
             preset={gallery.find(
@@ -585,7 +589,7 @@ function EffectRow(props: {
             marginRight: 4,
           }}
         />
-        {e.name} · {props.label}
+        {effectName(e.name)} · {props.label}
         {e.paragraph !== null
           ? ` (${t(ANIM.paragraph, { n: e.paragraph + 1 })})`
           : ""}
@@ -684,7 +688,7 @@ function EffectOptions(props: {
   return (
     <section data-animation-options={e.index} style={{ marginTop: 8 }}>
       <h3 style={{ fontSize: 11, margin: "6px 0", opacity: 0.7 }}>
-        {t(ANIM.effectOptions)} · {e.name}
+        {t(ANIM.effectOptions)} · {effectName(e.name)}
       </h3>
       <div
         data-animation-when=""

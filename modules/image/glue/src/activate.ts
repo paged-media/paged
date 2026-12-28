@@ -246,7 +246,7 @@ const CMD = defineMessages("image.command", {
   presetManager: "Preset manager…",
   contentAwareFillWorkspace: "Content-aware fill… (workspace)",
   openCloneSource: "Clone source panel",
-  cloneSource: "Clone Source",
+  cloneSource: "Clone source",
 });
 
 const BLUR_LABELS: Record<BlurKind, string> = {

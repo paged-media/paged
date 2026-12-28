@@ -51,7 +51,12 @@ import {
   takePendingImportSource,
 } from "../../src/state/import-source";
 import { createEditorScope } from "../../src/state/editor-scope";
+import { documentRecordOf } from "../../src/state/document-context";
 import { openFailureKey } from "../../src/state/document-loader";
+import {
+  getOpenFileHandle,
+  importedSourceName,
+} from "../../src/state/open-file-handle";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import { replaceDeclinedError } from "../../src/state/replace-guard";
 
@@ -886,6 +891,10 @@ describe("a file opened with no document (F-03)", () => {
     fresh.pick(new File([new Uint8Array([7])], "Budget.xlsx"));
     await fresh.registry.invoke("paged.file.openIdml");
     expect(fresh.calls.markSaved).toHaveLength(1);
+    // The workbook names it and is its source, never where it saves.
+    expect(documentRecordOf(fresh.editor.scope).sourceName()).toBe("Budget");
+    expect(importedSourceName(fresh.editor.scope)).toBe("Budget.xlsx");
+    expect(getOpenFileHandle(fresh.editor.scope)).toBeNull();
 
     // Into the user's own document the range IS an edit.
     const open = harness({});
@@ -893,6 +902,7 @@ describe("a file opened with no document (F-03)", () => {
     open.pick(new File([new Uint8Array([7])], "Budget.xlsx"));
     await open.registry.invoke("paged.file.openIdml");
     expect(open.calls.markSaved).toBeUndefined();
+    expect(documentRecordOf(open.editor.scope).sourceName()).toBeNull();
   });
 
   test("F-08: an import the user declined or that failed marks nothing", async () => {

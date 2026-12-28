@@ -46,7 +46,7 @@ export function PanelHost({ id }: { id: string }) {
   const contribution = panels.get(id);
   if (!contribution) {
     return (
-      <div className="pg-ui-xs" style={{ padding: 12, opacity: 0.6 }}>
+      <div className="pg-ui-xs" style={{ padding: 12 }}>
         {/* E7 — this reaches a USER, in the 262px left column, whenever
             a mode slot or a persisted tab names a panel that is not
             there — which happens when a plugin bundle fails to load.

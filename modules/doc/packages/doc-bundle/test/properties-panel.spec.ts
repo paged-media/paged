@@ -26,6 +26,7 @@ import { propertyRowsOf, validatePanelSchema } from "@paged-media/plugin-sdk";
 
 import manifest from "../manifest.json" with { type: "json" };
 import { PANEL_FIELDS, schemaOf } from "../src/object-model";
+import { styleDisplayName } from "../src/panels/outline-model";
 import {
   BIND,
   docPropertiesPanel,
@@ -59,6 +60,23 @@ describe("Word properties panel (property rows)", () => {
   });
   it("is declared in the manifest", () => {
     expect(manifest.contributes.panels).toContain(PROPERTIES_PANEL_ID);
+  });
+  it("names a paragraph style as a person reads it", () => {
+    const styles = [
+      { id: "ParagraphStyle/docx-Default", name: "docx defaults" },
+      { id: "ParagraphStyle/docx-Heading1", name: "heading 1" },
+      {
+        id: "ParagraphStyle/docx-auto-p3",
+        name: "docx direct format 3",
+        basedOn: "ParagraphStyle/docx-Heading1",
+      },
+    ];
+    expect(styles.map((s) => styleDisplayName(s.id, styles))).toEqual([
+      "Document defaults",
+      "heading 1",
+      "heading 1",
+    ]);
+    expect(styleDisplayName("ParagraphStyle/gone", styles)).toBe("");
   });
   it("a run belongs to its block's id and nothing else (Direct Layout 26.02)", () => {
     const P = "plugin:media.paged.doc";

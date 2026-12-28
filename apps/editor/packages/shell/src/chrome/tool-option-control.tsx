@@ -313,7 +313,7 @@ const inputStyle: CSSProperties = {
   fontSize: 12,
 };
 
-const unitStyle: CSSProperties = { opacity: 0.6 };
+const unitStyle: CSSProperties = { color: "var(--pg-text-secondary)" };
 
 const readoutStyle: CSSProperties = {
   minWidth: 48,

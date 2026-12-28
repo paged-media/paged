@@ -119,6 +119,8 @@ const M = defineMessages("image.layerParity", {
   outBlack: "Output black",
   outWhite: "Output white",
   points: "Points (input → output)",
+  pointInput: "Point {n}: input",
+  pointOutput: "Point {n}: output",
   addPoint: "Add point",
   removePoint: "Remove point",
   brightness: "Brightness",
@@ -268,6 +270,17 @@ const LABEL_SWATCH: Record<ColorLabel, string> = {
 
 export function adjustmentKindLabel(k: AdjustmentKind): string {
   return t(ADJ_LABELS[k]);
+}
+
+/** A knockout ("shallow") in the editor's language. */
+export function knockoutWord(k: Knockout): string {
+  return t(
+    k === "deep"
+      ? M.knockoutDeep
+      : k === "shallow"
+        ? M.knockoutShallow
+        : M.knockoutNone,
+  );
 }
 
 export function colorLabelWord(c: ColorLabel): string {
@@ -1076,6 +1089,9 @@ function CurvesPoints({
                 next[k]![side] = Math.min(255, Math.max(0, n));
                 write(channel, next);
               }}
+              ariaLabel={t(side === 0 ? M.pointInput : M.pointOutput, {
+                n: k + 1,
+              })}
               hook={{ "data-image-prop-curve-point": `${k}:${side}` }}
             />
           ))}
@@ -1760,6 +1776,7 @@ export function BlendingOptionsDialog({
               value={sliders[channel * 8 + s * 4 + k] ?? 0}
               disabled={disabled}
               onChange={(v) => set(s, k, v)}
+              ariaLabel={t(m)}
               hook={{ "data-image-blend-if-slider": `${s}:${k}` }}
             />
           </label>

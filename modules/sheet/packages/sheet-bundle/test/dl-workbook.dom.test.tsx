@@ -177,11 +177,11 @@ describe.skipIf(!ENGINE_BUILT)(
       ]);
       await run(() => fireEvent.click(q(root, "[data-sheet-pick]")));
       expect(q(root, "[data-sheet-import-failed]").textContent).toContain(
-        "broken.xlsx could not be opened. stock.xlsx stays open, and its placed tables stay linked.",
+        "broken.xlsx could not be opened. stock.csv stays open, and its placed tables stay linked.",
       );
 
       // The original workbook is open and unchanged.
-      expect(env.session.state().fileName).toBe("stock.xlsx");
+      expect(env.session.state().fileName).toBe("stock.csv");
       expect([input(0, 0), input(1, 0), input(24, 2)]).toEqual([
         "SKU",
         "S-001",

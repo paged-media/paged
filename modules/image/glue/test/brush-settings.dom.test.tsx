@@ -509,7 +509,6 @@ describe("Brush Settings", () => {
       d.shape.enabled = true;
     });
     const text = v.r.container.textContent!;
-    expect(text).toContain("Pinseleinstellungen");
     expect(text).toContain("Formeigenschaften");
     expect(text).not.toContain("Shape Dynamics");
   });

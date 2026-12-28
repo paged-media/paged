@@ -203,6 +203,12 @@ describe("panel sections", () => {
         disabled={false}
       />,
     );
+    // Each of the nine anchors says which one it is.
+    const anchors = [
+      ...container.querySelectorAll('[role="group"] [aria-pressed]'),
+    ].map((b) => b.getAttribute("aria-label"));
+    expect(new Set(anchors).size).toBe(9);
+    expect(anchors[0]).toBe("Top left");
     for (const op of container.querySelectorAll<HTMLElement>(
       "[data-image-canvas-op]",
     ))

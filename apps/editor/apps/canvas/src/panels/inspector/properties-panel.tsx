@@ -257,7 +257,7 @@ export function PropertiesPanel() {
       ) : (
         <div
           className="pg-ui-xs"
-          style={{ padding: "4px 2px", opacity: 0.7, lineHeight: 1.5 }}
+          style={{ padding: "4px 2px", lineHeight: 1.5 }}
         >
           {strings.t(M.editInPlace, {
             type: humanizeType(owned.objectType.type),

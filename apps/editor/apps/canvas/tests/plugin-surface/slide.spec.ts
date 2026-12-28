@@ -908,16 +908,12 @@ test.describe("plugin surface · paged.slide", () => {
       });
   });
 
-  test("the four property panels: an empty body outside a deck, the deck's fields once one is open @feat:scripting.property-readwrite @feat:plugin-slide.layouts @level:happy", async ({
+  test("the four property panels: a sentence outside a deck, the deck's fields once one is open @feat:scripting.property-readwrite @feat:plugin-slide.layouts @level:happy", async ({
     page,
   }) => {
     const designer = await bootBlank(page);
 
-    // CHARACTERIZATION. Outside a deck every property panel renders an
-    // EMPTY body: no rows, and no sentence saying why. The Slides and
-    // Notes panels name their empty state ("No slides…", "No slide
-    // selected."); these four show a blank tab. Change this assertion
-    // when they grow an empty state.
+    // Outside a deck no property panel has a field, and each says why.
     for (const id of SCHEMA_PANELS) {
       await openPanel(page, id);
       const panel = page.locator(`[data-schema-panel="${id}"]`);
@@ -928,17 +924,9 @@ test.describe("plugin surface · paged.slide", () => {
       ).toEqual([]);
       expect(
         ((await panel.textContent()) ?? "").trim(),
-        `${id} says nothing`,
-      ).toBe("");
+        `${id} says why it is empty`,
+      ).not.toBe("");
     }
-    test.info().annotations.push({
-      type: "surface-finding",
-      description:
-        "paged.slide's Slide, Transition, Placeholder and Deck panels render an empty body with " +
-        "no explanation outside a deck (and Slide / Transition / Placeholder also with nothing " +
-        "selected in one); the Slides and Notes panels state their empty state.",
-    });
-
     await openDeck(page, designer);
 
     // The deck panel addresses the deck itself, so it fills without a

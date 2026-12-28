@@ -153,6 +153,7 @@ export const PARSE = defineMessages("shell.parse", {
 // The schema renderer v2 (plugin-api schema v1.3): a closed section's
 // bound values, the Changed / All switch, a command row's range.
 export const SCHEMA = defineMessages("shell.schema", {
+  nothingToEdit: "Nothing to edit here yet.",
   boundValues:
     "{count, plural, one {# bound value} other {# bound values}" + "}",
   views: "Show",

@@ -21,7 +21,8 @@
 // the dock bed. A group is a panel on the bed's gutter colour with the
 // contact shadow on its perimeter; its header (GroupHeader) is the tab
 // strip of the panels it holds, then "+" (add a panel to the group) and
-// "⋯" (the shown panel's own commands, Move panel…, Collapse, Close). The
+// "⋯" (the group's panels when there are many, the shown panel's own
+// commands, Move panel…, Collapse, Close). The
 // pin (keep the shown panel open) shows while it holds; it and the collapse
 // chevron otherwise come with the pointer or the focus. A group that is a
 // labelled row begins with its chevron. The shown panel renders through
@@ -70,6 +71,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
@@ -97,6 +99,21 @@ import {
 } from "./layout-model";
 import { DL } from "./messages";
 import { LockedPanel, LockGlyph, LockMenuItems } from "./PanelLock";
+
+/** A group with more panels than this lists them in "⋯" too: its strip
+ *  no longer shows every tab. */
+const LISTED_ABOVE = 4;
+
+/** Scroll `strip` (and nothing around it) until its shown tab is in view. */
+function revealActiveTab(strip: HTMLElement): void {
+  const tab = strip.querySelector('[role="tab"][aria-selected="true"]');
+  if (!tab) return;
+  const view = strip.getBoundingClientRect();
+  const at = tab.getBoundingClientRect();
+  if (at.left < view.left || at.width > view.width)
+    strip.scrollLeft += at.left - view.left;
+  else if (at.right > view.right) strip.scrollLeft += at.right - view.right;
+}
 
 /** The panels a group may show: registered and offered by the features. */
 function usePanelsShown() {
@@ -588,6 +605,18 @@ export function GroupHeader({
     target?.focus();
   }, [request, stripEl]);
 
+  // The shown tab stays in view: when another is shown, when the tabs
+  // change, and when the strip is resized (or first gets a size).
+  const order = tabs.join("|");
+  useEffect(() => {
+    if (!stripEl) return;
+    revealActiveTab(stripEl);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => revealActiveTab(stripEl));
+    ro.observe(stripEl);
+    return () => ro.disconnect();
+  }, [stripEl, active, order]);
+
   /** A tab of a labelled row opens its group as it shows. */
   const show = (id: string) => {
     if (collapsed) layout.setClosed(group.id, false);
@@ -731,6 +760,24 @@ export function GroupHeader({
               <Icon name="ui-dots" size={18} />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={4}>
+              {tabs.length > LISTED_ABOVE && (
+                <>
+                  <DropdownMenuLabel>
+                    {strings.t(DL.groupTabs)}
+                  </DropdownMenuLabel>
+                  {tabs.map((id) => (
+                    <DropdownMenuCheckboxItem
+                      key={id}
+                      data-dl-show-tab={id}
+                      checked={id === active}
+                      onSelect={() => show(id)}
+                    >
+                      {title(id)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                </>
+              )}
               {items.length > 0 && (
                 <>
                   <PanelMenuEntries items={items} />

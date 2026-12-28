@@ -107,6 +107,23 @@ export const PANELS = defineMessages("slide.panels", {
 
 // Direct Layout 28.03–28.06: the words of the arranged slide panels.
 export const PANEL_TEXT = defineMessages("slide.panelText", {
+  hideSlide: "Hide slide",
+  speedSlow: "Slow",
+  speedMed: "Medium",
+  speedFast: "Fast",
+  text: "Text",
+  placeholderType: "Placeholder type",
+  index: "Index",
+  name: "Name",
+  slideWidth: "Slide width",
+  slideHeight: "Slide height",
+  slideCount: "Slides",
+  fontNames: "Fonts",
+  notes: "Speaker notes",
+  openDeckSlides: "Open a presentation to see its slides here.",
+  openDeck: "Open a presentation to see its size, slides and fonts here.",
+  selectSlide: "Select something on a slide to see its settings here.",
+  selectPlaceholder: "Select a placeholder on a slide to edit it here.",
   position: "Position",
   positionOf: "Slide {position} of {count}",
   move: "Move",
