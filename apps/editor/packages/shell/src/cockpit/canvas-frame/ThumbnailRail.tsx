@@ -109,9 +109,7 @@ export function ThumbnailRail() {
         }}
       >
         {entries.length === 0 ? (
-          <span className="pg-ui-xs" style={{ opacity: 0.6 }}>
-            {strings.t(COCKPIT.noSpreads)}
-          </span>
+          <span className="pg-ui-xs">{strings.t(COCKPIT.noSpreads)}</span>
         ) : (
           <Fragment ref={observeNear}>
             {entries.map((e, index) => {

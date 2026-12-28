@@ -69,8 +69,9 @@
   position: relative;
   display: inline-flex;
   align-items: stretch;
+  /* A name keeps a legible part; past that the strip scrolls. */
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: 64px;
   max-width: 140px;
   padding: 0 10px;
   border: none;
@@ -667,7 +668,7 @@
 }
 .pg-tree-content[data-hidden] :is(.pg-tree-name, .pg-tree-glyph),
 .pg-tree-row[data-hidden] :is(.pg-tree-name, .pg-tree-glyph) {
-  opacity: 0.6;
+  opacity: 0.7;
 }
 .pg-tree-rename {
   flex: 1 1 auto;

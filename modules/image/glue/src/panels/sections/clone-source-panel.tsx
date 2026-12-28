@@ -48,10 +48,9 @@ import { CLONE_SOURCE_COUNT } from "../../retouch";
 import { SAMPLE_MODES, type SampleMode } from "../../retouch-engine";
 import type { ImageSession } from "../../session";
 import { SAMPLE_LABEL } from "./retouch-sections";
-import { mono, note, panelTitle, row, sectionTitle } from "./styles";
+import { mono, note, row, sectionTitle } from "./styles";
 
 const CS = defineMessages("image.cloneSource", {
-  title: "Clone Source",
   saved: "Saved sources",
   slotSet: "{n} · {x}, {y} px",
   slotEmpty: "{n} · Empty",
@@ -161,7 +160,6 @@ export function CloneSourceBody({
   );
   return (
     <div data-image-clone-source-panel>
-      <div style={panelTitle}>{t(CS.title)}</div>
       <div style={sectionTitle}>{t(CS.saved)}</div>
       <ChoiceGroup label={t(CS.saved)} data-image-clone-slots>
         {Array.from({ length: CLONE_SOURCE_COUNT }, (_, k) => {

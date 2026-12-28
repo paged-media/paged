@@ -51,6 +51,7 @@ import type {
 import { commandRow, propertyRows, textRow } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
+import { transitionOptions } from "./effect-names.js";
 import { PANELS, PANEL_TEXT } from "./messages.js";
 import {
   MOVE_SLIDE_TO_COMMAND,
@@ -111,9 +112,22 @@ const ON_SLIDE = { bind: SLIDE_BIND.slide };
 const ON_PLACEHOLDER = { bind: SLIDE_BIND.placeholder };
 const IN_DECK = { bind: SLIDE_BIND.deck };
 
+/** What to do when the panel has no target: a sentence instead of nothing. */
+const missing = (id: string, bind: string, text: string) => ({
+  id,
+  visible: { bind },
+  rows: [textRow(t(text))],
+});
+const noDeck = (text: string = PANEL_TEXT.openDeckSlides) =>
+  missing("no-deck", SLIDE_BIND.noDeck, text);
+const noSlide = () =>
+  missing("no-slide", SLIDE_BIND.noSlide, PANEL_TEXT.selectSlide);
+
 function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
   const rows = rowsOf(list);
   return [
+    noDeck(),
+    noSlide(),
     {
       id: "position",
       title: t(PANEL_TEXT.position),
@@ -151,7 +165,10 @@ function slidePanel(list: PanelFieldList): PanelSchema["sections"] {
       id: "visibility",
       title: t(PANEL_TEXT.visibility),
       visible: ON_SLIDE,
-      rows: [row(rows, "hidden"), textRow(t(PANEL_TEXT.hiddenExplained))],
+      rows: [
+        row(rows, "hidden", { label: t(PANEL_TEXT.hideSlide) }),
+        textRow(t(PANEL_TEXT.hiddenExplained)),
+      ],
     },
   ];
 }
@@ -160,18 +177,30 @@ function transitionPanel(list: PanelFieldList): PanelSchema["sections"] {
   const rows = rowsOf(list);
   const seconds = { stored: "ms", shown: "s" } as const;
   return [
+    noDeck(),
+    noSlide(),
     {
       id: "effect",
       title: t(PANEL_TEXT.effect),
       visible: ON_SLIDE,
       rows: [
-        row(rows, "transitionKind", { label: t(PANEL_TEXT.effect) }),
+        row(rows, "transitionKind", {
+          label: t(PANEL_TEXT.effect),
+          options: transitionOptions(),
+        }),
         row(rows, "transitionDirection", {
           style: "segments",
           options: DIRECTIONS.map(([value, label]) => ({ value, label })),
           label: t(PANEL_TEXT.direction),
         }),
-        row(rows, "transitionSpeed", { label: t(PANEL_TEXT.speed) }),
+        row(rows, "transitionSpeed", {
+          label: t(PANEL_TEXT.speed),
+          options: [
+            { value: "slow", label: t(PANEL_TEXT.speedSlow) },
+            { value: "med", label: t(PANEL_TEXT.speedMed) },
+            { value: "fast", label: t(PANEL_TEXT.speedFast) },
+          ],
+        }),
         row(rows, "transitionDuration", {
           time: seconds,
           label: t(PANEL_TEXT.duration),
@@ -203,6 +232,12 @@ function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
   const rows = rowsOf(list);
   const picture = { bind: SLIDE_BIND.placeholderPicture };
   return [
+    noDeck(),
+    missing(
+      "no-placeholder",
+      SLIDE_BIND.noPlaceholder,
+      PANEL_TEXT.selectPlaceholder,
+    ),
     {
       id: "placeholder",
       visible: ON_PLACEHOLDER,
@@ -215,7 +250,10 @@ function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
         ),
         textRow({ bind: SLIDE_BIND.placeholderLayout }),
         // Only a placeholder that holds text has text to edit.
-        row(rows, "content", { visible: { bind: SLIDE_BIND.placeholderText } }),
+        row(rows, "content", {
+          label: t(PANEL_TEXT.text),
+          visible: { bind: SLIDE_BIND.placeholderText },
+        }),
         textRow(
           { bind: SLIDE_BIND.placeholderName },
           {
@@ -240,8 +278,11 @@ function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
       collapsible: true,
       defaultOpen: false,
       rows: [
-        row(rows, "type", { readOnly: true }),
-        row(rows, "index", { readOnly: true }),
+        row(rows, "type", {
+          readOnly: true,
+          label: t(PANEL_TEXT.placeholderType),
+        }),
+        row(rows, "index", { readOnly: true, label: t(PANEL_TEXT.index) }),
       ],
     },
   ];
@@ -249,8 +290,9 @@ function placeholderPanel(list: PanelFieldList): PanelSchema["sections"] {
 
 function deckPanel(list: PanelFieldList): PanelSchema["sections"] {
   const rows = rowsOf(list);
-  const readOnly = { readOnly: true };
+  const readOnly = (label: string) => ({ readOnly: true, label: t(label) });
   return [
+    noDeck(PANEL_TEXT.openDeck),
     {
       id: "overview",
       visible: IN_DECK,
@@ -262,11 +304,11 @@ function deckPanel(list: PanelFieldList): PanelSchema["sections"] {
             label: t(PANEL_TEXT.ratio),
           },
         ),
-        row(rows, "name", readOnly),
-        row(rows, "slideWidth", readOnly),
-        row(rows, "slideHeight", readOnly),
-        row(rows, "slideCount", readOnly),
-        row(rows, "fonts", readOnly),
+        row(rows, "name", readOnly(PANEL_TEXT.name)),
+        row(rows, "slideWidth", readOnly(PANEL_TEXT.slideWidth)),
+        row(rows, "slideHeight", readOnly(PANEL_TEXT.slideHeight)),
+        row(rows, "slideCount", readOnly(PANEL_TEXT.slideCount)),
+        row(rows, "fonts", readOnly(PANEL_TEXT.fontNames)),
         commandRow({ command: SHOW_FONTS_COMMAND, label: t(PANEL_TEXT.fonts) }),
       ],
     },
@@ -288,12 +330,12 @@ function panelOf(list: PanelFieldList): PanelSchema {
   const sections: PanelSchema["sections"] = arranged
     ? arranged(list)
     : [
+        noDeck(),
+        noSlide(),
         {
-          rows: propertyRows(
-            list.kind,
-            list.fields,
-            addressFor(list.kind),
-          ) as PanelSchemaRow[],
+          rows: propertyRows(list.kind, list.fields, addressFor(list.kind), {
+            labels: { notes: t(PANEL_TEXT.notes) },
+          }) as PanelSchemaRow[],
         },
       ];
   return {

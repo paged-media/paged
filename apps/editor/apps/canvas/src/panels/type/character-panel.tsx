@@ -164,7 +164,7 @@ function OpenTypeChips() {
                 <span>{strings.t(M[name])}</span>
                 <span
                   aria-hidden="true"
-                  style={{ fontFamily: "var(--font-mono)", opacity: 0.8 }}
+                  style={{ fontFamily: "var(--font-mono)" }}
                 >
                   {example}
                 </span>

@@ -35,6 +35,7 @@ import { t as tActive, useStrings } from "@paged-media/strings";
 import * as React from "react";
 
 import { OUTLINE } from "../messages.js";
+import { styleLabel } from "../word/format.js";
 
 import {
   OUTLINE_CAP,
@@ -45,6 +46,7 @@ import {
   sortedDiagnostics,
   summarize,
   type DocStore,
+  styleDisplayName,
 } from "./outline-model.js";
 
 export interface PanelDescriptor {
@@ -231,7 +233,7 @@ const header: React.CSSProperties = {
 };
 const warnLine: React.CSSProperties = {
   fontSize: 12,
-  color: "var(--pg-warning-fg, var(--pg-warning, #b54708))",
+  color: "var(--pg-warning-fg, #953912)",
 };
 
 export function makeOutlinePanel(
@@ -491,8 +493,11 @@ export function makeOutlinePanel(
                 data-doc-style-row
                 style={{ ...rowStyle, fontSize: 12 }}
               >
-                <span style={{ ...ellipsis, flex: 1 }} title={s.name}>
-                  {s.name}
+                <span
+                  style={{ ...ellipsis, flex: 1 }}
+                  title={styleLabel({ selfId: s.id, name: s.name })}
+                >
+                  {styleLabel({ selfId: s.id, name: s.name })}
                 </span>
                 <span
                   style={{
@@ -510,7 +515,7 @@ export function makeOutlinePanel(
                   )}
                   {s.basedOn
                     ? t(OUTLINE.basedOn, {
-                        name: s.basedOn.split("/").pop() ?? "",
+                        name: styleDisplayName(s.basedOn, ir.styles),
                       })
                     : ""}
                 </span>

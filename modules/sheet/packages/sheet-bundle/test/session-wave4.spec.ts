@@ -527,7 +527,9 @@ describe.skipIf(!built)("CSV / TSV import [sheet.import.csv]", () => {
       "umsatz.csv",
     );
     const e = session.state().engine!;
-    expect(session.state().fileName).toBe("umsatz.xlsx");
+    expect(session.state().fileName).toBe("umsatz.csv");
+    // Saved as a workbook, it takes the workbook's extension.
+    expect(session.saveWorkbook()!.fileName).toBe("umsatz.xlsx");
     expect(e.listSheets()[0].name).toBe("umsatz");
     expect(e.getCellInput(0, 1, 1)).toBe("1234.5");
     expect(e.getCellDisplay(0, 1, 2)).toBe("04.10.2026");

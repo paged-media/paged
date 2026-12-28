@@ -134,7 +134,7 @@ describe("the Word Home group (doc ADR 608)", () => {
     expect([...box.options].map((o) => o.textContent)).toEqual([
       "Normal",
       "heading 1",
-      "docx defaults",
+      "Document defaults",
     ]);
     expect(box.value).toBe("ParagraphStyle/docx-Normal");
     fireEvent.change(box, {

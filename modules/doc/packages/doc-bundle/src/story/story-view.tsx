@@ -453,9 +453,7 @@ function Paragraph({
             ...paragraph,
             fontSize: size,
             fontWeight: shape.kind === "heading" ? 600 : 400,
-            color: block.overset
-              ? "var(--pg-danger, #b42318)"
-              : "var(--pg-fg, #1a1a1a)",
+            color: block.overset ? DANGER : "var(--pg-fg, #1a1a1a)",
           }}
         />
         <button
@@ -473,6 +471,9 @@ function Paragraph({
   );
 }
 
+/** The error colour as text: 4.5:1 on a panel in light and dark. */
+const DANGER =
+  "color-mix(in srgb, var(--status-error, #c1121f) 85%, var(--pg-fg, #1a1a1a))";
 const shell: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -547,8 +548,8 @@ const locate: CSSProperties = {
 const oversetRule: CSSProperties = {
   margin: "8px 0",
   padding: "4px 0",
-  borderTop: "2px dashed var(--pg-danger, #b42318)",
-  color: "var(--pg-danger, #b42318)",
+  borderTop: "2px dashed var(--status-error, #c1121f)",
+  color: DANGER,
   fontSize: 12,
 };
 const picker: CSSProperties = {

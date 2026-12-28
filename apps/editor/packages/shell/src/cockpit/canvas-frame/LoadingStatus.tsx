@@ -48,6 +48,7 @@ import { layoutPageRects } from "./page-layout";
 
 export const LOADING = defineMessages("shell.loading", {
   opening: "Opening {name}…",
+  openingNew: "Opening the document…",
   geometryOne: "1 page · composing it…",
   geometryMany: "{count} pages · composing the first page…",
   firstPaint: "First page ready · preparing {count} more…",
@@ -79,7 +80,9 @@ export function loadingWords(
   }
   switch (stage) {
     case "recognized":
-      return strings.t(LOADING.opening, { name: loading.name });
+      return loading.name
+        ? strings.t(LOADING.opening, { name: loading.name })
+        : strings.t(LOADING.openingNew);
     case "geometry":
       return count === 1
         ? strings.t(LOADING.geometryOne)

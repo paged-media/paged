@@ -134,8 +134,8 @@ const M = defineMessages("draw.pathOptionsPanel", {
   groupCreate: "Create",
   groupSelect: "Select",
   groupConvert: "Convert",
-  otherOperations:
-    "{count, plural, one {# operation} other {# operations}} in {group}",
+  commandsHere:
+    "{count, plural, one {One command here: set its values below.} other {# commands here: choose one below to set its values.}}",
   keepOriginal: "Keep original",
   rasterizeLoss:
     "Rasterizing ends editing: the paths, text and effects become pixels. Keep original leaves the editable artwork under the image.",
@@ -904,10 +904,7 @@ export function makePathOptionsPanel(host: BundleHost): {
           ))}
         </TabList>
         <div style={mutedStyle} data-draw-pathopts-group-count>
-          {s.t(M.otherOperations, {
-            count: PATH_OPTION_GROUPS[group].length,
-            group: s.t(GROUP_TITLES[group]).toLowerCase(),
-          })}
+          {s.t(M.commandsHere, { count: PATH_OPTION_GROUPS[group].length })}
         </div>
         {PATH_OPTION_SECTIONS.map((section) => {
           const isOpen = section === open;

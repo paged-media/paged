@@ -22,6 +22,10 @@
 // spacing) are the shared `text-format` module of `@paged-media/helpers`,
 // re-exported here for the Word skin.
 
+import { t } from "@paged-media/strings";
+
+import { WORD } from "../messages.js";
+
 export {
   TEXT_ALIGNMENTS as ALIGNMENTS,
   INDENT_STEP_PT,
@@ -48,13 +52,15 @@ export interface StyleRow {
 /** Styles the lowering generates for direct formatting (`docx-auto-*`,
  *  named "docx direct format N"), never offered. */
 const GENERATED = /\/docx-auto-/i;
+const isDefaults = (s: StyleRow) => /\/docx-Default$/.test(s.selfId);
 /** The document defaults' style and the host's built-ins: offered last. */
 const BUILT_IN = (s: StyleRow) =>
-  styleLabel(s).startsWith("[") || /\/docx-Default$/.test(s.selfId);
+  styleLabel(s).startsWith("[") || isDefaults(s);
 
 /** The style's display name: the engine's name, without the `$ID/` the
- *  built-in styles carry. */
+ *  built-in styles carry; a plain word for the document defaults. */
 export function styleLabel(style: StyleRow): string {
+  if (isDefaults(style)) return t(WORD.documentDefaults);
   return style.name.replace(/^\$ID\//, "");
 }
 

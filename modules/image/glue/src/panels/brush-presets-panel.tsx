@@ -44,7 +44,7 @@ import {
 import { abrOmissions, type AbrOmission } from "../brush-preset-export";
 import type { UserBrushPreset } from "../brush-presets";
 import { TipSample } from "./brush-tip-sample";
-import { note, panelTitle, row, sectionTitle } from "./sections/styles";
+import { note, row, sectionTitle } from "./sections/styles";
 
 export const BRUSH_PRESETS_PANEL_ID = "media.paged.image.panel.brushPresets";
 
@@ -65,14 +65,13 @@ export interface BrushPresetsSession {
 }
 
 const M = defineMessages("image.brushPresetsPanel", {
-  title: "Brush Presets",
   empty: "No presets. Define one from a selection, or import a library.",
   find: "Find a brush preset",
   noMatch: "No preset matches “{query}”.",
   list: "Brush presets",
   define: "Define from selection",
   defineTitle:
-    "Define Brush Preset: the selection's pixels become a sampled tip (dark paints, light is clear).",
+    "Define brush preset: the selection's pixels become a sampled tip (dark paints, light is clear).",
   import: "Import…",
   importTitle: "Import an .abr library or a paged brush preset file",
   rename: "Name of {name}",
@@ -101,7 +100,7 @@ const M = defineMessages("image.brushPresetsPanel", {
   omitTexture: "Texture",
   omitDualTip: "Dual brush tip image",
   omitSymmetry: "Symmetry",
-  omitLockAlpha: "Lock Transparent Pixels",
+  omitLockAlpha: "Lock transparent pixels",
   export: "Export",
 });
 
@@ -170,8 +169,7 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
   };
 
   return (
-    <div data-brush-presets>
-      <h3 style={panelTitle}>{t(M.title)}</h3>
+    <div data-brush-presets style={{ padding: space[2] }}>
       <FieldInput
         type="search"
         aria-label={t(M.find)}

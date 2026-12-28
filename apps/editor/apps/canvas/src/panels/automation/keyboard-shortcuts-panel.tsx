@@ -295,9 +295,7 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
                   }}
                 >
                   <span>{r.title}</span>
-                  <span className="pg-mono-meta" style={{ opacity: 0.75 }}>
-                    {r.keys.join("  ")}
-                  </span>
+                  <span className="pg-mono-meta">{r.keys.join("  ")}</span>
                 </div>
               ))}
             </div>
@@ -325,7 +323,7 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
                   }}
                 >
                   <span>{strings.t(r.what)}</span>
-                  <span className="pg-mono-meta" style={{ opacity: 0.75 }}>
+                  <span className="pg-mono-meta">
                     {r.hold
                       ? strings.t(M.hold, {
                           key: r.key === "Space" ? strings.t(M.space) : r.key,
@@ -340,7 +338,7 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
       })}
       <div
         className="pg-ui-xs"
-        style={{ padding: "0 14px 6px", opacity: 0.7 }}
+        style={{ padding: "0 14px 6px" }}
         data-shortcut-adhoc-note
       >
         {strings.t(M.adHocNote)}

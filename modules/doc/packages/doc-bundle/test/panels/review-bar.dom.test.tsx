@@ -107,7 +107,7 @@ describe.skipIf(!docxPresent)(
         .controlsContributed()
         .filter((c) => c.group === GROUP);
       expect(controls.map((c) => c.label)).toEqual([
-        "Track Changes",
+        "Track changes",
         "Markup",
         "Author",
         "Change",

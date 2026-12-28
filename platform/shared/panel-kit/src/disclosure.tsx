@@ -36,6 +36,8 @@
 
 import * as React from "react";
 
+import { defineMessages, useStrings } from "@paged-media/strings";
+
 import { useFieldWords } from "./labels";
 import { color, font } from "./tokens";
 
@@ -281,6 +283,8 @@ export function Disclosure(props: DisclosureProps): React.ReactElement {
   );
 }
 
+const M = defineMessages("panelAbout", { summary: "About" });
+
 const aboutStyle: React.CSSProperties = {
   marginTop: 10,
   font: `11px/1.45 ${font.sans}`,
@@ -304,9 +308,10 @@ export function About(props: {
   /** Layout over the kit's note look (a margin, a flex basis). */
   style?: React.CSSProperties;
 }): React.ReactElement {
+  const { t } = useStrings();
   return (
     <Disclosure
-      summary="About"
+      summary={t(M.summary)}
       style={props.style ? { ...aboutStyle, ...props.style } : aboutStyle}
       summaryStyle={aboutSummaryStyle}
     >

@@ -416,11 +416,11 @@ describe("File > New", () => {
     expect(currentLibraryDocument(scope)).toBeNull();
     expect(log).toEqual([
       "status creating new document…",
-      "loading Untitled recognized",
+      "loading recognized",
       "reset",
       "name null",
       "handle blank",
-      "loading Untitled geometry 0/1",
+      "loading geometry 0/1",
       "status new 1-page document; snapshotting…",
       "snapshot b1",
       // One page: its first paint is the document ready.

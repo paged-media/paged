@@ -57,6 +57,7 @@ import type { LinkSummary } from "@paged-media/client";
 import { LoadFailed } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { fileNameOf } from "../../ui/object-tree-model";
 import { FindingGroup, GroupKicker } from "./finding-group";
 import { useJobCheck, useRevealFinding } from "./job-check";
 import { useObjectNames } from "./object-names";
@@ -64,6 +65,7 @@ import { PrintCheck } from "./print-check";
 
 const M = defineMessages("app.cockpitPreflightPanel", {
   title: "Preflight",
+  embeddedPicture: "Embedded picture",
   outputCheck: "Output check",
   validateHint:
     "Exports the job's PDF through the real pipeline and reports its " +
@@ -396,7 +398,7 @@ export function PreflightPanel() {
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {l.uri.split("/").pop() ?? l.uri}
+                  {fileNameOf(l.uri) ?? strings.t(M.embeddedPicture)}
                 </span>
               </div>
             ))}
@@ -464,8 +466,8 @@ function ImagesCheck({
           className="pg-ui-xs"
           data-preflight-low-res
         >
-          {l.uri.split("/").pop() ?? l.uri} · {Math.round(l.effectivePpi ?? 0)}{" "}
-          ppi
+          {fileNameOf(l.uri) ?? strings.t(M.embeddedPicture)} ·{" "}
+          {Math.round(l.effectivePpi ?? 0)} ppi
         </span>
       ))}
     </div>

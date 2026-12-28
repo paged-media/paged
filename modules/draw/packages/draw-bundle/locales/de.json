@@ -549,7 +549,6 @@
   "draw.pathOptionsPanel.groups": "Pfadoperationen",
   "draw.pathOptionsPanel.keepOriginal": "Original behalten",
   "draw.pathOptionsPanel.nowOpen": "Der Pfad bleibt offen.",
-  "draw.pathOptionsPanel.otherOperations": "{count, plural, one {# Operation} other {# Operationen}} unter {group}",
   "draw.pathOptionsPanel.previewResult": "Ergebnis in der Vorschau zeigen",
   "draw.pathOptionsPanel.rasterizeLoss": "Rastern beendet die Bearbeitbarkeit: Pfade, Text und Effekte werden zu Pixeln. „Original behalten“ lässt das bearbeitbare Bildmaterial unter dem Bild.",
   "draw.pathOptionsPanel.stillClosed": "Der Pfad bleibt geschlossen.",
@@ -1303,5 +1302,6 @@
   "draw.livePaintEdges.later": "Später entscheiden",
   "draw.livePaintEdges.noFill": "Keine Füllung",
   "draw.livePaintEdges.update": "Aktualisieren",
-  "draw.livePaintEdges.cancel": "Abbrechen"
+  "draw.livePaintEdges.cancel": "Abbrechen",
+  "draw.pathOptionsPanel.commandsHere": "{count, plural, one {Ein Befehl: Legen Sie unten seine Werte fest.} other {# Befehle: Wählen Sie unten einen aus, um seine Werte festzulegen.}}"
 }

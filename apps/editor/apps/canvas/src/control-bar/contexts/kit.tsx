@@ -23,7 +23,7 @@
 // a value is read and written through `host.objects`, so a write is one
 // undo step and a refusal is reported where every field reports one.
 
-import type { SwatchSummary } from "@paged-media/client";
+import type { GradientSummary, SwatchSummary } from "@paged-media/client";
 import {
   BarSelect,
   SwatchChooser,
@@ -35,6 +35,7 @@ import {
 import { useStrings } from "@paged-media/strings";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
+import { paintName } from "../paint-name";
 import { OB } from "./messages";
 
 type Prop = ReturnType<typeof useObjectProperty>;
@@ -181,6 +182,7 @@ export function PaintControl({
 }) {
   const strings = useStrings();
   const swatches = useCollection<SwatchSummary>("swatches") ?? [];
+  const gradients = useCollection<GradientSummary>("gradients") ?? [];
   const [open, setOpen] = useState(false);
   const paint = paintOf(field);
   const ref = paint.kind === "swatch" ? paint.ref : null;
@@ -192,7 +194,11 @@ export function PaintControl({
       : paint.kind === "none"
         ? strings.t(OB.none)
         : paint.kind === "swatch"
-          ? (swatches.find((w) => w.selfId === paint.ref)?.name ?? paint.ref)
+          ? paintName(
+              paint.ref,
+              [...swatches, ...gradients],
+              strings.t(OB.gradient),
+            )
           : "—";
   const commit = field.commit;
   useEscapeHandler({

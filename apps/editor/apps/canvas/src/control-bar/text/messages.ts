@@ -38,6 +38,7 @@ export const TEXT = defineMessages("app.textControls", {
   ink: "Ink",
   inkTitle: "Text fill: {name}",
   noInk: "No fill",
+  gradientInk: "Gradient",
   openType: "OpenType",
   ligatures: "Ligatures",
   fractions: "Fractions",

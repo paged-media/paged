@@ -56,7 +56,7 @@ export function DocumentChip({ status }: { status?: string }) {
   const name = handle
     ? meta?.documentName || sourceName || strings.t(HEADER.untitled)
     : loading
-      ? loading.name
+      ? loading.name || strings.t(HEADER.untitled)
       : strings.t(HEADER.noDocument);
   usePageTitle(handle ? name : null);
   // UXI-PRF-003 — while a document opens, its stage in words.

@@ -22,6 +22,8 @@
 // Built from the engine's own reads: the stories collection, each story's
 // frame chain and each frame's page. Pure: no React, no host.
 
+import { visibleText } from "../visible-text.js";
+
 /** What the map reads of a story (the engine's `StorySummary`). */
 export interface StoryFacts {
   selfId: string;
@@ -154,10 +156,8 @@ export function previewText(
   paragraphs: ReadonlyArray<{ runs: ReadonlyArray<{ text: string }> }>,
   max = 60,
 ): string {
-  const text = paragraphs
-    .map((p) => p.runs.map((r) => r.text).join(""))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = visibleText(
+    paragraphs.map((p) => p.runs.map((r) => r.text).join("")).join(" "),
+  ).trim();
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }

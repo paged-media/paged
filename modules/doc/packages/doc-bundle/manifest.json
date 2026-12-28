@@ -1591,7 +1591,7 @@
         },
         {
           "id": "media.paged.doc.command.review.toggleTrackChanges",
-          "title": "Track Changes",
+          "title": "Track changes",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1611,7 +1611,7 @@
         },
         {
           "id": "media.paged.doc.command.review.newComment",
-          "title": "New Comment",
+          "title": "New comment",
           "args": {
             "kind": "struct",
             "fields": {
@@ -1686,7 +1686,7 @@
         },
         {
           "id": "media.paged.doc.command.review.acceptAll",
-          "title": "Accept All Changes",
+          "title": "Accept all changes",
           "args": {
             "kind": "struct",
             "fields": {
@@ -1711,7 +1711,7 @@
         },
         {
           "id": "media.paged.doc.command.review.rejectAll",
-          "title": "Reject All Changes",
+          "title": "Reject all changes",
           "args": {
             "kind": "struct",
             "fields": {
@@ -1736,7 +1736,7 @@
         },
         {
           "id": "media.paged.doc.command.review.nextChange",
-          "title": "Next Change",
+          "title": "Next change",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1756,7 +1756,7 @@
         },
         {
           "id": "media.paged.doc.command.review.previousChange",
-          "title": "Previous Change",
+          "title": "Previous change",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1776,7 +1776,7 @@
         },
         {
           "id": "media.paged.doc.command.review.nextComment",
-          "title": "Next Comment",
+          "title": "Next comment",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1796,7 +1796,7 @@
         },
         {
           "id": "media.paged.doc.command.review.previousComment",
-          "title": "Previous Comment",
+          "title": "Previous comment",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1816,7 +1816,7 @@
         },
         {
           "id": "media.paged.doc.command.review.markupSimple",
-          "title": "Simple Markup",
+          "title": "Simple markup",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1836,7 +1836,7 @@
         },
         {
           "id": "media.paged.doc.command.review.markupAll",
-          "title": "All Markup",
+          "title": "All markup",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1856,7 +1856,7 @@
         },
         {
           "id": "media.paged.doc.command.review.markupNone",
-          "title": "No Markup",
+          "title": "No markup",
           "args": {
             "kind": "struct",
             "fields": {}
@@ -1952,7 +1952,7 @@
         },
         {
           "id": "media.paged.doc.command.review.deleteComment",
-          "title": "Delete Comment",
+          "title": "Delete comment",
           "args": {
             "kind": "struct",
             "fields": {

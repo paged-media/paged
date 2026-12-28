@@ -702,6 +702,7 @@
   "shell.loading.geometryMany": "{count} Seiten · die erste Seite wird gesetzt …",
   "shell.loading.geometryOne": "1 Seite · wird gesetzt …",
   "shell.loading.opening": "{name} wird geöffnet …",
+  "shell.loading.openingNew": "Dokument wird geöffnet …",
   "shell.loading.refining": "Seiten werden vorbereitet · {done} von {count}",
   "shell.loading.short": "Wird geöffnet …",
   "shell.loading.shortComposing": "{done} von {count} gesetzt",

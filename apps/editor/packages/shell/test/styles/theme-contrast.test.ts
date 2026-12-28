@@ -124,6 +124,8 @@ const TEXT: Array<[string, string]> = [
   ["--pg-muted-fg", "--pg-bg"],
   ["--pg-muted-fg", "--pg-muted"],
   ["--pg-muted-fg", "--elevated"],
+  ["--pg-muted-fg", "--pg-panel"],
+  ["--pg-muted-fg", "--pg-panel-header"],
   ["--pg-muted-fg", "--chrome-panel-bg"],
   ["--pg-muted-fg", "--chrome-rail-bg"],
   ["--chrome-label", "--chrome-panel-bg"],
@@ -254,6 +256,22 @@ describe("the theme's contrast", () => {
       expect(below).toEqual([]);
     });
   }
+
+  // The secondary text classes are at their least contrast already: faded,
+  // the same colour falls below 4.5:1 (3.19:1 at 0.75).
+  test("no secondary text is faded below its token", async () => {
+    const root = join(import.meta.dir, "..", "..", "..", "..");
+    const faded: string[] = [];
+    for (const dir of ["apps/canvas/src", "packages/shell/src"])
+      for await (const file of new Bun.Glob("**/*.tsx").scan(join(root, dir))) {
+        const source = readFileSync(join(root, dir, file), "utf8");
+        for (const m of source.matchAll(
+          /className="[^"]*\bpg-(?:ui-xs|mono-meta)\b[^"]*"\s+style=\{\{[^}]*\bopacity: 0?\.\d/g,
+        ))
+          faded.push(`${dir}/${file}: ${m[0]}`);
+      }
+    expect(faded).toEqual([]);
+  });
 
   test("the Direct Layout roles carry the brief's reference values in both themes", () => {
     const brief = readFileSync(

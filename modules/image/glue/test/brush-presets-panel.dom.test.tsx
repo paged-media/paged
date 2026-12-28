@@ -228,7 +228,7 @@ describe("Brush Presets", () => {
       target: { value: "abr" },
     });
     expect(v.q(`[data-brush-preset-abr-omit="${c.id}"]`)!.textContent).toBe(
-      `${c.name} · Texture, Lock Transparent Pixels`,
+      `${c.name} · Texture, Lock transparent pixels`,
     );
     expect(v.q(`[data-brush-preset-abr-omit="${a.id}"]`)).toBeNull();
     fireEvent.click(v.q('[data-brush-preset-export="abr"]')!);
@@ -246,7 +246,6 @@ describe("Brush Presets", () => {
     covers("panel:media.paged.image.panel.brushPresets");
     setActiveStrings(createStrings("de", BUILT_IN_LOCALES.de));
     const v = view(presets, null);
-    expect(v.r.container.textContent).toContain("Pinselvorgaben");
     expect(v.q("[data-brush-preset-define]")!.textContent).toBe(
       "Aus Auswahl festlegen",
     );

@@ -22,7 +22,7 @@
 // its name, its title the name and value ("Black · #161619"); its ↗ is
 // the Swatches panel.
 
-import type { SwatchSummary } from "@paged-media/client";
+import type { GradientSummary, SwatchSummary } from "@paged-media/client";
 import {
   useChipPaint,
   useCollection,
@@ -31,6 +31,7 @@ import {
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
+import { paintName } from "../paint-name";
 import { TEXT } from "./messages";
 import { readingOf, TextSelect } from "./select";
 
@@ -44,20 +45,19 @@ export function Ink() {
     path: "characterFillColor",
     scope: "content",
   });
-  const swatches = (useCollection<SwatchSummary>("swatches") ?? []).filter(
-    (s) => !NOT_INK.has(s.kind),
-  );
+  const all = useCollection<SwatchSummary>("swatches") ?? [];
+  const gradients = useCollection<GradientSummary>("gradients") ?? [];
+  const swatches = all.filter((s) => !NOT_INK.has(s.kind));
   const { contentSelection } = useContentSelection();
   const reading = readingOf(field, !!contentSelection);
   const id = reading.kind === "value" ? reading.value : "";
   const { previews } = useChipPaint(id ? [id] : []);
   const hex = id ? (previews.get(id)?.rgbHex ?? null) : null;
-  const swatch = swatches.find((s) => s.selfId === id);
   const name = (v: string) =>
     v === ""
       ? strings.t(TEXT.noInk)
-      : (swatches.find((s) => s.selfId === v)?.name ?? v);
-  const shownName = swatch?.name ?? (id ? id : strings.t(TEXT.noInk));
+      : paintName(v, [...all, ...gradients], strings.t(TEXT.gradientInk));
+  const shownName = name(id);
   return (
     <span
       data-ink=""

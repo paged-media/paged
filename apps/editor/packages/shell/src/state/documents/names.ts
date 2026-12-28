@@ -36,7 +36,7 @@ import { documentSessionsOf, type DocumentSession } from "./sessions";
 export function documentNameOf(scope: EditorScope, strings: Strings): string {
   const record = documentRecordOf(scope);
   if (record.handle() === null && record.loading())
-    return record.loading()!.name;
+    return record.loading()!.name || strings.t(HEADER.untitled);
   return record.sourceName() || strings.t(HEADER.untitled);
 }
 

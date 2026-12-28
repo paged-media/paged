@@ -213,7 +213,10 @@ export function HistoryPanel(_props: PanelProps) {
   const log = state.log;
   if (!editor.document.handle && !context) {
     return (
-      <div data-history-panel style={{ padding: 12, opacity: 0.5 }}>
+      <div
+        data-history-panel
+        style={{ padding: 12, color: "var(--pg-text-secondary)" }}
+      >
         {strings.t(M.noDocument)}
       </div>
     );

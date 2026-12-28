@@ -209,4 +209,8 @@ describe("story map", () => {
       "Hello bi…",
     );
   });
+
+  it("leaves a note's mark and control characters out of the excerpt", () => {
+    expect(previewText([para("Cited\u{E01C} here\u0003")])).toBe("Cited here");
+  });
 });

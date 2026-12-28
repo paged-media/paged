@@ -140,14 +140,20 @@ export function makeSlidesPanel(
     const layout = options.find((l) => l.masterId === chosen) ?? options[0];
     return (
       <div
-        style={{ display: "flex", gap: 6, alignItems: "center" }}
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          gap: 6,
+          alignItems: "center",
+        }}
         data-new-slide
       >
         <FieldSelect
           aria-label={t(SLIDES.layout)}
           value={layout.masterId}
           onChange={(e) => setChosen(e.target.value)}
-          style={{ flex: 1, minWidth: 0 }}
+          // A line of its own: beside three buttons it had no width left.
+          style={{ flex: "1 1 100%", minWidth: 0 }}
         >
           {options.map((l) => (
             <option key={l.masterId} value={l.masterId}>
