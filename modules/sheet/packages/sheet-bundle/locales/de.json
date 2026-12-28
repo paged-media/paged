@@ -179,6 +179,8 @@
   "sheet.notice.cantCopy": "Kopieren nicht möglich: {reason}.",
   "sheet.notice.cantPaste": "Einfügen nicht möglich: {reason}.",
   "sheet.notice.copied": "{rows} × {cols} kopiert: {cells, plural, one {# Zelle} other {# Zellen}}.",
+  "sheet.notice.firstRows": "Die Seiten zeigen die ersten {shown, plural, other {#}} von {total, plural, other {# Zeilen}}. Die Arbeitsmappe enthält alle: Wählen Sie dort andere Zeilen aus und platzieren Sie sie.",
+  "sheet.notice.placeRange": "Bereich platzieren",
   "sheet.notice.pasted": "{rows} × {cols} eingefügt: {cells, plural, one {# Zelle} other {# Zellen}}.",
   "sheet.panel.contextLabel": "Tabellenblatt",
   "sheet.panel.datasets": "Datensets",

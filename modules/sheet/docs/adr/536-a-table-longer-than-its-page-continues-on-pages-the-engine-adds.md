@@ -30,6 +30,11 @@ of a table were added with `ops.push(...list)`, which passes one argument per op
 4. **Lists as long as the sheet are never spread into a call.** `lists.ts` has the loops
    (`append`, `minOf`, `maxOf`).
 
+5. **One placement puts at most 10,000 rows on pages**, the first ones, and a message says how many
+   the range has. The workbook keeps every row, and any other range of it can be placed. The
+   engine adds 2,000 pages at most, some 94,000 rows; past a few hundred pages the document is
+   slow to work in.
+
 ## Consequences
 
 - Drawn art of a flowing table (data bars, sparklines, pictures, shapes) is still placed from the

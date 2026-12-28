@@ -220,3 +220,11 @@ export const REPLACES = [
   "sourceFromDataset",
   "sourceFromDataTable",
 ] as const;
+
+/** A one-line answer for the user (`WorkbookSession.notice`). */
+export interface SessionNotice {
+  text: string;
+  tone: "ok" | "error";
+  /** Bumps on every post, so the same text posted twice still re-shows. */
+  seq: number;
+}

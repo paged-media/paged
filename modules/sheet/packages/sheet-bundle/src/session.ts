@@ -55,6 +55,7 @@ import {
   type GridSelection,
   type LoweredContent,
   type PaletteEntry,
+  type Placement,
 } from "../../sheet-host-model/src";
 
 import {
@@ -111,7 +112,7 @@ import {
   writeShapePresets,
   type LoweredTableInfo,
 } from "./lower";
-import { flowing } from "./flow-placement";
+import { firstRows, flowing, tellFirstRows } from "./flow-placement";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
@@ -271,14 +272,6 @@ const PALETTE_PROBE_HPT = 300;
  *  - `cells`: only the VALUES / inputs of these cells changed (an edit,
  *    paste, sort, replace, undo/redo of those) — no style, sheet or
  *    workbook structure. `regions` bound every written cell. */
-/** A one-line answer for the user ({@link WorkbookSession.notice}). */
-export interface SessionNotice {
-  text: string;
-  tone: "ok" | "error";
-  /** Bumps on every post, so the same text posted twice still re-shows. */
-  seq: number;
-}
-
 export type SessionChange =
   | { kind: "selection" }
   /** The in-frame cell edit opened, changed, committed or was cancelled
@@ -1118,6 +1111,7 @@ export {
   tsvToRows,
   usedRangeA1,
   type PasteOptions,
+  type SessionNotice,
 } from "./session-helpers";
 import {
   BASIC_PARAGRAPH_STYLES,
@@ -1131,6 +1125,7 @@ import {
   tsvToRows,
   usedRangeA1,
   type PasteOptions,
+  type SessionNotice,
 } from "./session-helpers";
 
 /** Session wiring the bundle supplies (all optional). */
@@ -4112,9 +4107,10 @@ export function createWorkbookSession(
   async function preparePlacement(
     engine: SheetEngine,
     sheet: number,
-    range: string,
+    asked: string,
     opts: PlaceOptions,
   ): Promise<{ range: string; opts: LowerLaneOptions } | null> {
+    const range = firstRows(asked);
     const kind = opts.sizing ?? "window";
     let flow: Awaited<ReturnType<typeof flowing>> = null;
     const print = {
@@ -4167,24 +4163,24 @@ export function createWorkbookSession(
         const top = under.bottom + PLACE_GAP_PT;
         placement = {
           pageId: under.pageId,
-          bounds: [top, under.left, top + (b - t), under.left + (r - l)] as [
-            number,
-            number,
-            number,
-            number,
-          ],
+          bounds: [
+            top,
+            under.left,
+            top + (b - t),
+            under.left + (r - l),
+          ] as Placement["bounds"],
         };
       }
       if (placement && kind === "fixed" && boxPt) {
         const [t, l] = placement.bounds;
         placement = {
           ...placement,
-          bounds: [t, l, t + boxPt.heightPt, l + boxPt.widthPt] as [
-            number,
-            number,
-            number,
-            number,
-          ],
+          bounds: [
+            t,
+            l,
+            t + boxPt.heightPt,
+            l + boxPt.widthPt,
+          ] as Placement["bounds"],
         };
       }
       // Sheet ADR 536 — a range longer than its page flows over pages.
@@ -4197,6 +4193,7 @@ export function createWorkbookSession(
       host.log.warn("lowerSelection: could not lower the range", err);
       return null;
     }
+    if (range !== asked) tellFirstRows(host, asked);
     return {
       range: shown,
       opts: {

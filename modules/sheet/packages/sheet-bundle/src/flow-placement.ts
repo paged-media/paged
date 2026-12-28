@@ -26,7 +26,43 @@ import type {
   PageSummary,
 } from "@paged-media/plugin-api";
 
-import type { LoweredContent, Placement } from "../../sheet-host-model/src";
+import { t } from "@paged-media/strings";
+
+import {
+  a1OfRange,
+  rectOfA1,
+  type LoweredContent,
+  type Placement,
+} from "../../sheet-host-model/src";
+import { NOTICES } from "./messages";
+
+/** The most rows one placement puts on pages. The engine adds 2,000 pages at
+ *  most, and long before that a document is slow to work in. */
+export const MAX_PLACED_ROWS = 10_000;
+
+/** `range`, cut to the rows a placement takes; itself when it fits. */
+export function firstRows(range: string): string {
+  const r = rectOfA1(range);
+  if (!r || r.bottom - r.top < MAX_PLACED_ROWS) return range;
+  const sheet = range.slice(0, range.lastIndexOf("!") + 1);
+  return sheet + a1OfRange(r.top, r.left, r.top + MAX_PLACED_ROWS - 1, r.right);
+}
+
+/** Say that only the first rows of `range` are on the pages. */
+export function tellFirstRows(host: BundleHost, range: string): void {
+  const r = rectOfA1(range);
+  if (!r) return;
+  host.notify({
+    action: t(NOTICES.placeRange),
+    outcome: "success",
+    prominent: true,
+    title: t(NOTICES.firstRows, {
+      shown: MAX_PLACED_ROWS,
+      total: r.bottom - r.top + 1,
+    }),
+    key: "sheet.first-rows",
+  });
+}
 
 /** A placed table's frame grows with its table (Text Frame Options ▸ Auto-
  *  Size, height only): the fitted height is measured with the host's font
