@@ -120,7 +120,13 @@ function PropertyRow({
   const [target, setTarget] = React.useState<string | null>(null);
   const [value, setValue] = React.useState<ObjectValue | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-  const [draft, setDraft] = React.useState<string | null>(null);
+  // The typed text, of the target it was typed for. A re-read never drops it
+  // (another object's change may land between the typing and the blur), as
+  // the editor's field keeps it.
+  const [draft, setDraft] = React.useState<{
+    target: string;
+    text: string;
+  } | null>(null);
   const [readOnly, setReadOnly] = React.useState(false);
   React.useEffect(() => {
     let live = true;
@@ -133,7 +139,6 @@ function PropertyRow({
       setReadOnly(access === "readOnly" || access === "derived");
       setTarget(first ?? null);
       setValue(v);
-      setDraft(null);
     })();
     return () => {
       live = false;
@@ -178,11 +183,13 @@ function PropertyRow({
       <input
         {...common}
         type={typeof current === "number" ? "number" : "text"}
-        value={draft ?? String(current)}
-        onChange={(e) => setDraft(e.target.value)}
+        value={draft?.target === target ? draft.text : String(current)}
+        onChange={(e) => setDraft({ target, text: e.target.value })}
         onBlur={() => {
-          if (draft === null) return;
-          void write(typeof current === "number" ? Number(draft) : draft);
+          if (draft?.target !== target) return;
+          const { text } = draft;
+          setDraft(null);
+          void write(typeof current === "number" ? Number(text) : text);
         }}
       />
     );

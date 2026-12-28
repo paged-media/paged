@@ -80,6 +80,33 @@ describe("the Web frame properties panel", () => {
     );
   });
 
+  it("keeps typed text when an unrelated change re-reads the field before it is left", async () => {
+    covers("panel:media.paged.web.panel.properties");
+    const view = mountSchema(w, PANEL);
+    const id = await insertWebFrame();
+    await drive(() => w.host.selection.set([id]));
+    const overflow = await waitFor(() => {
+      const el = view.container.querySelector<HTMLInputElement>(
+        '[data-path="overflow"]',
+      );
+      expect(el?.value).toBe("clip");
+      return el!;
+    });
+    await drive(() =>
+      fireEvent.change(overflow, { target: { value: "grow" } }),
+    );
+    // Another object's change, on the panel's own channel: every row reads
+    // its value again.
+    await drive(() => w.host.bindings.publish("test.unrelated", 1));
+    await new Promise((r) => setTimeout(r, 50));
+    await drive(() => undefined);
+    expect(overflow.value).toBe("grow");
+    await drive(() => fireEvent.blur(overflow));
+    await waitFor(async () =>
+      expect((await loadWebSource(w.host, id))?.options?.overflow).toBe("grow"),
+    );
+  });
+
   it("lists the frame's CSS variables; a value written for the picked one lands in its CSS", async () => {
     covers("panel:media.paged.web.panel.properties");
     const id = await insertWebFrame();
