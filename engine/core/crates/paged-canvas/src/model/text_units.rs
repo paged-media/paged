@@ -528,10 +528,7 @@ impl CanvasModel {
     /// 1348).
     pub fn cell_text(&self, table_id: &str, row: u32, col: u32) -> Option<(String, String)> {
         let (story, table) = self.table_and_story(table_id)?;
-        let cell = table
-            .cells
-            .iter()
-            .find(|c| c.coords() == Some((col, row)))?;
+        let cell = table.cell_at(col, row)?;
         let text = cell
             .paragraphs
             .iter()

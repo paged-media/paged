@@ -2022,9 +2022,7 @@ pub(super) fn apply_cell_property(
         });
     }
     let cell = table
-        .cells
-        .iter_mut()
-        .find(|c| c.coords() == Some((*col, *row)))
+        .cell_at_mut(*col, *row)
         .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
 
     // Apply by path, capturing the prior value as the inverse payload.
@@ -3147,9 +3145,7 @@ pub(super) fn apply_set_cell_span(
         }
     }
     let cell = table
-        .cells
-        .iter_mut()
-        .find(|c| c.coords() == Some((col, row)))
+        .cell_at_mut(col, row)
         .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
     let prev_row_span = cell.row_span.max(1);
     let prev_col_span = cell.column_span.max(1);

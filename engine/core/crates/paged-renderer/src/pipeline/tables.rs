@@ -22,6 +22,7 @@
 //! cell-paragraph measure / emit pair.
 
 mod alternating;
+mod by_row;
 
 use super::*;
 use alternating::AlternatingFillAxis;
@@ -353,16 +354,8 @@ fn emit_table(
     // Engine ADR 1025 — Word's rows split across frames: each piece's cell
     // windows in block coordinates.
     let mut segments: Vec<Vec<CellWindow>> = Vec::new();
-    let row_cells: Vec<Vec<(u32, u32)>> = (0..total_rows)
-        .map(|r| {
-            table
-                .cells
-                .iter()
-                .filter_map(|c| c.coords())
-                .filter(|&(c, cr)| cr as usize == r && !covered.contains(&(c, cr)))
-                .collect()
-        })
-        .collect();
+    let row_cells = by_row::starting(table, total_rows, &covered);
+    let spanned = by_row::spanned(table, total_rows);
     let splittable = |r: usize| -> bool {
         nested.is_none()
             && table.word.as_ref().is_some_and(|w| w.row_splits(r))
@@ -370,13 +363,7 @@ fn emit_table(
                 .rows
                 .get(r)
                 .is_none_or(|row| row.auto_grow != Some(false))
-            && !table.cells.iter().any(|c| {
-                let Some((_, sr)) = c.coords() else {
-                    return false;
-                };
-                let span = c.row_span.max(1) as usize;
-                span > 1 && (sr as usize) <= r && r < sr as usize + span
-            })
+            && !spanned[r]
     };
     // How many BODY rows this frame took. A frame that holds none draws
     // nothing at all, headers included — see `body_placed_in_frame`
@@ -1828,18 +1815,12 @@ fn grow_rows<'t>(
         );
         cell_blocks.insert((c, r), (block, insets));
     }
+    let ending = by_row::ending(table, total_rows);
     for r in 0..total_rows {
         let max_h = table.rows.get(r).map_or(f32::INFINITY, row_cap_pt);
         let mut required = row_heights[r];
-        for cell in &table.cells {
-            let Some((c, sr)) = cell.coords() else {
-                continue;
-            };
-            let span = cell.row_span.max(1) as usize;
+        for &(c, sr) in &ending[r] {
             let sru = sr as usize;
-            if sru + span - 1 != r {
-                continue;
-            }
             let Some((block, insets)) = cell_blocks.get(&(c, sr)) else {
                 continue;
             };

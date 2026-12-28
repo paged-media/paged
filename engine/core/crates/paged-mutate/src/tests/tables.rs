@@ -150,11 +150,7 @@ fn apply_style_with_a_cell_addr_styles_only_that_cell() {
     // Give cell 0:0 some text, and the body paragraph a run too.
     {
         let table = doc.stories[0].story.paragraphs[0].table.as_mut().unwrap();
-        let c = table
-            .cells
-            .iter_mut()
-            .find(|c| c.coords() == Some((0, 0)))
-            .unwrap();
+        let c = table.cell_at_mut(0, 0).unwrap();
         let mut para = MParagraph::default();
         para.runs.push(CharacterRun {
             text: "cell text".to_string(),
@@ -181,11 +177,7 @@ fn apply_style_with_a_cell_addr_styles_only_that_cell() {
         .expect("cell-scoped applyStyle applies");
 
     let table = table_of(project.document());
-    let c = table
-        .cells
-        .iter()
-        .find(|c| c.coords() == Some((0, 0)))
-        .unwrap();
+    let c = table.cell_at(0, 0).unwrap();
     // The first 4 chars split off and carry the style.
     assert_eq!(c.paragraphs[0].runs[0].text, "cell");
     assert_eq!(
