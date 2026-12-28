@@ -3605,7 +3605,7 @@ pub(super) fn build_document_inner(
             new_anchored = emitter.take_anchored_image_queue();
             new_breaks = emitter.take_breaks();
             new_diags = emitter.take_diagnostics();
-            new_overset = emitter.overset_measure();
+            new_overset = Some(emitter.overset_measure());
 
             // ADR 028 — the breaks the next pass must force; equal to
             // `forced_breaks` when this pass satisfied every keep option.
@@ -5414,22 +5414,18 @@ impl<'a> StoryEmitter<'a> {
     }
 
     /// The height of what this pass laid out past the chain's last frame
-    /// (overset), and of what each frame took; `None` when nothing
-    /// oversetted.
-    pub(super) fn overset_measure(&self) -> Option<OversetMeasure> {
-        if self.overset_height_64 <= 0 {
-            return None;
-        }
+    /// (overset, 0 when all of it fits), and of what each frame took.
+    pub(super) fn overset_measure(&self) -> OversetMeasure {
         let mut frame_heights_64: HashMap<String, i64> = HashMap::new();
         for (&idx, &h) in &self.placed_height_64 {
             if let Some(id) = self.chain.get(idx).and_then(|f| f.self_id.clone()) {
                 *frame_heights_64.entry(id).or_default() += h;
             }
         }
-        Some(OversetMeasure {
+        OversetMeasure {
             dropped_height_64: self.overset_height_64,
             frame_heights_64,
-        })
+        }
     }
 
     pub(super) fn emit_paragraph(

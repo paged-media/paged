@@ -21,57 +21,10 @@
 //! stroke resolution, nested tables inside cells, and the shared
 //! cell-paragraph measure / emit pair.
 
+mod alternating;
+
 use super::*;
-
-/// Resolved Start/End fill pattern for one axis (rows or columns).
-/// Picks the (colour, tint) for the `line_idx`-th body line, honouring
-/// the Skip-First / Skip-Last counts and the Start-count / End-count
-/// alternation cycle. Returns `None` when the line is skipped or no
-/// pattern is configured.
-struct AlternatingFillAxis<'a> {
-    n_lines: usize,
-    skip_first: usize,
-    skip_last: usize,
-    start_color: Option<&'a str>,
-    start_count: usize,
-    start_tint: Option<f32>,
-    end_color: Option<&'a str>,
-    end_count: usize,
-    end_tint: Option<f32>,
-}
-
-/// InDesign's default tint for the START of an alternating-fill cycle.
-///
-/// The attribute is omitted when it equals the default, and a file
-/// with no `StartRowFillTint` resolves to 20 in InDesign's own DOM
-/// (measured 2026-09-06 by stripping the attribute from an
-/// InDesign-authored IDML and reading `table.startRowFillTint` back).
-/// Painting the colour at full strength instead made the annual's
-/// preflight table a solid warm block where InDesign shows a wash:
-/// (250, 247, 240) against InDesign's (254, 254, 252).
-const ALTERNATING_START_TINT: f32 = 20.0;
-/// …and 100 for the END of the cycle, measured the same way.
-const ALTERNATING_END_TINT: f32 = 100.0;
-
-impl<'a> AlternatingFillAxis<'a> {
-    fn fill_for(&self, line_idx: usize) -> Option<(&'a str, Option<f32>)> {
-        if line_idx < self.skip_first || line_idx + self.skip_last >= self.n_lines {
-            return None;
-        }
-        let cycle = self.start_count + self.end_count;
-        if cycle == 0 {
-            return None;
-        }
-        let pos = (line_idx - self.skip_first) % cycle;
-        if pos < self.start_count {
-            self.start_color
-                .map(|c| (c, Some(self.start_tint.unwrap_or(ALTERNATING_START_TINT))))
-        } else {
-            self.end_color
-                .map(|c| (c, Some(self.end_tint.unwrap_or(ALTERNATING_END_TINT))))
-        }
-    }
-}
+use alternating::AlternatingFillAxis;
 
 /// Lay out and emit a `<Table>` at the StoryEmitter's current
 /// cursor in the head frame. Treats every cell as a mini-frame:
@@ -800,6 +753,11 @@ fn emit_table(
         row_top_y_in_frame += h;
         current_frame_last_bottom = frame_top_in_page + row_top_y_in_frame;
     }
+    if nested.is_none() {
+        let dropped = overset_at.map_or(0.0, |r| row_heights[r..].iter().sum());
+        let placed = physical_rows.iter().map(|p| (p.chain_idx, p.height));
+        super::grow::measure_rows(em, placed, dropped);
+    }
     // Close out the trailing frame extent.
     frame_extents.push((
         chain_idx,
@@ -948,6 +906,10 @@ fn emit_table(
     let mut overset_cells: Vec<(String, u32, u32)> = Vec::new();
     for prow_i in 0..physical_rows.len() {
         let prow = physical_rows[prow_i];
+        if nested.is_none() {
+            // What the row's cells record names the frame the row is in.
+            em.frame_idx = prow.chain_idx;
+        }
         let r = prow.template_idx;
         for c in 0..col_widths.len() {
             // A merged cell owns every grid position its span reaches;

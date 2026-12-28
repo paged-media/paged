@@ -4,7 +4,7 @@
   "files": {
     "engine/core/crates/paged-model/src/lib.rs": 10904,
     "engine/core/crates/idml-export/src/rewrite.rs": 10362,
-    "engine/core/crates/paged-renderer/src/pipeline/build_engine.rs": 10068,
+    "engine/core/crates/paged-renderer/src/pipeline/build_engine.rs": 10064,
     "modules/image/image-js/src/lib.rs": 8627,
     "modules/image/glue/src/session.ts": 8031,
     "modules/sheet/packages/sheet-bundle/src/session.ts": 7682,
@@ -21,7 +21,7 @@
     "modules/doc/docx-lower/src/lib.rs": 4424,
     "modules/image/glue/src/panels/image-panel.tsx": 4105,
     "engine/core/crates/paged-text/src/layout.rs": 4085,
-    "engine/core/crates/paged-renderer/src/pipeline/tables.rs": 3877,
+    "engine/core/crates/paged-renderer/src/pipeline/tables.rs": 3839,
     "modules/publish/crates/pdf-import/src/reconstruct/mod.rs": 3822,
     "engine/core/crates/paged-mutate/src/apply/path_topology.rs": 3648,
     "modules/doc/docx-import/src/lib.rs": 3503,
@@ -70,7 +70,6 @@
     "engine/core/crates/idml-export/src/emit.rs": 2067,
     "platform/extensions/packages/plugin-sdk/src/harness.ts": 2061,
     "engine/core/crates/paged-psd/src/layer_pixels.rs": 2055,
-    "engine/core/crates/paged-text/src/compose.rs": 2055,
-    "engine/core/crates/paged-renderer/src/pipeline/mod.rs": 2054
+    "engine/core/crates/paged-text/src/compose.rs": 2055
   }
 }

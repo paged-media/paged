@@ -2901,7 +2901,7 @@ fn build_single_table_idml(table_attrs: &str, cell_attrs: &str) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-fn inter_font_bytes() -> Vec<u8> {
+pub(super) fn inter_font_bytes() -> Vec<u8> {
     std::fs::read(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/Inter.ttf"),
     )
