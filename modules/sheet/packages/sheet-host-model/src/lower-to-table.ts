@@ -485,8 +485,12 @@ export function tableDecorOps(
     }
   });
 
-  ops.push(...fills, ...edges.values(), ...cellProps);
-  return { ops, unmappedRules };
+  // Not `ops.push(...fills, …)`: a spread passes one argument per op, and a
+  // table of 5,000 rows has more of them than the call stack holds.
+  return {
+    ops: [...ops, ...fills, ...edges.values(), ...cellProps],
+    unmappedRules,
+  };
 }
 
 /** The full phase-3 content batch: the cell-fill swatch mints, the cell

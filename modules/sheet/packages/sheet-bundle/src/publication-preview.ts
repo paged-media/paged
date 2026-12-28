@@ -33,6 +33,8 @@ import {
   type LoweredContent,
 } from "../../sheet-host-model/src";
 
+import { maxOf, minOf } from "./lists";
+
 /** A block of sheet cells, 0-based and inclusive. */
 export interface CellBlock {
   top: number;
@@ -80,8 +82,8 @@ function axis(
   spans: readonly (readonly [number, number])[],
 ): { inside: number; before: number; after: number } {
   if (spans.length === 0) return { inside: 0, before: 0, after: to - from + 1 };
-  const low = Math.min(...spans.map((s) => s[0]));
-  const high = Math.max(...spans.map((s) => s[1]));
+  const low = minOf(spans.map((s) => s[0]));
+  const high = maxOf(spans.map((s) => s[1]));
   let inside = 0;
   let before = 0;
   let after = 0;
@@ -180,9 +182,9 @@ export function fittedWindow(
     box ? box.widthPt - headingColPt : undefined,
   );
   return {
-    top: Math.min(...keptRows.map((r) => r.index)),
-    left: Math.min(...keptCols.map((c) => c.index)),
-    bottom: Math.max(...keptRows.map((r) => r.index)),
-    right: Math.max(...keptCols.map((c) => c.index)),
+    top: minOf(keptRows.map((r) => r.index)),
+    left: minOf(keptCols.map((c) => c.index)),
+    bottom: maxOf(keptRows.map((r) => r.index)),
+    right: maxOf(keptCols.map((c) => c.index)),
   };
 }

@@ -118,6 +118,7 @@ import {
 } from "../../sheet-host-model/src";
 
 import type { FrameBox, SheetEngine } from "./engine";
+import { append, maxOf, minOf } from "./lists";
 import { seqTracking } from "./refresh-step";
 import { readKnownSwatchIds } from "./swatch-mints";
 
@@ -293,6 +294,36 @@ export function fittedPlacement(
   return { pageId: placement.pageId, bounds: [top, left, top + height, right] };
 }
 
+/** Where a table `heightPt` tall goes when it reaches past the bottom edge
+ *  of its page (sheet ADR 536): from the placement's corner, kept inside the
+ *  margins, down to the bottom margin. Null when the table ends on the page,
+ *  or the page is not known. */
+export async function flowPlacement(
+  host: BundleHost,
+  placement: Placement,
+  heightPt: number,
+): Promise<Placement | null> {
+  const pages = await host.document.collection<PageSummary>("pages");
+  const page = pages.find((p) => p.selfId === placement.pageId);
+  if (!page) return null;
+  const [top, left, , right] = placement.bounds;
+  if (top + heightPt <= page.sizePt[1]) return null;
+  const marginTop = page.marginTopPt ?? 0;
+  const bottom = page.sizePt[1] - (page.marginBottomPt ?? 0);
+  const x = Math.max(left, page.marginLeftPt ?? 0);
+  // Little room under the corner: the table starts at the top margin.
+  const y = bottom - top < MIN_FLOW_HEIGHT_PT ? marginTop : top;
+  const start = Math.max(y, marginTop);
+  if (bottom - start < MIN_FLOW_HEIGHT_PT) return null;
+  return {
+    pageId: placement.pageId,
+    bounds: [start, x, bottom, x + (right - left)],
+  };
+}
+
+/** The least height (pt) a flowing table's first frame is worth. */
+const MIN_FLOW_HEIGHT_PT = 72;
+
 /** The active page id (meta first, else the first page). Mirrors
  *  plugin-web's `activePageId`. */
 async function activePageId(host: BundleHost): Promise<PageId | null> {
@@ -387,10 +418,10 @@ export async function selectionBox(host: BundleHost): Promise<{
   }
   return {
     pageId: g.pageId,
-    top: Math.min(...ys),
-    left: Math.min(...xs),
-    bottom: Math.max(...ys),
-    right: Math.max(...xs),
+    top: minOf(ys),
+    left: minOf(xs),
+    bottom: maxOf(ys),
+    right: maxOf(xs),
   };
 }
 
@@ -1079,6 +1110,10 @@ export interface LowerLaneOptions {
    *  session lowers once to size the placement) — saves a second engine
    *  call. */
   content?: LoweredContent;
+  /** Sheet ADR 536 — the table is longer than its page: the frame ends at
+   *  the page's margin, as `placement` says, and its story adds pages for
+   *  the rows after it. */
+  flow?: boolean;
   /** Select the placed frame (default true; a background re-placement
    *  leaves the user's selection alone). */
   select?: boolean;
@@ -1417,10 +1452,10 @@ export function viewToContain(
 ): { row: number; col: number } {
   const axis = (first: number, p: readonly number[], g: readonly number[]) => {
     if (p.length === 0 || g.length === 0)
-      return g.length > 0 ? Math.min(...g) : first;
-    const gFirst = Math.min(...g);
-    const gLast = Math.max(...g);
-    const pLast = Math.max(...p);
+      return g.length > 0 ? minOf(g) : first;
+    const gFirst = minOf(g);
+    const gLast = maxOf(g);
+    const pLast = maxOf(p);
     if (gFirst >= first && gLast <= pLast) return first;
     if (gFirst < first) return gFirst;
     return Math.min(gFirst, first + (gLast - pLast));
@@ -1457,10 +1492,10 @@ export function windowRange(content: LoweredContent): string | null {
     .map((c) => c.index)
     .filter((i) => i !== HEADING_INDEX);
   if (rows.length === 0 || cols.length === 0) return null;
-  const r0 = Math.min(...rows);
-  const r1 = Math.max(...rows);
-  const c0 = Math.min(...cols);
-  const c1 = Math.max(...cols);
+  const r0 = minOf(rows);
+  const r1 = maxOf(rows);
+  const c0 = minOf(cols);
+  const c1 = maxOf(cols);
   return `${a1OfCell(r0, c0)}:${a1OfCell(r1, c1)}`;
 }
 
@@ -1524,6 +1559,26 @@ function tableFrameAutoSizeOp(frameId: string): Mutation {
       value: { type: "text", value: "HeightOnly" },
     },
   } as Mutation;
+}
+
+/** Sheet ADR 536 — a table longer than its page continues on pages the
+ *  engine adds after it (engine ADR 026), as a Word document's text does.
+ *  They are laid out, not authored: fewer rows take them away again. */
+function tableFrameFlowOp(frameId: string): Mutation {
+  return {
+    op: "setFlowGrowRule",
+    args: {
+      storyId: frameId,
+      grow: true,
+      maxPages: null,
+      copyFrameOptions: false,
+    },
+  };
+}
+
+/** How a fresh placement's frame takes a table's height. */
+function tableFrameHeightOp(frameId: string, flow: boolean | undefined) {
+  return flow ? tableFrameFlowOp(frameId) : tableFrameAutoSizeOp(frameId);
 }
 
 export async function lowerSelectionToFrame(
@@ -1603,7 +1658,7 @@ export async function lowerSelectionToFrame(
       ops: [
         { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
         { op: "bindCreated", args: { handle: FRAME_HANDLE } },
-        tableFrameAutoSizeOp(`$h:${FRAME_HANDLE}`),
+        tableFrameHeightOp(`$h:${FRAME_HANDLE}`, opts?.flow),
         {
           op: "setPluginMetadata",
           args: {
@@ -1733,7 +1788,7 @@ async function sizedPlacement(
     content,
     opts?.sizing === "window",
   );
-  if (opts?.fitHeight ?? !opts?.placement) {
+  if (!opts?.flow && (opts?.fitHeight ?? !opts?.placement)) {
     placement = fittedPlacement(placement, content, fit);
   }
   if (opts?.sizing === "window") {
@@ -1901,7 +1956,7 @@ async function oneCallOps(
     ops: [
       { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
       { op: "bindCreated", args: { handle: frameHandle } },
-      tableFrameAutoSizeOp(`$h:${frameHandle}`),
+      tableFrameHeightOp(`$h:${frameHandle}`, opts.flow),
       {
         op: "setPluginMetadata",
         args: {
@@ -1995,8 +2050,8 @@ export async function lowerAreasToFrames(
       `${FRAME_HANDLE}${i}`,
       `${TABLE_HANDLE}${i}`,
     );
-    ops.push(...one.ops);
-    styles.push(...one.styleOps);
+    append(ops, one.ops);
+    append(styles, one.styleOps);
     built.push({
       area,
       content,
@@ -3054,12 +3109,12 @@ async function paginateInOneCall(
       storyId,
       `$h:${handle}`,
     );
-    ops.push(
-      pageTableMutations(page, storyId, w).insert,
-      { op: "bindCreated", args: { handle } },
-      ...content.ops,
-    );
-    styles.push(...content.styleOps);
+    ops.push(pageTableMutations(page, storyId, w).insert, {
+      op: "bindCreated",
+      args: { handle },
+    });
+    append(ops, content.ops);
+    append(styles, content.styleOps);
   }
   const r = await host.document.mutate({
     op: "batch",

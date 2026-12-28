@@ -93,6 +93,7 @@ import {
   type LowerLaneOptions,
   pageContent,
   placementContent,
+  flowPlacement,
   placementForContent,
   pageBodyTracks,
   placementWindow,
@@ -111,6 +112,7 @@ import {
   writeShapePresets,
   type LoweredTableInfo,
 } from "./lower";
+import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
 import {
@@ -4118,7 +4120,8 @@ export function createWorkbookSession(
     range: string,
     opts: PlaceOptions,
   ): Promise<{ range: string; opts: LowerLaneOptions } | null> {
-    const kind = opts.sizing ?? "window";
+    let kind = opts.sizing ?? "window";
+    let flow = false;
     const print = {
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
@@ -4189,6 +4192,19 @@ export function createWorkbookSession(
           ],
         };
       }
+      // Sheet ADR 536 — more rows than the page holds: the range goes on
+      // the page whole, over as many pages as it needs. A window is cut to
+      // its box, so this is a frame of a fixed range.
+      if (placement && kind === "window" && !opts.below && !opts.view) {
+        const height = content.rows.reduce((a, r) => a + r.heightPt, 0);
+        const over = await flowPlacement(host, placement, height);
+        if (over) {
+          kind = "fit";
+          flow = true;
+          content = pageContent(engine, sheet, range);
+          placement = over;
+        }
+      }
     } catch (err) {
       host.log.warn("lowerSelection: could not lower the range", err);
       return null;
@@ -4201,6 +4217,7 @@ export function createWorkbookSession(
         // sizes it to the table the engine lays out — unless the caller
         // fixed the box.
         fitHeight: kind !== "fixed",
+        ...(flow ? { flow } : {}),
         contentVersion: revision,
         content,
         // ADR 510 — the frame is a window onto the sheet (plan G4: with
@@ -5844,7 +5861,7 @@ export function createWorkbookSession(
       const op = options.operation ?? "none";
       const useInputs = own !== null && what !== "values";
       const transpose = (g: string[][]) => {
-        const w = Math.max(...g.map((r) => r.length));
+        const w = maxOf(g.map((r) => r.length));
         return Array.from({ length: w }, (_, c) => g.map((r) => r[c] ?? ""));
       };
       const raw = useInputs
@@ -5854,7 +5871,7 @@ export function createWorkbookSession(
           : grid;
       const block = options.transpose ? transpose(raw) : raw;
       const bRows = block.length;
-      const bCols = Math.max(...block.map((r) => r.length));
+      const bCols = maxOf(block.map((r) => r.length));
       // A selection that is a whole multiple of the block tiles it (copy one
       // cell, select a column, paste — Excel).
       const tile =
@@ -7335,11 +7352,11 @@ export function createWorkbookSession(
       }
       const dRow = next.row - at.row;
       const dCol = next.col - at.col;
-      const left = Math.min(...page.cols) + dCol;
-      const right = Math.max(...page.cols) + dCol;
+      const left = minOf(page.cols) + dCol;
+      const right = maxOf(page.cols) + dCol;
       // A chain: each frame's rows start where the last window split them.
-      const starts = info.chainStarts ?? [Math.min(...page.rows)];
-      const last = Math.max(...page.rows);
+      const starts = info.chainStarts ?? [minOf(page.rows)];
+      const last = maxOf(page.rows);
       return starts.map((start, i) => ({
         top: start + dRow,
         bottom: (i + 1 < starts.length ? starts[i + 1]! - 1 : last) + dRow,
