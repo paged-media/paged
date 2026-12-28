@@ -1,6 +1,7 @@
 # ADR 1031 — SVG in and out through `paged-svg`
 
-- **Status:** Accepted 2026-10-24; amended 2026-12-24 (patterns are read, ADR 1509).
+- **Status:** Accepted 2026-10-24; amended 2026-12-24 (patterns are read, ADR 1509)
+  and 2026-12-28 (a region out of range is skipped).
 - **Scope:** protocol v77. The new crate `crates/paged-svg` (import and export);
   `paged-canvas` (`svg_io.rs`, the `RequestSvgImport` / `ExportSvg` messages and their
   replies); `paged-canvas-wasm` (`dispatch.rs`); `paged-mutate`
@@ -130,3 +131,13 @@ with them:
 - **Named groups** — a `<g>` with an `id` names the group it becomes (`ItemName`): Illustrator's
   layers and groups, and the layers of a DXF that paged.draw writes as SVG, arrive named. No
   wire change.
+
+## Amendment — 2026-12-28 (a region out of range is skipped)
+
+A pattern, mask or filter sized relative to its shape can multiply out past the f32 range (a
+`1e30` wide pattern on a `1e9` wide rectangle). usvg 0.51.0 unwraps that region, so importing or
+placing such a file panicked, which ends the wasm worker; the nightly fuzz run found it. The
+input limits of `paged_svg::limits` cannot catch it: the region is known only once usvg has
+measured the shape. Upstream fixed it in linebender/resvg#1330 and has not released it, so the
+engine builds `vendor/usvg`, 0.51.0 with that commit's sources and nothing else, until a release
+has it. A paint, mask or filter with such a region is left out, and the rest of the file is read.

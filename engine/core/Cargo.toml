@@ -402,6 +402,12 @@ sqzer-rav1d = { path = "vendor/sqzer-rav1d" }
 # DeviceCMYK and DeviceGray colours keep their inks (engine ADR 154, amendment of 2026-12-25).
 # The published crate does not say which space a colour is in. `vendor/hayro-interpret.patch`.
 hayro-interpret = { path = "vendor/hayro-interpret" }
+# usvg 0.51.0 with upstream's fix for a pattern, mask or filter region that
+# leaves the f32 range on its shape (linebender/resvg#1330, in no release
+# yet). The published crate unwraps the region, and a panic ends the wasm
+# worker, so one SVG would take the session down (engine ADR 1031, amendment
+# of 2026-12-28). `vendor/usvg.patch`; `vendor/README.md` says when to drop it.
+usvg = { path = "vendor/usvg" }
 # tintbox 0.5.0, a pure-Rust Little CMS 2.19, forked: the engine's one CMM
 # on every target (engine ADR 003, amendment of 2026-11-30). Every change to
 # the published crate is `vendor/tintbox.patch`, and none may change a

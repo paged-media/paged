@@ -238,3 +238,28 @@ crate, except for the patch.
 **Drop** when a release says which space a colour is in: delete
 `vendor/hayro-interpret`, `hayro-interpret.patch`, this section and the
 `hayro-interpret` lines of both `[patch.crates-io]` tables, then re-lock.
+
+## usvg
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/linebender/resvg>, `crates/usvg`            |
+| Version     | 0.51.0 from crates.io                                           |
+| `.crate`    | sha256 `df9fda038c83cfdaa2e872e0ca3256df6e5c31961285e316e642520c66d72074` |
+| Licence     | Apache-2.0 OR MIT (`usvg/LICENSE-APACHE`, `LICENSE-MIT`)        |
+| Patch       | `usvg.patch`: the sources of upstream's `659a3ca72` (linebender/resvg#1330), unchanged |
+| Decision    | `docs/adr/1031-svg-in-and-out-through-paged-svg.md`, the amendment of 2026-12-28 |
+
+**Why.** A pattern, mask or filter region given relative to its shape was
+multiplied out and unwrapped, so a region past the f32 range panicked. The
+wasm build aborts on a panic, so one such SVG ended the engine worker. With
+the patch the paint, mask or filter is skipped.
+
+**What the copy leaves out.** `Cargo.lock` and cargo's `.cargo_vcs_info.json`.
+Every other file is byte-identical to the published crate, except for the
+patch.
+
+**Drop** with the first usvg release after 0.51.0 that has #1330: delete
+`vendor/usvg`, `usvg.patch`, this section and the `usvg` lines of both
+`[patch.crates-io]` tables, then re-lock. The `svg_import-*-bbox-*` files in
+`fuzz/regressions` hold the release to it.
