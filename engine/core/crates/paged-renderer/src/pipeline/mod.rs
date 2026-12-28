@@ -97,6 +97,7 @@ mod numbering;
 mod pattern_paint;
 #[cfg(feature = "cpu")]
 mod separate;
+mod settle;
 #[cfg(feature = "cpu")]
 pub use separate::{render_list_region, separate_built_page, separate_built_page_routed};
 mod shapes;

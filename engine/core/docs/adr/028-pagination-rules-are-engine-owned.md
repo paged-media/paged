@@ -240,3 +240,29 @@ column is reported, not split (`crates/paged-renderer/src/pipeline/deltas.rs:47-
 
 Outside this ADR's scope, but changed since: a table row now carries `keep_with_next_row`
 (`crates/paged-model/src/lib.rs:5200-5204`).
+
+## Amendment — 2026-12-28: a break settles where it is found
+
+The fixpoint above lays the whole story out again for each round of breaks. Everything after a
+break moves, so one round settled about one page, and the rounds were capped at twice the frames
+of the chain. A Word document has widow control on every paragraph: opening one of 258 pages took
+27 s, one keystroke 26 s, and the time grew with the square of the length.
+
+**Decision.** While a pass runs, the emitter's state at the start of the latest paragraphs is kept
+(`crates/paged-renderer/src/pipeline/settle.rs`). Once a paragraph and the one after it are placed,
+its keep options are judged by the same function the whole-pass check uses
+(`keeps::paragraph_break`). A break it needs is forced at once and the pass goes back to where the
+paragraph began.
+
+- **The rules do not change, nor does the result without footnotes.** A break only moves text after
+  it, so deciding from the front reaches the same fixpoint.
+  `keep_breaks_settle_inside_one_pass` compares both ways.
+- **With footnotes the result is corrected.** The room for the notes was settled on a layout the
+  breaks then moved on: in a 54-page story one page kept a line's room for a note that had left it,
+  and three pages set a full frame of text over their note. The room is now measured on a layout
+  whose breaks hold (`keep_breaks_settle_with_footnotes`).
+- **The whole-pass check stays the judge.** A pass that ends with a broken keep option is laid out
+  again as before. That covers what the pass cannot go back for: numbering shared across stories,
+  span plans, a chain that returns to an earlier page, and a layout that keeps moving.
+- **Dropping a stale break no longer asks for another pass.** The pass did not apply it, so the
+  layout without it is the same layout.

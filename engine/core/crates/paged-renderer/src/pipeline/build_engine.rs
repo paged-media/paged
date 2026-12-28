@@ -3477,7 +3477,27 @@ pub(super) fn build_document_inner(
                 marks.extend(plan.prefix_marks().iter().cloned());
             }
             let mut relaid: Option<usize> = None;
-            for (j, paragraph) in parsed.story.paragraphs.iter().enumerate().skip(start) {
+            let mut settler = super::settle::Settler::new(&emitter, &parsed.story);
+            let paragraphs = &parsed.story.paragraphs;
+            let mut j = start;
+            loop {
+                // ADR 028 — a break the paragraph before the one just placed
+                // needs is forced here, and the pass goes back to it. After
+                // the last paragraph the two still open are judged.
+                if let Some(s) = settler.as_mut() {
+                    let open = if j == paragraphs.len() { 1 } else { 2 };
+                    let back = (open..=2).rev().find_map(|n| {
+                        let p = j.checked_sub(n).filter(|&p| p >= start)?;
+                        s.settle(&mut emitter, &mut pages, &pre_reset, p, &mut total_stats)
+                    });
+                    if let Some(p) = back {
+                        marks.truncate(p);
+                        j = p;
+                    }
+                }
+                let Some(paragraph) = paragraphs.get(j) else {
+                    break;
+                };
                 if resumable {
                     let m = resume::mark(
                         &emitter,
@@ -3509,7 +3529,11 @@ pub(super) fn build_document_inner(
                     }
                     marks.push(m);
                 }
+                if let Some(s) = settler.as_mut() {
+                    s.begin(&emitter, &pages, j, &total_stats);
+                }
                 emitter.emit_paragraph(paragraph, &mut pages, &mut total_stats);
+                j += 1;
             }
             if resumable && relaid.is_none() {
                 marks.push(resume::mark(
@@ -3584,7 +3608,11 @@ pub(super) fn build_document_inner(
             // ADR 028 — the breaks the next pass must force; equal to
             // `forced_breaks` when this pass satisfied every keep option.
             let next_forced = emitter.keep_breaks();
-            let keeps_changed = next_forced != forced_breaks;
+            // A break the pass did not apply had no part in it: dropping it
+            // changes nothing, so only a new one asks for another pass.
+            let keeps_changed = next_forced
+                .iter()
+                .any(|(p, b)| emitter.forced_breaks.get(p) != Some(b));
             forced_breaks = next_forced;
 
             // Plan where the story's notes go and fold the room each frame
@@ -4818,8 +4846,8 @@ pub(super) struct StoryEmitter<'a> {
     pub(super) placements: Vec<Vec<super::keeps::LinePlace>>,
     /// Line heights (1/64 pt) placed per chain frame, and laid out past
     /// the chain's end: the page-growth loop's measure (`OversetMeasure`).
-    placed_height_64: HashMap<usize, i64>,
-    overset_height_64: i64,
+    pub(super) placed_height_64: HashMap<usize, i64>,
+    pub(super) overset_height_64: i64,
     /// Line counter within the current top-level paragraph (split
     /// sub-paragraphs share it).
     pub(super) para_line: u32,
