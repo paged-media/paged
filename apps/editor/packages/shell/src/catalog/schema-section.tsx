@@ -131,9 +131,12 @@ export function SchemaSectionFrame({
           <span className="pg-label">{section.title}</span>
           {detailNode}
         </div>
-        {/* `data-schema-rows` + :empty (globals.css) says "nothing to edit"
-            when every row resolved to no target. */}
-        <div className="flex flex-col gap-[9px]" data-schema-rows="">
+        {/* `data-schema-rows` + :empty (globals.css) says its words when
+            every row resolved to no target. */}
+        <div
+          className="flex flex-col gap-[9px]"
+          data-schema-rows={strings.t(SCHEMA.nothingToEdit)}
+        >
           {body}
         </div>
       </div>
@@ -190,7 +193,7 @@ export function SchemaSectionFrame({
         id={disclosure.region.id}
         hidden={!open}
         className={open ? "flex flex-col gap-[9px] pb-3" : undefined}
-        data-schema-rows=""
+        data-schema-rows={strings.t(SCHEMA.nothingToEdit)}
       >
         {body}
       </div>

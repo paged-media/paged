@@ -674,6 +674,7 @@
   "shell.list.moveUp": "Nach oben",
   "shell.list.entries": "Einträge",
   "shell.list.noEntries": "Keine Einträge",
+  "shell.schema.nothingToEdit": "Hier gibt es noch nichts zu bearbeiten.",
   "shell.list.noMatch": "Kein Eintrag passt",
   "shell.list.proposedPosition": "Vorgeschlagene Position",
   "shell.list.moveBefore": "Vor {target}",
