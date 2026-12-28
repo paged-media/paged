@@ -356,6 +356,7 @@ fn emit_table(
     let mut segments: Vec<Vec<CellWindow>> = Vec::new();
     let row_cells = by_row::starting(table, total_rows, &covered);
     let spanned = by_row::spanned(table, total_rows);
+    let bottom_halves = by_row::bottom_halves(table, total_rows);
     let splittable = |r: usize| -> bool {
         nested.is_none()
             && table.word.as_ref().is_some_and(|w| w.row_splits(r))
@@ -456,14 +457,11 @@ fn emit_table(
         // need 121 pt of text area (120.9 holds five), 125 with a 4 pt
         // bottom inset, and a 1 pt centred frame stroke insets both ends.
         let under = |last: usize| {
-            row_bottom_half(
-                table,
-                if repeating_footer {
-                    total_rows - 1
-                } else {
-                    last
-                },
-            )
+            bottom_halves[if repeating_footer {
+                total_rows - 1
+            } else {
+                last
+            }]
         };
         // ADR 175 — a row's Start Row option moves it, and the rows after
         // it, as a paragraph's StartParagraph moves its first line
@@ -1989,34 +1987,6 @@ fn outer_border_bottom_offset(table: &paged_model::Table) -> f32 {
             continue;
         };
         if r + cell.row_span.max(1) < rows {
-            continue;
-        }
-        if cell
-            .bottom_edge_stroke_color
-            .as_deref()
-            .is_some_and(is_none_swatch_id)
-        {
-            continue;
-        }
-        bottom = bottom.max(
-            cell.bottom_edge_stroke_weight
-                .unwrap_or(DEFAULT_CELL_EDGE_WEIGHT)
-                .max(0.0),
-        );
-    }
-    bottom * 0.5
-}
-
-/// Half the weight of the stroke under row `r`: the widest bottom edge of
-/// the cells that end in it (a cell's default edge is 1 pt), none when
-/// those edges are `Swatch/None`.
-fn row_bottom_half(table: &paged_model::Table, r: usize) -> f32 {
-    let mut bottom = 0.0f32;
-    for cell in &table.cells {
-        let Some((_, row)) = cell.coords() else {
-            continue;
-        };
-        if (row + cell.row_span.max(1)) as usize != r + 1 {
             continue;
         }
         if cell

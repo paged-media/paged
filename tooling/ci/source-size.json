@@ -22,7 +22,7 @@
     "modules/image/glue/src/panels/image-panel.tsx": 4105,
     "engine/core/crates/paged-text/src/layout.rs": 4085,
     "modules/publish/crates/pdf-import/src/reconstruct/mod.rs": 3822,
-    "engine/core/crates/paged-renderer/src/pipeline/tables.rs": 3820,
+    "engine/core/crates/paged-renderer/src/pipeline/tables.rs": 3790,
     "engine/core/crates/paged-mutate/src/apply/path_topology.rs": 3644,
     "modules/doc/docx-import/src/lib.rs": 3503,
     "modules/sheet/packages/sheet-bundle/src/lower.ts": 3480,

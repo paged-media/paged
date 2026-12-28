@@ -22,6 +22,8 @@
 
 use std::collections::HashSet;
 
+use super::{is_none_swatch_id, DEFAULT_CELL_EDGE_WEIGHT};
+
 type Coords = (u32, u32);
 
 fn coords_and_span(table: &paged_model::Table) -> impl Iterator<Item = (Coords, usize)> + '_ {
@@ -65,6 +67,30 @@ pub(super) fn spanned(table: &paged_model::Table, rows: usize) -> Vec<bool> {
     for ((_, r), span) in coords_and_span(table).filter(|&(_, span)| span > 1) {
         let first = (r as usize).min(rows);
         out[first..first.saturating_add(span).min(rows)].fill(true);
+    }
+    out
+}
+
+/// Per row, half the weight of the stroke under it: the widest bottom edge of
+/// the cells that end in it (a cell's default edge is 1 pt), none when those
+/// edges are `Swatch/None`.
+pub(super) fn bottom_halves(table: &paged_model::Table, rows: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; rows];
+    for cell in &table.cells {
+        let Some((_, r)) = cell.coords() else {
+            continue;
+        };
+        let none = cell
+            .bottom_edge_stroke_color
+            .as_deref()
+            .is_some_and(is_none_swatch_id);
+        let last = (r as usize).saturating_add(cell.row_span.max(1) as usize - 1);
+        if let Some(half) = out.get_mut(last).filter(|_| !none) {
+            let weight = cell
+                .bottom_edge_stroke_weight
+                .unwrap_or(DEFAULT_CELL_EDGE_WEIGHT);
+            *half = half.max(weight.max(0.0) * 0.5);
+        }
     }
     out
 }
