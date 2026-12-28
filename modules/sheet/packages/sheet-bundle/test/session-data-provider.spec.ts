@@ -420,6 +420,6 @@ describe("sheet_data_provider_consumer: datasets panel", () => {
     const empty = byData(tree, "data-datasets-empty");
     expect(empty).toHaveLength(1);
     const text = JSON.stringify(empty[0].props.children);
-    expect(text).toContain("paged.data");
+    expect(text).toContain("the Data overview panel");
   });
 });

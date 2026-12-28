@@ -67,7 +67,7 @@ import {
   type PaintToolOptions,
 } from "../brush-dynamics";
 import type { UserBrushPreset } from "../brush-presets";
-import { mono, note, panelTitle, row, sectionTitle } from "./sections/styles";
+import { mono, note, row, sectionTitle } from "./sections/styles";
 import { SampleStroke } from "./brush-sample-stroke";
 
 export const BRUSH_SETTINGS_PANEL_ID = "media.paged.image.panel.brushSettings";
@@ -165,7 +165,6 @@ const groupOf = (pane: BrushPane): BrushPaneGroup =>
 export const NARROW_BRUSH_SETTINGS = 360;
 
 const M = defineMessages("image.brushSettings", {
-  title: "Brush Settings",
   frozen:
     "The sample previews the next stroke. An active stroke keeps its starting settings.",
   group: "Group",
@@ -1839,7 +1838,6 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
       data-brush-settings
       data-brush-settings-narrow={p.narrow ? "" : undefined}
     >
-      <h3 style={panelTitle}>{t(M.title)}</h3>
       {!p.gpu ? (
         <div style={note} data-brush-needs-gpu>
           {t(M.needsGpu)}
@@ -1894,7 +1892,7 @@ export function makeBrushSettingsPanel(session: BrushSettingsSession) {
     const width = useContainerWidth(box);
     const s = live.state();
     return (
-      <div ref={box}>
+      <div ref={box} style={{ padding: space[2] }}>
         <BrushSettingsView
           pane={pane}
           brush={s.brush}

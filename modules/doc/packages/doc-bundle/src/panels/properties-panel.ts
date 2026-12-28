@@ -28,11 +28,18 @@ import type {
   Disposable,
   PanelSchema,
 } from "@paged-media/plugin-api";
-import { propertyRows, publishObjectList } from "@paged-media/plugin-sdk";
+import { listingHost } from "@paged-media/helpers";
+import {
+  propertyRows,
+  publishObjectList,
+  textRow,
+} from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { DOC } from "../messages.js";
 import { PANEL_FIELDS, PLUGIN_ID } from "../object-model.js";
+import { holdsMark, visibleText } from "../visible-text.js";
+import { styleDisplayName } from "./outline-model.js";
 
 export const PROPERTIES_PANEL_ID = "media.paged.doc.panel.properties";
 
@@ -49,6 +56,11 @@ export const BIND = {
   block: "doc.properties.block",
   runs: "doc.properties.runs",
   run: "doc.properties.run",
+  /** The picked block's paragraph style, by its name. */
+  blockStyle: "doc.properties.blockStyle",
+  /** The picked run's words when it holds a note's mark: typing over the
+   *  mark would delete the note, so that run is shown, not edited. */
+  runShown: "doc.properties.runShown",
 } as const;
 
 const paths = (kind: string, group: string) =>
@@ -77,16 +89,25 @@ export const docPropertiesPanel = (): PanelSchema => ({
     {
       title: t(DOC.sectionDocument),
       // The selected frame's Word document (`<selected> > docxDocument`).
-      rows: propertyRows(DOCUMENT, paths(DOCUMENT, "Document"), "selection"),
+      rows: propertyRows(DOCUMENT, paths(DOCUMENT, "Document"), "selection", {
+        labels: { fileName: t(DOC.fileName), blockCount: t(DOC.blockCount) },
+      }),
     },
     {
       title: t(DOC.sectionMailMerge),
       rows: [
-        ...propertyRows(DOCUMENT, paths(DOCUMENT, "Mail merge"), "selection"),
-        list(BIND.mergeFields, BIND.mergeField),
-        ...propertyRows(MERGE_FIELD, paths(MERGE_FIELD, "Mail merge"), {
-          bind: BIND.mergeField,
+        ...propertyRows(DOCUMENT, paths(DOCUMENT, "Mail merge"), "selection", {
+          labels: { mergeFieldNames: t(DOC.mergeFields) },
+          // The names in a line, nothing when there are none.
+          row: () => ({ readOnly: true }),
         }),
+        list(BIND.mergeFields, BIND.mergeField),
+        ...propertyRows(
+          MERGE_FIELD,
+          paths(MERGE_FIELD, "Mail merge"),
+          { bind: BIND.mergeField },
+          { labels: { value: t(DOC.mergeValue) } },
+        ),
       ],
     },
     {
@@ -94,7 +115,10 @@ export const docPropertiesPanel = (): PanelSchema => ({
       collapsible: true,
       rows: [
         list(BIND.blocks, BIND.block),
-        ...propertyRows(BLOCK, paths(BLOCK, "Block"), { bind: BIND.block }),
+        textRow(
+          { bind: BIND.blockStyle },
+          { label: t(DOC.paragraphStyle), visible: { bind: BIND.blockStyle } },
+        ),
       ],
     },
     {
@@ -102,7 +126,19 @@ export const docPropertiesPanel = (): PanelSchema => ({
       collapsible: true,
       rows: [
         list(BIND.runs, BIND.run),
-        ...propertyRows(RUN, paths(RUN, "Run"), { bind: BIND.run }),
+        textRow(
+          { bind: BIND.runShown },
+          { label: t(DOC.text), visible: { bind: BIND.runShown } },
+        ),
+        ...propertyRows(
+          RUN,
+          paths(RUN, "Run"),
+          { bind: BIND.run },
+          {
+            labels: { text: t(DOC.text) },
+            row: () => ({ visible: { bind: BIND.runShown, negate: true } }),
+          },
+        ),
       ],
     },
   ],
@@ -126,9 +162,88 @@ export function publishPropertyLists(host: BundleHost): Disposable {
   };
 }
 
-function listsOf(host: BundleHost): Disposable {
+/** A list's words: a block's kind by its name, and text without the marks
+ *  no font draws. */
+function wordOf(path: string, value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  if (path === "kind")
+    return value === "paragraph"
+      ? t(DOC.paragraph)
+      : value === "table"
+        ? t(DOC.table)
+        : value === "image"
+          ? t(DOC.image)
+          : value;
+  if (path !== "text") return value;
+  return visibleText(value).trim() === "" && holdsMark(value)
+    ? t(DOC.noteReference)
+    : visibleText(value);
+}
+
+/** Publish what the panel says of the picked block and run in words. */
+function publishPicked(host: BundleHost): Disposable {
+  let generation = 0;
+  const read = async (address: unknown, path: string) => {
+    if (typeof address !== "string" || !address) return null;
+    const v = await host.objects.get(address, path).catch(() => null);
+    return v?.kind === "value" && typeof v.value === "string" ? v.value : null;
+  };
+  const say = (name: string, text: string) => {
+    if (host.bindings.get(name) !== text) host.bindings.publish(name, text);
+  };
+  const refresh = async () => {
+    const mine = ++generation;
+    const [style, text] = await Promise.all([
+      read(host.bindings.get(BIND.block), "paragraphStyle"),
+      read(host.bindings.get(BIND.run), "text"),
+    ]);
+    const styles = style
+      ? ((await host.document
+          .collection("paragraphStyles")
+          .catch(() => [])) as Array<{
+          selfId: string;
+          name: string;
+          basedOn: string | null;
+        }>)
+      : [];
+    if (mine !== generation) return;
+    say(
+      BIND.blockStyle,
+      style
+        ? styleDisplayName(
+            style,
+            styles.map((s) => ({
+              id: s.selfId,
+              name: s.name,
+              basedOn: s.basedOn,
+            })),
+          )
+        : "",
+    );
+    say(
+      BIND.runShown,
+      text !== null && holdsMark(text) ? String(wordOf("text", text)) : "",
+    );
+  };
+  const subs = [
+    host.bindings.onDidChange((name) => {
+      if (name === BIND.block || name === BIND.run) void refresh();
+    }),
+    host.objects.onDidChange(() => void refresh()),
+  ];
+  return {
+    dispose: () => {
+      generation += 1;
+      for (const s of subs) s.dispose();
+    },
+  };
+}
+
+function listsOf(own: BundleHost): Disposable {
+  const host = listingHost(own, wordOf);
   const one = (sel: readonly string[]) => (sel.length === 1 ? sel[0]! : null);
   const lists = [
+    publishPicked(own),
     publishObjectList(host, {
       rows: BIND.mergeFields,
       select: BIND.mergeField,

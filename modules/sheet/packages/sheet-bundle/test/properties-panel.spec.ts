@@ -25,6 +25,11 @@ import { describe, expect, it } from "bun:test";
 
 import type { PropertySchema } from "@paged-media/plugin-api";
 import { propertyRowsOf, validatePanelSchema } from "@paged-media/plugin-sdk";
+import {
+  BUILT_IN_LOCALES,
+  createStrings,
+  setActiveStrings,
+} from "@paged-media/strings";
 
 import manifest from "../manifest.json";
 import {
@@ -40,6 +45,7 @@ import {
   SHEET_PROPERTIES_PANEL,
   activeCellAddress,
   publishPropertyBindings,
+  sheetPropertiesPanel,
 } from "../src/panels/properties-panel";
 
 const PREFIX = `plugin:${manifest.id}/`;
@@ -106,9 +112,34 @@ describe("sheet properties panel (property rows)", () => {
       expect(row("range", p).address).toEqual({ bind: BIND.range });
     }
     expect(row("chart", "series").items).toMatchObject({
-      fields: ["name", "values", "categories", "color"],
+      fields: [
+        { field: "name", label: "Name" },
+        { field: "values", label: "Values" },
+        { field: "categories", label: "Labels" },
+        { field: "color", label: "Color" },
+      ],
       itemLabel: "name",
     });
+  });
+
+  it("names every row in words, in the editor's language", () => {
+    const labels = () =>
+      propertyRowsOf(sheetPropertiesPanel()).map((r) => r.field.label);
+    // No row falls back to its path ("seriesColorGroup").
+    for (const label of labels()) expect(label).toMatch(/^[A-Z][^A-Z]*$/);
+    setActiveStrings(createStrings("de", BUILT_IN_LOCALES["de"]));
+    try {
+      expect(labels()).toEqual(
+        expect.arrayContaining([
+          "Fixierte Zeilen",
+          "Fixierte Spalten",
+          "Iterative Berechnung",
+          "Diagrammstil",
+        ]),
+      );
+    } finally {
+      setActiveStrings(createStrings());
+    }
   });
 
   it("is declared in the manifest", () => {

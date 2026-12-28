@@ -30,6 +30,7 @@ export const OB = defineMessages("app.objectBar", {
   fillTitle: "Fill color",
   none: "None",
   mixed: "Mixed",
+  gradient: "Gradient",
   chooseSwatch: "Choose a swatch",
   // 09.07 — a turned item.
   size: "Size",

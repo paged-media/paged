@@ -59,6 +59,12 @@ export const SLIDE_BIND = {
   deck: "slide.panel.deck",
   /** The selected slide's address: the Slide and Transition panels' gate. */
   slide: "slide.panel.slide",
+  /** What is missing, one at most: no deck open; a deck without one
+   *  selected slide; a deck without a selected placeholder. Each gates the
+   *  row that says what to do. */
+  noDeck: "slide.panel.noDeck",
+  noSlide: "slide.panel.noSlide",
+  noPlaceholder: "slide.panel.noPlaceholder",
   /** `{ slide }`: the Move command's payload, the position added. */
   move: "slide.panel.move",
   /** Its 1-based position. */
@@ -168,6 +174,7 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     const [deck] = await query(`${P}/deck`);
     const count = deck ? await get(deck, "slideCount") : null;
     out.set(SLIDE_BIND.deck, deck !== undefined);
+    out.set(SLIDE_BIND.noDeck, deck === undefined);
     if (deck) {
       const w = await get(deck, "slideWidth");
       const h = await get(deck, "slideHeight");
@@ -198,6 +205,7 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
     const slide = slides.size === 1 ? [...slides][0]! : null;
     const position = slide ? await get(slide, "index") : null;
     out.set(SLIDE_BIND.slide, slide);
+    out.set(SLIDE_BIND.noSlide, deck !== undefined && slide === null);
     out.set(SLIDE_BIND.move, slide ? { slide } : null);
     out.set(
       SLIDE_BIND.position,
@@ -217,6 +225,7 @@ export function publishSlidePanelBindings(host: BundleHost): Disposable {
         : [];
     const type = ph ? ((await get(ph, "type")) as string | null) : null;
     out.set(SLIDE_BIND.placeholder, ph !== undefined);
+    out.set(SLIDE_BIND.noPlaceholder, deck !== undefined && ph === undefined);
     out.set(SLIDE_BIND.placeholderText, !!ph && TEXT_TYPES.has(type ?? ""));
     out.set(SLIDE_BIND.placeholderPicture, !!ph && type === "pic");
     out.set(SLIDE_BIND.placeholderRole, ph ? roleOf(type) : "");

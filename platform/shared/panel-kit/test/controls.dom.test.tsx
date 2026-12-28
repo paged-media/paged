@@ -25,6 +25,11 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
 import type { BundleHost } from "@paged-media/plugin-api";
+import {
+  BUILT_IN_LOCALES,
+  createStrings,
+  setActiveStrings,
+} from "@paged-media/strings";
 
 import {
   About,
@@ -313,6 +318,18 @@ describe("disclosures", () => {
     expect(view.container.querySelector("[data-note]")!.textContent).toBe(
       "The longer explanation.",
     );
+  });
+
+  it("About speaks the editor's language", () => {
+    setActiveStrings(createStrings("de", BUILT_IN_LOCALES["de"]));
+    try {
+      const view = render(<About>Text</About>);
+      expect(view.container.querySelector("summary")!.textContent).toBe(
+        "Hinweise",
+      );
+    } finally {
+      setActiveStrings(createStrings());
+    }
   });
 
   it("useDisclosure gives the header aria-expanded and points it at the open content", () => {

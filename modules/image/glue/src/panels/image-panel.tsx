@@ -33,7 +33,7 @@ import {
   StylesSection,
 } from "./sections/layer-style";
 import { styleOptionsFromBits } from "../layer-style";
-import { Fragment, useState, type ReactNode } from "react";
+import { Children, Fragment, useState, type ReactNode } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { WARP_STYLES, type TypeWarp, type WarpStyle } from "../type-layer";
@@ -86,7 +86,13 @@ import {
   isIdentity,
 } from "../engine";
 import type { AspectPreset } from "../crop-machine";
-import { COLOR_NAMES, gradientKindLabel, toneRangeLabel } from "../words";
+import {
+  COLOR_NAMES,
+  blendModeLabel,
+  gradientKindLabel,
+  hueSatRangeLabel,
+  toneRangeLabel,
+} from "../words";
 
 import { MaskingSections } from "./sections/masking-section";
 import { BrushLibrarySection } from "./sections/brush-library-section";
@@ -209,13 +215,39 @@ function Num({
   );
 }
 
+/** The colour-balance axes, by their two ends. */
+const BALANCE_AXES = ["C↔R", "M↔G", "Y↔B"] as const;
+/** The black & white weights' hues, in the engine's order. */
+const BW_RANGES = ["Reds", "Yellows", "Greens", "Cyans", "Blues", "Magentas"];
+
 /** A labelled row of compact numbers (the grid idiom's line). */
 function NumRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div style={{ ...row, gap: space[1] }}>
-      <label style={{ flex: 1, minWidth: 0 }}>{label}</label>
-      <span style={{ display: "flex", gap: 3 }}>{children}</span>
+    <div
+      data-image-num-row=""
+      style={{
+        ...row,
+        display: "grid",
+        // Every row of a table has the same columns: the label's, then one
+        // per number, narrower where the panel is.
+        gridTemplateColumns: `minmax(64px, 1fr) repeat(${Children.count(children)}, minmax(0, 48px))`,
+        gap: 3,
+      }}
+    >
+      <span style={{ minWidth: 0 }}>{label}</span>
+      {children}
     </div>
+  );
+}
+
+/** A column's heading in a `NumRow`. */
+function NumHead({ children }: { children: ReactNode }) {
+  return (
+    <span
+      style={{ fontSize: 10, opacity: 0.6, minWidth: 0, textAlign: "center" }}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -692,7 +724,7 @@ export function BrushSection({
           {blendModes.length > 0 ? (
             blendModes.map((m) => (
               <option key={m} value={m}>
-                {m}
+                {blendModeLabel(m)}
               </option>
             ))
           ) : (
@@ -1552,7 +1584,7 @@ export function LayersSection({
               >
                 {(blendModes.length > 0 ? blendModes : [l.blend]).map((m) => (
                   <option key={m} value={m}>
-                    {m}
+                    {blendModeLabel(m)}
                   </option>
                 ))}
               </FieldSelect>
@@ -1872,12 +1904,15 @@ const P = defineMessages("image.panel", {
   outBlack: "Out black",
   outWhite: "Out white",
   levelsPerChannel: "Levels (per channel)",
-  blk: "blk",
-  gam: "gam",
-  wht: "wht",
+  blk: "Black",
+  gam: "Gamma",
+  wht: "White",
   channelInBlack: "{channel} in black",
   channelGamma: "{channel} gamma",
   channelInWhite: "{channel} in white",
+  balanceCell: "{range}: {axis}",
+  mixerFrom: "{out} from {source}",
+  mixerConstant: "{out} constant",
   color: "Color",
   vibrance: "Vibrance",
   colorBalance: "Color balance",
@@ -2829,39 +2864,9 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
             range stays composite above (the kernel has no output remap). */}
               <div style={sectionTitle}>{t(P.levelsPerChannel)}</div>
               <NumRow label="&nbsp;">
-                <span
-                  style={{
-                    ...mono,
-                    width: 46,
-                    fontSize: 10,
-                    opacity: 0.6,
-                    textAlign: "center",
-                  }}
-                >
-                  {t(P.blk)}
-                </span>
-                <span
-                  style={{
-                    ...mono,
-                    width: 46,
-                    fontSize: 10,
-                    opacity: 0.6,
-                    textAlign: "center",
-                  }}
-                >
-                  {t(P.gam)}
-                </span>
-                <span
-                  style={{
-                    ...mono,
-                    width: 46,
-                    fontSize: 10,
-                    opacity: 0.6,
-                    textAlign: "center",
-                  }}
-                >
-                  {t(P.wht)}
-                </span>
+                <NumHead>{t(P.blk)}</NumHead>
+                <NumHead>{t(P.gam)}</NumHead>
+                <NumHead>{t(P.wht)}</NumHead>
               </NumRow>
               {(["r", "g", "b"] as const).map((ch) => (
                 <NumRow key={ch} label={ch.toUpperCase()}>
@@ -2911,39 +2916,9 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                 {t(P.colorBalance)}
               </div>
               <NumRow label="&nbsp;">
-                <span
-                  style={{
-                    ...mono,
-                    width: 46,
-                    fontSize: 10,
-                    opacity: 0.6,
-                    textAlign: "center",
-                  }}
-                >
-                  C↔R
-                </span>
-                <span
-                  style={{
-                    ...mono,
-                    width: 46,
-                    fontSize: 10,
-                    opacity: 0.6,
-                    textAlign: "center",
-                  }}
-                >
-                  M↔G
-                </span>
-                <span
-                  style={{
-                    ...mono,
-                    width: 46,
-                    fontSize: 10,
-                    opacity: 0.6,
-                    textAlign: "center",
-                  }}
-                >
-                  Y↔B
-                </span>
+                {BALANCE_AXES.map((axis) => (
+                  <NumHead key={axis}>{axis}</NumHead>
+                ))}
               </NumRow>
               {(["shadows", "midtones", "highlights"] as const).map((range) => (
                 <NumRow key={range} label={capitalize(toneRangeLabel(range))}>
@@ -2955,6 +2930,10 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                       value={p.colorBalance[range][axis]}
                       disabled={disabled}
                       onChange={(v) => setBalance(range, axis, v)}
+                      title={t(P.balanceCell, {
+                        range: capitalize(toneRangeLabel(range)),
+                        axis: BALANCE_AXES[axis],
+                      })}
                     />
                   ))}
                 </NumRow>
@@ -3030,18 +3009,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
               </div>
               <NumRow label="&nbsp;">
                 {["R", "G", "B", "+"].map((h) => (
-                  <span
-                    key={h}
-                    style={{
-                      ...mono,
-                      width: 46,
-                      fontSize: 10,
-                      opacity: 0.6,
-                      textAlign: "center",
-                    }}
-                  >
-                    {h}
-                  </span>
+                  <NumHead key={h}>{h}</NumHead>
                 ))}
               </NumRow>
               {(["r", "g", "b"] as const).map((out) => (
@@ -3057,6 +3025,14 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                       value={p.channelMixer[out][i]}
                       disabled={disabled}
                       onChange={(v) => setMixer(out, i, v)}
+                      title={
+                        i === 3
+                          ? t(P.mixerConstant, { out: out.toUpperCase() })
+                          : t(P.mixerFrom, {
+                              out: out.toUpperCase(),
+                              source: "RGB"[i]!,
+                            })
+                      }
                     />
                   ))}
                 </NumRow>
@@ -3087,6 +3063,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                         value={p.blackWhite.weights[i]}
                         disabled={disabled}
                         onChange={(v) => setBw(i, v)}
+                        title={hueSatRangeLabel(BW_RANGES[i]!)}
                       />
                     ))}
                   </NumRow>
@@ -3098,6 +3075,7 @@ export function makeImagePanel(session: ImageSession, host?: BundleHost) {
                         value={p.blackWhite.weights[i]}
                         disabled={disabled}
                         onChange={(v) => setBw(i, v)}
+                        title={hueSatRangeLabel(BW_RANGES[i]!)}
                       />
                     ))}
                   </NumRow>

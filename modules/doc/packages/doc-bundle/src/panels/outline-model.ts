@@ -21,6 +21,8 @@
 // placement record. No React: unit-testable as plain functions. The stores
 // below keep one such record for each open document.
 
+import { visibleText } from "../visible-text.js";
+import { styleLabel } from "../word/format.js";
 import type { Diagnostic, LoweredDoc } from "@paged-media/doc-host-model";
 import { perDocument } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
@@ -69,10 +71,29 @@ export function headingLevel(
 }
 
 function paragraphText(runs: ReadonlyArray<{ text: string }>): string {
-  const joined = runs.map((r) => r.text).join("");
+  const joined = visibleText(runs.map((r) => r.text).join(""));
   return joined.length > PREVIEW_CHARS
     ? `${joined.slice(0, PREVIEW_CHARS - 1)}…`
     : joined;
+}
+
+/** The name a person reads for the paragraph style `id`: the given style's
+ *  for one the pour made for direct formatting ("docx-auto-p3"), a plain
+ *  word for the document defaults, else the style's own name. */
+export function styleDisplayName(
+  id: string,
+  styles: ReadonlyArray<{
+    id: string;
+    name: string;
+    basedOn?: string | null;
+  }>,
+): string {
+  let at = styles.find((s) => s.id === id);
+  for (let step = 0; at && /\/docx-auto-/.test(at.id) && step < 8; step++) {
+    const base = at.basedOn;
+    at = styles.find((s) => s.id === base);
+  }
+  return at ? styleLabel({ selfId: at.id, name: at.name }) : "";
 }
 
 export function styleNameById(ir: LoweredDoc): Map<string, string> {

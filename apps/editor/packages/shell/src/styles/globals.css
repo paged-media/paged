@@ -362,7 +362,7 @@
 /* A schema panel section whose rows all resolved to no target (see
    ObjectPropertyField) says so instead of rendering a bare heading. */
 [data-schema-rows]:empty::after {
-  content: "Nothing to edit here yet.";
+  content: attr(data-schema-rows);
   display: block;
   padding-bottom: 8px;
   font-size: 11.5px;

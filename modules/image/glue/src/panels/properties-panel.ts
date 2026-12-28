@@ -37,6 +37,7 @@ import type {
   PropertyFieldAddress,
 } from "@paged-media/plugin-api";
 import { propertyRows, publishObjectList } from "@paged-media/plugin-sdk";
+import { listingHost } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import {
@@ -45,8 +46,12 @@ import {
   parseImageAddress,
   layerAddress,
 } from "../object-model/image-objects";
-import { ADJUST_ROWS } from "../object-model/adjust";
-import { hueSatRangeLabel } from "../words";
+import type { LayerInfo } from "../engine";
+import { COLOR_LABELS } from "../engine";
+import { ADJUST_ROWS, IMAGE_SCHEMA } from "../object-model/adjust";
+import { layerBadge } from "../edit-kind";
+import { blendModeLabel, hueSatRangeLabel } from "../words";
+import { colorLabelWord, knockoutWord } from "./sections/layer-parity";
 
 export const PROPERTIES_PANEL_ID = `${PLUGIN_ID}.panel.properties`;
 
@@ -312,6 +317,14 @@ const L = defineMessages("image.properties", {
   preserveLuminosity: "Preserve luminosity",
   compositeCurve: "Composite curve (256 levels)",
   channelCurves: "Channel curves (red, green, blue)",
+  name: "Name",
+  visible: "Visible",
+  opacity: "Opacity",
+  blendMode: "Blend mode",
+  locked: "Locked",
+  clipped: "Clipped",
+  maskEnabled: "Enabled",
+  source: "Source",
   order: "Stack position",
   pixelSource: "Replace pixels",
   fillOpacity: "Fill opacity",
@@ -437,6 +450,14 @@ function labels(): Readonly<Record<string, string>> {
     "photoFilter.preserve": t(L.preserveLuminosity),
     "curves.composite": t(L.compositeCurve),
     "curves.channels": t(L.channelCurves),
+    name: t(L.name),
+    visible: t(L.visible),
+    opacity: t(L.opacity),
+    blendMode: t(L.blendMode),
+    locked: t(L.locked),
+    clipped: t(L.clipped),
+    enabled: t(L.maskEnabled),
+    source: t(L.source),
     order: t(L.order),
     pixelSource: t(L.pixelSource),
     fillOpacity: t(L.fillOpacity),
@@ -451,12 +472,31 @@ function labels(): Readonly<Record<string, string>> {
 /** Per-row presentation. The curves rows keep the typed list field (a
  *  number list; the channel tables as their JSON) rather than an items
  *  editor: both are nullable (null = curves off), and an items editor
- *  cannot start a list from null. */
-const ROW_OPTIONS: Readonly<
+ *  cannot start a list from null. The enums' words are the panel's own,
+ *  in the editor's language. */
+const rowOptions = (): Readonly<
   Record<string, Omit<PanelSchemaPropertyRow, "field" | "path" | "address">>
-> = {
-  blendMode: { style: "select" },
-};
+> => ({
+  blendMode: {
+    style: "select",
+    options: IMAGE_SCHEMA.blendModes.map((value) => ({
+      value,
+      label: blendModeLabel(value),
+    })),
+  },
+  knockout: {
+    options: (["none", "shallow", "deep"] as const).map((value) => ({
+      value,
+      label: knockoutWord(value),
+    })),
+  },
+  colorLabel: {
+    options: COLOR_LABELS.map((value) => ({
+      value,
+      label: colorLabelWord(value),
+    })),
+  },
+});
 
 const layerList: PanelSchemaRow = {
   widget: "paged.list",
@@ -506,10 +546,11 @@ export const ADJUSTMENT_SECTIONS: ReadonlyArray<{
  */
 export function imagePropertiesPanel(): PanelSchema {
   const rowLabels = labels();
+  const options = rowOptions();
   const rowsOf = (kind: string, group: string, address: PropertyFieldAddress) =>
     propertyRows(kind, pathsOf(group), address, {
       labels: rowLabels,
-      row: (p) => ROW_OPTIONS[p] ?? {},
+      row: (p) => options[p] ?? {},
     });
   const title = (group: string) => t(GROUP_TITLES[group] ?? group);
   return {
@@ -619,7 +660,13 @@ export function adjustmentSections(
  *  no target, so nothing typed for one layer lands on another), and the
  *  new layer's are published once they are read. */
 export function publishPropertyLists(host: BundleHost): Disposable {
-  const list = publishObjectList(host, {
+  // The kind reads in words ("Smart object"), as the layer badges say it.
+  const listed = listingHost(host, (path, value) =>
+    path === "kind"
+      ? t(layerBadge({ kind: value as LayerInfo["kind"] }).label)
+      : value,
+  );
+  const list = publishObjectList(listed, {
     rows: BIND.layers,
     select: BIND.layer,
     selector: (sel) => (sel.length === 1 ? `${sel[0]} > ${LAYER}` : null),

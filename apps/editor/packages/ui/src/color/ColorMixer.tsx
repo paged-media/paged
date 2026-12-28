@@ -271,7 +271,7 @@ export function ColorMixer(props: ColorMixerProps) {
             <span
               style={{
                 fontSize: 11,
-                opacity: 0.6,
+                color: "var(--pg-muted-fg)",
                 flex: 1,
                 textAlign: "center",
               }}
@@ -334,7 +334,7 @@ export function ColorMixer(props: ColorMixerProps) {
         <div style={channelRow} data-mixer-tint>
           <span style={channelLabel}>T%</span>
           {mixed ? (
-            <span style={{ fontSize: 11, opacity: 0.6 }}>—</span>
+            <span style={{ fontSize: 11, color: "var(--pg-muted-fg)" }}>—</span>
           ) : (
             <NumberInput
               aria-label={strings.t(COLOR.tint)}

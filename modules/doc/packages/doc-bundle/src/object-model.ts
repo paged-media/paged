@@ -152,7 +152,6 @@ export const PANEL_FIELDS: ReadonlyArray<{
   { kind: "docxDocument", path: "blockCount", group: "Document" },
   { kind: "docxDocument", path: "mergeFieldNames", group: "Mail merge" },
   { kind: "mergeField", path: "value", group: "Mail merge" },
-  { kind: "block", path: "paragraphStyle", group: "Block" },
   { kind: "run", path: "text", group: "Run" },
 ];
 

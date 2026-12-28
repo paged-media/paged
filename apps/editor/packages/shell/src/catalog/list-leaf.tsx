@@ -868,7 +868,10 @@ export function ListLeaf({ props }: LeafProps) {
                         style={{
                           fontFamily: "var(--font-value)",
                           fontVariantNumeric: "tabular-nums",
-                          color: "var(--pg-muted-fg)",
+                          // Muted is too faint on the selected tint.
+                          color: selected
+                            ? "var(--pg-selected-ref-fg)"
+                            : "var(--pg-muted-fg)",
                         }}
                         data-list-secondary
                       >

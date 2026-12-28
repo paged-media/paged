@@ -4237,7 +4237,7 @@ export function createWorkbookSession(
   /** The workbook's file name without its spreadsheet extension. */
   function baseName(): string {
     return (state.fileName ?? "workbook").replace(
-      /\.(xlsx|xlsm|xltx|xltm)$/i,
+      /\.(xlsx|xlsm|xltx|xltm|ods|ots|csv|tsv|tab)$/i,
       "",
     );
   }
@@ -6661,7 +6661,6 @@ export function createWorkbookSession(
         emitter.emit();
         return false;
       }
-      const base = name.replace(/\.[^.]*$/, "");
       try {
         if (!engine.loadOds) throw new Error("engine wasm predates load_ods");
         engine.loadOds(bytes);
@@ -6670,7 +6669,7 @@ export function createWorkbookSession(
         engine.dispose();
         return false;
       }
-      adoptWorkbook(engine, `${base}.xlsx`);
+      adoptWorkbook(engine, name);
       return true;
     },
 
@@ -6697,7 +6696,7 @@ export function createWorkbookSession(
         engine.dispose();
         return false;
       }
-      adoptWorkbook(engine, `${base}.xlsx`);
+      adoptWorkbook(engine, name);
       await adoptWithDocStyles();
       return true;
     },

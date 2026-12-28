@@ -197,7 +197,7 @@ export function OutputSection({
               disabled={exporting}
               onChange={(e) => set("bleedPt", e.target.value)}
             />
-            <span style={{ opacity: 0.7 }}>
+            <span style={{ color: "var(--pg-text-secondary)" }}>
               {strings.t(EXPORT_PDF.ptAllSides)}
             </span>
           </>

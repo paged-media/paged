@@ -47,6 +47,37 @@ const HUE_SAT_RANGE = defineMessages("image.hueSatRange", {
   Magentas: "Magentas",
 });
 
+/** The layer blend modes, by the engine's names. */
+const BLEND_MODE = defineMessages("image.blendMode", {
+  normal: "Normal",
+  dissolve: "Dissolve",
+  darken: "Darken",
+  multiply: "Multiply",
+  color_burn: "Color burn",
+  linear_burn: "Linear burn",
+  darker_color: "Darker color",
+  lighten: "Lighten",
+  screen: "Screen",
+  color_dodge: "Color dodge",
+  linear_dodge: "Linear dodge",
+  lighter_color: "Lighter color",
+  overlay: "Overlay",
+  soft_light: "Soft light",
+  hard_light: "Hard light",
+  vivid_light: "Vivid light",
+  linear_light: "Linear light",
+  pin_light: "Pin light",
+  hard_mix: "Hard mix",
+  difference: "Difference",
+  exclusion: "Exclusion",
+  subtract: "Subtract",
+  divide: "Divide",
+  hue: "Hue",
+  saturation: "Saturation",
+  color: "Color",
+  luminosity: "Luminosity",
+});
+
 const WARP = defineMessages("image.warpKind", {
   pinch: "pinch",
   spherize: "spherize",
@@ -85,5 +116,7 @@ export const toneRangeLabel = (range: string): string =>
 /** A hue/saturation colour range ("Reds") in the editor's language. */
 export const hueSatRangeLabel = (range: string): string =>
   word(HUE_SAT_RANGE, range);
+/** A blend mode ("color_burn") in the editor's language. */
+export const blendModeLabel = (mode: string): string => word(BLEND_MODE, mode);
 /** A distortion ("twirl") in the editor's language. */
 export const warpKindLabel = (kind: string): string => word(WARP, kind);
