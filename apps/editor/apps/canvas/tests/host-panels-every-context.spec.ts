@@ -474,8 +474,9 @@ test.describe("Shared host panels and tools in every edit context (editor ADR 31
           "document",
         );
         const steps = history.locator("[data-history-step]");
+        // The panel shows before its list has arrived.
+        await expect.poll(() => steps.count()).toBeGreaterThanOrEqual(3);
         const n = await steps.count();
-        expect(n).toBeGreaterThanOrEqual(3);
         await expect(steps.nth(n - 1)).toHaveAttribute(
           "data-history-state",
           "current",
