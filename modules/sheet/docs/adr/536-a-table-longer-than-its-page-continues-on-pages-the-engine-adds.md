@@ -23,8 +23,10 @@ of a table were added with `ops.push(...list)`, which passes one argument per op
    the pages the remaining rows need, as it does for a Word document. The pages are laid out, not
    authored: they follow the table when it gets longer or shorter, and the placement stays one
    undo step.
-2. **A flowing table is a frame of a fixed range** (`sizing: "fit"`). A window frame shows what
-   fits its box, so it would cut the range at the first page.
+2. **A flowing table is a fixed range with the look of a window** (binding `sizing: "flow"`): the
+   sheet's own column widths, no gridlines unless they are printed. A window frame shows what fits
+   its box, so it would cut the range at the first page; a `"fit"` frame draws the gridlines.
+   A reader that does not know `"flow"` takes it for `"fit"`.
 3. **A range that ends on its page is placed as before**, a window that starts at the range's
    first cell. So are a fixed box, a view the caller asked for and the next area of a print area.
 4. **Lists as long as the sheet are never spread into a call.** `lists.ts` has the loops
@@ -41,5 +43,3 @@ of a table were added with `ops.push(...list)`, which passes one argument per op
   first page's origin, so art of rows on later pages is not on those pages. Threading the range
   over a chain has the same limit.
 - Rows wider than the page still run past its right edge.
-- A flowing table takes its column widths from its text, as every fixed range does, not from the
-  sheet's columns.

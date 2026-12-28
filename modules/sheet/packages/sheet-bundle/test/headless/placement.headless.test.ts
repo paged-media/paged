@@ -290,6 +290,24 @@ describe.skipIf(!ENGINE_BUILT)(
         )
       ).filter((x) => x.overset);
       expect(overset).toHaveLength(0);
+      // The frame holds the table's width, and the table has the look of a
+      // short one: its sizing is the flow's, no gridlines asked for.
+      const frame = (
+        await env.host.document.collection<{ frames: string[] }>(
+          "stories" as never,
+        )
+      )[0]!.frames[0]!;
+      const bound = await bindingOf(env, frame);
+      expect(bound.sizing).toBe("flow");
+      expect(bound.print).toEqual({ headings: false, gridlines: false });
+      const [geometry] = await env.host.document.elementGeometry([
+        { kind: "textFrame", id: frame } as ElementId,
+      ]);
+      const [, left, , right] = geometry!.bounds;
+      const widths = bound.table!.widths ?? [];
+      expect(right - left).toBeGreaterThanOrEqual(
+        widths.reduce((a, b) => a + b, 0) - 0.5,
+      );
 
       // A cell edit keeps the pages; the undo of the placement takes them.
       await setCell(env.objects, "A2", "First");

@@ -97,6 +97,7 @@ import {
   placementForContent,
   pageBodyTracks,
   placementWindow,
+  rangeContent,
   rangeFramePage,
   selectionBox,
   WINDOW_SLACK_PT,
@@ -112,7 +113,7 @@ import {
   writeShapePresets,
   type LoweredTableInfo,
 } from "./lower";
-import { firstRows, flowing, tellFirstRows } from "./flow-placement";
+import { firstRows, flowPlacement, tellFirstRows } from "./flow-placement";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
@@ -3654,7 +3655,7 @@ export function createWorkbookSession(
             const win = placementWindow(engine, info);
             windowed = win?.range ?? null;
             starts = win?.chainStarts;
-            next = win?.content ?? pageContent(engine, info.sheet, info.range);
+            next = win?.content ?? rangeContent(engine, info);
           } catch (err) {
             host.log.warn(`refresh: could not lower ${info.range}`, err);
             continue;
@@ -4112,7 +4113,7 @@ export function createWorkbookSession(
   ): Promise<{ range: string; opts: LowerLaneOptions } | null> {
     const range = firstRows(asked);
     const kind = opts.sizing ?? "window";
-    let flow: Awaited<ReturnType<typeof flowing>> = null;
+    let flow: Placement | null = null;
     const print = {
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
@@ -4185,10 +4186,8 @@ export function createWorkbookSession(
       }
       // Sheet ADR 536 — a range longer than its page flows over pages.
       if (placement && kind === "window" && !opts.below && !opts.view)
-        flow = await flowing(host, placement, content, () =>
-          pageContent(engine, sheet, range),
-        );
-      if (flow) ({ placement, content } = flow);
+        flow = await flowPlacement(host, placement, content);
+      placement = flow ?? placement;
     } catch (err) {
       host.log.warn("lowerSelection: could not lower the range", err);
       return null;
@@ -4202,12 +4201,11 @@ export function createWorkbookSession(
         // sizes it to the table the engine lays out — unless the caller
         // fixed the box.
         fitHeight: kind !== "fixed",
-        ...(flow ? { flow: true } : {}),
         contentVersion: revision,
         content,
         // ADR 510 — the frame is a window onto the sheet (plan G4: with
         // the caller's view, print options and box).
-        sizing: flow || kind === "fit" ? "fit" : "window",
+        sizing: flow ? "flow" : kind === "fit" ? "fit" : "window",
         view: { topLeft, lock: opts.view?.lock ?? false },
         print,
         ...(boxPt ? { boxPt } : {}),

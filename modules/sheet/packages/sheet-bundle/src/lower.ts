@@ -97,8 +97,6 @@ import {
   hasCellCharacterFormats,
   cellTextSwatchOps,
   ENGINE_DEFAULT_SIZE_PT,
-  MAX_HEIGHT_PT,
-  tableFrameHeightPt,
   type LoweredContent,
   type LoweredStyle,
   type Page,
@@ -118,7 +116,11 @@ import {
 } from "../../sheet-host-model/src";
 
 import type { FrameBox, SheetEngine } from "./engine";
-import { tableFrameHeightOp } from "./flow-placement";
+import {
+  fittedPlacement,
+  sheetSized,
+  tableFrameHeightOp,
+} from "./flow-placement";
 import { append, maxOf, minOf } from "./lists";
 import { seqTracking } from "./refresh-step";
 import { readKnownSwatchIds } from "./swatch-mints";
@@ -280,19 +282,6 @@ async function measureColumnWidths(
   useSheetWidths = false,
 ): Promise<number[]> {
   return (await measureColumns(host, content, useSheetWidths)).widths;
-}
-
-/** `placement` with its height replaced by the height of the native table
- *  the engine lays out for `content` (clamped like every default placement);
- *  its page, top, left and width stand. */
-export function fittedPlacement(
-  placement: Placement,
-  content: LoweredContent,
-  fit: TableFit,
-): Placement {
-  const [top, left, , right] = placement.bounds;
-  const height = Math.min(tableFrameHeightPt(content, fit), MAX_HEIGHT_PT);
-  return { pageId: placement.pageId, bounds: [top, left, top + height, right] };
 }
 
 /** The active page id (meta first, else the first page). Mirrors
@@ -1081,10 +1070,6 @@ export interface LowerLaneOptions {
    *  session lowers once to size the placement) — saves a second engine
    *  call. */
   content?: LoweredContent;
-  /** Sheet ADR 536 — the table is longer than its page: the frame ends at
-   *  the page's margin, as `placement` says, and its story adds pages for
-   *  the rows after it. */
-  flow?: boolean;
   /** Select the placed frame (default true; a background re-placement
    *  leaves the user's selection alone). */
   select?: boolean;
@@ -1116,6 +1101,11 @@ function placedView(
     Pick<LowerLaneOptions, "sizing" | "view" | "print" | "boxPt"> | undefined,
   content: LoweredContent,
 ): Pick<LoweredTableInfo, "view" | "print" | "sizing" | "boxPt"> {
+  if (opts?.sizing === "flow")
+    return {
+      print: placedViewOptions(range, opts).print as FramePrint,
+      sizing: "flow",
+    };
   if (opts?.sizing !== "window") return {};
   // The window is the range's own size in sheet tracks (the frame itself is
   // fitted a little taller to the table the engine lays out), so a refresh
@@ -1143,7 +1133,7 @@ export function placedViewOptions(
   range: string,
   opts: Pick<LowerLaneOptions, "sizing" | "view" | "print"> | undefined,
 ): BindingViewOptions {
-  if (opts?.sizing !== "window") return {};
+  if (opts?.sizing !== "window" && opts?.sizing !== "flow") return {};
   return {
     view: {
       topLeft: opts.view?.topLeft ?? rangeTopLeft(range),
@@ -1153,7 +1143,7 @@ export function placedViewOptions(
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
     },
-    sizing: "window",
+    sizing: opts.sizing,
   };
 }
 
@@ -1182,11 +1172,18 @@ export function placementContent(
     "sheet" | "range" | "view" | "print" | "sizing" | "boxPt"
   >,
 ): LoweredContent {
-  return (
-    placementWindow(engine, info)?.content ??
-    pageContent(engine, info.sheet, info.range)
-  );
+  return placementWindow(engine, info)?.content ?? rangeContent(engine, info);
 }
+
+/** What a placement that is no window shows: its range, with the look it was
+ *  placed with. */
+export const rangeContent = (
+  engine: SheetEngine,
+  info: Pick<LoweredTableInfo, "sheet" | "range" | "print" | "sizing">,
+): LoweredContent =>
+  info.sizing === "flow"
+    ? rangeFramePage(engine, info.sheet, info.range, info.print)
+    : pageContent(engine, info.sheet, info.range);
 
 /** A range lowered the way a window frame lowers it (sheet ADR 510): its
  *  rows and columns as explicit tracks of a frame page (`getTracksPage`,
@@ -1592,7 +1589,7 @@ export async function lowerSelectionToFrame(
       ops: [
         { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
         { op: "bindCreated", args: { handle: FRAME_HANDLE } },
-        tableFrameHeightOp(`$h:${FRAME_HANDLE}`, opts?.flow),
+        tableFrameHeightOp(`$h:${FRAME_HANDLE}`, opts?.sizing),
         {
           op: "setPluginMetadata",
           args: {
@@ -1720,12 +1717,12 @@ async function sizedPlacement(
   const { widths: columnWidths, fit } = await measureColumns(
     host,
     content,
-    opts?.sizing === "window",
+    sheetSized(opts?.sizing),
   );
-  if (!opts?.flow && (opts?.fitHeight ?? !opts?.placement)) {
+  if (opts?.sizing !== "flow" && (opts?.fitHeight ?? !opts?.placement)) {
     placement = fittedPlacement(placement, content, fit);
   }
-  if (opts?.sizing === "window") {
+  if (sheetSized(opts?.sizing)) {
     const [top, left, bottom, right] = placement.bounds;
     const tableWidth = columnWidths.reduce((a, b) => a + b, 0);
     if (tableWidth > right - left) {
@@ -1890,7 +1887,7 @@ async function oneCallOps(
     ops: [
       { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
       { op: "bindCreated", args: { handle: frameHandle } },
-      tableFrameHeightOp(`$h:${frameHandle}`, opts.flow),
+      tableFrameHeightOp(`$h:${frameHandle}`, opts.sizing),
       {
         op: "setPluginMetadata",
         args: {
@@ -2560,7 +2557,7 @@ export async function refreshLoweredTable(
   const nextWidths = await measureColumnWidths(
     host,
     next,
-    info.sizing === "window",
+    sheetSized(info.sizing),
   );
   // The binding re-stamp rides the refresh batch: one undo step.
   const stamp = tableBindingStamp(
@@ -2805,11 +2802,7 @@ export async function replaceLoweredTable(
   contentVersion: number,
   sheetName: string,
 ): Promise<LoweredTableInfo | null> {
-  const widths = await measureColumnWidths(
-    host,
-    next,
-    info.sizing === "window",
-  );
+  const widths = await measureColumnWidths(host, next, sheetSized(info.sizing));
   const oldBars = (info.barIds ?? []).map((id) => ({
     op: "deleteFrame" as const,
     args: { frameId: id.id as string },

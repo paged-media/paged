@@ -66,8 +66,9 @@ export interface FramePrint {
 /** How the page table's columns are sized: `"window"` uses the sheet's own
  *  column widths and shows the window that fits the frame (ADR 510);
  *  `"fit"` is the earlier behaviour, a fixed range with text-measured
- *  widths. */
-export type FrameSizing = "window" | "fit";
+ *  widths; `"flow"` is a fixed range with the window's look that goes on
+ *  over pages the engine adds (ADR 536). */
+export type FrameSizing = "window" | "fit" | "flow";
 
 /** What a native placed table needs to be found and refreshed by a LATER
  *  session (Wave 9): the story and table it lives in, a hash of the content
@@ -304,7 +305,7 @@ export function parseBinding(input: unknown): Binding | null {
     view: parseView(v2.view),
     print: parsePrint(v2.print),
     freeze: parseFreeze(v2.freeze),
-    sizing: v2.sizing === "window" ? "window" : "fit",
+    sizing: v2.sizing === "window" || v2.sizing === "flow" ? v2.sizing : "fit",
     box: parseBox(v2.box),
     art: parseBox(v2.art),
     chain: parseChain(v2.chain),

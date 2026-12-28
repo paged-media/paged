@@ -29,10 +29,15 @@ import type {
 import { t } from "@paged-media/strings";
 
 import {
+  MAX_HEIGHT_PT,
   a1OfRange,
   rectOfA1,
+  tableFrameHeightPt,
+  totalHeightPt,
+  type FrameSizing,
   type LoweredContent,
   type Placement,
+  type TableFit,
 } from "../../sheet-host-model/src";
 import { NOTICES } from "./messages";
 
@@ -96,23 +101,30 @@ function tableFrameFlowOp(frameId: string): Mutation {
   };
 }
 
+/** Whether the table keeps the sheet's own column widths. */
+export const sheetSized = (sizing: FrameSizing | undefined): boolean =>
+  sizing === "window" || sizing === "flow";
+
 /** How a fresh placement's frame takes a table's height. */
 export function tableFrameHeightOp(
   frameId: string,
-  flow: boolean | undefined,
+  sizing: FrameSizing | undefined,
 ): Mutation {
-  return flow ? tableFrameFlowOp(frameId) : tableFrameAutoSizeOp(frameId);
+  return sizing === "flow"
+    ? tableFrameFlowOp(frameId)
+    : tableFrameAutoSizeOp(frameId);
 }
 
-/** Where a table `heightPt` tall goes when it reaches past the bottom edge
+/** Where the table of `content` goes when it reaches past the bottom edge
  *  of its page (sheet ADR 536): from the placement's corner, kept inside the
  *  margins, down to the bottom margin. Null when the table ends on the page,
  *  or the page is not known. */
-async function flowPlacement(
+export async function flowPlacement(
   host: BundleHost,
   placement: Placement,
-  heightPt: number,
+  content: LoweredContent,
 ): Promise<Placement | null> {
+  const heightPt = totalHeightPt(content);
   const pages = await host.document.collection<PageSummary>("pages");
   const page = pages.find((p) => p.selfId === placement.pageId);
   if (!page) return null;
@@ -134,17 +146,15 @@ async function flowPlacement(
 /** The least height (pt) a flowing table's first frame is worth. */
 const MIN_FLOW_HEIGHT_PT = 72;
 
-/** What a range that reaches past its page is placed as: the placement down
- *  to the page's margin, and the range's own content (`whole`), which a frame
- *  of a fixed range shows. A window is cut to its box, so it would end at the
- *  first page. Null when `content` ends on the page. */
-export async function flowing(
-  host: BundleHost,
+/** `placement` with its height replaced by the height of the native table
+ *  the engine lays out for `content` (clamped like every default placement);
+ *  its page, top, left and width stand. */
+export function fittedPlacement(
   placement: Placement,
   content: LoweredContent,
-  whole: () => LoweredContent,
-): Promise<{ placement: Placement; content: LoweredContent } | null> {
-  const height = content.rows.reduce((a, r) => a + r.heightPt, 0);
-  const over = await flowPlacement(host, placement, height);
-  return over && { placement: over, content: whole() };
+  fit: TableFit,
+): Placement {
+  const [top, left, , right] = placement.bounds;
+  const height = Math.min(tableFrameHeightPt(content, fit), MAX_HEIGHT_PT);
+  return { pageId: placement.pageId, bounds: [top, left, top + height, right] };
 }
