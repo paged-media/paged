@@ -39,7 +39,7 @@ import {
   type Placement,
   type TableFit,
 } from "../../sheet-host-model/src";
-import { NOTICES } from "./messages";
+import { COMMANDS, NOTICES } from "./messages";
 
 /** The most rows one placement puts on pages. The engine adds 2,000 pages at
  *  most, and long before that a document is slow to work in. */
@@ -53,10 +53,11 @@ export function firstRows(range: string): string {
   return sheet + a1OfRange(r.top, r.left, r.top + MAX_PLACED_ROWS - 1, r.right);
 }
 
-/** Say that only the first rows of `range` are on the pages. */
+/** Say, once `range` is placed, that only its first rows are on the pages;
+ *  nothing for a range that is there whole. */
 export function tellFirstRows(host: BundleHost, range: string): void {
   const r = rectOfA1(range);
-  if (!r) return;
+  if (!r || firstRows(range) === range) return;
   host.notify({
     action: t(NOTICES.placeRange),
     outcome: "success",
@@ -65,6 +66,10 @@ export function tellFirstRows(host: BundleHost, range: string): void {
       shown: MAX_PLACED_ROWS,
       total: r.bottom - r.top + 1,
     }),
+    remedy: {
+      label: t(COMMANDS.openGrid),
+      command: "media.paged.sheet.command.openGrid",
+    },
     key: "sheet.first-rows",
   });
 }

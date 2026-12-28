@@ -4192,7 +4192,6 @@ export function createWorkbookSession(
       host.log.warn("lowerSelection: could not lower the range", err);
       return null;
     }
-    if (range !== asked) tellFirstRows(host, asked);
     return {
       range: shown,
       opts: {
@@ -4775,12 +4774,8 @@ export function createWorkbookSession(
       }
       const engine = state.engine;
       const sheet = state.activeSheet;
-      const prepared = await preparePlacement(
-        engine,
-        sheet,
-        state.selectedRange,
-        opts,
-      );
+      const asked = state.selectedRange;
+      const prepared = await preparePlacement(engine, sheet, asked, opts);
       if (!prepared) return null;
       const id = await ownWrite(() =>
         lowerSelectionToFrame(
@@ -4792,6 +4787,7 @@ export function createWorkbookSession(
         ),
       );
       if (id) lastFrameId = id; // remember the in-frame grid target (S-02)
+      if (id) tellFirstRows(host, asked);
       return id;
     },
 
@@ -4819,6 +4815,7 @@ export function createWorkbookSession(
         const ids = placed.filter((f): f is string => !!f);
         if (ids.length !== ranges.length) return null;
         lastFrameId = ids[ids.length - 1] ?? lastFrameId;
+        for (const range of ranges) tellFirstRows(host, range);
         return ids;
       }
       // A host without in-batch handles: area by area, each under the one

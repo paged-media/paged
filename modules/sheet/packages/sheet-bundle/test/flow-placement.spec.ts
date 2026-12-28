@@ -32,10 +32,12 @@ describe("a placement's rows (sheet ADR 536)", () => {
 
   it("says how many rows the range has", () => {
     const told: Notification[] = [];
-    tellFirstRows(
-      { notify: (n: Notification) => told.push(n) } as unknown as BundleHost,
-      "A1:E99001",
-    );
+    const host = {
+      notify: (n: Notification) => told.push(n),
+    } as unknown as BundleHost;
+    tellFirstRows(host, "A1:E10000");
+    expect(told).toHaveLength(0);
+    tellFirstRows(host, "A1:E99001");
     expect(told).toHaveLength(1);
     expect(told[0]!.title).toContain("first 10,000 of 99,001 rows");
   });
