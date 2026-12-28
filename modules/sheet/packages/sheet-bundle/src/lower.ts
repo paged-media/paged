@@ -97,8 +97,6 @@ import {
   hasCellCharacterFormats,
   cellTextSwatchOps,
   ENGINE_DEFAULT_SIZE_PT,
-  MAX_HEIGHT_PT,
-  tableFrameHeightPt,
   type LoweredContent,
   type LoweredStyle,
   type Page,
@@ -118,6 +116,12 @@ import {
 } from "../../sheet-host-model/src";
 
 import type { FrameBox, SheetEngine } from "./engine";
+import {
+  fittedPlacement,
+  sheetSized,
+  tableFrameHeightOp,
+} from "./flow-placement";
+import { append, maxOf, minOf } from "./lists";
 import { seqTracking } from "./refresh-step";
 import { readKnownSwatchIds } from "./swatch-mints";
 
@@ -280,19 +284,6 @@ async function measureColumnWidths(
   return (await measureColumns(host, content, useSheetWidths)).widths;
 }
 
-/** `placement` with its height replaced by the height of the native table
- *  the engine lays out for `content` (clamped like every default placement);
- *  its page, top, left and width stand. */
-export function fittedPlacement(
-  placement: Placement,
-  content: LoweredContent,
-  fit: TableFit,
-): Placement {
-  const [top, left, , right] = placement.bounds;
-  const height = Math.min(tableFrameHeightPt(content, fit), MAX_HEIGHT_PT);
-  return { pageId: placement.pageId, bounds: [top, left, top + height, right] };
-}
-
 /** The active page id (meta first, else the first page). Mirrors
  *  plugin-web's `activePageId`. */
 async function activePageId(host: BundleHost): Promise<PageId | null> {
@@ -387,10 +378,10 @@ export async function selectionBox(host: BundleHost): Promise<{
   }
   return {
     pageId: g.pageId,
-    top: Math.min(...ys),
-    left: Math.min(...xs),
-    bottom: Math.max(...ys),
-    right: Math.max(...xs),
+    top: minOf(ys),
+    left: minOf(xs),
+    bottom: maxOf(ys),
+    right: maxOf(xs),
   };
 }
 
@@ -1110,6 +1101,11 @@ function placedView(
     Pick<LowerLaneOptions, "sizing" | "view" | "print" | "boxPt"> | undefined,
   content: LoweredContent,
 ): Pick<LoweredTableInfo, "view" | "print" | "sizing" | "boxPt"> {
+  if (opts?.sizing === "flow")
+    return {
+      print: placedViewOptions(range, opts).print as FramePrint,
+      sizing: "flow",
+    };
   if (opts?.sizing !== "window") return {};
   // The window is the range's own size in sheet tracks (the frame itself is
   // fitted a little taller to the table the engine lays out), so a refresh
@@ -1137,7 +1133,7 @@ export function placedViewOptions(
   range: string,
   opts: Pick<LowerLaneOptions, "sizing" | "view" | "print"> | undefined,
 ): BindingViewOptions {
-  if (opts?.sizing !== "window") return {};
+  if (opts?.sizing !== "window" && opts?.sizing !== "flow") return {};
   return {
     view: {
       topLeft: opts.view?.topLeft ?? rangeTopLeft(range),
@@ -1147,7 +1143,7 @@ export function placedViewOptions(
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
     },
-    sizing: "window",
+    sizing: opts.sizing,
   };
 }
 
@@ -1176,11 +1172,18 @@ export function placementContent(
     "sheet" | "range" | "view" | "print" | "sizing" | "boxPt"
   >,
 ): LoweredContent {
-  return (
-    placementWindow(engine, info)?.content ??
-    pageContent(engine, info.sheet, info.range)
-  );
+  return placementWindow(engine, info)?.content ?? rangeContent(engine, info);
 }
+
+/** What a placement that is no window shows: its range, with the look it was
+ *  placed with. */
+export const rangeContent = (
+  engine: SheetEngine,
+  info: Pick<LoweredTableInfo, "sheet" | "range" | "print" | "sizing">,
+): LoweredContent =>
+  info.sizing === "flow"
+    ? rangeFramePage(engine, info.sheet, info.range, info.print)
+    : pageContent(engine, info.sheet, info.range);
 
 /** A range lowered the way a window frame lowers it (sheet ADR 510): its
  *  rows and columns as explicit tracks of a frame page (`getTracksPage`,
@@ -1417,10 +1420,10 @@ export function viewToContain(
 ): { row: number; col: number } {
   const axis = (first: number, p: readonly number[], g: readonly number[]) => {
     if (p.length === 0 || g.length === 0)
-      return g.length > 0 ? Math.min(...g) : first;
-    const gFirst = Math.min(...g);
-    const gLast = Math.max(...g);
-    const pLast = Math.max(...p);
+      return g.length > 0 ? minOf(g) : first;
+    const gFirst = minOf(g);
+    const gLast = maxOf(g);
+    const pLast = maxOf(p);
     if (gFirst >= first && gLast <= pLast) return first;
     if (gFirst < first) return gFirst;
     return Math.min(gFirst, first + (gLast - pLast));
@@ -1457,10 +1460,10 @@ export function windowRange(content: LoweredContent): string | null {
     .map((c) => c.index)
     .filter((i) => i !== HEADING_INDEX);
   if (rows.length === 0 || cols.length === 0) return null;
-  const r0 = Math.min(...rows);
-  const r1 = Math.max(...rows);
-  const c0 = Math.min(...cols);
-  const c1 = Math.max(...cols);
+  const r0 = minOf(rows);
+  const r1 = maxOf(rows);
+  const c0 = minOf(cols);
+  const c1 = maxOf(cols);
   return `${a1OfCell(r0, c0)}:${a1OfCell(r1, c1)}`;
 }
 
@@ -1507,23 +1510,6 @@ async function newStoryId(
   const after = await host.document.collection<{ selfId: string }>("stories");
   const fresh = after.map((s) => s.selfId).filter((id) => !before.has(id));
   return fresh.length === 1 ? fresh[0] : null;
-}
-
-/** A placed table's frame grows with its table (Text Frame Options ▸ Auto-
- *  Size, height only): the fitted height is measured with the host's font
- *  metrics, and a host that lays the cells out in other faces (a browser
- *  with real fonts, a document whose styles the cells take) needs rows taller
- *  than measured. The engine's layout is the word on that, so the frame
- *  takes its table's height, and keeps it when the workbook's data grows. */
-function tableFrameAutoSizeOp(frameId: string): Mutation {
-  return {
-    op: "setElementProperty",
-    args: {
-      elementId: { kind: "textFrame", id: frameId },
-      path: "textFrameAutoSizing",
-      value: { type: "text", value: "HeightOnly" },
-    },
-  } as Mutation;
 }
 
 export async function lowerSelectionToFrame(
@@ -1603,7 +1589,7 @@ export async function lowerSelectionToFrame(
       ops: [
         { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
         { op: "bindCreated", args: { handle: FRAME_HANDLE } },
-        tableFrameAutoSizeOp(`$h:${FRAME_HANDLE}`),
+        tableFrameHeightOp(`$h:${FRAME_HANDLE}`, opts?.sizing),
         {
           op: "setPluginMetadata",
           args: {
@@ -1731,12 +1717,12 @@ async function sizedPlacement(
   const { widths: columnWidths, fit } = await measureColumns(
     host,
     content,
-    opts?.sizing === "window",
+    sheetSized(opts?.sizing),
   );
-  if (opts?.fitHeight ?? !opts?.placement) {
+  if (opts?.sizing !== "flow" && (opts?.fitHeight ?? !opts?.placement)) {
     placement = fittedPlacement(placement, content, fit);
   }
-  if (opts?.sizing === "window") {
+  if (sheetSized(opts?.sizing)) {
     const [top, left, bottom, right] = placement.bounds;
     const tableWidth = columnWidths.reduce((a, b) => a + b, 0);
     if (tableWidth > right - left) {
@@ -1901,7 +1887,7 @@ async function oneCallOps(
     ops: [
       { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
       { op: "bindCreated", args: { handle: frameHandle } },
-      tableFrameAutoSizeOp(`$h:${frameHandle}`),
+      tableFrameHeightOp(`$h:${frameHandle}`, opts.sizing),
       {
         op: "setPluginMetadata",
         args: {
@@ -1995,8 +1981,8 @@ export async function lowerAreasToFrames(
       `${FRAME_HANDLE}${i}`,
       `${TABLE_HANDLE}${i}`,
     );
-    ops.push(...one.ops);
-    styles.push(...one.styleOps);
+    append(ops, one.ops);
+    append(styles, one.styleOps);
     built.push({
       area,
       content,
@@ -2571,7 +2557,7 @@ export async function refreshLoweredTable(
   const nextWidths = await measureColumnWidths(
     host,
     next,
-    info.sizing === "window",
+    sheetSized(info.sizing),
   );
   // The binding re-stamp rides the refresh batch: one undo step.
   const stamp = tableBindingStamp(
@@ -2816,11 +2802,7 @@ export async function replaceLoweredTable(
   contentVersion: number,
   sheetName: string,
 ): Promise<LoweredTableInfo | null> {
-  const widths = await measureColumnWidths(
-    host,
-    next,
-    info.sizing === "window",
-  );
+  const widths = await measureColumnWidths(host, next, sheetSized(info.sizing));
   const oldBars = (info.barIds ?? []).map((id) => ({
     op: "deleteFrame" as const,
     args: { frameId: id.id as string },
@@ -3054,12 +3036,12 @@ async function paginateInOneCall(
       storyId,
       `$h:${handle}`,
     );
-    ops.push(
-      pageTableMutations(page, storyId, w).insert,
-      { op: "bindCreated", args: { handle } },
-      ...content.ops,
-    );
-    styles.push(...content.styleOps);
+    ops.push(pageTableMutations(page, storyId, w).insert, {
+      op: "bindCreated",
+      args: { handle },
+    });
+    append(ops, content.ops);
+    append(styles, content.styleOps);
   }
   const r = await host.document.mutate({
     op: "batch",

@@ -3477,7 +3477,29 @@ pub(super) fn build_document_inner(
                 marks.extend(plan.prefix_marks().iter().cloned());
             }
             let mut relaid: Option<usize> = None;
-            for (j, paragraph) in parsed.story.paragraphs.iter().enumerate().skip(start) {
+            let mut settler = super::keeps::settle::Settler::new(&emitter, &parsed.story);
+            let paragraphs = &parsed.story.paragraphs;
+            let mut j = start;
+            loop {
+                // ADR 028 — a keep break is settled where it is found.
+                if let Some(p) = settler.as_mut().and_then(|s| {
+                    let last = j == paragraphs.len();
+                    s.back(
+                        &mut emitter,
+                        &mut pages,
+                        &pre_reset,
+                        start,
+                        j,
+                        last,
+                        &mut total_stats,
+                    )
+                }) {
+                    marks.truncate(p);
+                    j = p;
+                }
+                let Some(paragraph) = paragraphs.get(j) else {
+                    break;
+                };
                 if resumable {
                     let m = resume::mark(
                         &emitter,
@@ -3509,7 +3531,11 @@ pub(super) fn build_document_inner(
                     }
                     marks.push(m);
                 }
+                if let Some(s) = settler.as_mut() {
+                    s.begin(&emitter, &pages, j, &total_stats);
+                }
                 emitter.emit_paragraph(paragraph, &mut pages, &mut total_stats);
+                j += 1;
             }
             if resumable && relaid.is_none() {
                 marks.push(resume::mark(
@@ -3579,12 +3605,12 @@ pub(super) fn build_document_inner(
             new_anchored = emitter.take_anchored_image_queue();
             new_breaks = emitter.take_breaks();
             new_diags = emitter.take_diagnostics();
-            new_overset = emitter.overset_measure();
+            new_overset = Some(emitter.overset_measure());
 
             // ADR 028 — the breaks the next pass must force; equal to
             // `forced_breaks` when this pass satisfied every keep option.
             let next_forced = emitter.keep_breaks();
-            let keeps_changed = next_forced != forced_breaks;
+            let keeps_changed = emitter.asks_for_a_pass(&next_forced);
             forced_breaks = next_forced;
 
             // Plan where the story's notes go and fold the room each frame
@@ -4818,8 +4844,8 @@ pub(super) struct StoryEmitter<'a> {
     pub(super) placements: Vec<Vec<super::keeps::LinePlace>>,
     /// Line heights (1/64 pt) placed per chain frame, and laid out past
     /// the chain's end: the page-growth loop's measure (`OversetMeasure`).
-    placed_height_64: HashMap<usize, i64>,
-    overset_height_64: i64,
+    pub(super) placed_height_64: HashMap<usize, i64>,
+    pub(super) overset_height_64: i64,
     /// Line counter within the current top-level paragraph (split
     /// sub-paragraphs share it).
     pub(super) para_line: u32,
@@ -5388,34 +5414,18 @@ impl<'a> StoryEmitter<'a> {
     }
 
     /// The height of what this pass laid out past the chain's last frame
-    /// (overset), and of what each frame took; `None` when nothing
-    /// oversetted.
-    pub(super) fn overset_measure(&self) -> Option<OversetMeasure> {
-        if self.overset_height_64 <= 0 {
-            return None;
-        }
+    /// (overset, 0 when all of it fits), and of what each frame took.
+    pub(super) fn overset_measure(&self) -> OversetMeasure {
         let mut frame_heights_64: HashMap<String, i64> = HashMap::new();
         for (&idx, &h) in &self.placed_height_64 {
             if let Some(id) = self.chain.get(idx).and_then(|f| f.self_id.clone()) {
                 *frame_heights_64.entry(id).or_default() += h;
             }
         }
-        Some(OversetMeasure {
+        OversetMeasure {
             dropped_height_64: self.overset_height_64,
             frame_heights_64,
-        })
-    }
-
-    /// ADR 028 — the breaks the NEXT pass must force for this pass's keep
-    /// options to hold (`forced` itself when every rule held).
-    pub(super) fn keep_breaks(&self) -> super::keeps::ForcedBreaks {
-        super::keeps::keep_breaks(
-            &self.placements,
-            &self.keep_specs,
-            &self.forced_breaks,
-            &self.applied_breaks,
-            &self.reserved_footnote_64,
-        )
+        }
     }
 
     pub(super) fn emit_paragraph(
@@ -5469,30 +5479,6 @@ impl<'a> StoryEmitter<'a> {
     /// An explicit leading at the frame's shrink-to-fit.
     pub(super) fn fit_leading(&self, leading: f32) -> f32 {
         self.text_fit.map_or(leading, |f| leading * f.line_factor())
-    }
-
-    /// ADR 028 — whether the line about to be placed must open the next
-    /// frame for a keep option, recording the break as applied. Only when
-    /// something already sits in this frame (an empty frame gains nothing
-    /// from a break), and only in the frame the break was decided in, while
-    /// that frame starts where it did and holds back the same footnote
-    /// space: otherwise the text has moved and the break is stale (`keeps`
-    /// module doc).
-    fn take_forced_break(&mut self) -> bool {
-        let here = self.last_placed_frame == Some(self.frame_idx)
-            && self
-                .forced_breaks
-                .get(&self.paragraph_idx)
-                .is_some_and(|b| {
-                    b.line == self.para_line
-                        && b.frame == self.frame_idx
-                        && b.frame_start == self.frame_first_line
-                        && Some(&b.reserve_64) == self.reserved_footnote_64.get(self.frame_idx)
-                });
-        if here {
-            self.applied_breaks.insert(self.paragraph_idx);
-        }
-        here
     }
 
     /// Record where the current top-level paragraph's next line landed

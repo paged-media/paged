@@ -270,13 +270,15 @@ describe.skipIf(!ENGINE_BUILT)(
         "engine.listSparklines": 1,
         "selection.get": 1,
         "engine.listSheets": 1,
-        "document.collection": 1, // the swatch read before the fill mints
+        // The swatch read before the fill mints, and the pages' heights
+        // (sheet ADR 536: a table longer than its page flows over more).
+        "document.collection": 2,
         // Engine ADR 1056: the workbook's theme, asked once per lowering
         // (null here: no theme part, so no document read and no setTheme).
         "engine.getTheme": 1,
         "=mutations": 1,
         "=engineCalls": 4,
-        "=reads": 2, // no frame-chain read: `minted` names the frame
+        "=reads": 3, // no frame-chain read: `minted` names the frame
         "=bytesWritten": 0,
         "=sceneItems": 0,
         "=rejected": 0,

@@ -1485,10 +1485,7 @@ impl CanvasModel {
         use paged_mutate::{PropertyPath, Value};
 
         let table = self.find_table_read(story_id, table_id)?;
-        let cell = table
-            .cells
-            .iter()
-            .find(|c| c.coords() == Some((col, row)))?;
+        let cell = table.cell_at(col, row)?;
         let row_def = table.rows.get(row as usize);
         let entries = vec![
             PropertyEntry {

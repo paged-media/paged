@@ -55,6 +55,7 @@ import {
   type GridSelection,
   type LoweredContent,
   type PaletteEntry,
+  type Placement,
 } from "../../sheet-host-model/src";
 
 import {
@@ -96,6 +97,7 @@ import {
   placementForContent,
   pageBodyTracks,
   placementWindow,
+  rangeContent,
   rangeFramePage,
   selectionBox,
   WINDOW_SLACK_PT,
@@ -111,6 +113,8 @@ import {
   writeShapePresets,
   type LoweredTableInfo,
 } from "./lower";
+import { firstRows, flowPlacement, tellFirstRows } from "./flow-placement";
+import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
 import {
@@ -269,14 +273,6 @@ const PALETTE_PROBE_HPT = 300;
  *  - `cells`: only the VALUES / inputs of these cells changed (an edit,
  *    paste, sort, replace, undo/redo of those) — no style, sheet or
  *    workbook structure. `regions` bound every written cell. */
-/** A one-line answer for the user ({@link WorkbookSession.notice}). */
-export interface SessionNotice {
-  text: string;
-  tone: "ok" | "error";
-  /** Bumps on every post, so the same text posted twice still re-shows. */
-  seq: number;
-}
-
 export type SessionChange =
   | { kind: "selection" }
   /** The in-frame cell edit opened, changed, committed or was cancelled
@@ -295,13 +291,6 @@ export interface CellRegion {
 }
 
 const OTHER_CHANGE: SessionChange = { kind: "other" };
-
-/** The IDML styles un-styled story text falls back to: the basic
- *  paragraph style, else the root "no paragraph style". */
-const BASIC_PARAGRAPH_STYLES = [
-  "ParagraphStyle/$ID/NormalParagraphStyle",
-  "ParagraphStyle/$ID/[No paragraph style]",
-];
 
 /** A tiny synchronous event emitter (one channel: "did the session
  *  state change"). Avoids dragging a dependency for a single signal. */
@@ -1123,8 +1112,11 @@ export {
   tsvToRows,
   usedRangeA1,
   type PasteOptions,
+  type SessionNotice,
 } from "./session-helpers";
 import {
+  BASIC_PARAGRAPH_STYLES,
+  REPLACES,
   combinePaste,
   nextFrame,
   regionsOf,
@@ -1134,6 +1126,7 @@ import {
   tsvToRows,
   usedRangeA1,
   type PasteOptions,
+  type SessionNotice,
 } from "./session-helpers";
 
 /** Session wiring the bundle supplies (all optional). */
@@ -3662,7 +3655,7 @@ export function createWorkbookSession(
             const win = placementWindow(engine, info);
             windowed = win?.range ?? null;
             starts = win?.chainStarts;
-            next = win?.content ?? pageContent(engine, info.sheet, info.range);
+            next = win?.content ?? rangeContent(engine, info);
           } catch (err) {
             host.log.warn(`refresh: could not lower ${info.range}`, err);
             continue;
@@ -4115,10 +4108,12 @@ export function createWorkbookSession(
   async function preparePlacement(
     engine: SheetEngine,
     sheet: number,
-    range: string,
+    asked: string,
     opts: PlaceOptions,
   ): Promise<{ range: string; opts: LowerLaneOptions } | null> {
+    const range = firstRows(asked);
     const kind = opts.sizing ?? "window";
+    let flow: Placement | null = null;
     const print = {
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
@@ -4169,26 +4164,30 @@ export function createWorkbookSession(
         const top = under.bottom + PLACE_GAP_PT;
         placement = {
           pageId: under.pageId,
-          bounds: [top, under.left, top + (b - t), under.left + (r - l)] as [
-            number,
-            number,
-            number,
-            number,
-          ],
+          bounds: [
+            top,
+            under.left,
+            top + (b - t),
+            under.left + (r - l),
+          ] as Placement["bounds"],
         };
       }
       if (placement && kind === "fixed" && boxPt) {
         const [t, l] = placement.bounds;
         placement = {
           ...placement,
-          bounds: [t, l, t + boxPt.heightPt, l + boxPt.widthPt] as [
-            number,
-            number,
-            number,
-            number,
-          ],
+          bounds: [
+            t,
+            l,
+            t + boxPt.heightPt,
+            l + boxPt.widthPt,
+          ] as Placement["bounds"],
         };
       }
+      // Sheet ADR 536 — a range longer than its page flows over pages.
+      if (placement && kind === "window" && !opts.below && !opts.view)
+        flow = await flowPlacement(host, placement, content);
+      placement = flow ?? placement;
     } catch (err) {
       host.log.warn("lowerSelection: could not lower the range", err);
       return null;
@@ -4205,7 +4204,7 @@ export function createWorkbookSession(
         content,
         // ADR 510 — the frame is a window onto the sheet (plan G4: with
         // the caller's view, print options and box).
-        sizing: kind === "fit" ? "fit" : "window",
+        sizing: flow ? "flow" : kind === "fit" ? "fit" : "window",
         view: { topLeft, lock: opts.view?.lock ?? false },
         print,
         ...(boxPt ? { boxPt } : {}),
@@ -4775,12 +4774,8 @@ export function createWorkbookSession(
       }
       const engine = state.engine;
       const sheet = state.activeSheet;
-      const prepared = await preparePlacement(
-        engine,
-        sheet,
-        state.selectedRange,
-        opts,
-      );
+      const asked = state.selectedRange;
+      const prepared = await preparePlacement(engine, sheet, asked, opts);
       if (!prepared) return null;
       const id = await ownWrite(() =>
         lowerSelectionToFrame(
@@ -4792,6 +4787,7 @@ export function createWorkbookSession(
         ),
       );
       if (id) lastFrameId = id; // remember the in-frame grid target (S-02)
+      if (id) tellFirstRows(host, asked);
       return id;
     },
 
@@ -4819,6 +4815,7 @@ export function createWorkbookSession(
         const ids = placed.filter((f): f is string => !!f);
         if (ids.length !== ranges.length) return null;
         lastFrameId = ids[ids.length - 1] ?? lastFrameId;
+        for (const range of ranges) tellFirstRows(host, range);
         return ids;
       }
       // A host without in-batch handles: area by area, each under the one
@@ -5844,7 +5841,7 @@ export function createWorkbookSession(
       const op = options.operation ?? "none";
       const useInputs = own !== null && what !== "values";
       const transpose = (g: string[][]) => {
-        const w = Math.max(...g.map((r) => r.length));
+        const w = maxOf(g.map((r) => r.length));
         return Array.from({ length: w }, (_, c) => g.map((r) => r[c] ?? ""));
       };
       const raw = useInputs
@@ -5854,7 +5851,7 @@ export function createWorkbookSession(
           : grid;
       const block = options.transpose ? transpose(raw) : raw;
       const bRows = block.length;
-      const bCols = Math.max(...block.map((r) => r.length));
+      const bCols = maxOf(block.map((r) => r.length));
       // A selection that is a whole multiple of the block tiles it (copy one
       // cell, select a column, paste — Excel).
       const tile =
@@ -7334,11 +7331,11 @@ export function createWorkbookSession(
       }
       const dRow = next.row - at.row;
       const dCol = next.col - at.col;
-      const left = Math.min(...page.cols) + dCol;
-      const right = Math.max(...page.cols) + dCol;
+      const left = minOf(page.cols) + dCol;
+      const right = maxOf(page.cols) + dCol;
       // A chain: each frame's rows start where the last window split them.
-      const starts = info.chainStarts ?? [Math.min(...page.rows)];
-      const last = Math.max(...page.rows);
+      const starts = info.chainStarts ?? [minOf(page.rows)];
+      const last = maxOf(page.rows);
       return starts.map((start, i) => ({
         top: start + dRow,
         bottom: (i + 1 < starts.length ? starts[i + 1]! - 1 : last) + dRow,
@@ -7674,13 +7671,3 @@ export function createWorkbookSession(
   }
   return api;
 }
-
-/** The methods that replace the workbook. */
-const REPLACES = [
-  "import",
-  "importCsv",
-  "importOds",
-  "newWorkbook",
-  "sourceFromDataset",
-  "sourceFromDataTable",
-] as const satisfies readonly (keyof WorkbookSession)[];

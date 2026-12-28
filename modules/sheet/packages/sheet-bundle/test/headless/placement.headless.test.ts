@@ -257,6 +257,67 @@ describe.skipIf(!ENGINE_BUILT)(
     });
     afterEach(() => env.dispose());
 
+    it("a CSV longer than its page goes on as many pages as it needs (sheet ADR 536)", async () => {
+      const ROWS = 400;
+      const csv = ["name,qty"]
+        .concat(Array.from({ length: ROWS }, (_, i) => `Row ${i + 1},${i}`))
+        .join("\n");
+      const pageIds = async () =>
+        (
+          await env.host.document.collection<{ selfId: string }>(
+            "pages" as never,
+          )
+        ).map((p) => p.selfId);
+      const before = (await pageIds()).length;
+      const m = env.mark();
+      await env.importer("media.paged.sheet.importer.csv").import({
+        name: "book.csv",
+        bytes: new TextEncoder().encode(csv),
+        mimeType: "",
+        newDocument: true,
+      });
+      await env.settle();
+      expect(env.mutationsSince(m)).toHaveLength(1);
+      // One table holding every row, over several pages, none cut off.
+      const tables = await exportedTableCells(env.h);
+      expect(tables).toHaveLength(1);
+      expect(tables[0]!.get(`${ROWS}:0`)).toBe(`Row ${ROWS}`);
+      const pages = await pageIds();
+      expect(pages.length).toBeGreaterThan(before + 4);
+      const overset = (
+        await env.host.document.collection<{ overset?: boolean }>(
+          "stories" as never,
+        )
+      ).filter((x) => x.overset);
+      expect(overset).toHaveLength(0);
+      // The frame holds the table's width, and the table has the look of a
+      // short one: its sizing is the flow's, no gridlines asked for.
+      const frame = (
+        await env.host.document.collection<{ frames: string[] }>(
+          "stories" as never,
+        )
+      )[0]!.frames[0]!;
+      const bound = await bindingOf(env, frame);
+      expect(bound.sizing).toBe("flow");
+      expect(bound.print).toEqual({ headings: false, gridlines: false });
+      const [geometry] = await env.host.document.elementGeometry([
+        { kind: "textFrame", id: frame } as ElementId,
+      ]);
+      const [, left, , right] = geometry!.bounds;
+      const widths = bound.table!.widths ?? [];
+      expect(right - left).toBeGreaterThanOrEqual(
+        widths.reduce((a, b) => a + b, 0) - 0.5,
+      );
+
+      // A cell edit keeps the pages; the undo of the placement takes them.
+      await setCell(env.objects, "A2", "First");
+      await refreshed();
+      expect((await pageIds()).length).toBe(pages.length);
+      for (let i = 0; i < 8 && (await pageIds()).length > before; i++)
+        await env.undo();
+      expect((await pageIds()).length).toBe(before);
+    });
+
     it("place — a range, a defined name and a print area, each one table in one undo step", async () => {
       covers("command:media.paged.sheet.command.place");
       await openBook(env);

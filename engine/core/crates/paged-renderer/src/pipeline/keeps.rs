@@ -54,6 +54,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+pub(super) mod settle;
+
 /// One forced break: line `line` of a paragraph opens the frame after
 /// `frame`, decided while `frame` began with line `frame_start`
 /// (`(paragraph, line)`) and held back `reserve_64` (1/64 pt) for its
@@ -148,6 +150,74 @@ fn with_next_break(spec: &KeepSpec, n: usize) -> usize {
     }
 }
 
+/// The break paragraph `p` needs where it and the paragraph after it landed;
+/// `None` when its keep options hold, or no break can help. Reads no
+/// paragraph after `p + 1`, so a pass can ask while it runs (`settle`).
+pub(super) fn paragraph_break(
+    placements: &[Vec<LinePlace>],
+    specs: &[KeepSpec],
+    p: usize,
+    reserved: &[i32],
+) -> Option<ForcedBreak> {
+    let (spec, lines) = (specs.get(p)?, placements.get(p)?);
+    if spec.is_inert() || lines.is_empty() {
+        return None;
+    }
+    let n = lines.len();
+    let mut want: Option<usize> = None;
+
+    // Within-paragraph keeps: look at the paragraph's first break.
+    if let Some(k) = (1..n)
+        .find(|&i| matches!((lines[i - 1].frame, lines[i].frame), (Some(a), Some(b)) if a != b))
+    {
+        want = within_paragraph_break(spec, n, k);
+    }
+
+    // Keep with next: the next paragraph's first lines must share the
+    // frame of this paragraph's last line.
+    if spec.with_next > 0 {
+        if let (Some(last_frame), Some(next_lines)) = (lines[n - 1].frame, placements.get(p + 1)) {
+            if !next_lines.is_empty() {
+                let need = (spec.with_next as usize).min(next_lines.len());
+                let together = next_lines
+                    .iter()
+                    .take_while(|l| l.frame == Some(last_frame))
+                    .count();
+                if together < need {
+                    let b = with_next_break(spec, n);
+                    want = Some(want.map_or(b, |w| w.min(b)));
+                }
+            }
+        }
+    }
+
+    let b = want?;
+    // A line that already opens its frame cannot be helped by a break.
+    let (false, Some(frame)) = (lines[b].opens_frame, lines[b].frame) else {
+        return None;
+    };
+    Some(ForcedBreak {
+        line: b as u32,
+        frame,
+        frame_start: frame_opener(placements, p, frame),
+        reserve_64: reserved.get(frame).copied().unwrap_or(0),
+    })
+}
+
+/// The line that opened `frame`, which holds a line of paragraph `p`.
+fn frame_opener(placements: &[Vec<LinePlace>], p: usize, frame: usize) -> Option<(u32, u32)> {
+    placements[..=p]
+        .iter()
+        .enumerate()
+        .rev()
+        .find_map(|(q, lines)| {
+            lines
+                .iter()
+                .position(|l| l.opens_frame && l.frame == Some(frame))
+                .map(|i| (q as u32, i as u32))
+        })
+}
+
 /// Forced breaks for the next pass: top-level paragraph index → the line
 /// (within that paragraph) that must open the next frame, with where that
 /// was decided.
@@ -171,60 +241,9 @@ pub(super) fn keep_breaks(
         .filter(|(p, _)| applied.contains(p))
         .map(|(&p, &b)| (p, b))
         .collect();
-    // The line that opened each frame in this pass.
-    let mut starts: HashMap<usize, (u32, u32)> = HashMap::new();
-    for (p, lines) in placements.iter().enumerate() {
-        for (i, l) in lines.iter().enumerate() {
-            if let (true, Some(f)) = (l.opens_frame, l.frame) {
-                starts.entry(f).or_insert((p as u32, i as u32));
-            }
-        }
-    }
-    for (p, lines) in placements.iter().enumerate() {
-        let Some(spec) = specs.get(p) else { continue };
-        if spec.is_inert() || lines.is_empty() {
+    for p in 0..placements.len() {
+        let Some(fresh) = paragraph_break(placements, specs, p, reserved) else {
             continue;
-        }
-        let n = lines.len();
-        let mut want: Option<usize> = None;
-
-        // Within-paragraph keeps: look at the paragraph's first break.
-        if let Some(k) = (1..n)
-            .find(|&i| matches!((lines[i - 1].frame, lines[i].frame), (Some(a), Some(b)) if a != b))
-        {
-            want = within_paragraph_break(spec, n, k);
-        }
-
-        // Keep with next: the next paragraph's first lines must share the
-        // frame of this paragraph's last line.
-        if spec.with_next > 0 {
-            if let (Some(last_frame), Some(next_lines)) =
-                (lines[n - 1].frame, placements.get(p + 1))
-            {
-                if !next_lines.is_empty() {
-                    let need = (spec.with_next as usize).min(next_lines.len());
-                    let together = next_lines
-                        .iter()
-                        .take_while(|l| l.frame == Some(last_frame))
-                        .count();
-                    if together < need {
-                        let b = with_next_break(spec, n);
-                        want = Some(want.map_or(b, |w| w.min(b)));
-                    }
-                }
-            }
-        }
-
-        let Some(b) = want else { continue };
-        // A line that already opens its frame cannot be helped by a break.
-        let (false, Some(frame)) = (lines[b].opens_frame, lines[b].frame) else {
-            continue;
-        };
-        let fresh = ForcedBreak {
-            line: b as u32,
-            frame,
-            frame_start: starts.get(&frame).copied(),
-            reserve_64: reserved.get(frame).copied().unwrap_or(0),
         };
         next.entry(p as u32)
             .and_modify(|e| {

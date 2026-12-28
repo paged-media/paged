@@ -65,6 +65,8 @@ mod equations;
 mod font_table;
 mod footnotes;
 pub mod geom;
+mod grow;
+pub use grow::DEFAULT_MAX_GENERATED_PAGES;
 pub mod image_adjust;
 mod image_convert;
 mod image_decode;
@@ -1365,185 +1367,11 @@ struct PostLayoutCtx {
 /// each style / story landed and re-run so running headers + page-number
 /// cross-references resolve against the CURRENT layout. The re-run is
 /// gated; documents without those features build in a single pass.
-/// Cap on generated pages for a growing story whose rule sets none.
-pub const DEFAULT_MAX_GENERATED_PAGES: u32 = 2000;
-
-/// Cap on build passes the page-growth loop may spend. Growth by estimate
-/// needs one or two; the doubling fallback reaches the default page cap in
-/// ~11.
-const MAX_GROW_PASSES: usize = 24;
-
-/// Build the document. Stories with a grow rule (ADR 026) get
-/// generated pages until they no longer overset: each pass materialises the
-/// current counts ([`Document::with_generated_pages`]) and builds. A story
-/// that still oversets grows by the frames its dropped lines need
-/// ([`grow_estimate`]), or doubles its count when the pass gives no
-/// estimate; one that fits drops the trailing generated frames that
-/// received no line. The counts start from the previous layout's
-/// (`grow_hint`), clamped to each rule's current page cap. A document
-/// without grow rules is built exactly once, as before.
 pub fn build_document(
     document: &Document,
     options: &PipelineOptions,
 ) -> anyhow::Result<BuiltDocument> {
-    if let Some((document, options)) = paintable::reduced(document, options) {
-        return build_document(&document, &options);
-    }
-    let growing = document.growing_stories();
-    if growing.is_empty() {
-        return build_document_fixed(document, options, true);
-    }
-    let caps: HashMap<String, u32> = document
-        .stories
-        .iter()
-        .filter_map(|s| {
-            s.story.grow.as_ref().map(|g| {
-                (
-                    s.self_id.clone(),
-                    g.max_pages.unwrap_or(DEFAULT_MAX_GENERATED_PAGES),
-                )
-            })
-        })
-        .collect();
-    let cap_of = |story: &str| {
-        caps.get(story)
-            .copied()
-            .unwrap_or(DEFAULT_MAX_GENERATED_PAGES)
-    };
-    // The previous layout's counts, clamped to the CURRENT cap: a rule
-    // whose `max_pages` was lowered must not keep the pages it had.
-    let mut counts: HashMap<String, u32> = growing
-        .iter()
-        .map(|s| {
-            let hinted = options
-                .grow_hint
-                .and_then(|h| h.borrow().get(s).copied())
-                .unwrap_or(0);
-            (s.clone(), hinted.min(cap_of(s)))
-        })
-        .collect();
-    // Overset passes that grew a story by estimate. Past
-    // `MAX_ESTIMATED_GROWS` the story doubles instead, so a story the
-    // estimate cannot size still reaches its cap in a few passes.
-    let mut estimated: HashMap<&str, usize> = HashMap::new();
-
-    let carry = KeepSeedStore::default();
-    let mut carrying = options.clone();
-    if carrying.keep_carry.is_none() {
-        carrying.keep_carry = Some(&carry);
-    }
-    let options = &carrying;
-
-    let mut pass = 0;
-    loop {
-        let grown = document.with_generated_pages(&counts);
-        // Only the first pass may adopt the previous build's pages: a later
-        // one would find the first pass's discarded pages there.
-        let mut built = build_document_fixed(&grown, options, pass == 0)?;
-        pass += 1;
-        paged_compose::perf::count(|c| c.grow_passes += 1);
-        built.grow_passes = pass;
-        let mut changed = false;
-        for story in &growing {
-            let count = counts[story];
-            // A story needs another page when it drops text, or when a
-            // note of its has no column or frame left to continue in
-            // (C-44): the grow rule paginates notes as Word does. InDesign
-            // does not count a note's overset as the story's
-            // (`footnote-reflow-probe`: a split note past the last frame
-            // leaves `overflows` false), but its documents carry no grow
-            // rule — Word's (ADR 034) do.
-            let overset = built.diagnostics.items.iter().any(|d| {
-                matches!(
-                    d.code,
-                    crate::diagnostics::DiagnosticCode::OversetTextDropped
-                        | crate::diagnostics::DiagnosticCode::FootnoteOverflow
-                ) && d.story_id.as_deref() == Some(story.as_str())
-            });
-            if overset {
-                let tries = estimated.entry(story.as_str()).or_insert(0);
-                let grow_by = match grow_estimate(&built, story, count) {
-                    Some(n) if *tries < MAX_ESTIMATED_GROWS => {
-                        *tries += 1;
-                        n
-                    }
-                    _ => count.max(1),
-                };
-                let next = count.saturating_add(grow_by).min(cap_of(story));
-                if next != count {
-                    counts.insert(story.clone(), next);
-                    changed = true;
-                }
-            } else if count > 0 {
-                // Drop trailing generated frames that received no line and
-                // no note of the story's (a page grown for a note's
-                // continuation holds only that).
-                let lines = built.story_layout(story);
-                let mut used = count;
-                while used > 0 {
-                    let id = paged_scene::grow::generated_frame_id(story, used);
-                    let page = paged_scene::grow::generated_page_id(story, used);
-                    let holds_note = built.pages.iter().any(|p| {
-                        p.id.as_str() == page
-                            && p.footnotes.iter().any(|f| f.host_story_id == *story)
-                    });
-                    if holds_note
-                        || lines
-                            .iter()
-                            .any(|l| l.frame_id.as_deref() == Some(id.as_str()))
-                    {
-                        break;
-                    }
-                    used -= 1;
-                }
-                if used != count {
-                    counts.insert(story.clone(), used);
-                    changed = true;
-                }
-            }
-        }
-        if !changed || pass >= MAX_GROW_PASSES {
-            if let Some(hint) = options.grow_hint {
-                *hint.borrow_mut() = counts;
-            }
-            return Ok(built);
-        }
-    }
-}
-
-/// How many overset passes may size a story's growth by estimate before
-/// the loop falls back to doubling.
-const MAX_ESTIMATED_GROWS: usize = 4;
-
-/// The generated frames an overset story still needs, estimated from the
-/// pass that oversetted: the summed line heights it laid out past its
-/// chain's end, over the line heights a generated frame took in that pass
-/// (before any page was generated: the chain's last frame). Line heights,
-/// not line counts, so text pasted at another leading is sized at its own.
-/// `None` when the pass gives no measure; the caller then doubles.
-fn grow_estimate(built: &BuiltDocument, story: &str, count: u32) -> Option<u32> {
-    let m = built.overset.get(story)?;
-    let (taken, frames) = if count > 0 {
-        let taken: i64 = m
-            .frame_heights_64
-            .iter()
-            .filter(|(id, _)| {
-                paged_scene::grow::generated_frame_ordinal(story, id).is_some_and(|k| k <= count)
-            })
-            .map(|(_, h)| *h)
-            .sum();
-        (taken, i64::from(count))
-    } else {
-        let lines = built.story_layout(story);
-        let last = lines.iter().rev().find_map(|l| l.frame_id.as_deref())?;
-        (m.frame_heights_64.get(last).copied()?, 1)
-    };
-    if taken <= 0 || m.dropped_height_64 <= 0 {
-        return None;
-    }
-    // ceil(dropped / (taken / frames))
-    let need = (m.dropped_height_64 * frames + taken - 1) / taken;
-    u32::try_from(need.max(1)).ok()
+    grow::build(document, options)
 }
 
 /// Build `document` exactly as given (no page growth).

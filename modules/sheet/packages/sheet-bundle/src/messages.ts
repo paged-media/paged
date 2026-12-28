@@ -200,6 +200,9 @@ export const NOTICES = defineMessages("sheet.notice", {
     "Pasted {rows} × {cols}: {cells, plural, one {# cell} other {# cells}}.",
   cantCopy: "Can't copy: {reason}.",
   cantPaste: "Can't paste: {reason}.",
+  placeRange: "place the range",
+  firstRows:
+    "The pages show the first {shown, plural, other {#}} of {total, plural, other {# rows}}. The workbook has them all: select other rows there and place them.",
 });
 
 /** The grid panel. */

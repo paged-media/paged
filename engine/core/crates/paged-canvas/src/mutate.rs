@@ -2122,11 +2122,7 @@ mod tests {
             .iter()
             .find_map(|p| p.table.as_ref())
             .unwrap();
-        let c = table
-            .cells
-            .iter()
-            .find(|c| c.coords() == Some((col, row)))
-            .unwrap();
+        let c = table.cell_at(col, row).unwrap();
         c.paragraphs
             .iter()
             .flat_map(|p| p.runs.iter())
@@ -2214,11 +2210,7 @@ mod tests {
             .iter()
             .find_map(|p| p.table.as_ref())
             .unwrap();
-        let c = table
-            .cells
-            .iter()
-            .find(|c| c.coords() == Some((0, 0)))
-            .unwrap();
+        let c = table.cell_at(0, 0).unwrap();
         assert_eq!(c.paragraphs.len(), 2, "cell split into two paragraphs");
         // Cell-local text contract: "one" + \n + "two".
         assert_eq!(read_cell(&doc, 0, 0), "onetwo"); // read_cell flattens runs; \n is paragraph break
@@ -2230,11 +2222,7 @@ mod tests {
             .iter()
             .find_map(|p| p.table.as_ref())
             .unwrap();
-        let c = table
-            .cells
-            .iter()
-            .find(|c| c.coords() == Some((0, 0)))
-            .unwrap();
+        let c = table.cell_at(0, 0).unwrap();
         assert_eq!(c.paragraphs.len(), 1, "undo must merge cell paragraphs");
         assert_eq!(read_cell(&doc, 0, 0), "onetwo");
     }

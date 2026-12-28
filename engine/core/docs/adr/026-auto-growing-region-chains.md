@@ -213,3 +213,16 @@ emit signature "Fixed in 027". The page index is still hashed into it
 [implementation plan of ADR 027](../design/incremental-flow-plan.md). Its §0 gives 149 ms
 native and 178 ms in wasm for one typed character on that document, measured at `6dea692`
 before the steps of that plan.
+
+## Amendment — 2026-12-28: a table's rows count as content
+
+The growth loop dropped a generated page that held no line of the story. A table's lines were
+recorded under the frame the table starts in, so every later page of it looked empty: the loop
+grew, fitted, dropped the pages and grew again until its passes ran out, and the story kept
+whatever count the last pass had, with rows cut off.
+
+- A cell's line names the frame its row stands in (`LineLayout::frame_id`).
+- Rows add their heights to the story's measure (`pipeline/grow.rs`, `measure_rows`). A page of
+  empty cells is content, and a table's overset sizes the next pass instead of doubling it.
+- A count that oversetted is not returned to. A row taller than every frame is placed only in a
+  frame that has another after it, so such a table keeps one empty page at its end.

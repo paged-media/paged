@@ -250,6 +250,42 @@ describe("sheet_lower_native_table: merges → setCellSpan", () => {
     ]);
   });
 
+  it("spreads no list as long as the table into a call", () => {
+    // Chrome's call stack holds about 100,000 arguments, and a table of
+    // 5,000 rows has more ops; Bun's holds far more, so the arguments are
+    // counted here rather than run into.
+    const rows = 2_000;
+    const content: LoweredContent = {
+      ...CONTENT,
+      cols: [0, 1, 2, 3, 4].map((index) => ({ index, widthPt: 60 })),
+      rows: Array.from({ length: rows }, (_, index) => ({
+        index,
+        heightPt: 15,
+        cells: [0, 1, 2, 3, 4].map((col) => ({
+          col,
+          text: `${index}:${col}`,
+          align: "left" as const,
+        })),
+      })),
+      textInsetPt: 2,
+      noGridlines: true,
+    };
+    const push = Array.prototype.push;
+    let most = 0;
+    Array.prototype.push = function (this: unknown[], ...items: unknown[]) {
+      most = Math.max(most, items.length);
+      return push.apply(this, items);
+    };
+    let ops: Mutation[];
+    try {
+      ops = tableDecorOps(content, "Story/u1", "tbl9").ops;
+    } finally {
+      Array.prototype.push = push;
+    }
+    expect(ops.length).toBeGreaterThanOrEqual(rows * 5 * 2);
+    expect(most).toBeLessThan(rows);
+  });
+
   it("maps a sparse-column span to LOWERED column counts", () => {
     // Model cols 0..2 merged, but only model cols 0 and 2 are lowered —
     // the table span covers 2 table columns, not 3 model columns.

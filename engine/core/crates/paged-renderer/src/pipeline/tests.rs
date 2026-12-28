@@ -2901,7 +2901,7 @@ fn build_single_table_idml(table_attrs: &str, cell_attrs: &str) -> Vec<u8> {
     zip.finish().unwrap().into_inner()
 }
 
-fn inter_font_bytes() -> Vec<u8> {
+pub(super) fn inter_font_bytes() -> Vec<u8> {
     std::fs::read(
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/Inter.ttf"),
     )
@@ -6059,6 +6059,171 @@ fn growth_by_estimate_takes_two_builds() {
     let exact = build(&doc_with(460), &RefCell::new(hint.borrow().clone()));
     assert_eq!(exact.grow_passes, 1);
     assert_eq!(digests(&grown), digests(&exact));
+}
+
+/// A growing story of `n` paragraphs of uneven length, every one with widow
+/// control and every ninth a heading that stays with its text, as a Word
+/// document has them. `notes` puts a footnote on every 25th paragraph.
+fn kept_story(n: usize, notes: bool) -> (Document, String) {
+    let bytes = paged_gen::write_idml(&paged_gen::samples::reflow::build()).expect("idml");
+    let story_id = paged_gen::ids::self_id("reflow", "BodyStory", 0);
+    let mut doc = idml_import::import_idml_doc(&bytes).expect("import");
+    let story = doc
+        .stories
+        .iter_mut()
+        .find(|s| s.self_id == story_id)
+        .expect("body story");
+    story.story.grow = Some(paged_model::FlowGrowRule::default());
+    let mut template = story.story.paragraphs[0].clone();
+    template.runs.truncate(1);
+    let words = "The press room smelled of ink and warm paper before dawn. ".repeat(8);
+    story.story.paragraphs = (0..n)
+        .map(|k| {
+            let mut p = template.clone();
+            p.keep_lines_together = Some(true);
+            if k % 9 == 0 {
+                p.keep_with_next = Some(1);
+                p.runs[0].text = format!("Heading {k}");
+            } else {
+                p.runs[0].text = words[..60 + (k * 7919) % 380].to_string();
+            }
+            if notes && k % 25 == 3 {
+                let mut body = template.clone();
+                body.runs[0].text = format!("Note {k} says where this was read.");
+                p.footnotes = vec![paged_model::Footnote {
+                    self_id: Some(format!("fn{k}")),
+                    anchor: Some(5),
+                    paragraphs: vec![body],
+                }];
+            }
+            p
+        })
+        .collect();
+    (doc, story_id)
+}
+
+/// ADR 028, amendment of 2026-12-28 — breaks settled inside the pass are the
+/// breaks whole passes settle on, and a long story takes no more passes than
+/// a short one (it took one per page).
+#[test]
+fn keep_breaks_settle_inside_one_pass() {
+    let font = inter_font_bytes();
+    let build = |doc: &Document, whole: bool| {
+        super::keeps::settle::WHOLE_PASSES.set(whole);
+        let before = paged_compose::perf::snapshot();
+        let built = build_document(
+            doc,
+            &PipelineOptions {
+                font: Some(&font),
+                ..PipelineOptions::default()
+            },
+        )
+        .expect("build");
+        super::keeps::settle::WHOLE_PASSES.set(false);
+        let emits = paged_compose::perf::snapshot().since(&before).story_emits;
+        (built, emits)
+    };
+    let lines = |b: &BuiltDocument, story: &str| -> Vec<(Option<String>, u32, i64)> {
+        b.story_layout(story)
+            .iter()
+            .map(|l| {
+                (
+                    l.frame_id.clone(),
+                    l.paragraph_idx,
+                    (l.baseline_y_pt * 64.0).round() as i64,
+                )
+            })
+            .collect()
+    };
+    let digests =
+        |b: &BuiltDocument| -> Vec<u64> { b.pages.iter().map(|p| p.list.digest()).collect() };
+    let (doc, story) = kept_story(160, false);
+    let (whole, whole_emits) = build(&doc, true);
+    let (settled, emits) = build(&doc, false);
+    assert!(settled.pages.len() > 10, "{} pages", settled.pages.len());
+    assert_eq!(lines(&whole, &story), lines(&settled, &story));
+    assert_eq!(digests(&whole), digests(&settled));
+    assert!(emits < whole_emits, "{emits} passes against {whole_emits}");
+
+    let (long, _) = kept_story(480, false);
+    let long = build(&long, false).1;
+    assert!(
+        long <= emits + 2,
+        "{emits} passes at 160 paragraphs, {long} at 480"
+    );
+}
+
+/// The same with footnotes, where whole passes went wrong: the room for the
+/// notes was settled on a layout the keep breaks then moved on, so a page kept
+/// room for a note that had left it, and a page a note had reached had none
+/// and set its text over it. A settled pass reserves for the notes that are
+/// there.
+#[test]
+fn keep_breaks_settle_with_footnotes() {
+    let font = inter_font_bytes();
+    let (doc, story) = kept_story(400, true);
+    let built = build_document(
+        &doc,
+        &PipelineOptions {
+            font: Some(&font),
+            ..PipelineOptions::default()
+        },
+    )
+    .expect("build");
+    assert!(
+        built.diagnostics.items.is_empty(),
+        "{:?}",
+        built.diagnostics
+    );
+    let mut frames: Vec<(String, Vec<u32>)> = Vec::new();
+    for l in built.story_layout(&story) {
+        let id = l.frame_id.clone().expect("a placed line");
+        if frames.last().is_none_or(|(f, _)| *f != id) {
+            frames.push((id, Vec::new()));
+        }
+        frames.last_mut().expect("pushed").1.push(l.paragraph_idx);
+    }
+    let count = |(_, lines): &(String, Vec<u32>), p: u32| lines.iter().filter(|&&q| q == p).count();
+    let total = |p: u32| frames.iter().map(|f| count(f, p)).sum::<usize>();
+    let full = frames.iter().map(|(_, l)| l.len()).max().expect("frames");
+    let mut notes_seen = 0;
+    let mut placed_before: Option<u32> = None;
+    for pair in frames.windows(2) {
+        let (last, next) = (*pair[0].1.last().expect("line"), pair[1].1[0]);
+        if last == next {
+            let (a, b) = (count(&pair[0], last), count(&pair[1], last));
+            assert!(
+                a >= 2 && (b >= 2 || total(last) > a + b),
+                "{last}: {a} | {b}"
+            );
+        } else {
+            assert_ne!(last % 9, 0, "heading {last} stands alone at a page's foot");
+        }
+        // The reference stands in its paragraph's first line.
+        let noted = pair[0]
+            .1
+            .iter()
+            .any(|&p| p % 25 == 3 && placed_before != Some(p));
+        placed_before = Some(last);
+        notes_seen += usize::from(noted);
+        // Widow control moves one line at most, a heading its own line and
+        // the first lines of its text.
+        if noted {
+            assert!(
+                pair[0].1.len() < full,
+                "{}: a note and a full frame of text",
+                pair[0].0
+            );
+        } else {
+            assert!(
+                pair[0].1.len() + 3 >= full,
+                "{}: {} of {full} lines and no note",
+                pair[0].0,
+                pair[0].1.len()
+            );
+        }
+    }
+    assert!(notes_seen > 3, "{notes_seen} pages with notes");
 }
 
 #[test]

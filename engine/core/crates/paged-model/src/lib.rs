@@ -34,6 +34,7 @@ pub mod affine;
 mod anchored;
 pub mod appearance;
 mod canvas_layout;
+mod table_cells;
 pub use canvas_layout::{
     canvas_layout, CanvasPage, CanvasSlot, PageArrangement, PageBinding, PageJoin, PageJoins,
     CANVAS_PAGE_GAP_PT,
@@ -8358,9 +8359,7 @@ pub fn cell_paragraphs_in<'a>(
     row: u32,
 ) -> Option<&'a Vec<Paragraph>> {
     table_in(paragraphs, table_id)?
-        .cells
-        .iter()
-        .find(|c| c.coords() == Some((col, row)))
+        .cell_at(col, row)
         .map(|c| &c.paragraphs)
 }
 
@@ -8372,9 +8371,7 @@ pub fn cell_paragraphs_in_mut<'a>(
     row: u32,
 ) -> Option<&'a mut Vec<Paragraph>> {
     table_in_mut(paragraphs, table_id)?
-        .cells
-        .iter_mut()
-        .find(|c| c.coords() == Some((col, row)))
+        .cell_at_mut(col, row)
         .map(|c| &mut c.paragraphs)
 }
 

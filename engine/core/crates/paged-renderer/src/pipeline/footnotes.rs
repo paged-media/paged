@@ -892,45 +892,50 @@ pub(super) struct BodyStoryPageReset {
     stats: PipelineStats,
 }
 
+pub(super) fn snapshot_page(p: &BuiltPage) -> BodyStoryPageReset {
+    BodyStoryPageReset {
+        paths: p.list.paths.len(),
+        commands: p.list.commands.len(),
+        gradients: p.list.gradients.len(),
+        radial_gradients: p.list.radial_gradients.len(),
+        images: p.list.images.len(),
+        story_layout: p.story_layout.len(),
+        footnotes: p.footnotes.len(),
+        cell_rects: p.cell_rects.len(),
+        anchored_boxes: p.anchored_boxes.len(),
+        stats: p.stats,
+    }
+}
+
 pub(super) fn snapshot_body_story_reset(pages: &[BuiltPage]) -> Vec<BodyStoryPageReset> {
-    pages
-        .iter()
-        .map(|p| BodyStoryPageReset {
-            paths: p.list.paths.len(),
-            commands: p.list.commands.len(),
-            gradients: p.list.gradients.len(),
-            radial_gradients: p.list.radial_gradients.len(),
-            images: p.list.images.len(),
-            story_layout: p.story_layout.len(),
-            footnotes: p.footnotes.len(),
-            cell_rects: p.cell_rects.len(),
-            anchored_boxes: p.anchored_boxes.len(),
-            stats: p.stats,
-        })
-        .collect()
+    pages.iter().map(snapshot_page).collect()
+}
+
+pub(super) fn rollback_page(page: &mut BuiltPage, s: &BodyStoryPageReset) {
+    page.list.paths.truncate_to(s.paths);
+    page.list.commands.truncate(s.commands);
+    page.list.gradients.truncate(s.gradients);
+    page.list.radial_gradients.truncate(s.radial_gradients);
+    page.list.images.truncate(s.images);
+    page.story_layout.truncate(s.story_layout);
+    page.footnotes.truncate(s.footnotes);
+    page.cell_rects.truncate(s.cell_rects);
+    page.anchored_boxes.truncate(s.anchored_boxes);
+    // The glyph-run side channel indexes commands ABSOLUTELY, so a
+    // rolled-back pass leaves entries pointing past the end of the
+    // list — harmless while nothing renumbered commands, a real
+    // mis-address once W2's relocation remaps them.
+    if let Some(table) = page.list.glyph_runs.as_mut() {
+        table
+            .entries
+            .retain(|e| (e.command_index as usize) < s.commands);
+    }
+    page.stats = s.stats;
 }
 
 pub(super) fn rollback_body_story(pages: &mut [BuiltPage], snap: &[BodyStoryPageReset]) {
     for (page, s) in pages.iter_mut().zip(snap.iter()) {
-        page.list.paths.truncate_to(s.paths);
-        page.list.commands.truncate(s.commands);
-        page.list.gradients.truncate(s.gradients);
-        page.list.radial_gradients.truncate(s.radial_gradients);
-        page.list.images.truncate(s.images);
-        page.story_layout.truncate(s.story_layout);
-        page.footnotes.truncate(s.footnotes);
-        page.cell_rects.truncate(s.cell_rects);
-        page.anchored_boxes.truncate(s.anchored_boxes);
-        // The glyph-run side channel indexes commands ABSOLUTELY, so a
-        // rolled-back pass leaves entries pointing past the end of the
-        // list — harmless while nothing renumbered commands, a real
-        // mis-address once W2's relocation remaps them.
-        if let Some(table) = page.list.glyph_runs.as_mut() {
-            table
-                .entries
-                .retain(|e| (e.command_index as usize) < s.commands);
-        }
-        page.stats = s.stats;
+        rollback_page(page, s);
     }
 }
 

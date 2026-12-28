@@ -632,7 +632,7 @@ pub(super) struct PlacedFloat {
 /// Engine ADR 1050 — a story's floats: the objects whose
 /// [`paged_model::AnchoredLayout`] is set (a Word float), laid out by
 /// Word's rules rather than InDesign's.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(super) struct FloatState {
     /// The paragraph about to be laid out has wrapping objects to place
     /// before its first line is composed.
