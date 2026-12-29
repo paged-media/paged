@@ -659,6 +659,225 @@
       ],
       "extensions": [".ts", ".tsx"],
       "baseline": []
+    },
+    {
+      "name": "csv-reader",
+      "description": "read comma- or tab-separated text with paged-data-store's reader (read.rs: the csv crate, the delimiter sniffed, a byte-order mark dropped), never with a scanner of your own: the copies differ in what they do with an unclosed quote, an empty line and a ragged row. A sheet reads into typed cells and a data merge refuses what the other readers mend, but the records under both are the same; the patterns are the csv crate's reader, a doubled quote read as one quote in a hand-written scanner, a table split at line breaks and tabs, and the names such readers have",
+      "owner": ["engine/core/crates/paged-data-store/src/read.rs"],
+      "patterns": [
+        "\\bcsv::ReaderBuilder\\b",
+        "^\\s*if chars\\.peek\\(\\) == Some\\(&'\"'\\) \\{",
+        "\\(true, '\"'\\) if \\w+\\.peek\\(\\)",
+        "=== '\"' && \\w+\\[\\w+ \\+ 1\\] === '\"'",
+        "split\\([\"']\\\\n[\"']\\)\\.map\\(\\(?\\w+\\)? => \\w+\\.split\\([\"']\\\\t[\"']\\)\\)",
+        "\\bfn (parse_csv|parse_tsv|sniff_delimiter|parse_records\\(text)\\b",
+        "\\bfunction (parseCsv|parseTsv|sniffDelimiter|tsvToRows)\\b"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "apps/editor/apps/canvas/src/plugins/plugin-clipboard.ts",
+        "apps/editor/scripts/direct-layout-inventory.mjs",
+        "engine/core/crates/paged-data-lower/src/merge_source.rs",
+        "engine/core/crates/paged-data-store/tests/it.rs",
+        "modules/data/data-conformance/tests/it/oracle.rs",
+        "modules/data/packages/data-bundle/test/merge-real-core.spec.ts",
+        "modules/sheet/packages/sheet-bundle/src/session-helpers.ts",
+        "modules/sheet/sheet-js/src/core/csv.rs"
+      ]
+    },
+    {
+      "name": "preflight-rules",
+      "description": "judge a document for output with paged-preflight (its rules `links.missing`, `fonts.missing`, `text.overset`, `print.ppi`, …), reached as `paged.preflight` (the editor runs it in its worker, contract/engine-check.ts) or `paged preflight`; a panel words and places the engine's findings and decides nothing itself. The editor's copies have their own floor for a picture's resolution (150 ppi), count missing fonts for themselves and report findings under codes the engine does not have, and paged.publish's preflight is a PDF export whose diagnostics are counted; the patterns are a resolution floor or a comparison with one, a count of the missing fonts, those codes and a preflight function in TypeScript. Showing one item's fact (a story is overset, a font is missing) is not a judgement and is not matched",
+      "owner": ["engine/core/crates/paged-preflight/"],
+      "paths": [
+        "apps/**/src/",
+        "engine/core/crates/*/src/",
+        "modules/**/src/",
+        "platform/**/src/"
+      ],
+      "patterns": [
+        "\\b(LOW_RES\\w*_PPI|\\w+_CHECK_PPI) = \\d+",
+        "\\b\\w*[pP]pi\\b(\\.value| \\?\\? 0\\))? (<|>=) (LOW_RES\\w*_PPI|target(Ppi|\\.ppi))\\b",
+        "\\.filter\\(\\(?(\\w+)\\)? => \\1\\.isMissing\\)\\.length",
+        "\\bcode: [\"'](overset_text|missing_link|missing_font|low_resolution)[\"']",
+        "\\bfunction preflight\\("
+      ],
+      "extensions": [".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "apps/editor/apps/canvas/src/contract/assess.ts",
+        "apps/editor/apps/canvas/src/issues/layout-check.ts",
+        "apps/editor/apps/canvas/src/issues/publication-issues.ts",
+        "apps/editor/apps/canvas/src/panels/output/preflight-panel.tsx",
+        "apps/editor/apps/canvas/src/panels/output/publication-health-panel.tsx",
+        "apps/editor/apps/canvas/src/panels/pages/document-map-panel.tsx",
+        "apps/editor/apps/canvas/src/panels/pages/page-lenses.tsx",
+        "apps/editor/apps/canvas/src/panels/review/mode-inspectors.tsx",
+        "apps/editor/apps/canvas/src/panels/structure/links-panel.tsx",
+        "apps/editor/apps/canvas/src/panels/structure/links/links-model.ts",
+        "apps/editor/packages/shell/src/lib/export-readiness.ts",
+        "modules/data/packages/data-bundle/src/issues.ts",
+        "modules/publish/packages/publish-bundle/src/commands.ts"
+      ]
+    },
+    {
+      "name": "pdf-presets",
+      "description": "a named set of PDF settings is an export profile of paged-host-api (profiles.rs: `standard`, `print`, `print-marks`, `print-coated`, `screen`, …), and what a setting is when nobody names it is PdfExportOptions::default (options.rs); a host asks for the profiles (`paged.exportProfiles`) and sends a profile's name with the settings changed from it, never a table of its own. Another product's presets map onto the profiles in their adapter (paged-compat-ids-dom presets.rs, held to them by a test); the patterns are a TypeScript literal of PDF settings, a defaults table and a profile's name matched outside the owner",
+      "owner": [
+        "engine/core/crates/paged-host-api/src/profiles.rs",
+        "engine/core/crates/paged-host-api/src/options.rs"
+      ],
+      "paths": [
+        "apps/**/src/",
+        "engine/core/crates/*/src/",
+        "modules/**/src/",
+        "platform/**/src/"
+      ],
+      "patterns": [
+        "\\bcolorPolicy: [\"'](preserveNumbers|convertToDestination)[\"'],",
+        "\\bregistrationMarks: (true|false|marks)\\b",
+        "\\bconst PDF_(EXPORT|FORM)_DEFAULTS\\b",
+        "^\\s*\"(print|print-marks|print-coated|print-x1a|print-x3|press|proof|small|screen)\"( \\| \"[\\w-]+\")* => (PdfExportOptions|print_pictures|base|\\{)"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "apps/cli/src/mcp/host.ts",
+        "apps/editor/apps/canvas/src/contract/assess.ts",
+        "apps/editor/apps/canvas/src/panels/output/export-center-panel.tsx",
+        "apps/editor/packages/shell/src/chrome/export-pdf/options.ts",
+        "apps/editor/packages/shell/src/chrome/export-pdf/presets.ts",
+        "modules/publish/packages/publish-bundle/src/commands.ts"
+      ]
+    },
+    {
+      "name": "find-replace",
+      "description": "what a search matches and what a hit is replaced with is the engine's (paged-canvas find.rs, reached as the wire's findText and findReplace and as `paged.find` and `paged.findReplace`). The editor's replacementFor spells the replacement a second time, for a replace of one hit, and answers differently: an unknown `^x` stays in the text where the engine refuses it, and `$0` disappears where the engine writes it as it stands. The InDesign adapter translates another product's metacharacters into the engine's pattern mode and matches nothing itself; the patterns are the special characters' table (`^p` is a paragraph's end) and the names of such functions",
+      "owner": ["engine/core/crates/paged-canvas/src/find.rs"],
+      "allowReason": "InDesign's metacharacters are another grammar: the adapter turns them into the engine's pattern mode and searches with it",
+      "allow": ["engine/core/crates/paged-compat-ids-dom/src/dom/find.rs"],
+      "patterns": [
+        "^\\s*\\(?'p'(, _\\)| \\| '\\w')* => \"\\\\n\",",
+        "=== [\"']p[\"']\\) \\w+ \\+= [\"']\\\\n[\"']",
+        "\\b(function|fn) (replacementFor|replacementText|replacement_text|pattern_source|patternSource)\\b"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": ["apps/editor/apps/canvas/src/find/find-model.ts"]
+    },
+    {
+      "name": "alignment-arithmetic",
+      "description": "no core function aligns, distributes or spaces objects yet, so a script and the command line cannot: the arithmetic is TypeScript, in the editor's Align commands, in its anchor-point alignment and in the fix its alignment and equal-spacing constraints offer. The engine will own it; until then the rule keeps the copies from growing: use planAlign, or alignAnchorsOps for a path's points; the patterns are the gap that spaces objects evenly and the names of such functions",
+      "owner": [],
+      "paths": [
+        "apps/**/src/",
+        "engine/core/crates/*/src/",
+        "modules/**/src/",
+        "platform/**/src/"
+      ],
+      "patterns": [
+        "\\b(total|sizes|widths|heights|extent)\\b\\s*\\)\\s*/\\s*\\(\\s*\\w+(\\.length|\\.len\\(\\))?\\s*-\\s*1\\s*\\)",
+        "\\bfunction (plan)?([aA]lign|[dD]istribute|[sS]paceEvenly)(Items|Objects|Elements|Boxes|Frames|Anchors|Points|Selection)?(Ops|Moves|Plan)?\\s*\\((?=\\s*$|.*(targets|boxes|items|args))",
+        "\\bfn (align|distribute|space)_(items|objects|elements|boxes|frames|anchors|points|selection|evenly)\\b"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "apps/editor/apps/canvas/src/commands/align-plan.ts",
+        "apps/editor/apps/canvas/src/constraints/evaluate.ts",
+        "apps/editor/apps/canvas/src/panels/inspector/anchor-points.ts"
+      ]
+    },
+    {
+      "name": "length-units",
+      "description": "points per unit come from one table a language: PT_PER_UNIT and parseLength of @paged-media/helpers (units.ts), and UNITS of the engine's object model (paged-script object_model.rs). A document's pixel is a point; only a data expression's `px` is CSS's 1/96 inch, by its own decision (modules/data ADR 558). The other tables disagree on which units there are, and that is how a length means one thing in a field and another on the command line; the patterns are the factor between millimetres and points or inches, written out. Tests write it out on purpose, so only sources are looked at",
+      "owner": [
+        "platform/shared/helpers/src/units.ts",
+        "engine/core/crates/paged-script/src/object_model.rs"
+      ],
+      "paths": [
+        "apps/**/src/",
+        "engine/core/crates/*/src/",
+        "modules/**/src/",
+        "platform/**/src/"
+      ],
+      "allowReason": "the public SDK cannot import the private helpers, and a test holds its table to theirs; ExtendScript's UnitValue converts with the factors InDesign answers, units paged does not have among them",
+      "allow": [
+        "platform/extensions/packages/plugin-sdk/src/object-schema.ts",
+        "engine/core/crates/paged-compat-ids-dom/src/es/prelude.js"
+      ],
+      "patterns": [
+        "^(?!\\s*(//|\\*)).*\\b72(\\.0)?(_?f(32|64))?\\)?\\s*/\\s*25\\.4",
+        "\\b25\\.4(_?f(32|64))?\\)?\\s*/\\s*72\\b",
+        "\\b25\\.4(_?f(32|64))?\\)?\\s*\\*\\s*72\\b",
+        "\\bmm: 25\\.4\\b",
+        "\\b2\\.834_?[56]",
+        "\\b0\\.352_?7"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs", ".js"],
+      "baseline": [
+        "apps/editor/apps/canvas/src/commands/insert/replace-picture-sheet.tsx",
+        "apps/editor/apps/canvas/src/overlays/tab-ruler-marks.tsx",
+        "apps/editor/apps/canvas/src/panels/output/print-check.tsx",
+        "apps/editor/packages/shell/src/lib/export-readiness.ts",
+        "apps/editor/packages/shell/src/state/new-document-presets.ts",
+        "engine/core/crates/paged-data-core/src/property.rs",
+        "engine/core/crates/paged-host-api/src/options.rs",
+        "engine/core/crates/paged-introspect/src/schema.rs",
+        "modules/draw/crates/draw-dxf/src/read.rs",
+        "modules/draw/crates/draw-dxf/src/write.rs",
+        "modules/image/glue/src/panels/sections/image-dialogs.tsx",
+        "modules/image/glue/src/workspace.ts"
+      ]
+    },
+    {
+      "name": "calendar-arithmetic",
+      "description": "days to a date, a date to days and leap years are paged-fmt's calendar.rs (days_from_civil, civil_from_days); a timestamp, a weekday or a serial date is written from its answer. The copies are private to a crate that needed one date; the patterns are the days of a 400-year era and the leap-year rule",
+      "owner": ["engine/core/crates/paged-fmt/src/calendar.rs"],
+      "patterns": [
+        "\\b146_?097\\b",
+        "% 400 ?={2,3} ?0\\b",
+        "\\.is_multiple_of\\(400\\)"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "engine/core/crates/paged-canvas/src/review.rs",
+        "engine/core/crates/paged-jobs/src/spec.rs",
+        "engine/core/crates/paged-model/src/word_field.rs",
+        "engine/core/crates/paged-pdf-annots/src/text.rs",
+        "engine/core/crates/paged-serve/src/admin.rs",
+        "modules/sheet/sheet-fn/src/families/fin2.rs",
+        "modules/sheet/sheet-xlsx/src/ods.rs"
+      ]
+    },
+    {
+      "name": "eps-bounding-box",
+      "description": "an EPS file's box is read by paged-sniff's dsc.rs (paged-ps re-exports it): the high-resolution comment before the plain one, `(atend)` followed to the trailer. The copies stop at the header or read the plain box only; the patterns are a read of the comment (a file that only holds an EPS does not match)",
+      "owner": ["engine/core/crates/paged-sniff/src/dsc.rs"],
+      "patterns": [
+        "\\(b?[\"']%%(HiRes)?BoundingBox:[\"']\\)",
+        "\\bfind\\([\"'](HiRes)?BoundingBox[\"']\\)",
+        "/\\^?%%(\\(\\?:HiRes\\)\\?|HiRes)?BoundingBox"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "engine/core/crates/paged-raster/src/eps.rs",
+        "modules/draw/packages/draw-bundle/src/io/vector-files.ts",
+        "platform/shared/ooxml/src/media.rs"
+      ]
+    },
+    {
+      "name": "page-list",
+      "description": "a page list (`1-3,5`, counted from 1) is read by paged-host's parse_page_list (render.rs). The copies disagree: whether pages count from 0 or 1, whether `7-3` is refused or turned round, whether a page past the end is refused or left out; the patterns are the regular expression of a page or a span of pages in TypeScript, and the refusals such a parser words in Rust",
+      "owner": ["engine/core/crates/paged-host/src/"],
+      "patterns": [
+        "\\^\\(\\\\d\\+\\)(\\\\s\\*)?\\(\\?:(\\\\s\\*)?-\\\\s\\*\\(\\\\d\\+\\)\\)\\?",
+        "\\bpages\\b\\W.*is not a page number",
+        "\\bpages wants FROM-TO"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "apps/editor/apps/canvas/src/panels/output/export-targets.ts",
+        "engine/core/crates/paged-export-pdf/src/bin/paged-export.rs",
+        "engine/core/crates/paged-jobs/src/ops.rs",
+        "modules/publish/packages/publish-bundle/src/commands.ts"
+      ]
     }
   ]
 }
