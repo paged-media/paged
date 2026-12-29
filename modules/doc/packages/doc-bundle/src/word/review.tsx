@@ -89,10 +89,12 @@ export type ReviewCommandName = keyof typeof REVIEW_COMMAND;
 export const REVIEW_PANEL = "media.paged.doc.panel.review";
 export const REVIEW_BAND = "media.paged.doc.marginBand.markup";
 
-/** Word's review keys (Word for Mac): Track Changes and New Comment. */
+/** Word's review keys, on Cmd and on Ctrl: Track Changes and New Comment. */
 export const REVIEW_KEYS: ReadonlyArray<{ key: string; command: string }> = [
   { key: "cmd+shift+e", command: REVIEW_COMMAND.toggleTrackChanges },
+  { key: "ctrl+shift+e", command: REVIEW_COMMAND.toggleTrackChanges },
   { key: "cmd+alt+m", command: REVIEW_COMMAND.newComment },
+  { key: "ctrl+alt+m", command: REVIEW_COMMAND.newComment },
 ];
 
 const TITLES: Record<ReviewCommandName, () => string> = {

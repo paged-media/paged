@@ -51,6 +51,7 @@
 pub mod batch_handles;
 pub mod blank;
 pub mod camera;
+pub mod caret_step;
 pub mod channel;
 mod comment_export;
 /// Engine ADR 1314 — progressive composition: the reduced document a
@@ -93,6 +94,7 @@ pub mod snapshot;
 mod snapshot_story;
 pub mod svg_io;
 pub mod template;
+mod text_clip;
 mod text_snapshot;
 pub mod undo_label;
 mod unheld_stories;

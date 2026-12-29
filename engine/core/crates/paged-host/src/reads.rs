@@ -36,6 +36,7 @@ pub fn is_read(kind: &MainToWorkerKind) -> bool {
             | K::RequestCollection { .. }
             | K::RequestFrameChain { .. }
             | K::RequestStoryContent { .. }
+            | K::ExportText { .. }
             | K::RequestStyleProperties { .. }
             | K::RequestDocumentPlaceholders
             | K::RequestColorPreview { .. }

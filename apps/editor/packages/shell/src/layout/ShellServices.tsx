@@ -43,6 +43,7 @@ import { RecoveryPrompt } from "../chrome/RecoveryPrompt";
 import { ReplaceDocumentPrompt } from "../chrome/ReplaceDocumentPrompt";
 import { DemoOverlay, DemoSpotlight } from "../demo/overlay";
 import { ChromeChordDialog } from "../focus/ChromeChordDialog";
+import { useDropdownsHandBack } from "../focus/dropdown-return";
 import { DropIntentOverlay } from "../overlays/drop-intent-overlay";
 import { useChromeRegions } from "../state/chrome-regions";
 import { EditContextController } from "../state/edit-context-controller";
@@ -86,6 +87,7 @@ export function ShellNotices({ notices }: { notices?: ReactNode }) {
 export function ShellServices({ sinks }: { sinks: ShellSinks }) {
   const strings = useStrings();
   const chrome = useChromeRegions();
+  useDropdownsHandBack();
   return (
     <>
       {chrome.has("palette") && (

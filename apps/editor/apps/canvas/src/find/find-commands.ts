@@ -153,7 +153,7 @@ export const FIND_MENU_ITEMS: RouteContribution[] = [
 ];
 
 /** The host's keys: Cmd+F find, Cmd+Alt+F (InDesign's Find/Change) and
- *  Ctrl+H replace, Cmd+J go to page (InDesign's). Word's Cmd+H and
+ *  Ctrl+H replace, Cmd+J and Ctrl+J go to page (InDesign's). Word's Cmd+H and
  *  Cmd+G are paged.doc's, scoped to a Word document. */
 export const FIND_KEYBINDINGS: KeybindingContribution[] = [
   { key: "cmd+f", command: PAGED_EDIT_FIND, when: hasDocument },
@@ -161,4 +161,5 @@ export const FIND_KEYBINDINGS: KeybindingContribution[] = [
   { key: "cmd+alt+f", command: PAGED_EDIT_REPLACE, when: hasDocument },
   { key: "ctrl+h", command: PAGED_EDIT_REPLACE, when: hasDocument },
   { key: "cmd+j", command: PAGED_EDIT_GO_TO, when: hasDocument },
+  { key: "ctrl+j", command: PAGED_EDIT_GO_TO, when: hasDocument },
 ];

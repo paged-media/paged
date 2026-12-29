@@ -445,4 +445,24 @@ describe("every Word command's write (commands.ts)", () => {
       expect(["cmd+s", "cmd+p", "cmd+\\", "cmd+shift+p"]).not.toContain(k.key);
     }
   });
+
+  it("every Cmd shortcut has its Ctrl version; the indents are each platform's own", () => {
+    const on = (platform: "mac" | "pc") =>
+      new Map(
+        WORD_KEYS.filter((k) => !k.on || k.on === platform).map((k) => [
+          k.key,
+          k.command,
+        ]),
+      );
+    const pc = on("pc");
+    for (const [key, command] of pc)
+      if (key.startsWith("cmd+"))
+        expect(pc.get(key.replace("cmd+", "ctrl+"))).toBe(command);
+    expect(pc.get("ctrl+r")).toBe(WORD_COMMAND.alignRight);
+    expect(pc.get("ctrl+m")).toBe(WORD_COMMAND.increaseIndent);
+    expect(pc.get("ctrl+shift+m")).toBe(WORD_COMMAND.decreaseIndent);
+    const mac = on("mac");
+    expect(mac.get("ctrl+shift+m")).toBe(WORD_COMMAND.increaseIndent);
+    expect(mac.get("cmd+shift+m")).toBe(WORD_COMMAND.decreaseIndent);
+  });
 });

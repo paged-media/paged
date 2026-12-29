@@ -31,7 +31,7 @@ import {
   createTypingCoalescer,
   rawClient,
 } from "../../src/ui/typing-coalescer";
-import { insertAt } from "../../src/ui/useTextEditing";
+import { insertAt } from "../../src/ui/text-editing/text-edits";
 
 /** A client whose replies the test releases one at a time. */
 function fakeClient() {
@@ -204,12 +204,36 @@ describe("the typing coalescer", () => {
     setMutationReportSink(client, null);
   });
 
-  test("an insert that asks for an undo run or a label of its own does not fold", async () => {
+  test("only inserts of one undo run fold, and the run goes with them", async () => {
+    const { client, sent, release } = fakeClient();
+    const c = createTypingCoalescer(client);
+    void c.client.mutate(ins(0, "a"), { coalesce: "word 1" });
+    void c.client.mutate(ins(1, "b"), { coalesce: "word 1" });
+    void c.client.mutate(ins(2, " "), { coalesce: "word 1" });
+    // The next word is a step of its own: what waits goes first.
+    void c.client.mutate(ins(3, "c"), { coalesce: "word 2" });
+    expect(texts(sent)).toEqual(["insertText:a", "insertText:b "]);
+    void c.client.mutate(ins(4, "d"), { coalesce: "word 2" });
+    await release();
+    await release();
+    expect(texts(sent)).toEqual([
+      "insertText:a",
+      "insertText:b ",
+      "insertText:cd",
+    ]);
+    expect(sent.map((s) => s.options)).toEqual([
+      { typing: true, coalesce: "word 1" },
+      { typing: true, coalesce: "word 1" },
+      { typing: true, coalesce: "word 2" },
+    ]);
+  });
+
+  test("an insert with a label of its own does not fold", async () => {
     const { client, sent } = fakeClient();
     const c = createTypingCoalescer(client);
     void c.client.mutate(ins(0, "a"));
-    void c.client.mutate(ins(1, "b"), { coalesce: "run" });
+    void c.client.mutate(ins(1, "b"), { label: "Paste" });
     expect(texts(sent)).toEqual(["insertText:a", "insertText:b"]);
-    expect(sent[1]!.options).toEqual({ coalesce: "run" });
+    expect(sent[1]!.options).toEqual({ label: "Paste" });
   });
 });

@@ -208,7 +208,9 @@ export function cellAabb(item: {
 }
 
 /** Build the wire `TableCell` ElementId from a cell selection. */
-export function tableCellElementId(cell: TableCellSelection): ElementId {
+export function tableCellElementId(
+  cell: Pick<TableCellSelection, "storyId" | "tableId" | "row" | "col">,
+): ElementId {
   return {
     kind: "tableCell",
     id: {

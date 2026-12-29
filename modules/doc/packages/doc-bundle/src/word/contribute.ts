@@ -24,7 +24,7 @@
 // share the context, so they share every contribution here.
 
 import type { BundleHost } from "@paged-media/plugin-api";
-import { documentStays, perDocument } from "@paged-media/helpers";
+import { documentStays, IS_MAC, perDocument } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import { documentHere } from "../document-here.js";
@@ -229,6 +229,7 @@ export function contributeWord(
   }
 
   for (const k of WORD_KEYS) {
+    if (k.on && (k.on === "mac") !== IS_MAC) continue;
     disposers.push(
       host.contribute.keybinding({
         key: k.key,

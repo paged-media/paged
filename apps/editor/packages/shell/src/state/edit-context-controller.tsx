@@ -60,7 +60,7 @@ import {
   useOptionalTool,
 } from "./tool-context";
 import type { ToolId } from "../registries/tool";
-import { canvasKeyYields } from "../focus/key-ownership";
+import { canvasKeyYields, isAppChord } from "../focus/key-ownership";
 import { isEscapeKey, useEscapeHandler } from "../interaction/escape-arbiter";
 import { useEditorKeys } from "./editor-root";
 import { useOptionalRegistries } from "./registries-context";
@@ -203,8 +203,15 @@ export function EditContextController() {
         return;
       }
 
-      // Mid sub-edit → the context owns every key.
+      // Mid sub-edit → the context owns every key, except a ⌘/Ctrl letter
+      // it does not take and that is no text key: ⌘S, ⌘K and ⌘F are the
+      // app's there as in any field (editor ADR 1262).
       if (onContentKey && isDirtyRef.current()) {
+        if (isAppChord(e)) {
+          onContentKey(e);
+          if (e.defaultPrevented) e.stopPropagation();
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onContentKey(e);

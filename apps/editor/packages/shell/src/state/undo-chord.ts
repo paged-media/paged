@@ -24,7 +24,8 @@
 
 /** What the pressed keys mean, or null when they are no undo chord. */
 export function undoChordOf(
-  e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">,
+  e: Pick<KeyboardEvent, "key"> &
+    Partial<Pick<KeyboardEvent, "metaKey" | "ctrlKey" | "altKey" | "shiftKey">>,
 ): "undo" | "redo" | null {
   const key = e.key.toLowerCase();
   if (key === "z" && (e.metaKey || e.ctrlKey))

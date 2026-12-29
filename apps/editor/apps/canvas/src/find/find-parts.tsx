@@ -23,8 +23,8 @@
 
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { useContentSelection } from "@paged-media/shell";
-import { color, radius } from "@paged-media/panel-kit";
+import { isComposingKey, useContentSelection } from "@paged-media/shell";
+import { color, keepFieldKeys, radius } from "@paged-media/panel-kit";
 import { KitCheckbox, KitSelect } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -179,6 +179,11 @@ export function fieldKeys(
   onEnter: (shift: boolean) => void,
   onEscape: () => void,
 ): void {
+  // Enter and Escape that end an input method's composition are its own.
+  if (isComposingKey(e.nativeEvent)) {
+    e.stopPropagation();
+    return;
+  }
   if (e.key === "Enter") {
     e.preventDefault();
     onEnter(e.shiftKey);
@@ -186,7 +191,7 @@ export function fieldKeys(
     e.preventDefault();
     onEscape();
   }
-  e.stopPropagation();
+  keepFieldKeys(e);
 }
 
 // --------------------------------------------------------------- dialog

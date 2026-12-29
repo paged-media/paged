@@ -308,6 +308,24 @@ impl CanvasModel {
         crate::geometry::word_bounds(&text, offset)
     }
 
+    /// `RequestCaretNav` — where the caret at `offset` goes in
+    /// `direction`: a line up or down on the laid-out lines, or a step along
+    /// the stream's text (engine ADR 1517). `None` when it stays.
+    pub fn caret_nav(
+        &self,
+        story_id: &str,
+        cell: &Option<crate::selection::TextCellAddr>,
+        offset: u32,
+        direction: crate::geometry::CaretDirection,
+    ) -> Option<u32> {
+        use crate::geometry::CaretDirection;
+        if matches!(direction, CaretDirection::Up | CaretDirection::Down) {
+            return crate::geometry::caret_nav(self.built(), story_id, cell, offset, direction);
+        }
+        let text = self.stream_byte_text(story_id, cell.as_ref())?;
+        crate::caret_step::caret_step(&text, offset, direction)
+    }
+
     /// W1.23 — the `[start, end)` byte span of the paragraph containing
     /// `offset`, per the stream's reconstructed byte string (paragraphs
     /// joined by the synthetic inter-paragraph `\n`). Backs the caret's

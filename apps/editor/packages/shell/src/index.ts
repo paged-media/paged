@@ -443,9 +443,19 @@ export {
   pinToPage,
   useContentSelection,
   useOptionalContentSelection,
+  type HeldFormat,
   type PagePin,
   type TypingStyle,
 } from "./state/content-selection-context";
+export { textEnd } from "./state/history-caret";
+export {
+  pressSelection,
+  sameStream,
+  selectionEnds,
+  selectionFrom,
+  textPlaceOf,
+  type TextPlace,
+} from "./state/selection-ends";
 export {
   StoryRangeProvider,
   unconvertedStoryRange,

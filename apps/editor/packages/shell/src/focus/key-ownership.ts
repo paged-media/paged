@@ -35,6 +35,8 @@
 // canvas's. A key that targets anything else belongs to that control
 // first, by the rules below.
 
+import { undoChordOf } from "../state/undo-chord";
+
 /** The attribute that marks a canvas keyboard surface. Its value names
  *  the surface: `viewport` or `text`. */
 export const CANVAS_SURFACE_ATTR = "data-canvas-surface";
@@ -162,6 +164,64 @@ export function isFormField(target: EventTarget | null | undefined): boolean {
   return (el as HTMLElement).isContentEditable === true;
 }
 
+/** The `<input>` types that hold no typed text. */
+const NO_TEXT_INPUTS = new Set([
+  "button",
+  "checkbox",
+  "color",
+  "file",
+  "image",
+  "radio",
+  "range",
+  "reset",
+  "submit",
+]);
+
+/** A form field with text of its own to edit: a dropdown, a checkbox and a
+ *  slider are form fields without one. */
+export function holdsTypedText(
+  target: EventTarget | null | undefined,
+): boolean {
+  const el = asElement(target);
+  if (!el || !isFormField(el) || el.tagName === "SELECT") return false;
+  return (
+    el.tagName !== "INPUT" || !NO_TEXT_INPUTS.has((el as HTMLInputElement).type)
+  );
+}
+
+/** The letters of the chords a text field answers itself: select all, copy,
+ *  cut, paste, undo, redo. */
+const FIELD_CHORDS: ReadonlySet<string> = new Set([
+  "a",
+  "c",
+  "v",
+  "x",
+  "y",
+  "z",
+]);
+
+/** Is this a ⌘/Ctrl letter that means nothing to text being typed, so that
+ *  it is the app's even there (⌘S, ⌘K, ⌘F)? */
+export function isAppChord(event: KeyOwnershipEvent): boolean {
+  return (
+    (event.metaKey === true || event.ctrlKey === true) &&
+    event.altKey !== true &&
+    event.key.length === 1 &&
+    !FIELD_CHORDS.has(event.key.toLowerCase())
+  );
+}
+
+/** Is this chord the focused text field's own (its copy, not the page
+ *  item's behind it)? */
+export function fieldOwnsChord(event: KeyOwnershipEvent): boolean {
+  return (
+    (event.metaKey === true || event.ctrlKey === true) &&
+    event.altKey !== true &&
+    FIELD_CHORDS.has(event.key.toLowerCase()) &&
+    holdsTypedText(event.target)
+  );
+}
+
 const ACTIVATABLE_ROLES = new Set([
   "button",
   "link",
@@ -247,7 +307,9 @@ export function insideKeyOwningContainer(
  *  - something upstream already took it (`defaultPrevented`) — a bubble
  *    listener runs after React's handlers, so a menu item that chose
  *    itself on Enter has said so by now;
- *  - focus is in a form field (not the canvas's own text input);
+ *  - focus is in a form field (not the canvas's own text input), but for an
+ *    undo or redo in one with no text of its own (a dropdown, a checkbox, a
+ *    slider: what it just changed is in the document's history);
  *  - focus is inside a dialog or an open menu (every key);
  *  - focus is inside a plugin's frame surface (extensions ADR 334): the
  *    surface handles its own keys, as a dialog does;
@@ -267,7 +329,8 @@ export function canvasKeyYields(event: KeyOwnershipEvent): boolean {
   const el = asElement(event.target);
   if (!el || isCanvasSurface(el)) return false;
   if (el.tagName === "BODY" || el.tagName === "HTML") return false;
-  if (isFormField(el)) return true;
+  if (isFormField(el) && (holdsTypedText(el) || undoChordOf(event) === null))
+    return true;
   if (closest(el, KEY_OWNING_CONTAINERS)) return true;
   if (closest(el, FRAME_SURFACE_SELECTOR)) return true;
   const key = event.key.toLowerCase();

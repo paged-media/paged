@@ -262,6 +262,7 @@ describe("the Find & Replace commands", () => {
       "cmd+alt+f→paged.edit.replace",
       "ctrl+h→paged.edit.replace",
       "cmd+j→paged.edit.goTo",
+      "ctrl+j→paged.edit.goTo",
     ]);
   });
 });

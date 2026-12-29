@@ -26,6 +26,7 @@ import {
   PAGE_KEYS,
   WIDGET_KEYS,
   canvasSurfaceOf,
+  fieldOwnsChord,
   compositeOwnsKey,
   insideFrameSurface,
   insideKeyOwningContainer,
@@ -404,7 +405,7 @@ export function targetOwnsKey(
     KeyboardEvent,
     "key" | "metaKey" | "ctrlKey" | "altKey" | "target" | "defaultPrevented"
   > &
-    Partial<Pick<KeyboardEvent, "isComposing" | "keyCode">>,
+    Partial<Pick<KeyboardEvent, "isComposing" | "keyCode" | "code">>,
 ): boolean {
   // A key that belongs to an input method composition (F-36): the IME's,
   // never a shortcut — the "v" of a romaji composition is not the
@@ -438,6 +439,8 @@ export function targetOwnsKey(
   // A dialog or an open menu owns every key but a Cmd/Ctrl chord: its
   // typeahead letters, Enter, Space, Escape (R9).
   if (!chord && insideKeyOwningContainer(target)) return true;
+  // A text field's own copy, paste, select all and undo.
+  if (fieldOwnsChord(event)) return true;
   // Enter and Space activate the focused button, link or checkbox.
   if (!chord && (key === "enter" || key === " ") && isActivatable(target)) {
     return true;
@@ -467,7 +470,15 @@ export function targetOwnsKey(
       !event.ctrlKey &&
       !event.altKey &&
       event.key.length === 1;
-    return isPureLetter || isWidgetKey || isPageKey;
+    // Option types a character of its own on a Mac (Ø, @, [): text, not
+    // the shortcut of the key it is on.
+    const isOptionCharacter =
+      event.altKey &&
+      !chord &&
+      event.key.length === 1 &&
+      event.code !== undefined &&
+      usPosition(event.code) !== key;
+    return isPureLetter || isOptionCharacter || isWidgetKey || isPageKey;
   }
   // A <select> walks its options with the arrows and the page keys, opens
   // on Enter and Space, and jumps to an option by its first letters

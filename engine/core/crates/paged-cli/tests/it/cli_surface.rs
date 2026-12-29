@@ -130,6 +130,8 @@ const UNREACHED: &[(&str, &str)] = &[
      "interaction: a command line has no pointer and no caret, and these answer a live canvas's questions about where one is"),
     ("RequestLineBounds",
      "interaction: a command line has no pointer and no caret, and these answer a live canvas's questions about where one is"),
+    ("ExportText",
+     "interaction: a copy of the text a caret or a drag selected; `paged read story-content` reads a story whole"),
     ("RequestWordBounds",
      "interaction: a command line has no pointer and no caret, and these answer a live canvas's questions about where one is"),
     ("RequestParagraphBounds",

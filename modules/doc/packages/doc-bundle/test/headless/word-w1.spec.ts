@@ -117,6 +117,7 @@ describe.skipIf(!docxPresent)(
       covers("keybinding:cmd+f→paged.edit.find");
       covers("keybinding:cmd+h→paged.edit.replace");
       covers("keybinding:cmd+g→paged.edit.goTo");
+      covers("keybinding:ctrl+g→paged.edit.goTo");
       for (const k of [
         { key: "cmd+shift+d", command: WORD_COMMAND.doubleUnderline },
         { key: "cmd+shift+h", command: WORD_COMMAND.hidden },
@@ -132,6 +133,7 @@ describe.skipIf(!docxPresent)(
       }
       expect(WORD_HOST_KEYS.map((k) => k.command)).toEqual([
         "paged.edit.replace",
+        "paged.edit.goTo",
         "paged.edit.goTo",
       ]);
     });

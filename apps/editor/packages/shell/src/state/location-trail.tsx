@@ -547,10 +547,7 @@ export function LocationTrailController() {
       const wantedCell = location.selection.cell;
       let cellAlive = false;
       if (wantedCell) {
-        const id = tableCellElementId({
-          ...wantedCell,
-          frameBounds: null,
-        });
+        const id = tableCellElementId(wantedCell);
         cellAlive = (await c.elementGeometry([id]).catch(() => [])).length > 0;
       }
       if (

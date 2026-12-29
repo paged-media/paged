@@ -203,6 +203,11 @@ export const CAPABILITIES: Capability[] = [
   // ── text ops ──────────────────────────────────────────────────────
   { op: "insertText", status: "supported" },
   { op: "deleteRange", status: "supported" },
+  {
+    op: "formatInsertedText",
+    status: "supported",
+    note: "proto 93, ADR 1517; {storyId, offset, formatting, cell?}; probed with the first story's first character copied onto itself",
+  },
   { op: "applyStyle", status: "supported" },
   { op: "insertField", status: "supported" },
   // ── frame / page structure ────────────────────────────────────────

@@ -80,6 +80,12 @@ import { copyDone, copying } from "./clipboard-order";
 import { objectVerbApplies, refusalOf } from "./object";
 import { currentPageTarget, TEXT_FRAME_SIZE_PT } from "./insert";
 import { defineMessages, t } from "@paged-media/strings";
+import {
+  TEXT_CLIPBOARD,
+  textClipOf,
+  textIsSelected,
+  type TextClipboardVerbs,
+} from "../ui/text-editing/text-clipboard";
 
 const M = defineMessages("app.clipboardCommands", {
   cut: "Cut",
@@ -97,6 +103,9 @@ const M = defineMessages("app.clipboardCommands", {
   svgNothing: "{verb}: the clipboard's SVG draws nothing.",
   svgApproximated: "{verb} (SVG): {message} ({count}×)",
 });
+
+/** What the undo steps of a cut and a paste of text are called. */
+export const CLIPBOARD_WORDS = { cut: M.cut, paste: M.paste } as const;
 
 // The words of this file's menu rows; the shell's menu bar shows each
 // path segment through them (`menu.<segment>`).
@@ -713,6 +722,14 @@ interface ClipboardState {
   document?: { handle?: { pageCount?: number } | null } | null;
 }
 
+/** The verbs of the text the caret is in, or null: then a clipboard verb is
+ *  about page items. */
+function textVerbs(paged: unknown): TextClipboardVerbs | null {
+  return textIsSelected(paged, false)
+    ? scopeOf(paged).get(TEXT_CLIPBOARD).verbs
+    : null;
+}
+
 const hasSelection = (state: unknown): boolean =>
   ((state as ClipboardState | null)?.selection?.elementSelection ?? []).some(
     isPageItem,
@@ -729,6 +746,16 @@ export const clipboardSelectionApplies = (state: unknown): boolean =>
 /** Paste needs a document, at the object level. */
 export const pasteApplies = (state: unknown): boolean =>
   objectVerbApplies(state) && hasDocument(state);
+
+/** Cut and Copy as a command or a menu row: page items, or a range of text.
+ *  The keys stay the page items' (above): in text they are the text
+ *  editor's own. */
+export const cutOrCopyApplies = (state: unknown): boolean =>
+  clipboardSelectionApplies(state) || textIsSelected(state, true);
+
+/** Paste, likewise: at the object level, or into text. */
+export const pasteAnywhereApplies = (state: unknown): boolean =>
+  pasteApplies(state) || textIsSelected(state, false);
 
 // The clipboard verbs of one editor run in the order they were given
 // (editor ADR 231, amendment; UXI-CLP-001, UXI-CLP-002). A copy takes
@@ -753,6 +780,16 @@ export function inClipboardOrder<T>(
   return run;
 }
 
+/** Paste as a command with a caret in the text: the clipboard's words there. */
+async function pasteIntoText(
+  text: TextClipboardVerbs,
+  deps: ClipboardDeps,
+): Promise<void> {
+  const forms = await deps.system.read();
+  if (forms?.text) text.paste(textClipOf(forms));
+  else deps.report("info", t(M.clipboardEmpty, { verb: verbText("Paste") }));
+}
+
 export function buildClipboardCommands(
   deps: ClipboardDeps,
 ): CommandContribution[] {
@@ -761,16 +798,23 @@ export function buildClipboardCommands(
       id: PAGED_EDIT_CUT,
       title: t(M.cut),
       category: "Edit",
-      when: clipboardSelectionApplies,
-      handler: (paged) =>
-        inClipboardOrder(paged, () => cutSelection(paged as PagedEditor, deps)),
+      when: cutOrCopyApplies,
+      handler: (paged) => {
+        const text = textVerbs(paged);
+        if (text) return text.copy(true);
+        return inClipboardOrder(paged, () =>
+          cutSelection(paged as PagedEditor, deps),
+        );
+      },
     },
     {
       id: PAGED_EDIT_COPY,
       title: t(M.copy),
       category: "Edit",
-      when: clipboardSelectionApplies,
+      when: cutOrCopyApplies,
       handler: async (paged) => {
+        const text = textVerbs(paged);
+        if (text) return text.copy(false);
         await inClipboardOrder(paged, () =>
           copySelection(paged as PagedEditor, deps),
         );
@@ -780,11 +824,14 @@ export function buildClipboardCommands(
       id: PAGED_EDIT_PASTE,
       title: t(M.paste),
       category: "Edit",
-      when: pasteApplies,
-      handler: (paged) =>
-        inClipboardOrder(paged, () =>
+      when: pasteAnywhereApplies,
+      handler: async (paged) => {
+        const text = textVerbs(paged);
+        if (text) return pasteIntoText(text, deps);
+        await inClipboardOrder(paged, () =>
           pasteClipboard(paged as PagedEditor, deps, false),
-        ),
+        );
+      },
     },
     {
       id: PAGED_EDIT_PASTE_IN_PLACE,
@@ -812,9 +859,9 @@ export function buildClipboardCommands(
 /** Edit menu rows, after Undo / Redo and before Select all (InDesign's
  *  order: the clipboard group, then Duplicate). */
 export const CLIPBOARD_MENU_ITEMS: RouteContribution[] = [
-  placed(PAGED_EDIT_CUT, { when: clipboardSelectionApplies }),
-  placed(PAGED_EDIT_COPY, { when: clipboardSelectionApplies }),
-  placed(PAGED_EDIT_PASTE, { when: pasteApplies }),
+  placed(PAGED_EDIT_CUT, { when: cutOrCopyApplies }),
+  placed(PAGED_EDIT_COPY, { when: cutOrCopyApplies }),
+  placed(PAGED_EDIT_PASTE, { when: pasteAnywhereApplies }),
   placed(PAGED_EDIT_PASTE_IN_PLACE, { when: pasteApplies }),
   placed(PAGED_EDIT_DUPLICATE, { when: clipboardSelectionApplies }),
 ];

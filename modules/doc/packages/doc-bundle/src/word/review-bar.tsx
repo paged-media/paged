@@ -35,7 +35,7 @@ import type {
   ControlGroupContribution,
   ControlProps,
 } from "@paged-media/plugin-api";
-import { FieldSelect } from "@paged-media/panel-kit";
+import { keepFieldKeys, FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import type { CSSProperties } from "react";
@@ -209,7 +209,7 @@ export function reviewBarContributions(
             `markup${capitalize(e.currentTarget.value)}` as ReviewCommandName,
           )
         }
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         style={select}
       >
         {MARKUP_VIEWS.map((v) => (
@@ -234,7 +234,7 @@ export function reviewBarContributions(
           filters.set(e.currentTarget.value);
           bar.set({ at: null, bulk: false });
         }}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         style={select}
       >
         <option value="">

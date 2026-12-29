@@ -110,15 +110,29 @@ fn property_label(path: &str) -> UndoLabel {
 
 /// One label for many: the shared one, or "Multiple changes".
 fn common(labels: impl IntoIterator<Item = UndoLabel>) -> UndoLabel {
-    let mut first: Option<UndoLabel> = None;
-    for l in labels {
-        match &first {
-            None => first = Some(l),
-            Some(f) if f.key == l.key && f.text == l.text => {}
-            Some(_) => return UndoLabel::derived(MIXED_TEXT, MIXED_KEY),
-        }
+    let labels: Vec<UndoLabel> = labels.into_iter().collect();
+    match labels.first() {
+        Some(f) if labels.iter().all(|l| f.key == l.key && f.text == l.text) => f.clone(),
+        _ => text_edit(&labels).unwrap_or_else(|| UndoLabel::derived(MIXED_TEXT, MIXED_KEY)),
     }
-    first.unwrap_or_else(|| UndoLabel::derived(MIXED_TEXT, MIXED_KEY))
+}
+
+/// Engine ADR 1517 — a batch that only edits text is one edit to the user:
+/// "Paste" when it brings formatting with it, "Typing" when it puts text in
+/// (over a selection, or in a format chosen at the caret). `None` for a
+/// batch that does anything else.
+fn text_edit(labels: &[UndoLabel]) -> Option<UndoLabel> {
+    const INSERT: &str = "insertText";
+    const PASTE: &str = "formatInsertedText";
+    let has = |key: &str| labels.iter().find(|l| l.key.as_deref() == Some(key));
+    let insert = has(INSERT)?;
+    let only_text = labels.iter().filter_map(|l| l.key.as_deref()).all(|key| {
+        matches!(
+            key,
+            INSERT | PASTE | "deleteRange" | "set:appliedCharacterStyle"
+        ) || key.starts_with("set:character")
+    });
+    only_text.then(|| has(PASTE).unwrap_or(insert).clone())
 }
 
 /// The text of a wire op whose humanized name would read badly.
@@ -126,6 +140,7 @@ fn mutation_text(name: &str) -> Option<&'static str> {
     Some(match name {
         "InsertText" => "Typing",
         "DeleteRange" => "Delete text",
+        "FormatInsertedText" => "Paste",
         "MoveFrame" => "Move",
         "ResizeFrame" => "Resize",
         "DeleteFrame" => "Delete",
@@ -237,6 +252,7 @@ pub fn for_text_op(op: &TextOp) -> UndoLabel {
     match op {
         TextOp::InsertText { .. } => UndoLabel::derived("Typing", "insertText"),
         TextOp::DeleteRange { .. } => UndoLabel::derived("Delete text", "deleteRange"),
+        TextOp::PutParagraphs { .. } => UndoLabel::derived("Paste", "formatInsertedText"),
     }
 }
 

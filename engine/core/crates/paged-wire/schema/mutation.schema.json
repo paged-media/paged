@@ -102,6 +102,52 @@
           ]
         },
         {
+          "description": "Engine ADR 1517 (rides v93) — put a text copy's formatting\n(`TextExported.formatting`) on the same text, just inserted at\n`offset`. A paste is one batch: `insertText`, then this. Letters take\nthe copied runs' formatting; a paragraph whose end the copy holds\ntakes its attributes too. Styles the document does not have are left\nout. Refused when the text at `offset` is not the copied one.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "formatInsertedText"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "storyId": {
+                  "type": "string"
+                },
+                "offset": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                },
+                "formatting": {
+                  "type": "string"
+                },
+                "cell": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/TextCellAddr"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "storyId",
+                "offset",
+                "formatting"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
           "description": "W0.5 — apply a named paragraph/character style to a story\nrange. `scope` picks the level; `style` is the style ref\n(`ParagraphStyle/<id>` or `CharacterStyle/<id>`). Routes to\n`Operation::ApplyStyle`.",
           "type": "object",
           "properties": {

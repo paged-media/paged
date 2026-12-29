@@ -25,6 +25,7 @@ pub(super) fn story_id_of_text_op(op: &crate::mutate::TextOp) -> &str {
     match op {
         crate::mutate::TextOp::InsertText { story_id, .. } => story_id,
         crate::mutate::TextOp::DeleteRange { story_id, .. } => story_id,
+        crate::mutate::TextOp::PutParagraphs { story_id, .. } => story_id,
     }
 }
 
@@ -436,6 +437,7 @@ impl CanvasModel {
         // From here the scene holds the undone state, so the record is a
         // redo step whatever the rebuild says.
         let undone_seq = rec.applied_seq;
+        let text_selection = super::text_history::undone_text(&rec.kind);
         self.redo_log.push(rec);
         // Perf-MasterText + Perf-BodyStory — undo replays an inverse
         // through the same scene paths as the forward commit, so the
@@ -452,6 +454,7 @@ impl CanvasModel {
             applied_seq,
             page_ids,
             affected_story_id,
+            text_selection,
         })
     }
 
@@ -519,6 +522,7 @@ impl CanvasModel {
         };
         self.history_moves += 1;
         let redone_seq = rec.applied_seq;
+        let text_selection = super::text_history::redone_text(&new_kind);
         // From here the scene holds the redone state, so the record is an
         // undo step whatever the rebuild says.
         // W1.24 (B19) — capped push (oldest-evicted). A redo can only
@@ -543,6 +547,7 @@ impl CanvasModel {
             applied_seq,
             page_ids,
             affected_story_id,
+            text_selection,
         })
     }
 
@@ -670,6 +675,9 @@ impl CanvasModel {
                 other => children.push(other),
             }
         }
+        // Engine ADR 1517 — letters typed one after the other are one
+        // insertion: the run of a word is that word.
+        let mut children = super::text_history::join_typed(children);
         let kind = if children.len() == 1 {
             children.pop().expect("one child")
         } else {
@@ -1064,6 +1072,16 @@ impl CanvasModel {
     /// first child that says anything says.
     fn step_facts(&self, kind: &LoggedMutation) -> StepFacts {
         match kind {
+            // The formatting of a paste says nothing its insert does not.
+            LoggedMutation::Text {
+                op: crate::mutate::TextOp::PutParagraphs { story_id, at, .. },
+                ..
+            } => StepFacts {
+                paragraph: Some((story_id.clone(), *at as usize)),
+                story_id: Some(story_id.clone()),
+                item: None,
+                snippet: None,
+            },
             LoggedMutation::Text { op, inverse } => {
                 let story = story_id_of_text_op(op).to_string();
                 let (offset, cell, text) = match (op, inverse) {
@@ -1080,6 +1098,7 @@ impl CanvasModel {
                     (crate::mutate::TextOp::DeleteRange { start, cell, .. }, _) => {
                         (*start, cell.is_some(), "")
                     }
+                    (crate::mutate::TextOp::PutParagraphs { .. }, _) => (0, true, ""),
                 };
                 let paragraph = self
                     .scene

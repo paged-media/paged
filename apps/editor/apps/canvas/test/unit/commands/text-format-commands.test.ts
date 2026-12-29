@@ -58,6 +58,17 @@ function fake(
               },
             },
           };
+        if (m.payload.path === "cellText")
+          return {
+            kind: "propertyValue",
+            payload: {
+              value: {
+                type: "text",
+                value: paragraphs.map((runs) => runs.join("")).join("\n"),
+              },
+              error: null,
+            },
+          };
         return {
           kind: "propertyValue",
           payload: {
@@ -117,26 +128,73 @@ describe("the host text-format verbs", () => {
     expect(mutations[0]!.args.path).toBe("paragraphJustification");
     expect(range(mutations[0]!)).toEqual({ start: 3, end: 13 });
     expect(mutations[1]!.args.path).toBe("characterLeading");
-    expect(range(mutations[1]!)).toEqual({ start: 0, end: 23 });
+    expect(range(mutations[1]!)).toEqual({ start: 0, end: 22 });
   });
 
-  test("no selection, or a selection in a table cell, writes nothing", async () => {
-    for (const sel of [null, { storyId: "u1", start: 0, end: 4, cell: "c" }]) {
-      const { deps, mutations } = fake(sel, { characterFontStyle: "Regular" });
-      await applyTextVerb(deps, "bold");
-      expect(mutations).toEqual([]);
-    }
-  });
-
-  test("between words nothing is written and the reason is given", async () => {
+  test("a verb in a later paragraph reaches that paragraph", async () => {
+    // The caret in "Schluß", behind two breaks and letters of two bytes.
     const { deps, mutations } = fake(
-      { storyId: "u1", start: 2 },
-      { characterUnderline: false },
+      { storyId: "u1", start: 12 },
+      { characterFontStyle: "Regular", characterFontSize: 10 },
       undefined,
-      [["a  b"]],
+      [["für"], ["Süd"], ["Schluß"]],
     );
-    expect(await applyTextVerb(deps, "underline")).toContain("between");
+    await applyTextVerb(deps, "bold");
+    expect(range(mutations[0]!)).toEqual({ start: 6, end: 12 });
+    await applyTextVerb(deps, "lineSpacing2");
+    expect(range(mutations[1]!)).toEqual({ start: 6, end: 12 });
+  });
+
+  test("no selection writes nothing", async () => {
+    const { deps, mutations } = fake(null, { characterFontStyle: "Regular" });
+    await applyTextVerb(deps, "bold");
     expect(mutations).toEqual([]);
+  });
+
+  test("a selection in a table cell formats the cell's own text", async () => {
+    const cell = { tableId: "t1", row: 0, col: 1 };
+    const { deps, sent, mutations } = fake(
+      { storyId: "u1", start: 0, end: 5, cell },
+      { characterFontStyle: "Regular" },
+    );
+    expect(await applyTextVerb(deps, "bold")).toBeNull();
+    expect(sent.map((s) => s.kind)).not.toContain("requestStoryContent");
+    expect(mutations[0]!.args.elementId).toEqual({
+      kind: "storyRange",
+      id: { story_id: "u1", start: 0, end: 5, cell },
+    });
+  });
+
+  test("between words, and at a word's edge, the format is held for what is typed next", async () => {
+    for (const start of [2, 4]) {
+      const { deps, mutations } = fake(
+        { storyId: "u1", start },
+        { characterUnderline: false },
+        undefined,
+        [["a  b"]],
+      );
+      const held: unknown[] = [];
+      const holding = {
+        ...(deps as object),
+        hold: (style: unknown) => held.push(style),
+      } as never;
+      expect(await applyTextVerb(holding, "underline")).toBeNull();
+      expect(mutations).toEqual([]);
+      expect(held).toEqual([
+        {
+          storyId: "u1",
+          offset: start,
+          formats: [
+            {
+              path: "characterUnderline",
+              value: { type: "bool", value: true },
+            },
+          ],
+        },
+      ]);
+      // Without a caret to hold it, the reason is given.
+      expect(await applyTextVerb(deps, "underline")).toContain("between");
+    }
   });
 
   test("the engine's refusal comes back in words", async () => {

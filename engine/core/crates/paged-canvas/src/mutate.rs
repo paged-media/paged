@@ -44,9 +44,14 @@
 
 use crate::selection::TextCellAddr;
 pub use crate::text_snapshot::{ParagraphSnapshot, StoryAnchors};
+mod put_paragraphs;
+mod text_offsets;
 use paged_model::CharacterRun;
 use paged_scene::Document;
+use put_paragraphs::apply_put_paragraphs;
 use serde::{Deserialize, Serialize};
+use text_offsets::{locate, Locate};
+pub(crate) use text_offsets::{on_char_boundary, paragraphs_byte_len};
 use thiserror::Error;
 
 /// Result of applying a text mutation — the inverse op (for undo),
@@ -115,13 +120,25 @@ pub enum TextOp {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         keep_run: bool,
     },
+    /// Engine ADR 1517 — the paragraphs from `at` on (as many as given) as
+    /// a whole, their letters the same: the formatting of pasted text. Its
+    /// inverse is the same op with the paragraphs as they were.
+    PutParagraphs {
+        story_id: String,
+        #[serde(default)]
+        cell: Option<TextCellAddr>,
+        at: u32,
+        paragraphs: ParagraphSnapshot,
+    },
 }
 
 impl TextOp {
     /// W1.13 — the cell qualifier this op addresses (`None` for body).
     pub fn cell(&self) -> &Option<TextCellAddr> {
         match self {
-            TextOp::InsertText { cell, .. } | TextOp::DeleteRange { cell, .. } => cell,
+            TextOp::InsertText { cell, .. }
+            | TextOp::DeleteRange { cell, .. }
+            | TextOp::PutParagraphs { cell, .. } => cell,
         }
     }
 }
@@ -144,21 +161,6 @@ pub enum TextOpError {
     /// input never aborts the engine).
     #[error("offset {offset} in story {story_id} is not on a character boundary")]
     NotCharBoundary { story_id: String, offset: u32 },
-}
-
-/// True when `offset` (insertText's byte space) lands on a UTF-8 character
-/// boundary of the run it falls in.
-fn on_char_boundary(paragraphs: &[paged_model::Paragraph], offset: u32) -> bool {
-    match locate(paragraphs, offset) {
-        Locate::InRun {
-            paragraph_idx,
-            run_idx,
-            byte_in_run,
-        } => paragraphs[paragraph_idx].runs[run_idx]
-            .text
-            .is_char_boundary(byte_in_run),
-        _ => true,
-    }
 }
 
 /// Apply a `TextOp` to the document. Returns the inverse op + the
@@ -343,6 +345,12 @@ fn apply_text_op(doc: &mut Document, op: &TextOp) -> Result<AppliedText, TextOpE
             keep_run,
             ..
         } => apply_delete_range(doc, story_id, cell, *start, *end, *unseed, *keep_run),
+        TextOp::PutParagraphs {
+            story_id,
+            cell,
+            at,
+            paragraphs,
+        } => apply_put_paragraphs(doc, story_id, cell, *at, paragraphs),
     }
 }
 
@@ -1282,6 +1290,20 @@ pub(crate) fn locate_para_local(paras: &[paged_model::Paragraph], offset: u32) -
 /// BEFORE the op is applied.
 pub(crate) fn edit_span(op: &TextOp, doc: &Document) -> Option<(String, paged_renderer::EditSpan)> {
     let (story_id, offset, cell) = match op {
+        TextOp::PutParagraphs {
+            story_id,
+            cell,
+            at,
+            paragraphs,
+        } => {
+            let end = *at + paragraphs.paragraphs.len() as u32;
+            let span = paged_renderer::EditSpan {
+                first: *at,
+                old_end: end,
+                new_end: end,
+            };
+            return cell.is_none().then(|| (story_id.clone(), span));
+        }
         TextOp::InsertText {
             story_id,
             offset,
@@ -1331,6 +1353,7 @@ pub(crate) fn edit_span(op: &TextOp, doc: &Document) -> Option<(String, paged_re
                 new_end: first + 1,
             }
         }
+        TextOp::PutParagraphs { .. } => return None, // answered above
     };
     Some((story_id.clone(), span))
 }
@@ -1395,21 +1418,6 @@ fn truncate_paragraph_to(para: &mut paged_model::Paragraph, keep: usize) {
 
 // ---- helpers ---------------------------------------------------------
 
-#[derive(Debug, Clone)]
-enum Locate {
-    InRun {
-        paragraph_idx: usize,
-        run_idx: usize,
-        byte_in_run: usize,
-    },
-    EndOfStory {
-        paragraph_idx: usize,
-    },
-    AtParagraphBreak {
-        after_paragraph_idx: usize,
-    },
-}
-
 fn find_story_mut<'a>(
     doc: &'a mut Document,
     story_id: &str,
@@ -1419,63 +1427,6 @@ fn find_story_mut<'a>(
         .find(|s| s.self_id == story_id)
         .map(|s| &mut s.story)
         .ok_or_else(|| TextOpError::UnknownStory(story_id.into()))
-}
-
-/// Total byte length of a paragraph stream per the story-offset
-/// contract: sum of run bytes + one synthetic `\n` per inter-paragraph
-/// boundary. Works for the body flow and for a cell's `paragraphs`
-/// alike (the contract is stream-local — W1.13).
-fn paragraphs_byte_len(paragraphs: &[paged_model::Paragraph]) -> u32 {
-    let mut total: u32 = 0;
-    for (i, p) in paragraphs.iter().enumerate() {
-        if i > 0 {
-            total += 1;
-        }
-        for r in &p.runs {
-            total += r.text.len() as u32;
-        }
-    }
-    total
-}
-
-fn locate(paragraphs: &[paged_model::Paragraph], story_offset: u32) -> Locate {
-    let mut consumed: u32 = 0;
-    for (pi, p) in paragraphs.iter().enumerate() {
-        let para_byte_len: u32 = p.runs.iter().map(|r| r.text.len() as u32).sum();
-        // Is the offset in this paragraph's runs?
-        if story_offset <= consumed + para_byte_len {
-            let local = (story_offset - consumed) as usize;
-            // Walk runs.
-            let mut acc: usize = 0;
-            for (ri, r) in p.runs.iter().enumerate() {
-                let rlen = r.text.len();
-                if local <= acc + rlen {
-                    return Locate::InRun {
-                        paragraph_idx: pi,
-                        run_idx: ri,
-                        byte_in_run: local - acc,
-                    };
-                }
-                acc += rlen;
-            }
-            // Past last run of this paragraph but ≤ paragraph length
-            // — special case: empty paragraph with no runs.
-            return Locate::EndOfStory { paragraph_idx: pi };
-        }
-        consumed += para_byte_len;
-        // Synthetic \n between paragraphs. If the offset falls
-        // *exactly* on the synthetic byte, it's the paragraph break.
-        if story_offset == consumed && pi + 1 < paragraphs.len() {
-            return Locate::AtParagraphBreak {
-                after_paragraph_idx: pi,
-            };
-        }
-        consumed += 1;
-    }
-    // Offset past last paragraph: pin to last paragraph.
-    Locate::EndOfStory {
-        paragraph_idx: paragraphs.len().saturating_sub(1),
-    }
 }
 
 fn splice_paragraph(

@@ -181,6 +181,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [1257](1257-an-unsupported-browser-is-told-so.md) | A browser that cannot run the editor gets a page that says so and names the ones that can; a server without the isolation headers is named as the cause; the page shows something from the first byte | Accepted 2026-12-24 |
 | [1258](1258-the-print-check-is-the-engines-print-profile.md) | Preflight's print check runs the engine's `print` profile on demand (output intent, bleed and the art that fills it, safety margin, resolution, ink limit, thin lines) and words its findings; the press preset takes the only registered profile or PSO Coated v3, never whichever comes first; one low-resolution floor | Accepted 2026-12-25 |
 | [1259](1259-nothing-is-saved-without-saying-what-is-missing.md) | Nothing is saved without saying what is missing: a module that cannot put its work in the document stops the save, the copy, the host's `save()` or the switch, and the person decides | Accepted 2026-12-23 (amends 1203 and 1250) |
+| [1262](1262-text-is-edited-as-in-indesign.md) | Text is edited as in InDesign: its keys for words, paragraphs and the story, undo by the word, the caret that follows the history, one clipboard for text, table cells like any text, and shortcuts that work from a field | Accepted 2026-12-29 (amends 1232, 234 and 236) |
 
 Decisions made in other repositories that this editor's code rests on are listed in
 [`../README.md`](../README.md). Comments in the source also cite ADR 025 (the journal) and

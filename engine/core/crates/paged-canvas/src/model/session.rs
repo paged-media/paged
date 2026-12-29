@@ -205,6 +205,9 @@ impl CanvasModel {
             Mutation::InsertText { story_id, .. } | Mutation::DeleteRange { story_id, .. } => {
                 vec![Requirement::on_story(P::TextEdit, story_id)]
             }
+            Mutation::FormatInsertedText { story_id, .. } => {
+                vec![Requirement::on_story(P::TextStyle, story_id)]
+            }
             Mutation::SetDocumentDefaults { .. }
             | Mutation::SetColorSettings { .. }
             | Mutation::SetInkSetting { .. }

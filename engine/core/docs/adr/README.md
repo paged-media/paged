@@ -315,6 +315,7 @@ is not written yet.
 | [1514](1514-the-viewer-session-owns-what-it-holds.md) | The viewer session owns its decoded pictures, GPU resources and presenters and gives them back; a scene's budget counts its pictures; a page is on screen while its bleed or pasteboard art is; an engine trap is one fatal error; the canvas keeps its CSS size | Accepted 2026-12-25 |
 | [1515](1515-an-exports-name-says-its-format.md) | `paged export` takes its format from the output's name (`.pdf`, `.idml`, `.paged`), refuses a `--format` that contradicts it and a PDF flag on another format | Accepted 2026-12-25 |
 | [1516](1516-a-new-document-has-one-layer-and-a-new-item-goes-on-a-layer.md) | A new document has one layer, "Layer 1"; a new item goes on the frontmost layer that draws, prints and is not locked, a group member on its group's, and joins the items in front of every layer when its spread holds any | Accepted 2026-12-25 |
+| [1517](1517-text-is-stepped-copied-and-undone-as-a-writer-sees-it.md) | The engine steps the caret by character, word, paragraph and story, names the text a history step changed, and carries copied text's formatting | Accepted 2026-12-29 | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).
