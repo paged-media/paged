@@ -793,9 +793,12 @@ export function buildNewFromBriefCommand(
  */
 export async function closeDocument(editor: PagedEditor): Promise<boolean> {
   if (!hasDocument(editor)) return false;
+  const sessions = documentSessionsOf(editor.scope);
+  // What was typed and not entered yet, or is still with a plugin, is an
+  // edit too: the question is asked with it in the document.
+  if (!(await sessions.finish())) return false;
   const name = editor.document.sourceName ?? t(REPLACE.aDocument);
   if (!(await confirmClose(editor, name))) return false;
-  const sessions = documentSessionsOf(editor.scope);
   const session = documentSessionOf(editor.scope);
   // Where several documents may be open its engine document closes too;
   // the one document of every other editor is replaced by the next load.
@@ -855,7 +858,7 @@ export async function closeDocumentTab(
   if (handle !== null) {
     // What was typed and not entered yet, or is still with a plugin, is an
     // edit too.
-    if (session === shown) await sessions.finish();
+    if (session === shown && !(await sessions.finish())) return false;
     const asks =
       hasUnfinishedContext(session.scope) ||
       (await documentDirty(session.scope, session.client));

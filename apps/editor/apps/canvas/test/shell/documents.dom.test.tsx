@@ -27,6 +27,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { listDocuments } from "@paged-media/client";
 import {
+  closeDocument,
   closeDocumentTab,
   documentSessionsOf,
   getOpenFileHandle,
@@ -236,18 +237,23 @@ describe("several documents: what is typed and not entered yet", () => {
     field.remove();
   });
 
-  test("closing with a key asks about it", async () => {
-    const s = await both();
-    const { field } = await typing(s);
-    await act(async () => {
-      void closeDocumentTab(s.live(), keyOf("B"));
+  for (const [by, close] of [
+    ["the tab", (s: FileShell) => closeDocumentTab(s.live(), keyOf("B"))],
+    ["File ▸ Close", (s: FileShell) => closeDocument(s.editor())],
+  ] as const)
+    test(`closing with ${by} and a key asks about it`, async () => {
+      const s = await both();
+      const { field, written } = await typing(s);
+      await act(async () => {
+        void close(s);
+      });
+      await settle();
+      expect(written).toEqual([keyOf("B")]);
+      expect(s.dialog()).not.toBeNull();
+      await s.click("replace-document-keep");
+      expect(tabNames()).toEqual(["A", "B"]);
+      field.remove();
     });
-    await settle();
-    expect(s.dialog()).not.toBeNull();
-    await s.click("replace-document-keep");
-    expect(tabNames()).toEqual(["A", "B"]);
-    field.remove();
-  });
 });
 
 describe("several documents: closing", () => {

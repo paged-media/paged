@@ -45,6 +45,8 @@ import {
   type EditorScope,
   type ModeContribution,
   type ShellRegistries,
+  usePaged,
+  type PagedEditor,
 } from "@paged-media/shell";
 
 import {
@@ -68,6 +70,12 @@ const MODES: ModeContribution[] = [
 ];
 
 const OPEN = "paged.file.openIdml";
+
+function LiveEditor({ onEditor }: { onEditor(editor: PagedEditor): void }) {
+  const editor = usePaged();
+  useLayoutEffect(() => onEditor(editor));
+  return null;
+}
 
 /** What the shell shows now: the selection and the camera, with the
  *  setters a test drives them by. */
@@ -286,6 +294,10 @@ export async function mountFileShell(
   const asked: string[] = [];
   // The document on screen: the only one, or the active one of several.
   const live = () => liveDocumentOf({ client, scope });
+  let shown!: PagedEditor;
+  const onEditor = (e: PagedEditor) => {
+    shown = e;
+  };
   const context = (mode: SaveMode = "save"): SavePagedContext => ({
     scope,
     client: live().client,
@@ -332,6 +344,7 @@ export async function mountFileShell(
           onRegistries={(r) => (registries = r)}
           onProbe={(p) => Object.assign(probe, p)}
         />
+        <LiveEditor onEditor={onEditor} />
         {options.children}
       </TestShell>,
     );
@@ -366,6 +379,9 @@ export async function mountFileShell(
     /** The file the open document saves to. */
     destination: () => getOpenFileHandle(scope),
     live,
+    /** The editor as its components have it (`usePaged`), for a command
+     *  that takes it. */
+    editor: () => shown,
     pageCount: async () => (await live().client.documentMeta()).pageCount,
     dirty: async () => (await live().client.documentMeta()).dirty,
     /** The platform's save picker answers `next` from now on (it is
