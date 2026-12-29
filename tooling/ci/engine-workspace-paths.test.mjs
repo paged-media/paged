@@ -24,8 +24,8 @@
 //     yet a change to one outside engine/core did not start it;
 //   - apps/server/server/engine/Dockerfile: it copied engine/core alone, so
 //     Cargo could not load the workspace and the image could not be built;
-//   - the cache key of .github/actions/paged-cli: a crate `paged` links and
-//     the key does not hash would hand out a stale binary.
+//   - the cache keys of .github/actions/paged-cli and engine-wasm: a crate
+//     the build links and the key does not hash would hand out a stale build.
 //
 // All three are derived here from the manifests.
 
@@ -40,6 +40,14 @@ const read = (...p) => readFileSync(join(ROOT, ...p), "utf8");
 const toml = (path) => Bun.TOML.parse(readFileSync(path, "utf8"));
 
 const workspace = toml(join(ENGINE, "Cargo.toml")).workspace;
+
+/** The crates scripts/build-wasm-packages.sh builds. */
+const WASM_CRATES = [
+  "paged-canvas-wasm",
+  "paged-introspect-wasm",
+  "paged-repo-wasm",
+  "paged-sdk",
+];
 
 /** A directory of the repository, as a path from its root. */
 const fromRoot = (dir) => relative(ROOT, dir);
@@ -145,17 +153,38 @@ test("the engine image builds with the engine's toolchain", () => {
   );
 });
 
-test("the paged-cli cache key hashes every crate paged links", () => {
-  const action = read(".github", "actions", "paged-cli", "action.yml");
-  const hashed = [
-    ...action
-      .slice(action.indexOf("hashFiles("), action.indexOf(") }}"))
-      .matchAll(/'([^']+)'/g),
-  ].map((m) => m[1]);
+/** The vendored crates that stand in for a registry crate. */
+const vendored = Object.values(
+  toml(join(ENGINE, "Cargo.toml")).patch?.["crates-io"] ?? {},
+)
+  .filter((dep) => typeof dep.path === "string")
+  .map((dep) => fromRoot(resolve(ENGINE, dep.path)));
+
+for (const [action, built] of Object.entries({
+  "paged-cli": ["paged-cli"],
+  "engine-wasm": WASM_CRATES,
+}))
+  test(`the ${action} cache key hashes every crate it builds from`, () => {
+    const source = read(".github", "actions", action, "action.yml");
+    const hashed = [
+      ...source
+        .slice(source.indexOf("hashFiles("), source.indexOf(") }}"))
+        .matchAll(/'([^']+)'/g),
+    ].map((m) => m[1]);
+    const crates = built.flatMap((c) => [...linked(join(ENGINE, "crates", c))]);
+    const needed = [
+      ...crates.map(fromRoot),
+      ...crates.flatMap(buildInputs),
+      ...vendored,
+    ];
+    expect(vendored.length).toBeGreaterThan(0);
+    expect(needed.filter((d) => !filtered(hashed, d))).toEqual([]);
+  });
+
+test("the paged-cli key's crates include the sheet module's", () => {
   const crates = [...linked(join(ENGINE, "crates", "paged-cli"))];
-  const inputs = crates.flatMap(buildInputs);
-  const needed = [...crates.map(fromRoot), ...inputs];
-  expect(needed).toContain("modules/sheet/sheet-core");
-  expect(needed).toContain("modules/sheet/registry/functions");
-  expect(needed.filter((d) => !filtered(hashed, d))).toEqual([]);
+  expect(crates.map(fromRoot)).toContain("modules/sheet/sheet-core");
+  expect(crates.flatMap(buildInputs)).toContain(
+    "modules/sheet/registry/functions",
+  );
 });
