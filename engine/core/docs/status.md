@@ -203,8 +203,8 @@ template fields | fill | check` run the same messages headlessly.
 - **Viewer.** `ViewerSession` (load, layout, present, RGBA readback) and the TypeScript
   wrapper with camera, input and events.
 - **Command line.** `paged` with sixteen top-level subcommands, the line-delimited JSON
-  session (`paged session`, `paged-run`), and the binaries `paged-inspect`, `paged-diff`,
-  `paged-gen` and `paged-export`.
+  session (`paged session`, `paged-run`), and the binaries `paged-inspect`, `paged-diff`
+  and `paged-gen`.
 - **Capability catalog.** `paged describe`, `describeCatalog()` and the committed
   `crates/paged-introspect/catalog.json`: 161 host functions, 221 settable paths, 403
   property schemas, 130 operations, and the 30 address forms of `idGrammar`. 355 of the

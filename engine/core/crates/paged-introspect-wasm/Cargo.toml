@@ -13,17 +13,8 @@ workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-[features]
-# Pulls in the IDML renderer pipeline so `Inspector::renderPage` can
-# rasterise pages. Default-on; switch off temporarily when the
-# upstream renderer is mid-refactor.
-default = ["render"]
-render = ["paged-introspect/render"]
-
 [dependencies]
-idml-import = { path = "../idml-import" }
-paged-scene = { path = "../paged-scene" }
-paged-introspect = { path = "../paged-introspect", default-features = false }
+paged-introspect = { path = "../paged-introspect", features = ["render"] }
 paged-mutate = { path = "../paged-mutate" }
 serde = { workspace = true }
 serde_json = "1"

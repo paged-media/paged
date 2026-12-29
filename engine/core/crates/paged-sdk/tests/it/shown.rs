@@ -23,13 +23,15 @@ use paged_compose::{
     BlendMode, Color, DisplayCommand, LayerEffect, Paint, PathData, PathSegment, Rect, Transform,
 };
 use paged_renderer::{BuiltDocument, BytesResolver};
-use paged_sdk::shown::{on_screen, page_extents, unsupported_effects};
+use paged_sdk::shown::{differences, on_screen, page_extents};
 
 fn document() -> BuiltDocument {
     let sample = paged_gen::samples::build("fieldwork-issue-04").expect("a sample");
     let bytes = paged_gen::write_idml(&sample).expect("write");
     let document = idml_import::import_idml_doc(&bytes).expect("open");
-    paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("build")
+    paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("build")
+        .built
 }
 
 #[test]
@@ -71,7 +73,7 @@ fn a_page_shows_while_its_pasteboard_art_does() {
 #[test]
 fn a_load_names_the_effects_it_draws_without() {
     let mut built = document();
-    assert_eq!(unsupported_effects(&built), Vec::<String>::new());
+    assert_eq!(differences(&built), Vec::new());
     let layer = |effect| DisplayCommand::PushLayer {
         bounds: Rect {
             x: 0.0,
@@ -93,14 +95,81 @@ fn a_load_names_the_effects_it_draws_without() {
             .list
             .push(DisplayCommand::PopLayer(Transform::IDENTITY));
     }
-    // The blur is drawn, so it is not named.
+    // The blur is drawn, by samples.
     built.pages[1]
         .list
         .push(layer(LayerEffect::GaussianBlur { sigma_pt: 3.0 }));
-    let named = unsupported_effects(&built);
-    assert_eq!(named.len(), 1, "{named:?}");
+    let named = differences(&built);
+    assert_eq!(named.len(), 2, "{named:?}");
+    assert_eq!(named[0].code, "effect_unsupported");
     assert!(
-        named[0].contains("Add Noise") && named[0].contains("page 1, 3"),
+        named[0].message.contains("Add Noise") && named[0].message.contains("page 1, 3"),
         "{named:?}"
     );
+    assert_eq!(named[1].code, "approximated");
+    assert!(named[1].message.contains("blur"), "{named:?}");
+}
+
+/// The GPU lane blends in sixteen modes, knocks overprints out and isolates
+/// every group: each is said once, and a document without them says nothing.
+#[test]
+fn a_load_names_what_the_gpu_lane_approximates() {
+    let group = |blend_mode, isolated, knockout| DisplayCommand::BeginBlendGroup {
+        bounds: Rect {
+            x: 0.0,
+            y: 0.0,
+            w: 10.0,
+            h: 10.0,
+        },
+        blend_mode,
+        opacity: 0.5,
+        isolated,
+        knockout,
+        transform: Transform::IDENTITY,
+    };
+    let end = || DisplayCommand::EndBlendGroup(Transform::IDENTITY);
+    let named = |commands: Vec<DisplayCommand>| {
+        let mut built = document();
+        for command in commands {
+            built.pages[0].list.push(command);
+        }
+        differences(&built)
+            .into_iter()
+            .map(|d| (d.code, d.message))
+            .collect::<Vec<_>>()
+    };
+    let (normal, multiply) = (BlendMode::Normal, BlendMode::Multiply);
+    // Drawn as they are: a native mode on its own, inside an isolated group.
+    assert!(named(vec![group(multiply, true, false), end()]).is_empty());
+    assert!(named(vec![
+        group(normal, true, false),
+        group(multiply, true, false),
+        end(),
+        end()
+    ])
+    .is_empty());
+
+    let photoshop = named(vec![group(BlendMode::LinearBurn, true, false), end()]);
+    assert_eq!(photoshop.len(), 1, "{photoshop:?}");
+    assert!(photoshop[0].1.contains("blend mode"), "{photoshop:?}");
+
+    let see_through = named(vec![
+        group(normal, false, false),
+        group(multiply, true, false),
+        end(),
+        end(),
+    ]);
+    let knockout = named(vec![group(normal, true, true), end()]);
+    for found in [see_through, knockout] {
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].1.contains("transparency group"), "{found:?}");
+    }
+
+    let ink = named(vec![DisplayCommand::FillPathOverprint {
+        path_id: paged_compose::PathId(0),
+        paint: Paint::Solid(Color::BLACK),
+        transform: Transform::IDENTITY,
+    }]);
+    assert_eq!(ink.len(), 1, "{ink:?}");
+    assert!(ink[0].1.contains("overprint"), "{ink:?}");
 }

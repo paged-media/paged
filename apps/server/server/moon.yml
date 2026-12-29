@@ -12,7 +12,7 @@ project:
   description: "paged.server, the optional remote for repository-backed documents."
 
 # Path dependencies on the engine's crates (paged-repo, paged-mcp, paged-sync); the
-# engine image (engine/Dockerfile) builds engine/core.
+# engine image (engine/Dockerfile) builds its workspace.
 dependsOn:
   - id: "core"
     scope: "production"

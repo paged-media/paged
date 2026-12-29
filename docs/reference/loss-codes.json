@@ -601,54 +601,6 @@
       "meaning": "Image filter stack on <kind> `<value>` (<value>) is a paged-native construct — IDML has no adjustment on a placed picture, so InDesign shows it unadjusted."
     },
     {
-      "code": "idml.import.clippingPath",
-      "component": "engine/paged-canvas",
-      "severity": "approximated",
-      "meaning": "A placed image's clipping path is not applied; the image is drawn unclipped."
-    },
-    {
-      "code": "idml.import.contentUnrenderable",
-      "component": "engine/paged-canvas",
-      "severity": "dropped",
-      "meaning": "Placed content has no interpreter here (a format the engine cannot draw), so it is not shown."
-    },
-    {
-      "code": "idml.import.drawnFromPreview",
-      "component": "engine/paged-canvas",
-      "severity": "approximated",
-      "meaning": "Placed art is drawn from its embedded preview, not from the art itself."
-    },
-    {
-      "code": "idml.import.fontSubstituted",
-      "component": "engine/paged-canvas",
-      "severity": "approximated",
-      "meaning": "A font the document sets text in is not available; a substitute face sets it."
-    },
-    {
-      "code": "idml.import.imageUndecoded",
-      "component": "engine/paged-canvas",
-      "severity": "dropped",
-      "meaning": "A placed graphic's bytes do not decode, so the frame shows no image."
-    },
-    {
-      "code": "idml.import.linkMissing",
-      "component": "engine/paged-canvas",
-      "severity": "dropped",
-      "meaning": "A placed graphic's link resolves to nothing, so the frame shows no image."
-    },
-    {
-      "code": "idml.import.nestedFrame",
-      "component": "engine/paged-canvas",
-      "severity": "dropped",
-      "meaning": "A frame nested in another frame in a way this editor cannot hold was left out."
-    },
-    {
-      "code": "idml.import.pageNumbering",
-      "component": "engine/paged-canvas",
-      "severity": "info",
-      "meaning": "Page numbers are computed by a fallback rule, not the section's own numbering."
-    },
-    {
       "code": "idml.legacy",
       "component": "engine/paged-canvas",
       "severity": "dropped",
@@ -1045,6 +997,60 @@
       "component": "engine/paged-psd-fx",
       "severity": "dropped",
       "meaning": "A layer's vector mask is not carried."
+    },
+    {
+      "code": "idml.import.clippingPath",
+      "component": "engine/paged-renderer",
+      "severity": "approximated",
+      "meaning": "A placed image's clipping path is not applied; the image is drawn unclipped."
+    },
+    {
+      "code": "idml.import.cmykProfileMissing",
+      "component": "engine/paged-renderer",
+      "severity": "approximated",
+      "meaning": "The CMYK profile the document asks for is not available on this surface; its CMYK and spot colours are converted with the profile the file declares, or by formula when that is missing too."
+    },
+    {
+      "code": "idml.import.contentUnrenderable",
+      "component": "engine/paged-renderer",
+      "severity": "dropped",
+      "meaning": "Placed content has no interpreter here (a format the engine cannot draw), so it is not shown."
+    },
+    {
+      "code": "idml.import.drawnFromPreview",
+      "component": "engine/paged-renderer",
+      "severity": "approximated",
+      "meaning": "Placed art is drawn from its embedded preview, not from the art itself."
+    },
+    {
+      "code": "idml.import.fontSubstituted",
+      "component": "engine/paged-renderer",
+      "severity": "approximated",
+      "meaning": "A font the document sets text in is not available; a substitute face sets it."
+    },
+    {
+      "code": "idml.import.imageUndecoded",
+      "component": "engine/paged-renderer",
+      "severity": "dropped",
+      "meaning": "A placed graphic's bytes do not decode, so the frame shows no image."
+    },
+    {
+      "code": "idml.import.linkMissing",
+      "component": "engine/paged-renderer",
+      "severity": "dropped",
+      "meaning": "A placed graphic's link resolves to nothing, so the frame shows no image."
+    },
+    {
+      "code": "idml.import.nestedFrame",
+      "component": "engine/paged-renderer",
+      "severity": "dropped",
+      "meaning": "A frame nested in another frame in a way this editor cannot hold was left out."
+    },
+    {
+      "code": "idml.import.pageNumbering",
+      "component": "engine/paged-renderer",
+      "severity": "info",
+      "meaning": "Page numbers are computed by a fallback rule, not the section's own numbering."
     },
     {
       "code": "blend.group",

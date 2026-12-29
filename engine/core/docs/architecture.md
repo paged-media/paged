@@ -94,7 +94,8 @@ library and the `paged-diff` binary.
    `paged/core/model/document.pgm` and `paged_store::from_bytes` accepts it, the model is
    rebuilt from that part with no IDML parse; otherwise, or when the part has another
    format version, `idml_import::import_idml_archive` parses the IDML parts. The viewer
-   calls `idml_import::import_idml_doc` directly (`crates/paged-sdk/src/lib.rs:207`).
+   opens the same bytes with the same reader and lays them out as `paged render` does
+   (`paged_sdk::viewer_build`, [ADR 1525](adr/1525-one-rule-for-the-colours-a-document-opens-in.md)).
 2. **Build.** `pipeline::build_document(&Document, &PipelineOptions)`
    (`crates/paged-renderer/src/pipeline/mod.rs:1202`) lays out the whole document and
    returns a `BuiltDocument`: one `BuiltPage` per page, each with its `DisplayList`, plus

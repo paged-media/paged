@@ -529,7 +529,7 @@ impl LocalHost {
                         let file = args["file"].as_str().ok_or_else(|| {
                             anyhow!("relink needs `file`, a path like /photo.jpg")
                         })?;
-                        app.relink(doc, link, &VPath::parse(file)?)?
+                        app.relink(doc, link, &VPath::root().join(file)?)?
                     }
                     "update" => app.update_link(doc, link)?,
                     "embed" => app.embed_link(doc, link)?,

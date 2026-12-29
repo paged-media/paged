@@ -33,27 +33,21 @@
 
 use std::path::{Path, PathBuf};
 
-/// Which profile a render should use, and why — the "why" is carried so
-/// a log can say what displaced what instead of silently changing
-/// colour.
+/// A profile file the caller gives. It outranks every profile the document
+/// names; without one the document's own rule decides
+/// (`paged_model::ColorSettings::opening_cmyk`, engine ADR 1525).
 #[derive(Debug, PartialEq, Eq)]
-pub enum CmykProfileChoice {
+pub enum GivenProfile {
     /// An explicit instruction (`--cmyk-profile`) outranks everything.
     Explicit(PathBuf),
-    /// `PAGED_CMYK_PROFILE`, carrying the declared name it displaced.
-    Env {
-        path: PathBuf,
-        overrode: Option<String>,
-    },
-    /// The document's own `CMYKProfile` name, to resolve against a
-    /// local install.
-    Declared(String),
-    /// Nothing to convert with — naive CMYK→sRGB math.
-    Naive,
+    /// `PAGED_CMYK_PROFILE`.
+    Env(PathBuf),
 }
 
-/// `PAGED_CMYK_PROFILE` sits ABOVE the document's declared profile, and
-/// that ordering is the whole point of it.
+/// `cli`, else the file `PAGED_CMYK_PROFILE` (`env`) names.
+///
+/// The variable sits ABOVE the document's declared profile, and that
+/// ordering is the whole point of it.
 ///
 /// The fidelity harness measures our render against a `pdftoppm`
 /// rasterisation of InDesign's PDF, and
@@ -69,30 +63,16 @@ pub enum CmykProfileChoice {
 /// declared name misses would leave the mismatch in place precisely
 /// where the profile IS installed but differs from the one poppler was
 /// pointed at.
-pub fn choose(cli: Option<&Path>, env: Option<&str>, declared: Option<&str>) -> CmykProfileChoice {
+pub fn given(cli: Option<&Path>, env: Option<&str>) -> Option<GivenProfile> {
     if let Some(path) = cli {
-        return CmykProfileChoice::Explicit(path.to_path_buf());
+        return Some(GivenProfile::Explicit(path.to_path_buf()));
     }
     // An empty value is how a shell spells "unset" when the variable is
     // exported but never assigned; treat it as absent rather than as a
     // path to "".
-    if let Some(env) = env.map(str::trim).filter(|e| !e.is_empty()) {
-        // "$ID/" is InDesign's "application default" sentinel, not a
-        // profile the document chose, so overriding it displaces
-        // nothing worth reporting.
-        let overrode = declared
-            .map(str::trim)
-            .filter(|d| !d.is_empty() && *d != "$ID/")
-            .map(str::to_owned);
-        return CmykProfileChoice::Env {
-            path: PathBuf::from(env),
-            overrode,
-        };
-    }
-    match declared {
-        Some(name) => CmykProfileChoice::Declared(name.to_owned()),
-        None => CmykProfileChoice::Naive,
-    }
+    env.map(str::trim)
+        .filter(|e| !e.is_empty())
+        .map(|e| GivenProfile::Env(PathBuf::from(e)))
 }
 
 /// Resolve an IDML-declared `CMYKProfile` name (e.g. `"Coated FOGRA39
@@ -208,58 +188,25 @@ pub fn load_installed(filename: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{choose, filename_for_name, CmykProfileChoice};
+    use super::{filename_for_name, given, GivenProfile};
     use std::path::{Path, PathBuf};
 
     #[test]
-    fn cli_profile_outranks_everything() {
-        let choice = choose(
-            Some(Path::new("/tmp/explicit.icc")),
-            Some("/tmp/env.icc"),
-            Some("Coated FOGRA39"),
+    fn a_profile_on_the_command_line_outranks_the_variable() {
+        assert_eq!(
+            given(Some(Path::new("/tmp/explicit.icc")), Some("/tmp/env.icc")),
+            Some(GivenProfile::Explicit(PathBuf::from("/tmp/explicit.icc")))
         );
         assert_eq!(
-            choice,
-            CmykProfileChoice::Explicit(PathBuf::from("/tmp/explicit.icc"))
-        );
-    }
-
-    #[test]
-    fn env_profile_outranks_the_documents_declared_name() {
-        let choice = choose(None, Some("/tmp/env.icc"), Some("Coated FOGRA39"));
-        assert_eq!(
-            choice,
-            CmykProfileChoice::Env {
-                path: PathBuf::from("/tmp/env.icc"),
-                overrode: Some("Coated FOGRA39".to_string()),
-            }
+            given(None, Some("/tmp/env.icc")),
+            Some(GivenProfile::Env(PathBuf::from("/tmp/env.icc")))
         );
     }
 
     #[test]
     fn an_empty_env_var_is_unset_not_a_path_to_nothing() {
-        let choice = choose(None, Some("   "), Some("Coated FOGRA39"));
-        assert_eq!(
-            choice,
-            CmykProfileChoice::Declared("Coated FOGRA39".to_string())
-        );
-    }
-
-    #[test]
-    fn overriding_indesigns_default_sentinel_displaces_nothing() {
-        let choice = choose(None, Some("/tmp/env.icc"), Some("$ID/"));
-        assert_eq!(
-            choice,
-            CmykProfileChoice::Env {
-                path: PathBuf::from("/tmp/env.icc"),
-                overrode: None,
-            }
-        );
-    }
-
-    #[test]
-    fn nothing_declared_and_nothing_set_is_naive_math() {
-        assert_eq!(choose(None, None, None), CmykProfileChoice::Naive);
+        assert_eq!(given(None, Some("   ")), None);
+        assert_eq!(given(None, None), None);
     }
 
     #[test]

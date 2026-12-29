@@ -44,10 +44,8 @@ mod wasm {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    #[cfg(feature = "render")]
-    use paged_introspect::render_page_png;
     use paged_introspect::tree::NodeIdJson;
-    use paged_introspect::{build_tree, describe};
+    use paged_introspect::{build_tree, describe, open_document, render_page_png};
     use paged_mutate::{AppliedOperation, NodeId, Operation, Project};
     use wasm_bindgen::prelude::*;
 
@@ -75,11 +73,12 @@ mod wasm {
 
     #[wasm_bindgen]
     impl Inspector {
-        /// Open an IDML by bytes.
+        /// Open an IDML package or a `.paged` document by bytes, with the
+        /// reader every surface opens documents with.
         #[wasm_bindgen(constructor)]
         pub fn new(idml: &[u8]) -> Result<Inspector, JsError> {
-            let document = idml_import::import_idml_doc(idml)
-                .map_err(|e| JsError::new(&format!("open IDML: {e}")))?;
+            let document =
+                open_document(idml).map_err(|e| JsError::new(&format!("open document: {e}")))?;
             Ok(Inspector {
                 project: Rc::new(RefCell::new(Project::new(document))),
             })
@@ -143,22 +142,14 @@ mod wasm {
             }
         }
 
-        /// Render a page as PNG bytes. Requires the `render` feature.
-        #[cfg(feature = "render")]
+        /// Render a page as PNG bytes, as `paged render` draws it with no
+        /// fonts, links or profiles of the machine: text in a family the
+        /// document does not carry shows in Inter, CMYK colours are
+        /// converted by formula.
         #[wasm_bindgen(js_name = renderPage)]
         pub fn render_page(&self, page_index: usize, dpi: f32) -> Result<Vec<u8>, JsError> {
             render_page_png(self.project.borrow().document(), page_index, dpi)
                 .map_err(|e| JsError::new(&format!("render: {e}")))
-        }
-
-        /// Stub for `renderPage` when the `render` feature is off.
-        #[cfg(not(feature = "render"))]
-        #[wasm_bindgen(js_name = renderPage)]
-        pub fn render_page(&self, _page_index: usize, _dpi: f32) -> Result<Vec<u8>, JsError> {
-            Err(JsError::new(
-                "paged-introspect-wasm built without the `render` feature \
-                 — rebuild with `--features render` once paged-renderer compiles",
-            ))
         }
     }
 

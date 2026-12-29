@@ -247,7 +247,8 @@ fn a_setting_is_one_undo_step_however_it_is_written() {
         Mutation::Set {
             address: VirtualTarget::Swatch {
                 swatch_id: "Color/pms".into(),
-            },
+            }
+            .into(),
             path: "convertToProcess".into(),
             value: Value::Bool(true),
         },

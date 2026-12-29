@@ -35,6 +35,6 @@ JavaScript only. The same job came out differently from two doors, or was missin
 | `paged` commands, `paged script`, `serve`, `jobs`, `mcp`, `session`, SOAP, cloud routes | `paged-host` | none known |
 | `paged-node` | its own TypeScript | shared commands run the native `paged`; JavaScript only for plug-ins |
 | Editor | the engine in a worker | composites, find and replace, presets and checks from the engine |
-| Viewer | the engine session | fallback face, profiles, diagnostics as the host has them |
+| Viewer | the engine session, held to `paged render` by page digest (engine ADR 1525) | none known |
 | Modules' files and operations | JavaScript bundles | readers, writers and actions in crates the host links |
 | `apps/server` | the engine lane of ADR 953 | the shared store tools |

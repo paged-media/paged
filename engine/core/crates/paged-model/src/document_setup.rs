@@ -113,6 +113,67 @@ pub struct ColorSettings {
     pub working: Option<WorkingColorSettings>,
 }
 
+impl ColorSettings {
+    /// The CMYK working space a document opens in (engine ADR 1525): the
+    /// profile the caller gives, else the one the document was saved with,
+    /// else the one it declares, each as `find` serves its name. Every
+    /// surface opens a document by this rule.
+    pub fn opening_cmyk<P: Clone>(
+        &self,
+        given: Option<P>,
+        find: impl Fn(&str) -> Option<P>,
+    ) -> OpeningCmyk<P> {
+        if let Some(profile) = given {
+            return OpeningCmyk {
+                profile: Some(profile.clone()),
+                name: None,
+                own: Some(profile),
+                missing: None,
+            };
+        }
+        // `$ID/` is InDesign's "application default": no profile named.
+        let named = |name: Option<&String>| {
+            name.map(|n| n.trim())
+                .filter(|n| !n.is_empty() && *n != "$ID/")
+                .map(str::to_string)
+        };
+        let declared = named(self.cmyk_profile.as_ref());
+        let working = named(self.working.as_ref().and_then(|w| w.cmyk_profile.as_ref()));
+        let own = declared.as_deref().and_then(&find);
+        let set = working.as_deref().and_then(&find);
+        let missing = match (&working, &set, &own) {
+            (Some(_), None, _) => working.clone(),
+            (None, _, None) => declared.clone(),
+            _ => None,
+        };
+        let (profile, name) = match (set, &own) {
+            (Some(profile), _) => (Some(profile), working),
+            (None, Some(own)) => (Some(own.clone()), declared),
+            (None, None) => (None, None),
+        };
+        OpeningCmyk {
+            profile,
+            name,
+            own,
+            missing,
+        }
+    }
+}
+
+/// The CMYK working space a document opens in: [`ColorSettings::opening_cmyk`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpeningCmyk<P> {
+    /// The profile CMYK colours are converted with. `None`: there is none,
+    /// and they are converted by formula.
+    pub profile: Option<P>,
+    /// Its name; `None` for a given one.
+    pub name: Option<String>,
+    /// The document's own: what clearing the working profile returns to.
+    pub own: Option<P>,
+    /// The profile the document asks for and nothing served.
+    pub missing: Option<String>,
+}
+
 /// Engine ADR 1398 — the colour settings a document was last given in
 /// paged (InDesign's Color Settings dialog): the working CMYK profile, the
 /// RGB policy, the rendering intent, black-point compensation and the output
@@ -136,4 +197,70 @@ pub struct WorkingColorSettings {
     /// takes when it names none, by name. `None`: the working CMYK space.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_intent: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(working: Option<&str>, declared: Option<&str>) -> ColorSettings {
+        ColorSettings {
+            cmyk_profile: declared.map(str::to_string),
+            working: working.map(|name| WorkingColorSettings {
+                cmyk_profile: Some(name.to_string()),
+                rgb_policy: None,
+                intent: "RelativeColorimetric".into(),
+                black_point_compensation: true,
+                output_intent: None,
+            }),
+            ..ColorSettings::default()
+        }
+    }
+
+    /// `(profile, name, own, missing)` on a host that has `installed`.
+    fn opening(
+        settings: &ColorSettings,
+        given: Option<&'static str>,
+        installed: &[&'static str],
+    ) -> [Option<String>; 4] {
+        let find = |name: &str| installed.iter().copied().find(|i| *i == name);
+        let o = settings.opening_cmyk(given, find);
+        [
+            o.profile.map(str::to_string),
+            o.name,
+            o.own.map(str::to_string),
+            o.missing,
+        ]
+    }
+
+    #[test]
+    fn a_document_opens_in_the_given_the_saved_or_the_declared_profile() {
+        let some = |s: &str| Some(s.to_string());
+        let both = settings(Some("A"), Some("B"));
+        assert_eq!(
+            opening(&both, Some("G"), &["A", "B"]),
+            [some("G"), None, some("G"), None]
+        );
+        assert_eq!(
+            opening(&both, None, &["A", "B"]),
+            [some("A"), some("A"), some("B"), None]
+        );
+        // The saved one is not here: the declared one, and it says so.
+        assert_eq!(
+            opening(&both, None, &["B"]),
+            [some("B"), some("B"), some("B"), some("A")]
+        );
+        assert_eq!(opening(&both, None, &[]), [None, None, None, some("A")]);
+        let declared = settings(None, Some(" B "));
+        assert_eq!(
+            opening(&declared, None, &["B"]),
+            [some("B"), some("B"), some("B"), None]
+        );
+        assert_eq!(opening(&declared, None, &[]), [None, None, None, some("B")]);
+        let sentinel = settings(None, Some("$ID/"));
+        assert_eq!(
+            opening(&sentinel, None, &["$ID/"]),
+            [None, None, None, None]
+        );
+    }
 }

@@ -94,8 +94,9 @@ precondition, and asserts identical model dumps.
   (`PAGED_CLI_BIN`, or `engine/core/target/{release,debug}/paged`, built with
   `cargo build -p paged-cli`), the CLI doors report
   `unavailable: paged-cli: …` (`PAGED_REQUIRE_PAGED_CLI=1` turns that into a
-  failure); CI's editor job has no binary, so the CLI and MCP columns are
-  measured locally. That binary is the `paged` users install: since
+  failure). CI measures them on every run of `editor / tests`: its `paged-cli`
+  job builds the binary once (`.github/actions/paged-cli`), the `checks` job
+  runs the suite with it and requires it. It is the `paged` users install: since
   [PM-0021](../adr/PM-0021-the-native-paged-on-npm.md) npm's
   `@paged-media/paged` runs it (one platform package per OS and architecture,
   built from the same crate), so the CLI and MCP columns measure the shipped

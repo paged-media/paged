@@ -74,8 +74,9 @@ fn viewer_session_load_opens_container_and_builds_pages() {
         );
     };
     let document = idml_import::import_idml_doc(&bytes).expect("open IDML container");
-    let built =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
     assert!(
         !built.pages.is_empty(),
         "a loaded document must expose at least one page (page_count > 0)"
@@ -113,7 +114,8 @@ fn viewer_session_imports_full_package_across_feature_fixtures() {
         };
         let document = idml_import::import_idml_doc(&bytes).expect("open fixture");
         let built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
-            .unwrap_or_else(|e| panic!("{name}: viewer_build failed: {e}"));
+            .unwrap_or_else(|e| panic!("{name}: viewer_build failed: {e}"))
+            .built;
         assert!(
             !built.pages.is_empty(),
             "{name}: full import produced zero pages"
@@ -141,8 +143,9 @@ fn viewer_session_pipeline_produces_renderable_display_list() {
         );
     };
     let document = idml_import::import_idml_doc(&bytes).expect("open fixture");
-    let built =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
     let total_commands: usize = built.pages.iter().map(|p| p.list.commands.len()).sum();
     assert!(
         total_commands > 0,
@@ -166,8 +169,9 @@ fn viewer_session_page_layout_stacks_pages_with_constant_gap() {
         );
     };
     let document = idml_import::import_idml_doc(&bytes).expect("open fixture");
-    let built =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
     assert!(built.pages.len() >= 2, "need ≥2 pages to test stacking");
 
     // `ViewerSession::page_layout` reads each page's canvas origin
@@ -213,8 +217,9 @@ fn the_viewer_shows_spreads_side_by_side_only_when_asked() {
     let sample = paged_gen::samples::build("fieldwork-issue-04").expect("a facing sample");
     let bytes = paged_gen::write_idml(&sample).expect("write");
     let document = idml_import::import_idml_doc(&bytes).expect("open");
-    let mut built =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let mut built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
     let origins = |b: &paged_renderer::BuiltDocument| -> Vec<(f32, f32)> {
         b.pages.iter().map(|p| p.canvas_origin).collect()
     };
@@ -312,10 +317,12 @@ fn viewer_session_register_font_keys_and_is_consulted_on_load() {
     // (registration is additive, never destructive).
     if let Some(bytes) = fixture("text.idml") {
         let document = idml_import::import_idml_doc(&bytes).expect("open fixture");
-        let with_fonts =
-            paged_sdk::viewer_build(&document, None, &fonts).expect("viewer_build with fonts");
+        let with_fonts = paged_sdk::viewer_build(&document, None, &fonts)
+            .expect("viewer_build with fonts")
+            .built;
         let bare = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
-            .expect("viewer_build bare");
+            .expect("viewer_build bare")
+            .built;
         assert_eq!(
             with_fonts.pages.len(),
             bare.pages.len(),
@@ -337,8 +344,9 @@ fn a_placed_page_lays_out_at_its_canvas_origin__feat__layout_model_artboards() {
         );
     };
     let mut document = idml_import::import_idml_doc(&bytes).expect("open fixture");
-    let stacked =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let stacked = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
     assert!(stacked.pages.len() >= 2, "need ≥2 pages");
     document
         .spreads
@@ -347,8 +355,9 @@ fn a_placed_page_lays_out_at_its_canvas_origin__feat__layout_model_artboards() {
         .next()
         .expect("a page")
         .canvas_origin = Some([1200.0, -300.0]);
-    let built =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
     assert_eq!(built.pages[0].canvas_origin, (1200.0, -300.0));
     for i in 1..built.pages.len() {
         assert_eq!(

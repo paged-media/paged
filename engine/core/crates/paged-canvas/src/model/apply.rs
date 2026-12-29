@@ -1398,6 +1398,12 @@ impl CanvasModel {
             output_intent_profile_name,
         } = mutation
         {
+            for name in [cmyk_profile_name, output_intent_profile_name]
+                .into_iter()
+                .flatten()
+            {
+                self.serve_profile(name);
+            }
             let registered = |name: &String| {
                 self.color_profiles.get(name).cloned().ok_or_else(|| {
                     crate::channel::WorkerError::NotImplemented {
@@ -1436,6 +1442,7 @@ impl CanvasModel {
                 bpc: bpc.unwrap_or(true),
                 output_intent: output_intent.clone(),
                 kept: None,
+                missing: None,
             };
             // Engine ADR 1398 — a `.paged` save keeps them.
             self.color_settings.kept = Some(paged_model::WorkingColorSettings {
@@ -1483,6 +1490,9 @@ impl CanvasModel {
             intent,
         } = mutation
         {
+            if let Some(name) = profile_name {
+                self.serve_profile(name);
+            }
             self.proof_state = match profile_name {
                 Some(name) => {
                     let bytes = self.color_profiles.get(name).cloned().ok_or_else(|| {

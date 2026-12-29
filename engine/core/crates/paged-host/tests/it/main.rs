@@ -26,4 +26,5 @@ mod font_soak;
 mod fonts;
 mod links;
 mod render_all;
+mod viewer;
 mod xml;
