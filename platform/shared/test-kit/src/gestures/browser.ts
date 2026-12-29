@@ -453,11 +453,16 @@ export function browserBackend(
       await holdMods([]);
     },
     /** Zoom to `scale` with ctrl + wheel about the viewport centre — the
-     *  editor's own zoom path (`zoomAt`, factor e^(−deltaY·0.005)). */
+     *  editor's own zoom path (factor e^(−deltaY·0.005), one event by a
+     *  notch of 1.25 at most: editor ADR 1260). Fails when the view does not
+     *  get there: a gesture at another zoom than the test names proves
+     *  nothing. */
     async zoom(scale: number) {
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; ; i++) {
         const v = await readView();
         if (Math.abs(v.scale - scale) / scale < 0.002) break;
+        if (i === 60)
+          throw new Error(`the view is at ${v.scale}, not at ${scale}`);
         const box: { w: number; h: number } = await page.evaluate(
           (sel: string) => {
             const r = document.querySelector(sel)!.getBoundingClientRect();

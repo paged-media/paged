@@ -146,11 +146,25 @@ test.describe("UXI selection — the selection model of ADR 1201 (IC6)", () => {
   }) => {
     covers("tool:paged.tool.select");
     const model = await modelSnapshot(page);
-    await expectHistoryUnchanged(page, async () => {
+    const drag = async (held?: () => Promise<void>) => {
       await dragStartOnObject(page, A.locked.id);
       await movePointerBy(page, 40, 30);
+      await held?.();
       await releasePointer(page);
-    });
+    };
+    // Not selected, a drag from it is a marquee (editor ADR 1260), which
+    // takes no locked item.
+    await expectHistoryUnchanged(page, () => drag());
+    expect(await selected(page)).toEqual([]);
+    const p = await clientPointOfTarget(page, A.locked.id);
+    await page.mouse.click(p.x, p.y);
+    await expect.poll(() => selected(page)).toEqual(sorted([A.locked.id]));
+    // Selected, the drag says why nothing moves.
+    await expectHistoryUnchanged(page, () =>
+      drag(() =>
+        expect(page.locator("[data-pointer-readout]")).toHaveText("Locked"),
+      ),
+    );
     await expect.poll(() => selected(page)).toEqual(sorted([A.locked.id]));
     await expect(
       page.locator(
