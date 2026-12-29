@@ -42,6 +42,10 @@ on:
       # it builds: @paged-media/ai and paged-node.
       - "platform/shared/ai/**"
       - "apps/cli/**"
+      # The lookup of the native `paged`, which paged-node shares with the
+      # launcher, and the binary itself (.github/actions/paged-cli).
+      - "packages/paged/bin/**"
+      - ".github/actions/paged-cli/**"
       # The notices writer of the CLI bundle (apps/cli/scripts/bundle.mjs).
       - "tooling/js/npm-notices.mjs"
       # paged-node's merge goldens read paged.data's InDesign Data Merge lane.
@@ -89,6 +93,10 @@ on:
       # it builds: @paged-media/ai and paged-node.
       - "platform/shared/ai/**"
       - "apps/cli/**"
+      # The lookup of the native `paged`, which paged-node shares with the
+      # launcher, and the binary itself (.github/actions/paged-cli).
+      - "packages/paged/bin/**"
+      - ".github/actions/paged-cli/**"
       # The notices writer of the CLI bundle (apps/cli/scripts/bundle.mjs).
       - "tooling/js/npm-notices.mjs"
       # paged-node's merge goldens read paged.data's InDesign Data Merge lane.
@@ -292,12 +300,14 @@ jobs:
   # This job restores (or builds) the engine's packages and every module's
   # wasm, as `tests / contracts + system` does, so no spec has a reason to
   # skip for a missing wasm (REQUIRE_REAL_DOCX holds the doc specs to that);
-  # what still skips is listed in the job summary.
+  # what still skips is listed in the job summary. The native `paged` is there
+  # too (PAGED_REQUIRE_PAGED_CLI): paged-node starts it for what both can do.
   cli:
     name: paged-node (typecheck + the whole suite)
     runs-on: ubuntu-latest
-    # Cache hits make this minutes; a cold engine or module build takes the rest.
-    timeout-minutes: 75
+    # Cache hits make this minutes; a cold engine or module build takes the
+    # rest, and a cold build of the native `paged` about 20 more.
+    timeout-minutes: 100
     defaults:
       run:
         working-directory: apps/cli
@@ -346,6 +356,11 @@ jobs:
         uses: ./.github/actions/module-wasm
         with: { module: publish }
 
+      # At engine/core/target/cli-dist/paged, where the specs look for it.
+      - name: the native paged
+        uses: ./.github/actions/paged-cli
+        with: { artifact: "false" }
+
       # cli-open-import reads the gitignored engine/core/corpus/generated/*.idml
       # fixtures, which paged-gen writes (as core / ci does before its tests).
       - name: rust toolchain (for paged-gen)
@@ -384,6 +399,7 @@ jobs:
       - name: bun test → JUnit
         env:
           REQUIRE_REAL_DOCX: "1"
+          PAGED_REQUIRE_PAGED_CLI: "1"
         run: |
           set -uo pipefail
           bun run test --reporter=junit --reporter-outfile=junit.bun.xml \
@@ -393,10 +409,9 @@ jobs:
           test -s junit.xml
 
       # Skipped is not passed: the job summary names every skipped case.
-      # With every wasm built, the expected ones are the lane that needs a
-      # packed @paged-media/publish (PAGED_PUBLISH_BUNDLE) and the cases that
-      # need a running ML host; anything else is a build output the specs
-      # did not find.
+      # With every wasm and the native `paged` built, the expected ones are
+      # the cases that need a running ML host; anything else is a build output
+      # the specs did not find.
       - name: skipped cases, in the job summary
         if: ${{ !cancelled() }}
         run: |
