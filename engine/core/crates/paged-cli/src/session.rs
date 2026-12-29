@@ -186,7 +186,7 @@ enum Request {
         /// The host's PDF options, for `format:"pdf"`: what `paged export`
         /// and a script's export take. Absent = their defaults.
         #[serde(default)]
-        options: Option<paged_host::PdfExportOptions>,
+        options: Option<Box<paged_host::PdfExportOptions>>,
     },
     Quit,
 }
