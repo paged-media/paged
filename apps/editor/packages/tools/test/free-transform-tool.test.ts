@@ -33,7 +33,12 @@ import {
 import { describe, expect, it } from "bun:test";
 
 import type { ElementId, PathAnchorsResult } from "@paged-media/client";
-import { covers, expectNoCommit, expectOneCommit } from "@paged-media/test-kit";
+import {
+  covers,
+  expectNoCommit,
+  expectOneCommit,
+  type ShellFakeOptions,
+} from "@paged-media/test-kit";
 
 import {
   freeTransformBoxOf,
@@ -42,7 +47,7 @@ import {
   originPointOf,
 } from "../src";
 import { createFreeTransformHandler } from "../src/handlers";
-import { harness, leaves } from "./support";
+import { harness, leaves, quietWarnings } from "./support";
 
 const RECT = { kind: "rectangle", id: "r1" } as ElementId;
 const POLY = { kind: "polygon", id: "p1" } as ElementId;
@@ -80,11 +85,14 @@ const pathOf = (id: ElementId): PathAnchorsResult =>
 function setup(
   selection: ElementId[] = [RECT],
   settings?: Record<string, string>,
+  reply?: ShellFakeOptions["reply"],
+  placeOf: ShellFakeOptions["geometry"] = geometry,
 ) {
   const { reference = "c", ...rest } = settings ?? {};
   const h = harness({
     selection,
-    geometry,
+    geometry: placeOf,
+    ...(reply ? { reply } : {}),
     pathAnchors: pathOf,
     ...(Object.keys(rest).length > 0
       ? { toolSettings: { "paged.tool.freeTransform": rest } }
@@ -464,5 +472,90 @@ describe("Free Transform and the editor's reference point (editor ADR 1254)", ()
     ])!;
     expect(originPointOf(box, 0)).toEqual([80, 0]);
     expect(originPointOf(box, 8)).toEqual([100, 10]);
+  });
+});
+
+describe("Free Transform beside what else holds the canvas", () => {
+  it("an Alt-drag's copies are the selection, with their places @level:gesture", async () => {
+    const copy = { kind: "rectangle", id: "r1-copy" } as ElementId;
+    const { fake, g } = setup();
+    await g
+      .tool(createFreeTransformHandler)
+      .drag({
+        from: [150, 150],
+        to: [190, 170],
+        mods: ["alt"],
+        release: false,
+      })
+      .settle();
+    // The engine's commit selects them.
+    fake.setSelection([copy]);
+    await g.up(undefined, { mods: ["alt"] }).settle();
+    const chosen = fake
+      .ofChannel("selection")
+      .filter((e) => e.method === "setElementSelection");
+    expect(chosen.at(-1)?.value).toEqual([copy]);
+  });
+
+  it("a locked object says so while it is dragged; the release takes it back @level:gesture", async () => {
+    const { fake, g } = setup([RECT], undefined, (m) =>
+      m.kind === "beginGesture"
+        ? ({
+            kind: "gestureFailed",
+            payload: { error: { kind: "locked" } },
+          } as never)
+        : undefined,
+    );
+    const said = () =>
+      (
+        (fake.currentPreview() ?? []) as unknown as Array<{ text?: string }>
+      ).flatMap((s) => (s.text ? [s.text] : []));
+    const restore = quietWarnings();
+    try {
+      await g
+        .tool(createFreeTransformHandler)
+        .drag({
+          from: [150, 150],
+          to: [190, 170],
+          steps: 3,
+          release: false,
+          mods: [],
+        })
+        .settle();
+      await g.move([200, 180]).settle();
+      expect(said()).toEqual(["Locked"]);
+      await g.up().settle();
+    } finally {
+      restore();
+    }
+    expect(said()).toEqual([]);
+    expect(msgs(fake).map((m) => m.message)).not.toContain("commitGesture");
+  });
+
+  it("the reference point goes with an object an arrow key moved @level:gesture", async () => {
+    let dx = 0;
+    const { fake, g } = setup([RECT], undefined, undefined, (id) => ({
+      ...geometry(id),
+      bounds: [BOUNDS[0], BOUNDS[1] + dx, BOUNDS[2], BOUNDS[3] + dx],
+    }));
+    const mark = () => {
+      const p = fake.currentPreview() as unknown;
+      const shapes = (Array.isArray(p) ? p : [p]) as Array<{
+        shape?: string;
+        x?: number;
+        y?: number;
+      }>;
+      const centre = shapes.find((s) => s?.shape === "centre");
+      return [centre?.x, centre?.y];
+    };
+    await g.tool(createFreeTransformHandler).settle();
+    expect(mark()).toEqual([200, 150]);
+    dx = 10;
+    fake.emit({
+      kind: "mutationApplied",
+      payload: { appliedSeq: 1, pageIds: ["page-1"] },
+    } as never);
+    await g.settle();
+    expect(mark()).toEqual([210, 150]);
   });
 });

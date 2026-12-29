@@ -1215,6 +1215,16 @@ describe("inside an edit context the object verbs do not apply", () => {
         overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },
       }),
     ).toBe(false);
+    // The marks a tool keeps on the canvas are no drawing; a press is.
+    for (const tool of ["freeTransform", "page", "gradientSwatch", "rotate"]) {
+      const resting = (session: unknown) => ({
+        tool: { effectiveTool: `paged.tool.${tool}` },
+        overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },
+        interactions: { current: () => session },
+      });
+      expect(nudgeKeyApplies(resting(null))).toBe(true);
+      expect(nudgeKeyApplies(resting({ owner: "canvas-tool" }))).toBe(false);
+    }
     expect(
       nudgeKeyApplies({ overlaySignals: { marqueeRect: [0, 0, 1, 1] } }),
     ).toBe(false);

@@ -132,6 +132,7 @@ export function createFakeShellEditor(
       nodes: ElementId[],
       gesture: GestureType,
       anchor: unknown = null,
+      modifiers?: { shift: boolean; alt: boolean; disableSnap?: boolean },
     ): Promise<number> {
       const r = await send({
         kind: "beginGesture",
@@ -140,10 +141,15 @@ export function createFakeShellEditor(
           gesture,
           anchor: anchor as never,
           cameraScale: fake.camera().scale,
+          ...(modifiers ? { modifiers: modifiers as never } : {}),
         },
       });
       if (r.kind === "gestureBegun") return r.payload.handle;
-      throw new Error(`beginGesture failed: ${describe(r)}`);
+      // The engine's reason travels as the cause, as the editor's client
+      // hands it on.
+      throw new Error(`beginGesture failed: ${describe(r)}`, {
+        cause: (r as { payload?: { error?: unknown } }).payload?.error,
+      });
     },
     async updateGesture(
       handle: number,

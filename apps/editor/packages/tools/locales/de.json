@@ -138,6 +138,7 @@
   "tools.pivotReadout.scaleHint": "Ziehen skaliert · Umschalt behält die Proportionen · Esc bricht ab",
   "tools.pivotReadout.shearHint": "Ziehen verbiegt · Umschalt: 15°-Schritte · Esc bricht ab",
   "tools.pivotReadout.pivotHint": "Klicken, um den Bezugspunkt zu versetzen",
+  "tools.pivotReadout.locked": "Gesperrt",
   "tools.scissorsPreview.cut": "Hier schneiden",
   "tools.scissorsPreview.click": "Auf einen Pfad klicken, um ihn zu schneiden"
 }

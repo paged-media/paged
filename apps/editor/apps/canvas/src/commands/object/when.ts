@@ -68,6 +68,7 @@ interface KeyOwnerState {
     getValue?: (toolId: string, key: string) => unknown;
   } | null;
   overlaySignals?: { toolPreview?: unknown; marqueeRect?: unknown } | null;
+  interactions?: { current(): unknown } | null;
 }
 
 /**
@@ -151,19 +152,33 @@ export const deleteKeyApplies = (state: unknown): boolean =>
   objectVerbApplies(state) &&
   !toolOwnsDeleteKeys(state as KeyOwnerState | null);
 
+/** The tools whose marks stand on the canvas with nothing being drawn: the
+ *  reference point, the page's outline, the gradient's line, the pivot. */
+const TOOLS_WITH_STANDING_MARKS: ReadonlySet<unknown> = new Set([
+  PAGE_TOOL_ID,
+  GRADIENT_SWATCH_TOOL_ID,
+  "paged.tool.freeTransform",
+  "paged.tool.rotate",
+  "paged.tool.scale",
+  "paged.tool.shear",
+]);
+
 /**
- * The ARROW keys, on top of `objectVerbApplies`: while a tool is
- * drawing (the rubber band is up) or a marquee is open, the arrows
+ * The ARROW keys, on top of `objectVerbApplies`: while a press is held, a
+ * tool is drawing (its preview is up) or a marquee is open, the arrows
  * belong to that drag — the Rectangle tool grids its frame with them,
  * and says so ("the selection doesn't nudge while we gridify"). While the
  * Pen draws, the selection is the path drawn before.
  */
 export const nudgeKeyApplies = (state: unknown): boolean => {
-  const signals = (state as KeyOwnerState | null)?.overlaySignals;
+  const s = state as KeyOwnerState | null;
+  const signals = s?.overlaySignals;
   return (
     objectVerbApplies(state) &&
-    !penDraws(state as KeyOwnerState | null) &&
-    signals?.toolPreview == null &&
+    !penDraws(s) &&
+    s?.interactions?.current() == null &&
+    (signals?.toolPreview == null ||
+      TOOLS_WITH_STANDING_MARKS.has(s?.tool?.effectiveTool)) &&
     signals?.marqueeRect == null
   );
 };

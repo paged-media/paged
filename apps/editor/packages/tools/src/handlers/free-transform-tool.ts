@@ -66,7 +66,11 @@
 // item with no area (a straight line) are refused, with the reason shown
 // on the canvas.
 
-import type { ElementGeometryItem } from "@paged-media/client";
+import {
+  onDocumentChange,
+  type ElementGeometryItem,
+  type ElementId,
+} from "@paged-media/client";
 import type {
   CanvasPointerEvent,
   CursorSpec,
@@ -98,9 +102,16 @@ import {
   type BoxPoint,
   type BoxQuad,
 } from "@paged-media/plugin-sdk";
+import { t } from "@paged-media/strings";
 
+import { PIVOT_READOUT } from "../feedback-messages";
 import { CLICK_DRAG_THRESHOLD_PX } from "./shared";
-import { runWorkerGesture, type WorkerGestureRun } from "./transform-tools";
+import {
+  gestureModifiers,
+  runWorkerGesture,
+  type WorkerGestureModifiers,
+  type WorkerGestureRun,
+} from "./transform-tools";
 import {
   FREE_TRANSFORM_TOOL_ID,
   distortRefusal,
@@ -199,16 +210,19 @@ export function createFreeTransformHandler(): GestureHandler {
   };
 
   /** The selection's box, from the chrome's placed geometry when the
-   *  shell has it, else asked of the engine. */
-  const resolveBox = async (): Promise<FreeTransformBox | null> => {
+   *  shell has it, else asked of the engine; `fresh` names the selection
+   *  to ask for when what the chrome has may be older. */
+  const resolveBox = async (
+    fresh?: readonly ElementId[],
+  ): Promise<FreeTransformBox | null> => {
     if (!paged) return null;
-    const ids = paged.selection.elementSelection;
+    const ids = fresh ?? paged.selection.elementSelection;
     if (ids.length === 0) return null;
     const placed = (
       paged.selection as unknown as { placedGeometry?: ElementGeometryItem[] }
     ).placedGeometry;
     const geometry =
-      placed && placed.length > 0
+      !fresh && placed && placed.length > 0
         ? placed
         : await paged.client.elementGeometry(ids.slice()).catch(() => []);
     const box = freeTransformBoxOf(geometry);
@@ -280,6 +294,14 @@ export function createFreeTransformHandler(): GestureHandler {
   const redraw = () => {
     void resolveBox().then((box) => draw(box, press?.quad ?? null));
   };
+  /** A gesture settled, or the document changed (an arrow key, an undo):
+   *  the reference point goes with the object. */
+  const follow = (selection: readonly ElementId[]) => {
+    if (press || resolving) return;
+    void resolveBox(selection).then((box) => {
+      if (paged && !press && !resolving) draw(box, null);
+    });
+  };
 
   /** The press in the box page's space. */
   const pointOnPage = (
@@ -301,7 +323,7 @@ export function createFreeTransformHandler(): GestureHandler {
   /** Start the engine arm for an operation. */
   const startEngine = (
     p: Press,
-    mods: CanvasPointerEvent["modifiers"],
+    mods: WorkerGestureModifiers,
   ): WorkerGestureRun | null => {
     if (!paged) return null;
     const { box, start } = p;
@@ -366,10 +388,14 @@ export function createFreeTransformHandler(): GestureHandler {
       Promise.resolve(anchor),
       {
         label: `free transform ${p.op}`,
-        modifiers: { shift: shift(mods.shift), alt: mods.alt },
-        onSettled: () => {
+        modifiers: { ...mods, shift: shift(mods.shift) },
+        onSettled: (_committed, selection) => {
           customRef = null;
-          redraw();
+          follow(selection);
+        },
+        onLocked: () => {
+          if (press !== p) return;
+          p.refused = t(PIVOT_READOUT.locked);
         },
       },
     );
@@ -423,6 +449,7 @@ export function createFreeTransformHandler(): GestureHandler {
   const cancelPress = () => {
     if (press?.run) press.run.end(false);
     press = null;
+    notice = null;
     redraw();
   };
 
@@ -435,9 +462,17 @@ export function createFreeTransformHandler(): GestureHandler {
         paged.toolSettings.subscribe?.(FREE_TRANSFORM_TOOL_ID, redraw) ?? null;
       // The editor's reference point moves the mark too (editor ADR 1254).
       const offOrigin = scopeOf(paged).get(REFERENCE_POINT).subscribe(redraw);
+      const client = paged.client as { subscribe?: unknown };
+      const offDocument =
+        typeof client.subscribe === "function"
+          ? onDocumentChange(p.client, () =>
+              follow(p.selection.elementSelection),
+            )
+          : null;
       unsubscribe = () => {
         offSettings?.();
         offOrigin();
+        offDocument?.();
       };
       redraw();
     },
@@ -501,7 +536,7 @@ export function createFreeTransformHandler(): GestureHandler {
             draw(box, null);
           }
         } else if (op !== "reference") {
-          p.run = startEngine(p, mods);
+          p.run = startEngine(p, gestureModifiers(e));
         }
         press = p;
         replay();
@@ -514,13 +549,17 @@ export function createFreeTransformHandler(): GestureHandler {
       }
       const p = press;
       if (!p || e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
+      if (p.run && p.refused) {
+        // Said while it is dragged; the release takes it back.
+        if (notice === p.refused) return;
+        notice = p.refused;
+        draw(p.box, null);
+        return;
+      }
       if (p.run) {
         p.run.update(
           [e.docPoint[0] - p.startDoc[0], e.docPoint[1] - p.startDoc[1]],
-          {
-            shift: e.modifiers.shift,
-            alt: e.modifiers.alt,
-          },
+          gestureModifiers(e),
         );
         return;
       }
@@ -550,14 +589,16 @@ export function createFreeTransformHandler(): GestureHandler {
       if (!p) return;
       press = null;
       const wasDrag = e.maxDelta > CLICK_DRAG_THRESHOLD_PX;
+      if (p.run && p.refused) {
+        notice = null;
+        draw(p.box, null);
+        return;
+      }
       if (p.run) {
         if (wasDrag)
           p.run.update(
             [e.docPoint[0] - p.startDoc[0], e.docPoint[1] - p.startDoc[1]],
-            {
-              shift: e.modifiers.shift,
-              alt: e.modifiers.alt,
-            },
+            gestureModifiers(e),
           );
         p.run.end(wasDrag);
         return;

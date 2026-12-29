@@ -63,7 +63,7 @@ import type {
   PagedEditor,
 } from "@paged-media/shell";
 
-import type { GestureType } from "@paged-media/client";
+import type { ElementId, GestureType } from "@paged-media/client";
 import {
   documentUnitStore,
   layoutPageRects,
@@ -76,6 +76,7 @@ import { formatLength, type LengthUnit } from "@paged-media/ui";
 import {
   linearChange,
   selectionCentre,
+  snapBypassHeld,
   transformBounds,
   type Affine,
   type Linear,
@@ -207,7 +208,18 @@ export async function recordTransformOf(
 export interface WorkerGestureModifiers {
   shift: boolean;
   alt: boolean;
+  /** The snapping bypass is held (editor ADR 1226). */
+  disableSnap: boolean;
 }
+
+/** A pointer event's modifiers as a worker gesture reads them. */
+export const gestureModifiers = ({
+  modifiers: m,
+}: CanvasPointerEvent): WorkerGestureModifiers => ({
+  shift: m.shift,
+  alt: m.alt,
+  disableSnap: snapBypassHeld(m),
+});
 
 /** One worker gesture in flight (`runWorkerGesture`). */
 export interface WorkerGestureRun {
@@ -225,7 +237,8 @@ export interface WorkerGestureRun {
  * before then commits (or cancels) as soon as it does, so worker state
  * stays clean. `anchor` may resolve to null (no page to name the press
  * on): the gesture then never begins. `onSettled` runs after the commit
- * or cancel reached the worker (the selection chrome is refreshed first).
+ * or cancel reached the worker, with what is selected then (the selection
+ * chrome is refreshed first).
  */
 export function runWorkerGesture(
   paged: PagedEditor,
@@ -235,7 +248,9 @@ export function runWorkerGesture(
   options: {
     label: string;
     modifiers: WorkerGestureModifiers;
-    onSettled?: (committed: boolean) => void;
+    onSettled?: (committed: boolean, selection: readonly ElementId[]) => void;
+    /** The engine refused it: one of the targets is locked. */
+    onLocked?: () => void;
   },
 ): WorkerGestureRun {
   let handle: number | null = null;
@@ -245,21 +260,32 @@ export function runWorkerGesture(
   let commitOnResolve = false;
   let ended = false;
 
-  const refreshSelectionChrome = () => {
-    const ids = paged.selection.elementSelection;
-    if (ids.length === 0) return;
-    void paged.client
-      .elementGeometry(ids)
-      .then((items) => paged.selection.setElementGeometry(items))
-      .catch(() => {});
+  const refreshSelectionChrome = async (
+    copied: boolean,
+  ): Promise<readonly ElementId[]> => {
+    // The commit of an Alt-move selects its copies (engine ADR 1518): adding
+    // nothing to the engine's selection answers it as it is.
+    const ids = copied
+      ? await paged.client.setElementSelection([], "add")
+      : paged.selection.elementSelection;
+    if (ids.length === 0) return ids;
+    const items = await paged.client.elementGeometry(ids);
+    if (copied) paged.selection.setElementSelection(ids);
+    paged.selection.setElementGeometry(items);
+    return ids;
   };
   const finish = (h: number, commit: boolean) => {
     const done = commit
       ? paged.client.commitGesture(h).then(() => undefined)
       : paged.client.cancelGesture(h).then(() => undefined);
+    const copied = commit && spec.kind === "translate" && lastModifiers.alt;
     void done
-      .then(refreshSelectionChrome)
-      .then(() => options.onSettled?.(commit))
+      .then(() =>
+        refreshSelectionChrome(copied).catch(
+          () => paged.selection.elementSelection,
+        ),
+      )
+      .then((selection) => options.onSettled?.(commit, selection))
       .catch(() => {});
   };
 
@@ -270,6 +296,7 @@ export function runWorkerGesture(
         targets.slice() as never,
         spec,
         a as never,
+        options.modifiers,
       );
     })
     .then((h) => {
@@ -297,7 +324,10 @@ export function runWorkerGesture(
     .catch((err) => {
       // eslint-disable-next-line no-console
       console.warn(`${options.label} beginGesture failed:`, err);
+      const held = !ended && !abandoned;
       ended = true;
+      const cause = (err as { cause?: { kind?: unknown } } | null)?.cause;
+      if (held && cause?.kind === "locked") options.onLocked?.();
     });
 
   return {
@@ -439,6 +469,7 @@ export function createTransformGestureHandler(
     delta: [number, number];
     shift: boolean;
     moved: boolean;
+    locked: boolean;
   } | null = null;
 
   const paintReadout = () => {
@@ -461,7 +492,9 @@ export function createTransformGestureHandler(
         pageId: s.pageId,
         x: s.pivot[0] + off,
         y: s.pivot[1] - off,
-        text: pivotReadoutText(s, r.delta, r.shift, unit),
+        text: r.locked
+          ? t(PIVOT_READOUT.locked)
+          : pivotReadoutText(s, r.delta, r.shift, unit),
         size: 11,
         background: true,
       },
@@ -570,6 +603,7 @@ export function createTransformGestureHandler(
         delta: [0, 0],
         shift: e.modifiers.shift,
         moved: false,
+        locked: false,
       };
       readout = r;
       void pivotSessionOf(editor, kind, targets, anchor).then((session) => {
@@ -580,9 +614,13 @@ export function createTransformGestureHandler(
       drag = {
         run: runWorkerGesture(editor, targets, GESTURE_SPEC[kind], anchor, {
           label: kind,
-          modifiers: { shift: e.modifiers.shift, alt: e.modifiers.alt },
+          modifiers: gestureModifiers(e),
           onSettled: (committed) => {
             if (committed) void recordTransformOf(editor, targets[0], before);
+          },
+          onLocked: () => {
+            r.locked = true;
+            if (readout === r) paintReadout();
           },
         }),
         startDoc: e.docPoint,
@@ -595,10 +633,7 @@ export function createTransformGestureHandler(
         e.docPoint[0] - drag.startDoc[0],
         e.docPoint[1] - drag.startDoc[1],
       ];
-      drag.run.update(delta, {
-        shift: e.modifiers.shift,
-        alt: e.modifiers.alt,
-      });
+      drag.run.update(delta, gestureModifiers(e));
       if (readout) {
         readout.delta = delta;
         readout.shift = e.modifiers.shift;
@@ -624,7 +659,7 @@ export function createTransformGestureHandler(
         // The release's own delta, in case no move carried it.
         drag.run.update(
           [e.docPoint[0] - drag.startDoc[0], e.docPoint[1] - drag.startDoc[1]],
-          { shift: e.modifiers.shift, alt: e.modifiers.alt },
+          gestureModifiers(e),
         );
       }
       drag.run.end(wasDrag);

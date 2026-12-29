@@ -70,6 +70,7 @@ export const PIVOT_READOUT = defineMessages("tools.pivotReadout", {
   scaleHint: "Drag to scale · Shift keeps proportions · Esc cancels",
   shearHint: "Drag to shear · Shift: 15° steps · Esc cancels",
   pivotHint: "Click to move the pivot",
+  locked: "Locked",
 });
 
 export const SCISSORS_PREVIEW = defineMessages("tools.scissorsPreview", {
