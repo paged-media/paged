@@ -60,6 +60,8 @@ drawing press off the page and a drag at the edge of the window did nothing and 
 12. **A press has one pointer.** Another one neither moves nor ends it; the first pointer's
     `pointercancel` drops it. While a press previews something the right button opens no menu. On a
     Mac a Ctrl-click opens the menu and does not also select.
+    A drag right after a click is not lost: the engine holds the click's gesture until it has
+    answered, and the drag begins when that is let go.
 
 ### While it is held
 
