@@ -638,7 +638,7 @@ jobs:
   # renderer — NOT the InDesign fidelity gate in fidelity.yml).
   #
   # Runtime, measured 2026-08-18: 227 pages across 33 fixtures, ~90 s for
-  # the diff loop + the release builds of paged-export/paged-inspect/
+  # the diff loop + the release builds of paged and
   # paged-diff (cache-friendly; ~2.5 min wall warm locally). Comparable to
   # the corpus job in fidelity.yml, so it runs on every PR — no label
   # gating needed.

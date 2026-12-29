@@ -71,8 +71,8 @@ run inside it and write with the same operation vocabulary.
 ## Consequences
 
 A new message kind or operation forces a decision in the surface tests: reach it, or add a
-line with a reason. The older binaries `paged-inspect` and `paged-export` remain and do not
-use the dispatcher; they drive the pipeline directly.
+line with a reason. The older binary `paged-inspect` remains and does not use the dispatcher; it
+drives the pipeline directly. (`paged-export` was removed on 2026-12-29, [ADR 1525](1525-one-rule-for-the-colours-a-document-opens-in.md).)
 
 The wasm shell exports more than `handleMessage`: direct calls for document bytes, gesture
 deltas, geometry queries and rendering ([ADR 115](115-worker-boundary-transports.md)). One
