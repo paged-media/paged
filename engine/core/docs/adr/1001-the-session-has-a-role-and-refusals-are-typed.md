@@ -100,3 +100,20 @@ style; the template survives IDML and `.paged` round trips) and the dispatch tes
 `setTemplateFields` takes `runs` (styled text) and `alternate` values, and a `templateFields`
 row of an alternates field lists its `members`; typed text holding a break its field does not
 take is refused at the text door: [ADR 1017](1017-styled-field-values-and-alternates.md).
+
+## Amendment — 2026-12-29: whoever starts a command chooses its role
+
+`paged invoke`, `paged session` and `paged mcp` take the `--role` of `paged script`: one option
+(`RoleOption`), the same values, the default still `editor`. The application host gives the role
+to every document it opens or makes (`App::set_role`), a script's own included. No tool, tool
+argument or script a connected model runs changes it: a tool call with a `role` is refused, and
+filling a template does not raise a viewer.
+
+The role given at the start is the most a run can have:
+
+- `paged script --role` holds for the documents the script opens or makes too, not for DOC alone.
+- `paged session`'s `template` request may name a lower role than the session's, never a higher
+  one; without one it fills as a filler, or in the start role when that is lower.
+
+`paged serve`'s `/run` keeps the role its call names: the caller is the one who starts the run.
+Evidence: `crates/paged-cli/tests/it/session_role.rs`.

@@ -114,6 +114,7 @@ pub struct App {
     profiles: Vec<crate::profiles::NamedProfile>,
     /// How a data apply fetches remote images; none: they are reported.
     fetch: Option<crate::data::FetchFactory>,
+    role: paged_template::Role,
 }
 
 impl From<Error> for HostError {
@@ -192,6 +193,7 @@ impl App {
             started: std::time::Instant::now(),
             profiles: options.profiles,
             fetch: None,
+            role: paged_template::Role::default(),
         }
     }
 
@@ -199,6 +201,19 @@ impl App {
     /// to (the command line's); without one a remote image is reported.
     pub fn set_fetch(&mut self, fetch: Option<crate::data::FetchFactory>) {
         self.fetch = fetch;
+    }
+
+    /// The role every document opened or made from here on is worked on in
+    /// (engine ADR 1001), a script's own included: whoever starts the host
+    /// chooses it, and nothing a script reaches changes it. Without it, an
+    /// editor's.
+    pub fn set_role(&mut self, role: paged_template::Role) {
+        self.role = role;
+    }
+
+    /// The role of [`App::set_role`].
+    pub fn role(&self) -> paged_template::Role {
+        self.role
     }
 
     /// The sandbox.
@@ -278,11 +293,12 @@ impl App {
 
     fn adopt(
         &mut self,
-        session: DocSession,
+        mut session: DocSession,
         name: String,
         file: Option<PathBuf>,
         assets: OpenOptions,
-    ) -> DocHandle {
+    ) -> Result<DocHandle> {
+        session.set_role(self.role)?;
         let handle = DocHandle(self.next);
         self.next += 1;
         let saved_seq = session
@@ -297,7 +313,7 @@ impl App {
             assets,
             saved_seq,
         });
-        handle
+        Ok(handle)
     }
 
     fn untitled_name(&mut self) -> String {
@@ -328,7 +344,7 @@ impl App {
                 Some(own.to_path_buf()),
             )
         };
-        Ok(self.adopt(session, name, file, assets))
+        self.adopt(session, name, file, assets)
     }
 
     /// A new, untitled document: what `paged new` makes.
@@ -367,7 +383,7 @@ impl App {
         let handle = crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
         apply_layout(&mut session, &handle, spec)?;
         let name = self.untitled_name();
-        Ok(self.adopt(session, name, None, assets))
+        self.adopt(session, name, None, assets)
     }
 
     /// The document's bytes in the format `path` names: IDML for `.idml`,

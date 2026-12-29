@@ -208,6 +208,21 @@ impl DocSession {
         Ok(reply.kind)
     }
 
+    /// The role the session works in from here on, whatever document it
+    /// loads (engine ADR 1001). Without it, an editor.
+    pub fn set_role(&mut self, role: paged_template::Role) -> Result<()> {
+        let policy = paged_template::SessionPolicy {
+            role,
+            overrides: vec![],
+        };
+        match self.send(MainToWorkerKind::SetSessionPolicy { policy })? {
+            WorkerToMainKind::SessionPolicyApplied { .. } => Ok(()),
+            other => Err(Error::engine(format!(
+                "the engine did not take the role: {other:?}"
+            ))),
+        }
+    }
+
     /// The loaded model, for the reads that have no wire kind.
     pub fn model(&self) -> Result<&paged_canvas::CanvasModel> {
         self.core

@@ -116,6 +116,7 @@ impl LocalHost {
         library: PathBuf,
         allow_origins: &[String],
         assets: &DocumentOptions,
+        role: Option<paged_template::Role>,
     ) -> anyhow::Result<LocalHost> {
         let run = format!("local-{:x}", now() as u64 & 0xff_ffff_ffff);
         let scratch = std::env::temp_dir().join(format!("paged-mcp-{}", std::process::id()));
@@ -144,6 +145,7 @@ impl LocalHost {
         app.set_fetch(Some(paged_jobs::fetch::within(
             FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?,
         )));
+        app.set_role(role.unwrap_or_default());
         Ok(LocalHost {
             lib,
             app: RefCell::new(app),
@@ -699,6 +701,13 @@ impl Host for LocalHost {
     }
 
     async fn call(&self, tool: &str, args: Value) -> Outcome {
+        // Who the model works as is the start option of whoever connected
+        // it (engine ADR 1001): said, rather than left out in silence.
+        if args.get("role").is_some() {
+            return Outcome::error(format!(
+                "{tool} takes no `role`: the role is the one `paged mcp` was started with"
+            ));
+        }
         if tool == "lookup_api" {
             return Outcome::json(paged_mcp::lookup(args["query"].as_str().unwrap_or(""), 12));
         }
@@ -713,8 +722,9 @@ pub fn run(
     library: PathBuf,
     allow_origins: &[String],
     assets: &DocumentOptions,
+    role: Option<paged_template::Role>,
 ) -> anyhow::Result<()> {
-    let host = LocalHost::new(library, allow_origins, assets)?;
+    let host = LocalHost::new(library, allow_origins, assets, role)?;
     paged_mcp::serve_stdio(&host)?;
     let _ = std::fs::remove_dir_all(&host.scratch);
     Ok(())

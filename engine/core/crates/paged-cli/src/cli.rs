@@ -35,7 +35,7 @@ use clap::{CommandFactory, Parser, Subcommand};
 use serde_json::{json, Value};
 
 use crate::export::PdfOptions;
-use crate::options::DocumentOptions;
+use crate::options::{DocumentOptions, RoleOption};
 use crate::script::ScriptOptions;
 
 #[derive(Parser)]
@@ -415,6 +415,8 @@ pub enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
         #[command(flatten)]
+        role: RoleOption,
+        #[command(flatten)]
         pdf: PdfOptions,
         #[command(flatten)]
         assets: DocumentOptions,
@@ -513,6 +515,8 @@ pub enum Command {
         /// repeatable. Without any there is no network.
         #[arg(long = "allow-origin", value_name = "ORIGIN")]
         allow_origins: Vec<String>,
+        #[command(flatten)]
+        role: RoleOption,
     },
     /// Serve the paged MCP tools over stdio, for Claude Desktop or Claude
     /// Code: the library's documents, and the engine run here.
@@ -528,6 +532,8 @@ pub enum Command {
         /// Without any there is no network.
         #[arg(long = "allow-origin", value_name = "ORIGIN")]
         allow_origins: Vec<String>,
+        #[command(flatten)]
+        role: RoleOption,
         #[command(flatten)]
         assets: DocumentOptions,
     },

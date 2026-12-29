@@ -115,6 +115,13 @@ The page size new pages take is `documentPageWidth` and `documentPageHeight` (Fi
 Setup, kept in IDML as `<DocumentPreference PageWidth PageHeight>`); each page keeps its own
 bounds (engine ADR 1378).
 
+### The session's role
+
+`paged script job.js --role author` runs a script as a template's author (`author`, `editor`,
+`filler` or `viewer`; default `editor`), on every document it is given, opens or makes: only
+an author writes a template's policy or tags its fields. `paged invoke`, `paged session` and `paged mcp` take
+the same option. A script cannot read or change the role (engine ADR 1001).
+
 ### Links and fonts
 
 A document keeps its pictures as links and draws them from disk (engine ADR 1330): a link's own

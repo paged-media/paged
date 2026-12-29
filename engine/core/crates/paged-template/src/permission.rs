@@ -249,6 +249,22 @@ impl Role {
         }
     }
 
+    /// The lower of the two roles, a viewer's the lowest and an author's the
+    /// highest: the role given at a run's start is the most it can have.
+    pub fn at_most(self, other: Role) -> Role {
+        let rank = |role| match role {
+            Role::Viewer => 0,
+            Role::Filler => 1,
+            Role::Editor => 2,
+            Role::Author => 3,
+        };
+        if rank(other) < rank(self) {
+            other
+        } else {
+            self
+        }
+    }
+
     /// Whether the document's policy decides for this role.
     pub fn bound_by_policy(self) -> bool {
         matches!(self, Role::Filler)

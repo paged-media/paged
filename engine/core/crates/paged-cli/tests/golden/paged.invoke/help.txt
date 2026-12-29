@@ -23,6 +23,11 @@ Options:
   -o, --out <OUT>
           Write the result here. The format follows the extension
 
+      --role <ROLE>
+          The session's role (engine ADR 1001): `author` may write a template's policy, `filler` is bound by it. Default: `editor`
+          
+          [possible values: author, editor, filler, viewer]
+
       --profile <PROFILE>
           A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value
 

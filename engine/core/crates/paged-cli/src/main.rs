@@ -252,9 +252,18 @@ fn main() -> Result<()> {
             op,
             args,
             out,
+            role,
             pdf,
             assets,
-        } => paged_cli::invoke::run(&doc, &assets, &op, args.as_deref(), out.as_ref(), &pdf),
+        } => paged_cli::invoke::run(
+            &doc,
+            &assets,
+            role.role()?,
+            &op,
+            args.as_deref(),
+            out.as_ref(),
+            &pdf,
+        ),
         Command::Ops { json } => paged_cli::invoke::list(json),
         Command::Parts { what } => paged_cli::parts::run(&what),
         Command::Snippet { what } => match what {
@@ -477,18 +486,22 @@ fn main() -> Result<()> {
             mounts,
             read_only_mounts,
             allow_origins,
+            role,
         } => paged_cli::session::run(paged_cli::session::SessionOptions {
             mounts: paged_cli::script::named_mounts(&mounts, &read_only_mounts)?,
             allow_origins,
+            role: role.role()?,
         }),
         Command::Mcp {
             library,
             allow_origins,
+            role,
             assets,
         } => paged_cli::mcp::run(
             library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root),
             &allow_origins,
             &assets,
+            role.role()?,
         ),
         Command::Serve {
             port,

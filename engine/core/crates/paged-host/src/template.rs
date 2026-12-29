@@ -79,18 +79,7 @@ pub fn fill_as(
     role: paged_template::Role,
 ) -> Result<Filled> {
     let values = as_fields_take(session, values)?;
-    let policy = paged_template::SessionPolicy {
-        role,
-        overrides: vec![],
-    };
-    match session.send(MainToWorkerKind::SetSessionPolicy { policy })? {
-        WorkerToMainKind::SessionPolicyApplied { .. } => {}
-        other => {
-            return Err(Error::engine(format!(
-                "the engine did not take the role: {other:?}"
-            )))
-        }
-    }
+    session.set_role(role)?;
     match session.send(MainToWorkerKind::SetTemplateFields { values })? {
         WorkerToMainKind::MutationApplied { .. } => Ok(Filled::Applied),
         WorkerToMainKind::TemplateFieldsRefused { problems } => Ok(Filled::Refused(problems)),
@@ -101,10 +90,12 @@ pub fn fill_as(
     }
 }
 
-/// Fill `values` in a filler session ([`fill_as`]). An error names what was
-/// refused.
+/// Fill `values` in a filler session ([`fill_as`]), or in a viewer's, which
+/// the engine refuses: a fill raises no session's role. An error names what
+/// was refused.
 pub fn fill(session: &mut DocSession, values: Vec<TemplateFieldValue>) -> Result<()> {
-    match fill_as(session, values, paged_template::Role::Filler)? {
+    let own = session.model()?.session_policy().role;
+    match fill_as(session, values, own.at_most(paged_template::Role::Filler))? {
         Filled::Applied => Ok(()),
         Filled::Refused(problems) => Err(Error::invalid(format!(
             "values do not fit their fields: {}",
