@@ -1451,8 +1451,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -1463,8 +1466,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -1568,8 +1573,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -1580,8 +1588,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -1929,8 +1939,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -1941,8 +1954,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -1985,8 +2000,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -1997,8 +2015,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -2651,8 +2671,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -2663,8 +2686,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -3827,8 +3852,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -3839,8 +3867,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5110,8 +5140,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5122,8 +5155,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5513,8 +5548,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5525,8 +5563,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5569,8 +5609,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5581,8 +5624,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5625,8 +5670,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5637,8 +5685,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5681,8 +5731,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5693,8 +5746,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5737,8 +5792,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5749,8 +5807,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5793,8 +5853,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5805,8 +5868,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -5849,8 +5914,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -5861,8 +5929,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -7148,8 +7218,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -7160,8 +7233,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -7204,8 +7279,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -7216,8 +7294,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -8968,8 +9048,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -8980,8 +9063,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9024,8 +9109,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9036,8 +9124,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9080,8 +9170,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9092,8 +9185,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9136,8 +9231,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9148,8 +9246,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9192,8 +9292,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9204,8 +9307,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9248,8 +9353,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9260,8 +9368,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9304,8 +9414,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9316,8 +9429,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9360,8 +9475,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9372,8 +9490,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9416,8 +9536,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9428,8 +9551,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9472,8 +9597,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9484,8 +9612,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9528,8 +9658,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9540,8 +9673,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9584,8 +9719,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9596,8 +9734,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9640,8 +9780,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9652,8 +9795,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9696,8 +9841,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9708,8 +9856,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9752,8 +9902,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9764,8 +9917,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9808,8 +9963,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9820,8 +9978,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9864,8 +10024,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9876,8 +10039,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9920,8 +10085,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9932,8 +10100,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -9976,8 +10146,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -9988,8 +10161,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10032,8 +10207,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10044,8 +10222,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10088,8 +10268,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10100,8 +10283,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10144,8 +10329,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10156,8 +10344,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10200,8 +10390,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10212,8 +10405,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10256,8 +10451,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10268,8 +10466,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10312,8 +10512,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10324,8 +10527,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10368,8 +10573,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10380,8 +10588,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10677,8 +10887,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10689,8 +10902,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -10794,8 +11009,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -10806,8 +11024,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11094,8 +11314,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11106,8 +11329,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11150,8 +11375,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11162,8 +11390,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11206,8 +11436,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11218,8 +11451,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11262,8 +11497,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11274,8 +11512,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11318,8 +11558,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11330,8 +11573,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11374,8 +11619,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11386,8 +11634,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11669,8 +11919,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11681,8 +11934,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -11725,8 +11980,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -11737,8 +11995,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -12757,8 +13017,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -12769,8 +13032,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -12813,8 +13078,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -12825,8 +13093,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -12869,8 +13139,11 @@
         },
         "cli": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "cli.invoke": "parity",
+            "cli.script": "parity"
+          },
+          "status": "parity"
         },
         "editor-ui": {
           "door": "typed",
@@ -12881,8 +13154,10 @@
         },
         "mcp": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "mcp.run_script": "parity"
+          },
+          "status": "parity"
         },
         "plugin-api": {
           "door": "typed",
@@ -14088,8 +14363,8 @@
       "generic": 0,
       "named": 218,
       "none": 1,
-      "not-run": 55,
-      "parity": 165,
+      "not-run": 0,
+      "parity": 220,
       "typed": 2
     },
     "editor-ui": {
@@ -14108,8 +14383,8 @@
       "generic": 2,
       "named": 218,
       "none": 1,
-      "not-run": 57,
-      "parity": 163,
+      "not-run": 2,
+      "parity": 218,
       "typed": 0
     },
     "plugin-api": {

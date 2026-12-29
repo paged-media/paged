@@ -787,11 +787,17 @@ export function coversDoor(
         case "pathPointSet":
           covers("command:paged.core.pathPointSet");
           return;
+        case "pathfinderFaces":
+          covers("command:paged.core.pathfinderFaces");
+          return;
         case "releaseOpacityMask":
           covers("command:paged.core.releaseOpacityMask");
           return;
         case "renameMaster":
           covers("command:paged.core.renameMaster");
+          return;
+        case "setConditionVisible":
+          covers("command:paged.core.setConditionVisible");
           return;
         case "setFieldValue":
           covers("command:paged.core.setFieldValue");

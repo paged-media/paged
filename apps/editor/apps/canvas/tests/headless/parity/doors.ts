@@ -348,6 +348,9 @@ const EDITOR_FACE = fileURLToPath(
 const fontArgs = (c: ParityCase) =>
   c.fonts ? ["--font", EDITOR_FACE] : ["--no-default-font"];
 
+/** The session's role, as the start option every command takes. */
+const roleArgs = (c: ParityCase) => (c.role ? ["--role", c.role] : []);
+
 /** The script a named door runs: the case's Boa call, refused loudly. */
 const caseScript = (c: ParityCase, args: Args) =>
   `const answer = ${c.boa!(args)};\n` +
@@ -382,7 +385,7 @@ async function mcpRun(
     ]);
     if (!imported.ok) throw new Error(`paged library import: ${imported.out}`);
     const child = Bun.spawn(
-      [bin, "mcp", "--library", library, ...fontArgs(c)],
+      [bin, "mcp", "--library", library, ...fontArgs(c), ...roleArgs(c)],
       { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
     );
     const reader = child.stdout.getReader();
@@ -487,6 +490,7 @@ export const CLI_DOORS: readonly CliDoor[] = [
           "-o",
           outPath,
           ...fontArgs(c),
+          ...roleArgs(c),
         ]);
         if (!r.ok)
           throw new Error(`refused: paged invoke: ${r.out.slice(0, 400)}`);
@@ -514,8 +518,7 @@ export const CLI_DOORS: readonly CliDoor[] = [
           "-o",
           outPath,
           ...fontArgs(c),
-          // `paged invoke` and `paged mcp` have no such option (PAR-7).
-          ...(c.role ? ["--role", c.role] : []),
+          ...roleArgs(c),
         ]);
         if (!r.ok)
           throw new Error(`refused: paged script: ${r.out.slice(0, 400)}`);
