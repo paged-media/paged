@@ -84,7 +84,10 @@ async function reference(c: ParityCase): Promise<CaseState> {
   const { ed } = s;
   await precondition(ed, c);
   const pre = await ed.dump(DUMP_OPTIONS);
-  const args = typeof c.args === "function" ? c.args(pre) : c.args;
+  const args =
+    typeof c.args === "function"
+      ? await c.args(pre, (message) => ed.send(message as never))
+      : c.args;
   const saved = s.bin ? await ed.client.exportPaged() : new Uint8Array();
   const reply = await ed.client.mutate({ op: c.op, args } as never);
   await ed.idle();

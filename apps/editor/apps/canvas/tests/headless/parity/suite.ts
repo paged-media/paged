@@ -26,6 +26,7 @@ import { join } from "node:path";
 import type { BundleHost } from "@paged-media/plugin-api";
 import {
   dumpDiff,
+  MODEL_DUMP_COLLECTIONS,
   rebootHeadlessEngine,
   type ModelDump,
   type ModelDumpOptions,
@@ -72,6 +73,8 @@ for (const row of CATALOG.propertySchemas) {
 }
 
 export const DUMP_OPTIONS: ModelDumpOptions = {
+  // Comments, the theme and the symbols beside the dump's own.
+  collections: [...MODEL_DUMP_COLLECTIONS, "comments", "theme", "symbols"],
   objectPaths(address) {
     const leaf = address.split(" > ").pop() ?? address;
     const kind = leaf.slice(

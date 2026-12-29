@@ -1428,17 +1428,26 @@
       "op": "deleteHyperlink"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertItemHyperlink"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -1447,8 +1456,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -1457,8 +1468,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -1466,7 +1480,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertItemHyperlink"
     },
     {
@@ -1531,17 +1545,26 @@
       "op": "editHyperlink"
     },
     {
-      "cases": [],
+      "cases": [
+        "updateTableOfContents"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -1550,8 +1573,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -1560,8 +1585,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -1569,7 +1597,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "updateTableOfContents"
     },
     {
@@ -1878,17 +1906,26 @@
       "op": "deleteNote"
     },
     {
-      "cases": [],
+      "cases": [
+        "acceptTrackedChange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -1897,8 +1934,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -1907,8 +1946,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -1916,21 +1958,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "acceptTrackedChange"
     },
     {
-      "cases": [],
+      "cases": [
+        "rejectTrackedChange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -1939,8 +1990,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -1949,8 +2002,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -1958,7 +2014,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "rejectTrackedChange"
     },
     {
@@ -2572,17 +2628,26 @@
       "op": "placeImage"
     },
     {
-      "cases": [],
+      "cases": [
+        "replaceImageBytes"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -2591,8 +2656,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -2601,8 +2668,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -2610,7 +2680,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "replaceImageBytes"
     },
     {
@@ -3734,17 +3804,26 @@
       "op": "setProofSetup"
     },
     {
-      "cases": [],
+      "cases": [
+        "importSwatchLibrary"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -3753,8 +3832,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -3763,8 +3844,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -3772,7 +3856,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "importSwatchLibrary"
     },
     {
@@ -5003,17 +5087,26 @@
       "op": "duplicateElements"
     },
     {
-      "cases": [],
+      "cases": [
+        "pasteElements"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5022,8 +5115,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5032,8 +5127,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5041,7 +5139,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "pasteElements"
     },
     {
@@ -5392,17 +5490,26 @@
       "op": "deleteTextVariable"
     },
     {
-      "cases": [],
+      "cases": [
+        "createXmlTag"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5411,8 +5518,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5421,8 +5530,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5430,21 +5542,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "createXmlTag"
     },
     {
-      "cases": [],
+      "cases": [
+        "deleteXmlTag"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5453,8 +5574,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5463,8 +5586,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5472,21 +5598,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "deleteXmlTag"
     },
     {
-      "cases": [],
+      "cases": [
+        "tagItem"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5495,8 +5630,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5505,8 +5642,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5514,21 +5654,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "tagItem"
     },
     {
-      "cases": [],
+      "cases": [
+        "untagItem"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5537,8 +5686,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5547,8 +5698,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5556,21 +5710,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "untagItem"
     },
     {
-      "cases": [],
+      "cases": [
+        "tagRange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5579,8 +5742,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5589,8 +5754,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5598,21 +5766,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "tagRange"
     },
     {
-      "cases": [],
+      "cases": [
+        "untagRange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5621,8 +5798,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5631,8 +5810,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5640,21 +5822,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "untagRange"
     },
     {
-      "cases": [],
+      "cases": [
+        "setXmlAttribute"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -5663,8 +5854,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -5673,8 +5866,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -5682,7 +5878,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setXmlAttribute"
     },
     {
@@ -6929,17 +7125,26 @@
       "op": "pathfinderMinusBack"
     },
     {
-      "cases": [],
+      "cases": [
+        "pathfinderFaces"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -6948,8 +7153,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -6958,8 +7165,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -6967,21 +7177,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "pathfinderFaces"
     },
     {
-      "cases": [],
+      "cases": [
+        "splitPath"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -6990,8 +7209,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -7000,8 +7221,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -7009,7 +7233,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "splitPath"
     },
     {
@@ -8721,17 +8945,26 @@
       "op": "setStyleProperty"
     },
     {
-      "cases": [],
+      "cases": [
+        "setStyleBasedOn"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8740,8 +8973,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -8750,8 +8985,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -8759,21 +8997,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setStyleBasedOn"
     },
     {
-      "cases": [],
+      "cases": [
+        "setListLevel"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8782,8 +9029,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -8792,8 +9041,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -8801,21 +9053,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setListLevel"
     },
     {
-      "cases": [],
+      "cases": [
+        "restartNumbering"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8824,8 +9085,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -8834,8 +9097,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -8843,21 +9109,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "restartNumbering"
     },
     {
-      "cases": [],
+      "cases": [
+        "findReplace"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8866,8 +9141,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -8876,8 +9153,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -8885,21 +9165,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "findReplace"
     },
     {
-      "cases": [],
+      "cases": [
+        "updateFields"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8908,8 +9197,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -8918,8 +9209,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -8927,21 +9221,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "updateFields"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertTextAnchor"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8950,8 +9253,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -8960,8 +9265,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -8969,21 +9277,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertTextAnchor"
     },
     {
-      "cases": [],
+      "cases": [
+        "deleteTextAnchor"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -8992,8 +9309,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9002,8 +9321,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9011,21 +9333,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "deleteTextAnchor"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertCrossReference"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9034,8 +9365,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9044,8 +9377,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9053,21 +9389,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertCrossReference"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertTableOfContents"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9076,8 +9421,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9086,8 +9433,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9095,21 +9445,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertTableOfContents"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertIndexMarker"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9118,8 +9477,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9128,8 +9489,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9137,21 +9501,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertIndexMarker"
     },
     {
-      "cases": [],
+      "cases": [
+        "recordChange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9160,8 +9533,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9170,8 +9545,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9179,21 +9557,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "recordChange"
     },
     {
-      "cases": [],
+      "cases": [
+        "acceptChange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9202,8 +9589,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9212,8 +9601,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9221,21 +9613,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "acceptChange"
     },
     {
-      "cases": [],
+      "cases": [
+        "rejectChange"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9244,8 +9645,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9254,8 +9657,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9263,21 +9669,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "rejectChange"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertComment"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9286,8 +9701,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9296,8 +9713,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9305,21 +9725,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertComment"
     },
     {
-      "cases": [],
+      "cases": [
+        "replyComment"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9328,8 +9757,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9338,8 +9769,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9347,21 +9781,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "replyComment"
     },
     {
-      "cases": [],
+      "cases": [
+        "resolveComment"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9370,8 +9813,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9380,8 +9825,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9389,21 +9837,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "resolveComment"
     },
     {
-      "cases": [],
+      "cases": [
+        "deleteComment"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9412,8 +9869,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9422,8 +9881,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9431,21 +9893,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "deleteComment"
     },
     {
-      "cases": [],
+      "cases": [
+        "editComment"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9454,8 +9925,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9464,8 +9937,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9473,21 +9949,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "editComment"
     },
     {
-      "cases": [],
+      "cases": [
+        "insertCommentThread"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9496,8 +9981,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9506,8 +9993,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9515,21 +10005,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "insertCommentThread"
     },
     {
-      "cases": [],
+      "cases": [
+        "setCommentAnchor"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9538,8 +10037,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9548,8 +10049,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9557,21 +10061,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setCommentAnchor"
     },
     {
-      "cases": [],
+      "cases": [
+        "setPerson"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9580,8 +10093,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9590,8 +10105,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9599,21 +10117,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": false,
       "op": "setPerson"
     },
     {
-      "cases": [],
+      "cases": [
+        "setTheme"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9622,8 +10149,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9632,8 +10161,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9641,21 +10173,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setTheme"
     },
     {
-      "cases": [],
+      "cases": [
+        "setThemeColor"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9664,8 +10205,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9674,8 +10217,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9683,21 +10229,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setThemeColor"
     },
     {
-      "cases": [],
+      "cases": [
+        "setThemeFonts"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9706,8 +10261,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9716,8 +10273,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9725,21 +10285,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setThemeFonts"
     },
     {
-      "cases": [],
+      "cases": [
+        "createThemeFromSwatches"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9748,8 +10317,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9758,8 +10329,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9767,21 +10341,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "createThemeFromSwatches"
     },
     {
-      "cases": [],
+      "cases": [
+        "setStyleThemeFont"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -9790,8 +10373,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -9800,8 +10385,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -9809,7 +10397,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setStyleThemeFont"
     },
     {
@@ -10066,17 +10654,26 @@
       "op": "deleteGuide"
     },
     {
-      "cases": [],
+      "cases": [
+        "setConditionVisible"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10085,8 +10682,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10095,8 +10694,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10104,7 +10706,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setConditionVisible"
     },
     {
@@ -10169,17 +10771,26 @@
       "op": "setFlowGrowRule"
     },
     {
-      "cases": [],
+      "cases": [
+        "activateConditionSet"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10188,8 +10799,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10198,8 +10811,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10207,7 +10823,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "activateConditionSet"
     },
     {
@@ -10455,17 +11071,26 @@
       "op": "placePage"
     },
     {
-      "cases": [],
+      "cases": [
+        "createSymbol"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10474,8 +11099,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10484,8 +11111,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10493,21 +11123,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "createSymbol"
     },
     {
-      "cases": [],
+      "cases": [
+        "redefineSymbol"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10516,8 +11155,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10526,8 +11167,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10535,21 +11179,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "redefineSymbol"
     },
     {
-      "cases": [],
+      "cases": [
+        "placeSymbolInstance"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10558,8 +11211,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10568,8 +11223,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10577,21 +11235,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "placeSymbolInstance"
     },
     {
-      "cases": [],
+      "cases": [
+        "breakSymbolLink"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10600,8 +11267,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10610,8 +11279,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10619,21 +11291,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "breakSymbolLink"
     },
     {
-      "cases": [],
+      "cases": [
+        "deleteSymbol"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10642,8 +11323,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10652,8 +11335,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10661,21 +11347,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "deleteSymbol"
     },
     {
-      "cases": [],
+      "cases": [
+        "expandAppearance"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10684,8 +11379,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10694,8 +11391,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10703,7 +11403,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "expandAppearance"
     },
     {
@@ -10946,17 +11646,26 @@
       "op": "renameMaster"
     },
     {
-      "cases": [],
+      "cases": [
+        "setPageOverrides"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -10965,8 +11674,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -10975,8 +11686,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -10984,21 +11698,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setPageOverrides"
     },
     {
-      "cases": [],
+      "cases": [
+        "overrideMasterItems"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -11007,8 +11730,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -11017,8 +11742,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -11026,7 +11754,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "overrideMasterItems"
     },
     {
@@ -12006,17 +12734,26 @@
       "op": "deleteTable"
     },
     {
-      "cases": [],
+      "cases": [
+        "setContentControlValue"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -12025,8 +12762,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -12035,8 +12774,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -12044,21 +12786,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "setContentControlValue"
     },
     {
-      "cases": [],
+      "cases": [
+        "toggleContentControl"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -12067,8 +12818,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -12077,8 +12830,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -12086,21 +12842,30 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "toggleContentControl"
     },
     {
-      "cases": [],
+      "cases": [
+        "chooseContentControlItem"
+      ],
       "cells": {
         "automation": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "automation.batch": "parity",
+            "automation.mutate": "parity"
+          },
+          "status": "parity"
         },
         "boa": {
           "door": "named",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "boa.batch": "parity",
+            "boa.invoke": "parity",
+            "boa.named": "parity"
+          },
+          "status": "parity"
         },
         "cli": {
           "door": "named",
@@ -12109,8 +12874,10 @@
         },
         "editor-ui": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "ui.dialog": "parity"
+          },
+          "status": "parity"
         },
         "mcp": {
           "door": "named",
@@ -12119,8 +12886,11 @@
         },
         "plugin-api": {
           "door": "typed",
-          "measured": {},
-          "status": "not-run"
+          "measured": {
+            "plugin.mutate": "parity",
+            "plugin.objects": "parity"
+          },
+          "status": "parity"
         },
         "viewer-sdk": {
           "door": "none",
@@ -12128,7 +12898,7 @@
           "status": "gap"
         }
       },
-      "changes": null,
+      "changes": true,
       "op": "chooseContentControlItem"
     },
     {
@@ -13298,8 +14068,8 @@
       "generic": 7,
       "named": 10,
       "none": 1,
-      "not-run": 55,
-      "parity": 163,
+      "not-run": 0,
+      "parity": 218,
       "typed": 203
     },
     "boa": {
@@ -13308,8 +14078,8 @@
       "generic": 1,
       "named": 218,
       "none": 1,
-      "not-run": 55,
-      "parity": 165,
+      "not-run": 0,
+      "parity": 220,
       "typed": 1
     },
     "cli": {
@@ -13328,8 +14098,8 @@
       "generic": 0,
       "named": 10,
       "none": 8,
-      "not-run": 55,
-      "parity": 156,
+      "not-run": 0,
+      "parity": 211,
       "typed": 203
     },
     "mcp": {
@@ -13348,8 +14118,8 @@
       "generic": 7,
       "named": 0,
       "none": 1,
-      "not-run": 55,
-      "parity": 165,
+      "not-run": 0,
+      "parity": 220,
       "typed": 213
     },
     "viewer-sdk": {
