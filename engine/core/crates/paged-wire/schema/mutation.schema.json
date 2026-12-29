@@ -5550,7 +5550,7 @@
           ]
         },
         {
-          "description": "W0.5 — move a guide by its `Operation::InsertGuide`-minted id.\n\nv93 (engine ADR 1529) — with `page`, onto that page, at a position on\nit; the guide is then the page's, under another id.",
+          "description": "W0.5 — move a guide by its `Operation::InsertGuide`-minted id; with\n`page` (v93, engine ADR 1529) onto that page, at a position on it: the\nguide is then the page's, under another id.",
           "type": "object",
           "properties": {
             "op": {
@@ -5575,7 +5575,8 @@
                     {
                       "type": "null"
                     }
-                  ]
+                  ],
+                  "default": null
                 }
               },
               "required": [
@@ -15172,7 +15173,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         },
         "paragraphStyle": {
           "description": "Put the replacement's paragraphs in this style.",
@@ -16222,7 +16224,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         },
         "spacing": {
           "description": "A fixed step between the distributed edges, or gap between the items,\nin points, in place of the even one.",
@@ -16230,7 +16233,8 @@
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         }
       },
       "additionalProperties": false,
@@ -16311,7 +16315,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         },
         "each": {
           "description": "Each item about its own point; otherwise all of them as one, about a\npoint of the box around them.",
@@ -16325,7 +16330,8 @@
             "null"
           ],
           "format": "uint32",
-          "minimum": 0
+          "minimum": 0,
+          "default": null
         }
       },
       "additionalProperties": false,
@@ -16349,7 +16355,8 @@
             "format": "float"
           },
           "minItems": 6,
-          "maxItems": 6
+          "maxItems": 6,
+          "default": null
         },
         "scale": {
           "description": "`[horizontal, vertical]`, 1 for unchanged.",
@@ -16362,7 +16369,8 @@
             "format": "float"
           },
           "minItems": 2,
-          "maxItems": 2
+          "maxItems": 2,
+          "default": null
         },
         "size": {
           "description": "`[width, height]` the box becomes, in points; `null` keeps a side.\nIn place of `scale`.",
@@ -16378,7 +16386,8 @@
             "format": "float"
           },
           "minItems": 2,
-          "maxItems": 2
+          "maxItems": 2,
+          "default": null
         },
         "shear": {
           "description": "Degrees; a positive angle leans the top to the right.",
@@ -16386,7 +16395,8 @@
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         },
         "rotate": {
           "description": "Degrees, counter-clockwise.",
@@ -16394,7 +16404,8 @@
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         },
         "reflect": {
           "anyOf": [
@@ -16404,7 +16415,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         },
         "translate": {
           "description": "`[dx, dy]`.",
@@ -16417,7 +16429,8 @@
             "format": "float"
           },
           "minItems": 2,
-          "maxItems": 2
+          "maxItems": 2,
+          "default": null
         },
         "moveTo": {
           "description": "`[x, y]`: where the reference point goes.",
@@ -16430,7 +16443,8 @@
             "format": "float"
           },
           "minItems": 2,
-          "maxItems": 2
+          "maxItems": 2,
+          "default": null
         }
       },
       "additionalProperties": false
@@ -16519,14 +16533,16 @@
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         },
         "height": {
           "type": [
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         },
         "anchor": {
           "description": "The centre when absent.",
@@ -16537,7 +16553,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         }
       },
       "additionalProperties": false,
@@ -16667,15 +16684,14 @@
       "description": "What `createGuides` divides.",
       "oneOf": [
         {
-          "type": "string",
-          "enum": [
-            "page"
-          ]
-        },
-        {
           "description": "The page inside its margins.",
           "type": "string",
           "const": "margins"
+        },
+        {
+          "description": "The whole page.",
+          "type": "string",
+          "const": "page"
         }
       ]
     },
@@ -16694,14 +16710,16 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "default": null
         },
         "newGroup": {
           "description": "The name of a group made for them.",
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "default": null
         }
       },
       "required": [
@@ -16719,7 +16737,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "default": null
         },
         "delete": {
           "description": "Remove `master` afterwards.",
@@ -16916,7 +16935,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         }
       },
       "required": [
@@ -17260,21 +17280,6 @@
       "description": "What may be done to an item, the document, or the template itself. Each\nmaps onto a family of engine operations (`paged-mutate`'s\n`apply::permit`).",
       "oneOf": [
         {
-          "type": "string",
-          "enum": [
-            "item.move",
-            "item.resize",
-            "item.rotate",
-            "item.flip",
-            "item.delete",
-            "item.duplicate",
-            "appearance.fill",
-            "appearance.stroke",
-            "appearance.effects",
-            "appearance.opacity"
-          ]
-        },
-        {
           "description": "The item can be selected at all; without it, it is scenery.",
           "type": "string",
           "const": "select"
@@ -17300,6 +17305,36 @@
           "const": "image.crop"
         },
         {
+          "description": "Move the item.",
+          "type": "string",
+          "const": "item.move"
+        },
+        {
+          "description": "Resize the item.",
+          "type": "string",
+          "const": "item.resize"
+        },
+        {
+          "description": "Rotate the item.",
+          "type": "string",
+          "const": "item.rotate"
+        },
+        {
+          "description": "Flip the item.",
+          "type": "string",
+          "const": "item.flip"
+        },
+        {
+          "description": "Delete the item.",
+          "type": "string",
+          "const": "item.delete"
+        },
+        {
+          "description": "Duplicate the item.",
+          "type": "string",
+          "const": "item.duplicate"
+        },
+        {
           "description": "Change z-order, layer or container.",
           "type": "string",
           "const": "item.restack"
@@ -17308,6 +17343,26 @@
           "description": "Show or hide the item.",
           "type": "string",
           "const": "item.visibility"
+        },
+        {
+          "description": "The item's fill.",
+          "type": "string",
+          "const": "appearance.fill"
+        },
+        {
+          "description": "The item's stroke.",
+          "type": "string",
+          "const": "appearance.stroke"
+        },
+        {
+          "description": "The item's effects.",
+          "type": "string",
+          "const": "appearance.effects"
+        },
+        {
+          "description": "The item's opacity and blend mode.",
+          "type": "string",
+          "const": "appearance.opacity"
         },
         {
           "description": "Every other attribute of the item: corners, text-frame options, …",
@@ -17410,7 +17465,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         },
         "tolerance": {
           "description": "How far from the path `point` may be; absent: 1.",
@@ -17418,7 +17474,8 @@
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         }
       },
       "required": [
@@ -17447,7 +17504,8 @@
             "null"
           ],
           "format": "uint32",
-          "minimum": 0
+          "minimum": 0,
+          "default": null
         },
         "width": {
           "description": "Its size; absent: 108 square for a `qr`, 72 high for the others and\n150 wide (`code128` 180).",
@@ -17455,14 +17513,16 @@
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         },
         "height": {
           "type": [
             "number",
             "null"
           ],
-          "format": "float"
+          "format": "float",
+          "default": null
         },
         "center": {
           "description": "Its centre on the page; absent: the page's.",
@@ -17475,7 +17535,8 @@
             "format": "float"
           },
           "minItems": 2,
-          "maxItems": 2
+          "maxItems": 2,
+          "default": null
         }
       },
       "required": [
@@ -17497,7 +17558,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "default": null
         }
       },
       "required": [
@@ -17552,7 +17614,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         },
         "writes": {
           "type": "array",
@@ -17587,7 +17650,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "default": null
         }
       },
       "additionalProperties": false,

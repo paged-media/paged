@@ -166,8 +166,9 @@ export interface ImageNote {
   missing?: string;
 }
 
-/** The picture issues: a missing one, or one the engine finds too coarse
- *  for the size it is placed at (`LinkSummary.belowPpi`, engine ADR 1533). */
+/** The picture issues: the missing ones, then the ones the engine finds too
+ *  coarse for the size they are placed at (`LinkSummary.belowPpi`, engine
+ *  ADR 1533). */
 export function imageIssues(
   notes: ReadonlyMap<string, ImageNote>,
   targetOf: (binding: string) => ElementId | undefined,
@@ -176,7 +177,8 @@ export function imageIssues(
   const coarse = new Map(
     links.filter((l) => l.belowPpi != null).map((l) => [l.hostSelfId, l]),
   );
-  const out: DataIssue[] = [];
+  const missing: DataIssue[] = [];
+  const tooCoarse: DataIssue[] = [];
   for (const [binding, note] of notes) {
     const target = targetOf(binding);
     const at = target
@@ -184,7 +186,7 @@ export function imageIssues(
       : undefined;
     const link = target ? coarse.get(String(target.id)) : undefined;
     if (note.missing !== undefined)
-      out.push({
+      missing.push({
         kind: "missingAsset",
         severity: "error",
         message: tr(ISSUES.missingAsset, { binding, reason: note.missing }),
@@ -192,7 +194,7 @@ export function imageIssues(
         ...at,
       });
     else if (link)
-      out.push({
+      tooCoarse.push({
         kind: "lowResolution",
         severity: "warning",
         message: tr(ISSUES.lowResolution, {
@@ -204,7 +206,7 @@ export function imageIssues(
         ...at,
       });
   }
-  return out;
+  return [...missing, ...tooCoarse];
 }
 
 /** The issues as the Problems panel lists them: the page item they are in

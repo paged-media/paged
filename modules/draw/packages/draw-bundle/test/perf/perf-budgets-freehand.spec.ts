@@ -966,7 +966,9 @@ describe("perf budgets — the freehand tools", () => {
         "pathfinderBoolean",
       ]);
       expect(stepwise.work.count("document.meta")).toBe(12);
-      expect(stepwise.undoSteps).toBe(60);
+      // Three of the five are undo steps: the swap of the creation defaults
+      // writes what stands there already, which is none (engine ADR 1520).
+      expect(stepwise.undoSteps).toBe(36);
       await expectPutBack();
     });
   });

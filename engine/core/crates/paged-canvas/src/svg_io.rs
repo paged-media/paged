@@ -52,7 +52,8 @@ impl ImportDocument for Swatches<'_> {
 /// The faces of a list's glyph runs by font id and the bits of a variable
 /// face's weight: the document's registered faces by the name they were
 /// registered with, then any other face of the font table by the (family,
-/// style) that resolves to it without substitution.
+/// style) that resolves to it without substitution, then a face that only
+/// stands in for others by its own name.
 struct Fonts(HashMap<(u32, Option<u32>), ExportFont>);
 
 fn face_key(face: paged_compose::FontFace) -> (u32, Option<u32>) {
@@ -77,6 +78,8 @@ impl Fonts {
                 units_per_em: upem,
             });
         }
+        // The faces that stand in for others, with the id of their bytes.
+        let mut stand_ins = Vec::new();
         for (family, style) in table.keys() {
             let Some((id, substituted)) = table.resolution(family, style.as_deref()) else {
                 continue;
@@ -85,7 +88,11 @@ impl Fonts {
                 continue;
             };
             let key = face_key(face);
-            if substituted || out.contains_key(&key) {
+            if substituted {
+                stand_ins.push((key, id));
+                continue;
+            }
+            if out.contains_key(&key) {
                 continue;
             }
             let Some(upem) = table.face_data(id).and_then(paged_svg::units_per_em) else {
@@ -99,6 +106,30 @@ impl Fonts {
                     units_per_em: upem,
                 },
             );
+        }
+        // Text set in a stand-in names the face it is drawn in, which is what
+        // its glyphs and advances are of. It has no style of its own to
+        // name: the writer states the weight it is drawn at.
+        for (key, id) in stand_ins {
+            if out.contains_key(&key) {
+                continue;
+            }
+            let Some(bytes) = table.face_data(id) else {
+                continue;
+            };
+            let family = paged_renderer::asset::face_family_names(bytes)
+                .into_iter()
+                .next();
+            if let (Some(family), Some(units_per_em)) = (family, paged_svg::units_per_em(bytes)) {
+                out.insert(
+                    key,
+                    ExportFont {
+                        family,
+                        style: None,
+                        units_per_em,
+                    },
+                );
+            }
         }
         Fonts(out)
     }

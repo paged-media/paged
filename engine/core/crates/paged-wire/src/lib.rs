@@ -1904,14 +1904,14 @@ pub enum Mutation {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         spread: bool,
     },
-    /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id.
-    ///
-    /// v93 (engine ADR 1529) — with `page`, onto that page, at a position on
-    /// it; the guide is then the page's, under another id.
+    /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id; with
+    /// `page` (v93, engine ADR 1529) onto that page, at a position on it: the
+    /// guide is then the page's, under another id.
     MoveGuide {
         guide_id: String,
         position: f32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         #[tsify(optional)]
         page: Option<PageId>,
     },

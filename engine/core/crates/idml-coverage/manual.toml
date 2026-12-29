@@ -26,6 +26,19 @@ file = "crates/idml-import/src/effect_xml.rs"
 name = "parse_drop_shadow"
 elements = ["DropShadowSetting"]
 
+# The page items an alternative text is read for (`NAMED_ITEM_KINDS` and the
+# endnote frame).
+[[fn]]
+file = "crates/idml-import/src/alt_text.rs"
+name = "item_alt_texts"
+elements = ["TextFrame", "Rectangle", "Oval", "Polygon", "GraphicLine", "Group", "EndnoteTextFrame"]
+
+[[ignore]]
+file = "crates/idml-import/src/alt_text.rs"
+item = "CUSTOM"
+literals = ["SourceCustom"]
+reason = "The value of AltTextSourceType a part is searched for."
+
 [[fn]]
 file = "crates/idml-import/src/effect_xml.rs"
 name = "gradient_stop"

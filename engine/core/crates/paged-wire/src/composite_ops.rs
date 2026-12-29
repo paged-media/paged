@@ -88,6 +88,7 @@ pub enum GuideFit {
     /// The page inside its margins.
     #[default]
     Margins,
+    /// The whole page.
     Page,
 }
 
@@ -147,10 +148,12 @@ pub struct MoveSwatchesToGroup {
     pub swatches: Vec<String>,
     /// The group that takes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub group: Option<String>,
     /// The name of a group made for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub new_group: Option<String>,
 }
@@ -164,6 +167,7 @@ pub struct MoveSwatchesToGroup {
 pub struct ReplaceMaster {
     pub master: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub with: Option<String>,
     /// Remove `master` afterwards.
@@ -240,6 +244,7 @@ pub struct SetTemplateField {
     pub item: ElementId,
     /// None takes the item's policy and its field's tag away.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub policy: Option<paged_mutate::ItemPolicy>,
 }
@@ -254,10 +259,12 @@ pub struct CutPathAt {
     pub point: [f32; 2],
     /// The page `point` is on, of the item's spread; absent: the item's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub page: Option<PageId>,
     /// How far from the path `point` may be; absent: 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub tolerance: Option<f32>,
 }
@@ -275,18 +282,22 @@ pub struct InsertBarcode {
     pub data: String,
     /// Light modules on each side beyond the symbology's own quiet zone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub quiet_zone: Option<u32>,
     /// Its size; absent: 108 square for a `qr`, 72 high for the others and
     /// 150 wide (`code128` 180).
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub width: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub height: Option<f32>,
     /// Its centre on the page; absent: the page's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub center: Option<[f32; 2]>,
 }
@@ -302,6 +313,7 @@ pub struct RedefineStyle {
     pub text: String,
     /// The paragraph style's address; absent: the text's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub style: Option<String>,
 }
@@ -344,6 +356,7 @@ pub struct TextWrite {
     /// A character property on the whole paragraphs (a leading, say);
     /// absent: on the selected characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub extent: Option<TextExtent>,
 }
@@ -363,6 +376,7 @@ pub struct FormatText {
     pub end: u32,
     /// The table cell the selection is in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
     #[tsify(optional)]
     pub cell: Option<TextCellAddr>,
     pub writes: Vec<TextWrite>,

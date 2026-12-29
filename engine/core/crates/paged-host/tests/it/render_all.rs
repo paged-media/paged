@@ -45,9 +45,12 @@ fn options() -> RenderOptions {
 
 fn open(session: &mut DocSession) -> paged_canvas::DocumentHandle {
     let doc = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/generated/annual-base.idml");
-    session
-        .open(&doc, &OpenOptions::default())
-        .expect("open the document")
+    // The bundled face alone, so that every machine sets the same text.
+    let options = OpenOptions {
+        no_system_fonts: true,
+        ..OpenOptions::default()
+    };
+    session.open(&doc, &options).expect("open the document")
 }
 
 #[test]
