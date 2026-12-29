@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
-import { tempDir, writeFixture } from "./helpers";
+import { itNative, NOTES, tempDir, writeFixture } from "./helpers";
 
 const BIN = fileURLToPath(new URL("../dist/bin.js", import.meta.url));
 
@@ -45,7 +45,7 @@ describe.skipIf(!existsSync(BIN))("dist/bin.js", () => {
   it("prints clean JSON on stdout and exits 0", () => {
     const out = execFileSync(
       process.execPath,
-      [BIN, "get", fx.paged, "swatch:Black", "value", "--no-plugins"],
+      [BIN, "get", fx.paged, "swatch:Black", "value", NOTES],
       { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     );
     expect(JSON.parse(out)).toEqual({
@@ -58,16 +58,7 @@ describe.skipIf(!existsSync(BIN))("dist/bin.js", () => {
   it("exits 1 on a refused write and 2 on a usage error", () => {
     const refused = spawnSync(
       process.execPath,
-      [
-        BIN,
-        "set",
-        fx.paged,
-        "swatch:Black",
-        "space",
-        "X",
-        "--no-save",
-        "--no-plugins",
-      ],
+      [BIN, "set", fx.paged, "swatch:Black", "space", "X", NOTES],
       { encoding: "utf8" },
     );
     expect(refused.status).toBe(1);
@@ -96,31 +87,27 @@ describe.skipIf(!existsSync(BIN))("dist/bin.js", () => {
     expect(help.stdout).toContain("usage: paged-node <verb> [args] [options]");
     const refused = spawnSync(
       process.execPath,
-      [
-        BIN,
-        "set",
-        fx.paged,
-        "swatch:Black",
-        "space",
-        "X",
-        "--text",
-        "--no-save",
-        "--no-plugins",
-      ],
+      [BIN, "set", fx.paged, "swatch:Black", "space", "X", "--text", NOTES],
       { encoding: "utf8" },
     );
     expect(refused.status).toBe(1);
     expect(refused.stderr).toMatch(/^paged-node: swatch:Black space/m);
   });
 
-  it("exports a PDF", () => {
-    const out = join(tmp.dir, "bin.pdf");
-    const r = spawnSync(
-      process.execPath,
-      [BIN, "export", fx.paged, "-o", out, "--no-plugins"],
-      { encoding: "utf8" },
-    );
-    expect(r.status).toBe(0);
-    expect(JSON.parse(r.stdout).format).toBe("pdf");
-  });
+  itNative(
+    "exports a PDF: the native program's, with a plug-in and without",
+    () => {
+      for (const extra of [[], [NOTES]]) {
+        const out = join(tmp.dir, `bin-${extra.length}.pdf`);
+        const r = spawnSync(
+          process.execPath,
+          [BIN, "export", fx.paged, "-o", out, ...extra],
+          { encoding: "utf8" },
+        );
+        expect(r.status, r.stderr).toBe(0);
+        expect(r.stdout).toContain(`${out} — pdf`);
+        expect(existsSync(out)).toBe(true);
+      }
+    },
+  );
 });

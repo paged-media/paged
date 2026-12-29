@@ -32,7 +32,7 @@ import { parseArgs } from "../src/args";
 import { BIN } from "../src/errors";
 import { openSession, type CliSession } from "../src/session";
 import { GLOBAL_OPTIONS, VERBS } from "../src/verbs";
-import { cli, tempDir, writeFixture } from "./helpers";
+import { cli, itNative, NOTES, tempDir, writeFixture } from "./helpers";
 
 let tmp: ReturnType<typeof tempDir>;
 let fx: Awaited<ReturnType<typeof writeFixture>>;
@@ -41,8 +41,6 @@ beforeAll(async () => {
   fx = await writeFixture(tmp.dir);
 });
 afterAll(() => tmp.done());
-
-const NP = "--no-plugins";
 
 describe("get / set", () => {
   it("set story content, save to .paged, get it back from the file", async () => {
@@ -55,12 +53,12 @@ describe("get / set", () => {
       "Price: 12 €",
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(set.code).toBe(0);
     expect(set.json.result).toMatchObject({ applied: true, undoSteps: 1 });
     expect(set.json.saved.path).toBe(out);
-    const got = await cli(["get", out, "story", "content", NP]);
+    const got = await cli(["get", out, "story", "content", NOTES]);
     expect(got.code).toBe(0);
     expect(got.json.results[0]).toMatchObject({
       path: "content",
@@ -68,7 +66,7 @@ describe("get / set", () => {
     });
     // The input is untouched (-o wrote elsewhere).
     expect(
-      (await cli(["get", fx.paged, fx.story, "content", NP])).json.value,
+      (await cli(["get", fx.paged, fx.story, "content", NOTES])).json.value,
     ).toBe("Hello");
   });
 
@@ -82,7 +80,7 @@ describe("get / set", () => {
       "2mm",
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(set.code).toBe(0);
     expect(set.json.value).toBeCloseTo((2 * 72) / 25.4, 6);
@@ -91,7 +89,7 @@ describe("get / set", () => {
       out,
       "rectangle:urect",
       "frameStrokeWeight",
-      NP,
+      NOTES,
     ]);
     expect(got.json.value).toBeCloseTo((2 * 72) / 25.4, 3);
   });
@@ -103,8 +101,7 @@ describe("get / set", () => {
       "rectangle:urect",
       "frameStrokeWeight",
       "thick",
-      "--no-save",
-      NP,
+      NOTES,
     ]);
     expect(bad.code).toBe(1);
     expect(bad.json.error.message).toMatch(/frameStrokeWeight/);
@@ -115,34 +112,25 @@ describe("get / set", () => {
       "swatch:Black",
       "space",
       "Pantone",
-      "--no-save",
-      NP,
+      NOTES,
     ]);
     expect(en.code).toBe(1);
     expect(en.json.error.message).toMatch(
       /space.*expected enum \(CMYK \| RGB \| LAB \| Gray\)/,
     );
-    const ro = await cli([
-      "set",
-      fx.paged,
-      "doc",
-      "pageCount",
-      "3",
-      "--no-save",
-      NP,
-    ]);
+    const ro = await cli(["set", fx.paged, "doc", "pageCount", "3", NOTES]);
     expect(ro.code).toBe(1);
     expect(ro.json.error.message).toMatch(/pageCount: is derived/);
   });
 
   it("get without a path reads every row; a refused read exits 1", async () => {
-    const all = await cli(["get", fx.paged, "swatch:Black", NP]);
+    const all = await cli(["get", fx.paged, "swatch:Black", NOTES]);
     expect(all.code).toBe(0);
     expect(all.json.values).toMatchObject({
       name: "Black",
       value: [0, 0, 0, 100],
     });
-    const miss = await cli(["get", fx.paged, "page:#9", "index", NP]);
+    const miss = await cli(["get", fx.paged, "page:#9", "index", NOTES]);
     expect(miss.code).toBe(1);
     expect(miss.json.result).toMatchObject({
       kind: "refused",
@@ -160,12 +148,12 @@ describe("get / set", () => {
       "[0,0,0,40]",
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(set.code).toBe(0);
     expect(set.json.targets).toEqual(["swatch:Color/Black"]);
     expect(
-      (await cli(["get", out, "swatch:Black", "value", NP])).json.value,
+      (await cli(["get", out, "swatch:Black", "value", NOTES])).json.value,
     ).toEqual([0, 0, 0, 40]);
   });
 });
@@ -173,13 +161,14 @@ describe("get / set", () => {
 describe("query / schema", () => {
   it("query by name and by label", async () => {
     expect(
-      (await cli(["query", fx.paged, "swatch[name=Black]", NP])).json.addresses,
+      (await cli(["query", fx.paged, "swatch[name=Black]", NOTES])).json
+        .addresses,
     ).toEqual(["swatch:Color/Black"]);
     const byLabel = await cli([
       "query",
       fx.paged,
       "frame[label.x-paged:media.paged.harness*=hero]",
-      NP,
+      NOTES,
     ]);
     expect(byLabel.code).toBe(0);
     expect(byLabel.json.addresses).toEqual(["rectangle:urect"]);
@@ -189,21 +178,21 @@ describe("query / schema", () => {
           "query",
           fx.paged,
           "frame[label.x-paged:media.paged.harness*=villain]",
-          NP,
+          NOTES,
         ])
       ).json.addresses,
     ).toEqual([]);
     expect(
-      (await cli(["query", fx.paged, "page:#1 > frame", NP])).json.addresses,
+      (await cli(["query", fx.paged, "page:#1 > frame", NOTES])).json.addresses,
     ).toEqual(expect.arrayContaining(["rectangle:urect", fx.frame]));
   });
 
   it("schema lists kinds and a kind's typed rows", async () => {
-    const kinds = await cli(["schema", fx.paged, NP]);
+    const kinds = await cli(["schema", fx.paged, NOTES]);
     expect(kinds.json.kinds.map((k: { kind: string }) => k.kind)).toEqual(
       expect.arrayContaining(["doc", "frame", "story", "swatch", "style"]),
     );
-    const story = await cli(["schema", fx.paged, "story", NP]);
+    const story = await cli(["schema", fx.paged, "story", NOTES]);
     expect(
       story.json.rows.find((r: { path: string }) => r.path === "content"),
     ).toMatchObject({ type: { kind: "text" } });
@@ -213,7 +202,7 @@ describe("query / schema", () => {
       "swatch",
       "--format",
       "text",
-      NP,
+      NOTES,
     ]);
     expect(text.out).toMatch(/space\s+enum \(CMYK \| RGB \| LAB \| Gray\)/);
   });
@@ -241,10 +230,10 @@ describe("batch", () => {
     let s: CliSession | null = null;
     const verb = VERBS.find((v) => v.name === "batch")!;
     const args = parseArgs(
-      [fx.paged, ops, "--no-save"],
+      [fx.paged, ops],
       [...verb.options, ...GLOBAL_OPTIONS],
     );
-    const res = await verb.run({
+    const res = await verb.run!({
       args,
       cwd: tmp.dir,
       session: async (doc) => (s ??= await openSession(doc, { plugins: [] })),
@@ -272,10 +261,10 @@ describe("batch", () => {
     s!.dispose();
 
     const out = join(tmp.dir, "batched.paged");
-    const viaCli = await cli(["batch", fx.paged, ops, "-o", out, NP]);
+    const viaCli = await cli(["batch", fx.paged, ops, "-o", out, NOTES]);
     expect(viaCli.code).toBe(0);
     expect(
-      (await cli(["get", out, "swatch:Black", "value", NP])).json.value,
+      (await cli(["get", out, "swatch:Black", "value", NOTES])).json.value,
     ).toEqual([0, 0, 0, 70]);
   });
 
@@ -288,7 +277,7 @@ describe("batch", () => {
         { op: "set", address: "swatch:Black", path: "space", value: "Pantone" },
       ]),
     );
-    const r = await cli(["batch", fx.paged, ops, "--no-save", NP]);
+    const r = await cli(["batch", fx.paged, ops, NOTES]);
     expect(r.code).toBe(1);
     expect(r.json.result).toMatchObject({
       applied: false,
@@ -318,7 +307,7 @@ describe("run", () => {
       script,
       "-o",
       out,
-      NP,
+      NOTES,
       "--",
       "a",
       "b",
@@ -328,7 +317,8 @@ describe("run", () => {
     expect(r.json.writes).toBe(1);
     expect(r.json.logs[0]).toMatch(/^kinds \d+/);
     expect(
-      (await cli(["get", out, "story", "content", NP])).json.results[0].value,
+      (await cli(["get", out, "story", "content", NOTES])).json.results[0]
+        .value,
     ).toBe("From a script a,b");
   });
 
@@ -338,7 +328,7 @@ describe("run", () => {
       script,
       "export default async (paged) => { await paged.value('page:#9', 'index'); };",
     );
-    const r = await cli(["run", fx.paged, script, "--no-save", NP]);
+    const r = await cli(["run", fx.paged, script, NOTES]);
     expect(r.code).toBe(1);
     expect(r.json.error.message).toMatch(/unknownAddress/);
   });
@@ -346,11 +336,11 @@ describe("run", () => {
 
 describe("get without a path (getAll)", () => {
   it("skips heavy rows and content unless --content", async () => {
-    const lean = await cli(["get", fx.paged, fx.story, NP]);
+    const lean = await cli(["get", fx.paged, fx.story, NOTES]);
     expect(lean.code).toBe(0);
     expect(lean.json.values).not.toHaveProperty("content");
     expect(Object.keys(lean.json.values).length).toBeGreaterThan(0);
-    const full = await cli(["get", fx.paged, fx.story, "--content", NP]);
+    const full = await cli(["get", fx.paged, fx.story, "--content", NOTES]);
     expect(full.code).toBe(0);
     expect(full.json.values.content).toBe("Hello");
     expect(Object.keys(full.json.values)).toEqual(
@@ -360,9 +350,17 @@ describe("get without a path (getAll)", () => {
 });
 
 describe("export", () => {
-  it("PDF: a complete PDF file", async () => {
+  itNative("PDF: a complete PDF file", async () => {
     const out = join(tmp.dir, "out.pdf");
-    const r = await cli(["export", fx.paged, "--format", "pdf", "-o", out, NP]);
+    const r = await cli([
+      "export",
+      fx.paged,
+      "--format",
+      "pdf",
+      "-o",
+      out,
+      NOTES,
+    ]);
     expect(r.code).toBe(0);
     const bytes = readFileSync(out);
     expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
@@ -370,43 +368,24 @@ describe("export", () => {
     expect(bytes.toString("latin1")).toMatch(/\/Type\s*\/Page\b/);
   });
 
-  it("PDF: --pages counts from 1, as `paged` does", async () => {
-    const out = join(tmp.dir, "first.pdf");
-    const first = await cli([
-      "export",
-      fx.paged,
-      "--pages",
-      "1",
-      "-o",
-      out,
-      NP,
-    ]);
-    expect(first.code).toBe(0);
-    expect(
-      readFileSync(out)
-        .toString("latin1")
-        .match(/\/Type\s*\/Page\b/g),
-    ).toHaveLength(1);
-    const none = await cli(["export", fx.paged, "--pages", "0", "-o", out, NP]);
-    expect(none.code).toBe(2);
-    expect(none.json.error.message).toContain("from 1");
-  });
-
-  it("IDML: an IDML package that reopens with the same content", async () => {
-    const out = join(tmp.dir, "out.idml");
-    const r = await cli(["export", fx.paged, "-o", out, NP]);
-    expect(r.code).toBe(0);
-    expect(r.json.format).toBe("idml");
-    const bytes = readFileSync(out);
-    expect(bytes.subarray(0, 2).toString("latin1")).toBe("PK");
-    expect(bytes.subarray(30, 38).toString("latin1")).toBe("mimetype");
-    expect(bytes.toString("latin1")).toContain(
-      "application/vnd.adobe.indesign-idml-package",
-    );
-    expect(
-      (await cli(["get", out, "story", "content", NP])).json.results[0].value,
-    ).toBe("Hello");
-  });
+  itNative(
+    "IDML: an IDML package that reopens with the same content",
+    async () => {
+      const out = join(tmp.dir, "out.idml");
+      const r = await cli(["export", fx.paged, "-o", out, NOTES]);
+      expect(r.code).toBe(0);
+      const bytes = readFileSync(out);
+      expect(bytes.subarray(0, 2).toString("latin1")).toBe("PK");
+      expect(bytes.subarray(30, 38).toString("latin1")).toBe("mimetype");
+      expect(bytes.toString("latin1")).toContain(
+        "application/vnd.adobe.indesign-idml-package",
+      );
+      expect(
+        (await cli(["get", out, "story", "content", NOTES])).json.results[0]
+          .value,
+      ).toBe("Hello");
+    },
+  );
 
   it("an unknown format names the known ones (exit 2)", async () => {
     const r = await cli([
@@ -416,7 +395,7 @@ describe("export", () => {
       "psd",
       "-o",
       join(tmp.dir, "x.psd"),
-      NP,
+      NOTES,
     ]);
     expect(r.code).toBe(2);
     expect(r.json.error.message).toMatch(
@@ -430,22 +409,24 @@ describe("usage, help and exit codes", () => {
     const r = await cli(["--help"]);
     expect(r.code).toBe(0);
     for (const v of VERBS) expect(r.out).toContain(`  ${v.name} ${v.usage}`);
-    const verb = await cli(["merge", "--help"]);
+    const verb = await cli(["merge", "--help", NOTES]);
     expect(verb.out).toContain("--records-per-page <single|multiple>");
   });
 
   it("usage errors exit 2", async () => {
     expect((await cli(["frobnicate"])).code).toBe(2);
-    expect((await cli(["get", fx.paged])).code).toBe(2);
-    expect((await cli(["get", fx.paged, "doc", "--bogus"])).code).toBe(2);
-    expect(
-      (await cli(["get", join(tmp.dir, "missing.paged"), "doc", NP])).code,
-    ).toBe(2);
-    expect((await cli(["get", join(tmp.dir, "x.txt"), "doc", NP])).code).toBe(
+    expect((await cli(["get", NOTES])).code).toBe(2);
+    expect((await cli(["get", fx.paged, "doc", "--bogus", NOTES])).code).toBe(
       2,
     );
-    expect((await cli(["query", fx.paged, "]]", NP])).code).toBe(2);
-    const text = await cli(["get", fx.paged, "doc", "--format", "yaml", NP]);
+    expect(
+      (await cli(["get", join(tmp.dir, "missing.paged"), "doc", NOTES])).code,
+    ).toBe(2);
+    expect(
+      (await cli(["get", join(tmp.dir, "x.txt"), "doc", NOTES])).code,
+    ).toBe(2);
+    expect((await cli(["query", fx.paged, "]]", NOTES])).code).toBe(2);
+    const text = await cli(["get", fx.paged, "doc", "--format", "yaml", NOTES]);
     expect(text.code).toBe(2);
   });
 
@@ -456,7 +437,7 @@ describe("usage, help and exit codes", () => {
       "swatch:Black",
       "value",
       "--text",
-      NP,
+      NOTES,
     ]);
     expect(r.out).toBe("swatch:Black value = [0,0,0,100]");
     const e = await cli([
@@ -466,8 +447,7 @@ describe("usage, help and exit codes", () => {
       "space",
       "X",
       "--text",
-      "--no-save",
-      NP,
+      NOTES,
     ]);
     expect(e.code).toBe(1);
     expect(e.out).toBe("");
@@ -493,10 +473,10 @@ describe("usage, help and exit codes", () => {
     expect(help.out).not.toMatch(
       /(^|[\s`])paged (<verb>|commands|[a-z]+ --help)/m,
     );
-    expect((await cli(["get", "--help"])).out.split("\n")[0]).toBe(
+    expect((await cli(["get", "--help", NOTES])).out.split("\n")[0]).toBe(
       `paged-node get ${VERBS.find((v) => v.name === "get")!.usage}`,
     );
-    const usage = await cli(["get", fx.paged]);
+    const usage = await cli(["get", NOTES]);
     expect(usage.code).toBe(2);
     expect(usage.json.error.message).toMatch(/^usage: paged-node get /);
   });

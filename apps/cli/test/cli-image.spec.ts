@@ -295,7 +295,6 @@ describe("paged-node invoke — paged.image", () => {
         params: { "invert.enabled": true },
         selection: true,
       }),
-      "--no-save",
       IMAGE,
     ]);
     expect(r.code).toBe(1);
@@ -314,7 +313,6 @@ describe("paged-node invoke — paged.image", () => {
         params: { "gaussianBlur.sigma": 2 },
         region: [0, 0, 7, 8],
       }),
-      "--no-save",
       IMAGE,
     ]);
     expect(r.code).toBe(1);

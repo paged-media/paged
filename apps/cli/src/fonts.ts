@@ -16,121 +16,56 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Font files for `package --fonts`: which family and style a TrueType /
-// OpenType file (or each face of a collection) answers for, and whether its
-// licence lets it be copied. The family is the face's typographic family
-// (name ID 16) when it has one, else its family (ID 1), as the engine reads
-// it; the embedding permission is OS/2 `fsType`: 2 is Restricted Licence
-// embedding, which `package` does not copy (as InDesign does not).
+// The faces a document is set in (extensions ADR 1119). The native `paged`
+// finds them (the document's `Document fonts/`, the font folders and files
+// its options name, the system's folders) and `paged fonts` names each
+// face's file. The JavaScript host lays text out in the same files, so a
+// plug-in that measures text sees the line breaks the native program writes.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { readFileSync } from "node:fs";
 
-export interface FontFile {
-  path: string;
+import type { HostFace } from "@paged-media/plugin-sdk";
+
+import { must, NATIVE_OPTIONS, type Captured } from "./native";
+
+/** A row of `paged fonts --json`: a family and a style the text asks for,
+ *  and the file that serves it (null: the fallback face, or nothing). */
+interface FontRow {
   family: string;
-  style: string | null;
-  /** `restricted` (fsType 2), `previewPrint`, `editable`, `installable`. */
-  embedding: string | null;
-  bytes: Uint8Array;
+  style: string;
+  path: string | null;
 }
 
-const FONT_EXTS = new Set([".ttf", ".otf", ".ttc", ".otc"]);
+const NAMES = new Set(NATIVE_OPTIONS.fonts.map((o) => o.name));
 
-function embeddingOf(fsType: number): string {
-  if ((fsType & 0x000f) === 0x0002) return "restricted";
-  if (fsType & 0x0008) return "editable";
-  if (fsType & 0x0004) return "previewPrint";
-  return "installable";
-}
+/** The options among `native` that `paged fonts` takes: where faces and
+ *  links are looked for. */
+export const fontOptions = (native: readonly string[]): string[] =>
+  native.filter((a) => NAMES.has(a.replace(/^--|=.*$/gs, "")));
 
-/** The names and permission of the sfnt at `at` in `b`, or null. */
-function readFace(
-  b: Uint8Array,
-  at: number,
-): { family: string; style: string | null; embedding: string | null } | null {
-  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  if (at + 12 > b.byteLength) return null;
-  const tag = (o: number) => String.fromCharCode(...b.subarray(o, o + 4));
-  const sfnt = v.getUint32(at);
-  if (sfnt !== 0x00010000 && tag(at) !== "OTTO" && tag(at) !== "true")
-    return null;
-  const count = v.getUint16(at + 4);
-  const tables = new Map<string, number>();
-  for (let i = 0; i < count; i++) {
-    const r = at + 12 + i * 16;
-    if (r + 16 > b.byteLength) return null;
-    tables.set(tag(r), v.getUint32(r + 8));
-  }
-  const names = new Map<number, string>();
-  const name = tables.get("name");
-  if (name !== undefined && name + 6 <= b.byteLength) {
-    const n = v.getUint16(name + 2);
-    const strings = name + v.getUint16(name + 4);
-    for (let i = 0; i < n; i++) {
-      const r = name + 6 + i * 12;
-      if (r + 12 > b.byteLength) break;
-      const platform = v.getUint16(r);
-      const lang = v.getUint16(r + 4);
-      const id = v.getUint16(r + 6);
-      const len = v.getUint16(r + 8);
-      const off = strings + v.getUint16(r + 10);
-      if (off + len > b.byteLength) continue;
-      const raw = b.subarray(off, off + len);
-      let text: string | null = null;
-      if (platform === 3 && (lang === 0x0409 || !names.has(id)))
-        text = new TextDecoder("utf-16be").decode(raw);
-      else if (platform === 1 && !names.has(id))
-        text = String.fromCharCode(...raw);
-      if (text !== null && text.trim() !== "") names.set(id, text.trim());
-    }
-  }
-  const family = names.get(16) ?? names.get(1);
-  if (!family) return null;
-  const os2 = tables.get("OS/2");
-  const embedding =
-    os2 !== undefined && os2 + 10 <= b.byteLength
-      ? embeddingOf(v.getUint16(os2 + 8))
-      : null;
-  return { family, style: names.get(17) ?? names.get(2) ?? null, embedding };
-}
-
-/** The faces of one font file (several for a collection). */
-export function facesOf(path: string, bytes: Uint8Array): FontFile[] {
-  const tag = String.fromCharCode(...bytes.subarray(0, 4));
-  const offsets: number[] = [];
-  if (tag === "ttcf" && bytes.byteLength >= 12) {
-    const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const n = v.getUint32(8);
-    for (let i = 0; i < n && 12 + i * 4 + 4 <= bytes.byteLength; i++)
-      offsets.push(v.getUint32(12 + i * 4));
-  } else offsets.push(0);
-  const out: FontFile[] = [];
-  for (const at of offsets) {
-    const face = readFace(bytes, at);
-    if (face) out.push({ path, ...face, bytes });
-  }
-  return out;
-}
-
-/** Every face in `paths` (files, and the font files of directories,
- *  recursively). A file that is not a font is skipped. */
-export function fontFiles(paths: readonly string[]): FontFile[] {
-  const out: FontFile[] = [];
-  const visit = (p: string) => {
-    let st;
-    try {
-      st = statSync(p);
-    } catch {
-      return;
-    }
-    if (st.isDirectory()) {
-      for (const e of readdirSync(p).sort()) visit(join(p, e));
-      return;
-    }
-    if (!FONT_EXTS.has(extname(p).toLowerCase())) return;
-    out.push(...facesOf(p, new Uint8Array(readFileSync(p))));
+/** The faces `paged fonts` answered with, read from their files. A family
+ *  one file serves is given it for every style, one set later included.
+ *
+ *  What an answer says on stderr is dropped: remarks on how the native
+ *  program would convert the document's colours and draw it, which it does
+ *  not do here, and makes again where it does. */
+export function facesOf(answer: Captured): HostFace[] {
+  const rows = JSON.parse(must(answer, "fonts", () => {})) as FontRow[];
+  const families = new Map<string, FontRow[]>();
+  for (const row of rows)
+    families.set(row.family, [...(families.get(row.family) ?? []), row]);
+  const files = new Map<string, Uint8Array>();
+  const read = (path: string): Uint8Array => {
+    const bytes = files.get(path) ?? new Uint8Array(readFileSync(path));
+    files.set(path, bytes);
+    return bytes;
   };
-  for (const p of paths) visit(p);
-  return out;
+  return [...families].flatMap(([family, styles]): HostFace[] => {
+    const [one, ...others] = new Set(styles.map((r) => r.path));
+    if (one && others.length === 0)
+      return [{ family, style: null, bytes: read(one) }];
+    return styles.flatMap(({ style, path }) =>
+      path === null ? [] : [{ family, style, bytes: read(path) }],
+    );
+  });
 }

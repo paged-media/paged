@@ -1,42 +1,45 @@
 $ paged-node --help
 # exit 0
 # stdout
-paged-node <CLI_VERSION> — the paged Node CLI over core and every installed plugin (ADR 324)
+paged-node <CLI_VERSION> — the paged Node CLI: the native `paged`, and a host for JavaScript plug-ins (ADR 324, ADR 1119)
 
 usage: paged-node <verb> [args] [options]
 
-verbs:
-  get <doc> <address|selector> [path]                                                          read one property, or every property of an object (all matches of a selector); heavy rows (pixels, story text) only with --content
-  set <doc> <address|selector> <path> <value>                                                  set one property (value parsed through the path's schema); a selector sets every match in ONE undo step; saves in place unless -o / --no-save
-  create <doc> <kind> [props.json|{json}]                                                      create an object of a kind (core: swatch, gradient, colorGroup, style:<family>, textVariable, layer, page, textFrame/rectangle/oval — engine protocol >= 71; or a plugin kind) with its props in ONE undo step, then save
-  delete <doc> <address|selector>                                                              delete an object (a selector deletes every match) in ONE undo step, then save
-  query <doc> <selector>                                                                       list the addresses a selector matches (kind, [name=…], [label.<key>=…], "page:#1 > frame", plugin kinds)
+verbs only this program has:
+  create <doc> <kind> [props.json|{json}]                                                      create an object of a kind (core: swatch, gradient, colorGroup, style:<family>, textVariable, layer, page, textFrame/rectangle/oval — engine protocol >= 71; or a plugin kind) with its props in ONE undo step
+  delete <doc> <address|selector>                                                              delete an object (a selector deletes every match) in ONE undo step
   schema <doc> [kind|address]                                                                  the property schema of a kind or an object; without one: every kind and typed command
-  batch <doc> <ops.json>                                                                       apply a list of ObjectOps ({op:set|create|delete|invoke, …}; invoke a core.<op> command beside them) as ONE undo step, then save
+  batch <doc> <ops.json>                                                                       apply a list of ObjectOps ({op:set|create|delete|invoke, …}; invoke a core.<op> command beside them) as ONE undo step
   commands [doc]                                                                               the typed commands (core content / structure ops `core.<op>` and every plugin's) with their argument schemas
-  invoke <doc> <commandId> [args.json|{json}]                                                  run one typed command (`paged-node commands` lists them; a core command is ONE undo step and answers created[]: what it made), then save
-  run <doc> <script.js> [-- args…]                                                             run a JS module with `paged` = host.objects + typed commands, and `paged.model` = paged's object model (global, and the default export's argument); saves when it wrote
-  ai <doc> <brief> | --new <size> <brief>                                                      Claude (claude-haiku-5-5) writes and runs paged.* scripts until the brief is done; saves when it wrote. Needs ANTHROPIC_API_KEY or `ant auth login`
-  export <doc>                                                                                 export through core (pdf, idml, paged) or a plugin exporter (its id or extension); pdf goes through a typed exportPdf command (paged.publish) when one is installed, passing only the options given
-  data <doc>                                                                                   the document's data through data@1: its tables, a table's records, or a query
-  apply <doc>                                                                                  apply data bindings (bindings.json) for one record of --data, then save
-  merge <template>                                                                             Data Merge: template + records → merged document(s) in --out, as pdf | idml | paged (through paged.data's typed commands)
+  run <doc> <script.js> [-- args…]                                                             run a JS module with `paged` = host.objects + typed commands, and `paged.model` = paged's object model (global, and the default export's argument)
+  ai <doc> <brief> | --new <size> <brief>                                                      Claude (claude-haiku-5-5) writes and runs paged.* scripts until the brief is done, and the result is saved to -o. Needs ANTHROPIC_API_KEY or `ant auth login`
   generate <template>                                                                          a batch: one document per record or per group of records (paged.data's planBatch), each a Data Merge of the template, in --out
-  preflight <doc>                                                                              the PDF exporter's findings for the document (paged.publish's typed preflight, the editor's Preflight panel); exit 1 when one is an error
-  package <doc>                                                                                InDesign's File ▸ Package: the document as IDML with its linked files in Links/, the fonts it sets in, Instructions.txt, a report and the document as .paged (with the module content IDML cannot carry), into a new folder or a .zip
   plugins [doc]                                                                                the loaded bundles (--plugins), their versions and object kinds
-  describe [doc]                                                                               kinds × schemas × typed commands × verbs, as one JSON document (for agents and the docs)
-  template fields <doc> | kinds | fill <template> | check <template> <filled> | ingest <doc>   template fields: list them, fill them as a filler (writes .paged, .idml or .pdf), check that a filled document changed only its fields, ingest a document tagged for XML as a template
   ml <health|generate|edit> [prompt]                                                           the local image model (paged-ml-host on this machine, extensions ADR 1100): its health, text to image, and an image edited by a prompt (mask, references); nothing leaves the machine
-  mcp                                                                                          serve the paged MCP tools over stdio, as the engine's Rust `paged mcp` does: a library's documents (store tools), and the engine run here (open_document, run_script, render_page, save_document, create_document, export_document)
 
-options (every verb):
+verbs of the native `paged`, which runs them with the same arguments unless --plugins loads a bundle
+  (`paged-node <verb> --help` is then its help). With --plugins they run here, over the bundle's objects and formats:
+  get <doc> <address|selector> [path]                                                          read one property, or every property of an object (all matches of a selector); heavy rows (pixels, story text) only with --content
+  set <doc> <address|selector> <path> <value>                                                  set one property (value parsed through the path's schema); a selector sets every match in ONE undo step
+  query <doc> <selector>                                                                       list the addresses a selector matches (kind, [name=…], [label.<key>=…], "page:#1 > frame", plugin kinds)
+  invoke <doc> <commandId> [args.json|{json}]                                                  run one typed command (`paged-node commands` lists them; a core command is ONE undo step and answers created[]: what it made)
+  export <doc>                                                                                 write the document as .pdf, .idml or .paged (the native `paged export`, with its options), or in a plug-in's own format (its exporter's id or extension)
+  data <doc>                                                                                   the document's data through data@1: its tables, a table's records, or a query
+  apply <doc>                                                                                  apply data bindings (bindings.json) for one record of --data, through the paged.data bundle
+  merge <template>                                                                             Data Merge: template + records → merged document(s) in --out, as pdf | idml | paged through the paged.data bundle
+  preflight <doc>                                                                              check the document against a profile (the native `paged preflight`, with its options); a web frame is checked as the PDF shows it
+  package <doc>                                                                                collect the document, its linked files and its fonts into one folder (the native `paged package`, with its options)
+  describe [doc]                                                                               kinds × schemas × typed commands × verbs, as one JSON document (for agents and the docs)
+  template fields <doc> | kinds | fill <template> | check <template> <filled> | ingest <doc>   template fields: list them, fill them as a filler, check that a filled document changed only its fields, a loaded module's fields included; ingest a document tagged for XML as a template
+  mcp                                                                                          serve the paged MCP tools over stdio: always the native `paged mcp`
+  Without --plugins: `apply` is `paged data apply`, `merge` is `paged data merge`.
+
+options (every verb that runs here):
   --plugins <a,b|auto>               load these plugin bundles (package names or paths); `auto` discovers the ones installed in the current directory. A bundle is code that runs with your rights: none loads unless named here or in PAGED_PLUGINS
   --no-plugins                       load no plugin bundles (core objects only; the default, and it overrides PAGED_PLUGINS)
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON
@@ -44,7 +47,9 @@ options (every verb):
 
 Plugin bundles load only on request: --plugins <a,b> names them, --plugins auto (or PAGED_PLUGINS=auto)
   discovers the ones installed in the current directory. Use auto only in a directory whose packages you trust.
-Output is JSON; --text (or --format text where --format is not a file format) is for humans.
+What runs here answers JSON; --text (or --format text where --format is not a file format) is for humans.
+A verb writes a file only with -o. A .pdf, an .idml, a package and a preflight report are the native `paged`'s,
+  from the document as the plug-ins leave it.
 Exit codes: 0 ok · 1 rejected write or failed check · 2 usage or IO error.
 Addresses: doc, page:#1, textFrame:<id>, story:<id>, storyRange:<id>@a..b, swatch:<name>, style:<family>/<name>,
   layer:<id>, plugin:<pluginId>/<kind>/<id>. Selectors: swatch[name=Black], frame[label.<key>=v], page:#1 > frame.

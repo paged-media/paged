@@ -663,13 +663,12 @@ fn document_defaults_roll_back_with_a_failing_batch() {
 fn standalone_document_defaults_are_one_undo_step() {
     let mut model = load();
     let before = model.document_meta().default_fill_color;
-    model
-        .apply_mutation(&Mutation::SetDocumentDefaults {
-            fill_color: Some("Color/Black".into()),
-            stroke_color: None,
-            stroke_weight: None,
-        })
-        .expect("set defaults");
+    let black = Mutation::SetDocumentDefaults {
+        fill_color: Some("Color/Black".into()),
+        stroke_color: None,
+        stroke_weight: None,
+    };
+    model.apply_mutation(&black).expect("set defaults");
     assert_eq!(model.applied_log_len(), 1, "one undo step");
     let fill = |m: &CanvasModel| m.document_meta().default_fill_color;
     assert_eq!(fill(&model).as_deref(), Some("Color/Black"));
@@ -678,6 +677,8 @@ fn standalone_document_defaults_are_one_undo_step() {
     assert_eq!(model.applied_log_len(), 0, "undo logs nothing of its own");
     model.redo().expect("redo");
     assert_eq!(fill(&model).as_deref(), Some("Color/Black"));
+    model.apply_mutation(&black).expect("the same again");
+    assert_eq!(model.applied_log_len(), 1, "it changed nothing: no step");
 }
 
 /// Both halves at once — the full "swap defaults, create, name, style,

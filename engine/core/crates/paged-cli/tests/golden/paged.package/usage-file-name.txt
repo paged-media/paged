@@ -1,0 +1,6 @@
+$ paged package doc.paged -o x.zip
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: x.zip is a file's name: a package is a folder, name it without .zip

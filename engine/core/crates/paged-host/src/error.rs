@@ -40,6 +40,10 @@ pub enum ErrorKind {
     /// The engine refused or failed the operation; the message carries
     /// its words.
     Engine,
+    /// The output's name and its format do not agree, or nothing here
+    /// writes it (engine ADR 1526): wrong before any document is read, a
+    /// usage error on the command line.
+    Output,
 }
 
 /// A host failure: its kind, its message and the causes under it.

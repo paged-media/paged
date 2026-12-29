@@ -70,7 +70,7 @@ import { COLOR } from "../color/messages";
 // Editor-ops (protocol v24) — the two formerly blocked-on-core seams
 // are live:
 //   - with NOTHING selected the wells show the DOCUMENT defaults
-//     (`setDocumentDefaults`, whole-triple, not undoable); new shapes
+//     (`setDocumentDefaults`, whole-triple, one undo step); new shapes
 //     pick them up engine-side. They are written only once New object
 //     default is chosen (Direct Layout ch32 "No target": creating
 //     defaults is an explicit scope, as in the Swatches' destination

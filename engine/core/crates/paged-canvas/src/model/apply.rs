@@ -593,6 +593,9 @@ impl CanvasModel {
         // its two spellings (`Set`, or the setting's own mutation) wrote it.
         if let Some(prev) = self.app_state_snapshot(mutation) {
             let outcome = self.write_app_state(mutation)?;
+            if prev == *mutation {
+                return Ok(outcome);
+            }
             self.push_applied(AppliedRecord {
                 applied_seq: outcome.applied_seq,
                 kind: LoggedMutation::AppState {

@@ -20,7 +20,7 @@
 // platform package: `@paged-media/paged-<key>` in packages/paged-<key>, an
 // optional dependency of @paged-media/paged that npm installs only where its
 // `os` and `cpu` match. `key` is Node's `${process.platform}-${process.arch}`,
-// what the launcher (bin/paged.js) looks the package up by; `target` is the
+// what the lookup (bin/native.js) finds the package by; `target` is the
 // Rust target .github/workflows/paged-binaries.yml builds it for; `format` is
 // what the binary's header must say (tooling/release/verify-tarballs.mjs).
 //

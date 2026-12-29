@@ -32,7 +32,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import { cli, engineOptions, silent, tempDir } from "./helpers";
+import { cli, engineOptions, itNative, silent, tempDir } from "./helpers";
 import { crc32 } from "@paged-media/helpers";
 
 const IMAGE_ENTRY = fileURLToPath(
@@ -157,47 +157,53 @@ describe("paged template — a paged.image picture field", () => {
     });
   });
 
-  it("fills it from a file as a filler: the frame shows the new picture", async () => {
-    const out = join(tmp.dir, "filled.paged");
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify([{ name: "photo", value: { $file: redPath } }]),
-      "-o",
-      out,
-      IMAGE,
-    ]);
-    expect(r.code, r.err).toBe(0);
-    expect(await placedSha(out)).not.toBe(await placedSha(templatePath));
-    const got = await cli(["template", "fields", out, IMAGE]);
-    expect(photoOf(got.json)).toEqual({
-      kind: "module",
-      value: { name: "Background", pending: false },
-    });
-  });
+  itNative(
+    "fills it from a file as a filler: the frame shows the new picture",
+    async () => {
+      const out = join(tmp.dir, "filled.paged");
+      const r = await cli([
+        "template",
+        "fill",
+        templatePath,
+        "--values",
+        JSON.stringify([{ name: "photo", value: { $file: redPath } }]),
+        "-o",
+        out,
+        IMAGE,
+      ]);
+      expect(r.code, r.err).toBe(0);
+      expect(await placedSha(out)).not.toBe(await placedSha(templatePath));
+      const got = await cli(["template", "fields", out, IMAGE]);
+      expect(photoOf(got.json)).toEqual({
+        kind: "module",
+        value: { name: "Background", pending: false },
+      });
+    },
+  );
 
-  it("refuses a file that is not an image, and writes nothing", async () => {
-    const bad = join(tmp.dir, "not-an-image.png");
-    writeFileSync(bad, "plain text");
-    const out = join(tmp.dir, "never.paged");
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify([{ name: "photo", value: { $file: bad } }]),
-      "-o",
-      out,
-      IMAGE,
-    ]);
-    expect(r.code).toBe(1);
-    const err = JSON.parse(r.out || r.err) as {
-      error: { problems: { name: string; problem: string }[] };
-    };
-    expect(err.error.problems[0]!.name).toBe("photo");
-    expect(err.error.problems[0]!.problem).toContain("does not decode");
-    expect(existsSync(out)).toBe(false);
-  });
+  itNative(
+    "refuses a file that is not an image, and writes nothing",
+    async () => {
+      const bad = join(tmp.dir, "not-an-image.png");
+      writeFileSync(bad, "plain text");
+      const out = join(tmp.dir, "never.paged");
+      const r = await cli([
+        "template",
+        "fill",
+        templatePath,
+        "--values",
+        JSON.stringify([{ name: "photo", value: { $file: bad } }]),
+        "-o",
+        out,
+        IMAGE,
+      ]);
+      expect(r.code).toBe(1);
+      const err = JSON.parse(r.out || r.err) as {
+        error: { problems: { name: string; problem: string }[] };
+      };
+      expect(err.error.problems[0]!.name).toBe("photo");
+      expect(err.error.problems[0]!.problem).toContain("does not decode");
+      expect(existsSync(out)).toBe(false);
+    },
+  );
 });

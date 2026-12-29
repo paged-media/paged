@@ -55,7 +55,7 @@ pub use text_outlines::{TextOutlineRun, TextOutlinesResult};
 mod stories;
 pub use stories::{OversetAt, OversetCellAt, StorySummary};
 mod links;
-pub use links::LinkSummary;
+pub use links::{LinkSummary, LOW_PPI};
 mod guides;
 pub use guides::GuideSummary;
 mod documents;

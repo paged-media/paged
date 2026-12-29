@@ -33,7 +33,7 @@ JavaScript only. The same job came out differently from two doors, or was missin
 | Surface | Its way to the engine | Still to do |
 |---|---|---|
 | `paged` commands, `paged script`, `serve`, `jobs`, `mcp`, `session`, SOAP, cloud routes | `paged-host` | none known |
-| `paged-node` | its own TypeScript | shared commands run the native `paged`; JavaScript only for plug-ins |
+| `paged-node` | the native `paged` for what both do and for every file; a JavaScript host for plug-ins (extensions ADR 1119) | the plug-in host finds no font for a family set after the document was opened |
 | Editor | the engine in a worker | composites, find and replace, presets and checks from the engine |
 | Viewer | the engine session, held to `paged render` by page digest (engine ADR 1525) | none known |
 | Modules' files and operations | JavaScript bundles | readers, writers and actions in crates the host links |

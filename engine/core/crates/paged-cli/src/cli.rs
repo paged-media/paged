@@ -284,9 +284,10 @@ pub enum Command {
         /// The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
         #[arg(long, value_name = "T,I,B,O")]
         slug: Option<String>,
-        /// idml | paged
-        #[arg(long, default_value = "paged")]
-        format: String,
+        /// idml | paged. Default: what the output's extension names, else
+        /// paged. One that contradicts the extension is refused.
+        #[arg(long)]
+        format: Option<String>,
         /// Output file.
         #[arg(short, long)]
         out: PathBuf,

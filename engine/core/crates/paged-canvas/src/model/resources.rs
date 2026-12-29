@@ -30,7 +30,7 @@ impl CanvasModel {
     /// rectangles → ovals → polygons walk order. The Links panel
     /// consumes this through `useCollection<LinkSummary>("links")`.
     pub fn links(&self) -> Vec<crate::channel::LinkSummary> {
-        use crate::channel::LinkSummary;
+        use crate::channel::{LinkSummary, LOW_PPI};
         // panels.md gap 2 — frames whose link the build couldn't resolve
         // (drew the placeholder) are "missing"; frames whose link resolved
         // to bytes no decoder reads (an EPS) are "undecoded" — the file is
@@ -48,6 +48,10 @@ impl CanvasModel {
                        effective_ppi: Option<f32>,
                        master: Option<&str>,
                        alt_text: Option<String>| {
+            // Engine ADR 1397 — the document's record, else the resolution
+            // at the size the picture is placed, worked out (a picture
+            // placed or replaced in the session has no record).
+            let effective_ppi = meta.and_then(|m| m.effective_ppi).or(effective_ppi);
             LinkSummary {
                 status: if missing.contains(&self_id) {
                     "missing"
@@ -58,11 +62,10 @@ impl CanvasModel {
                 }
                 .to_string(),
                 colorspace: meta.and_then(|m| m.space.clone()),
-                // Engine ADR 1397 — the document's record, else the
-                // resolution at the size the picture is placed, worked out
-                // (a picture placed or replaced in the session has no
-                // record).
-                effective_ppi: meta.and_then(|m| m.effective_ppi).or(effective_ppi),
+                effective_ppi,
+                below_ppi: effective_ppi
+                    .filter(|ppi| ppi + 0.5 < LOW_PPI)
+                    .map(|_| LOW_PPI),
                 host_self_id: self_id,
                 host_kind: host_kind.to_string(),
                 uri,

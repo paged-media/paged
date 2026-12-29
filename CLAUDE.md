@@ -108,7 +108,8 @@ platform packages of the native `paged` (PM-0021): `@paged-media/viewer`
 (`engine/core/web/idml-viewer`), `@paged-media/paged` (`packages/paged`: the
 engine of the private `@paged-media/canvas-wasm`; the `paged` bin, a launcher of
 the engine's Rust CLI `engine/core/crates/paged-cli`; and the `paged-node` bin,
-the Node CLI of `apps/cli` bundled, the one that hosts JavaScript plugins),
+the Node CLI of `apps/cli` bundled, the one that hosts JavaScript plugins and
+starts the native `paged` for the rest, extensions ADR 1119),
 `@paged-media/paged-{darwin-arm64,darwin-x64,linux-arm64,linux-x64,win32-x64}`
 (`packages/paged-<platform>`: that native binary, built per platform by
 `.github/workflows/paged-binaries.yml`, Linux static musl; optional dependencies

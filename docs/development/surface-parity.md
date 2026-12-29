@@ -102,9 +102,11 @@ precondition, and asserts identical model dumps.
   built from the same crate), so the CLI and MCP columns measure the shipped
   command line, and `PAGED_CLI_BIN` may name an installed one
   (`node_modules/@paged-media/paged-<platform>/bin/paged`). The Node CLI
-  (`paged-node`, in the same package) is not a column of its own: it drives
-  the engine through plugin-sdk's headless host, the Plugin API's doors, and
-  its `mcp` is held to the Rust tool list by `apps/cli/test/mcp-parity.spec.ts`.
+  (`paged-node`, in the same package) is not a column of its own: what the
+  native `paged` does too, `mcp` included, it hands to that binary, which
+  `apps/cli/test/cli-native.spec.ts` checks, and for plug-ins it drives the
+  engine through plugin-sdk's headless host, the Plugin API's doors
+  ([extensions ADR 1119](../../platform/extensions/docs/adr/1119-the-native-paged-does-paged-nodes-work.md)).
 - **Findings.** A door that disagrees with the reference is a finding,
   recorded in `findings.ts` (`<case> <door>` → id, what happens, what should)
   and run as `test.failing`: it fails for the finding's reason today, and

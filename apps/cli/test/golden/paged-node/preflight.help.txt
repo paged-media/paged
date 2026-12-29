@@ -1,21 +1,19 @@
-$ paged-node preflight --help
+$ paged-node preflight --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 paged-node preflight <doc>
 
-the PDF exporter's findings for the document (paged.publish's typed preflight, the editor's Preflight panel); exit 1 when one is an error
+check the document against a profile (the native `paged preflight`, with its options); a web frame is checked as the PDF shows it
+
+With --plugins. Without, this is `paged preflight`.
 
 options:
-  --pdf-standard <pdf17|pdfx4|pdfx1a|pdfx3> check against this PDF standard (default pdf17); every PDF/X level needs outputIntentProfile
-  --pages <a-b>                      the pages to check (1-based, inclusive; default all)
-  --option <key=value>               a PDF option of the exporter, typed by its args; the rest take their defaults (repeatable)
-  --format <json|text>               output style (default json)
+  those of `paged preflight`
   --plugins <a,b|auto>               load these plugin bundles (package names or paths); `auto` discovers the ones installed in the current directory. A bundle is code that runs with your rights: none loads unless named here or in PAGED_PLUGINS
   --no-plugins                       load no plugin bundles (core objects only; the default, and it overrides PAGED_PLUGINS)
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON

@@ -18,8 +18,8 @@
 
 //! `paged template` (editor plan F6): a template's fields, filling them as a
 //! filler, and checking a submission, with the engine messages the editor's
-//! form sends (engine ADR 1001). The Node CLI's `paged-node template` is the
-//! same over its own session; this one needs no Node.
+//! form sends (engine ADR 1001). `paged-node template` runs this one, and adds
+//! the fields of the plug-ins it loads.
 //!
 //! `fill` takes the filler role, so a value the template does not permit is
 //! refused here as in the browser. `check` refills the template with the

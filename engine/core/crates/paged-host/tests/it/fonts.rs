@@ -120,6 +120,88 @@ fn a_document_finds_its_faces_where_they_are_and_says_where() {
         .find(|r| r.family == "Open Sans" && r.style == "Regular")
         .unwrap();
     assert_eq!(regular.origin, Some(FontOrigin::Registered));
+    let path = regular.path.as_deref().expect("a registered face's file");
+    assert_eq!(Path::new(path), corpus_font("OpenSans.ttf"));
+}
+
+/// Engine ADR 1527: a package holds the faces the text is set in, wherever
+/// the open found them, so the document draws the same from the package on a
+/// machine that has none of them.
+#[test]
+fn a_package_draws_as_the_document_did() {
+    let page = |doc: &Path, opts: &OpenOptions, out: &Path| {
+        let mut session = DocSession::with_sink(NoticeSink::Keep);
+        let handle = session.open(doc, opts).expect("open");
+        paged_host::render::render_pages(
+            &mut session,
+            &handle,
+            &paged_host::RenderOptions::default(),
+            out,
+            |_| {},
+        )
+        .expect("render");
+        (std::fs::read(out).unwrap(), session)
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let doc = text_document(dir.path());
+    let (substitute, _) = page(&doc, &quiet(), &dir.path().join("substitute.png"));
+
+    let beside = dir.path().join("Document fonts");
+    let folder = dir.path().join("elsewhere");
+    let sources: [(&Path, OpenOptions); 3] = [
+        (&beside, quiet()),
+        (
+            &folder,
+            OpenOptions {
+                font_folders: vec![folder.clone()],
+                ..quiet()
+            },
+        ),
+        (
+            &folder,
+            OpenOptions {
+                fonts: vec![folder.clone()],
+                ..quiet()
+            },
+        ),
+    ];
+    for (i, (fonts, opts)) in sources.iter().enumerate() {
+        std::fs::create_dir(fonts).unwrap();
+        for f in ["OpenSans.ttf", "OpenSans-Italic.ttf", "Lora.ttf"] {
+            std::fs::copy(corpus_font(f), fonts.join(f)).unwrap();
+        }
+        let (drawn, mut session) = page(&doc, opts, &dir.path().join("page.png"));
+        assert_ne!(drawn, substitute, "the face changes the page");
+        let elsewhere = tempfile::tempdir().unwrap();
+        let out = elsewhere.path().join("pkg");
+        let made = paged_host::package::into_folder(
+            &mut session,
+            &doc,
+            opts,
+            &out,
+            &paged_host::PackageOptions::default(),
+            &[],
+        )
+        .expect("package");
+        std::fs::remove_dir_all(fonts).unwrap();
+
+        assert!(out.join("Document fonts/OpenSans.ttf").is_file());
+        assert!(
+            !out.join("Document fonts/Lora.ttf").exists(),
+            "a face no text is set in"
+        );
+        let rows = made.report["fonts"].as_array().unwrap();
+        let open_sans = rows.iter().find(|r| r["family"] == "Open Sans").unwrap();
+        assert_eq!(open_sans["status"], "copied", "{i}: {open_sans}");
+        for copy in ["text.idml", "text.paged"] {
+            let (packaged, _) = page(
+                &out.join(copy),
+                &quiet(),
+                &elsewhere.path().join("page.png"),
+            );
+            assert!(packaged == drawn, "{i}: {copy} draws another page");
+        }
+    }
 }
 
 /// Engine ADR 1318's soak through the registry: a face a source serves is

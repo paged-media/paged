@@ -187,7 +187,6 @@ describe.skipIf(!BUILT)(
         docPath,
         `${C}.place`,
         JSON.stringify({ source: "printArea", ref: "book" }),
-        "--no-save",
         PLUGINS,
       ]);
       expect(r.code).toBe(1);
@@ -200,7 +199,6 @@ describe.skipIf(!BUILT)(
         docPath,
         `${C}.deleteChart`,
         JSON.stringify({ chart: 0 }),
-        "--no-save",
         PLUGINS,
       ]);
       expect(r.code, r.out + r.err).toBe(0);

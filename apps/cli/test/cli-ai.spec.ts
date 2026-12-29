@@ -20,6 +20,8 @@
 // page renders), the catalog it reads, and the argument checks that fire
 // before any network call. The live model run is a manual smoke test.
 
+import { join } from "node:path";
+
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { loadCatalog, parsePageSize, sessionEngine } from "../src/ai";
@@ -71,7 +73,8 @@ describe("paged ai", () => {
       "make it pop",
       "--mode",
       "poem",
-      "--no-save",
+      "-o",
+      join(tmp.dir, "never.paged"),
       NP,
     ]);
     expect(r.code).toBe(2);

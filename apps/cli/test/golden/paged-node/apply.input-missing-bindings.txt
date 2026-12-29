@@ -1,4 +1,4 @@
-$ paged-node apply <TMP>/fixture.paged --data <TMP>/records.csv --bindings <TMP>/missing.json --no-plugins
+$ paged-node apply <TMP>/fixture.paged --data <TMP>/records.csv --bindings <TMP>/missing.json --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

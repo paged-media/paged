@@ -1,1 +1,3 @@
-{}
+{
+  "cli:paged-node mcp": "The verb starts the native `paged mcp` with the same arguments and has no output of its own to record (extensions ADR 1119). The server's transcripts are the Rust command line's goldens (cli:paged mcp), and apps/cli/test/cli-native.spec.ts asserts that the verb reaches it: the arguments, the streams, the exit status, and initialize and tools/list answered."
+}

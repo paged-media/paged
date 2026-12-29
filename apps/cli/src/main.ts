@@ -30,6 +30,12 @@ import {
 } from "./args";
 import { BIN, CliError, EXIT } from "./errors";
 import {
+  inheritNative,
+  nativeCommand,
+  nativeHint,
+  type NativeRunner,
+} from "./native";
+import {
   cliVersion,
   engineVersionOnDisk,
   openSession,
@@ -41,6 +47,9 @@ export interface MainIO {
   stdout(text: string): void;
   stderr(text: string): void;
   cwd?: string;
+  /** Runs the native `paged` for a verb it answers (default: on this
+   *  process's streams). */
+  native?: NativeRunner;
 }
 
 const processIO: MainIO = {
@@ -62,22 +71,35 @@ export function helpText(): string {
   const width = Math.max(
     ...VERBS.map((v) => v.name.length + v.usage.length + 1),
   );
+  const lines = (verbs: readonly Verb[]) =>
+    verbs.map(
+      (v) => `  ${`${v.name} ${v.usage}`.padEnd(width + 2)} ${v.summary}`,
+    );
+  const native = VERBS.filter((v) => v.native);
   return [
-    `${BIN} ${cliVersion()} — the paged Node CLI over core and every installed plugin (ADR 324)`,
+    `${BIN} ${cliVersion()} — the paged Node CLI: the native \`paged\`, and a host for JavaScript plug-ins (ADR 324, ADR 1119)`,
     "",
     `usage: ${BIN} <verb> [args] [options]`,
     "",
-    "verbs:",
-    ...VERBS.map(
-      (v) => `  ${`${v.name} ${v.usage}`.padEnd(width + 2)} ${v.summary}`,
-    ),
+    "verbs only this program has:",
+    ...lines(VERBS.filter((v) => !v.native)),
     "",
-    "options (every verb):",
+    "verbs of the native `paged`, which runs them with the same arguments unless --plugins loads a bundle",
+    `  (\`${BIN} <verb> --help\` is then its help). With --plugins they run here, over the bundle's objects and formats:`,
+    ...lines(native),
+    `  Without --plugins: ${native
+      .filter((v) => v.native!.length > 1)
+      .map((v) => `\`${v.name}\` is \`paged ${v.native!.join(" ")}\``)
+      .join(", ")}.`,
+    "",
+    "options (every verb that runs here):",
     ...GLOBAL_OPTIONS.map(optionLine),
     "",
     "Plugin bundles load only on request: --plugins <a,b> names them, --plugins auto (or PAGED_PLUGINS=auto)",
     "  discovers the ones installed in the current directory. Use auto only in a directory whose packages you trust.",
-    "Output is JSON; --text (or --format text where --format is not a file format) is for humans.",
+    "What runs here answers JSON; --text (or --format text where --format is not a file format) is for humans.",
+    "A verb writes a file only with -o. A .pdf, an .idml, a package and a preflight report are the native `paged`'s,",
+    "  from the document as the plug-ins leave it.",
     EXIT_CODES,
     "Addresses: doc, page:#1, textFrame:<id>, story:<id>, storyRange:<id>@a..b, swatch:<name>, style:<family>/<name>,",
     "  layer:<id>, plugin:<pluginId>/<kind>/<id>. Selectors: swatch[name=Black], frame[label.<key>=v], page:#1 > frame.",
@@ -86,13 +108,23 @@ export function helpText(): string {
 }
 
 export function verbHelp(v: Verb): string {
+  const own = v.options.filter((o) => !o.native);
   return [
     `${BIN} ${v.name} ${v.usage}`,
     "",
     v.summary,
     "",
+    ...(v.native
+      ? [
+          `With --plugins. Without, this is \`paged ${v.native.join(" ")}\`${v.nodeOnly ? ` (${v.nodeOnly.join(" and ")} run here either way)` : ""}.`,
+          "",
+        ]
+      : []),
     "options:",
-    ...v.options.map(optionLine),
+    ...(v.options.length > 0 && own.length === 0
+      ? [`  those of \`paged ${v.native!.join(" ")}\``]
+      : []),
+    ...own.map(optionLine),
     ...GLOBAL_OPTIONS.map(optionLine),
     "",
     EXIT_CODES,
@@ -149,14 +181,25 @@ export async function main(
   const verb = VERBS.find((v) => v.name === first);
   let text = false;
   let debug = debugRequested(rest);
-  let session: CliSession | null = null;
-  const extra: CliSession[] = [];
+  const sessions: CliSession[] = [];
+  const native = io.native ?? inheritNative;
   try {
     if (!verb)
       throw new CliError(
         EXIT.usage,
         `unknown verb "${first}" — one of: ${VERBS.map((v) => v.name).join(", ")}`,
       );
+    const call = nativeCommand(verb, rest);
+    if (call) {
+      // The native program's streams and exit status, and its way of saying
+      // what is wrong: a line on stderr.
+      text = true;
+      if (call.note) io.stderr(`${BIN}: warning: ${call.note}`);
+      const code = await native(call.args);
+      const hint = nativeHint(verb, call.args.slice(verb.native!.length), code);
+      if (hint) io.stderr(`${BIN}: ${hint}`);
+      return code;
+    }
     const args = parseArgs(rest, [...verb.options, ...GLOBAL_OPTIONS]);
     if (flagBool(args, "help")) {
       io.stdout(verbHelp(verb));
@@ -175,23 +218,22 @@ export async function main(
     }
     const options = {
       ...sessionOptions(args, cwd),
-      warn: (t: string) => io.stderr(`${BIN}: warning: ${t}`),
+      say: (t: string) => io.stderr(t),
     };
-    const result = await verb.run({
+    // A verb without a `run` is the native program's, answered above.
+    const result = await verb.run!({
       args,
       cwd,
-      async session(doc) {
-        if (session) return session;
-        session = await openSession(doc, options);
-        return session;
-      },
-      async freshSession(doc) {
-        const s = await openSession(doc, options);
-        extra.push(s);
+      async session(doc, from) {
+        const s = await openSession(doc, { ...options, ...(from && { from }) });
+        sessions.push(s);
         return s;
       },
     });
-    if (result.silent) return result.exit ?? EXIT.ok;
+    if (result.said !== undefined) {
+      if (result.said !== "") io.stdout(result.said);
+      return result.exit ?? EXIT.ok;
+    }
     io.stdout(
       text && result.text !== undefined
         ? result.text
@@ -233,7 +275,6 @@ export async function main(
       );
     return e.exit;
   } finally {
-    (session as CliSession | null)?.dispose();
-    for (const s of extra) s.dispose();
+    for (const s of sessions) s.dispose();
   }
 }

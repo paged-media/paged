@@ -22,7 +22,7 @@
 
 use std::path::Path;
 
-use anyhow::{bail, Result};
+use anyhow::Result;
 use paged_host::{App, AppOptions, ExportFormat, PdfExportOptions};
 use paged_host_api::NewDocument;
 
@@ -68,10 +68,21 @@ pub fn spec(
     })
 }
 
-pub fn run(spec: &NewDocument, out: &Path, format: &str) -> Result<()> {
-    let format = match ExportFormat::parse(format) {
-        Some(f @ (ExportFormat::Idml | ExportFormat::Paged)) => f,
-        _ => bail!("unsupported format {format:?} (idml|paged)"),
+pub fn run(spec: &NewDocument, out: &Path, format: Option<&str>) -> Result<()> {
+    let format = match ExportFormat::for_output(format, out, ExportFormat::Paged) {
+        Ok(f @ (ExportFormat::Idml | ExportFormat::Paged)) => f,
+        // The document's other formats, and names of none.
+        Err(e) if format.is_some() => return Err(e.into()),
+        _ => {
+            return Err(paged_host::Error::new(
+                paged_host::ErrorKind::Output,
+                format!(
+                    "{} cannot be written: a new document is a .paged or an .idml",
+                    out.display()
+                ),
+            )
+            .into())
+        }
     };
     let mut app = App::new(AppOptions::default());
     let doc = app.create_document(spec)?;

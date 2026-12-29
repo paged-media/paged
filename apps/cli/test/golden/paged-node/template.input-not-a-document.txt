@@ -1,4 +1,4 @@
-$ paged-node template fields <TMP>/notes.txt --no-plugins
+$ paged-node template fields <TMP>/notes.txt --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

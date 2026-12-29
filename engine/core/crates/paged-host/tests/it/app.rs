@@ -365,6 +365,28 @@ fn exports_go_through_the_command_line_s_functions() {
         )
         .unwrap();
     assert_eq!((render.files, render.pages), (vec![p("/out/p.png")], 1));
+    // Engine ADR 1526 — no surface writes a format under another's name.
+    let native = |name: &str| dir.path().join("out").join(name);
+    let pdf = paged_host_api::PdfExportOptions::default();
+    let refused = [
+        app.export_file(a, &native("c.docx"), ExportFormat::Pdf, &pdf)
+            .map(|_| ()),
+        app.save_file(a, Some(&native("c.pdf")), true).map(|_| ()),
+        app.package_folder(a, &native("x.zip"), &Default::default())
+            .map(|_| ()),
+        app.render_file(a, &native("p.pdf"), &RenderOptions::default(), |_| {})
+            .map(|_| ()),
+    ];
+    for e in refused.map(Result::unwrap_err) {
+        assert_eq!(e.kind(), paged_host::ErrorKind::Output, "{e}");
+        assert_eq!(
+            paged_host_api::HostError::from(e).kind,
+            HostErrorKind::Invalid
+        );
+    }
+    for name in ["c.docx", "c.pdf", "x.zip", "p.pdf"] {
+        assert!(!native(name).exists(), "{name}");
+    }
     // Engine ADR 1391 — a plate raster: the plates asked, as printed.
     let plate = app
         .render(

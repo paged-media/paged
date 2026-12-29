@@ -36,7 +36,9 @@ import { openSession } from "../src/session";
 import {
   cli,
   FIXTURES,
+  itNative,
   LONG_RECORD_SET,
+  NOTES,
   tempDir,
   writeFixture,
 } from "./helpers";
@@ -137,43 +139,46 @@ describe("paged merge — InDesign Data Merge oracle (long-record-set)", () => {
     }
   });
 
-  it("--per-record writes one PDF per record, back to the template between records", async () => {
-    const csv = join(tmp.dir, "three.csv");
-    writeFileSync(
-      csv,
-      readFileSync(LONG_RECORD_SET.csv, "utf8")
-        .split("\n")
-        .slice(0, 4)
-        .join("\n") + "\n",
-    );
-    const out = join(tmp.dir, "per-record");
-    const r = await cli([
-      "merge",
-      LONG_RECORD_SET.idml,
-      "--data",
-      csv,
-      "--out",
-      out,
-      "--format",
-      "pdf",
-      "--per-record",
-      DATA,
-    ]);
-    expect(r.code, r.out).toBe(0);
-    expect(
-      r.json.outputs.map((o: { path: string }) => o.path.split("/").pop()),
-    ).toEqual([
-      "long-record-set-1.pdf",
-      "long-record-set-2.pdf",
-      "long-record-set-3.pdf",
-    ]);
-    for (const o of r.json.outputs) {
-      expect(o.pages).toBe(1);
-      expect(readFileSync(o.path).subarray(0, 5).toString("latin1")).toBe(
-        "%PDF-",
+  itNative(
+    "--per-record writes one PDF per record, back to the template between records",
+    async () => {
+      const csv = join(tmp.dir, "three.csv");
+      writeFileSync(
+        csv,
+        readFileSync(LONG_RECORD_SET.csv, "utf8")
+          .split("\n")
+          .slice(0, 4)
+          .join("\n") + "\n",
       );
-    }
-  });
+      const out = join(tmp.dir, "per-record");
+      const r = await cli([
+        "merge",
+        LONG_RECORD_SET.idml,
+        "--data",
+        csv,
+        "--out",
+        out,
+        "--format",
+        "pdf",
+        "--per-record",
+        DATA,
+      ]);
+      expect(r.code, r.out).toBe(0);
+      expect(
+        r.json.outputs.map((o: { path: string }) => o.path.split("/").pop()),
+      ).toEqual([
+        "long-record-set-1.pdf",
+        "long-record-set-2.pdf",
+        "long-record-set-3.pdf",
+      ]);
+      for (const o of r.json.outputs) {
+        expect(o.pages).toBe(1);
+        expect(readFileSync(o.path).subarray(0, 5).toString("latin1")).toBe(
+          "%PDF-",
+        );
+      }
+    },
+  );
 
   it("--query selects the records, and each field is the CSV's text as written (9.90 stays 9.90)", async () => {
     const csv = join(tmp.dir, "prices.csv");
@@ -183,7 +188,7 @@ describe("paged merge — InDesign Data Merge oracle (long-record-set)", () => {
     );
     const contents = async (path: string): Promise<string> =>
       (
-        (await cli(["get", path, "story", "content", "--no-plugins"])).json
+        (await cli(["get", path, "story", "content", NOTES])).json
           .results as Array<{ value: string }>
       )
         .map((x) => x.value)
@@ -254,7 +259,7 @@ describe("paged merge — InDesign Data Merge oracle (long-record-set)", () => {
       LONG_RECORD_SET.csv,
       "--out",
       tmp.dir,
-      "--no-plugins",
+      NOTES,
     ]);
     expect(r.code).toBe(2);
     expect(r.json.error.message).toMatch(
@@ -266,7 +271,7 @@ describe("paged merge — InDesign Data Merge oracle (long-record-set)", () => {
 describe("paged generate — a batch per record or per group (planBatch)", () => {
   const story = async (path: string): Promise<string> =>
     (
-      (await cli(["get", path, "story", "content", "--no-plugins"])).json
+      (await cli(["get", path, "story", "content", NOTES])).json
         .results as Array<{ value: string }>
     )
       .map((x) => x.value)
@@ -410,23 +415,15 @@ describe("paged apply", () => {
       property: { ops: 3, undoSteps: 1 },
     });
     expect(
-      (await cli(["get", out, "story", "content", "--no-plugins"])).json
-        .results[0].value,
+      (await cli(["get", out, "story", "content", NOTES])).json.results[0]
+        .value,
     ).toBe("Second");
     expect(
-      (await cli(["get", out, "swatch:Black", "value", "--no-plugins"])).json
-        .value,
+      (await cli(["get", out, "swatch:Black", "value", NOTES])).json.value,
     ).toEqual([0, 0, 0, 60]);
     expect(
-      (
-        await cli([
-          "get",
-          out,
-          "rectangle:urect",
-          "frameStrokeWeight",
-          "--no-plugins",
-        ])
-      ).json.value,
+      (await cli(["get", out, "rectangle:urect", "frameStrokeWeight", NOTES]))
+        .json.value,
     ).toBe(3);
   });
 
@@ -452,7 +449,6 @@ describe("paged apply", () => {
       csv,
       "--bindings",
       bindings,
-      "--no-save",
       DATA,
     ]);
     expect(r.code).toBe(1);
@@ -503,19 +499,12 @@ describe("paged apply", () => {
       property: { ops: 1 },
     });
     expect(
-      (
-        await cli([
-          "get",
-          out,
-          "rectangle:urect",
-          "frameStrokeWeight",
-          "--no-plugins",
-        ])
-      ).json.value,
+      (await cli(["get", out, "rectangle:urect", "frameStrokeWeight", NOTES]))
+        .json.value,
     ).toBe(8);
     expect(
-      (await cli(["get", out, "story", "content", "--no-plugins"])).json
-        .results[0].value,
+      (await cli(["get", out, "story", "content", NOTES])).json.results[0]
+        .value,
     ).toBe("Four");
   });
 
@@ -552,7 +541,6 @@ describe("paged apply", () => {
         csv,
         "--bindings",
         bindings,
-        "--no-save",
         DATA,
       ]);
       expect(r.code).not.toBe(0);

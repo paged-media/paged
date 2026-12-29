@@ -18,7 +18,8 @@ Inside a batch the defaults had a third log record of their own.
 2. The batch's own record for the defaults is gone.
 3. A setting a host opens a document with (the colour profile it was given) is part of opening it
    and leaves no step.
-4. The session's view of hidden text stays outside the history: it is a view, not a setting.
+4. A write that leaves the setting as it was leaves no step.
+5. The session's view of hidden text stays outside the history: it is a view, not a setting.
 
 ## Consequences
 

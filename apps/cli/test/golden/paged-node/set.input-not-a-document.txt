@@ -1,4 +1,4 @@
-$ paged-node set <TMP>/notes.txt swatch:Black value '[0,0,0,1]'
+$ paged-node set <TMP>/notes.txt swatch:Black value '[0,0,0,1]' --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

@@ -1,16 +1,8 @@
-$ paged-node package <TMP>/fixture.paged -o <TMP>/pkg --no-plugins
+$ paged-node package <TMP>/fixture.paged -o <TMP>/pkg --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
-{
-  "package": "<TMP>/pkg",
-  "document": "<TMP>/pkg/fixture.idml",
-  "paged": "<TMP>/pkg/fixture.paged",
-  "moduleParts": [],
-  "links": [],
-  "fonts": [],
-  "inks": [],
-  "lost": []
-}
+(projected)
+(what the native paged says)
 # stderr
 (empty)
 # structure

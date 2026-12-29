@@ -16,7 +16,7 @@ Options:
       --gutter <PT>                The gap between columns, in points
       --bleed <T,I,B,O>            The document's bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points
       --slug <T,I,B,O>             The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points
-      --format <FORMAT>            idml | paged [default: paged]
+      --format <FORMAT>            idml | paged. Default: what the output's extension names, else paged. One that contradicts the extension is refused
   -o, --out <OUT>                  Output file
   -h, --help                       Print help
 --- stderr

@@ -4134,10 +4134,8 @@
           ]
         },
         {
-          "defaults": [
-            "paged"
-          ],
-          "help": "idml | paged",
+          "defaults": [],
+          "help": "idml | paged. Default: what the output's extension names, else paged. One that contradicts the extension is refused",
           "long": "format",
           "name": "format",
           "positional": false,

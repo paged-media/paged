@@ -19,27 +19,25 @@
 // `paged template` (plan task F6): fill and check templates on a server with
 // the same engine messages the browser's form sends.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it } from "bun:test";
 
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
-import { cli, engineOptions, silent, tempDir } from "./helpers";
+import {
+  cli,
+  describeNative,
+  engineOptions,
+  NOTES,
+  silent,
+  tempDir,
+} from "./helpers";
 
 let tmp: ReturnType<typeof tempDir>;
 let templatePath = "";
-
-const NP = "--no-plugins";
-const PUBLISH_BUNDLE = fileURLToPath(
-  new URL(
-    "../../../modules/publish/packages/publish-bundle/src/index.ts",
-    import.meta.url,
-  ),
-);
 
 /** A card: `headline` (text, at most 20 characters, "Old title") and
  *  `badge` (visibility). */
@@ -109,9 +107,9 @@ beforeAll(async () => {
 });
 afterAll(() => tmp.done());
 
-describe("paged template", () => {
+describeNative("paged template", () => {
   it("lists the fields with their values", async () => {
-    const r = await cli(["template", "fields", templatePath, NP]);
+    const r = await cli(["template", "fields", templatePath, NOTES]);
     expect(r.code).toBe(0);
     const byName = Object.fromEntries(
       (r.json.fields as { field: { name: string }; value: unknown }[]).map(
@@ -134,10 +132,10 @@ describe("paged template", () => {
       JSON.stringify({ headline: "Ada Example", badge: false }),
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(r.code).toBe(0);
-    const got = await cli(["template", "fields", out, NP]);
+    const got = await cli(["template", "fields", out, NOTES]);
     const byName = Object.fromEntries(
       (got.json.fields as { field: { name: string }; value: unknown }[]).map(
         (f) => [f.field.name, f.value],
@@ -159,40 +157,11 @@ describe("paged template", () => {
       JSON.stringify({ headline: "Print me" }),
       "-o",
       out,
-      NP,
+      NOTES,
     ]);
     expect(r.code).toBe(0);
     expect(r.json.format).toBe("pdf");
     expect(r.json.bytes).toBeGreaterThan(500);
-  });
-
-  it("writes the PDF through paged.publish's typed exporter when it is installed (plan G4)", async () => {
-    const out = join(tmp.dir, "filled-typed.pdf");
-    const r = await cli([
-      "template",
-      "fill",
-      templatePath,
-      "--values",
-      JSON.stringify({ headline: "Print me" }),
-      "-o",
-      out,
-      `--plugins=${PUBLISH_BUNDLE}`,
-    ]);
-    expect(r.code, r.out).toBe(0);
-    expect(r.json).toMatchObject({
-      format: "pdf",
-      via: "media.paged.publish.exportPdf",
-    });
-    const bytes = readFileSync(out);
-    expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
-    // The filler's value is on the page: the text's characters are the
-    // ones the font's ToUnicode map names (not the template's "Old title").
-    const mapped = [
-      ...bytes.toString("latin1").matchAll(/<[0-9A-F]{4}> <([0-9A-F]{4})>/g),
-    ]
-      .filter((m) => m[0] !== "<0000> <FFFF>") // the codespace range
-      .map((m) => String.fromCharCode(parseInt(m[1]!, 16)));
-    expect([...new Set(mapped)].sort()).toEqual([...new Set("Printme")].sort());
   });
 
   it("refuses values that do not fit, and writes nothing", async () => {
@@ -206,7 +175,7 @@ describe("paged template", () => {
       }),
       "-o",
       join(tmp.dir, "never.paged"),
-      NP,
+      NOTES,
     ]);
     expect(r.code).toBe(1);
     expect(r.out + r.err).toContain("longer than the field allows");
@@ -224,11 +193,11 @@ describe("paged template", () => {
           '{"headline":"Ada"}',
           "-o",
           filled,
-          NP,
+          NOTES,
         ])
       ).code,
     ).toBe(0);
-    const ok = await cli(["template", "check", templatePath, filled, NP]);
+    const ok = await cli(["template", "check", templatePath, filled, NOTES]);
     expect(ok.code).toBe(0);
     expect(ok.json.ok).toBe(true);
 
@@ -242,17 +211,28 @@ describe("paged template", () => {
       "[90, 10, 110, 30]",
       "-o",
       tampered,
-      NP,
+      NOTES,
     ]);
     expect(moved.code).toBe(0);
-    const bad = await cli(["template", "check", templatePath, tampered, NP]);
+    const bad = await cli(["template", "check", templatePath, tampered, NOTES]);
     expect(bad.code).toBe(1);
     expect(bad.json.ok).toBe(false);
-    expect(
-      (bad.json.differences as string[]).some((d) =>
-        d.startsWith("rectangle:"),
-      ),
-    ).toBe(true);
+    // What the native program finds, and no module object beside it.
+    const native = await cli([
+      "template",
+      "check",
+      templatePath,
+      tampered,
+      "--json",
+    ]);
+    expect(native.code).toBe(1);
+    const { ok: same, pagesThatDiffer, documentDiffers } = native.json;
+    expect(bad.json).toMatchObject({
+      ok: same,
+      pagesThatDiffer,
+      documentDiffers,
+      differences: [],
+    });
   });
 });
 
@@ -314,11 +294,11 @@ async function writeTagged(dir: string): Promise<string> {
   }
 }
 
-describe("paged template ingest", () => {
+describeNative("paged template ingest", () => {
   it("opens a tagged document as a template and writes it", async () => {
     const tagged = await writeTagged(tmp.dir);
     const out = join(tmp.dir, "ingested.paged");
-    const r = await cli(["template", "ingest", tagged, "-o", out, NP]);
+    const r = await cli(["template", "ingest", tagged, "-o", out, NOTES]);
     expect(r.code).toBe(0);
     const rows = r.json.fields as {
       field: { name: string; kind: string; label?: string };
@@ -346,10 +326,10 @@ describe("paged template ingest", () => {
       JSON.stringify({ Name: "Grace" }),
       "-o",
       filled,
-      NP,
+      NOTES,
     ]);
     expect(fill.code).toBe(0);
-    const got = await cli(["template", "fields", filled, NP]);
+    const got = await cli(["template", "fields", filled, NOTES]);
     const name = (
       got.json.fields as { field: { name: string }; value: unknown }[]
     ).find((f) => f.field.name === "Name");
@@ -363,7 +343,7 @@ describe("paged template ingest", () => {
       templatePath,
       "-o",
       join(tmp.dir, "never.paged"),
-      NP,
+      NOTES,
     ]);
     expect(r.code).toBe(1);
     expect(r.out + r.err).toContain("nothing in the document is a field");
@@ -451,74 +431,77 @@ async function writeStyled(dir: string): Promise<string> {
   }
 }
 
-describe("paged template: styled values and alternates (engine ADR 1017)", () => {
-  it("describes, fills and checks them", async () => {
-    const styled = await writeStyled(tmp.dir);
-    const listed = await cli(["template", "fields", styled, NP]);
-    expect(listed.code).toBe(0);
-    const defs = Object.fromEntries(
-      (
-        listed.json.fields as {
-          field: { name: string; constraints?: unknown; members?: string[] };
-        }[]
-      ).map((f) => [f.field.name, f.field]),
-    );
-    expect(defs["headline"]?.constraints).toEqual({
-      allowedStyles: ["Bold"],
-      breaks: "none",
-    });
-    expect(defs["layout"]?.members).toEqual(["left", "right"]);
+describeNative(
+  "paged template: styled values and alternates (engine ADR 1017)",
+  () => {
+    it("describes, fills and checks them", async () => {
+      const styled = await writeStyled(tmp.dir);
+      const listed = await cli(["template", "fields", styled, NOTES]);
+      expect(listed.code).toBe(0);
+      const defs = Object.fromEntries(
+        (
+          listed.json.fields as {
+            field: { name: string; constraints?: unknown; members?: string[] };
+          }[]
+        ).map((f) => [f.field.name, f.field]),
+      );
+      expect(defs["headline"]?.constraints).toEqual({
+        allowedStyles: ["Bold"],
+        breaks: "none",
+      });
+      expect(defs["layout"]?.members).toEqual(["left", "right"]);
 
-    const out = join(tmp.dir, "styled-filled.paged");
-    const r = await cli([
-      "template",
-      "fill",
-      styled,
-      "--values",
-      JSON.stringify({
-        headline: [{ text: "Ada " }, { text: "Lovelace", style: "Bold" }],
-        layout: "right",
-      }),
-      "-o",
-      out,
-      NP,
-    ]);
-    expect(r.code, r.out + r.err).toBe(0);
-    const values = Object.fromEntries(
-      (r.json.fields as { field: { name: string }; value: unknown }[]).map(
-        (f) => [f.field.name, f.value],
-      ),
-    );
-    expect(values).toEqual({
-      headline: {
-        kind: "runs",
-        runs: [{ text: "Ada " }, { text: "Lovelace", style: "Bold" }],
-      },
-      layout: { kind: "alternate", member: "right" },
-    });
-    const ok = await cli(["template", "check", styled, out, NP]);
-    expect(ok.code, ok.out + ok.err).toBe(0);
-
-    for (const [values, problem] of [
-      [
-        { headline: [{ text: "x", style: "Italic" }] },
-        "the field does not allow this character style",
-      ],
-      [{ headline: "two\nlines" }, "the field takes no paragraph breaks"],
-      [{ layout: "middle" }, "no alternate has this name"],
-    ] as const) {
-      const bad = await cli([
+      const out = join(tmp.dir, "styled-filled.paged");
+      const r = await cli([
         "template",
         "fill",
         styled,
         "--values",
-        JSON.stringify(values),
+        JSON.stringify({
+          headline: [{ text: "Ada " }, { text: "Lovelace", style: "Bold" }],
+          layout: "right",
+        }),
         "-o",
-        join(tmp.dir, "never-styled.paged"),
-        NP,
+        out,
+        NOTES,
       ]);
-      expect(bad.code).toBe(1);
-      expect(bad.out + bad.err).toContain(problem);
-    }
-  });
-});
+      expect(r.code, r.out + r.err).toBe(0);
+      const values = Object.fromEntries(
+        (r.json.fields as { field: { name: string }; value: unknown }[]).map(
+          (f) => [f.field.name, f.value],
+        ),
+      );
+      expect(values).toEqual({
+        headline: {
+          kind: "runs",
+          runs: [{ text: "Ada " }, { text: "Lovelace", style: "Bold" }],
+        },
+        layout: { kind: "alternate", member: "right" },
+      });
+      const ok = await cli(["template", "check", styled, out, NOTES]);
+      expect(ok.code, ok.out + ok.err).toBe(0);
+
+      for (const [values, problem] of [
+        [
+          { headline: [{ text: "x", style: "Italic" }] },
+          "the field does not allow this character style",
+        ],
+        [{ headline: "two\nlines" }, "the field takes no paragraph breaks"],
+        [{ layout: "middle" }, "no alternate has this name"],
+      ] as const) {
+        const bad = await cli([
+          "template",
+          "fill",
+          styled,
+          "--values",
+          JSON.stringify(values),
+          "-o",
+          join(tmp.dir, "never-styled.paged"),
+          NOTES,
+        ]);
+        expect(bad.code).toBe(1);
+        expect(bad.out + bad.err).toContain(problem);
+      }
+    });
+  },
+);

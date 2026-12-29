@@ -34,7 +34,7 @@ import { explainApiMismatch } from "@paged-media/plugin-sdk";
 import { parseArgs } from "../src/args";
 import { openSession, type CliSession } from "../src/session";
 import { GLOBAL_OPTIONS, sessionOptions, VERBS } from "../src/verbs";
-import { cli, FIXTURES, REPO_ROOT, tempDir, writeFixture } from "./helpers";
+import { cli, NOTES, REPO_ROOT, tempDir, writeFixture } from "./helpers";
 
 const THIRD_PARTY = join(
   REPO_ROOT,
@@ -57,7 +57,7 @@ async function verb(
 ) {
   const v = VERBS.find((x) => x.name === name)!;
   const args = parseArgs(argv, [...v.options, ...GLOBAL_OPTIONS]);
-  const r = await v.run({
+  const r = await v.run!({
     args,
     cwd: tmp.dir,
     session: (doc) => kept.open(doc, args),
@@ -65,7 +65,6 @@ async function verb(
   return r as typeof r & { json: any };
 }
 
-const NOTES = `--plugins=${join(FIXTURES, "notes-plugin.ts")}`;
 const NOTE = "plugin:acme.notes/note/n1";
 
 let tmp: ReturnType<typeof tempDir>;
@@ -117,17 +116,13 @@ describe("plugin object kinds", () => {
       "export default (paged) => paged.invoke('acme.notes.attach', { frame: 'rectangle:urect', count: 2 });",
     );
     expect(
-      (await verb("run", [fx.paged, script, "--no-save", NOTES], sess)).json,
+      (await verb("run", [fx.paged, script, NOTES], sess)).json,
     ).toMatchObject({ result: 2 });
     expect(
       (await verb("query", [fx.paged, "plugin:acme.notes/note"], sess)).json
         .addresses,
     ).toEqual([NOTE, "plugin:acme.notes/note/n2"]);
-    const set = await verb(
-      "set",
-      [fx.paged, NOTE, "size", "18", "--no-save"],
-      sess,
-    );
+    const set = await verb("set", [fx.paged, NOTE, "size", "18"], sess);
     expect(set.json.result).toMatchObject({ applied: true, undoSteps: 1 });
     expect((await verb("get", [fx.paged, NOTE, "size"], sess)).json.value).toBe(
       18,
@@ -144,20 +139,20 @@ describe("plugin object kinds", () => {
 
     // Values are refused by the PLUGIN's schema: range, enum, derived.
     await expect(
-      verb("set", [fx.paged, NOTE, "size", "100", "--no-save"], sess),
+      verb("set", [fx.paged, NOTE, "size", "100"], sess),
     ).rejects.toThrow(/size 100 is above 72/);
     await expect(
-      verb("set", [fx.paged, NOTE, "tone", "green", "--no-save"], sess),
+      verb("set", [fx.paged, NOTE, "tone", "green"], sess),
     ).rejects.toThrow(/expected enum \(red \| blue\)/);
     await expect(
-      verb("set", [fx.paged, NOTE, "length", "3", "--no-save"], sess),
+      verb("set", [fx.paged, NOTE, "length", "3"], sess),
     ).rejects.toThrow(/length: is derived/);
 
     // `create` on a PLUGIN kind answers the new address (the plugin's
     // write reports it in ObjectWrite.created).
     const made = await verb(
       "create",
-      [fx.paged, "plugin:acme.notes/note", '{"text":"made"}', "--no-save"],
+      [fx.paged, "plugin:acme.notes/note", '{"text":"made"}'],
       sess,
     );
     expect(made.json.created).toEqual(["plugin:acme.notes/note/n3"]);
@@ -183,7 +178,6 @@ describe("plugin object kinds", () => {
       fx.paged,
       "com.example.hello.command.hello",
       "{}",
-      "--no-save",
       hello,
     ]);
     expect(r.code, r.out).toBe(0);

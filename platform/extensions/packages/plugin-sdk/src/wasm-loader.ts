@@ -113,6 +113,16 @@ export interface HeadlessCanvasWorker {
     /** "add": beside the open documents (engine ADR 1396). */
     open?: string,
   ): string;
+  /** `registerFont` with the face as bytes, without the JSON envelope's
+   *  peak (about 30 times the face's size). Optional so a structural fake
+   *  need not carry it. */
+  registerFontDirect?(
+    seq: number,
+    family: string,
+    style: string | null | undefined,
+    bytes: Uint8Array,
+    scope?: string | null,
+  ): string;
   runResolveJson(): string | undefined;
   /** The engine shaper (v38): `{ advance, ascender, descender }` in pt, or
    *  null when no document is loaded / the face resolves to nothing.

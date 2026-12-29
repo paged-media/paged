@@ -232,7 +232,8 @@ pub(crate) fn close(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
 /// `.idml`, `.paged`, `.png`, `.jpg`/`.jpeg` (the options are
 /// `RenderOptions`, engine ADR 1356), `.xml` (the XML structure, the
 /// options are `XmlExportOptions`, engine ADR 1358); an option object's
-/// `format` (`png`, `jpeg`) names an image format whatever the path.
+/// `format` (`png`, `jpeg`) names an image format for a path without an
+/// extension.
 pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let doc = doc_arg(args.get_or_undefined(0), ctx)?;
     let to = path_arg(args.get_or_undefined(1), ctx)?;

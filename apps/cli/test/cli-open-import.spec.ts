@@ -67,7 +67,6 @@ describe("bytes on the command line", () => {
       IDML,
       "media.paged.publish.exportIdml",
       "{}",
-      "--no-save",
       "--result-out",
       out,
       PUBLISH,
@@ -83,7 +82,6 @@ describe("bytes on the command line", () => {
       IDML,
       "media.paged.publish.importIdml",
       JSON.stringify({ bytes: `@${out}` }),
-      "--no-save",
       PUBLISH,
     ]);
     expect(imported.code, JSON.stringify(imported.json)).toBe(0);
@@ -96,7 +94,6 @@ describe("bytes on the command line", () => {
       IDML,
       "media.paged.publish.importIdml",
       JSON.stringify({ bytes: `@${IDML}` }),
-      "--no-save",
       "--result-out",
       join(tmp.dir, "none.bin"),
       PUBLISH,

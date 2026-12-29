@@ -60,6 +60,7 @@
     "repo/paged_repo_wasm.js",
     "repo/paged_repo_wasm_bg.wasm",
     "repo/paged_repo_wasm.d.ts",
+    "bin/native.js",
     "bin/paged.js",
     "dist/paged-node.js",
     "dist/THIRD-PARTY-NOTICES.md",

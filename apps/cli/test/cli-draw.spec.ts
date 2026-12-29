@@ -90,7 +90,6 @@ describe("paged-node invoke — paged.draw", () => {
       docPath,
       `${C}.widthProfile`,
       JSON.stringify({ targets: [openPath], widths: [0, 8, 0] }),
-      "--no-save",
       DRAW,
     ]);
     expect(r.code, JSON.stringify(r.json)).toBe(0);
@@ -104,7 +103,6 @@ describe("paged-node invoke — paged.draw", () => {
       docPath,
       `${C}.widthProfile`,
       JSON.stringify({ targets: ["rectangle:urect"], widths: [4] }),
-      "--no-save",
       DRAW,
     ]);
     expect(r.code).toBe(1);
@@ -117,7 +115,6 @@ describe("paged-node invoke — paged.draw", () => {
       docPath,
       `${C}.updateLinkedRecipes`,
       JSON.stringify({ targets: [], all: true }),
-      "--no-save",
       DRAW,
     ]);
     expect(r.code).toBe(1);

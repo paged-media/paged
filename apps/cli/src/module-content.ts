@@ -21,11 +21,11 @@
 //
 //   · a web frame's rendering is session state (a scene layer), never part
 //     of the document, so a PDF written here would show the empty frame.
-//     Before a PDF is written, every web frame is baked to native items
-//     through paged.web's typed `bakeWebFrame` (a flow's primary frame
-//     bakes its chain), and the bake's own undo steps are taken back once
-//     the PDF is written, so the session (a later save, a batch that undoes
-//     back to its template) is as it was;
+//     Before the native program writes a PDF or checks the document, every
+//     web frame is baked to native items through paged.web's typed
+//     `bakeWebFrame` (a flow's primary frame bakes its chain), and the
+//     bake's own undo steps are taken back afterwards, so the session (a
+//     later save, a batch that undoes back to its template) is as it was;
 //   · an object a module marks `pending` (paged.image's edited picture
 //     whose composite needs a GPU realm) still shows an older picture. It
 //     is reported, loudly: in the export's diagnostics, by
@@ -67,24 +67,24 @@ export const pendingLine = (address: string): string =>
 
 /**
  * Run `write` (which writes a PDF) with every web frame baked to native
- * items first, then take the bake's steps back. Answers what `write`
- * answered and the notes to report: the frames baked, a bake's own
- * diagnostics, and the pending objects. Without paged.web loaded nothing is
- * baked.
+ * items first, then take the bake's steps back. `write` is told how many
+ * frames were baked. Answers what `write` answered and the notes to report:
+ * the frames baked, a bake's own diagnostics, and the pending objects.
+ * Without paged.web loaded nothing is baked.
  */
 export async function withModuleContentDrawn<T>(
   s: Pick<CliSession, "h" | "driver">,
-  write: () => Promise<T>,
+  write: (baked: number) => Promise<T>,
 ): Promise<{ value: T; notes: string[] }> {
   const notes = (await pendingContent(s)).map(pendingLine);
   const commands = await s.h.objects.commands();
   if (!commands.some((c) => c.id === WEB_BAKE))
-    return { value: await write(), notes };
+    return { value: await write(0), notes };
   const kind = (await s.h.objects.kinds()).find(
     (k) => k.owner === "media.paged.web" && k.kind.endsWith("/webFrame"),
   );
   const frames = kind ? await s.h.objects.query(kind.kind) : [];
-  if (frames.length === 0) return { value: await write(), notes };
+  if (frames.length === 0) return { value: await write(0), notes };
   // The steps the bake commits, counted as they land (an amended step
   // counts once), so exactly those are undone.
   const steps = new Set<number | string>();
@@ -114,7 +114,7 @@ export async function withModuleContentDrawn<T>(
   try {
     if (baked > 0)
       notes.unshift(`baked ${baked} web frame(s) to native items for the PDF`);
-    return { value: await write(), notes };
+    return { value: await write(baked), notes };
   } finally {
     const undo = steps.size + unnumbered;
     for (let u = 0; u < undo; u++) await s.driver.document.undo();

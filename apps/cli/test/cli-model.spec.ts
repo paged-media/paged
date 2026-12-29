@@ -29,12 +29,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { openSession } from "../src/session";
-import { cli, FIXTURES, tempDir, writeFixture } from "./helpers";
+import { cli, FIXTURES, NOTES, tempDir, writeFixture } from "./helpers";
 import { LABEL_FRAMES } from "./fixtures/model-plugin";
 
 const MODEL_PLUGIN = `--plugins=${join(FIXTURES, "model-plugin.ts")}`;
-const NP = "--no-plugins";
-
 let tmp: ReturnType<typeof tempDir>;
 let fx: Awaited<ReturnType<typeof writeFixture>>;
 beforeAll(async () => {
@@ -65,7 +63,7 @@ describe("paged's object model under paged-node", () => {
     expect(result.labels).toEqual(["seen", "seen"]);
     // The saved document holds what the model wrote.
     for (const frame of result.frames) {
-      const got = await cli(["get", out, frame, "label", NP]);
+      const got = await cli(["get", out, frame, "label", NOTES]);
       expect(got.json.value).toBe("seen");
     }
     // Read through a paged.* script of the same session, the same frames in
@@ -100,7 +98,7 @@ describe("paged's object model under paged-node", () => {
       }`,
     );
     const out = join(tmp.dir, "ran-model.paged");
-    const r = await cli(["run", fx.paged, script, "-o", out, NP]);
+    const r = await cli(["run", fx.paged, script, "-o", out, NOTES]);
     expect(r.code).toBe(0);
     expect(r.json.result).toMatchObject({
       kind: "frame",
@@ -108,7 +106,7 @@ describe("paged's object model under paged-node", () => {
       label: "from run",
     });
     expect(r.json.writes).toBe(2);
-    const got = await cli(["get", out, r.json.result.address, "label", NP]);
+    const got = await cli(["get", out, r.json.result.address, "label", NOTES]);
     expect(got.json.value).toBe("from run");
   });
 });

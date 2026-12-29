@@ -47,9 +47,10 @@ build step. Its commands are `validate`, `untyped` (prints the untyped-commands 
 
 **`apps/cli`** (until wave C `packages/cli` here) — `@paged-media/cli`, bin `paged-node`,
 private. A first-party application, not part of the contract. A host over
-`createHeadlessHost` that loads the installed bundles and reads and writes any object through
+`createHeadlessHost` that loads the bundles asked for and reads and writes any object through
 `host.objects` ([ADR 324](adr/324-node-cli-over-the-headless-host.md),
-[ADR 329](adr/329-plugins-contribute-a-typed-object-model.md)).
+[ADR 329](adr/329-plugins-contribute-a-typed-object-model.md)). What the native `paged` does
+too, it leaves to it ([ADR 1119](adr/1119-the-native-paged-does-paged-nodes-work.md)).
 
 **`platform/shared/ai`** (until wave C `packages/ai` here) — `@paged-media/ai`, private
 internal code of the editor and paged-node. The model, the system prompt, the tools

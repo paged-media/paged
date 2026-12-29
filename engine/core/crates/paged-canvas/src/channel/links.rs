@@ -22,6 +22,11 @@
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
+/// Below this a placed picture is too coarse to print, in pixels per inch:
+/// an error of the `print` preflight profile, unless its printer says
+/// otherwise.
+pub const LOW_PPI: f32 = 150.0;
+
 /// SDK Phase 5 (v1 sweep) — one placed-image link summary. Backs
 /// `documentCollection:links` per `panel-catalog-and-sdk-extension.md`
 /// §5.1. Each entry is a `(frame, image_link)` pair derived from
@@ -92,6 +97,12 @@ pub struct LinkSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub master: Option<String>,
+    /// Engine ADR 1533 — the resolution the picture misses at the size it is
+    /// placed ([`LOW_PPI`]); absent when it has it, or when its resolution
+    /// is not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub below_ppi: Option<f32>,
     /// Engine ADR 1532 — what describes the picture: its own alternative
     /// text, or that of what holds it (a group, the item it is pasted
     /// into).

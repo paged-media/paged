@@ -508,8 +508,9 @@ pub struct RenderOptions {
     /// An item (its id): the image is that item alone, cropped to what it
     /// draws.
     pub item: Option<String>,
-    /// `png` or `jpeg`; `None`: the path's extension (`.jpg`, `.jpeg`),
-    /// else PNG.
+    /// `png` or `jpeg`; `None`: what the path's extension names (`.png`,
+    /// `.jpg`, `.jpeg`), PNG for a path without one. A format that
+    /// contradicts the extension is refused.
     pub format: Option<String>,
     /// JPEG quality, 1 to 100; `None`: 90.
     pub quality: Option<u8>,
@@ -913,7 +914,7 @@ impl Default for PrintSpec {
             bleed_pt: 3.0 * mm,
             safety_pt: 3.0 * mm,
             min_ppi: 300.0,
-            error_ppi: 150.0,
+            error_ppi: paged_canvas::channel::LOW_PPI,
             ink_limit_pct: 300.0,
             min_line_pt: 0.25,
             spot_colors: false,

@@ -294,7 +294,7 @@ pub fn run(
     pdf: &PdfOptions,
     out: &Path,
 ) -> Result<()> {
-    let format = output_format(format, out)?.as_str();
+    let format = ExportFormat::for_output(format, out, ExportFormat::Pdf)?.as_str();
     if format != "pdf" {
         if let Some(flag) = pdf.given()? {
             bail!(
@@ -316,26 +316,6 @@ pub fn run(
 }
 
 pub use paged_host::write_whole;
-
-/// The format `out` is written in: the one asked for, else the one its
-/// extension names, else PDF. A format that contradicts the extension is
-/// refused: `book.idml` never receives a PDF.
-fn output_format(asked: Option<&str>, out: &Path) -> Result<ExportFormat> {
-    let named = ExportFormat::for_path(out).ok();
-    let Some(asked) = asked else {
-        return Ok(named.unwrap_or(ExportFormat::Pdf));
-    };
-    let Some(format) = ExportFormat::parse(asked) else {
-        bail!("unsupported format {asked:?} (idml|paged|pdf)");
-    };
-    match named {
-        Some(named) if named != format => bail!(
-            "--format {format} contradicts {}, which its extension makes {named}: change one",
-            out.display()
-        ),
-        _ => Ok(format),
-    }
-}
 
 /// The format a path names, so `-o out.pdf` needs no second flag.
 pub fn format_for(path: &Path) -> Result<&'static str> {
@@ -365,23 +345,6 @@ mod tests {
     struct Flags {
         #[command(flatten)]
         pdf: PdfOptions,
-    }
-
-    #[test]
-    fn the_output_names_the_format() {
-        let format = |asked, out: &str| output_format(asked, Path::new(out));
-        assert_eq!(format(None, "book.idml").unwrap(), ExportFormat::Idml);
-        assert_eq!(format(None, "book.PAGED").unwrap(), ExportFormat::Paged);
-        assert_eq!(format(None, "book.pdf").unwrap(), ExportFormat::Pdf);
-        for out in ["book", "/dev/stdout", "book.out"] {
-            assert_eq!(format(None, out).unwrap(), ExportFormat::Pdf, "{out}");
-            let idml = format(Some("idml"), out).unwrap();
-            assert_eq!(idml, ExportFormat::Idml, "{out}");
-        }
-        assert_eq!(format(Some("pdf"), "b.pdf").unwrap(), ExportFormat::Pdf);
-        let e = format(Some("pdf"), "book.idml").unwrap_err().to_string();
-        assert!(e.contains("--format pdf contradicts book.idml"), "{e}");
-        assert!(format(Some("docx"), "book").is_err());
     }
 
     /// Every PDF flag is told from its default and named as it is spelled.

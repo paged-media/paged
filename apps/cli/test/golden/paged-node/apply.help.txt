@@ -1,24 +1,24 @@
-$ paged-node apply --help
+$ paged-node apply --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 paged-node apply <doc>
 
-apply data bindings (bindings.json) for one record of --data, then save
+apply data bindings (bindings.json) for one record of --data, through the paged.data bundle
+
+With --plugins. Without, this is `paged data apply`.
 
 options:
   --data <x.csv>                     the records (CSV/TSV/JSON/Parquet/XLSX through paged.data)
   --query <sql>                      select the records (default SELECT * FROM "data")
   --bindings <b.json>                { "bindings": [ { "kind": "property", "target", "path", "expr" | "field" } | session kinds: variable, image, visibility, barcode, table, rule ] }
   --record <n>                       the record to apply (0-based, default 0)
-  -o, --out <file>                   write the result here (format from the extension: .paged, .idml, .pdf)
-  --no-save                          apply the change but write nothing (a dry run)
+  -o, --out <file>                   write the result here; without it nothing is written. The format is the extension's: .paged, or .idml and .pdf, which `paged export` writes with any of its options given here (--standard, --pages, --fonts, --link-folder, …)
   --format <json|text>               output style (default json)
   --plugins <a,b|auto>               load these plugin bundles (package names or paths); `auto` discovers the ones installed in the current directory. A bundle is code that runs with your rights: none loads unless named here or in PAGED_PLUGINS
   --no-plugins                       load no plugin bundles (core objects only; the default, and it overrides PAGED_PLUGINS)
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON
