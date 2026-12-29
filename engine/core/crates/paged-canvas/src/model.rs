@@ -189,6 +189,9 @@ pub struct ColorSettingsState {
     /// `SetColorSettings`, or by the `.paged` it was loaded from), which
     /// its next `.paged` save keeps. `None`: never set, none saved.
     pub kept: Option<paged_model::WorkingColorSettings>,
+    /// Engine ADR 1525 — the working profile the document asked for when it
+    /// was opened and nothing served; `None` once the settings are set.
+    pub missing: Option<String>,
 }
 
 /// Concept 2 (Ink Manager) — one ink's output-time settings.
@@ -220,6 +223,7 @@ impl Default for ColorSettingsState {
             bpc: true,
             output_intent: None,
             kept: None,
+            missing: None,
         }
     }
 }

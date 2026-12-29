@@ -23,25 +23,21 @@
 //! `build_document` must happen here, where the test will see it.
 
 use paged_model::PageArrangement;
-use paged_renderer::{pipeline, BuiltDocument, BytesResolver, Document, PipelineOptions};
+use paged_renderer::open_build::{open_build, OpenBuild};
+use paged_renderer::{BytesResolver, Document};
 
-/// Parse-and-build as the viewer does it: stock `PipelineOptions`
-/// plus the session's font fallback + registered-face resolver. No
-/// exporter side-channels (`collect_glyph_runs` /
+/// Parse-and-build as the viewer does it: what `paged render` lays out
+/// ([`open_build`]), with the faces and CMYK profiles registered with the
+/// session (`assets`). No exporter side-channels (`collect_glyph_runs` /
 /// `collect_link_regions` stay off — the viewer only paints). The pages
 /// stack, the viewer's published layout; a host that wants spreads side by
 /// side arranges the built document again (engine ADR 1011, amendment 2).
 pub fn viewer_build(
     document: &Document,
     font: Option<&[u8]>,
-    fonts: &BytesResolver,
-) -> Result<BuiltDocument, String> {
-    let opts = PipelineOptions {
-        font,
-        assets: Some(fonts),
-        ..PipelineOptions::default()
-    };
-    let mut built = pipeline::build_document(document, &opts).map_err(|e| format!("build: {e}"))?;
-    built.arrange_pages(PageArrangement::Stack);
-    Ok(built)
+    assets: &BytesResolver,
+) -> Result<OpenBuild, String> {
+    let mut build = open_build(document, font, assets)?;
+    build.built.arrange_pages(PageArrangement::Stack);
+    Ok(build)
 }

@@ -63,9 +63,9 @@ pub struct DocumentOptions {
     /// CMYK profile: a file path, or a name to resolve against the
     /// host's installed profiles (e.g. "Coated FOGRA39").
     ///
-    /// Absent, the document's own declared profile name is resolved
-    /// and made the working space. Absent that too, colour is naive
-    /// math and the run says so.
+    /// Absent, the profile the document was saved with, else the one it
+    /// declares, is resolved by name and made the working space. Absent
+    /// that too, colour is naive math and the run says so.
     #[arg(long = "cmyk-profile", value_name = "NAME|FILE")]
     pub cmyk_profile: Option<String>,
 

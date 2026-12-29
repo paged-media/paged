@@ -4608,7 +4608,6 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "bytes",
- "clap",
  "flate2",
  "idml-import",
  "image",
@@ -4753,8 +4752,10 @@ dependencies = [
  "paged-raster",
  "paged-renderer",
  "paged-script",
+ "paged-sdk",
  "paged-svg",
  "paged-template",
+ "paged-test-resources",
  "paged-wire",
  "serde",
  "serde_json",
@@ -4791,12 +4792,11 @@ dependencies = [
 name = "paged-introspect"
 version = "0.0.0"
 dependencies = [
- "anyhow",
  "bytes",
  "idml-import",
- "image",
  "paged-blend",
  "paged-compose",
+ "paged-gen",
  "paged-model",
  "paged-mutate",
  "paged-raster",
@@ -4813,11 +4813,9 @@ name = "paged-introspect-wasm"
 version = "0.0.0"
 dependencies = [
  "console_error_panic_hook",
- "idml-import",
  "js-sys",
  "paged-introspect",
  "paged-mutate",
- "paged-scene",
  "serde",
  "serde_json",
  "wasm-bindgen",

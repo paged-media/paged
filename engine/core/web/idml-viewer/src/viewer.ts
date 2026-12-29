@@ -77,7 +77,12 @@ export class ViewerError extends Error {
 export type LayoutMode = "single" | "continuous" | "spreads";
 
 export interface ViewerEvents extends Record<string, unknown> {
-  /** `warnings`: what of the document the viewer does not draw as made. */
+  /**
+   * `warnings`: what of the document the viewer does not draw as made. Each
+   * has a `code`: `effect_unsupported`, `approximated`, `web_frames`,
+   * `model_fallback`, or `idml.import.*` for what of the source was left out
+   * or substituted (the README lists them).
+   */
   loaded: { pageCount: number; warnings: SessionDiagnostic[] };
   pageChanged: { page: number };
   zoomChanged: { zoom: number };
@@ -138,6 +143,15 @@ export interface Viewer {
     style: string | undefined,
     bytes: Uint8Array,
   ): void;
+  /**
+   * Register a CMYK profile (ICC bytes) for the documents loaded after this
+   * call, under the name documents give it (InDesign's, such as
+   * `"Coated FOGRA39 (ISO 12647-2:2004)"`). Without the profile a document
+   * asks for, its CMYK colours are converted by formula and `loaded` carries
+   * the warning `idml.import.cmykProfileMissing`. Throws `UNSUPPORTED` when
+   * the session was built before profiles.
+   */
+  registerColorProfile(name: string, bytes: Uint8Array): void;
   /**
    * Re-measure the canvas and the device pixel ratio and present again.
    * The viewer does this by itself where the browser has `ResizeObserver`
@@ -631,6 +645,16 @@ export async function createViewer(
     registerFont(family, style, bytes) {
       if (stopped()) return;
       call(() => session.registerFont(family, style, bytes), undefined);
+    },
+    registerColorProfile(name, bytes) {
+      if (stopped()) return;
+      if (!session.registerColorProfile) {
+        throw new ViewerError(
+          "UNSUPPORTED",
+          "this session takes no colour profile: its wasm is older than the viewer",
+        );
+      }
+      call(() => session.registerColorProfile!(name, bytes), undefined);
     },
     resize() {
       syncSize();

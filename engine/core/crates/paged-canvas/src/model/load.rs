@@ -130,13 +130,11 @@ impl CanvasModel {
         let scene_font_registry = opts.scene_font_registry;
         let asset_source = opts.asset_source;
         let for_output = opts.for_output;
-        // Concept 2 — profile registry + activation precedence:
-        // explicit CanvasOptions::cmyk_icc_profile wins; else a
-        // registered profile whose name matches the designmap's
-        // CMYKProfile attribute activates automatically (the
-        // document "names" its working space and the editor shipped
-        // it); else no profile (naive conversion, as before).
-        let color_profiles: std::collections::BTreeMap<String, Vec<u8>> = opts
+        // Concept 2, engine ADR 1525 — the working space is chosen by the
+        // one rule every surface opens documents by
+        // (`ColorSettings::opening_cmyk`), a name served by the profiles
+        // registered here, else by the host's.
+        let mut color_profiles: std::collections::BTreeMap<String, Vec<u8>> = opts
             .color_profiles
             .into_iter()
             .map(|p| (p.name, p.bytes))
@@ -162,31 +160,21 @@ impl CanvasModel {
             color_settings.output_intent = w.output_intent.clone();
         }
         color_settings.kept = working.clone();
-        let explicit_profile = opts.cmyk_icc_profile.is_some();
-        let initial_icc_bytes = match opts.cmyk_icc_profile {
-            Some(bytes) => Some(bytes),
-            None => designmap_settings.cmyk_profile.as_ref().and_then(|name| {
-                let hit = color_profiles.get(name).cloned();
-                if hit.is_some() {
-                    color_settings.cmyk_profile_name = Some(name.clone());
-                }
-                hit
-            }),
-        };
-        // The working profile a saved document names, when registered and
-        // no profile was given explicitly; a cleared name later returns to
-        // the document's own (`initial`).
-        let working_hit = working
-            .filter(|_| !explicit_profile)
-            .and_then(|w| w.cmyk_profile)
-            .and_then(|name| color_profiles.get(&name).cloned().map(|b| (name, b)));
-        let icc_bytes = match working_hit {
-            Some((name, bytes)) => {
-                color_settings.cmyk_profile_name = Some(name);
-                Some(bytes)
-            }
-            None => initial_icc_bytes.clone(),
-        };
+        // The names the document gives, from the host's own profiles.
+        let named = [
+            designmap_settings.cmyk_profile.as_deref(),
+            working.as_ref().and_then(|w| w.cmyk_profile.as_deref()),
+            working.as_ref().and_then(|w| w.output_intent.as_deref()),
+        ];
+        for name in named.into_iter().flatten() {
+            super::fonts::serve_profile(&mut color_profiles, asset_source.as_deref(), name);
+        }
+        let opening = designmap_settings.opening_cmyk(opts.cmyk_icc_profile, |name| {
+            color_profiles.get(name).cloned()
+        });
+        color_settings.cmyk_profile_name = opening.name;
+        color_settings.missing = opening.missing;
+        let (icc_bytes, initial_icc_bytes) = (opening.profile, opening.own);
         let resolver =
             build_font_resolver(&font_registry, font_bytes.as_ref(), asset_source.as_ref());
 

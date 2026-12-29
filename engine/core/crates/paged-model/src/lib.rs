@@ -68,7 +68,9 @@ pub mod review;
 pub mod script;
 pub mod text_fit;
 pub mod text_warp;
-pub use document_setup::{ColorSettings, GuideOrientation, RulerGuide, WorkingColorSettings};
+pub use document_setup::{
+    ColorSettings, GuideOrientation, OpeningCmyk, RulerGuide, WorkingColorSettings,
+};
 mod text_wrap;
 pub use text_wrap::{ContourOptionType, TextWrap, TextWrapMode, TextWrapSide};
 pub mod theme;

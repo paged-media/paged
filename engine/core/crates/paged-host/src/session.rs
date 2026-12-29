@@ -43,9 +43,6 @@ use paged_canvas_wasm::dispatch::WorkerCore;
 
 use crate::error::{Error, Result};
 
-/// The label paged.web keeps a frame's HTML source in.
-const WEB_FRAME_LABEL: &str = "x-paged:media.paged.web";
-
 /// Something the host has to say while it works, that is not an error:
 /// the operation went on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,16 +170,8 @@ impl DocSession {
     /// whatever draws its pages.
     pub(crate) fn notice_web_frames(&mut self) {
         let Ok(model) = self.model() else { return };
-        let mut frames: Vec<String> = model
-            .scene()
-            .spreads
-            .iter()
-            .flat_map(|s| &s.spread.labels)
-            .filter(|(_, labels)| labels.iter().any(|(key, _)| key == WEB_FRAME_LABEL))
-            .map(|(id, _)| id.clone())
-            .collect();
+        let frames = paged_renderer::import_losses::web_frames(model.scene());
         if !frames.is_empty() {
-            frames.sort_unstable();
             self.notice(Notice::WebFrames { frames });
         }
     }

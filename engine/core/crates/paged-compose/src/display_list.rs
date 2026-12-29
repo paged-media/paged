@@ -1871,6 +1871,20 @@ impl DisplayList {
         self.commands.push(cmd);
     }
 
+    /// Whether the list paints a process or spot ink: colour that depends on
+    /// the CMYK working space.
+    pub fn paints_ink(&self) -> bool {
+        let ink = |s: &[crate::GradientStop]| s.iter().any(|s| s.ink.is_some());
+        self.commands.iter().any(|c| match c {
+            DisplayCommand::FillPath { paint, .. }
+            | DisplayCommand::FillPathBlend { paint, .. }
+            | DisplayCommand::StrokePath { paint, .. } => matches!(paint, Paint::Cmyk { .. }),
+            _ => false,
+        }) || self.gradients.iter().any(|g| ink(&g.stops))
+            || self.radial_gradients.iter().any(|g| ink(&g.stops))
+            || self.sweep_gradients.iter().any(|g| ink(&g.stops))
+    }
+
     /// Insert `cmd` at `at`, keeping the glyph-run side channel in step.
     ///
     /// `GlyphRunEntry::command_index` is the one place a command is

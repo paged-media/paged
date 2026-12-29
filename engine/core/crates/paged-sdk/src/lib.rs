@@ -58,6 +58,7 @@ mod wasm {
     use paged_gpu::vello_kurbo::Affine;
     use paged_gpu::{SurfacePresenter, VelloScene};
     use paged_model::PageArrangement;
+    use paged_renderer::open_build::OpenBuild;
     use paged_renderer::{BuiltDocument, BytesResolver};
     use serde::Serialize;
     use tsify_next::Tsify;
@@ -220,10 +221,10 @@ mod wasm {
         /// lazily for headless `render_to_bytes` (1×1 backing canvas).
         /// Borrowed only synchronously; see [`GpuSlot`].
         presenter: GpuSlot,
-        /// Per-(family, style) font payloads accumulated via
-        /// `register_font`, consulted at `load` time. The same
+        /// The faces and CMYK profiles accumulated via `register_font` and
+        /// `register_color_profile`, consulted at `load` time. The same
         /// `BytesResolver` the engine, `paged-inspect`, and the editor use.
-        fonts: BytesResolver,
+        assets: BytesResolver,
         /// Current page index into `built.pages`.
         page: usize,
         /// How the pages lie on the canvas (engine ADR 1011, amendment 2).
@@ -256,7 +257,7 @@ mod wasm {
                 extents: Vec::new(),
                 pictures: StoreOwner::new(),
                 presenter: GpuSlot::default(),
-                fonts: BytesResolver::new(),
+                assets: BytesResolver::new(),
                 page: 0,
                 arrangement: PageArrangement::Stack,
                 scenes: SceneCache::default(),
@@ -270,31 +271,50 @@ mod wasm {
         /// the editor's `RegisterFont` and `paged-inspect`'s
         /// `--font-family "Family[/Style]=PATH"`.
         pub fn register_font(&mut self, family: String, style: Option<String>, bytes: Box<[u8]>) {
-            self.fonts
+            self.assets
                 .add_font(&family, style.as_deref(), bytes.into_vec());
         }
 
+        /// Register a CMYK profile (ICC bytes) under the name documents give
+        /// it, such as `"Coated FOGRA39 (ISO 12647-2:2004)"`. Accumulates
+        /// across calls and is consulted on the next `load`, which converts
+        /// a document's CMYK colours with the profile the document asks for;
+        /// `load` warns (`idml.import.cmykProfileMissing`) when none is
+        /// registered under that name.
+        pub fn register_color_profile(&mut self, name: String, bytes: Box<[u8]>) {
+            self.assets
+                .icc
+                .insert(name.trim().to_string(), bytes.into_vec().into());
+        }
+
         /// Parse + build a complete IDML package or `.paged` container (its
-        /// native model part when it carries one, ADR 181). `font` is
-        /// optional. Caches the built document and resets the current page
+        /// native model part when it carries one, ADR 181). `font` sets the
+        /// text no registered face serves; without it the bundled Inter
+        /// does. Caches the built document and resets the current page
         /// to 0. Returns structured diagnostics; does not throw on
         /// recoverable problems. A document that loads may bring warnings:
-        /// `effect_unsupported` for an effect the viewer draws without.
+        /// `effect_unsupported` for an effect the viewer draws without,
+        /// `approximated` for what it draws by a method that is not exact,
+        /// `web_frames` for frames that show the content last baked for
+        /// them, `model_fallback` for a `.paged` opened from its IDML parts,
+        /// and `idml.import.*` for what of the source is not in the document
+        /// or was substituted (a font, a picture, the CMYK profile).
         pub fn load(&mut self, idml: &[u8], font: Option<Box<[u8]>>) -> Diagnostics {
-            let document = match paged_renderer::container::open_document(idml) {
-                Ok(o) => o.document,
+            let opened = match paged_renderer::container::open_document(idml) {
+                Ok(o) => o,
                 Err(e) => return Diagnostics::error("open", &format!("open document: {e}")),
             };
             // `crate::viewer_build` is the single load path — shared
             // with the native digest-equivalence test ("same code,
             // same scene"). `font` is the last-resort fallback; the
-            // registered `fonts` resolver handles per-family lookup.
-            let mut built = match crate::viewer_build(&document, font.as_deref(), &self.fonts) {
-                Ok(built) => built,
-                Err(e) => return Diagnostics::error("build", &e),
-            };
+            // registered `assets` serve the families and profiles by name.
+            let OpenBuild { mut built, losses } =
+                match crate::viewer_build(&opened.document, font.as_deref(), &self.assets) {
+                    Ok(build) => build,
+                    Err(e) => return Diagnostics::error("build", &e),
+                };
             built.arrange_pages(self.arrangement);
-            let warnings = crate::shown::unsupported_effects(&built);
+            let messages = crate::shown::warnings(&opened, &built, losses);
             self.extents = crate::shown::page_extents(&built);
             self.built = Some(built);
             self.page = 0;
@@ -303,12 +323,12 @@ mod wasm {
             self.pictures = StoreOwner::new();
             Diagnostics {
                 ok: true,
-                messages: warnings
+                messages: messages
                     .into_iter()
-                    .map(|message| Diagnostic {
-                        severity: "warning".to_string(),
-                        code: "effect_unsupported".to_string(),
-                        message,
+                    .map(|w| Diagnostic {
+                        severity: w.severity.to_string(),
+                        code: w.code,
+                        message: w.message,
                         part: None,
                         line: None,
                     })
@@ -332,6 +352,18 @@ mod wasm {
             }
             // A page's scene is cut where it touches its neighbour.
             self.scenes.clear();
+        }
+
+        /// Each page's display-list digest: equal to the ones `paged digest`
+        /// prints for the same document, faces and profiles, which is how a
+        /// test holds this package to the command line.
+        #[wasm_bindgen(js_name = pageDigests)]
+        pub fn page_digests(&self) -> Vec<u64> {
+            self.built
+                .iter()
+                .flat_map(|b| &b.pages)
+                .map(|p| p.list.digest())
+                .collect()
         }
 
         pub fn page_count(&self) -> u32 {

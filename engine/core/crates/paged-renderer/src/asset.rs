@@ -103,6 +103,13 @@ pub trait AssetSource: Send + Sync + std::fmt::Debug {
         let _ = (family, style);
         None
     }
+
+    /// The CMYK profile installed under `name` (`Coated FOGRA39 (ISO
+    /// 12647-2:2004)`), as ICC bytes. `None` when the host has none.
+    fn cmyk_profile(&self, name: &str) -> Option<Bytes> {
+        let _ = name;
+        None
+    }
 }
 
 /// The weight a `FontStyle` asks for (100 Thin … 400 Regular … 900
