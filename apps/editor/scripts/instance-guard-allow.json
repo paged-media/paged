@@ -24,6 +24,9 @@
       "editor": "The scope of the editor that connected the page's relay (see `connection`); set by `connect`.",
       "listeners": "Subscribers to the page's live relay (see `connection`)."
     },
+    "apps/canvas/src/ui/text-editing/text-edits.ts": {
+      "pastes": "A counter that gives each paste and cut an undo-step key of its own. Two editors may draw from it: a key only has to differ from the others."
+    },
     "packages/shell/src/state/selection-ends.ts": {
       "anchors": "A WeakMap keyed by the selection object itself: which of its two ends stays put. A selection belongs to one editor, so the note does too, and it is dropped with the selection."
     },
@@ -94,7 +97,8 @@
       "contextSnaps": "A WeakMap keyed by the edit context that owns the history (its owner object): one snapshot per context, so per editor by construction, and dropped with the context."
     },
     "apps/canvas/src/commands/clipboard-order.ts": {
-      "last": "The last write of the system clipboard, which a paste waits for: the browser has one system clipboard, and a paste in one editor may follow a copy in another on the page."
+      "last": "The last write of the system clipboard, which a paste waits for: the browser has one system clipboard, and a paste in one editor may follow a copy in another on the page.",
+      "changes": "How often that one clipboard may have got other content: every editor on the page writes and reads it."
     },
     "apps/canvas/src/commands/app/undo-steps.ts": {
       "readers": "A WeakMap keyed by the editor's engine client: the document's next undo and redo steps Edit ▸ Undo and Redo name, one reader per engine, so per editor by construction, and dropped with the client."
