@@ -409,20 +409,17 @@ jobs:
           test -s junit.xml
 
       # Skipped is not passed: the job summary names every skipped case.
-      # With every wasm and the native `paged` built, the expected ones are
-      # the cases that need a running ML host; anything else is a build output
-      # the specs did not find.
+      # With every wasm and the native `paged` built there are none; one is a
+      # build output the specs did not find.
       - name: skipped cases, in the job summary
         if: ${{ !cancelled() }}
         run: |
           set -uo pipefail
           test -s junit.bun.xml || exit 0
           SKIPPED=$(grep -c '<skipped' junit.bun.xml || true)
-          {
-            echo "### paged-node: $SKIPPED skipped test case(s)"
-            grep -B1 '<skipped' junit.bun.xml | grep -o 'name="[^"]*"' | sort -u | sed 's/^/- /' | head -100
-          } >> "$GITHUB_STEP_SUMMARY"
+          echo "### paged-node: $SKIPPED skipped test case(s)" >> "$GITHUB_STEP_SUMMARY"
           if [ "$SKIPPED" != "0" ]; then
+            grep -B1 '<skipped' junit.bun.xml | grep -o 'name="[^"]*"' | sort -u | sed 's/^/- /' | head -100 >> "$GITHUB_STEP_SUMMARY"
             echo "::warning::$SKIPPED paged-node test case(s) were skipped (not run, not passed); the job summary lists them."
           fi
 
