@@ -9,7 +9,7 @@ Usage: paged data apply [OPTIONS] <DOC>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
 Options:
       --source <ID=FILE>

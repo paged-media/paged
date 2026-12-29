@@ -7,7 +7,7 @@ Usage: paged data candidate [OPTIONS] <DOC>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
 Options:
       --source <ID=FILE>

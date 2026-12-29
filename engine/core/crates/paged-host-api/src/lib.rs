@@ -60,7 +60,7 @@ pub mod xml_read;
 #[cfg(feature = "xml")]
 pub mod xpath;
 
-pub use formats::{ExportFormat, ImageFormat};
+pub use formats::{ExportFormat, ImageFormat, DOCUMENT_EXTENSIONS};
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};

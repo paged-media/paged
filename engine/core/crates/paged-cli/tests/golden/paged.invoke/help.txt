@@ -9,7 +9,7 @@ Usage: paged invoke [OPTIONS] <DOC> <OP> [ARGS]
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <OP>
           The operation's wire tag (`insertTextFrame`, `linkFrames`, …)

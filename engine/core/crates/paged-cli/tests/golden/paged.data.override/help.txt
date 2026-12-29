@@ -7,7 +7,7 @@ Usage: paged data override [OPTIONS] --binding <BINDING> --out <OUT> <DOC>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
 Options:
       --binding <BINDING>

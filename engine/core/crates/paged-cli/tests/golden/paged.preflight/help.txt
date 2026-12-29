@@ -7,7 +7,7 @@ Usage: paged preflight [OPTIONS] <DOC>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document, or a finished PDF
+          The document (Paged, IDML or PowerPoint), or a finished PDF
 
 Options:
       --profile <PROFILE>

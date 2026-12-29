@@ -7,7 +7,7 @@ Usage: paged xml place [OPTIONS] --out <OUT> <DOC> <ELEMENT> <FRAME>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <ELEMENT>
           The element, by its id

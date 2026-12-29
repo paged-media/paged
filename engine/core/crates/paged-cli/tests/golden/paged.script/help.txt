@@ -11,7 +11,7 @@ Usage: paged script [OPTIONS] [DOC] <SCRIPT>
 
 Arguments:
   [DOC]
-          IDML or `.paged` document to author into: the script's active document. Optional: a script can open and create documents itself
+          The document (Paged, IDML or PowerPoint) to author into: the script's active document. Optional: a script can open and create documents itself
 
   <SCRIPT>
           The script

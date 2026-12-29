@@ -7,7 +7,7 @@ Usage: paged xml import [OPTIONS] --out <OUT> <DOC> <FILE>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <FILE>
           The XML file

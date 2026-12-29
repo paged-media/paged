@@ -7,7 +7,7 @@ Usage: paged digest [OPTIONS] <DOC>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
 Options:
       --compact

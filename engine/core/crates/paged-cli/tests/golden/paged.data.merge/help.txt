@@ -9,7 +9,7 @@ Usage: paged data merge [OPTIONS] --source <SOURCE> --out <OUT> <DOC>
 
 Arguments:
   <DOC>
-          The template: IDML or `.paged`
+          The template: Paged, IDML or PowerPoint
 
 Options:
       --source <SOURCE>

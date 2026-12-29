@@ -9,7 +9,7 @@ Usage: paged query [OPTIONS] <DOC> <SELECTOR>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <SELECTOR>
           The selector

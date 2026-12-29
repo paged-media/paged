@@ -6,7 +6,7 @@ Open a file into the library as a new document
 Usage: paged library import [OPTIONS] <FILE>
 
 Arguments:
-  <FILE>  The `.idml` or `.paged` file to open
+  <FILE>  The document to open: Paged, IDML or PowerPoint
 
 Options:
       --name <NAME>        The document's name. Default: the file's name

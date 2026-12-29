@@ -8,7 +8,7 @@ Usage: paged <COMMAND>
 Commands:
   render     Draw pages, spreads or an item as pictures: PNG, JPEG, SVG and more
   inspect    Report what the engine made of a document
-  export     Write the document out as IDML, `.paged`, or PDF
+  export     Write the document out as PDF, IDML, `.paged` or an Office file
   script     Author a document by running a `.js` file against it
   package    Collect the document, its linked files and its fonts into one folder (InDesign's File ▸ Package)
   preflight  Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings; `print`, those and what a printer asks for (output intent, bleed, safety margin, resolution, ink limit, thin lines); `design`, those and the document's own design constraints, small and faint text, sizes that depart from their style and pictures without an alternative text — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why. A finished PDF is read back instead: its boxes, fonts, picture resolution and output intent, and where it breaks the PDF/X level it declares

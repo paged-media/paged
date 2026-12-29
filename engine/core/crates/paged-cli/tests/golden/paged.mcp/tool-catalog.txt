@@ -512,7 +512,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
+    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, the PowerPoint file it was opened from, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
     "inputSchema": {
       "additionalProperties": true,
       "properties": {
@@ -537,6 +537,9 @@
             "pdf",
             "idml",
             "paged",
+            "pptx",
+            "potx",
+            "ppsx",
             "png",
             "jpeg",
             "webp",

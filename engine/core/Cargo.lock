@@ -1617,6 +1617,7 @@ dependencies = [
  "docx-import",
  "docx-lower",
  "flate2",
+ "paged-loss",
  "paged-model",
  "paged-ooxml",
  "paged-scene",

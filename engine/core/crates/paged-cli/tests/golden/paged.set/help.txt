@@ -9,7 +9,7 @@ Usage: paged set [OPTIONS] <DOC> <TARGET> <PATH> <VALUE>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <TARGET>
           An address: `doc`, `rectangle:<id>`, `swatch:<id>`, `layer:<id>`, …

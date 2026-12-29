@@ -3,4 +3,4 @@ $ paged export doc.paged --format docx -o x
 --- stdout
 (empty)
 --- stderr
-error: unsupported format "docx" (idml|paged|pdf)
+error: unsupported format "docx" (pdf, idml, paged, pptx, potx, ppsx)

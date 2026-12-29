@@ -54,7 +54,7 @@ use anyhow::{bail, Context, Result};
 use paged_host::{App, AppOptions, ConsoleSink, LinkResolution, Mount, NoticeSink, OpenOptions};
 
 use paged_canvas::channel::ScriptBudgetWire;
-use paged_host_api::formats::DOCUMENT_EXTENSIONS;
+use paged_host_api::DOCUMENT_EXTENSIONS;
 
 use crate::export::PdfOptions;
 use crate::options::{DocumentOptions, RoleOption};

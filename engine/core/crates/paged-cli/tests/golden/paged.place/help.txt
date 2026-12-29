@@ -9,7 +9,7 @@ Usage: paged place [OPTIONS] <DOC> <FRAME> <IMAGE>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <FRAME>
           The graphic frame, as `rectangle:<id>` (also oval:/polygon:)

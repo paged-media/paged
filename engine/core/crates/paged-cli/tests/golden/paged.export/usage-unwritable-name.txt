@@ -3,4 +3,4 @@ $ paged export doc.paged -o c.docx
 --- stdout
 (empty)
 --- stderr
-error: c.docx cannot be written: name it .pdf, .idml or .paged, not .docx
+error: c.docx cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, not .docx

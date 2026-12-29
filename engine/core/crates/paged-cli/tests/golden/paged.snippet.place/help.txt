@@ -7,7 +7,7 @@ Usage: paged snippet place [OPTIONS] --out <OUT> <DOC> <SNIPPET>
 
 Arguments:
   <DOC>
-          IDML or `.paged` document
+          The document: Paged, IDML or PowerPoint
 
   <SNIPPET>
           The `.idms`
