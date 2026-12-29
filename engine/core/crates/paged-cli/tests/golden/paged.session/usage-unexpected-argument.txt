@@ -5,6 +5,6 @@ $ paged session extra
 --- stderr
 error: unexpected argument 'extra' found
 
-Usage: paged session
+Usage: paged session [OPTIONS]
 
 For more information, try '--help'.

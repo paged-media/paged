@@ -177,11 +177,24 @@ pub fn serve(args: ServeArgs) -> Result<()> {
         .job_timeout
         .map(|s| seconds("--job-timeout", s))
         .transpose()?;
+    // What the server fetches from and uploads to, and what a job's data
+    // run may fetch its pictures from.
+    let fetch = FetchPolicy::new(
+        &args.allow_origins,
+        args.allow_private_addresses,
+        FetchLimits {
+            max_bytes: args.max_input_bytes,
+            timeout: seconds("--fetch-timeout", args.fetch_timeout)?,
+            ..FetchLimits::default()
+        },
+    )
+    .map_err(|e| anyhow!("--allow-origin {e}"))?;
     let mut settings = WorkerSettings {
         assets,
         profiles: None,
         budget_ms: job_timeout.map(|t| t.as_millis() as u64),
         link_roots: Vec::new(),
+        fetch: fetch.clone(),
     };
     let mut mounts = Vec::new();
     for m in &args.mounts {
@@ -235,16 +248,7 @@ pub fn serve(args: ServeArgs) -> Result<()> {
     config.max_queued_bytes = args.max_queued_bytes;
     config.max_input_bytes = args.max_input_bytes;
     config.url_ttl = seconds("--url-ttl", args.url_ttl)?;
-    config.fetch = FetchPolicy::new(
-        &args.allow_origins,
-        args.allow_private_addresses,
-        FetchLimits {
-            max_bytes: args.max_input_bytes,
-            timeout: seconds("--fetch-timeout", args.fetch_timeout)?,
-            ..FetchLimits::default()
-        },
-    )
-    .map_err(|e| anyhow!("--allow-origin {e}"))?;
+    config.fetch = fetch;
     config.mounts = mounts;
     config.signer = signer(args.signing_key_file.as_deref())?;
     if let Some(url) = &args.public_url {

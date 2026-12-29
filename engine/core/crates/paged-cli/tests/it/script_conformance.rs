@@ -364,8 +364,13 @@ fn template() {
         r#"const d = paged.open("t.paged");
            console.log(paged.templateFields());
            d.fillTemplate({ headline: "A new title" });
-           d.saveCopy("script.paged");"#,
+           d.saveCopy("script.paged");
+           // Filling is one operation, not a change of role: the script goes
+           // on editing.
+           console.log(JSON.stringify(paged.insertTextFrame(
+             JSON.parse(paged.pages())[0].selfId, [10, 10, 60, 60])));"#,
     );
+    assert!(out[1].contains("textFrame"), "{}", out[1]);
     same_file(&fx, "cli.paged", "script.paged");
     let read: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
     assert_eq!(read, fields["fields"]);

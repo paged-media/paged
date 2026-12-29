@@ -18,10 +18,15 @@
 
 //! `paged mcp`: the paged MCP tools over stdio, for Claude Desktop and Claude
 //! Code, with nothing deployed. Store tools work on the disk library
-//! (`paged library`); engine tools run the engine here, natively, through the
-//! same session door `paged session` uses. Two tools are the local hosts'
-//! own: `create_document` starts a document in the library, and
-//! `export_document` writes the open one to a PDF, IDML or .paged file.
+//! (`paged library`); engine tools run on the application host
+//! ([`paged_host::App`], PM-0026), as `paged script`, `paged serve` and
+//! `paged jobs` do, so a tool answers what the command of its name answers:
+//! `preflight_document` is `paged preflight`, `package_document` is `paged
+//! package`. Their arguments are the host's option types.
+//!
+//! A script a model writes reads the library's folder (`/`) and writes its
+//! `exports` folder (`/exports`); the versions are written by the store tools
+//! alone. It reaches the network only for the origins `--allow-origin` lists.
 //!
 //! Writes are an agent's, as on paged.server: `agent:local` acting for
 //! `user:local`, on `agent/<run>/…` branches, with provenance; the local
@@ -31,24 +36,36 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use anyhow::{anyhow, bail};
+use paged_host::{
+    App, AppOptions, ConsoleSink, ExportFormat, Mount, NoticeSink, OpenOptions, PackageOptions,
+    PdfExportOptions, RenderOptions,
+};
+use paged_host_api::{
+    DataApplyOptions, DocHandle, DocumentHost as _, NewDocument, PreflightOptions, SaveChoice,
+    SignOffOptions, VPath,
+};
+use paged_jobs::fetch::FetchPolicy;
 use paged_mcp::{tools, Content, Host, Outcome};
 use paged_repo::{Actor, Commit, Ctx, Hash, PackStore, Provenance, Repo};
+use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 
 use crate::library::{valid_name, DiskLibrary, RepoLock, LOCAL_OWNER};
 use crate::options::DocumentOptions;
-use crate::session::EngineSession;
 
+/// The library document the engine tools act on.
 struct Opened {
     document: String,
     version: Hash,
     /// The ref (or version) it was opened by, then the branch it is saved on.
     reference: String,
+    doc: DocHandle,
 }
 
 pub struct LocalHost {
     lib: DiskLibrary,
-    engine: RefCell<EngineSession>,
+    app: RefCell<App>,
     opened: RefCell<Option<Opened>>,
     run: String,
     scratch: PathBuf,
@@ -73,17 +90,68 @@ fn fail(e: impl std::fmt::Display) -> Outcome {
     Outcome::error(format!("{e:#}"))
 }
 
+/// The arguments of `args` that are not the tool's `own`, as an option type
+/// of the host: one it does not know is refused by its name.
+fn options<T: DeserializeOwned>(args: &Value, own: &[&str]) -> anyhow::Result<T> {
+    let mut rest = args.as_object().cloned().unwrap_or_default();
+    rest.retain(|k, v| !own.contains(&k.as_str()) && !v.is_null());
+    Ok(serde_json::from_value(Value::Object(rest))?)
+}
+
+/// `v` with what the document's host had to say since the last tool.
+fn with_diagnostics(app: &mut App, doc: DocHandle, mut v: Value) -> anyhow::Result<Value> {
+    let said: Vec<String> = app
+        .session(doc)?
+        .take_notices()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    if !said.is_empty() {
+        v["diagnostics"] = json!(said);
+    }
+    Ok(v)
+}
+
 impl LocalHost {
-    pub fn new(library: PathBuf, assets: DocumentOptions) -> LocalHost {
+    pub fn new(
+        library: PathBuf,
+        allow_origins: &[String],
+        assets: &DocumentOptions,
+    ) -> anyhow::Result<LocalHost> {
         let run = format!("local-{:x}", now() as u64 & 0xff_ffff_ffff);
         let scratch = std::env::temp_dir().join(format!("paged-mcp-{}", std::process::id()));
-        LocalHost {
-            lib: DiskLibrary::new(library),
-            engine: RefCell::new(EngineSession::new(assets.host())),
+        let lib = DiskLibrary::new(library);
+        let exports = lib.root().join("exports");
+        let mount = |at: &str, dir: PathBuf, writable| -> anyhow::Result<Mount> {
+            let at = VPath::parse(at)?;
+            Ok(Mount { at, dir, writable })
+        };
+        let mut app = App::new(AppOptions {
+            mounts: vec![
+                mount("/", lib.root().to_path_buf(), false)?,
+                mount("/exports", exports, true)?,
+            ],
+            // The documents read links below the mounts and the operator's
+            // link folders only (engine ADR 1366): a script may read what a
+            // document packages.
+            assets: OpenOptions {
+                link_roots: Some(Vec::new()),
+                ..assets.host()
+            },
+            notices: NoticeSink::Keep,
+            console: ConsoleSink::Discard,
+            profiles: Vec::new(),
+        });
+        app.set_fetch(Some(paged_jobs::fetch::within(
+            FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?,
+        )));
+        Ok(LocalHost {
+            lib,
+            app: RefCell::new(app),
             opened: RefCell::new(None),
             run,
             scratch,
-        }
+        })
     }
 
     fn ctx(&self) -> Ctx {
@@ -104,12 +172,10 @@ impl LocalHost {
         &self,
         args: &Value,
         writes: bool,
-    ) -> Result<(String, Repo<PackStore>, Option<RepoLock>), Outcome> {
+    ) -> anyhow::Result<(String, Repo<PackStore>, Option<RepoLock>)> {
         let d = args["document"].as_str().unwrap_or("");
         if !valid_name(d) {
-            return Err(Outcome::error(format!(
-                "`{d}` is not a document name in this library"
-            )));
+            bail!("`{d}` is not a document name in this library");
         }
         let opened = if writes {
             self.lib
@@ -118,16 +184,14 @@ impl LocalHost {
         } else {
             self.lib.open(d).map(|repo| (repo, None))
         };
-        opened
-            .map(|(repo, lock)| (d.to_string(), repo, lock))
-            .map_err(fail)
+        opened.map(|(repo, lock)| (d.to_string(), repo, lock))
     }
 
     /// Write what the tool changed, under the lock it took.
     fn persist(&self, lock: &Option<RepoLock>, repo: &mut Repo<PackStore>) -> anyhow::Result<()> {
         let lock = lock
             .as_ref()
-            .ok_or_else(|| anyhow::anyhow!("the document was opened to read only"))?;
+            .ok_or_else(|| anyhow!("the document was opened to read only"))?;
         self.lib.persist(lock, repo)
     }
 
@@ -165,14 +229,14 @@ impl LocalHost {
         );
         let (name, mut repo, lock) = match self.document(args, writes) {
             Ok(x) => x,
-            Err(o) => return o,
+            Err(e) => return fail(e),
         };
         let ctx = self.ctx();
         let out = (|| -> anyhow::Result<Value> {
             match tool {
                 "describe_document" => {
                     let at = Self::version(&repo, &reference(args, "ref"))
-                        .ok_or_else(|| anyhow::anyhow!("no such ref"))?;
+                        .ok_or_else(|| anyhow!("no such ref"))?;
                     let t = self.tree(&name, &mut repo, at)?;
                     let refs: BTreeMap<String, String> = paged_repo::Store::refs(&repo.store)
                         .into_iter()
@@ -183,13 +247,13 @@ impl LocalHost {
                 }
                 "read_part" => {
                     let at = Self::version(&repo, &reference(args, "ref"))
-                        .ok_or_else(|| anyhow::anyhow!("no such ref"))?;
+                        .ok_or_else(|| anyhow!("no such ref"))?;
                     let path = args["path"].as_str().unwrap_or("");
                     let t = self.tree(&name, &mut repo, at)?;
                     let e = t
                         .get(path)
                         .cloned()
-                        .ok_or_else(|| anyhow::anyhow!("no part {path}"))?;
+                        .ok_or_else(|| anyhow!("no part {path}"))?;
                     let bytes = self
                         .lib
                         .run(&name, &mut repo, |r| paged_repo::read_part(&r.store, &e))?;
@@ -212,9 +276,9 @@ impl LocalHost {
                 }
                 "diff" => {
                     let a = Self::version(&repo, &reference(args, "from"))
-                        .ok_or_else(|| anyhow::anyhow!("no such ref"))?;
+                        .ok_or_else(|| anyhow!("no such ref"))?;
                     let b = Self::version(&repo, &reference(args, "to"))
-                        .ok_or_else(|| anyhow::anyhow!("no such ref"))?;
+                        .ok_or_else(|| anyhow!("no such ref"))?;
                     let (ta, tb) = (
                         self.tree(&name, &mut repo, a)?,
                         self.tree(&name, &mut repo, b)?,
@@ -226,7 +290,7 @@ impl LocalHost {
                 "create_branch" => {
                     let short = args["name"].as_str().unwrap_or("");
                     if !valid_name(short) {
-                        anyhow::bail!("a branch name is lowercase letters, digits and '-'");
+                        bail!("a branch name is lowercase letters, digits and '-'");
                     }
                     let to = format!("agent/{}/{short}", self.run);
                     let at = self.lib.run(&name, &mut repo, |r| {
@@ -239,7 +303,7 @@ impl LocalHost {
                     let branch = args["branch"].as_str().unwrap_or("").to_string();
                     let head = repo
                         .head(&branch)
-                        .ok_or_else(|| anyhow::anyhow!("no such branch: start one first"))?;
+                        .ok_or_else(|| anyhow!("no such branch: start one first"))?;
                     let base = self.tree(&name, &mut repo, head)?;
                     let mut entries: BTreeMap<String, paged_repo::TreeEntry> = base
                         .entries
@@ -259,7 +323,7 @@ impl LocalHost {
                                 &base64::engine::general_purpose::STANDARD,
                                 b.trim(),
                             )?,
-                            _ => anyhow::bail!("`{path}` needs text, base64 or delete"),
+                            _ => bail!("`{path}` needs text, base64 or delete"),
                         };
                         entries.insert(
                             path.clone(),
@@ -270,7 +334,7 @@ impl LocalHost {
                         v: 1,
                         entries: entries.into_values().collect(),
                     };
-                    tree.validate().map_err(|e| anyhow::anyhow!("{e}"))?;
+                    tree.validate().map_err(|e| anyhow!("{e}"))?;
                     let tb = paged_repo::encode(&tree);
                     let th = paged_repo::address(paged_repo::Kind::Tree, &tb);
                     objects.insert(th, (paged_repo::Kind::Tree, tb));
@@ -297,7 +361,7 @@ impl LocalHost {
                     }
                     let source = args["branch"].as_str().unwrap_or("");
                     repo.head(source)
-                        .ok_or_else(|| anyhow::anyhow!("no such branch {source}"))?;
+                        .ok_or_else(|| anyhow!("no such branch {source}"))?;
                     let cr = json!({ "id": list.len() + 1, "source": source, "target": reference(args, "target"),
                                      "title": args["title"], "author": ctx.actor.id, "status": "open", "created": now() });
                     list.push(cr.clone());
@@ -308,7 +372,7 @@ impl LocalHost {
                 }
                 "download_link" => {
                     let at = Self::version(&repo, &reference(args, "ref"))
-                        .ok_or_else(|| anyhow::anyhow!("no such ref"))?;
+                        .ok_or_else(|| anyhow!("no such ref"))?;
                     let target = reference(args, "ref");
                     let bytes = self.lib.run(&name, &mut repo, |r| {
                         r.export_commit(at, &target, &ctx, false)
@@ -323,7 +387,7 @@ impl LocalHost {
                     paged_host::write_whole(&out, bytes)?;
                     Ok(json!({ "url": format!("file://{}", out.display()) }))
                 }
-                other => anyhow::bail!("no tool {other}"),
+                other => bail!("no tool {other}"),
             }
         })();
         match out {
@@ -332,168 +396,346 @@ impl LocalHost {
         }
     }
 
-    fn engine_tool(&self, tool: &str, args: &Value) -> Outcome {
-        let mut engine = self.engine.borrow_mut();
-        let out = (|| -> anyhow::Result<Outcome> {
-            match tool {
-                "open_document" => {
-                    let (name, mut repo, lock) = self
-                        .document(args, true)
-                        .map_err(|o| anyhow::anyhow!("{:?}", o.content))?;
-                    let r = reference(args, "ref");
-                    let at = Self::version(&repo, &r)
-                        .ok_or_else(|| anyhow::anyhow!("no such ref {r}"))?;
-                    let ctx = self.ctx();
-                    let bytes = self
-                        .lib
-                        .run(&name, &mut repo, |x| x.export_commit(at, &r, &ctx, false))?;
-                    self.persist(&lock, &mut repo)?;
-                    drop(lock);
-                    let path = self.file("paged");
-                    paged_host::write_whole(&path, bytes)?;
-                    let loaded = engine.request(json!({ "cmd": "load", "path": path }))?;
-                    *self.opened.borrow_mut() = Some(Opened {
-                        document: name.clone(),
-                        version: at,
-                        reference: r,
-                    });
-                    Ok(Outcome::json(
-                        json!({ "document": name, "version": at.to_hex(), "loaded": loaded }),
-                    ))
-                }
-                "run_script" => {
-                    let r =
-                        engine.request(json!({ "cmd": "run-script", "source": args["source"] }))?;
-                    let failed = r["result"]["error"].is_string();
-                    Ok(Outcome {
-                        is_error: failed,
-                        ..Outcome::json(r)
-                    })
-                }
-                "render_page" => {
-                    let page = args["page"].as_u64().unwrap_or(1).max(1) - 1;
-                    let path = self.file("png");
-                    engine.request(
-                        json!({ "cmd": "render", "page": page, "dpi": 96, "out": path }),
-                    )?;
-                    let png = std::fs::read(&path)?;
-                    let data =
-                        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png);
-                    Ok(Outcome {
-                        content: vec![Content::Image {
-                            data,
-                            mime: "image/png".into(),
-                        }],
-                        ..Default::default()
-                    })
-                }
-                "save_document" => {
-                    let mut opened = self.opened.borrow_mut();
-                    let o = opened
-                        .as_mut()
-                        .ok_or_else(|| anyhow::anyhow!("open a document first"))?;
-                    let path = self.file("paged");
-                    engine.request(json!({ "cmd": "export", "format": "paged", "out": path }))?;
-                    let snap = paged_repo::import(&std::fs::read(&path)?, "save")
-                        .map_err(|e| anyhow::anyhow!("{e}"))?;
-                    let lock = self.lib.lock(&o.document)?;
-                    let mut repo = self.lib.open_held(&lock)?;
-                    let ctx = self.ctx();
-                    let message = args["message"].as_str().unwrap_or("Save").to_string();
-                    let (branch, at) = self.lib.run(&o.document, &mut repo, |r| {
-                        r.save_edit(
-                            &o.reference,
-                            o.version,
-                            snap.objects.clone(),
-                            snap.tree,
-                            &ctx,
-                            &message,
-                        )
-                    })?;
-                    self.lib.persist(&lock, &mut repo)?;
-                    o.version = at;
-                    o.reference.clone_from(&branch);
-                    Ok(Outcome::json(json!({ "ref": branch, "at": at.to_hex(),
-                        "next": "On your branch; propose_change asks for it to reach main." })))
-                }
-                "create_document" => {
-                    let name = args["name"].as_str().unwrap_or("");
-                    if !valid_name(name) {
-                        anyhow::bail!("a document name is lowercase letters, digits and '-'");
-                    }
-                    if self.lib.exists(name) {
-                        anyhow::bail!("a document named `{name}` exists: open_document opens it");
-                    }
-                    let size = |k: &str| args[k].as_f64().filter(|v| v.is_finite() && *v > 0.0);
-                    let (Some(width), Some(height)) = (size("width"), size("height")) else {
-                        anyhow::bail!("width and height are page sizes in points, above 0");
-                    };
-                    // The engine now holds the blank page, whatever was open before.
-                    *self.opened.borrow_mut() = None;
-                    engine
-                        .request(json!({ "cmd": "new-blank", "width": width, "height": height }))?;
-                    let path = self.file("paged");
-                    engine.request(json!({ "cmd": "export", "format": "paged", "out": path }))?;
-                    let head =
-                        self.lib
-                            .import(name, &std::fs::read(&path)?, &format!("{name}.paged"))?;
-                    let version = Hash::from_hex(&head)
-                        .ok_or_else(|| anyhow::anyhow!("bad version {head}"))?;
-                    *self.opened.borrow_mut() = Some(Opened {
-                        document: name.to_string(),
-                        version,
-                        reference: "main".into(),
-                    });
-                    Ok(Outcome::json(
-                        json!({ "document": name, "version": head, "pages": 1,
-                        "next": "It is open: build it with run_script, keep it with save_document." }),
-                    ))
-                }
-                "export_document" => {
-                    let opened = self.opened.borrow();
-                    let o = opened
-                        .as_ref()
-                        .ok_or_else(|| anyhow::anyhow!("open a document first"))?;
-                    let format = args["format"].as_str().unwrap_or("");
-                    if !["pdf", "idml", "paged"].contains(&format) {
-                        anyhow::bail!("format is pdf, idml or paged");
-                    }
-                    let file = args["file"].as_str().unwrap_or(&o.document);
-                    if !valid_name(file) {
-                        anyhow::bail!("a file name is lowercase letters, digits and '-'");
-                    }
-                    let dir = self.lib.root().join("exports");
-                    std::fs::create_dir_all(&dir)?;
-                    let out = dir.join(format!("{file}.{format}"));
-                    let options = (format == "pdf").then(|| pdf_options(args));
-                    let r = engine.request(
-                        json!({ "cmd": "export", "format": format, "out": out, "options": options }),
-                    )?;
-                    Ok(Outcome::json(
-                        json!({ "path": out, "url": format!("file://{}", out.display()),
-                        "format": format, "bytes": r["bytes"] }),
-                    ))
-                }
-                other => anyhow::bail!("no tool {other}"),
-            }
-        })();
-        out.unwrap_or_else(fail)
+    /// The library document the engine tools act on.
+    fn current(&self) -> anyhow::Result<DocHandle> {
+        self.opened
+            .borrow()
+            .as_ref()
+            .map(|o| o.doc)
+            .ok_or_else(|| anyhow!("open a document first"))
     }
-}
 
-/// The `export_document` arguments as the host's PDF options.
-fn pdf_options(args: &Value) -> Value {
-    let mut o = json!({ "marks": args["marks"] == true });
-    if let Some(s) = args["standard"].as_str() {
-        o["standard"] = json!(s);
+    /// Open `bytes`, a version of the library's `name`, as the document the
+    /// engine tools act on; the one before it is closed. It is a document of
+    /// the exports folder: `doc.save()` in a script writes it there.
+    fn open_version(
+        &self,
+        app: &mut App,
+        name: &str,
+        bytes: &[u8],
+        version: Hash,
+        reference: String,
+    ) -> anyhow::Result<Value> {
+        let path = self.file("paged");
+        paged_host::write_whole(&path, bytes)?;
+        let own = self
+            .lib
+            .root()
+            .join("exports")
+            .join(format!("{name}.paged"));
+        let doc = app.open_file(
+            &path,
+            &OpenOptions {
+                save_to: Some(own),
+                ..OpenOptions::default()
+            },
+        );
+        let _ = std::fs::remove_file(&path);
+        let doc = doc?;
+        let before = self.opened.borrow_mut().replace(Opened {
+            document: name.to_string(),
+            version,
+            reference,
+            doc,
+        });
+        if let Some(before) = before {
+            app.close_document(before.doc, SaveChoice::Discard)?;
+        }
+        let ids: Vec<String> = app
+            .session(doc)?
+            .model()?
+            .page_ids()
+            .map(|p| p.0.clone())
+            .collect();
+        with_diagnostics(
+            app,
+            doc,
+            json!({ "document": name, "version": version.to_hex(),
+                    "loaded": { "pageCount": ids.len(), "pageIds": ids } }),
+        )
     }
-    if let Some(p) = args["output_intent"].as_str() {
-        o["outputIntent"] = json!(p);
+
+    fn engine_tool(&self, tool: &str, args: &Value) -> Outcome {
+        self.engine_call(&mut self.app.borrow_mut(), tool, args)
+            .unwrap_or_else(fail)
     }
-    if let Some(f) = args["flattener"].as_str() {
-        o["flattener"] = json!(f);
+
+    fn engine_call(&self, app: &mut App, tool: &str, args: &Value) -> anyhow::Result<Outcome> {
+        match tool {
+            "open_document" => {
+                let (name, mut repo, lock) = self.document(args, true)?;
+                let r = reference(args, "ref");
+                let at = Self::version(&repo, &r).ok_or_else(|| anyhow!("no such ref {r}"))?;
+                let ctx = self.ctx();
+                let bytes = self
+                    .lib
+                    .run(&name, &mut repo, |x| x.export_commit(at, &r, &ctx, false))?;
+                self.persist(&lock, &mut repo)?;
+                drop(lock);
+                Ok(Outcome::json(self.open_version(app, &name, &bytes, at, r)?))
+            }
+            "run_script" => self.run_script(app, args["source"].as_str().unwrap_or("")),
+            "render_page" => {
+                let doc = self.current()?;
+                let path = self.file("png");
+                let page = args["page"].as_u64().unwrap_or(1).to_string();
+                app.render_file(
+                    doc,
+                    &path,
+                    &RenderOptions {
+                        page: Some(page),
+                        dpi: 96.0,
+                        format: Some("png".into()),
+                        ..RenderOptions::default()
+                    },
+                    |_| {},
+                )?;
+                let png = std::fs::read(&path)?;
+                let _ = std::fs::remove_file(&path);
+                let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png);
+                let mut content = vec![Content::Image {
+                    data,
+                    mime: "image/png".into(),
+                }];
+                content.extend(
+                    app.session(doc)?
+                        .take_notices()
+                        .iter()
+                        .map(|n| Content::Text(n.to_string())),
+                );
+                Ok(Outcome {
+                    content,
+                    ..Default::default()
+                })
+            }
+            "save_document" => self.save_document(app, args),
+            "create_document" => self.create_document(app, args),
+            "export_document" => {
+                let doc = self.current()?;
+                let format = args["format"].as_str().unwrap_or("");
+                let kind = match format {
+                    "pdf" => ExportFormat::Pdf,
+                    "idml" => ExportFormat::Idml,
+                    "paged" => ExportFormat::Paged,
+                    _ => bail!("format is pdf, idml or paged"),
+                };
+                let mut pdf: PdfExportOptions = options(args, &["format", "file", "pages"])?;
+                if let Some(pages) = args["pages"].as_str() {
+                    let (from, to) = paged_host::export::parse_page_range(pages)?;
+                    (pdf.page_from, pdf.page_to) = (Some(from), Some(to));
+                }
+                if kind != ExportFormat::Pdf && pdf != PdfExportOptions::default() {
+                    bail!("the PDF options go with format pdf");
+                }
+                let out = self.export_path(args, "", Some(format))?;
+                let bytes = app.export_file(doc, &out, kind, &pdf)?;
+                Ok(Outcome::json(with_diagnostics(
+                    app,
+                    doc,
+                    json!({ "path": out, "url": format!("file://{}", out.display()),
+                            "format": format, "bytes": bytes }),
+                )?))
+            }
+            "package_document" => {
+                let doc = self.current()?;
+                let package: PackageOptions = options(args, &["file"])?;
+                let out = self.export_path(args, "-package", None)?;
+                let made = app.package_folder(doc, &out, &package)?;
+                Ok(Outcome::json(with_diagnostics(
+                    app,
+                    doc,
+                    json!({ "path": out, "url": format!("file://{}", out.display()),
+                            "report": made.report }),
+                )?))
+            }
+            "preflight_document" => {
+                let doc = self.current()?;
+                let asked: PreflightOptions = options(args, &[])?;
+                Ok(Outcome::json(json!(paged_preflight::on_host(
+                    app, doc, &asked
+                )?)))
+            }
+            "sign_off_document" => {
+                let doc = self.current()?;
+                // An agent signs as itself: the name is not an argument.
+                let sign = SignOffOptions {
+                    by: format!("agent:local for {LOCAL_OWNER}"),
+                    ..options(args, &["by", "at"])?
+                };
+                Ok(Outcome::json(paged_preflight::sign_off_on_host(
+                    app, doc, &sign,
+                )?))
+            }
+            "list_links" => {
+                let doc = self.current()?;
+                Ok(Outcome::json(json!({ "links": app.links(doc)? })))
+            }
+            "change_link" => {
+                let doc = self.current()?;
+                let link = args["link"].as_str().unwrap_or("");
+                let after = match args["action"].as_str().unwrap_or("") {
+                    "relink" => {
+                        let file = args["file"].as_str().ok_or_else(|| {
+                            anyhow!("relink needs `file`, a path like /photo.jpg")
+                        })?;
+                        app.relink(doc, link, &VPath::parse(file)?)?
+                    }
+                    "update" => app.update_link(doc, link)?,
+                    "embed" => app.embed_link(doc, link)?,
+                    _ => bail!("action is relink, update or embed"),
+                };
+                Ok(Outcome::json(json!(after)))
+            }
+            "list_fonts" => {
+                let doc = self.current()?;
+                Ok(Outcome::json(json!({ "fonts": app.document_fonts(doc)? })))
+            }
+            "fill_template" => {
+                let doc = self.current()?;
+                let values = paged_host::template::values_from_json(args["values"].clone())?;
+                let fields = values.len();
+                app.fill(doc, values)?;
+                Ok(Outcome::json(with_diagnostics(
+                    app,
+                    doc,
+                    json!({ "filled": fields }),
+                )?))
+            }
+            "data_bindings" => {
+                let doc = self.current()?;
+                Ok(Outcome::json(app.data_bindings(doc)?))
+            }
+            "apply_data" => {
+                let doc = self.current()?;
+                let run: DataApplyOptions = options(args, &[])?;
+                Ok(Outcome::json(app.data_apply(doc, &run)?))
+            }
+            other => bail!("no tool {other}"),
+        }
     }
-    o
+
+    /// Where a tool writes: `<library>/exports/<file>[.ext]`, `file` the
+    /// document's name (with `suffix`) when the call names none.
+    fn export_path(
+        &self,
+        args: &Value,
+        suffix: &str,
+        ext: Option<&str>,
+    ) -> anyhow::Result<PathBuf> {
+        let file = match (args["file"].as_str(), self.opened.borrow().as_ref()) {
+            (Some(file), _) => file.to_string(),
+            (None, Some(o)) => format!("{}{suffix}", o.document),
+            (None, None) => bail!("open a document first"),
+        };
+        if !valid_name(&file) {
+            bail!("a file name is lowercase letters, digits and '-'");
+        }
+        let dir = self.lib.root().join("exports");
+        std::fs::create_dir_all(&dir)?;
+        Ok(dir.join(match ext {
+            Some(ext) => format!("{file}.{ext}"),
+            None => file,
+        }))
+    }
+
+    /// Run a model's script. It starts on the library document, and only
+    /// that one stays open after it.
+    fn run_script(&self, app: &mut App, source: &str) -> anyhow::Result<Outcome> {
+        let doc = self.current().ok();
+        app.activate(doc);
+        let result = app.run_script(source, paged_script::ScriptBudget::default());
+        let failed = result.error.is_some();
+        let mut out = json!({ "ok": !failed, "result": result });
+        let mut said = Vec::new();
+        for open in app.documents() {
+            if Some(open) == doc {
+                continue;
+            }
+            if app.modified(open)? {
+                said.push(format!(
+                    "{} was closed with unsaved changes: only the library document stays open between scripts",
+                    app.info(open)?.name
+                ));
+            }
+            app.close_document(open, SaveChoice::Discard)?;
+        }
+        match doc {
+            Some(doc) if app.documents().contains(&doc) => {
+                out = with_diagnostics(app, doc, out)?;
+            }
+            Some(_) => {
+                *self.opened.borrow_mut() = None;
+                said.push(
+                    "the script closed the library document: open_document opens it again".into(),
+                );
+            }
+            None => {}
+        }
+        if !said.is_empty() {
+            let mut all = out["diagnostics"].as_array().cloned().unwrap_or_default();
+            all.extend(said.into_iter().map(Value::String));
+            out["diagnostics"] = Value::Array(all);
+        }
+        Ok(Outcome {
+            is_error: failed,
+            ..Outcome::json(out)
+        })
+    }
+
+    fn save_document(&self, app: &mut App, args: &Value) -> anyhow::Result<Outcome> {
+        let mut opened = self.opened.borrow_mut();
+        let o = opened
+            .as_mut()
+            .ok_or_else(|| anyhow!("open a document first"))?;
+        let bytes = app.export_bytes(o.doc, ExportFormat::Paged, &PdfExportOptions::default())?;
+        let snap = paged_repo::import(&bytes, "save").map_err(|e| anyhow!("{e}"))?;
+        let lock = self.lib.lock(&o.document)?;
+        let mut repo = self.lib.open_held(&lock)?;
+        let ctx = self.ctx();
+        let message = args["message"].as_str().unwrap_or("Save").to_string();
+        let (branch, at) = self.lib.run(&o.document, &mut repo, |r| {
+            r.save_edit(
+                &o.reference,
+                o.version,
+                snap.objects.clone(),
+                snap.tree,
+                &ctx,
+                &message,
+            )
+        })?;
+        self.lib.persist(&lock, &mut repo)?;
+        o.version = at;
+        o.reference.clone_from(&branch);
+        Ok(Outcome::json(json!({ "ref": branch, "at": at.to_hex(),
+            "next": "On your branch; propose_change asks for it to reach main." })))
+    }
+
+    fn create_document(&self, app: &mut App, args: &Value) -> anyhow::Result<Outcome> {
+        let name = args["name"].as_str().unwrap_or("");
+        if !valid_name(name) {
+            bail!("a document name is lowercase letters, digits and '-'");
+        }
+        if self.lib.exists(name) {
+            bail!("a document named `{name}` exists: open_document opens it");
+        }
+        let spec: NewDocument = options(args, &["name"])?;
+        let given = |k: &str| args[k].as_f64().is_some_and(|v| v.is_finite() && v > 0.0);
+        let sized = (given("width") || given("widthPt")) && (given("height") || given("heightPt"));
+        if !sized && spec.size.is_none() && spec.profile.is_none() {
+            bail!("width and height are page sizes in points, above 0 (or name a size, like a4)");
+        }
+        let made = app.create_document(&spec)?;
+        let bytes = app.export_bytes(made, ExportFormat::Paged, &PdfExportOptions::default());
+        app.close_document(made, SaveChoice::Discard)?;
+        let bytes = bytes?;
+        let head = self.lib.import(name, &bytes, &format!("{name}.paged"))?;
+        let version = Hash::from_hex(&head).ok_or_else(|| anyhow!("bad version {head}"))?;
+        let open = self.open_version(app, name, &bytes, version, "main".into())?;
+        Ok(Outcome::json(
+            json!({ "document": name, "version": head, "pages": open["loaded"]["pageCount"],
+                    "next": "It is open: build it with run_script, keep it with save_document." }),
+        ))
+    }
 }
 
 impl Host for LocalHost {
@@ -516,8 +758,12 @@ impl Host for LocalHost {
     }
 }
 
-pub fn run(library: PathBuf, assets: DocumentOptions) -> anyhow::Result<()> {
-    let host = LocalHost::new(library, assets);
+pub fn run(
+    library: PathBuf,
+    allow_origins: &[String],
+    assets: &DocumentOptions,
+) -> anyhow::Result<()> {
+    let host = LocalHost::new(library, allow_origins, assets)?;
     paged_mcp::serve_stdio(&host)?;
     let _ = std::fs::remove_dir_all(&host.scratch);
     Ok(())

@@ -106,18 +106,24 @@ pub struct ScriptOptions {
 /// The sandbox these flags name: every `--mount` and `--mount-read-only`,
 /// or the working directory at `/`, read-write.
 pub fn mounts(opts: &ScriptOptions) -> Result<Vec<Mount>> {
-    let mut out = Vec::new();
-    for (specs, writable) in [(&opts.mounts, true), (&opts.read_only_mounts, false)] {
-        for spec in specs {
-            out.push(Mount::parse(spec, writable).map_err(|e| anyhow::anyhow!("--mount: {e}"))?);
-        }
-    }
+    let mut out = named_mounts(&opts.mounts, &opts.read_only_mounts)?;
     if out.is_empty() {
         out.push(Mount {
             at: paged_host_api::VPath::root(),
             dir: std::env::current_dir().context("the working directory")?,
             writable: true,
         });
+    }
+    Ok(out)
+}
+
+/// The folders `--mount` and `--mount-read-only` name.
+pub fn named_mounts(writable: &[String], read_only: &[String]) -> Result<Vec<Mount>> {
+    let mut out = Vec::new();
+    for (specs, writable) in [(writable, true), (read_only, false)] {
+        for spec in specs {
+            out.push(Mount::parse(spec, writable).map_err(|e| anyhow::anyhow!("--mount: {e}"))?);
+        }
     }
     Ok(out)
 }
@@ -170,7 +176,7 @@ pub fn run(
     });
     // A script's `doc.dataApply({ allowOrigins })` fetches as `paged data
     // apply --allow-origin` does.
-    app.set_fetch(Some(crate::data::fetch_factory));
+    app.set_fetch(Some(std::sync::Arc::new(crate::data::fetch_factory)));
     let given = match doc {
         Some(doc) => Some(app.open_file(doc, &OpenOptions::default())?),
         None => None,

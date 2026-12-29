@@ -19165,8 +19165,51 @@
     },
     {
       "about": "Speak the headless NDJSON engine protocol on stdin/stdout",
-      "args": [],
-      "longAbout": "Speak the headless NDJSON engine protocol on stdin/stdout.\n\nByte-for-byte the `paged-run` protocol, from the same code: a greeting line, then one JSON response per JSON request, in order. Hosts that already spawn `paged-run` need not change.",
+      "args": [
+        {
+          "defaults": [],
+          "help": "A folder the scripts reach, read-write, at a sandbox path, repeatable: `--mount /jobs=./jobs`. Without any mount they have no files",
+          "long": "mount",
+          "name": "mounts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VPATH=DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A folder the scripts reach read-only, repeatable",
+          "long": "mount-read-only",
+          "name": "read_only_mounts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VPATH=DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An origin a script's data apply may fetch pictures from, repeatable. Without any there is no network",
+          "long": "allow-origin",
+          "name": "allow_origins",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ORIGIN"
+          ]
+        }
+      ],
+      "longAbout": "Speak the headless NDJSON engine protocol on stdin/stdout.\n\nByte-for-byte the `paged-run` protocol, from the same code: a greeting line, then one JSON response per JSON request, in order. Hosts that already spawn `paged-run` need not change.\n\nIts scripts run on the application host, as `paged script`'s do, but reach only what these flags name: a session's scripts are often another program's.",
       "name": "session",
       "subcommands": []
     },
@@ -19185,6 +19228,20 @@
           "takesValues": true,
           "valueNames": [
             "LIBRARY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An origin a data apply may fetch pictures from, repeatable. Without any there is no network",
+          "long": "allow-origin",
+          "name": "allow_origins",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ORIGIN"
           ]
         },
         {
@@ -19314,7 +19371,7 @@
           ]
         }
       ],
-      "longAbout": null,
+      "longAbout": "Serve the paged MCP tools over stdio, for Claude Desktop or Claude Code: the library's documents, and the engine run here.\n\nThe tools and the scripts they run read the library's folder (`/`) and write its `exports` folder (`/exports`), nothing else: a picture a document links to elsewhere is found through `--link-folder`.",
       "name": "mcp",
       "subcommands": []
     },

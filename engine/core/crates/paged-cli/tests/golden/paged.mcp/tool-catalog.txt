@@ -362,7 +362,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Runs paged.* JavaScript (Boa: no fetch, files or timers; about 2 s) against the open document. Returns console output, any error, and overset stories. Call lookup_api first.",
+    "description": "Runs paged.* JavaScript (Boa: no fetch or timers; about 2 s) against the open document. On `paged mcp` it can also open and place files of the library's folder (`/`) and save, export and package to its exports folder (`/exports`); in an editor tab it has no files. Returns console output, any error, and overset stories. Call lookup_api first.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -433,17 +433,63 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Creates a document in the library with one blank page of the given size in points (1 cm = 28.3465 pt) as its first version on main, and opens it in the engine. Build it with run_script, keep it with save_document.",
+    "description": "Creates a document in the library as its first version on main, and opens it in the engine: blank pages of the given size in points (1 cm = 28.3465 pt) or of a named size. Build it with run_script, keep it with save_document.",
     "inputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
+        "bleed": {
+          "description": "In the order of the margins.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "columns": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "facing": {
+          "description": "Facing pages, page 1 on the right.",
+          "type": "boolean"
+        },
+        "gutter": {
+          "description": "Between columns, in points.",
+          "type": "number"
+        },
         "height": {
           "description": "Page height in points.",
           "exclusiveMinimum": 0,
           "type": "number"
         },
+        "margins": {
+          "description": "Top, inside (or left), bottom, outside (or right), in points.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
         "name": {
           "description": "The new document's name: lowercase letters, digits, '-'.",
+          "type": "string"
+        },
+        "orientation": {
+          "enum": [
+            "portrait",
+            "landscape"
+          ],
+          "type": "string"
+        },
+        "pages": {
+          "description": "Default: 1.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "size": {
+          "description": "A page size instead of width and height: a4, a5, letter, … or WIDTHxHEIGHT in points.",
           "type": "string"
         },
         "width": {
@@ -453,9 +499,7 @@
         }
       },
       "required": [
-        "name",
-        "width",
-        "height"
+        "name"
       ],
       "type": "object"
     },
@@ -468,12 +512,12 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF (PDF 1.7, PDF/X-4, PDF/X-1a or PDF/X-3, with printer's marks if asked), IDML or .paged. Returns the file's path.",
+    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML or .paged. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
     "inputSchema": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "file": {
-          "description": "The file's name without extension: lowercase letters, digits, '-'. Default: the document's name.",
+          "description": "The file's name without extension. Default: the document's name: lowercase letters, digits, '-'.",
           "type": "string"
         },
         "flattener": {
@@ -496,8 +540,16 @@
           "description": "PDF only: crop and registration marks, colour bars and page info, outside the bleed.",
           "type": "boolean"
         },
-        "output_intent": {
+        "outputIntent": {
           "description": "PDF only: the output-intent profile's name. Default: the document's output intent, else its working CMYK space.",
+          "type": "string"
+        },
+        "pages": {
+          "description": "PDF only: a page or a range, counted from 1, like 3 or 1-9. Default: all.",
+          "type": "string"
+        },
+        "profile": {
+          "description": "PDF only: an export profile the other options start from.",
           "type": "string"
         },
         "standard": {
@@ -509,6 +561,10 @@
             "pdfx3"
           ],
           "type": "string"
+        },
+        "tagged": {
+          "description": "PDF only: a structure tree, for screen readers.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -518,6 +574,235 @@
     },
     "name": "export_document",
     "title": "Export a file"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Collects the open document for a printer in a new folder of the library's exports: the IDML, the .paged, the linked files, the fonts, instructions and a report. Returns the folder's path and the report.",
+    "inputSchema": {
+      "additionalProperties": true,
+      "properties": {
+        "file": {
+          "description": "The folder's name; it must not exist yet. Default: the document's name and -package: lowercase letters, digits, '-'.",
+          "type": "string"
+        },
+        "instructions": {
+          "description": "Text for the printer, instead of the default note.",
+          "type": "string"
+        },
+        "noFonts": {
+          "description": "Leave the fonts out.",
+          "type": "boolean"
+        },
+        "noLinks": {
+          "description": "Leave the linked files out.",
+          "type": "boolean"
+        },
+        "pdf": {
+          "description": "Also write a PDF, with these export options (profile, standard, …).",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "name": "package_document",
+    "title": "Package for print"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Checks the open document as `paged preflight` does: overset text, missing links and fonts, resolution, bleed, colour, and its publication contract. Returns the findings, each with its rule, severity and where it is.",
+    "inputSchema": {
+      "additionalProperties": true,
+      "properties": {
+        "print": {
+          "description": "What the printer asks for: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors.",
+          "type": "object"
+        },
+        "profile": {
+          "description": "basic (the default) or print.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "name": "preflight_document",
+    "title": "Preflight"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Records your approval of the open document's publication contract, as an agent's: a person signs in the editor or with `paged sign-off`. Refused while the contract is not met.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "description": "What you checked.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "name": "sign_off_document",
+    "title": "Sign off"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The open document's linked files: where each points, and whether it is found, changed, missing or embedded.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "name": "list_links",
+    "title": "Links"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Points a link at another file of the library's folder, reads its file again, or embeds it in the document.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "relink",
+            "update",
+            "embed"
+          ],
+          "type": "string"
+        },
+        "file": {
+          "description": "relink only: the new file, as a path in the library's folder, like /photo.jpg.",
+          "type": "string"
+        },
+        "link": {
+          "description": "The link's id, from list_links.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "link",
+        "action"
+      ],
+      "type": "object"
+    },
+    "name": "change_link",
+    "title": "Change a link"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The fonts the open document asks for, and what each is set in.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "name": "list_fonts",
+    "title": "Fonts"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Sets the open template's fields in one step, as someone who fills it in: a value its field does not take is refused, and nothing is set.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "description": "The values by field name, as an object, or a list of { field, value }."
+        }
+      },
+      "required": [
+        "values"
+      ],
+      "type": "object"
+    },
+    "name": "fill_template",
+    "title": "Fill a template"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "The open document's data sources and what is bound to them.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "name": "data_bindings",
+    "title": "Data bindings"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Fills the open document's data bindings from its sources, as `paged data apply` does. Returns what was set and what was not, with the reason.",
+    "inputSchema": {
+      "additionalProperties": true,
+      "properties": {
+        "allowOrigins": {
+          "description": "Origins to fetch remote pictures from; each must be one the server was started with.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "key": {
+          "description": "The record by its key instead: { \"sku\": \"P-101\" }.",
+          "type": "object"
+        },
+        "record": {
+          "description": "The record to apply, counted from 0. Default: the one each binding was placed at.",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Each source's file by its id, as a path in the library's folder: { \"products\": \"/products.csv\" }.",
+          "type": "object"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "name": "apply_data",
+    "title": "Apply data"
   },
   {
     "annotations": {

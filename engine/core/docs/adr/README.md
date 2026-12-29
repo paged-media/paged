@@ -320,6 +320,7 @@ is not written yet.
 | [1520](1520-a-document-setting-is-one-undo-step.md) | Colour, proof, ink and default settings are one undo step, by their mutation or by `Set` (amends 132) | Accepted 2026-12-29 |
 | [1521](1521-a-native-output-says-what-it-leaves-out.md) | A native output names the web frames it cannot draw; an image column with actions is not placed raw | Accepted 2026-12-29 |
 | [1522](1522-a-save-continues-the-version-it-opened.md) | `Repo::save_edit`: a save is over the version it opened, by compare-and-set, for `paged mcp` and the server | Accepted 2026-12-29 |
+| [1523](1523-mcp-and-the-session-run-on-the-host.md) | `paged mcp` and `paged session` run on `paged-host`; what a script reaches there; the host's operations as MCP tools; one set-up of a data run (applies PM-0026, extends 1323 and 1361) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

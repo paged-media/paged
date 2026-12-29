@@ -473,10 +473,22 @@ fn main() -> Result<()> {
             compact,
             assets,
         } => paged_cli::inspect::digest(&doc, &assets, compact),
-        Command::Session => paged_cli::session::run(),
-        Command::Mcp { library, assets } => paged_cli::mcp::run(
-            library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root),
+        Command::Session {
+            mounts,
+            read_only_mounts,
+            allow_origins,
+        } => paged_cli::session::run(paged_cli::session::SessionOptions {
+            mounts: paged_cli::script::named_mounts(&mounts, &read_only_mounts)?,
+            allow_origins,
+        }),
+        Command::Mcp {
+            library,
+            allow_origins,
             assets,
+        } => paged_cli::mcp::run(
+            library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root),
+            &allow_origins,
+            &assets,
         ),
         Command::Serve {
             port,

@@ -51,7 +51,7 @@ paged read    <question> <doc> [args]     # the engine's diagnostic reads
 paged parts   list|read|write <doc> …     # a .paged container's content parts
 paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
-paged session                       # the paged-run NDJSON protocol
+paged session [--mount VPATH=DIR]…   # the paged-run NDJSON protocol
 paged serve   [--port N] [--instances N] [--queue N] [--queue-bytes N]   # paged's HTTP API (also: engine-serve)
 paged links   list <doc> [--json] | relink <doc> <link> <file> -o <f> | embed <doc> [link]… -o <f>
 paged sign-off <doc> --by NAME [--note T] [--json] -o <f>   # approve the publication contract
@@ -295,8 +295,11 @@ fonts and no colour management — so it shapes no glyphs and converts
 CMYK naively, which is exactly how the headless lane and the editor came
 to disagree.
 
-Two behaviours worth knowing:
+Three behaviours worth knowing:
 
+- **A script reaches what the flags name.** It runs on the application
+  host, as `paged script`'s does (ADR 1523), but has no files and no
+  network until `--mount VPATH=DIR` and `--allow-origin` give it some.
 - **`register-*` applies to the NEXT load.** The registries seed shaping
   when the document is built, so registering after a load cannot
   retroactively shape text already laid out. The reply says so rather
