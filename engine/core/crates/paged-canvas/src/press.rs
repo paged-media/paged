@@ -155,6 +155,9 @@ impl CanvasModel {
             out.refused = Some(GestureError::AlreadyActive(active));
             return out;
         }
+        if let Some(scale) = press.camera_scale {
+            self.set_view_scale(scale);
+        }
         out.hit = self.hit_test_filtered(
             &press.page_id,
             press.point,

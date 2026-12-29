@@ -59,6 +59,7 @@ import {
   edgesOf,
   handleAt,
   handlePoint,
+  HANDLE_CURSOR,
   HANDLE_IDS,
   placeArtboardMutation,
   resizeArtboardMutation,
@@ -86,18 +87,6 @@ const HANDLE_PX = 4;
 const GRAB_PX = 7;
 /** Snap tolerance, CSS px. */
 const SNAP_PX = 6;
-
-/** The resize cursor of each handle. */
-const HANDLE_CURSOR: Record<HandleId, CursorSpec> = {
-  nw: { kind: "css", token: "nwse-resize" },
-  se: { kind: "css", token: "nwse-resize" },
-  ne: { kind: "css", token: "nesw-resize" },
-  sw: { kind: "css", token: "nesw-resize" },
-  n: { kind: "css", token: "ns-resize" },
-  s: { kind: "css", token: "ns-resize" },
-  e: { kind: "css", token: "ew-resize" },
-  w: { kind: "css", token: "ew-resize" },
-};
 
 /** What a press at a point would do: resize by a handle of the selected
  *  board, or move a board. */

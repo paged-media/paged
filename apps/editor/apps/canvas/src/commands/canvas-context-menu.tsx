@@ -56,7 +56,9 @@ import {
   interactionCoordinatorOf,
   scoped,
   scopeOf,
+  nearestPage,
   useEditorScope,
+  useInteractionCoordinator,
   usePaged,
   type CommandContribution,
   type ContextMenuEntry,
@@ -122,27 +124,27 @@ export const CANVAS_CONTEXT_MENU: readonly ContextMenuEntry[] = contextRows({
 
 const VIEWPORT = "[data-paged-viewport]";
 
-/** The page and page-local point under a client point, or null. */
+/** The page under a client point, or the nearest one from the pasteboard
+ *  (`onPage` false: objects lie there too), and the point in its space. */
 function pagePointAt(
   paged: PagedEditor,
   viewport: Element,
   clientX: number,
   clientY: number,
-): { pageId: string; point: [number, number] } | null {
+): { pageId: string; point: [number, number]; onPage: boolean } | null {
   const handle = paged.document.handle;
   const cam = paged.camera.camera;
   if (!handle || handle.pageIds.length === 0 || !(cam.scale > 0)) return null;
   const r = viewport.getBoundingClientRect();
   const [x, y] = viewportToDoc(cam, clientX - r.left, clientY - r.top);
   const rects = layoutPages(handle.pageSizesPt, handle.pageOriginsPt);
-  const i = rects.findIndex(
-    (p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h,
-  );
-  if (i < 0) return null;
-  return {
-    pageId: handle.pageIds[i]!,
-    point: [x - rects[i]!.x, y - rects[i]!.y],
-  };
+  const near = nearestPage(rects, handle.pageIds, x, y);
+  if (!near) return null;
+  const [pageId, page] = near;
+  const point: [number, number] = [x - page.x, y - page.y];
+  const onPage =
+    point[0] >= 0 && point[0] <= page.w && point[1] >= 0 && point[1] <= page.h;
+  return { pageId, point, onPage };
 }
 
 /** What a click selects for a hit (canvas-panel's rule, ADR 235): the
@@ -674,6 +676,7 @@ async function choicesFor(
 export function CanvasContextMenuHost() {
   const paged = usePaged();
   const scope = useEditorScope();
+  const interactions = useInteractionCoordinator();
   const [shown, setShown] = useState<Opening>({
     entries: CANVAS_CONTEXT_MENU,
     objects: [],
@@ -714,6 +717,10 @@ export function CanvasContextMenuHost() {
       // This editor's viewport only: a page may hold two.
       if (!viewport || !ownsEvent(editorRootOf(scope), e)) return;
       e.preventDefault();
+      // The right button during a drag opens nothing: its rows would act on
+      // what the drag is changing. (A long press opens one while its touch
+      // is still down, which is no drag.)
+      if (interactions.current()?.phase === "previewing") return;
       const opening = ++openings.current;
       const { clientX, clientY } = e;
       const editor = pagedRef.current;
@@ -731,7 +738,7 @@ export function CanvasContextMenuHost() {
         return;
       }
       const at = pagePointAt(editor, viewport, clientX, clientY);
-      // Off every page: the pasteboard's menu, the view only (08.18).
+      // No page: the pasteboard's menu, the view only (08.18).
       if (!at) {
         show(
           opening,
@@ -751,12 +758,17 @@ export function CanvasContextMenuHost() {
         }));
         if (landing.kind === "stale") return;
         // An empty spot of a page: that page's menu, whatever is selected
-        // (08.17).
+        // (08.17); of the pasteboard, the pasteboard's (08.18).
         if (landing.kind === "empty") {
           show(
             opening,
             {
-              entries: contextMenuFor(editor, pageTarget(editor, at.pageId)),
+              entries: contextMenuFor(
+                editor,
+                at.onPage
+                  ? pageTarget(editor, at.pageId)
+                  : { kind: "pasteboard" },
+              ),
               objects: [],
               at: null,
             },
@@ -880,7 +892,7 @@ export function CanvasContextMenuHost() {
       document.removeEventListener("contextmenu", onContextMenu, true);
       if (keyboard.open === fromKeyboard) keyboard.open = null;
     };
-  }, [scope]);
+  }, [scope, interactions]);
   const preview = scope.get(PICK_PREVIEW);
   return (
     <CanvasContextMenu

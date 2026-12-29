@@ -26,11 +26,19 @@
 // entered group, the leaf with Direct Selection). Hovering never changes
 // the selection. A locked item says so in its label.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useStrings } from "@paged-media/strings";
 
 import type { ElementGeometryItem, ElementId } from "@paged-media/client";
 
+import { nearestPage } from "../cockpit/canvas-frame/page-layout";
 import { useInteractionCoordinator } from "../interaction/coordinator";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
@@ -40,6 +48,7 @@ import {
   documentScoped,
   useScoped,
 } from "../state/editor-scope";
+import { LiveGeometryContext } from "../state/live-geometry";
 import { useSelection } from "../state/selection-context";
 import {
   DIRECT_SELECT_TOOL_ID,
@@ -104,7 +113,28 @@ function HoverPreselectRender(props: OverlayProps) {
   const [previewed, setPreviewed] = useState<Hover | null>(null);
 
   const idle = selecting && session.active === null;
-  const at = idle && pointer?.pageId && pointer.pagePoint ? pointer : null;
+  const at = idle ? pointer : null;
+  // The page a hit is asked on: from the pasteboard the nearest one, where
+  // a click is asked too.
+  const pageUnder = useEffectEvent(([x, y]: readonly [number, number]) => {
+    const pages = [...props.pageRects];
+    const near = nearestPage(
+      pages.map(([, rect]) => rect),
+      pages.map(([id]) => id),
+      x,
+      y,
+    );
+    if (!near) return null;
+    const [pageId, page] = near;
+    return { pageId, docPoint: [x - page.x, y - page.y] as [number, number] };
+  });
+  const door = useContext(LiveGeometryContext);
+  // An object on the pasteboard is drawn once its spread's pages are known.
+  const askPlace = useEffectEvent((of: Hover | null) => {
+    if (of) door?.ask([of.geometry]);
+  });
+  useEffect(() => askPlace(hover), [hover]);
+  useEffect(() => askPlace(previewed), [previewed]);
 
   // The chooser's object: its geometry and lock, read once per object.
   useEffect(() => {
@@ -131,17 +161,16 @@ function HoverPreselectRender(props: OverlayProps) {
   }, [client, preview]);
 
   useEffect(() => {
-    // Off the pages, or not idle: nothing is asked, and nothing is drawn
-    // (the render checks `at`).
-    if (!client || !at || !at.pageId || !at.pagePoint) return;
-    if (busy.current) return;
+    // Not idle: nothing is asked, and nothing is drawn (the render checks
+    // `at`).
+    if (!client || !at || busy.current) return;
+    const under = pageUnder(at.docPoint);
+    if (!under) return;
     busy.current = true;
-    const pageId = at.pageId;
-    const docPoint: [number, number] = [at.pagePoint[0], at.pagePoint[1]];
     void (async () => {
       const reply = await client.send({
         kind: "hitTest",
-        payload: { pageId, docPoint, filter: "any" },
+        payload: { ...under, filter: "any" },
       });
       const element = reply.kind === "hitResult" ? reply.payload.element : null;
       if (!element || reply.kind !== "hitResult") return null;
@@ -181,7 +210,8 @@ function HoverPreselectRender(props: OverlayProps) {
   if (!shown) return null;
   if (!chosen && elementSelection.some((id) => keyOf(id) === shown.key))
     return null;
-  return outline(strings, props, shown, chosen !== null);
+  const geometry = door?.place([shown.geometry])[0] ?? shown.geometry;
+  return outline(strings, props, { ...shown, geometry }, chosen !== null);
 }
 
 /** The outline of `hover` with its type named beside it. */

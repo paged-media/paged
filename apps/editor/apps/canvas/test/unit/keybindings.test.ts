@@ -256,7 +256,12 @@ describe("every app binding fires its command at the document root", () => {
 
 describe("guarded keys go quiet where the key means something else", () => {
   const caret = at({ contentSelection: { contentSelection: { offset: 2 } } });
-  const pathEdit = at({ selection: { pathEditMode: true } });
+  const pathEdit = at({
+    selection: { pathEditMode: true, selectedAnchors: [0] },
+  });
+  const noPoint = at({
+    selection: { pathEditMode: true, selectedAnchors: [] },
+  });
   const pageTool = at({ tool: { effectiveTool: "paged.tool.page" } });
   const drawing = at({
     overlaySignals: { toolPreview: { kind: "rect" }, marqueeRect: null },
@@ -275,8 +280,9 @@ describe("guarded keys go quiet where the key means something else", () => {
       expect(fires("backspace", state)).toBeNull();
       expect(fires("delete", state)).toBeNull();
     }
-    // A rubber band does not own Delete.
+    // A rubber band does not own Delete, nor do points none is chosen of.
     expect(fires("delete", drawing)).toBe("paged.object.delete");
+    expect(fires("delete", noPoint)).toBe("paged.object.delete");
   });
 
   test("the arrows: a caret, path-edit mode, a drawing tool's rubber band, a marquee, an edit context", () => {
@@ -290,6 +296,7 @@ describe("guarded keys go quiet where the key means something else", () => {
     }
     // The Page tool does not own the arrows.
     expect(fires("arrowleft", pageTool)).toBe("paged.object.nudgeLeft");
+    expect(fires("arrowleft", noPoint)).toBe("paged.object.nudgeLeft");
   });
 
   test("Cmd+A: no document, an edit context, or a focused text field", () => {

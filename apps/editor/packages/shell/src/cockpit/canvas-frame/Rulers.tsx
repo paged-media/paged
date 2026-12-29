@@ -39,7 +39,10 @@ import { useStrings } from "@paged-media/strings";
 import { decimalSeparator } from "@paged-media/ui";
 
 import { useCamera } from "../../state/camera-context";
-import { useOptionalGuideDrag } from "../../state/guide-drag-context";
+import {
+  guidePress,
+  useOptionalGuideDrag,
+} from "../../state/guide-drag-context";
 import { zoomTier } from "../../state/semantic-zoom";
 import { runsOf, useRulerFrame } from "./ruler-frame";
 import {
@@ -96,6 +99,7 @@ export function HRuler() {
                 guideDrag.beginCreate(
                   "horizontal",
                   workspace ? "workspace" : "page",
+                  guidePress(e),
                 );
               }
             : undefined
@@ -106,6 +110,7 @@ export function HRuler() {
           position: "relative",
           overflow: "hidden",
           cursor: guideDrag ? "ns-resize" : undefined,
+          touchAction: guideDrag ? "none" : undefined,
         }}
       >
         {ticks.map((px) => (
@@ -166,6 +171,7 @@ export function VRulerStrip() {
               guideDrag.beginCreate(
                 "vertical",
                 workspace ? "workspace" : "page",
+                guidePress(e),
               );
             }
           : undefined
@@ -178,6 +184,7 @@ export function VRulerStrip() {
         overflow: "hidden",
         flexShrink: 0,
         cursor: guideDrag ? "ew-resize" : undefined,
+        touchAction: guideDrag ? "none" : undefined,
       }}
     >
       {ticks.map((px) => (

@@ -89,9 +89,11 @@ import {
   resizableLeaf,
   turnedAbout,
   unionBox,
+  type Footprint,
   type PageBox,
   type PlacedLeaf,
 } from "./page-box";
+import { useLiveFootprint } from "./live-footprint";
 import { useProblems, type ProblemsStore } from "../review/problems-store";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -196,11 +198,6 @@ export interface WriteOptions {
   coalesce?: string;
 }
 
-interface Footprint {
-  box: PageBox | null;
-  leaf: PlacedLeaf | null;
-}
-
 const EMPTY: Footprint = { box: null, leaf: null };
 
 /** What X / Y / W / H read about `origin` for a footprint: the one leaf's
@@ -270,6 +267,10 @@ const FOOTPRINT_READS = documentScoped("pagePosition.footprintReads", () => ({
   reads: new Map<string, Promise<Footprint>>(),
 }));
 
+/** A gesture that ended without a change to the document. */
+const endsUncommitted = (msg: WorkerToMain) =>
+  msg.kind === "gestureCancelled" || msg.kind === "gestureFailed";
+
 function readFootprintShared(
   scope: EditorScope,
   client: ReturnType<typeof useCanvasClient>,
@@ -282,8 +283,10 @@ function readFootprintShared(
     cache.client = client;
     reads.clear();
     client.subscribe((msg) => {
-      if (msg.kind === "documentLoaded" && cache.client === client)
-        reads.clear();
+      if (cache.client !== client) return;
+      // A read made during a gesture saw its preview; a cancel takes the
+      // preview back without counting an edit.
+      if (msg.kind === "documentLoaded" || endsUncommitted(msg)) reads.clear();
     });
   }
   const key = `${client.editMark}|${selectionKey}`;
@@ -308,11 +311,13 @@ export function usePagePosition(): PagePosition {
   const model = useObjectModel();
   const { elementSelection, elementGeometry, setElementGeometry } =
     useSelection();
-  const [state, setState] = useState<Footprint>(EMPTY);
+  const [committed, setState] = useState<Footprint>(EMPTY);
   const selectionKey = JSON.stringify(elementSelection);
   // No page item selected, no footprint (set while rendering, not from
   // the effect).
-  if (state !== EMPTY && !elementSelection.some(isPageItem)) setState(EMPTY);
+  if (committed !== EMPTY && !elementSelection.some(isPageItem))
+    setState(EMPTY);
+  const state = useLiveFootprint(committed, selectionKey);
 
   useEffect(() => {
     // The selection by value (the key), so an equal selection in a new
@@ -326,9 +331,13 @@ export function usePagePosition(): PagePosition {
     };
     void refetch();
     const off = onDocumentChange(client, () => void refetch());
+    const offCancel = client.subscribe((msg) => {
+      if (endsUncommitted(msg)) void refetch();
+    });
     return () => {
       cancelled = true;
       off();
+      offCancel();
     };
   }, [scope, client, selectionKey]);
 

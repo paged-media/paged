@@ -87,6 +87,22 @@ export interface OptimisticGuide {
   spread?: boolean;
 }
 
+/** The pointer that took a guide, and where. */
+export interface GuidePress {
+  pointerId: number;
+  client: [number, number];
+}
+
+/** The press of a pointer event on a guide or a ruler. */
+export const guidePress = (e: {
+  pointerId: number;
+  clientX: number;
+  clientY: number;
+}): GuidePress => ({
+  pointerId: e.pointerId,
+  client: [e.clientX, e.clientY],
+});
+
 /**
  * The live drag. `kind: "create"` was dragged out of a ruler and
  * commits an insertGuide on release (unless released back over the
@@ -108,6 +124,12 @@ export interface GuideDragState {
   /** For a move: the guide being repositioned (so we can restore it
    *  on Escape and address it for moveGuide / deleteGuide). */
   guide: OptimisticGuide | null;
+  /** The press that began it. A placed guide moves only once that press has
+   *  travelled as far as any drag (editor ADR 1260), and a click on it does
+   *  nothing. */
+  press?: GuidePress;
+  /** The press has travelled that far. */
+  started?: boolean;
   /** Live preview, in DOCUMENT-space pt (the axis the guide moves on).
    *  The overlay spans the relevant page; null before the first move. */
   previewDocCoord: number | null;
@@ -141,9 +163,14 @@ interface GuideDragContextValue {
   beginCreate(
     orientation: GuideOrientation,
     target?: GuideDragState["target"],
+    press?: GuidePress,
   ): void;
-  /** Start a move drag on a placed guide. */
-  beginMove(guide: OptimisticGuide, target?: GuideDragState["target"]): void;
+  /** Start a move drag on a placed guide, from `press`. */
+  beginMove(
+    guide: OptimisticGuide,
+    target?: GuideDragState["target"],
+    press?: GuidePress,
+  ): void;
   /** Patch the live drag's preview fields (controller, per pointer
    *  move). No-op when no drag is active. */
   updateDrag(patch: Partial<GuideDragState>): void;
@@ -183,6 +210,7 @@ export function GuideDragProvider({ children }: PropsWithChildren) {
     (
       orientation: GuideOrientation,
       target: GuideDragState["target"] = "page",
+      press?: GuidePress,
     ) => {
       const next: GuideDragState = {
         kind: "create",
@@ -193,6 +221,7 @@ export function GuideDragProvider({ children }: PropsWithChildren) {
         previewPageId: null,
         previewPosition: null,
         overRuler: true,
+        press,
       };
       dragRef.current = next;
       setDrag(next);
@@ -202,7 +231,11 @@ export function GuideDragProvider({ children }: PropsWithChildren) {
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const beginMove = useCallback(
-    (guide: OptimisticGuide, target: GuideDragState["target"] = "page") => {
+    (
+      guide: OptimisticGuide,
+      target: GuideDragState["target"] = "page",
+      press?: GuidePress,
+    ) => {
       const next: GuideDragState = {
         kind: "move",
         target,
@@ -212,6 +245,7 @@ export function GuideDragProvider({ children }: PropsWithChildren) {
         previewPageId: guide.pageId,
         previewPosition: guide.position,
         overRuler: false,
+        press,
       };
       dragRef.current = next;
       setDrag(next);

@@ -386,6 +386,7 @@ export {
   useSelection,
   type ActiveTool,
 } from "./state/selection-context";
+export { useLiveGeometry, useLiveItems } from "./state/use-live-geometry";
 export { CANVAS_POINTER, type CanvasPointer } from "./state/canvas-pointer";
 export { PLATE_VIEW, type PlateView } from "./state/plate-view";
 // Editor ADRs 291, 292 — the document's data (data@1) for the editor's own
@@ -515,6 +516,7 @@ export { GestureSpine } from "./tools/gesture-spine";
 export * from "./tools/lazy-gesture";
 export {
   layoutPageRects,
+  nearestPage,
   pagesRect,
   type ShellPageRect,
 } from "./cockpit/canvas-frame/page-layout";

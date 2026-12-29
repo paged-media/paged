@@ -196,3 +196,12 @@ is built for it.
   and the one path with the points from both sides of it, a release under the Hand, Escape; and a
   Rectangle drag that still waits); `packages/shell/test/interaction/lossless-suspension.test.ts`
   (the spine's routing of a suspended press).
+
+## Amendment 2026-12-29 (D-08, D-09: the silence of a locked object, Space while drawing)
+
+[ADR 1260](1260-live-selection-geometry-and-handle-rules.md):
+
+- **D-08.** A drag on a selected locked object says "Locked" beside the pointer. One that is not
+  selected does not stop a marquee that starts on it.
+- **D-09.** In a drawing tool's drag Space carries the shape along (DR-04) until it is let go. The
+  Hand still waits for the drag to settle, and gets a Space that is still held then.

@@ -108,6 +108,8 @@ import {
   type Pt,
 } from "@paged-media/tools";
 
+import { useWidgetDrag } from "./widget-drag";
+
 export const LIVE_SHAPE_OVERLAY_ID = "paged.live-shape-handles";
 
 /** The tools the widgets work under. */
@@ -489,6 +491,7 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
     drag: DragKind;
     p: Preview;
   } | null>(null);
+  const startDrag = useWidgetDrag();
   const only = elementSelection.length === 1 ? elementSelection[0]! : null;
   const key = only ? `${only.kind}:${only.id}` : "";
 
@@ -642,9 +645,8 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
     const alt = e.altKey;
     let moved = false;
     let last: Mutation | null = null;
-    model.beginDrag();
 
-    const update = (ev: PointerEvent | ReactPointerEvent) => {
+    const update = (ev: PointerEvent) => {
       const p = toInner(ev);
       const page = toPagePoint(ev.clientX, ev.clientY);
       const dyScreen = (page[1] - start[1]) * scale;
@@ -751,9 +753,6 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
       }
     };
     const finish = (commit: boolean) => {
-      window.removeEventListener("pointermove", update);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
       setPreview(null);
       if (commit && last) {
         void model.commit(last);
@@ -765,14 +764,8 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
         model.cancelDrag();
       }
     };
-    const up = (ev: PointerEvent) => {
-      update(ev);
-      finish(true);
-    };
-    const cancel = () => finish(false);
-    window.addEventListener("pointermove", update);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
+    if (startDrag(e, { kind: `shape-${drag.kind}`, move: update, end: finish }))
+      model.beginDrag();
   };
 
   const m = s.transform;

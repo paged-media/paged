@@ -19,21 +19,34 @@
 
 import type { ReactNode } from "react";
 
-import type { ElementGeometryItem, ResizeHandle } from "@paged-media/client";
+import type {
+  ElementGeometryItem,
+  PageId,
+  ResizeHandle,
+} from "@paged-media/client";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useSelection } from "../state/selection-context";
+import { useLiveGeometry } from "../state/use-live-geometry";
 import { useLockedKeys } from "../state/locked";
 
-import { applyAffine } from "./affine";
 import { useFrameHandlesShown } from "./frame-handles";
+import {
+  HANDLE_HIT_PX,
+  handlesOf,
+  lineEndsOf,
+  type PlacedHandle,
+  type Point,
+} from "./handle-layout";
 import { groupByPage, unionAabb } from "./selection-chrome";
+import { useLineSlope } from "./use-line-slope";
 
 /**
- * Eight cardinal/diagonal resize handles.
+ * The resize handles: eight, fewer on a small box (`./handle-layout`).
  *
  * - Single selection: handles render on the element's oriented bbox
- *   (corners projected through `itemTransform`).
+ *   (corners projected through `itemTransform`); a straight line has one at
+ *   each end.
  * - Multi-selection: handles render on the per-page union AABB.
  *
  * Each handle carries `data-handle="<name>"`; ViewportCanvas's
@@ -46,7 +59,8 @@ import { groupByPage, unionAabb } from "./selection-chrome";
  * visible square and just inside it.
  */
 function ResizeHandlesRender(props: OverlayProps) {
-  const { placedGeometry: elementGeometry, elementSelection } = useSelection();
+  const { elementSelection } = useSelection();
+  const elementGeometry = useLiveGeometry();
   const shown = useFrameHandlesShown();
   // D-08 — a locked selection's handles say they will not move it: hollow,
   // dashed, the not-allowed cursor (`UXI-TRN-006`).
@@ -77,38 +91,18 @@ function renderSingle(
   locked = false,
 ) {
   // C-23 — no page found for it ⇒ no space to draw in.
-  const pageId = item.pageId;
-  const pr = pageId ? props.pageRects.get(pageId) : undefined;
-  if (!pageId || !pr) return null;
-  const [top, left, bottom, right] = item.bounds;
-  const cx = (left + right) * 0.5;
-  const cy = (top + bottom) * 0.5;
-  const positions = handlePositions(left, top, right, bottom, cx, cy);
-  const inv = 1 / props.camera.scale;
-  const [ccx, ccy] = applyAffine(item.itemTransform, cx, cy);
-  const rotation = props.camera.rotation ?? 0;
+  if (!item.pageId) return null;
+  const { scale } = props.camera;
+  if (item.id.kind === "graphicLine")
+    return (
+      <LineHandles item={item} pageId={item.pageId} {...{ props, locked }} />
+    );
   return (
-    <>
-      {positions.map(({ name, local }) => {
-        const [wx, wy] = applyAffine(item.itemTransform, local[0], local[1]);
-        // The way the handle pulls, on screen (`UXI-OVR-010`, IC7): its
-        // direction from the centre through the item's transform and the
-        // view's rotation picks the resize cursor.
-        const cursor = locked
-          ? "not-allowed"
-          : resizeCursor([wx - ccx, wy - ccy], rotation);
-        return renderHandle(
-          name,
-          pageId,
-          pr.x + wx,
-          pr.y + wy,
-          inv,
-          cursor,
-          `${name}`,
-          [wx - ccx, wy - ccy],
-        );
-      })}
-    </>
+    <HandleSet
+      handles={handlesOf(item, scale)}
+      pageId={item.pageId}
+      {...{ props, locked }}
+    />
   );
 }
 
@@ -117,44 +111,81 @@ function renderUnion(
   props: OverlayProps,
   locked = false,
 ) {
-  const byPage = groupByPage(geometry);
-  const inv = 1 / props.camera.scale;
   const out: ReactNode[] = [];
-  for (const [pageId, items] of byPage) {
-    const pr = props.pageRects.get(pageId);
-    if (!pr) continue;
+  for (const [pageId, items] of groupByPage(geometry)) {
     const bb = unionAabb(items);
     if (!bb) continue;
-    const cx = (bb.minX + bb.maxX) * 0.5;
-    const cy = (bb.minY + bb.maxY) * 0.5;
-    const positions = handlePositions(
-      bb.minX,
+    const bounds: [number, number, number, number] = [
       bb.minY,
-      bb.maxX,
+      bb.minX,
       bb.maxY,
-      cx,
-      cy,
+      bb.maxX,
+    ];
+    out.push(
+      <HandleSet
+        key={pageId}
+        handles={handlesOf({ bounds }, props.camera.scale)}
+        pageId={pageId}
+        {...{ props, locked }}
+      />,
     );
-    const rotation = props.camera.rotation ?? 0;
-    for (const { name, local } of positions) {
-      const cursor = locked
-        ? "not-allowed"
-        : resizeCursor([local[0] - cx, local[1] - cy], rotation);
-      out.push(
-        renderHandle(
-          name,
-          pageId,
-          pr.x + local[0],
-          pr.y + local[1],
-          inv,
-          cursor,
-          `${pageId}:${name}`,
-          [local[0] - cx, local[1] - cy],
-        ),
-      );
-    }
   }
   return <>{out}</>;
+}
+
+/** A line's two ends (a path of more points, its box's handles). Which
+ *  corners of its box they are is read off the path. */
+function LineHandles({
+  item,
+  pageId,
+  props,
+  locked,
+}: {
+  item: ElementGeometryItem;
+  pageId: PageId;
+  props: OverlayProps;
+  locked: boolean;
+}) {
+  const slope = useLineSlope(item);
+  if (slope === "unread") return null;
+  const { scale } = props.camera;
+  return (
+    <HandleSet
+      handles={slope ? lineEndsOf(item, slope, scale) : handlesOf(item, scale)}
+      {...{ pageId, props, locked }}
+    />
+  );
+}
+
+function HandleSet({
+  handles,
+  pageId,
+  props,
+  locked,
+}: {
+  handles: readonly PlacedHandle[];
+  pageId: PageId;
+  props: OverlayProps;
+  locked: boolean;
+}) {
+  const pr = props.pageRects.get(pageId);
+  if (!pr) return null;
+  const rotation = props.camera.rotation ?? 0;
+  return handles.map(({ name, at, outward }) =>
+    renderHandle(
+      name,
+      pageId,
+      pr.x + at[0],
+      pr.y + at[1],
+      1 / props.camera.scale,
+      // The way the handle pulls, on screen (`UXI-OVR-010`, IC7): its
+      // direction from the centre through the item's transform and the
+      // view's rotation picks the resize cursor.
+      locked ? "not-allowed" : resizeCursor(outward, rotation),
+      name,
+      outward,
+    ),
+  );
 }
 
 /** The resize cursor for a pull direction on screen (radians of view
@@ -172,30 +203,6 @@ export function resizeCursor(
   return "nesw-resize";
 }
 
-function handlePositions(
-  left: number,
-  top: number,
-  right: number,
-  bottom: number,
-  cx: number,
-  cy: number,
-): Array<{
-  name: ResizeHandle;
-  local: [number, number];
-  cursor: string;
-}> {
-  return [
-    { name: "northWest", local: [left, top], cursor: "nwse-resize" },
-    { name: "north", local: [cx, top], cursor: "ns-resize" },
-    { name: "northEast", local: [right, top], cursor: "nesw-resize" },
-    { name: "east", local: [right, cy], cursor: "ew-resize" },
-    { name: "southEast", local: [right, bottom], cursor: "nwse-resize" },
-    { name: "south", local: [cx, bottom], cursor: "ns-resize" },
-    { name: "southWest", local: [left, bottom], cursor: "nesw-resize" },
-    { name: "west", local: [left, cy], cursor: "ew-resize" },
-  ];
-}
-
 function renderHandle(
   name: ResizeHandle,
   pageId: string,
@@ -206,10 +213,10 @@ function renderHandle(
   key: string,
   /** From the selection's centre to this handle, page space: which way
    *  is OUTSIDE (only its signs are read). */
-  outward: [number, number],
+  outward: Point,
 ) {
   const visiblePx = 8;
-  const hitPx = 12;
+  const hitPx = HANDLE_HIT_PX;
   const corner = CORNERS.has(name);
   // Outward signs; an edge handle's along-edge axis has none.
   const sx = corner ? Math.sign(outward[0]) : 0;

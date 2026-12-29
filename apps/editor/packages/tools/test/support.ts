@@ -23,6 +23,7 @@
 
 import type { PagedEditor as ContractEditor } from "@paged-media/plugin-api";
 import type { Mutation } from "@paged-media/client";
+import type { CanvasPointerEvent, GestureHandler } from "@paged-media/shell";
 import {
   createFakeShellEditor,
   flattenMutation,
@@ -52,6 +53,21 @@ export function harness(options: ShellFakeOptions = {}): Harness {
   });
   return { fake, g };
 }
+
+/** `handler` as the canvas feeds it: off the page an event names the
+ *  nearest one, here a page of 612 × 792 at the origin. */
+export const onCanvas = (handler: GestureHandler): GestureHandler => {
+  const near = (e: CanvasPointerEvent): CanvasPointerEvent =>
+    e.pageId
+      ? e
+      : { ...e, nearPage: { pageId: "page-1", pagePoint: e.docPoint } };
+  return {
+    ...handler,
+    onPointerDown: (e) => handler.onPointerDown(near(e as CanvasPointerEvent)),
+    onPointerMove: (e) => handler.onPointerMove(near(e as CanvasPointerEvent)),
+    onPointerUp: (e) => handler.onPointerUp(near(e as CanvasPointerEvent)),
+  };
+};
 
 /** The leaves of every mutation the fake saw, in order. */
 export function leaves(fake: ShellFakeEditor): Mutation[] {

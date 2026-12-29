@@ -181,7 +181,7 @@ describe("Page tool: the page it acts on, before anything changes", () => {
     await g
       .tool(createPageHandler)
       .settle()
-      .drag({ from: [100, 900], to: [400, 1416] })
+      .drag({ from: [612, 1608], to: [400, 1416] })
       .settle();
     expect(fake.mutations()).toEqual([
       {

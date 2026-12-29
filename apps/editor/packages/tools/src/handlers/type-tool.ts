@@ -53,13 +53,8 @@ import {
   type TextPlace,
 } from "@paged-media/shell";
 
-import {
-  beginPageDrag,
-  CLICK_DRAG_THRESHOLD_PX,
-  endLocalFor,
-  mutateAndSelect,
-  type PageDrag,
-} from "./shared";
+import { createDrawPress, drawnBox, sizeOf } from "./draw-press";
+import { CLICK_DRAG_THRESHOLD_PX, mutateAndSelect, pageOf } from "./shared";
 
 /** Smaller than a shape's minimum: a one-line frame is a legitimate
  *  thing to pull out, and rounding a deliberate small drag up to a
@@ -114,14 +109,20 @@ async function createAndEnter(
 
 export function createTypeHandler(): GestureHandler {
   let paged: PagedEditor | null = null;
-  /** The drag, anchored to the page it started on: the release point
-   *  is read in THAT page's space wherever it lands (the pasteboard,
-   *  another page), as the Rectangle tool does (GT-3). */
-  let drag: PageDrag | null = null;
-  /** Set when pointer-down landed on an existing text frame: the drag is
-   *  then inert (see the header note). Resolved asynchronously, so the
-   *  drag may already be under way when the answer arrives — which is
-   *  why it is checked at pointer-up rather than gating pointer-down. */
+  /** The frame that is pulled out: the drawing tools' own press. */
+  const press = createDrawPress({
+    paged: () => paged,
+    shape: (sample) => ({
+      pageId: sample.pageId,
+      rect: drawnBox(sample, null),
+    }),
+    size: (sample) => sizeOf(drawnBox(sample, null)),
+  });
+  /** Whether the press now down landed on text; null with no press. The
+   *  drag may be under way when the answer arrives; the release waits for
+   *  it. Every press has its own (`turn`). */
+  let onText: Promise<boolean> | null = null;
+  let turn = 0;
   let overExistingText = false;
   /** The place under the press, when it landed on text: in the story's
    *  body, or in a table cell's own text. With Shift, the end of the held
@@ -166,24 +167,12 @@ export function createTypeHandler(): GestureHandler {
   };
 
   const reset = () => {
-    drag = null;
+    press.cancel();
+    turn++;
+    onText = null;
     overExistingText = false;
     anchor = null;
     rangePending = null;
-    paged?.overlaySignals.setToolPreview(null);
-  };
-
-  const boundsFor = (
-    end: [number, number],
-  ): [number, number, number, number] => {
-    const [sx, sy] = drag!.startLocal;
-    const [ex, ey] = end;
-    return [
-      Math.min(sy, ey),
-      Math.min(sx, ex),
-      Math.max(sy, ey),
-      Math.max(sx, ex),
-    ];
   };
 
   return {
@@ -193,86 +182,83 @@ export function createTypeHandler(): GestureHandler {
     onDeactivate(reason) {
       // Spring-load suspend keeps the in-flight drag so it resumes when
       // the override is released — same rule the shape tools follow.
-      if (reason === "suspend") return;
-      reset();
+      if (reason === "suspend") press.hide();
+      else reset();
     },
     onPointerDown(e: CanvasPointerEvent) {
-      const started = paged ? beginPageDrag(e) : null;
-      if (!paged || !started || !e.pagePoint) {
-        reset();
-        return;
-      }
-      drag = started;
-      overExistingText = false;
-      anchor = null;
+      reset();
+      const at = pageOf(e);
+      if (!paged || !at || !press.down(e)) return;
       // Ask whether a text frame is already here. Filter "text" because
       // dragging across a rectangle to make a text frame is legitimate —
       // only an existing TEXT frame is the case we decline.
-      const client = paged.client;
-      const pageId = started.pageId;
-      const docPoint = e.pagePoint;
+      const { client } = paged;
+      const mine = turn;
       const extend = e.modifiers.shift;
       const held = paged.contentSelection.contentSelection;
-      void (async () => {
+      onText = (async () => {
         try {
           const reply = await client.send({
             kind: "hitTest",
-            payload: { pageId, docPoint, filter: "text" },
+            payload: {
+              pageId: at.pageId,
+              docPoint: at.pagePoint,
+              filter: "text",
+            },
           });
-          if (reply.kind === "hitResult" && reply.payload.element) {
-            overExistingText = true;
-            const place = textPlaceOf(reply.payload);
-            if (drag !== started || !place) return;
+          if (reply.kind !== "hitResult" || !reply.payload.element)
+            return false;
+          if (turn !== mine) return true;
+          overExistingText = true;
+          press.cancel();
+          const place = textPlaceOf(reply.payload);
+          if (place) {
             const from = selectionEnds(pressSelection(held, place, extend));
             anchor = { ...place, offset: from.anchor };
           }
+          return true;
         } catch {
           // No answer — treat the canvas as empty. Refusing to create on
           // a failed hit-test would make the tool feel broken exactly
           // when the worker is already struggling.
+          return false;
         }
       })();
     },
     onPointerMove(e: CanvasPointerEvent) {
-      if (!paged || !drag) return;
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      if (overExistingText) {
-        extendRange(e);
-        return;
-      }
-      paged.overlaySignals.setToolPreview({
-        pageId: drag.pageId,
-        rect: boundsFor(endLocalFor(drag, e)),
-      });
+      if (!overExistingText) press.move(e);
+      else if (onText && e.maxDelta > CLICK_DRAG_THRESHOLD_PX) extendRange(e);
     },
-    onPointerUp(e: CanvasPointerEvent) {
-      if (!paged || !drag) {
-        reset();
-        return;
-      }
-      const bounds = boundsFor(endLocalFor(drag, e));
-      const pageId = drag.pageId;
-      const declined = overExistingText;
-      // A drag over text ends where it was let go.
-      if (declined && e.maxDelta > CLICK_DRAG_THRESHOLD_PX) {
-        rangePending = null;
-        extendRange(e);
-        drag = null;
+    async onPointerUp(e: CanvasPointerEvent) {
+      const editor = paged;
+      const asked = onText;
+      if (!editor || !asked) return;
+      const mine = turn;
+      const [over, sample] = await Promise.all([asked, press.up(e)]);
+      if (over) {
+        // The next press is already down, or the tool was put away.
+        if (turn !== mine) return;
+        // A click is the caret's (the canvas's own path); a drag over text
+        // ends where it was let go.
+        if (e.maxDelta > CLICK_DRAG_THRESHOLD_PX) {
+          rangePending = null;
+          extendRange(e);
+        } else anchor = null;
+        onText = null;
         overExistingText = false;
-        paged.overlaySignals.setToolPreview(null);
         return;
       }
-      reset();
-      // A click is the caret's (the legacy path), never a frame.
-      if (declined || e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      const [top, left, bottom, right] = bounds;
-      if (
-        bottom - top < MIN_TEXT_FRAME_PT ||
-        right - left < MIN_TEXT_FRAME_PT
-      ) {
-        return;
-      }
-      void createAndEnter(paged, pageId, bounds);
+      if (turn === mine) onText = null;
+      // Null for a click: the caret's, never a frame.
+      if (!sample) return;
+      const bounds = drawnBox(sample, null);
+      const [width, height] = sizeOf(bounds);
+      if (height < MIN_TEXT_FRAME_PT || width < MIN_TEXT_FRAME_PT) return;
+      await createAndEnter(editor, sample.pageId, bounds);
+    },
+    onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") reset();
+      else press.key(e);
     },
   };
 }

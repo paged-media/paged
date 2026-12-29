@@ -199,7 +199,7 @@ fn changed_element_ids(
 }
 
 /// `NodeId` → wire `ElementId`, for the page-item kinds.
-fn page_item_element_id(
+pub(crate) fn page_item_element_id(
     node: &paged_mutate::NodeId,
 ) -> Option<crate::element_selection::ElementId> {
     use crate::element_selection::ElementId;

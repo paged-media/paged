@@ -41,6 +41,9 @@
 // DR-06). Arrow keys with no active drag do nothing here, so cursor
 // nav is unaffected.
 //
+// The press itself — its page, its snapping, Space, the size beside the
+// pointer — is every drawing tool's (`./draw-press`).
+//
 // Lifecycle: `onDeactivate("suspend")` (a spring-load — hold Space for
 // a momentary Hand) KEEPS the in-flight gesture so it resumes on
 // release; `"switch"` cancels it. Escape cancels mid-drag (zero
@@ -59,18 +62,17 @@ import type {
 import type { Mutation } from "@paged-media/client";
 
 import {
-  endForRatio,
-  frameFitting,
-  frameRatio,
-  withFrameFitting,
-} from "./frame-options";
+  createDrawPress,
+  drawnBox,
+  sizeOf,
+  type DrawSample,
+} from "./draw-press";
+import { frameFitting, withFrameFitting } from "./frame-options";
 import {
-  drawBoundsFor,
   gridCellsFor,
   mutateAndSelect,
   mutateGraphicAndSelect,
   GRIDIFY_GUTTER_PT,
-  CLICK_DRAG_THRESHOLD_PX,
   type Bounds,
   type DrawHandlerOptions,
 } from "./shared";
@@ -82,80 +84,27 @@ export function createRectangleHandler(
 ): GestureHandler {
   const commit = options.frame ? mutateAndSelect : mutateGraphicAndSelect;
   let paged: PagedEditor | null = null;
-  let startPageId: string | null = null;
-  // Page origin in document pt = docPoint − pagePoint at pointer-down.
-  let startPageOrigin: [number, number] | null = null;
-  let startLocal: [number, number] | null = null;
-  // The last sample's local end + modifiers, so an arrow key (which
-  // carries no pointer position) can repaint the grid at the current
-  // drag size (INV-5 — the grid is a pure function of the live bounds).
-  let lastEnd: [number, number] | null = null;
-  let lastMods = { shift: false, alt: false };
-  let dragging = false;
   // Gridify grid dimensions, reset to 1×1 on each pointer-down.
   let cols = 1;
   let rows = 1;
 
-  const clearPreview = () => {
-    paged?.overlaySignals.setToolPreview(null);
-  };
+  /** The box of a sample, modifier-resolved (Shift → square, Alt → from
+   *  centre) — the same rule the Ellipse/Polygon tools use. */
+  const boxOf = (sample: DrawSample): Bounds =>
+    drawnBox(sample, options.frame ? paged : null);
 
-  const reset = () => {
-    startPageId = null;
-    startPageOrigin = null;
-    startLocal = null;
-    lastEnd = null;
-    lastMods = { shift: false, alt: false };
-    dragging = false;
-    cols = 1;
-    rows = 1;
-  };
-
-  const cancel = () => {
-    clearPreview();
-    reset();
-  };
-
-  /** End corner in the START page's local coordinates. */
-  const endLocalFor = (e: CanvasPointerEvent): [number, number] => [
-    e.docPoint[0] - startPageOrigin![0],
-    e.docPoint[1] - startPageOrigin![1],
-  ];
-
-  /** Bounds for the current sample, modifier-resolved (Shift → square,
-   *  Alt → from centre) — the same rule the Ellipse/Polygon tools use. A
-   *  frame's ratio, when one is set, takes Shift's place. */
-  const boundsFor = (end: [number, number]): Bounds => {
-    const ratio =
-      options.frame && paged ? frameRatio(paged.toolSettings) : null;
-    return ratio
-      ? drawBoundsFor(startLocal!, endForRatio(startLocal!, end, ratio), {
-          shift: false,
-          alt: lastMods.alt,
-        })
-      : drawBoundsFor(startLocal!, end, lastMods);
-  };
-  /** The fitting rule the frames carry (none for a shape). */
-  const fittingNow = (): string | null =>
-    options.frame && paged ? frameFitting(paged.toolSettings) : null;
-
-  /** Repaint from the last known end + grid dims: a single rect at 1×1,
-   *  or the N×M cell grid otherwise. */
-  const repaint = () => {
-    if (!paged || !startPageId || !lastEnd) return;
-    const bounds = boundsFor(lastEnd);
-    if (cols === 1 && rows === 1) {
-      paged.overlaySignals.setToolPreview({
-        pageId: startPageId,
-        rect: bounds,
-      });
-      return;
-    }
-    paged.overlaySignals.setToolPreview({
-      pageId: startPageId,
-      cells: gridCellsFor(bounds, cols, rows, GRIDIFY_GUTTER_PT),
-    });
-  };
+  const press = createDrawPress({
+    paged: () => paged,
+    // A single rect at 1×1, or the N×M cell grid.
+    shape: (sample) =>
+      cols === 1 && rows === 1
+        ? { pageId: sample.pageId, rect: boxOf(sample) }
+        : {
+            pageId: sample.pageId,
+            cells: gridCellsFor(boxOf(sample), cols, rows, GRIDIFY_GUTTER_PT),
+          },
+    size: (sample) => sizeOf(boxOf(sample)),
+  });
 
   return {
     onActivate(p) {
@@ -165,56 +114,29 @@ export function createRectangleHandler(
       // A spring-load suspend keeps the in-flight drag, so it resumes
       // when the override is released (AC 5), but not its preview: a
       // suspended tool draws nothing (IC4). The next move repaints it.
-      if (reason === "suspend") {
-        clearPreview();
-        return;
-      }
-      cancel();
+      if (reason === "suspend") press.hide();
+      else press.cancel();
     },
     onPointerDown(e: CanvasPointerEvent) {
-      if (e.button !== 0 || !e.pageId || !e.pagePoint) {
-        cancel();
-        return;
-      }
-      startPageId = e.pageId;
-      startPageOrigin = [
-        e.docPoint[0] - e.pagePoint[0],
-        e.docPoint[1] - e.pagePoint[1],
-      ];
-      startLocal = e.pagePoint;
-      lastEnd = e.pagePoint;
-      lastMods = { shift: e.modifiers.shift, alt: e.modifiers.alt };
-      dragging = false;
       cols = 1;
       rows = 1;
+      press.down(e);
     },
-    onPointerMove(e: CanvasPointerEvent) {
-      if (!paged || !startPageId || !startPageOrigin || !startLocal) return;
-      lastEnd = endLocalFor(e);
-      lastMods = { shift: e.modifiers.shift, alt: e.modifiers.alt };
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      dragging = true;
-      repaint();
-    },
-    onPointerUp(e: CanvasPointerEvent) {
-      if (!paged || !startPageId || !startPageOrigin || !startLocal) {
-        cancel();
-        return;
-      }
-      const bounds = boundsFor(endLocalFor(e));
-      const pageId = startPageId;
+    onPointerMove: (e: CanvasPointerEvent) => press.move(e),
+    async onPointerUp(e: CanvasPointerEvent) {
       const gridCols = cols;
       const gridRows = rows;
-      cancel();
-      // Click versus drag is decided in SCREEN px (INV-6): at 25 % a
-      // 3 px jitter spans 12 pt and must still be a click (GT-1).
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      const [top, left, bottom, right] = bounds;
+      const fitting =
+        options.frame && paged ? frameFitting(paged.toolSettings) : null;
+      const sample = await press.up(e);
       // A click (no real drag) creates nothing — InDesign opens an
       // options dialog there; that's a follow-up.
+      if (!sample || !paged) return;
+      const { pageId } = sample;
+      const bounds = boxOf(sample);
+      const [top, left, bottom, right] = bounds;
       if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
       const cells = gridCellsFor(bounds, gridCols, gridRows, GRIDIFY_GUTTER_PT);
-      const fitting = fittingNow();
       // 1×1 → a single insertFrame (DR-07 — no residual grid). Engine op
       // landed with protocol v24; the reply's `createdId` selects the
       // fresh frame (shared post-insert flow).
@@ -246,13 +168,14 @@ export function createRectangleHandler(
     },
     onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        cancel();
+        press.cancel();
         return;
       }
+      if (press.key(e)) return;
       // Arrow keys gridify ONLY while a drag is active — otherwise they
       // fall through to cursor nav untouched (DR-05 acceptance: arrows
       // with no active drag do nothing here).
-      if (!dragging || !startPageId || !lastEnd) return;
+      if (!press.drawing()) return;
       switch (e.key) {
         case "ArrowRight":
           cols += 1;
@@ -272,7 +195,7 @@ export function createRectangleHandler(
       // Consume the key so the active gesture owns it (the page doesn't
       // scroll / the selection doesn't nudge while we gridify).
       e.preventDefault();
-      repaint();
+      press.repaint();
     },
   };
 }

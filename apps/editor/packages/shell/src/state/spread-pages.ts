@@ -178,16 +178,33 @@ type Affine = [number, number, number, number, number, number];
  * `items` with every pasteboard item re-expressed against the nearest
  * page of its spread whose origin is known: that page's id, and its
  * transform moved from spread space into the page's space. An item of a
- * spread with no known page stays as it is (and draws no chrome).
+ * spread with no known page stays as it is (and draws no chrome). A box
+ * saved back to front (a handle dragged past the opposite one wrote those
+ * before engine ADR 1518) is turned round, so its handles are where their
+ * names say.
  */
 export function placeOnPages(
   items: readonly ElementGeometryItem[],
   known: SpreadPages,
   pageSize: (pageId: PageId) => readonly [number, number] | null,
 ): ElementGeometryItem[] {
-  if (!items.some((g) => !g.pageId && g.spreadId))
+  const backwards = ({ bounds: [t, l, b, r] }: ElementGeometryItem) =>
+    t > b || l > r;
+  if (!items.some((g) => (!g.pageId && g.spreadId) || backwards(g)))
     return items as ElementGeometryItem[];
-  return items.map((g) => {
+  return items.map((item) => {
+    const [t, l, b, r] = item.bounds;
+    const g: ElementGeometryItem = backwards(item)
+      ? {
+          ...item,
+          bounds: [
+            Math.min(t, b),
+            Math.min(l, r),
+            Math.max(t, b),
+            Math.max(l, r),
+          ],
+        }
+      : item;
     if (g.pageId || !g.spreadId) return g;
     const pages = known.get(g.spreadId);
     if (!pages || pages.length === 0) return g;

@@ -65,6 +65,7 @@ function typed(fake: ShellFakeEditor): CanvasClient {
   Object.defineProperty(c, "subscribe", {
     value: fake.editor.client.subscribe,
   });
+  Object.defineProperty(c, "onGestureGeometry", { value: () => () => {} });
   return c;
 }
 

@@ -141,10 +141,9 @@ export interface ViewportCanvasProps {
   elementSelection?: ReadonlyArray<ElementId>;
   /** Phase A — geometry per selected id for the overlay chrome. */
   elementGeometry?: ReadonlyArray<ElementGeometryItem>;
-  /** Phase B — called when the active gesture (translate, …) commits.
-   * Caller refreshes the cached element geometry so the chrome lands
-   * at the committed position. */
-  onGestureCommitted?: () => void;
+  /** An Alt-drag's copies were made: the engine has selected them (engine
+   *  ADR 1518), and the caller follows. */
+  onDuplicated?: () => void;
   /** Phase H / Track L — called when the user double-clicks a frame
    * whose hit is nested inside a group. `groupId` is the outermost
    * containing group (group_chain[0]); `hitElement` is the leaf the
@@ -217,6 +216,9 @@ export interface DragState {
   } | null;
   /** Gesture-mode bookkeeping. */
   gestureState?: GestureState;
+  /** The press took a resize or rotate handle: let go without a drag, it is
+   *  no click on what lies behind it. */
+  onHandle?: boolean;
   /** `press` mode: a Selection-tool press off the selection, waiting for
    *  its hit test to say whether the drag moves an item or draws a
    *  marquee. */

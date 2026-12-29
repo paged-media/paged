@@ -34,12 +34,13 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect } from "react";
 
-import type {
-  Camera,
-  CanvasClient,
-  DocumentHandle,
-  Mutation,
-  PageId,
+import {
+  docToViewport,
+  type Camera,
+  type CanvasClient,
+  type DocumentHandle,
+  type Mutation,
+  type PageId,
 } from "@paged-media/client";
 
 import { LoadedThreadHint } from "../../src/cockpit/canvas-frame/LoadedThreadHint";
@@ -104,6 +105,7 @@ function fakeClient(
           }
         : { kind: "ack" };
     },
+    onGestureGeometry: () => () => {},
     explain: async () => ({ flow: opts.flow ?? null }),
     async mutate(mutation: Mutation) {
       mutations.push(mutation);
@@ -128,15 +130,16 @@ function fakeClient(
 interface Probe {
   threading: ReturnType<typeof useThreading>;
   camera: Camera;
+  setCamera: (camera: Camera) => void;
 }
 let probe: Probe | null = null;
 const navigated: number[][] = [];
 
 function Capture() {
   const threading = useThreading();
-  const { camera } = useCamera();
+  const { camera, setCamera } = useCamera();
   useEffect(() => {
-    probe = { threading, camera };
+    probe = { threading, camera, setCamera };
   });
   return null;
 }
@@ -328,6 +331,26 @@ describe("DL-R02 — a loaded story survives navigation", () => {
     // Unloaded, a canvas press is the canvas's again: nothing is linked.
     await press(q("[data-paged-canvas]"));
     expect(mutations).toEqual([]);
+  });
+});
+
+describe("a loaded thread in a turned view", () => {
+  test("the frame lands where the press is", async () => {
+    const { q, mutations } = await mount();
+    const turned: Camera = {
+      scale: 0.5,
+      tx: 700,
+      ty: 40,
+      rotation: Math.PI / 2,
+    };
+    await act(async () => probe!.setCamera(turned));
+    await loadThread();
+    const [x, y] = docToViewport(turned, 200, 816 + 300);
+    await press(q("[data-paged-canvas]"), x, y);
+    expect(mutations[0]).toMatchObject({
+      op: "insertTextFrame",
+      args: { pageId: "p2", bounds: [300, 200, 500, 360] },
+    });
   });
 });
 

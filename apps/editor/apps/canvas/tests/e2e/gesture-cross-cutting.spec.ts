@@ -195,12 +195,14 @@ test.describe("E2E-08 — pan/zoom during an in-flight gesture", () => {
     await page.mouse.move(midX, midY, { steps: 4 });
     await page.waitForTimeout(80);
 
-    await dispatchOnWrapper(page, "wheel", {
-      deltaY: -240,
-      ctrlKey: true,
-      clientX: midX,
-      clientY: midY,
-    });
+    // Three notches, 1.25 each (editor ADR 1260).
+    for (let i = 0; i < 3; i++)
+      await dispatchOnWrapper(page, "wheel", {
+        deltaY: -240,
+        ctrlKey: true,
+        clientX: midX,
+        clientY: midY,
+      });
     await page.waitForTimeout(150);
     const scaleAfter = await cameraScale(page);
     expect(

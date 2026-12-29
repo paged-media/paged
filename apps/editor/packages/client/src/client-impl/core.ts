@@ -24,6 +24,7 @@ import {
   PROTOCOL_VERSION,
   type ContentSelection,
   type DocumentHandle,
+  type ElementGeometryItem,
   type GestureHandle,
   type MainToWorker,
   type MainToWorkerKind,
@@ -51,6 +52,7 @@ import {
   sameBytes,
 } from "./support";
 import { UndoGroupState } from "./undo-group";
+import type { GestureGeometryNotice } from "./gestures";
 
 /** Messages about the session rather than one document (editor ADR 1250,
  *  decisions 1 and 5): a document's client sends them without `doc`, and
@@ -236,6 +238,10 @@ export class ClientCore {
    *  has not answered yet, and the begins still in flight
    *  ({@link whenGestureIdle}). */
   readonly liveGestures = new Set<GestureHandle>();
+  /** Who hears where a running gesture's targets lie. */
+  readonly gestureGeometryListeners = new Set<
+    (items: readonly ElementGeometryItem[]) => void
+  >();
   pendingGestureBegins = 0;
   gestureIdleWaiters: Array<() => void> = [];
   /** See {@link setReplyGate}. */
@@ -919,6 +925,14 @@ export class ClientCore {
         const png = reply.pngBytes;
         cb(png instanceof Uint8Array ? png : png ? Uint8Array.from(png) : null);
       }
+      return;
+    }
+    if (raw && raw.kind === "gestureGeometry") {
+      const { handle, items } = event.data as GestureGeometryNotice;
+      for (const core of [this, ...this.shared.documents])
+        if (core.liveGestures.has(handle))
+          for (const l of core.gestureGeometryListeners)
+            core.call(l, raw.kind, items);
       return;
     }
     const msg = event.data as WorkerToMain;

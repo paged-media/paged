@@ -58,7 +58,7 @@ import {
   useDocumentMeta,
   useProvidedReadouts,
   useScoped,
-  useSelection,
+  useLiveGeometry,
 } from "@paged-media/shell";
 import type { PageId } from "@paged-media/client";
 import { DOCUMENT_UNITS, formatLength, useDocumentUnit } from "@paged-media/ui";
@@ -259,7 +259,7 @@ export function InfoPanel() {
   const client = useCanvasClient();
   const current = useCurrentPage();
   const [copied, setCopied] = useState(false);
-  const { placedGeometry } = useSelection();
+  const placedGeometry = useLiveGeometry();
   const provided = useProvidedReadouts("info");
   const text = useTextStats();
   // The unit lengths are shown in (ADR 245), once there is a document.

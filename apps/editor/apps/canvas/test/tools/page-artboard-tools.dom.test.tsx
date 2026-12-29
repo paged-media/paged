@@ -199,9 +199,16 @@ describe("DL-09.04 — Page tool on the canvas: the hovered page is highlighted 
     await m.g.hover(onPage(7, [300, 300])).settle();
     expect(preview(m).pages).toEqual([p7]);
     expect(preview(m).texts).toEqual(["Page 7 · 612 × 792 pt"]);
-    // The drag end is page 7's new bottom-right corner.
+    // A drag inside the page resizes nothing (editor ADR 1255, amended).
     await m.g
       .drag({ from: onPage(7, [300, 300]), to: onPage(7, [500, 700]) })
+      .settle();
+    expect((await pagesOf(m)).map((p) => p.sizePt)).toEqual(
+      before.map((p) => p.sizePt),
+    );
+    // One from its bottom-right corner does.
+    await m.g
+      .drag({ from: onPage(7, [612, 792]), to: onPage(7, [500, 700]) })
       .settle();
     const resized = await pagesOf(m);
     expect(resized.map((p) => p.sizePt)).toEqual(

@@ -38,6 +38,7 @@ import type {
   DuplicateRefusal,
   GestureSabLayout,
   MainToWorker,
+  ElementGeometryItem,
   SnapLine,
   WorkerToMain,
 } from "@paged-media/client";
@@ -63,6 +64,8 @@ import {
   GESTURE_MODIFIER_ALT,
   GESTURE_MODIFIER_DISABLE_SNAP,
   GESTURE_SAB_OFFSETS,
+  type GestureGeometryNotice,
+  type GesturePush,
 } from "@paged-media/client";
 import { createDataBridgeCaller } from "@paged-media/client";
 import { WorkerRenderer, type PageInfo, type RendererWasm } from "./render";
@@ -491,6 +494,7 @@ type IncomingMessage =
   | { kind: "channel"; msg: MainToWorker }
   | { kind: "cameraSab"; buffer: SharedArrayBuffer | ArrayBuffer }
   | { kind: "gestureSab"; buffer: SharedArrayBuffer | ArrayBuffer }
+  | GesturePush
   // Engine ADR 1014, amendment 2 — the shared buffer a script's
   // `paged.data.*` blocks on while the main thread's data service answers
   // (`@paged-media/client`'s `sab/data-bridge`); none removes the door.
@@ -1216,6 +1220,13 @@ async function dispatch(data: IncomingMessage): Promise<void> {
     startGestureDrain();
     return;
   }
+  if (data.kind === "gesturePush") {
+    // No shared memory: the sample came by message, and the buffer is this
+    // worker's own.
+    const { handle, delta, modifiers } = data;
+    gestureBuffer?.push(BigInt(handle), delta[0], delta[1], modifiers);
+    return;
+  }
   if (data.kind === "dataBridge") {
     await initPromise;
     const buffer = data.buffer;
@@ -1670,6 +1681,8 @@ interface GestureRawOutcome {
   snapLines: SnapLine[];
   /** Protocol 80 — Alt held on a selection that cannot be copied. */
   duplicateRefused?: DuplicateRefusal;
+  /** Where the gesture's targets lie in this preview (engine ADR 1518). */
+  geometry: ElementGeometryItem[];
 }
 
 function startGestureDrain() {
@@ -1728,4 +1741,10 @@ function drainGestureSab() {
         : {}),
     },
   });
+  const notice: GestureGeometryNotice = {
+    kind: "gestureGeometry",
+    handle: Number(record.handle),
+    items: outcome.geometry,
+  };
+  (self as unknown as DedicatedWorkerGlobalScope).postMessage(notice);
 }

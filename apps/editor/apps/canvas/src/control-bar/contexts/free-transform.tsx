@@ -33,6 +33,7 @@ import {
   useEscapeHandler,
   useReferencePoint,
   useScoped,
+  useLiveGeometry,
   useSelection,
   useToolSettings,
   type ControlContribution,
@@ -165,7 +166,7 @@ export function appliedText(
 /** Show `amount` about the pivot; a no-op without placed items. */
 function useShow() {
   const client = useCanvasClient();
-  const { placedGeometry } = useSelection();
+  const placedGeometry = useLiveGeometry();
   const { origin } = useReferencePoint();
   const { numeric } = useNumeric();
   return (amount: TransformAmount) => {

@@ -35,9 +35,9 @@
 //   - click a page        → arm it as the tool's target (the bar's size,
 //                           master and Insert after act on it)
 //   - Alt+click a page    → insert a new page after it
-//   - drag on a page      → resize it (the drag end is the new
-//                           bottom-right corner, page-local pt;
-//                           live rect preview)
+//   - drag an edge or a   → resize the page from there (its resize
+//     corner of a page      cursor says so first; live rect preview); a
+//                           drag inside the page changes nothing
 //   - Delete / Backspace  → delete the armed page
 //
 // Direct Layout 09.04: the bar reads the target from `pageToolOf` and the
@@ -48,13 +48,23 @@ import { onDocumentChange, type ElementId } from "@paged-media/client";
 import {
   documentUnitStore,
   type CanvasPointerEvent,
+  type CursorSpec,
   type GestureHandler,
   type PagedEditor,
 } from "@paged-media/shell";
 import { t } from "@paged-media/strings";
 import { formatLengthPair, type LengthUnit } from "@paged-media/ui";
 
-import { ARTBOARD_GAP_PT, artboardsOf } from "../artboards/model";
+import {
+  ARTBOARD_GAP_PT,
+  artboardsOf,
+  edgeAt,
+  HANDLE_CURSOR,
+  resizeArtboardMutation,
+  resizeRect,
+  type CanvasRect,
+  type HandleId,
+} from "../artboards/model";
 import { PAGE_TOOL } from "../pages/messages";
 import {
   insertPageAfterMutation,
@@ -67,6 +77,7 @@ import {
   beginPageDrag,
   endLocalFor,
   CLICK_DRAG_THRESHOLD_PX,
+  pageOf,
   pxToPt,
   type PageDrag,
 } from "./shared";
@@ -79,11 +90,24 @@ export { PAGE_TOOL_ID, PAGE_OPTION_FIELDS } from "../tool-options";
  *  keeps the resize handle grabbable). */
 const MIN_PAGE_PT = 72;
 
+/** Screen px either side of a page's edge that take hold of it. */
+const EDGE_PX = 6;
+
 type Reply = { kind: string; payload?: unknown };
+
+/** A page's box in its own coordinates. */
+const boxOf = (p: PageToolSummary): CanvasRect => ({
+  x: 0,
+  y: 0,
+  w: Number(p.sizePt[0]),
+  h: Number(p.sizePt[1]),
+});
 
 export function createPageHandler(): GestureHandler {
   let paged: PagedEditor | null = null;
   let drag: PageDrag | null = null;
+  /** The edge or corner the press took hold of: null inside the page. */
+  let edge: HandleId | null = null;
   /** Last page the user clicked — the Delete target. */
   let armedPageId: string | null = null;
   /** The pages as last read (folio, size, bounds). */
@@ -259,6 +283,49 @@ export function createPageHandler(): GestureHandler {
       });
   };
 
+  /** The page a pointer acts on — the one it is on, or the one whose edge
+   *  it is beside — and that edge. */
+  const targetOf = (
+    e: CanvasPointerEvent,
+  ): { pageId: string; edge: HandleId | null } | null => {
+    const on = pageOf(e);
+    if (!paged || !on) return null;
+    const page = pages[indexOf(on.pageId)];
+    const at = page
+      ? edgeAt(boxOf(page), on.pagePoint, pxToPt(paged, EDGE_PX))
+      : null;
+    return at || e.pageId ? { pageId: on.pageId, edge: at } : null;
+  };
+
+  /** The page as the drag leaves it, in its own coordinates. */
+  const resized = (e: CanvasPointerEvent): CanvasRect | null => {
+    const page = drag && edge ? pages[indexOf(drag.pageId)] : null;
+    if (!drag || !edge || !page) return null;
+    const end = endLocalFor(drag, e);
+    return resizeRect(
+      boxOf(page),
+      edge,
+      end[0] - drag.startLocal[0],
+      end[1] - drag.startLocal[1],
+      [],
+      0,
+      MIN_PAGE_PT,
+    ).rect;
+  };
+
+  /** What makes page `pageId` the rect `to`. A page the user placed on the
+   *  canvas keeps its content where it lies; the others stay in their row. */
+  const resizeMutation = (pageId: string, to: CanvasRect) => {
+    const board = artboardsOf(pages, String).find((b) => b.pageId === pageId);
+    if (!board?.placed)
+      return resizePageMutation(summaryOf(pageId), to.w, to.h, [to.x, to.y]);
+    return resizeArtboardMutation(board, {
+      ...to,
+      x: board.x + to.x,
+      y: board.y + to.y,
+    });
+  };
+
   const summaryOf = (pageId: string): PageToolSummary =>
     pages.find((p) => p.selfId === pageId) ?? { selfId: pageId, sizePt: [] };
 
@@ -301,15 +368,18 @@ export function createPageHandler(): GestureHandler {
       paged = null;
     },
     onPointerDown(e: CanvasPointerEvent) {
-      drag = beginPageDrag(e);
+      const target = targetOf(e);
+      edge = target?.edge ?? null;
+      drag = target ? beginPageDrag(e) : null;
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (!paged) return;
       if (!drag) {
         // Before anything changes: the page under the pointer, and with
         // Alt the insertion after it.
-        const next = e.pageId
-          ? { pageId: e.pageId, insert: e.modifiers.alt }
+        const target = targetOf(e);
+        const next = target
+          ? { pageId: target.pageId, insert: e.modifiers.alt }
           : null;
         if (next?.pageId === hover?.pageId && next?.insert === hover?.insert)
           return;
@@ -318,16 +388,16 @@ export function createPageHandler(): GestureHandler {
         return;
       }
       if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      const end = endLocalFor(drag, e);
-      const w = Math.max(MIN_PAGE_PT, end[0]);
-      const h = Math.max(MIN_PAGE_PT, end[1]);
+      const to = resized(e);
+      if (!to) return;
+      const { x, y, w, h } = to;
       paged.overlaySignals.setToolPreviews([
-        { pageId: drag.pageId, rect: [0, 0, h, w] },
+        { pageId: drag.pageId, rect: [y, x, y + h, x + w] },
         {
           kind: "text",
           pageId: drag.pageId,
-          x: 0,
-          y: -pxToPt(paged, 6),
+          x,
+          y: y - pxToPt(paged, 6),
           text: formatLengthPair(w, h, unitOf(paged)),
           background: true,
         },
@@ -340,20 +410,15 @@ export function createPageHandler(): GestureHandler {
         return;
       }
       const { pageId } = drag;
-      const end = endLocalFor(drag, e);
       const wasDrag = e.maxDelta > CLICK_DRAG_THRESHOLD_PX;
+      const to = wasDrag ? resized(e) : null;
       cancel();
+      if (wasDrag && !to) return;
       armedPageId = pageId;
       pageToolOf(paged.client).set({ target: pageId });
-      if (wasDrag) {
-        mutate(
-          resizePageMutation(
-            summaryOf(pageId),
-            Math.max(MIN_PAGE_PT, end[0]),
-            Math.max(MIN_PAGE_PT, end[1]),
-          ),
-          "resizePage",
-        );
+      if (to) {
+        const mutation = resizeMutation(pageId, to);
+        if (mutation) mutate(mutation, "resizePage");
         return;
       }
       if (e.modifiers.alt) {
@@ -384,6 +449,10 @@ export function createPageHandler(): GestureHandler {
         armedPageId = null;
         mutate({ op: "deletePage", args: { pageId } }, "deletePage");
       }
+    },
+    cursorAt(e: CanvasPointerEvent): CursorSpec | undefined {
+      const at = targetOf(e)?.edge;
+      return at ? HANDLE_CURSOR[at] : undefined;
     },
     modifierHints: [{ keys: ["alt"], label: t(PAGE_TOOL.altInsert) }],
   };

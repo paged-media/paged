@@ -108,9 +108,9 @@ const NUDGE_KEYS: ReadonlySet<string> = new Set([
   "Backspace",
 ]);
 
-/** The keys that belong to the anchors while path-edit mode is on,
- *  whether or not any anchor is selected — the host yields them here
- *  rather than let them reach the object-level Delete / Nudge. */
+/** The keys that are the anchors' while path-edit mode is on and one is
+ *  chosen: the host offers them here first, and a session that does not
+ *  take one leaves it to the object-level Delete / Nudge. */
 export function isPathEditKey(key: string): boolean {
   return NUDGE_KEYS.has(key);
 }
@@ -425,7 +425,9 @@ export class DirectSelectSession implements PathEditSession {
       return true;
     }
     if (!isPathEditKey(event.key)) return false;
-    if (!this.machine || this.pendingActions > 0) return true;
+    if (this.pendingActions > 0) return true;
+    if (!this.machine || (this.selected.length === 0 && !this.inGesture()))
+      return false;
     const snap = this.machine.handle({
       type: "key",
       key: event.key as DirectSelectKey,
