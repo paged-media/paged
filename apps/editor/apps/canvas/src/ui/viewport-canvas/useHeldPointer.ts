@@ -60,6 +60,12 @@ export function useHeldPointer(
       if (!pull) armed.current = true;
       setScrolling(scrolls && pull !== null && armed.current);
     },
+    /** Its modifiers changed where it stands: the sample they make. */
+    modified(at: PointerSample, keys: Partial<PointerSample>): PointerSample {
+      const next = { ...at, ...keys };
+      last.current = next;
+      return next;
+    },
   };
 }
 
@@ -90,9 +96,7 @@ export function useHeldEffects(
       at.ctrlKey === ctrlKey
     )
       return;
-    const next = { ...at, shiftKey, altKey, metaKey, ctrlKey };
-    last.current = next;
-    host.move(next);
+    host.move(pointer.modified(at, { shiftKey, altKey, metaKey, ctrlKey }));
   });
   useEffect(() => {
     const on = (e: KeyboardEvent) => onModifier(e);
@@ -123,12 +127,14 @@ export function useHeldEffects(
   useEffect(() => {
     if (!scrolling) return;
     let before = performance.now();
-    let frame = requestAnimationFrame(function step(now) {
+    let frame = 0;
+    const step = (now: number) => {
       // A frame that came late does not jump.
       scroll(Math.min(Math.max(now - before, 0), 50));
       before = now;
       frame = requestAnimationFrame(step);
-    });
+    };
+    frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
   }, [scrolling]);
 
