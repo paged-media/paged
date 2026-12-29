@@ -935,7 +935,7 @@ pub enum Mutation {
     /// semantics: every field IS the new default (`None` = no fill /
     /// no stroke / engine-default weight) — the editor reads the
     /// current triple from `DocumentMeta` and writes it back
-    /// modified. App-level state: not undoable, no scene rebuild.
+    /// modified. One undo step (engine ADR 1520), no scene rebuild.
     SetDocumentDefaults {
         fill_color: Option<String>,
         stroke_color: Option<String>,
@@ -969,8 +969,8 @@ pub enum Mutation {
     /// Concept 2 — replace the document's colour-management
     /// settings. WHOLE-STATE semantics like `SetDocumentDefaults`
     /// (the editor reads `DocumentMeta`, modifies, writes back the
-    /// full set). Not undoable (output/app configuration, not
-    /// content), but unlike the defaults it FORCES a full rebuild —
+    /// full set). One undo step (engine ADR 1520), and unlike the
+    /// defaults it FORCES a full rebuild —
     /// switching the CMYK working space must visibly change the
     /// canvas (AC-3).
     ///
@@ -1007,8 +1007,8 @@ pub enum Mutation {
     /// condition's media white instead of display white.
     /// `profile_name: None` turns proofing off and keeps the setup (the
     /// condition, its intent and paper white) for the next time it is on;
-    /// the other two fields say nothing then. Not undoable;
-    /// forces a full rebuild. v1 scope: CMYK content proofs on both
+    /// the other two fields say nothing then. One undo step (engine
+    /// ADR 1520); forces a full rebuild. v1 scope: CMYK content proofs on both
     /// targets; RGB/Lab content stays display-resolved (the full
     /// cross-space proofing transform is native-lcms2 territory and
     /// lands with Concept 3's export work).
@@ -1033,8 +1033,8 @@ pub enum Mutation {
         group_name: Option<String>,
     },
     /// Concept 2 (Ink Manager) — replace one ink's output-time
-    /// settings (whole-row semantics). Not undoable; never touches
-    /// the swatch. Settings surface through the `inks` collection;
+    /// settings (whole-row semantics). One undo step (engine ADR 1520);
+    /// never touches the swatch. Settings surface through the `inks` collection;
     /// separations consume them at export (Concept 3).
     SetInkSetting {
         spot_id: String,
@@ -1046,7 +1046,7 @@ pub enum Mutation {
     /// Concept 2 (Ink Manager) — prefer a spot's device-independent
     /// Lab PRIMARY over its CMYK alternate when resolving previews
     /// (InDesign's "Use Standard Lab Values for Spots"). Repaints
-    /// previews; not undoable.
+    /// previews; one undo step (engine ADR 1520).
     SetUseStandardLabForSpots {
         enabled: bool,
     },

@@ -92,7 +92,7 @@ fn export_pdf_idml_paged() {
         "screen",
         "--tagged",
         "--pages",
-        "0-0",
+        "1",
         "-o",
         "cli-screen.pdf",
     ])
@@ -217,6 +217,50 @@ fn new_document() {
     );
     same_file(&fx, "cli.paged", "script.paged");
     same_file(&fx, "cli.idml", "script.idml");
+}
+
+/// Engine ADR 1307 — a facing document's margins land on each page's own
+/// side: a left-hand page binds on its right, so its inside margin is its
+/// right one.
+#[test]
+fn a_facing_documents_margins_mirror_on_left_hand_pages() {
+    covers!("cli:paged new", "script:paged.create");
+    let fx = Fx::new("conformance-new-facing-margins");
+    fx.run(&[
+        "new",
+        "--pages",
+        "4",
+        "--facing",
+        "--margins",
+        "10,54,20,36",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    script(
+        &fx,
+        r#"paged.create({ pages: 4, facing: true, margins: [10, 54, 20, 36] }).save("script.paged");"#,
+    );
+    same_file(&fx, "cli.paged", "script.paged");
+    let margin = |page: usize, side: &str| {
+        fx.run(&[
+            "get",
+            "cli.paged",
+            &format!("page:#{page}"),
+            &format!("pageMargin{side}"),
+        ])
+        .code(0)
+        .json()["value"]
+            .as_f64()
+            .unwrap()
+    };
+    let sides = |page| ["Top", "Left", "Bottom", "Right"].map(|side| margin(page, side));
+    for page in [1, 3] {
+        assert_eq!(sides(page), [10.0, 54.0, 20.0, 36.0], "page {page}");
+    }
+    for page in [2, 4] {
+        assert_eq!(sides(page), [10.0, 36.0, 20.0, 54.0], "page {page}");
+    }
 }
 
 #[test]
@@ -604,6 +648,78 @@ fn sign_off__feat__data_sign_off() {
     let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
     assert_eq!(numbers_as_f64(ours), numbers_as_f64(cli));
     same_file(&fx, "cli.paged", "script.paged");
+}
+
+/// A web frame's HTML is rendered by the editor alone: a PDF or an image
+/// made here says so instead of showing an empty frame in silence.
+#[test]
+fn a_web_frame_that_is_not_drawn_is_said() {
+    covers!("cli:paged export", "script:paged.exportDocument");
+    let fx = Fx::new("conformance-web-frame");
+    fx.seeded("seed.paged");
+    let out = script(
+        &fx,
+        r#"const d = paged.open("seed.paged");
+           console.log(d.export("before.pdf").diagnostics.length);
+           paged.setPluginMetadata("rectangle:u5", "x-paged:media.paged.web",
+             JSON.stringify({ v: 1, data: { html: "<p>Hello</p>" } }));
+           console.log(d.export("script.pdf").diagnostics.join("|"));
+           d.save("web.paged");"#,
+    );
+    assert_eq!(out[0], "0");
+    assert!(out[1].contains("1 web frame(s) hold HTML"), "{}", out[1]);
+    assert!(out[1].contains("(u5)"), "{}", out[1]);
+    for args in [
+        ["export", "web.paged", "-o", "cli.pdf"],
+        ["render", "web.paged", "-o", "cli.png"],
+    ] {
+        let run = fx.run(&args).code(0);
+        assert!(run.stderr.contains("web frame(s) hold HTML"), "{args:?}");
+    }
+}
+
+/// A sign-off that names no time is dated by the wall clock through both
+/// doors: the approval's `at` is milliseconds since 1970.
+#[test]
+fn a_sign_off_is_dated_by_the_wall_clock() {
+    covers!("cli:paged sign-off", "script:paged.signOff");
+    let fx = Fx::new("conformance-sign-off-clock");
+    fx.run(&["new", "-o", "blank.paged"]).code(0);
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as f64
+    };
+    let before = now();
+    let out = script(
+        &fx,
+        r#"const d = paged.open("blank.paged");
+           paged.setDocumentMetadata("x-paged:contract", JSON.stringify({ v: 1, data: {
+             standard: "pdf17", approval: { status: "draft", reviewers: [] } } }));
+           d.save("draft.paged");
+           console.log(JSON.stringify(d.signOff({ by: "Ada Reader" })));"#,
+    );
+    let cli = fx
+        .run(&[
+            "sign-off",
+            "draft.paged",
+            "--by",
+            "Ada Reader",
+            "-o",
+            "cli.paged",
+            "--json",
+        ])
+        .code(0)
+        .json();
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    for (door, report) in [("script", &ours), ("cli", &cli)] {
+        let at = report["signatures"][0]["at"].as_f64().unwrap();
+        assert!(
+            (before..=now()).contains(&at),
+            "{door}: signed at {at}, not between {before} and now"
+        );
+    }
 }
 
 #[test]

@@ -591,6 +591,8 @@ struct DocumentAssets {
     container: bool,
     /// The index, once read: `Err` says why there is none.
     index: Option<std::result::Result<Value, String>>,
+    /// The asset columns whose pictures go through actions, once read.
+    actions: Option<std::collections::BTreeMap<String, Vec<String>>>,
 }
 
 impl DocumentAssets {
@@ -598,7 +600,23 @@ impl DocumentAssets {
         DocumentAssets {
             container,
             index: None,
+            actions: None,
         }
+    }
+
+    /// The actions the asset column `binding` reads sends its pictures
+    /// through, none when it reads no such column.
+    fn actions_of(&mut self, session: &mut Session, binding: &Binding) -> Option<&[String]> {
+        let Binding::Image { query, expr, .. } = binding else {
+            return None;
+        };
+        if !self.container {
+            return None;
+        }
+        self.actions
+            .get_or_insert_with(|| carried::column_actions(session))
+            .get(&format!("{}.{}", query.as_str(), expr.trim()))
+            .map(Vec::as_slice)
     }
 
     /// The bytes a `.paged` carries for `reference` (an asset column's

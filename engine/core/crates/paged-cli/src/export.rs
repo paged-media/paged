@@ -73,12 +73,19 @@ pub struct PdfOptions {
     /// The marks' distance from the trim, in points (default 6).
     #[arg(long, value_name = "PT")]
     pub marks_offset: Option<f32>,
-    /// 0-based inclusive page range, e.g. `0-9`.
+    /// A page or a range by number, e.g. `3` or `1-9` (counted from 1).
     #[arg(long, value_name = "FROM-TO")]
     pub pages: Option<String>,
+    /// The document title written into the PDF, instead of the document's.
+    #[arg(long, value_name = "TEXT")]
+    pub title: Option<String>,
     /// Write the document's bookmarks as the PDF outline.
     #[arg(long)]
     pub bookmarks: bool,
+    /// Write the PDF outline from the document's headings (paragraphs whose
+    /// style maps to H1 to H6); wins over --bookmarks.
+    #[arg(long)]
+    pub heading_outline: bool,
     /// Create Tagged PDF: a structure tree of stories and paragraphs,
     /// as InDesign's "Create Tagged PDF" writes it.
     #[arg(long)]
@@ -129,6 +136,10 @@ pub struct PdfOptions {
     /// its glyphs (default: always subset).
     #[arg(long, value_name = "PERCENT")]
     pub font_subset_below: Option<f32>,
+    /// A font whose licence forbids embedding: `outline` (the default: its
+    /// text as outlines) or `fail` (the export is refused).
+    #[arg(long, value_name = "POLICY")]
+    pub restricted_font_policy: Option<String>,
     /// A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X
     /// levels fix their own.
     #[arg(long, value_name = "VERSION")]
@@ -227,7 +238,9 @@ impl PdfOptions {
             marks_offset: self.marks_offset,
             page_from,
             page_to,
+            title: self.title.clone(),
             bookmarks: self.bookmarks,
+            heading_outline: self.heading_outline,
             tagged: self.tagged,
             articles_reading_order: self.articles_reading_order,
             comments: self.comments,
@@ -245,6 +258,7 @@ impl PdfOptions {
             image_compression: self.image_compression.clone(),
             jpeg_quality: self.jpeg_quality,
             font_subset_below: self.font_subset_below,
+            restricted_font_policy: self.restricted_font_policy.clone(),
             pdf_version: self.pdf_version.clone(),
             hyperlinks: self.no_hyperlinks.then_some(false),
             include_slug: self.include_slug,
@@ -374,7 +388,7 @@ mod tests {
             let flag = format!("--{long}");
             let args = match (arg.get_action().takes_values(), long) {
                 (false, _) => vec![flag.as_str()],
-                (true, "pages") => vec![flag.as_str(), "0-1"],
+                (true, "pages") => vec![flag.as_str(), "1-2"],
                 (true, "bleed" | "slug") => vec![flag.as_str(), "3,3,3,3"],
                 (true, "standard") => vec![flag.as_str(), "pdfx4"],
                 (true, _) => vec![flag.as_str(), "3"],

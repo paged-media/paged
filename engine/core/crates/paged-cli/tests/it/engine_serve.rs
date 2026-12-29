@@ -195,6 +195,29 @@ fn exports_pdf_alone_and_beside_the_paged() {
         .unwrap()
         .starts_with(b"%PDF-"));
 
+    // The options are the host's: a profile and the marks reach the PDF, the
+    // engine message's own spellings are read, and an unknown one is refused.
+    let export = |pdf: Value| {
+        call(
+            s.port,
+            &json!({ "file": s.file, "export": { "format": "pdf", "pdf": pdf } }),
+        )
+    };
+    let (status, out) = export(json!({ "marks": true, "title": "Proof" }));
+    assert_eq!(status, 200, "{out}");
+    let marked = b64.decode(out["file"].as_str().unwrap()).unwrap();
+    assert!(String::from_utf8_lossy(&marked).contains("/TrimBox"));
+    let (_, out) = export(json!({ "cropMarks": true, "marksOffsetPt": 6 }));
+    assert!(out["error"].is_null(), "{out}");
+    let (status, out) = export(json!({ "profile": "print" }));
+    assert_eq!(status, 422, "PDF/X-4 needs an output intent: {out}");
+    let (status, out) = export(json!({ "nosuchoption": 1 }));
+    assert_eq!(status, 400, "{out}");
+    assert!(
+        out["error"].as_str().unwrap().contains("nosuchoption"),
+        "{out}"
+    );
+
     let (status, out) = call(s.port, &json!({ "file": s.file, "export": "docx" }));
     assert_eq!(status, 422, "an unknown export format is refused: {out}");
     assert!(out["error"].as_str().unwrap().contains("docx"), "{out}");

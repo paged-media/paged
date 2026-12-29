@@ -23,6 +23,8 @@
 //! is inline; a large one is a part of its own, named by the SHA-256 of its
 //! bytes. An IDML package carries no parts.
 
+use std::collections::BTreeMap;
+
 use data_core::Locale;
 use serde::Deserialize;
 
@@ -80,6 +82,38 @@ struct SessionPart {
     locale: Option<String>,
     #[serde(default)]
     data: Vec<StoredFile>,
+    /// The asset columns (data ADR 563), by `<query>.<field>`.
+    #[serde(default)]
+    assets: BTreeMap<String, AssetColumn>,
+}
+
+/// What an asset column does with its pictures.
+#[derive(Deserialize)]
+struct AssetColumn {
+    #[serde(default)]
+    chain: Vec<ActionStep>,
+}
+
+#[derive(Deserialize)]
+struct ActionStep {
+    action: String,
+}
+
+/// The actions the document's asset columns send their pictures through
+/// before one is placed, by `<query>.<field>`; the columns without any are
+/// left out.
+pub(super) fn column_actions(session: &mut Session) -> BTreeMap<String, Vec<String>> {
+    // A part that cannot be read is refused where its files are ([`complete`]).
+    let part = read_part(session, SESSION_PART).ok().flatten();
+    part.and_then(|bytes| serde_json::from_slice::<SessionPart>(&bytes).ok())
+        .map(|kept| {
+            kept.assets
+                .into_iter()
+                .filter(|(_, column)| !column.chain.is_empty())
+                .map(|(key, column)| (key, column.chain.into_iter().map(|s| s.action).collect()))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 #[derive(Deserialize)]

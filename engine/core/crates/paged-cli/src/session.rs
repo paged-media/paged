@@ -92,7 +92,7 @@ use paged_canvas::PageId;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use paged_host::{Notice, OpenOptions, OpenOptionsExt};
+use paged_host::{OpenOptions, OpenOptionsExt};
 
 use crate::engine::Session;
 use crate::expect_reply;
@@ -179,10 +179,10 @@ enum Request {
     Export {
         format: String,
         out: String,
-        /// `ExportPdfWireOptions` as a JSON object, for `format:"pdf"`.
-        /// Absent = the dialog's defaults.
+        /// The host's PDF options, for `format:"pdf"`: what `paged export`
+        /// and a script's export take. Absent = their defaults.
         #[serde(default)]
-        options: Option<Value>,
+        options: Option<paged_host::PdfExportOptions>,
     },
     Quit,
 }
@@ -552,44 +552,19 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             out,
             options,
         } => {
-            let bytes = match format.as_str() {
-                "idml" => {
-                    let idml = paged_host::export::export_idml(&mut live.session, None)?;
-                    for loss in idml.lost {
-                        live.session.notice(Notice::IdmlLoss {
-                            message: loss.message,
-                        });
-                    }
-                    idml.bytes
-                }
-                // The container scheme tracks the engine wire protocol;
-                // the export kind stamps the binary's own version.
-                "paged" => paged_host::export::export_paged(&mut live.session)?,
-                "pdf" => export_pdf(&mut live.session, options)?,
-                other => {
-                    return Err(anyhow!(
-                        "unsupported export format '{other}' (idml|paged|pdf)"
-                    ))
-                }
-            };
+            let kind = paged_host::ExportFormat::parse(&format)
+                .ok_or_else(|| anyhow!("unsupported export format '{format}' (idml|paged|pdf)"))?;
+            if options.is_some() && kind != paged_host::ExportFormat::Pdf {
+                return Err(anyhow!("`options` are a PDF's: the format is {format}"));
+            }
+            let bytes =
+                paged_host::export::export(&mut live.session, kind, &options.unwrap_or_default())?;
             let byte_count = bytes.len();
             paged_host::write_whole(&out, &bytes)?;
             Ok(json!({ "ok": true, "out": out, "format": format, "bytes": byte_count }))
         }
         Request::Quit => unreachable!("quit is handled in the main loop"),
     }
-}
-
-/// Export the live model to PDF through the host's export, the same
-/// begin/page/finish session the editor's Export dialog drives. The
-/// options are the wire's own (`ExportPdfWireOptions`), as the protocol
-/// has always taken them; the writer's diagnostics are not printed here.
-fn export_pdf(session: &mut Session, options: Option<Value>) -> Result<Vec<u8>> {
-    let wire: paged_canvas::channel::ExportPdfWireOptions = match options {
-        Some(v) => serde_json::from_value(v).context("`options` is not ExportPdfWireOptions")?,
-        None => Default::default(),
-    };
-    Ok(paged_host::export::export_pdf(session, wire)?.bytes)
 }
 
 /// Resolve a `render`/page reference that is either a zero-based page

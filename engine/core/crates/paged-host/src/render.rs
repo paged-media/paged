@@ -53,29 +53,20 @@ pub fn resolve_page(ids: &[PageId], spec: &str) -> Result<PageId> {
         .ok_or_else(|| Error::invalid(format!("no page with id {spec:?}")))
 }
 
-/// Pages by number, `1-3,5` (1-based, inclusive), as 0-based indices in
-/// the order given, each once.
+/// Pages by number, `1-3,5` or `all` (1-based, inclusive), as 0-based
+/// indices in the order given, each once: the one spelling of a page list on
+/// every surface.
 pub fn parse_page_list(spec: &str, count: usize) -> Result<Vec<usize>> {
+    if spec.trim().eq_ignore_ascii_case("all") {
+        return Ok((0..count).collect());
+    }
     let mut out: Vec<usize> = Vec::new();
     for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
-        let (from, to) = match part.split_once('-') {
-            Some((a, b)) => (a.trim(), b.trim()),
-            None => (part, part),
-        };
-        let number = |s: &str| -> Result<usize> {
-            let n: usize = s
-                .parse()
-                .map_err(|_| Error::invalid(format!("pages: {part:?} is not a page number")))?;
-            if n == 0 || n > count {
-                return Err(Error::invalid(format!("pages: page {n} of {count}")));
-            }
-            Ok(n - 1)
-        };
-        let (from, to) = (number(from)?, number(to)?);
-        if from > to {
-            return Err(Error::invalid(format!("pages: {part:?} runs backwards")));
+        let (from, to) = page_span(part)?;
+        if to > count {
+            return Err(Error::invalid(format!("pages: page {to} of {count}")));
         }
-        for i in from..=to {
+        for i in from - 1..to {
             if !out.contains(&i) {
                 out.push(i);
             }
@@ -85,6 +76,33 @@ pub fn parse_page_list(spec: &str, count: usize) -> Result<Vec<usize>> {
         return Err(Error::invalid("pages: no page named"));
     }
     Ok(out)
+}
+
+/// One part of a page list, `3` or `1-3`, as the numbers it says: 1-based,
+/// inclusive, forwards.
+pub(crate) fn page_span(part: &str) -> Result<(usize, usize)> {
+    let number = |s: &str| -> Result<usize> {
+        match s.trim().parse() {
+            Ok(0) => Err(Error::invalid(format!(
+                "pages: {part:?}: pages count from 1"
+            ))),
+            Ok(n) => Ok(n),
+            Err(_) => Err(Error::invalid(format!(
+                "pages: {part:?} is not a page number"
+            ))),
+        }
+    };
+    let (from, to) = match part.split_once('-') {
+        Some((a, b)) => (number(a)?, number(b)?),
+        None => {
+            let n = number(part)?;
+            (n, n)
+        }
+    };
+    if from > to {
+        return Err(Error::invalid(format!("pages: {part:?} runs backwards")));
+    }
+    Ok((from, to))
 }
 
 /// Rasterise the page `page_id`, `width_pt` wide, at `dpi`, sized the
@@ -201,6 +219,7 @@ pub fn render_pages(
         return Err(Error::invalid("the resolution is a positive number"));
     }
     check_options(opts, format)?;
+    session.notice_web_frames();
     let count = handle.page_ids.len();
     let subjects = subjects(session, handle, opts, count)?;
     // CLI-1: `all` always writes `<dir>/page-NNN.png`, however many
@@ -781,6 +800,7 @@ mod tests {
     fn a_page_list_names_pages_once_in_order() {
         assert_eq!(parse_page_list("1-3,5", 6).unwrap(), vec![0, 1, 2, 4]);
         assert_eq!(parse_page_list("4, 2-4", 6).unwrap(), vec![3, 1, 2]);
+        assert_eq!(parse_page_list("All", 3).unwrap(), vec![0, 1, 2]);
         assert!(parse_page_list("0", 6).is_err());
         assert!(parse_page_list("3-1", 6).is_err());
         assert!(parse_page_list("7", 6).is_err());

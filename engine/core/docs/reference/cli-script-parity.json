@@ -1186,9 +1186,21 @@
         },
         {
           "fields": [
+            "title"
+          ],
+          "flag": "title"
+        },
+        {
+          "fields": [
             "bookmarks"
           ],
           "flag": "bookmarks"
+        },
+        {
+          "fields": [
+            "headingOutline"
+          ],
+          "flag": "heading-outline"
         },
         {
           "fields": [
@@ -1297,6 +1309,12 @@
             "fontSubsetBelow"
           ],
           "flag": "font-subset-below"
+        },
+        {
+          "fields": [
+            "restrictedFontPolicy"
+          ],
+          "flag": "restricted-font-policy"
         },
         {
           "fields": [

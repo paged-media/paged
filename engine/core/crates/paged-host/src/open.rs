@@ -336,19 +336,21 @@ impl DocSession {
                 .ok()
                 .and_then(|m| m.color_settings_state().cmyk_profile_name.clone());
             if active.as_deref() != Some(name.as_str()) {
-                let reply = self.send(MainToWorkerKind::Mutate(
-                    paged_canvas::channel::Mutation::SetColorSettings {
-                        cmyk_profile_name: Some(name.clone()),
-                        rgb_policy: None,
-                        // The calibrated default the fidelity gate
-                        // converts with; both lanes must agree.
-                        intent: Some("RelativeColorimetric".to_string()),
-                        bpc: Some(true),
-                        output_intent_profile_name: None,
-                    },
-                ))?;
-                expect_reply!(reply, WorkerToMainKind::MutationApplied { .. } => (),
-                    format!("make {name:?} the working space"))?;
+                let settings = paged_canvas::channel::Mutation::SetColorSettings {
+                    cmyk_profile_name: Some(name.clone()),
+                    rgb_policy: None,
+                    // The calibrated default the fidelity gate
+                    // converts with; both lanes must agree.
+                    intent: Some("RelativeColorimetric".to_string()),
+                    bpc: Some(true),
+                    output_intent_profile_name: None,
+                };
+                // Part of opening it: nothing for an undo to take back.
+                self.model_mut()?
+                    .apply_opening_setting(&settings)
+                    .map_err(|e| {
+                        Error::engine(format!("make {name:?} the working space: {e:?}"))
+                    })?;
             }
         }
 

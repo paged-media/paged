@@ -298,10 +298,20 @@ impl App {
 
     /// A new, untitled document: what `paged new` makes.
     pub fn create_document(&mut self, spec: &NewDocument) -> Result<DocHandle> {
+        self.create_document_with(spec, &OpenOptions::default())
+    }
+
+    /// [`App::create_document`] with the faces and the colour profile
+    /// `options` adds to the host's.
+    pub fn create_document_with(
+        &mut self,
+        spec: &NewDocument,
+        options: &OpenOptions,
+    ) -> Result<DocHandle> {
         // Engine ADR 1357 — the profile it names, under it.
         let spec = &crate::profiles::resolve_document_with(spec, &self.profiles)?;
         let (width_pt, height_pt) = spec.page_size().map_err(host_error)?;
-        let assets = self.assets_with(&OpenOptions::default());
+        let assets = self.assets_with(options);
         let mut session = DocSession::with_sink(self.notices);
         session.register_fonts(&assets)?;
         // A new document has no folder: its links are found in the link
@@ -389,11 +399,21 @@ impl App {
         format: ExportFormat,
         pdf: &PdfExportOptions,
     ) -> Result<u64> {
-        let pdf = crate::profiles::resolve_pdf_with(pdf, &self.profiles)?;
-        let session = self.session(doc)?;
-        let bytes = crate::export::export(session, format, &pdf)?;
+        let bytes = self.export_bytes(doc, format, pdf)?;
         crate::write_whole(path, &bytes)?;
         Ok(bytes.len() as u64)
+    }
+
+    /// [`App::export_file`]'s bytes, for a surface that answers them
+    /// instead of writing a file.
+    pub fn export_bytes(
+        &mut self,
+        doc: DocHandle,
+        format: ExportFormat,
+        pdf: &PdfExportOptions,
+    ) -> Result<Vec<u8>> {
+        let pdf = crate::profiles::resolve_pdf_with(pdf, &self.profiles)?;
+        crate::export::export(self.session(doc)?, format, &pdf)
     }
 
     /// Render pages to PNG at the native `out`: what `paged render` writes.
@@ -586,12 +606,21 @@ fn apply_layout(
         .iter()
         .map(|p| Address::Page { id: p.0.clone() })
         .collect();
-    for page in &pages {
-        if let Some([t, l, b, r]) = spec.margins {
-            sets.push((page.clone(), "pageMarginTop", t));
-            sets.push((page.clone(), "pageMarginLeft", l));
-            sets.push((page.clone(), "pageMarginBottom", b));
-            sets.push((page.clone(), "pageMarginRight", r));
+    for (n, page) in pages.iter().enumerate() {
+        if let Some([top, inside, bottom, outside]) = spec.margins {
+            // A left-hand page (every second page of facing spreads) binds
+            // on its right: its inside margin is its right one (engine ADR
+            // 1307).
+            let verso = spec.facing && n % 2 == 1;
+            let (left, right) = if verso {
+                (outside, inside)
+            } else {
+                (inside, outside)
+            };
+            sets.push((page.clone(), "pageMarginTop", top));
+            sets.push((page.clone(), "pageMarginLeft", left));
+            sets.push((page.clone(), "pageMarginBottom", bottom));
+            sets.push((page.clone(), "pageMarginRight", right));
         }
         if let Some(n) = spec.columns {
             sets.push((page.clone(), "pageColumnCount", n as f32));
@@ -1173,6 +1202,12 @@ impl DocumentHost for App {
 
     fn now_ms(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    fn unix_ms(&self) -> f64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
     }
 
     fn links(&mut self, doc: DocHandle) -> std::result::Result<Vec<LinkInfo>, HostError> {

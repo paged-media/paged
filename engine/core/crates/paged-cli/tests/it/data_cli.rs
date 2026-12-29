@@ -711,6 +711,50 @@ fn data_apply_places_a_document_asset_id_from_the_paged_container__feat__data_bi
     );
 }
 
+/// Data ADR 563 — an asset column's actions make the picture (a background
+/// removed, a crop): a run without them leaves the frame alone and says so,
+/// it never places the file as it came.
+#[test]
+fn data_apply_places_no_picture_whose_column_runs_actions__feat__data_bind_labels_native() {
+    let d = dir("asset-actions");
+    let lowered = lowered_document(&d);
+    let bindings: serde_json::Value =
+        serde_json::from_str(&ok(paged(&["data", "bindings", s(&lowered), "--json"]))).unwrap();
+    let photo = bindings["bindings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == "photo")
+        .unwrap_or_else(|| panic!("{bindings:#}"))
+        .clone();
+    let query = photo["query"].as_str().unwrap();
+    let session = d.join("session.json");
+    let doc = d.join("actions.paged");
+    let with_columns = |column: serde_json::Value| {
+        let part = serde_json::json!({ "v": 1, "assets": { format!("{query}.photo"): column } });
+        std::fs::write(&session, part.to_string()).unwrap();
+        ok(paged(&[
+            "parts",
+            "write",
+            s(&lowered),
+            "paged/media.paged.data/session.json",
+            s(&session),
+            "--save",
+            s(&doc),
+        ]));
+        row(&apply_lowered(&d, &doc, "0", &d.join("out.paged")), "photo").clone()
+    };
+    let acted = with_columns(serde_json::json!({
+        "chain": [{ "action": "image.removeBackground", "params": {} }]
+    }));
+    assert_eq!(acted["outcome"], "notHeadless", "{acted:#}");
+    let why = acted["message"].as_str().unwrap();
+    assert!(why.contains("image.removeBackground"), "{why}");
+    // A column without actions is placed as before.
+    let plain = with_columns(serde_json::json!({ "chain": [] }));
+    assert_eq!(plain["outcome"], "written", "{plain:#}");
+}
+
 #[test]
 fn data_apply_refuses_an_asset_part_whose_bytes_do_not_match_its_name__feat__data_bind_labels_native(
 ) {

@@ -5035,6 +5035,7 @@ dependencies = [
  "paged-gen",
  "paged-host-api",
  "paged-mutate",
+ "paged-pixel",
  "paged-renderer",
  "paged-template",
  "paged-test-resources",

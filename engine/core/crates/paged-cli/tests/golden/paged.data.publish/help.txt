@@ -76,10 +76,16 @@ Options:
           The marks' distance from the trim, in points (default 6)
 
       --pages <FROM-TO>
-          0-based inclusive page range, e.g. `0-9`
+          A page or a range by number, e.g. `3` or `1-9` (counted from 1)
+
+      --title <TEXT>
+          The document title written into the PDF, instead of the document's
 
       --bookmarks
           Write the document's bookmarks as the PDF outline
+
+      --heading-outline
+          Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks
 
       --tagged
           Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's "Create Tagged PDF" writes it
@@ -119,6 +125,9 @@ Options:
 
       --font-subset-below <PERCENT>
           Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)
+
+      --restricted-font-policy <POLICY>
+          A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)
 
       --pdf-version <VERSION>
           A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own
