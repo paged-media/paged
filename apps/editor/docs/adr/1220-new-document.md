@@ -60,8 +60,8 @@ blank page and rely on it creating one at once.
 
 - F-04 closes: a new document starts at the reader's paper, in their unit, with margins,
   columns and bleed, remembered for the next one.
-- Undo right after Create steps back through the setup to the blank page (one step), as it does
-  after an import.
+- Undo right after Create stepped back through the setup to the blank page (one step), as it does
+  after an import. Not any more: see the amendment of 2026-12-29.
 - Facing pages wait for an engine operation; when one exists the dialog offers the switch and
   the preview draws the spread.
 - Tests: `packages/shell/test/state/new-document-presets.test.ts` (presets, paper, validation,
@@ -120,3 +120,13 @@ does. Test: `packages/shell/test/chrome/new-document-dialog.dom.test.tsx` (DL-13
 With nothing remembered the dialog opens on Print, not Custom, with the same default setup in its
 fields. On Letter every length a preset fills in is a round one in inches (a 0.25 in gutter, not
 5 mm shown as 0.197 in).
+
+## Amendment (2026-12-29): a new document has nothing to undo
+
+Undo right after Create took the margins, the columns and the pages away, in a document the user
+had not touched. Creating is not an edit: once the setup is applied the undo list starts empty
+(`CanvasClient.startHistory`, engine ADR 1030). This replaces "one step" in the
+consequences above. A setup the engine refused part way keeps its steps, so what it wrote can be
+taken back; an import keeps its steps too. Tests: `apps/canvas/test/shell/document-replace.dom.test.tsx`
+("a new document's margins, columns and pages are no undo step") and
+`apps/canvas/tests/e2e/new-document-dialog.spec.ts`.
