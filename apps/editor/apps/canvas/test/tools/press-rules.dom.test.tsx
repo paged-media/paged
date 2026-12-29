@@ -272,6 +272,33 @@ describe("something locked", () => {
     expect(dumpDiff(before, await m.dump())).toEqual([]);
   });
 
+  test("a quick drag, moving before the engine has refused it, says only that", async () => {
+    const m = await targets();
+    await m.g.tool("paged.tool.select").click(on(T.locked.at)).settle();
+    const box = m.host().getBoundingClientRect();
+    const cam = m.client.camera.read();
+    const at = (dx: number): [number, number] => [
+      box.left + T.locked.at[0] * cam.scale + cam.tx + dx,
+      box.top + T.locked.at[1] * cam.scale + cam.ty,
+    ];
+    // The hand does not wait for the engine: moves come between its answers.
+    let before: string | null = null;
+    await act(async () => {
+      send(m, "pointerdown", at(0));
+      for (let i = 1; i <= 200; i++) {
+        send(m, "pointermove", at(20 + (i % 10)));
+        await Promise.resolve();
+        before ??= readout(m);
+      }
+    });
+    expect(before, "a readout stood before the answer").not.toBeNull();
+    await m.settle();
+    await pointer(m, "pointermove", at(40));
+    expect(readout(m)).toBe("Locked");
+    await pointer(m, "pointerup", at(40));
+    expect(readout(m)).toBeNull();
+  });
+
   test("dragged from while not selected, begins a marquee", async () => {
     const m = await targets();
     await m.g

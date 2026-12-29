@@ -409,6 +409,8 @@ export function usePressSessions(
     if (holding) {
       if (refusedAsLocked(err)) lockedRef.current = drag.startPointer;
       dropDrag();
+      // The hand did not wait for the answer: the readout may be up.
+      readout.hide();
       setSnapLines([]);
       closeSession("abort", reason);
     }
