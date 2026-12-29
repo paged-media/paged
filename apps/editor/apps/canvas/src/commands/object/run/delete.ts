@@ -19,7 +19,7 @@
 
 // Delete: the selection in one batch.
 
-import type { SceneTreeNode } from "@paged-media/client";
+import type { ElementId, SceneTreeNode } from "@paged-media/client";
 import { t } from "@paged-media/strings";
 import { M } from "../messages";
 import type { ObjectCommandDeps } from "../deps";
@@ -29,13 +29,14 @@ import {
   refusalOf,
   refused,
 } from "../report";
-import { isPageItem } from "../plans/tree";
+import { elementKey, isPageItem } from "../plans/tree";
 import { deletePlan } from "../plans/delete";
 
 /**
  * Delete every selected page item in ONE batch — one undo step brings
- * all of them back, at the z slots they left. Afterwards the selection
- * is empty.
+ * all of them back, at the z slots they left. Afterwards nothing of it is
+ * selected. Cut names its `items`: what it copied, whatever is selected by
+ * then, and that stays selected.
  *
  * Two ways this ends without deleting, each of them reported:
  *
@@ -46,9 +47,12 @@ import { deletePlan } from "../plans/delete";
  *    atomic, so a refusal deletes nothing; the engine's sentence is
  *    surfaced verbatim.
  */
-export async function deleteSelection(deps: ObjectCommandDeps): Promise<void> {
+export async function deleteSelection(
+  deps: ObjectCommandDeps,
+  items: readonly ElementId[] = deps.getSelection(),
+): Promise<void> {
   if (blockedByEditContext(deps, "Delete")) return;
-  const selection = [...deps.getSelection()];
+  const selection = [...items];
   if (!selection.some(isPageItem)) return;
 
   // The tree is not optional here the way it is for Arrange: without
@@ -79,5 +83,8 @@ export async function deleteSelection(deps: ObjectCommandDeps): Promise<void> {
     return;
   }
 
-  await deps.setSelection([]);
+  const gone = new Set([...selection, ...plan.removed].map(elementKey));
+  await deps.setSelection(
+    deps.getSelection().filter((id) => !gone.has(elementKey(id))),
+  );
 }

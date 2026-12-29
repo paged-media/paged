@@ -182,6 +182,9 @@ describe("two documents in one engine instance (ADR 1250)", () => {
     expect(await a.press("cmd+c")).toBe(true);
     await settle(a);
     expect(pageItemClipboard.current()?.count).toBe(1);
+    // The page has one system clipboard; each harness brings its own.
+    const { text, html, svg } = a.hostApp.systemClipboard;
+    Object.assign(b.hostApp.systemClipboard, { text, html, svg });
 
     await b.invoke("paged.edit.paste");
     await settle(b);

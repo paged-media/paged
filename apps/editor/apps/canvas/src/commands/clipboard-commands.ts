@@ -35,7 +35,12 @@
 // copies on the view (InDesign's Paste) and Paste in Place keeps their
 // position on the page; both land on the page in view, on top of its
 // stacking order, as one undo step, and select what they made. Text from
-// elsewhere becomes a new text frame at the centre of the view. With a text
+// elsewhere becomes a new text frame at the centre of the view, and a
+// picture from elsewhere (a screenshot) is placed there, through Place.
+// Our own copy is pasted only while nothing says that the clipboard holds
+// something else since: a clipboard with content the editor cannot paste
+// says so, and a copy the browser would not write stays the newest one until
+// something else may have been copied (`clipboard-order.ts`). With a text
 // caret the keys are the story's (`useTextEditing`): copy and cut a range,
 // paste text into the story.
 //
@@ -65,6 +70,7 @@ import type {
   CommandContribution,
   KeybindingContribution,
   PagedEditor,
+  PlaceDropPayload,
   RouteContribution,
 } from "@paged-media/shell";
 import type {
@@ -74,9 +80,14 @@ import type {
   WorkerToMain,
 } from "@paged-media/client";
 import { viewportToDoc } from "@paged-media/client";
-import { placed, scoped, scopeOf } from "@paged-media/shell";
+import {
+  PLACE_DROPPED_COMMAND,
+  placed,
+  scoped,
+  scopeOf,
+} from "@paged-media/shell";
 
-import { copyDone, copying } from "./clipboard-order";
+import { clipboardChanges, copyDone, copying } from "./clipboard-order";
 import { objectVerbApplies, refusalOf } from "./object";
 import { currentPageTarget, TEXT_FRAME_SIZE_PT } from "./insert";
 import { defineMessages, t } from "@paged-media/strings";
@@ -93,6 +104,9 @@ const M = defineMessages("app.clipboardCommands", {
   nothingToCopy: "nothing to copy",
   needsDocument: "{verb} needs an open document.",
   clipboardEmpty: "{verb}: the clipboard holds nothing to paste.",
+  clipboardForeign:
+    "{verb}: the clipboard holds something that cannot be pasted here.",
+  pastedImage: "Pasted image",
   svgUnreadable: "{verb}: the clipboard's SVG could not be read: {error}",
   svgNothing: "{verb}: the clipboard's SVG draws nothing.",
   svgApproximated: "{verb} (SVG): {message} ({count}×)",
@@ -145,6 +159,10 @@ export interface PageItemClip {
   count: number;
   /** This copy's marker on the system clipboard. */
   token: string;
+  /** The browser would not write this copy to the system clipboard: how
+   *  often its content may have changed by then (`clipboardChanges`). What
+   *  is on it is older than this copy until that number moves. */
+  refusedAt?: number;
 }
 
 /** Where the commands report: the Problems channel (`report` in main). */
@@ -159,6 +177,16 @@ export interface ClipboardForms {
   text: string;
   html: string;
   svg?: string;
+  /** Read only: a picture, where there is no text and no drawing. */
+  image?: ClipboardImage;
+  /** Read only: it holds content of a type the editor does not read. */
+  other?: true;
+}
+
+/** A picture on the system clipboard, as its encoded bytes. */
+export interface ClipboardImage {
+  bytes: Uint8Array;
+  mimeType: string;
 }
 
 /** The system clipboard, as far as the browser lets us reach it. Injected
@@ -227,6 +255,9 @@ export type ClipboardContent =
   | { kind: "items"; snippet: string }
   | { kind: "svg"; svg: string }
   | { kind: "text"; text: string }
+  | { kind: "image"; image: ClipboardImage }
+  /** Something the editor cannot paste. */
+  | { kind: "foreign" }
   | { kind: "empty" };
 
 /** `text` when it is an SVG document (an XML declaration, comments and a
@@ -243,44 +274,56 @@ export function svgDocumentOf(text: string | undefined): string | null {
 }
 
 /** Decide what a paste pastes. The system clipboard wins when it holds
- *  something newer than our copy (no marker, or another copy's); our copy
- *  (internal) when the clipboard still carries its marker, or when the
- *  browser will not let us read the clipboard at all. */
+ *  something newer than our copy (no marker, or another copy's), also when
+ *  that is nothing the editor can paste; our copy (internal) when the
+ *  clipboard still carries its marker, or when the browser will not let us
+ *  read the clipboard at all. */
 export function resolvePaste(
   system: ClipboardForms | null,
   internal: PageItemClip | null,
 ): ClipboardContent {
-  if (system) {
-    const marker = new RegExp(`${MARKER_ATTR}="([^"]+)"`).exec(system.html);
-    if (marker) {
-      if (internal && marker[1] === internal.token)
-        return { kind: "items", snippet: internal.snippet };
-      const carried = new RegExp(`${SNIPPET_ATTR}="([^"]+)"`).exec(system.html);
-      const snippet = carried ? fromBase64(carried[1]) : null;
-      if (snippet) return { kind: "items", snippet };
-    }
-    if (system.text) {
-      // Our own plain text with the marker lost on the way (a browser
-      // that keeps text/plain only) is still our copy.
-      if (
-        internal &&
-        !marker &&
-        system.text === plainTextOf(internal) &&
-        !system.html
-      )
-        return { kind: "items", snippet: internal.snippet };
-    }
-    // Vectors (ADR 289): plain text that is an SVG document first (the
-    // source as written; the browser's `image/svg+xml` is sanitised, its
-    // `<style>` dropped), then the SVG flavour itself.
-    const svg = svgDocumentOf(system.text) ?? svgDocumentOf(system.svg);
-    if (svg) return { kind: "svg", svg };
-    if (system.text)
-      return { kind: "text", text: system.text.replace(/\r\n?/g, "\n") };
-    if (marker && internal) return { kind: "items", snippet: internal.snippet };
+  const ours: ClipboardContent = internal
+    ? { kind: "items", snippet: internal.snippet }
+    : { kind: "empty" };
+  if (!system) return ours;
+  const marker = new RegExp(`${MARKER_ATTR}="([^"]+)"`).exec(system.html);
+  if (marker) {
+    // An earlier copy of this page still there: the browser refused to
+    // write the one after it, which is ours.
+    if (
+      internal &&
+      (marker[1] === internal.token || marker[1]!.startsWith(`${SESSION}:`))
+    )
+      return ours;
+    const carried = new RegExp(`${SNIPPET_ATTR}="([^"]+)"`).exec(system.html);
+    const snippet = carried ? fromBase64(carried[1]) : null;
+    if (snippet) return { kind: "items", snippet };
   }
-  if (internal) return { kind: "items", snippet: internal.snippet };
-  return { kind: "empty" };
+  // Our own plain text with the marker lost on the way (a browser that
+  // keeps text/plain only) is still our copy.
+  if (
+    internal &&
+    system.text &&
+    !system.html &&
+    system.text === plainTextOf(internal)
+  )
+    return ours;
+  // Vectors (ADR 289): plain text that is an SVG document first (the
+  // source as written; the browser's `image/svg+xml` is sanitised, its
+  // `<style>` dropped), then the SVG flavour itself.
+  const svg = svgDocumentOf(system.text) ?? svgDocumentOf(system.svg);
+  if (svg) return { kind: "svg", svg };
+  if (system.text)
+    return { kind: "text", text: system.text.replace(/\r\n?/g, "\n") };
+  if (system.image) return { kind: "image", image: system.image };
+  if (system.other || system.html.trim()) return { kind: "foreign" };
+  // Nothing the browser names. Our copy put text there, if it had any: with
+  // that gone, something else came since (files, say).
+  const replaced =
+    internal !== null &&
+    internal.refusedAt === undefined &&
+    plainTextOf(internal) !== "";
+  return replaced ? { kind: "foreign" } : ours;
 }
 
 /** The SVG MIME type of the async clipboard (Chromium 124+ writes it as
@@ -352,6 +395,7 @@ export function browserClipboard(): SystemClipboard {
           let text = "";
           let html = "";
           let svg = "";
+          let picture: { item: ClipboardItem; type: string } | null = null;
           for (const item of items) {
             if (!text && item.types.includes("text/plain"))
               text = await (await item.getType("text/plain")).text();
@@ -359,8 +403,31 @@ export function browserClipboard(): SystemClipboard {
               html = await (await item.getType("text/html")).text();
             if (!svg && item.types.includes(SVG_MIME))
               svg = await (await item.getType(SVG_MIME)).text();
+            const type = item.types.find(
+              (t) => t.startsWith("image/") && t !== SVG_MIME,
+            );
+            if (type) picture ??= { item, type };
           }
-          return svg ? { text, html, svg } : { text, html };
+          if (svg) return { text, html, svg };
+          // A spreadsheet's cells or a word processor's text come with a
+          // picture of themselves: the picture is read only on its own.
+          if (picture && !text)
+            return {
+              text,
+              html,
+              image: {
+                bytes: new Uint8Array(
+                  await (
+                    await picture.item.getType(picture.type)
+                  ).arrayBuffer(),
+                ),
+                mimeType: picture.type,
+              },
+            };
+          const known = ["text/plain", "text/html"];
+          return items.some((i) => i.types.some((t) => !known.includes(t)))
+            ? { text, html, other: true }
+            : { text, html };
         }
         return { text: await cb.readText(), html: "" };
       } catch {
@@ -381,8 +448,14 @@ export interface ClipboardDeps {
    *  1212). */
   compat?: (losses: SvgReport["losses"]) => void;
   system: SystemClipboard;
-  /** Delete the selection as Object ▸ Delete does (Cut's second half). */
-  deleteSelection: () => Promise<void>;
+  /** Delete these items as Object ▸ Delete does (Cut's second half). */
+  deleteItems: (ids: readonly ElementId[]) => Promise<void>;
+  /** Place a picture as File ▸ Place does. Absent, or not offered by the
+   *  host: a pasted picture is nothing this editor can paste. */
+  placeImage?: (
+    paged: PagedEditor,
+    payload: PlaceDropPayload,
+  ) => Promise<unknown>;
 }
 
 const isPageItem = (id: ElementId): boolean =>
@@ -422,8 +495,8 @@ export async function copySelection(
   paged: PagedEditor,
   deps: ClipboardDeps,
   verb = "Copy",
+  ids = selectedItems(paged),
 ): Promise<PageItemClip | null> {
-  const ids = selectedItems(paged);
   if (ids.length === 0) {
     deps.report("info", t(M.needsItem, { verb: verbText(verb) }));
     return null;
@@ -454,12 +527,16 @@ export async function copySelection(
   pageItemClipboard.set(next);
   // Best effort: the internal copy stands whether or not the browser lets
   // us write the system clipboard.
-  await deps.system.write({
+  const writing = deps.system.write({
     text: plainTextOf(next),
     html: clipHtml(next),
     ...(svg ? { svg } : {}),
   });
-  return next;
+  const refusedAt = clipboardChanges();
+  if (await writing) return next;
+  const kept: PageItemClip = { ...next, refusedAt };
+  pageItemClipboard.set(kept);
+  return kept;
 }
 
 /** The copied items as one SVG document (ADR 289): the engine's
@@ -487,14 +564,15 @@ async function selectionSvg(
   }
 }
 
-/** Cut: copy, then delete the selection (one undo step: the delete). */
+/** Cut: copy, then delete what was copied (one undo step: the delete). The
+ *  copy takes several round trips; what is selected by then may be another
+ *  object. */
 export async function cutSelection(
   paged: PagedEditor,
   deps: ClipboardDeps,
 ): Promise<void> {
-  const copied = await copySelection(paged, deps, "Cut");
-  if (!copied) return;
-  await deps.deleteSelection();
+  const ids = selectedItems(paged);
+  if (await copySelection(paged, deps, "Cut", ids)) await deps.deleteItems(ids);
 }
 
 /** The page in view and the view's centre on it, in page space. */
@@ -545,8 +623,12 @@ async function selectMinted(
   }
 }
 
-/** Paste: our copy centred on the view (or in place), or text from
- *  elsewhere as a new text frame at the view's centre. */
+/** Does this editor offer Place (a host may not)? */
+const placesImages = (paged: PagedEditor): boolean =>
+  paged.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true;
+
+/** Paste: our copy centred on the view (or in place), or from elsewhere
+ *  text as a new text frame and a picture placed at the view's centre. */
 export async function pasteClipboard(
   paged: PagedEditor,
   deps: ClipboardDeps,
@@ -560,12 +642,22 @@ export async function pasteClipboard(
   }
   const at = viewCentre(paged);
   if (!at) return;
-  const content = resolvePaste(
-    await deps.system.read(),
-    pageItemClipboard.current(),
-  );
+  const clip = pageItemClipboard.current();
+  const newest = clip !== null && clip.refusedAt === clipboardChanges();
+  const content = resolvePaste(newest ? null : await deps.system.read(), clip);
   if (content.kind === "empty") {
     deps.report("info", t(M.clipboardEmpty, { verb: verbText(verb) }));
+    return;
+  }
+  if (content.kind === "image" && placesImages(paged) && deps.placeImage) {
+    await deps.placeImage(paged, {
+      file: { name: t(M.pastedImage), ...content.image },
+      centered: at,
+    });
+    return;
+  }
+  if (content.kind === "foreign" || content.kind === "image") {
+    deps.report("info", t(M.clipboardForeign, { verb: verbText(verb) }));
     return;
   }
   if (content.kind === "svg") {

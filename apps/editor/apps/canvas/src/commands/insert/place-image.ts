@@ -147,11 +147,14 @@ export function isPlaceDropPayload(
     typeof p.fillPage.pageId === "string" &&
     p.fillPage.widthPt > 0 &&
     p.fillPage.heightPt > 0;
+  const centered =
+    typeof p.centered?.pageId === "string" &&
+    p.centered.center.every(Number.isFinite);
   // A frame to fill names itself fully, or the payload is not one.
   const into =
     p.into === undefined ||
     (typeof p.into?.kind === "string" && typeof p.into?.id === "string");
-  return (at || fill) && into;
+  return (at || fill || centered) && into;
 }
 
 /** Smallest frame (pt) a place drag draws; a smaller box is a click. */
@@ -444,6 +447,12 @@ async function placeFile(
   const w = size.width * scale;
   const h = size.height * scale;
   const natural = size;
+
+  if (dropped?.centered) {
+    const { pageId, center } = dropped.centered;
+    const [x, y] = center;
+    return mint(pageId, [y - h / 2, x - w / 2, y + h / 2, x + w / 2]);
+  }
 
   // Ask where — unless the drop already said. Cancelling is an ordinary
   // answer — no report, exactly like cancelling the picker above. A drag

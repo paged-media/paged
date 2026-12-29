@@ -61,8 +61,8 @@ function Clipboard({
       report: (severity, message) => {
         throw new Error(`${severity}: ${message}`);
       },
-      system: { write: async () => false, read },
-      deleteSelection: async () => undefined,
+      system: { write: async () => true, read },
+      deleteItems: async () => undefined,
     };
     const offs = buildClipboardCommands(deps).map((c) => commands.register(c));
     return () => {
