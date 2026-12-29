@@ -1,0 +1,6 @@
+$ paged library push brochure
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: `brochure` has not synced yet: name the --server

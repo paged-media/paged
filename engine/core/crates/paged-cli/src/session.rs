@@ -25,9 +25,14 @@
 //! This is the execution + verification substrate for agent-driven
 //! document automation: the LLM never runs here — it only emits the Boa
 //! scripts this binary executes (every write funnels through the same
-//! `paged.*` bridge + `apply_mutation` the editor uses). The binary is
-//! pure engine: no network, no LLM, no document mutation outside the
-//! Boa bridge.
+//! `paged.*` bridge + `apply_mutation` the editor uses).
+//!
+//! Every request is answered by the application host ([`paged_host::App`],
+//! PM-0026), the one `paged script`, `paged serve` and `paged jobs` run on:
+//! a script here opens, saves, exports and packages documents as it does
+//! there. Its files are the folders `--mount` names and its network the
+//! origins `--allow-origin` lists; without them it has neither, because a
+//! session's scripts are often another program's.
 //!
 //! ## Protocol
 //!
@@ -87,15 +92,14 @@
 use std::io::{self, BufRead, Write};
 
 use anyhow::{anyhow, Context as _, Result};
-use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::PageId;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use paged_host::{Notice, OpenOptions, OpenOptionsExt};
-
-use crate::engine::Session;
-use crate::expect_reply;
+use paged_host::template::Filled;
+use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions, RenderOptions};
+use paged_host_api::{DocHandle, DocumentHost as _, NewDocument, SaveChoice};
+use paged_jobs::fetch::FetchPolicy;
 
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "kebab-case")]
@@ -179,10 +183,10 @@ enum Request {
     Export {
         format: String,
         out: String,
-        /// `ExportPdfWireOptions` as a JSON object, for `format:"pdf"`.
-        /// Absent = the dialog's defaults.
+        /// The host's PDF options, for `format:"pdf"`: what `paged export`
+        /// and a script's export take. Absent = their defaults.
         #[serde(default)]
-        options: Option<Value>,
+        options: Option<paged_host::PdfExportOptions>,
     },
     Quit,
 }
@@ -193,17 +197,25 @@ fn default_dpi() -> f32 {
     96.0
 }
 
+/// What the session's scripts reach beyond the document. `paged-run`, which
+/// takes no arguments, gives them nothing.
+#[derive(Debug, Clone, Default)]
+pub struct SessionOptions {
+    /// The folders, at their sandbox paths.
+    pub mounts: Vec<Mount>,
+    /// The origins a data apply may fetch pictures from.
+    pub allow_origins: Vec<String>,
+}
+
 /// Run the session until `quit` or EOF. `paged-run` and
 /// `paged session` are both this function — one protocol, one
 /// implementation, so the two can never answer differently.
-pub fn run() -> Result<()> {
-    serve(io::stdin().lock(), io::stdout())
+pub fn run(options: SessionOptions) -> Result<()> {
+    serve(Live::new(options)?, io::stdin().lock(), io::stdout())
 }
 
 /// The protocol over any pair of streams.
-fn serve(mut input: impl BufRead, mut stdout: impl Write) -> Result<()> {
-    let mut live = Live::default();
-
+fn serve(mut live: Live, mut input: impl BufRead, mut stdout: impl Write) -> Result<()> {
     // Handshake: announce liveness + the engine protocol the host is
     // talking to, so a version mismatch surfaces immediately.
     emit(
@@ -250,43 +262,60 @@ fn serve(mut input: impl BufRead, mut stdout: impl Write) -> Result<()> {
 }
 
 /// Everything the loop holds between requests.
-///
-/// A `Session`, not a `CanvasModel` — this command used to keep the
-/// model and call `CanvasModel::load`, `export_idml`,
-/// `render_snapshot_png_at_dpi` and `CanvasExportSession::begin`
-/// itself, while `engine.rs` next door declared the rule it was
-/// breaking: *"anything that mutates state, or that consumes session
-/// state, goes through `Session::send`. Nothing in the CLI calls
-/// `CanvasModel::load`."* Two implementations of load, export and
-/// render lived in one crate, and only one of them was the door the
-/// editor uses.
 struct Live {
-    session: Session,
-    /// The last load's handle — page ids and sizes, which
-    /// `RequestSnapshot` needs to size a raster.
-    handle: Option<paged_canvas::DocumentHandle>,
+    app: App,
+    /// The document the requests act on: the last one loaded or made.
+    doc: Option<DocHandle>,
     /// Asset flags that arrived as their own `register-*` commands.
     /// Applied at the next load or blank document, which is exactly
     /// what those replies promise.
     pending: OpenOptions,
 }
 
-impl Default for Live {
-    fn default() -> Self {
-        Self {
-            session: Session::new(),
-            handle: None,
+impl Live {
+    fn new(options: SessionOptions) -> Result<Live> {
+        let mut app = App::new(AppOptions {
+            mounts: options.mounts,
+            assets: OpenOptions::default(),
+            notices: NoticeSink::Stderr,
+            console: ConsoleSink::Stderr,
+            profiles: Vec::new(),
+        });
+        app.set_fetch(Some(paged_jobs::fetch::within(
+            FetchPolicy::from_flags(&options.allow_origins).map_err(|e| anyhow!(e))?,
+        )));
+        Ok(Live {
+            app,
+            doc: None,
             // The protocol's fallback face is `defaultFont`, the caller's
             // to give (its docs say so): no bundled face stands in here.
             pending: OpenOptions {
                 no_default_font: true,
                 ..OpenOptions::default()
             },
-        }
+        })
     }
-}
 
-impl Live {
+    /// The document the requests act on.
+    fn current(&self) -> Result<DocHandle> {
+        self.doc.ok_or_else(|| anyhow!("no document loaded"))
+    }
+
+    fn model(&mut self) -> Result<&paged_canvas::CanvasModel> {
+        let doc = self.current()?;
+        Ok(self.app.session(doc)?.model()?)
+    }
+
+    /// `doc` is the document from now on, and the one before it is closed.
+    fn take(&mut self, doc: DocHandle) -> Result<Vec<String>> {
+        let before = self.doc.replace(doc);
+        if let Some(before) = before.filter(|d| self.app.documents().contains(d)) {
+            self.app.close_document(before, SaveChoice::Discard)?;
+        }
+        self.app.activate(Some(doc));
+        Ok(self.model()?.page_ids().map(|p| p.0.clone()).collect())
+    }
+
     /// The flags for this load: the ones that arrived as `register-*`
     /// commands, plus the ones on the request itself.
     fn options(
@@ -350,19 +379,14 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                 cmyk_profile.as_deref(),
                 default_font.as_deref(),
             );
-            // The one door: registry, then load, then the working
-            // colour space — the ordering rule lives in `open`, and
-            // this command used to carry its own copy of it.
-            let handle = live.session.open(std::path::Path::new(&path), &opts)?;
-            let page_ids: Vec<String> = handle.page_ids.iter().map(|p| p.0.clone()).collect();
-            let resp = json!({
+            let doc = live.app.open_file(std::path::Path::new(&path), &opts)?;
+            let page_ids = live.take(doc)?;
+            Ok(json!({
                 "ok": true,
                 "loaded": path,
                 "pageCount": page_ids.len(),
                 "pageIds": page_ids,
-            });
-            live.handle = Some(handle);
-            Ok(resp)
+            }))
         }
         Request::NewBlank {
             width,
@@ -378,26 +402,18 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                 cmyk_profile.as_deref(),
                 default_font.as_deref(),
             );
-            live.session.register_fonts(&opts)?;
-            let font = opts.fallback_font()?;
-            let reply = live.session.send(MainToWorkerKind::NewBlankDocument {
+            let spec = NewDocument {
                 width_pt: width,
                 height_pt: height,
-                font,
-                pages: None,
-                facing_pages: false,
-                open: None,
-            })?;
-            let handle = expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h,
-                "new blank document")?;
-            let page_ids: Vec<String> = handle.page_ids.iter().map(|p| p.0.clone()).collect();
-            let resp = json!({
+                ..NewDocument::default()
+            };
+            let doc = live.app.create_document_with(&spec, &opts)?;
+            let page_ids = live.take(doc)?;
+            Ok(json!({
                 "ok": true,
                 "pageCount": page_ids.len(),
                 "pageIds": page_ids,
-            });
-            live.handle = Some(handle);
-            Ok(resp)
+            }))
         }
         Request::RegisterFont {
             family,
@@ -435,37 +451,30 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             }))
         }
         Request::Template { values, role } => {
-            let policy = paged_template::SessionPolicy {
-                role: role.unwrap_or(paged_template::Role::Filler),
-                overrides: vec![],
-            };
-            expect_reply!(
-                live.session.send(MainToWorkerKind::SetSessionPolicy { policy })?,
-                WorkerToMainKind::SessionPolicyApplied { .. } => (),
-                "template"
-            )?;
-            match live
-                .session
-                .send(MainToWorkerKind::SetTemplateFields { values })?
-            {
-                WorkerToMainKind::MutationApplied { .. } => Ok(json!({ "ok": true })),
-                WorkerToMainKind::TemplateFieldsRefused { problems } => {
-                    Ok(json!({ "ok": false, "problems": problems }))
-                }
-                WorkerToMainKind::MutationFailed { error } => {
-                    Ok(json!({ "ok": false, "error": error }))
-                }
-                other => Err(anyhow!("template: unexpected reply {other:?}")),
-            }
+            let doc = live.current()?;
+            let role = role.unwrap_or(paged_template::Role::Filler);
+            Ok(
+                match paged_host::template::fill_as(live.app.session(doc)?, values, role)? {
+                    Filled::Applied => json!({ "ok": true }),
+                    Filled::Refused(problems) => json!({ "ok": false, "problems": problems }),
+                    Filled::Failed(error) => json!({ "ok": false, "error": error }),
+                },
+            )
         }
         Request::RunScript { source } => {
             // Every write inside `source` funnels through the `paged.*`
             // bridge → `apply_mutation`; budgets (loop/recursion/stack/
             // 2s wall-clock) are the editor's, kept deliberately so a
-            // docs example that passes here cannot hang the REPL. `None`
-            // asks for exactly those — `paged script` is the caller that
-            // overrides them, and it does so on the wire (v63).
-            let result = live.session.run_script(&source, None)?;
+            // docs example that passes here cannot hang the REPL.
+            live.app.activate(live.doc);
+            let result = live
+                .app
+                .run_script(&source, paged_script::ScriptBudget::default());
+            // A script that closed the document leaves the one it made
+            // active, if any.
+            if !live.doc.is_some_and(|d| live.app.documents().contains(&d)) {
+                live.doc = live.app.active();
+            }
             Ok(json!({ "ok": result.error.is_none(), "result": result }))
         }
         Request::Describe => {
@@ -480,7 +489,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             }))
         }
         Request::Inspect => {
-            let m = live.session.model()?;
+            let m = live.model()?;
             Ok(json!({
                 "ok": true,
                 "meta": m.document_meta(),
@@ -489,11 +498,11 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             }))
         }
         Request::Pages => {
-            let m = live.session.model()?;
+            let m = live.model()?;
             Ok(json!({ "ok": true, "pages": m.pages() }))
         }
         Request::Digest => {
-            let mut payload = digest_payload(live.session.model()?);
+            let mut payload = digest_payload(live.model()?);
             payload["ok"] = json!(true);
             Ok(payload)
         }
@@ -516,35 +525,25 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                     ));
                 }
             }
-            let page_id = {
-                let m = live.session.model()?;
-                resolve_page(m, &page)?
-            };
-            // Sized the way `paged render` sizes it, which is the way
-            // `pdftoppm -r DPI` does — every reference rasterisation in
-            // this workspace is produced that way.
-            let width_pt = {
-                let m = live.session.model()?;
-                m.pages()
-                    .iter()
-                    .find(|p| p.self_id == page_id.0)
-                    .map(|p| p.size_pt[0])
-                    .ok_or_else(|| anyhow!("page {} has no size", page_id.0))?
-            };
-            let png = paged_host::render::snapshot(
-                &mut live.session,
-                &page_id,
-                width_pt,
+            let doc = live.current()?;
+            let page_id = resolve_page(live.model()?, &page)?;
+            let options = RenderOptions {
+                page: Some(page_id.0.clone()),
                 dpi,
-                &format!("render page {}", page_id.0),
-            )?;
-            paged_host::write_whole(&out, &png.png_bytes)?;
+                format: Some("png".into()),
+                ..RenderOptions::default()
+            };
+            let mut size = (0, 0);
+            live.app
+                .render_file(doc, std::path::Path::new(&out), &options, |page| {
+                    size = (page.width_px, page.height_px);
+                })?;
             Ok(json!({
                 "ok": true,
                 "out": out,
                 "pageId": page_id.0,
-                "widthPx": png.width_px,
-                "heightPx": png.height_px,
+                "widthPx": size.0,
+                "heightPx": size.1,
             }))
         }
         Request::Export {
@@ -552,44 +551,22 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             out,
             options,
         } => {
-            let bytes = match format.as_str() {
-                "idml" => {
-                    let idml = paged_host::export::export_idml(&mut live.session, None)?;
-                    for loss in idml.lost {
-                        live.session.notice(Notice::IdmlLoss {
-                            message: loss.message,
-                        });
-                    }
-                    idml.bytes
-                }
-                // The container scheme tracks the engine wire protocol;
-                // the export kind stamps the binary's own version.
-                "paged" => paged_host::export::export_paged(&mut live.session)?,
-                "pdf" => export_pdf(&mut live.session, options)?,
-                other => {
-                    return Err(anyhow!(
-                        "unsupported export format '{other}' (idml|paged|pdf)"
-                    ))
-                }
-            };
-            let byte_count = bytes.len();
-            paged_host::write_whole(&out, &bytes)?;
-            Ok(json!({ "ok": true, "out": out, "format": format, "bytes": byte_count }))
+            let kind = paged_host::ExportFormat::parse(&format)
+                .ok_or_else(|| anyhow!("unsupported export format '{format}' (idml|paged|pdf)"))?;
+            if options.is_some() && kind != paged_host::ExportFormat::Pdf {
+                return Err(anyhow!("`options` are a PDF's: the format is {format}"));
+            }
+            let doc = live.current()?;
+            let bytes = live.app.export_file(
+                doc,
+                std::path::Path::new(&out),
+                kind,
+                &options.unwrap_or_default(),
+            )?;
+            Ok(json!({ "ok": true, "out": out, "format": format, "bytes": bytes }))
         }
         Request::Quit => unreachable!("quit is handled in the main loop"),
     }
-}
-
-/// Export the live model to PDF through the host's export, the same
-/// begin/page/finish session the editor's Export dialog drives. The
-/// options are the wire's own (`ExportPdfWireOptions`), as the protocol
-/// has always taken them; the writer's diagnostics are not printed here.
-fn export_pdf(session: &mut Session, options: Option<Value>) -> Result<Vec<u8>> {
-    let wire: paged_canvas::channel::ExportPdfWireOptions = match options {
-        Some(v) => serde_json::from_value(v).context("`options` is not ExportPdfWireOptions")?,
-        None => Default::default(),
-    };
-    Ok(paged_host::export::export_pdf(session, wire)?.bytes)
 }
 
 /// Resolve a `render`/page reference that is either a zero-based page
@@ -626,37 +603,14 @@ fn resolve_page(model: &paged_canvas::CanvasModel, page: &Value) -> Result<PageI
     }
 }
 
-/// The session protocol for another host in this process (`paged mcp`): the
-/// same requests through the same engine door, without stdio.
-pub struct EngineSession {
-    live: Live,
-}
-
-impl EngineSession {
-    /// A session whose loads use `assets` (fonts, colour profile).
-    pub fn new(assets: OpenOptions) -> EngineSession {
-        EngineSession {
-            live: Live {
-                pending: assets,
-                ..Live::default()
-            },
-        }
-    }
-
-    /// One request, as the NDJSON protocol spells it (`{"cmd": …}`).
-    pub fn request(&mut self, req: Value) -> Result<Value> {
-        let req: Request = serde_json::from_value(req).context("not a session request")?;
-        handle(&mut self.live, req)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn answers(input: &[u8]) -> Vec<Value> {
         let mut out = Vec::new();
-        serve(input, &mut out).expect("the session ends with its input");
+        let live = Live::new(SessionOptions::default()).expect("a session");
+        serve(live, input, &mut out).expect("the session ends with its input");
         out.split(|b| *b == b'\n')
             .filter(|l| !l.is_empty())
             .map(|l| serde_json::from_slice(l).unwrap())

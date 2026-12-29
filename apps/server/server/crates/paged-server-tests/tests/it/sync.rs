@@ -25,7 +25,8 @@ use std::io::{Cursor, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use paged_repo::{import, Ctx, MemoryStore, Policy, Repo};
-use paged_sync::{Error, Remote};
+use paged_server_tests::repository;
+use paged_sync::Error;
 use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
@@ -94,7 +95,7 @@ fn commit(repo: &mut Repo<MemoryStore>, file: &[u8]) {
 fn a_push_sends_what_the_server_lacks_and_a_pull_brings_it_back() {
     let Some(url) = server() else { return };
     let name = fresh("roundtrip");
-    let remote = Remote::new(&url, &name, "dev-token");
+    let remote = repository(&url, &name, "dev-token");
     let model = noise(2_000_000, 1);
     let mut repo = local();
     repo.import(&doc(&model, "<Story/>"), "brochure.idml", "main", &me())
@@ -136,7 +137,7 @@ fn a_push_sends_what_the_server_lacks_and_a_pull_brings_it_back() {
 #[ignore = "server: a running paged.server (PAGED_SERVER_URL)"]
 fn a_file_with_history_comes_back_with_it() {
     let Some(url) = server() else { return };
-    let remote = Remote::new(&url, &fresh("history"), "dev-token");
+    let remote = repository(&url, &fresh("history"), "dev-token");
     let mut repo = local();
     repo.import(
         &doc(&noise(300_000, 2), "<Story/>"),
@@ -157,7 +158,7 @@ fn a_file_with_history_comes_back_with_it() {
 #[ignore = "server: a running paged.server (PAGED_SERVER_URL)"]
 fn of_two_writers_from_the_same_base_one_wins() {
     let Some(url) = server() else { return };
-    let remote = Remote::new(&url, &fresh("race"), "dev-token");
+    let remote = repository(&url, &fresh("race"), "dev-token");
     let mut a = local();
     a.import(&doc(&noise(10, 4), "<Story/>"), "d", "main", &me())
         .unwrap();
@@ -181,11 +182,11 @@ fn strangers_are_refused() {
     let mut repo = local();
     repo.import(&doc(&noise(10, 7), "<Story/>"), "d", "main", &me())
         .unwrap();
-    Remote::new(&url, &name, "dev-token")
+    repository(&url, &name, "dev-token")
         .push(&repo, "main")
         .unwrap();
 
-    let other = Remote::new(&url, &name, "other-token");
+    let other = repository(&url, &name, "other-token");
     assert!(
         matches!(other.file("main", false), Err(Error::Server(404, ..))),
         "no role, nothing to read"
@@ -237,7 +238,7 @@ fn strangers_are_refused() {
         "private, no-store"
     );
 
-    let nobody = Remote::new(&url, &name, "not-a-token");
+    let nobody = repository(&url, &name, "not-a-token");
     assert!(matches!(nobody.refs(), Err(Error::Server(401, ..))));
 }
 

@@ -22,9 +22,9 @@
 // reached the rendered document, not just the palette). Resource
 // creation (swatch / gradient / colour group) is model-only — nothing
 // references it yet — so those assert the collection + a clean
-// no-repaint. App-state colour ops (setColorSettings / setProofSetup /
-// setInkSetting / setUseStandardLabForSpots) are not undoable and are
-// proven to apply by the capability matrix.
+// no-repaint. The document's colour settings (setColorSettings /
+// setProofSetup / setInkSetting / setUseStandardLabForSpots) are proven to
+// apply by the capability matrix, and to undo by the engine's own tests.
 
 import { expect, test, type Page } from "@playwright/test";
 

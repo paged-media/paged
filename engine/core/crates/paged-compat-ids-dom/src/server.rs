@@ -82,7 +82,7 @@ pub struct ErrorListEntry {
     pub level: i32,
     /// `listErrorMessage`.
     pub message: String,
-    /// `listErrorTime`, in the host's milliseconds.
+    /// `listErrorTime`, in milliseconds since 1970.
     pub time_ms: f64,
 }
 
@@ -106,7 +106,7 @@ pub fn record(host: &mut dyn DocumentHost, error: &IdsError) {
     if !settings.use_error_list || settings.maximum_errors == 0 {
         return;
     }
-    let time_ms = host.now_ms();
+    let time_ms = host.unix_ms();
     let list = host.state().get_or_default::<ErrorList>();
     while list.entries.len() >= settings.maximum_errors {
         list.entries.pop_front();

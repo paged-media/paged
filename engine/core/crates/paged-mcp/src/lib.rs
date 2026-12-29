@@ -92,6 +92,28 @@ impl Outcome {
         }
     }
 
+    /// `read_part`'s answer: a text part as its text, cut when it is long;
+    /// any other as its size.
+    pub fn part(path: &str, bytes: Vec<u8>) -> Outcome {
+        const WHOLE: usize = 200_000;
+        const SHOWN: usize = 20_000;
+        match String::from_utf8(bytes) {
+            Ok(text) if text.len() <= WHOLE => Outcome::ok(text),
+            Ok(text) => {
+                let cut = text
+                    .char_indices()
+                    .nth(SHOWN)
+                    .map_or(text.len(), |(i, _)| i);
+                Outcome::ok(format!(
+                    "{path}: {} bytes of text; too long to show whole.\n{}",
+                    text.len(),
+                    &text[..cut]
+                ))
+            }
+            Err(e) => Outcome::ok(format!("{path}: {} bytes, not text", e.as_bytes().len())),
+        }
+    }
+
     pub fn error(text: impl Into<String>) -> Outcome {
         Outcome {
             content: vec![Content::Text(text.into())],

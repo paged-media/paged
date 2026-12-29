@@ -558,6 +558,24 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
             reason: "the local library `paged mcp` serves",
         },
     ),
+    (
+        "library push",
+        Counterpart::Process {
+            reason: "the library's versions, sent to a paged.server with the person's token",
+        },
+    ),
+    (
+        "library pull",
+        Counterpart::Process {
+            reason: "a paged.server's versions, brought into the library",
+        },
+    ),
+    (
+        "library clone",
+        Counterpart::Process {
+            reason: "a paged.server's repository, opened in the library",
+        },
+    ),
 ];
 
 /// Every document-lifecycle function of the catalog (`kind: document`) and
@@ -680,7 +698,9 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("output-condition", &["outputCondition"]),
             ("marks", &["marks"]),
             ("pages", &["pageFrom", "pageTo"]),
+            ("title", &["title"]),
             ("bookmarks", &["bookmarks"]),
+            ("heading-outline", &["headingOutline"]),
             ("tagged", &["tagged"]),
             ("articles-reading-order", &["articlesReadingOrder"]),
             ("comments", &["comments"]),
@@ -699,6 +719,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("image-compression", &["imageCompression"]),
             ("jpeg-quality", &["jpegQuality"]),
             ("font-subset-below", &["fontSubsetBelow"]),
+            ("restricted-font-policy", &["restrictedFontPolicy"]),
             ("pdf-version", &["pdfVersion"]),
             ("no-hyperlinks", &["hyperlinks"]),
             ("include-slug", &["includeSlug"]),

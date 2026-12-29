@@ -36,5 +36,5 @@
 //! divergent surface for the same protocol.
 
 fn main() -> anyhow::Result<()> {
-    paged_cli::session::run()
+    paged_cli::session::run(Default::default())
 }

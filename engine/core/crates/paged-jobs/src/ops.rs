@@ -696,30 +696,10 @@ fn paged_script(app: &mut App, call: &ScriptCall<'_>) -> ScriptReply {
 
 /// The 1-based pages `spec` names of `count` (`all`, `3`, `1-3, 5`).
 pub fn page_list(spec: Option<&str>, count: u32) -> Result<Vec<u32>, JobError> {
-    let spec = spec.map(str::trim).unwrap_or("all");
-    if spec.is_empty() || spec.eq_ignore_ascii_case("all") {
-        return Ok((1..=count).collect());
-    }
-    let mut out = Vec::new();
-    for part in spec.split(',').map(str::trim) {
-        let (a, b) = match part.split_once('-') {
-            Some((a, b)) => (a.trim(), b.trim()),
-            None => (part, part),
-        };
-        let a: u32 = a
-            .parse()
-            .map_err(|_| invalid(format!("`pages` {spec:?}: {a:?} is not a page number")))?;
-        let b: u32 = b
-            .parse()
-            .map_err(|_| invalid(format!("`pages` {spec:?}: {b:?} is not a page number")))?;
-        if a == 0 || b < a || b > count {
-            return Err(invalid(format!(
-                "`pages` {spec:?}: the document has pages 1 to {count}"
-            )));
-        }
-        out.extend(a..=b);
-    }
-    Ok(out)
+    let spec = spec.filter(|s| !s.trim().is_empty()).unwrap_or("all");
+    let pages = paged_host::render::parse_page_list(spec, count as usize)
+        .map_err(|e| invalid(e.to_string()))?;
+    Ok(pages.into_iter().map(|index| index as u32 + 1).collect())
 }
 
 fn stem_of(document: &str) -> &str {

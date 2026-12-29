@@ -26,7 +26,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
-use paged_host::data::{ApplyRun, Fetch, Proof, RunSource};
+use paged_host::data::{ApplyRun, Fetch, Proof, RunFiles};
+use paged_host_api::DataApplyOptions;
 use paged_jobs::FetchPolicy;
 use serde_json::Value;
 
@@ -104,29 +105,88 @@ pub fn bindings(doc: &Path, assets: &DocumentOptions, json: bool) -> Result<()> 
     Ok(())
 }
 
-/// The sources a run names (`ID=FILE`), read, and the folders their files
-/// are in (where an image binding's relative path is read).
-pub fn read_sources(specs: &[String]) -> Result<(Vec<RunSource>, Vec<PathBuf>)> {
-    let mut sources = Vec::new();
-    let mut dirs = Vec::new();
-    for spec in specs {
-        let (id, file) = paged_host::data::parse_source(spec)?;
-        let bytes = std::fs::read(&file).with_context(|| format!("read {}", file.display()))?;
-        if let Some(dir) = file.parent() {
-            dirs.push(dir.to_path_buf());
+/// The flags every data run takes.
+struct RunFlags<'a> {
+    sources: &'a [String],
+    record: Option<usize>,
+    keys: &'a [String],
+    date: Option<&'a str>,
+    locale: Option<&'a str>,
+    allow_origins: &'a [String],
+}
+
+impl RunFlags<'_> {
+    /// The host's options these flags are, checked before a document is
+    /// opened.
+    fn options(&self) -> Result<DataApplyOptions> {
+        FetchPolicy::from_flags(self.allow_origins).map_err(|e| anyhow!(e))?;
+        let key = parse_key(self.keys)?;
+        let mut sources = BTreeMap::new();
+        for spec in self.sources {
+            let (id, file) = paged_host::data::parse_source(spec)?;
+            let file = file.to_string_lossy().into_owned();
+            if sources.insert(id.clone(), file).is_some() {
+                anyhow::bail!("--source {id} is given twice");
+            }
         }
-        sources.push(RunSource::given(
-            id,
-            file.to_string_lossy().into_owned(),
-            bytes,
-        ));
+        Ok(DataApplyOptions {
+            sources,
+            record: self.record,
+            key,
+            evaluation_date: self.date.map(str::to_string),
+            locale: self.locale.map(str::to_string),
+            allow_origins: self.allow_origins.to_vec(),
+            ..DataApplyOptions::default()
+        })
     }
-    Ok((sources, dirs))
+}
+
+/// A command's files in a data run: the disk's, a relative picture beside
+/// the `--source` files, else from here.
+#[derive(Default)]
+struct DiskFiles {
+    dirs: Vec<PathBuf>,
+}
+
+impl RunFiles for DiskFiles {
+    fn source(&mut self, file: &str) -> Result<Vec<u8>> {
+        let bytes = std::fs::read(file).with_context(|| format!("read {file}"))?;
+        if let Some(dir) = Path::new(file).parent() {
+            self.dirs.push(dir.to_path_buf());
+        }
+        Ok(bytes)
+    }
+
+    fn image(&mut self, given: &str) -> std::result::Result<(Vec<u8>, String), String> {
+        read_image_beside(&self.dirs, given)
+    }
+}
+
+/// Open DOC and run `run_on` on its data with `options` (the host's one
+/// set-up of a run, [`paged_host::data::run_with`]).
+fn on_data<T>(
+    doc: &Path,
+    assets: &DocumentOptions,
+    options: &DataApplyOptions,
+    run_on: impl FnOnce(&mut Session, &mut ApplyRun<'_>) -> Result<T>,
+) -> Result<(Session, T)> {
+    let mut session = Session::new();
+    assets.open(&mut session, doc)?;
+    let fetch = FetchPolicy::from_flags(&options.allow_origins).map_err(|e| anyhow!(e))?;
+    let answer = paged_host::data::run_with(
+        &mut session,
+        paged_host::data::is_container(Some(doc)),
+        options,
+        &mut DiskFiles::default(),
+        &fetch,
+        run_on,
+    )?;
+    Ok((session, answer))
 }
 
 /// An image binding's local path, read from disk: absolute as it is, a
 /// relative one next to the `--source` files, else from here.
-pub fn read_image_beside(
+fn read_image_beside(
     dirs: &[PathBuf],
     given: &str,
 ) -> std::result::Result<(Vec<u8>, String), String> {
@@ -189,29 +249,16 @@ pub fn apply(
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
-    let origins = FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?;
-    let key = parse_key(keys)?;
-    let mut session = Session::new();
-    assets.open(&mut session, doc)?;
-    let (given, dirs) = read_sources(sources)?;
-    let mut read_image = |given: &str| read_image_beside(&dirs, given);
-    let container = !doc
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-    let mut report = paged_host::data::apply(
-        &mut session,
-        &mut ApplyRun {
-            record,
-            key,
-            today: paged_host::data::evaluation_day(date)?,
-            locale: locale.map(str::to_string),
-            sources: given,
-            read_image: &mut read_image,
-            fetch: &origins,
-            container,
-        },
-    )?;
+    let options = RunFlags {
+        sources,
+        record,
+        keys,
+        date,
+        locale,
+        allow_origins,
+    }
+    .options()?;
+    let (mut session, mut report) = on_data(doc, assets, &options, paged_host::data::apply)?;
     // Engine ADR 1383: the output is released whole or withheld; a strict
     // run withholds it for anything the report lists as gone wrong.
     let problems = paged_host::data::problems(&report);
@@ -313,28 +360,19 @@ pub fn candidate(
     png: Option<&Path>,
     json: bool,
 ) -> Result<()> {
-    let origins = FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?;
-    let key = parse_key(keys)?;
-    let mut session = Session::new();
-    assets.open(&mut session, doc)?;
-    let (given, dirs) = read_sources(sources)?;
-    let mut read_image = |given: &str| read_image_beside(&dirs, given);
-    let container = !doc
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-    let mut run = ApplyRun {
+    let options = RunFlags {
+        sources,
         record,
-        key,
-        today: paged_host::data::evaluation_day(date)?,
-        locale: locale.map(str::to_string),
-        sources: given,
-        read_image: &mut read_image,
-        fetch: &origins,
-        container,
-    };
+        keys,
+        date,
+        locale,
+        allow_origins,
+    }
+    .options()?;
     if let Some(spec) = records {
-        let report = paged_host::data::check(&session, &mut run, spec)?;
+        let (_, report) = on_data(doc, assets, &options, |session, run| {
+            paged_host::data::check(session, run, spec)
+        })?;
         if json {
             println!("{}", serde_json::to_string_pretty(&report)?);
             return Ok(());
@@ -368,7 +406,9 @@ pub fn candidate(
         );
         return Ok(());
     }
-    let (report, mut copy) = paged_host::data::candidate(&session, &mut run)?;
+    let (_, (report, mut copy)) = on_data(doc, assets, &options, |session, run| {
+        paged_host::data::candidate(session, run)
+    })?;
     if let Some(dir) = png {
         std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
         let handle = copy.model()?.handle();
@@ -426,8 +466,15 @@ pub fn publish(
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
-    let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
-    let key = parse_key(a.keys)?;
+    let options = RunFlags {
+        sources: a.sources,
+        record: a.record,
+        keys: a.keys,
+        date: a.date,
+        locale: a.locale,
+        allow_origins: a.allow_origins,
+    }
+    .options()?;
     let proof_bytes = match a.proof {
         Some(p) => Some(std::fs::read(p).with_context(|| format!("read {}", p.display()))?),
         None => None,
@@ -437,34 +484,15 @@ pub fn publish(
         None => None,
     };
     let format = crate::export::format_for(a.out)?;
-    let mut session = Session::new();
-    assets.open(&mut session, doc)?;
-    let (given, dirs) = read_sources(a.sources)?;
-    let mut read_image = |given: &str| read_image_beside(&dirs, given);
-    let container = !doc
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-    let today = paged_host::data::evaluation_day(a.date)?;
-    let mut report = paged_host::data::publish(
-        &mut session,
-        &mut ApplyRun {
-            record: a.record,
-            key,
-            today,
-            locale: a.locale.map(str::to_string),
-            sources: given,
-            read_image: &mut read_image,
-            fetch: &origins,
-            container,
-        },
-        match &proof {
+    let (mut session, mut report) = on_data(doc, assets, &options, |session, run| {
+        let proof = match &proof {
             Some(value) => Some(Proof::Candidate(value)),
             None => a.approved.then_some(Proof::Signed {
                 dated: a.date.is_some(),
             }),
-        },
-    )?;
+        };
+        paged_host::data::publish(session, run, proof)
+    })?;
     let released = report["disposition"] == "released";
     if released {
         // The output whole, then read back: the manifest names what is
@@ -553,7 +581,15 @@ pub fn compose(
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
-    let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
+    let options = RunFlags {
+        sources: a.sources,
+        record: None,
+        keys: &[],
+        date: a.date,
+        locale: a.locale,
+        allow_origins: a.allow_origins,
+    }
+    .options()?;
     let (column_gap, row_gap) = (a.column_gap.unwrap_or(0.0), a.row_gap.unwrap_or(0.0));
     if !(column_gap.is_finite() && column_gap >= 0.0 && row_gap.is_finite() && row_gap >= 0.0) {
         anyhow::bail!("--column-gap and --row-gap are zero or more points");
@@ -602,28 +638,9 @@ pub fn compose(
         }),
     };
     let format = out.map(crate::export::format_for).transpose()?;
-    let mut session = Session::new();
-    assets.open(&mut session, doc)?;
-    let (given, dirs) = read_sources(a.sources)?;
-    let mut read_image = |given: &str| read_image_beside(&dirs, given);
-    let container = !doc
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-    let report = paged_host::data::compose(
-        &mut session,
-        &mut ApplyRun {
-            record: None,
-            key: None,
-            today: paged_host::data::evaluation_day(a.date)?,
-            locale: a.locale.map(str::to_string),
-            sources: given,
-            read_image: &mut read_image,
-            fetch: &origins,
-            container,
-        },
-        &what,
-    )?;
+    let (mut session, report) = on_data(doc, assets, &options, |session, run| {
+        paged_host::data::compose(session, run, &what)
+    })?;
     if let (Some(out), Some(format)) = (out, format) {
         let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
         crate::export::write_whole(out, &bytes)?;
@@ -696,46 +713,35 @@ pub fn override_text(
     json: bool,
 ) -> Result<()> {
     use data_session::core::overrides::OnSourceChange;
-    let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
+    let options = RunFlags {
+        sources: a.sources,
+        record: a.record,
+        keys: a.keys,
+        date: a.date,
+        locale: a.locale,
+        allow_origins: a.allow_origins,
+    }
+    .options()?;
     let on_source_change = match a.on_source_change.unwrap_or("review") {
         "review" => OnSourceChange::Review,
         "keep" => OnSourceChange::Keep,
         "follow" => OnSourceChange::Follow,
         other => anyhow::bail!("--on-source-change {other}: give review, keep or follow"),
     };
-    let key = parse_key(a.keys)?;
     let format = crate::export::format_for(out)?;
-    let mut session = Session::new();
-    assets.open(&mut session, doc)?;
-    let (given, dirs) = read_sources(a.sources)?;
-    let mut read_image = |given: &str| read_image_beside(&dirs, given);
-    let container = !doc
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-    let report = paged_host::data::set_override(
-        &mut session,
-        &mut ApplyRun {
-            record: a.record,
-            key,
-            today: paged_host::data::evaluation_day(a.date)?,
-            locale: a.locale.map(str::to_string),
-            sources: given,
-            read_image: &mut read_image,
-            fetch: &origins,
-            container,
+    let spec = paged_host::data::OverrideSpec {
+        binding: a.binding.to_string(),
+        field: a.field.map(str::to_string),
+        value: if a.clear {
+            None
+        } else {
+            a.value.map(str::to_string)
         },
-        &paged_host::data::OverrideSpec {
-            binding: a.binding.to_string(),
-            field: a.field.map(str::to_string),
-            value: if a.clear {
-                None
-            } else {
-                a.value.map(str::to_string)
-            },
-            on_source_change,
-        },
-    )?;
+        on_source_change,
+    };
+    let (mut session, report) = on_data(doc, assets, &options, |session, run| {
+        paged_host::data::set_override(session, run, &spec)
+    })?;
     let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
     crate::export::write_whole(out, &bytes)?;
     if json {

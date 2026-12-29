@@ -496,13 +496,38 @@ pub enum Command {
     /// Byte-for-byte the `paged-run` protocol, from the same code: a
     /// greeting line, then one JSON response per JSON request, in
     /// order. Hosts that already spawn `paged-run` need not change.
-    Session,
+    ///
+    /// Its scripts run on the application host, as `paged script`'s do, but
+    /// reach only what these flags name: a session's scripts are often
+    /// another program's.
+    Session {
+        /// A folder the scripts reach, read-write, at a sandbox path,
+        /// repeatable: `--mount /jobs=./jobs`. Without any mount they have
+        /// no files.
+        #[arg(long = "mount", value_name = "VPATH=DIR")]
+        mounts: Vec<String>,
+        /// A folder the scripts reach read-only, repeatable.
+        #[arg(long = "mount-read-only", value_name = "VPATH=DIR")]
+        read_only_mounts: Vec<String>,
+        /// An origin a script's data apply may fetch pictures from,
+        /// repeatable. Without any there is no network.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+    },
     /// Serve the paged MCP tools over stdio, for Claude Desktop or Claude
     /// Code: the library's documents, and the engine run here.
+    ///
+    /// The tools and the scripts they run read the library's folder (`/`)
+    /// and write its `exports` folder (`/exports`), nothing else: a picture
+    /// a document links to elsewhere is found through `--link-folder`.
     Mcp {
         /// The library directory. Default: `$PAGED_LIBRARY`, else `~/.paged/library`.
         #[arg(long)]
         library: Option<PathBuf>,
+        /// An origin a data apply may fetch pictures from, repeatable.
+        /// Without any there is no network.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
         #[command(flatten)]
         assets: DocumentOptions,
     },
@@ -1611,6 +1636,50 @@ pub enum LibraryCommand {
     },
     /// The library's documents and their heads.
     List,
+    /// Send a document's versions to a paged.server: only what the server
+    /// lacks travels. A server whose version is not one of this document's
+    /// is not overwritten.
+    Push {
+        /// The document's name in the library.
+        document: String,
+        #[command(flatten)]
+        remote: RemoteArgs,
+    },
+    /// Bring a paged.server's versions of a document here. A server that has
+    /// moved away from this document's history is refused, not merged.
+    Pull {
+        /// The document's name in the library.
+        document: String,
+        #[command(flatten)]
+        remote: RemoteArgs,
+    },
+    /// Open a paged.server's repository as a new document of the library.
+    Clone {
+        /// The repository: `NAME`, or `WORKSPACE/NAME`.
+        repo: String,
+        /// The paged.server. Its token is `$PAGED_SERVER_TOKEN`.
+        #[arg(long, value_name = "URL")]
+        server: String,
+        /// The document's name. Default: the repository's.
+        #[arg(long)]
+        name: Option<String>,
+    },
+}
+
+/// The paged.server repository a document of the library syncs with.
+#[derive(Debug, Clone, clap::Args)]
+pub struct RemoteArgs {
+    /// The paged.server. Default: the one the document last synced with. Its
+    /// token is `$PAGED_SERVER_TOKEN`.
+    #[arg(long, value_name = "URL")]
+    pub server: Option<String>,
+    /// The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one
+    /// the document last synced with, else the document's name.
+    #[arg(long, value_name = "REPOSITORY")]
+    pub repo: Option<String>,
+    /// The branch or draft to send or bring.
+    #[arg(long = "ref", value_name = "REF", default_value = "main")]
+    pub ref_name: String,
 }
 
 #[derive(Debug, clap::Subcommand)]

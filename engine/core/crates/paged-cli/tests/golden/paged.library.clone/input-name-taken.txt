@@ -1,0 +1,6 @@
+$ paged library clone brochure --server <SERVER>
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: a document named `brochure` exists

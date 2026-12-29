@@ -148,7 +148,7 @@ pub fn sign_off_on_host<H: DocumentHost + ?Sized>(
 ) -> Result<serde_json::Value, HostError> {
     let invalid = |e: String| HostError::new(HostErrorKind::Invalid, e);
     let reports = Reports::of_host(host, doc)?;
-    let now = host.now_ms() as i64;
+    let now = host.unix_ms() as i64;
     sign_off::sign(host.model(doc)?, options, &reports, Some(now)).map_err(invalid)
 }
 
@@ -191,6 +191,40 @@ pub struct Finding {
     /// finding's pages, sizes, profiles, fonts and resolutions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<serde_json::Value>,
+    /// What an exception names this finding by ([`Finding::identity`]),
+    /// under the `contract` profile (engine ADR 1519).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    /// The contract's exception that lets it pass: it is information then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exception: Option<FindingException>,
+}
+
+impl Finding {
+    /// The finding by its rule and what it measured, in no language: the
+    /// same finding has the same identity on every surface, and one whose
+    /// facts have changed since has another.
+    pub fn identity(&self) -> String {
+        let facts = serde_json::json!([
+            self.item,
+            self.story,
+            self.subject,
+            self.detail,
+            self.context
+                .as_ref()
+                .map(|c| (&c.binding, &c.query, &c.key)),
+        ]);
+        let hash = paged_pixel::fnv1a_64(facts.to_string().as_bytes());
+        format!("{}:{hash:016x}", self.rule)
+    }
+}
+
+/// Who let a finding pass, and why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FindingException {
+    pub by: String,
+    pub reason: String,
 }
 
 /// What a data finding is about.
@@ -280,6 +314,17 @@ pub fn preflight(
     options: &PreflightOptions,
     reports: &Reports,
 ) -> Result<PreflightReport, String> {
+    preflight_with_data(model, options, reports, None)
+}
+
+/// [`preflight`], with the errors a data run found (`None`: none was made),
+/// which the contract's complete data is judged by.
+pub(crate) fn preflight_with_data(
+    model: &CanvasModel,
+    options: &PreflightOptions,
+    reports: &Reports,
+    data_errors: Option<usize>,
+) -> Result<PreflightReport, String> {
     let profile = profile_of(options)?;
     let pages: Vec<String> = model.built().pages.iter().map(|p| p.id.0.clone()).collect();
     let page_of_index = |i: Option<usize>| i.filter(|i| *i < pages.len()).map(|i| i + 1);
@@ -336,6 +381,8 @@ pub fn preflight(
             subject: Some(l.uri.clone()),
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // Fonts, as the missing-font report has them: a face of the family in
@@ -368,6 +415,8 @@ pub fn preflight(
             subject: Some(f.family.clone()),
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // The build's findings.
@@ -419,6 +468,8 @@ pub fn preflight(
             subject: d.uri.clone(),
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // A template's own findings (engine ADR 1001).
@@ -436,6 +487,8 @@ pub fn preflight(
             subject: t.field,
             context: None,
             detail: None,
+            key: None,
+            exception: None,
         });
     }
     // Errors first, then by rule as the profile lists them, then by page.
@@ -456,8 +509,7 @@ pub fn preflight(
         print: None,
     };
     if profile == "contract" {
-        // Complete data is the data run's to say (a candidate adds it).
-        contract::add_contract(&mut report, model, reports, None);
+        contract::add_contract(&mut report, model, reports, data_errors);
     }
     if profile == "print" {
         let spec = options

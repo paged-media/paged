@@ -1,0 +1,11 @@
+$ paged library pull
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <DOCUMENT>
+
+Usage: paged library pull <DOCUMENT>
+
+For more information, try '--help'.

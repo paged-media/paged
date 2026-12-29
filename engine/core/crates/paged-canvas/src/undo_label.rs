@@ -492,9 +492,6 @@ pub fn for_logged(entry: &LoggedMutation) -> UndoLabel {
         LoggedMutation::Text { op, .. } => for_text_op(op),
         LoggedMutation::Frame(applied) => for_operation(&applied.op),
         LoggedMutation::Composite(children) => common(children.iter().map(for_logged)),
-        LoggedMutation::Defaults { .. } => {
-            UndoLabel::derived("Change document defaults", "setDocumentDefaults")
-        }
         LoggedMutation::AppState { next, .. } => for_mutation(next),
         LoggedMutation::Reverted(_) => for_restore(),
     }

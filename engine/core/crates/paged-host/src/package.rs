@@ -138,11 +138,6 @@ pub fn build(
         .and_then(|s| s.to_str())
         .unwrap_or("document")
         .to_string();
-    let doc_dir = doc
-        .canonicalize()
-        .ok()
-        .and_then(|p| p.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."));
     // The IDML's links point at the package's own folder — the spelling a
     // layout application resolves when the package is opened.
     let links_dir = out.join(LINKS_DIR);
@@ -182,19 +177,19 @@ pub fn build(
         pdf: pdf.map(Into::into),
     };
 
-    // The files beside the document its links name. A confined host's
-    // package copies no file from outside its sandbox (engine ADR 1366):
-    // such a link is missing, as when the document drew.
-    let beside_doc = match &opts.link_roots {
-        Some(roots) => LinkResolution::new(vec![doc_dir]).confined_to(roots),
-        None => LinkResolution::new(vec![doc_dir]),
-    };
+    // The files the document's links name, looked for where they were when
+    // it opened: beside it, then in the options' link folders, through
+    // their path maps. A confined host's package copies no file from
+    // outside its sandbox (engine ADR 1366): such a link is missing, as
+    // when the document drew.
+    let located = doc.canonicalize();
+    let resolution = LinkResolution::for_document(Some(located.as_deref().unwrap_or(doc)), opts)?;
     let mut sources: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut resolve = |uri: &str, query: &mut PackagePlanQuery| {
         if query.no_links || query.link_sources.iter().any(|s| s.source_uri == uri) {
             return false;
         }
-        let Some(src) = beside_doc.resolve(uri) else {
+        let Some(src) = resolution.resolve(uri) else {
             return false;
         };
         let from = src.display().to_string();

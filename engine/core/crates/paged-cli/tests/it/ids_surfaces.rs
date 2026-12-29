@@ -155,6 +155,9 @@ impl DocumentHost for Console {
     fn now_ms(&self) -> f64 {
         self.app.now_ms()
     }
+    fn unix_ms(&self) -> f64 {
+        self.app.unix_ms()
+    }
     fn render(
         &mut self,
         doc: DocHandle,

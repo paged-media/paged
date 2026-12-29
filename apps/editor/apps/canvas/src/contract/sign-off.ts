@@ -40,7 +40,12 @@ import { defineMessages, t } from "@paged-media/strings";
 import { keepCheckpoint } from "../checkpoints/checkpoints";
 import { documentRevision } from "../embed/revision";
 import { preflightOnEngine } from "./engine-check";
-import { contractOfMeta } from "./model";
+import { writeContract } from "./actions";
+import {
+  contractOfMeta,
+  upgradedExceptions,
+  type PublicationContract,
+} from "./model";
 import { SignOffForm } from "./sign-off-form";
 import {
   releaseName,
@@ -68,12 +73,18 @@ const M = defineMessages("app.signOff", {
  *  engine's check — and the errors the contract says nothing about. */
 async function standing(
   paged: PagedEditor,
+  contract: PublicationContract,
 ): Promise<{ blocking: string[]; other: string[] }> {
   const check = await preflightOnEngine(paged.client);
   if ("error" in check) throw new Error(check.error);
   const errors = check.findings.filter((f) => f.severity === "error");
   const ofContract = (f: { rule: string }) => f.rule.startsWith("contract");
   const { assessment } = contractStateOf(paged.scope);
+  const upgraded = assessment
+    ? upgradedExceptions(contract, assessment.checks)
+    : contract;
+  // The engine signs, and judges an exception by the findings it names.
+  if (upgraded !== contract) await writeContract(paged, upgraded);
   return {
     blocking: assessment
       ? assessment.checks
@@ -148,7 +159,7 @@ async function ask(
   const { scope, client } = paged;
   const contract = contractOfMeta(await client.documentMeta());
   if (!contract) return { signedOff: false, reason: "noContract", reasons: [] };
-  const { blocking: reasons, other } = await standing(paged);
+  const { blocking: reasons, other } = await standing(paged, contract);
   if (reasons.length > 0)
     return { signedOff: false, reason: "blocked", reasons };
   const signed = signaturesOn(

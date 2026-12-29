@@ -315,6 +315,13 @@ is not written yet.
 | [1514](1514-the-viewer-session-owns-what-it-holds.md) | The viewer session owns its decoded pictures, GPU resources and presenters and gives them back; a scene's budget counts its pictures; a page is on screen while its bleed or pasteboard art is; an engine trap is one fatal error; the canvas keeps its CSS size | Accepted 2026-12-25 |
 | [1515](1515-an-exports-name-says-its-format.md) | `paged export` takes its format from the output's name (`.pdf`, `.idml`, `.paged`), refuses a `--format` that contradicts it and a PDF flag on another format | Accepted 2026-12-25 |
 | [1516](1516-a-new-document-has-one-layer-and-a-new-item-goes-on-a-layer.md) | A new document has one layer, "Layer 1"; a new item goes on the frontmost layer that draws, prints and is not locked, a group member on its group's, and joins the items in front of every layer when its spread holds any | Accepted 2026-12-25 |
+| [1518](1518-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
+| [1519](1519-a-finding-has-a-key-and-the-engine-applies-exceptions.md) | A `contract` finding has a key in no language; the engine applies the contract's exceptions by key, sign-off included (extends 1384) | Accepted 2026-12-29 |
+| [1520](1520-a-document-setting-is-one-undo-step.md) | Colour, proof, ink and default settings are one undo step, by their mutation or by `Set` (amends 132) | Accepted 2026-12-29 |
+| [1521](1521-a-native-output-says-what-it-leaves-out.md) | A native output names the web frames it cannot draw; an image column with actions is not placed raw | Accepted 2026-12-29 |
+| [1522](1522-a-save-continues-the-version-it-opened.md) | `Repo::save_edit`: a save is over the version it opened, by compare-and-set, for `paged mcp` and the server | Accepted 2026-12-29 |
+| [1523](1523-mcp-and-the-session-run-on-the-host.md) | `paged mcp` and `paged session` run on `paged-host`; what a script reaches there; the host's operations as MCP tools; one set-up of a data run (applies PM-0026, extends 1323 and 1361) | Accepted 2026-12-29 |
+| [1524](1524-one-client-and-one-set-of-store-tools.md) | `paged_repo::tools` behind every surface's store tools; `paged-sync` in the engine; `paged library push`, `pull` and `clone`; one recorded exchange for both clients (applies PM-0026, extends 180) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

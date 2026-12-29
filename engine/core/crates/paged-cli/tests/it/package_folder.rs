@@ -113,6 +113,51 @@ fn package_collects_links_and_fonts_into_one_folder() {
     );
 }
 
+/// A picture found in a `--link-folder` is drawn from there, so the package
+/// collects it from there.
+#[test]
+fn package_collects_what_the_link_folders_hold() {
+    let work = dir("link-folder");
+    let doc = work.join("images.idml");
+    std::fs::copy(repo().join("corpus/generated/images.idml"), &doc).expect("copy fixture");
+    let pictures = work.join("pictures");
+    std::fs::create_dir(&pictures).unwrap();
+    std::fs::write(
+        pictures.join("checker-128.png"),
+        b"not decoded by a package",
+    )
+    .unwrap();
+    let package = |out: &str, extra: &[&str]| {
+        let out = work.join(out);
+        let run = Command::new(env!("CARGO_BIN_EXE_paged"))
+            .args(["package", doc.to_str().unwrap(), "--json", "-o"])
+            .arg(&out)
+            .args(extra)
+            .output()
+            .expect("run paged package");
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        let report: serde_json::Value = serde_json::from_slice(&run.stdout).expect("report json");
+        let status = report["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|l| l["fileName"] == "checker-128.png")
+            .unwrap()["status"]
+            .clone();
+        (status, out.join("Links/checker-128.png").is_file())
+    };
+    assert_eq!(package("without", &[]), ("missing".into(), false));
+    assert_eq!(
+        package("with", &["--link-folder", pictures.to_str().unwrap()]),
+        ("copied".into(), true)
+    );
+    let _ = std::fs::remove_dir_all(&work);
+}
+
 #[test]
 fn package_refuses_a_folder_that_holds_files() {
     let work = dir("refuse");

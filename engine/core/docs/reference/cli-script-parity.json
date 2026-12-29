@@ -1071,6 +1071,27 @@
         "kind": "process",
         "reason": "the local library `paged mcp` serves"
       }
+    },
+    {
+      "command": "library push",
+      "counterpart": {
+        "kind": "process",
+        "reason": "the library's versions, sent to a paged.server with the person's token"
+      }
+    },
+    {
+      "command": "library pull",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a paged.server's versions, brought into the library"
+      }
+    },
+    {
+      "command": "library clone",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a paged.server's repository, opened in the library"
+      }
     }
   ],
   "options": [
@@ -1186,9 +1207,21 @@
         },
         {
           "fields": [
+            "title"
+          ],
+          "flag": "title"
+        },
+        {
+          "fields": [
             "bookmarks"
           ],
           "flag": "bookmarks"
+        },
+        {
+          "fields": [
+            "headingOutline"
+          ],
+          "flag": "heading-outline"
         },
         {
           "fields": [
@@ -1297,6 +1330,12 @@
             "fontSubsetBelow"
           ],
           "flag": "font-subset-below"
+        },
+        {
+          "fields": [
+            "restrictedFontPolicy"
+          ],
+          "flag": "restricted-font-policy"
         },
         {
           "fields": [
@@ -2463,9 +2502,9 @@
   "summary": {
     "capabilities": 35,
     "capabilitiesWithACommand": 29,
-    "commands": 87,
+    "commands": 90,
     "pairs": 63,
     "pending": 2,
-    "process": 22
+    "process": 25
   }
 }

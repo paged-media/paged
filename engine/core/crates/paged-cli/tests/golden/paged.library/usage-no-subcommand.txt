@@ -10,6 +10,9 @@ Usage: paged library [OPTIONS] <COMMAND>
 Commands:
   import  Open a file into the library as a new document
   list    The library's documents and their heads
+  push    Send a document's versions to a paged.server: only what the server lacks travels. A server whose version is not one of this document's is not overwritten
+  pull    Bring a paged.server's versions of a document here. A server that has moved away from this document's history is refused, not merged
+  clone   Open a paged.server's repository as a new document of the library
   help    Print this message or the help of the given subcommand(s)
 
 Options:

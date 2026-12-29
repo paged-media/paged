@@ -727,7 +727,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -737,6 +737,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -751,6 +765,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -933,6 +961,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -1563,7 +1605,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -1573,6 +1615,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -1587,6 +1643,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -1769,6 +1839,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -2357,7 +2441,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -2367,6 +2451,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -2381,6 +2479,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -2563,6 +2675,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -3313,7 +3439,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -3323,6 +3449,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -3337,6 +3477,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -3519,6 +3673,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -9480,7 +9648,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -9490,6 +9658,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -9504,6 +9686,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -9686,6 +9882,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -10204,7 +10414,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -10214,6 +10424,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -10228,6 +10452,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -10410,6 +10648,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -11312,7 +11564,7 @@
         },
         {
           "defaults": [],
-          "help": "0-based inclusive page range, e.g. `0-9`",
+          "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
           "long": "pages",
           "name": "pages",
           "positional": false,
@@ -11322,6 +11574,20 @@
           "takesValues": true,
           "valueNames": [
             "FROM-TO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document title written into the PDF, instead of the document's",
+          "long": "title",
+          "name": "title",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "TEXT"
           ]
         },
         {
@@ -11336,6 +11602,20 @@
           "takesValues": false,
           "valueNames": [
             "BOOKMARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+          "long": "heading-outline",
+          "name": "heading_outline",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "HEADING_OUTLINE"
           ]
         },
         {
@@ -11518,6 +11798,20 @@
           "takesValues": true,
           "valueNames": [
             "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+          "long": "restricted-font-policy",
+          "name": "restricted_font_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -12240,7 +12534,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -12250,6 +12544,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -12264,6 +12572,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -12446,6 +12768,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -13226,7 +13562,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -13236,6 +13572,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -13250,6 +13600,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -13432,6 +13796,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -14350,7 +14728,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -14360,6 +14738,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -14374,6 +14766,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -14556,6 +14962,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -15270,7 +15690,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -15280,6 +15700,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -15294,6 +15728,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -15476,6 +15924,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -16092,7 +16554,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -16102,6 +16564,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -16116,6 +16592,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -16298,6 +16788,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -16970,7 +17474,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -16980,6 +17484,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -16994,6 +17512,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -17176,6 +17708,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -18619,8 +19165,51 @@
     },
     {
       "about": "Speak the headless NDJSON engine protocol on stdin/stdout",
-      "args": [],
-      "longAbout": "Speak the headless NDJSON engine protocol on stdin/stdout.\n\nByte-for-byte the `paged-run` protocol, from the same code: a greeting line, then one JSON response per JSON request, in order. Hosts that already spawn `paged-run` need not change.",
+      "args": [
+        {
+          "defaults": [],
+          "help": "A folder the scripts reach, read-write, at a sandbox path, repeatable: `--mount /jobs=./jobs`. Without any mount they have no files",
+          "long": "mount",
+          "name": "mounts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VPATH=DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A folder the scripts reach read-only, repeatable",
+          "long": "mount-read-only",
+          "name": "read_only_mounts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VPATH=DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An origin a script's data apply may fetch pictures from, repeatable. Without any there is no network",
+          "long": "allow-origin",
+          "name": "allow_origins",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ORIGIN"
+          ]
+        }
+      ],
+      "longAbout": "Speak the headless NDJSON engine protocol on stdin/stdout.\n\nByte-for-byte the `paged-run` protocol, from the same code: a greeting line, then one JSON response per JSON request, in order. Hosts that already spawn `paged-run` need not change.\n\nIts scripts run on the application host, as `paged script`'s do, but reach only what these flags name: a session's scripts are often another program's.",
       "name": "session",
       "subcommands": []
     },
@@ -18639,6 +19228,20 @@
           "takesValues": true,
           "valueNames": [
             "LIBRARY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An origin a data apply may fetch pictures from, repeatable. Without any there is no network",
+          "long": "allow-origin",
+          "name": "allow_origins",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ORIGIN"
           ]
         },
         {
@@ -18768,7 +19371,7 @@
           ]
         }
       ],
-      "longAbout": null,
+      "longAbout": "Serve the paged MCP tools over stdio, for Claude Desktop or Claude Code: the library's documents, and the engine run here.\n\nThe tools and the scripts they run read the library's folder (`/`) and write its `exports` folder (`/exports`), nothing else: a picture a document links to elsewhere is found through `--link-folder`.",
       "name": "mcp",
       "subcommands": []
     },
@@ -19464,7 +20067,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -19474,6 +20077,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -19488,6 +20105,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -19670,6 +20301,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -20520,7 +21165,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -20530,6 +21175,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -20544,6 +21203,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -20726,6 +21399,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -21216,7 +21903,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -21226,6 +21913,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -21240,6 +21941,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -21422,6 +22137,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -22158,7 +22887,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -22168,6 +22897,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -22182,6 +22925,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -22364,6 +23121,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -22868,7 +23639,7 @@
             },
             {
               "defaults": [],
-              "help": "0-based inclusive page range, e.g. `0-9`",
+              "help": "A page or a range by number, e.g. `3` or `1-9` (counted from 1)",
               "long": "pages",
               "name": "pages",
               "positional": false,
@@ -22878,6 +23649,20 @@
               "takesValues": true,
               "valueNames": [
                 "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document title written into the PDF, instead of the document's",
+              "long": "title",
+              "name": "title",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TEXT"
               ]
             },
             {
@@ -22892,6 +23677,20 @@
               "takesValues": false,
               "valueNames": [
                 "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the PDF outline from the document's headings (paragraphs whose style maps to H1 to H6); wins over --bookmarks",
+              "long": "heading-outline",
+              "name": "heading_outline",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "HEADING_OUTLINE"
               ]
             },
             {
@@ -23074,6 +23873,20 @@
               "takesValues": true,
               "valueNames": [
                 "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A font whose licence forbids embedding: `outline` (the default: its text as outlines) or `fail` (the export is refused)",
+              "long": "restricted-font-policy",
+              "name": "restricted_font_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -23819,6 +24632,188 @@
           "args": [],
           "longAbout": null,
           "name": "list",
+          "subcommands": []
+        },
+        {
+          "about": "Send a document's versions to a paged.server: only what the server lacks travels. A server whose version is not one of this document's is not overwritten",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The document's name in the library",
+              "long": null,
+              "name": "document",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOCUMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The paged.server. Default: the one the document last synced with. Its token is `$PAGED_SERVER_TOKEN`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one the document last synced with, else the document's name",
+              "long": "repo",
+              "name": "repo",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REPOSITORY"
+              ]
+            },
+            {
+              "defaults": [
+                "main"
+              ],
+              "help": "The branch or draft to send or bring",
+              "long": "ref",
+              "name": "ref_name",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REF"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "push",
+          "subcommands": []
+        },
+        {
+          "about": "Bring a paged.server's versions of a document here. A server that has moved away from this document's history is refused, not merged",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The document's name in the library",
+              "long": null,
+              "name": "document",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOCUMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The paged.server. Default: the one the document last synced with. Its token is `$PAGED_SERVER_TOKEN`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one the document last synced with, else the document's name",
+              "long": "repo",
+              "name": "repo",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REPOSITORY"
+              ]
+            },
+            {
+              "defaults": [
+                "main"
+              ],
+              "help": "The branch or draft to send or bring",
+              "long": "ref",
+              "name": "ref_name",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REF"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "pull",
+          "subcommands": []
+        },
+        {
+          "about": "Open a paged.server's repository as a new document of the library",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The repository: `NAME`, or `WORKSPACE/NAME`",
+              "long": null,
+              "name": "repo",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REPO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The paged.server. Its token is `$PAGED_SERVER_TOKEN`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's name. Default: the repository's",
+              "long": "name",
+              "name": "name",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "clone",
           "subcommands": []
         }
       ]

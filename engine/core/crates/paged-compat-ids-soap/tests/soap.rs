@@ -97,6 +97,9 @@ impl DocumentHost for Faulty {
     fn now_ms(&self) -> f64 {
         self.0.now_ms()
     }
+    fn unix_ms(&self) -> f64 {
+        self.0.unix_ms()
+    }
 }
 
 struct Served {

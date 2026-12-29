@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 # The OCF package writer (one owner).
 paged-ocf = { path = "../paged-ocf" }
+base64 = "0.23"
 blake3 = "1"
 fastcdc = "5"
 # zip's `deflate-flate2` names no backend: list flate2 beside it (see the root Cargo.toml).

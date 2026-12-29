@@ -54,6 +54,8 @@ fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
         subject: None,
         context: None,
         detail: None,
+        key: None,
+        exception: None,
     }
 }
 

@@ -31,7 +31,7 @@ use paged_host_api::{PreflightOptions, SignOffOptions};
 use serde_json::{json, Value};
 
 use crate::contract::{contract_of, CONTRACT_KEY};
-use crate::{preflight, FindingSeverity, Reports};
+use crate::{preflight_with_data, FindingSeverity, Reports};
 
 /// What a sign-off did: the answer every surface gives, and the contract's
 /// label to write (one undo step), absent when it was refused.
@@ -118,16 +118,17 @@ pub fn sign_off(
         .at
         .or(now)
         .ok_or("there is no clock here: a sign-off says when (at, ms since 1970)")?;
-    let Some(contract) = contract_of(model)? else {
+    if contract_of(model)?.is_none() {
         return Err("the document has no publication contract to sign off".into());
-    };
-    let checked = preflight(
+    }
+    let checked = preflight_with_data(
         model,
         &PreflightOptions {
             profile: Some("contract".into()),
             ..Default::default()
         },
         reports,
+        options.data_errors,
     )?;
     let (contracts, others): (Vec<_>, Vec<_>) = checked
         .findings
@@ -140,22 +141,13 @@ pub fn sign_off(
             .map(|f| format!("{}: {}", f.rule, f.message))
             .collect()
     };
-    let mut reasons = worded(contracts);
-    if let Some(n) = options
-        .data_errors
-        .filter(|n| *n > 0 && contract.data_complete)
-    {
-        reasons.push(format!(
-            "contract.data: the data has {n} issue(s); the contract asks for complete data"
-        ));
-    }
+    let reasons = worded(contracts);
     // What the contract asks for and this check could not see is said, not
     // passed over.
     let unchecked: Vec<String> = checked
         .rules
         .iter()
         .filter(|r| r.state == "unavailable" && r.rule.starts_with("contract"))
-        .filter(|r| !(r.rule == "contract.data" && options.data_errors.is_some()))
         .map(|r| format!("{}: {}", r.rule, r.why.as_deref().unwrap_or("not checked")))
         .collect();
     let digest = pages_digest(&model.digest_report());

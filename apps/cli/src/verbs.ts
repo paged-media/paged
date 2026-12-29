@@ -846,9 +846,15 @@ const exportVerb: Verb = {
     if (flattener) pdf["flattener"] = flattener;
     if (pages) {
       const m = /^(\d+)(?:-(\d+))?$/.exec(pages);
-      if (!m) throw new CliError(EXIT.usage, `--pages: "${pages}" is not a-b`);
-      pdf["pageFrom"] = Number(m[1]);
-      pdf["pageTo"] = Number(m[2] ?? m[1]);
+      // Pages count from 1; the engine's `pageFrom` / `pageTo` from 0.
+      const [from, to] = [Number(m?.[1]), Number(m?.[2] ?? m?.[1])];
+      if (!m || from < 1 || to < from)
+        throw new CliError(
+          EXIT.usage,
+          `--pages: "${pages}" is not a page or a range (a-b, from 1)`,
+        );
+      pdf["pageFrom"] = from - 1;
+      pdf["pageTo"] = to - 1;
     }
     let done: Awaited<ReturnType<typeof s.exportBytes>>;
     try {

@@ -10,10 +10,14 @@ core's `paged-repo` crate — the same code the editor runs in the browser.
 The browser is complete without this server; this adds sync, sharing and (next)
 an MCP endpoint. Concept: `../docs/concept.md`.
 
-| Crate                 | What                                                                |
-| --------------------- | ------------------------------------------------------------------- |
-| `crates/paged-server` | the Worker + `RepoObject` Durable Object (wasm32, `worker` 0.8)     |
-| `crates/paged-sync`   | a client: push (send only what the server lacks), pull, projections |
+| Crate                       | What                                                            |
+| --------------------------- | --------------------------------------------------------------- |
+| `crates/paged-server`       | the Worker + `RepoObject` Durable Object (wasm32, `worker` 0.8) |
+| `crates/paged-server-tests` | the integration tests, against a running Worker                 |
+
+The native client is the engine's `paged-sync` (`engine/core/crates/paged-sync`): push
+(send only what the server lacks), pull, projections. `paged library push`, `pull` and
+`clone` run it (engine ADR 1524).
 
 ## HTTP (M1)
 
@@ -170,7 +174,9 @@ With no editor tab connected, engine tools run headless:
   the document and takes back what the engine made of it.
 - `open_document` reads the version's projection as the agent. `run_script` and
   `render_page` go through the engine. `save_document` commits the working copy as the
-  agent's version on `agent/<run>/headless` (route `commit-file`), so `main` does not move.
+  agent's version over the one it opened (route `commit-file`): on the agent branch it opened,
+  else on a new `agent/<run>/edit-<version>`, so `main` does not move. A branch that has moved
+  since is refused, as the working copy would undo what was written in between.
 - **Locally**, `PAGED_ENGINE_URL` names a `paged engine-serve --port 8793` (core's binary).
 - **In production**, a Cloudflare Container runs `server/engine/Dockerfile`, attached to
   `EngineObject`, with `PAGED_ENGINE_CONTAINER=1`. Add to `wrangler.jsonc` at deploy time:

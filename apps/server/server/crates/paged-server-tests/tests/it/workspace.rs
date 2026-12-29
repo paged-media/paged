@@ -21,7 +21,8 @@ use std::io::{Cursor, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use paged_repo::{import, Ctx, MemoryStore, Policy, Repo};
-use paged_sync::{Error, Remote, Workspace};
+use paged_server_tests::{repository, workspace};
+use paged_sync::Error;
 use serde_json::json;
 
 /// `PAGED_SERVER_URL`, or `None` after reporting the server unavailable
@@ -74,8 +75,8 @@ fn status(r: Result<serde_json::Value, Error>) -> u16 {
 fn the_policy_is_governed_data() {
     let Some(url) = server() else { return };
     let ws = fresh("ws");
-    let owner = Workspace::new(&url, &ws, "dev-token");
-    let other = Workspace::new(&url, &ws, "other-token");
+    let owner = workspace(&url, &ws, "dev-token");
+    let other = workspace(&url, &ws, "other-token");
     owner.create().unwrap();
     assert_eq!(status(owner.create()), 409, "created once");
 
@@ -120,15 +121,15 @@ fn the_policy_is_governed_data() {
 fn a_change_reaches_merge_only_main_through_review() {
     let Some(url) = server() else { return };
     let ws = fresh("team");
-    let owner = Workspace::new(&url, &ws, "dev-token");
+    let owner = workspace(&url, &ws, "dev-token");
     owner.create().unwrap();
     let mut p = owner.policy().unwrap()["policy"].clone();
     p["roles"]["user:other"] = json!("reviewer");
     p["main_merge_only"] = json!(true);
     owner.set_policy(1, p).unwrap();
 
-    let remote = Remote::in_workspace(&url, &ws, "brochure", "dev-token");
-    let reviewer = Remote::in_workspace(&url, &ws, "brochure", "other-token");
+    let remote = repository(&url, &format!("{ws}/brochure"), "dev-token");
+    let reviewer = repository(&url, &format!("{ws}/brochure"), "other-token");
     let mut repo = Repo::new(MemoryStore::default(), Ok(Policy::local("user:dev")));
     commit(&mut repo, "main", "<Story/>");
     remote.push(&repo, "main").unwrap();
@@ -203,7 +204,7 @@ fn a_change_reaches_merge_only_main_through_review() {
 #[ignore = "server: a running paged.server (PAGED_SERVER_URL)"]
 fn a_workspace_repository_without_a_workspace_refuses_everything() {
     let Some(url) = server() else { return };
-    let remote = Remote::in_workspace(&url, &fresh("nowhere"), "doc", "dev-token");
+    let remote = repository(&url, &format!("{}/doc", fresh("nowhere")), "dev-token");
     let mut repo = Repo::new(MemoryStore::default(), Ok(Policy::local("user:dev")));
     commit(&mut repo, "main", "<Story/>");
     assert!(matches!(

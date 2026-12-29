@@ -32,6 +32,7 @@ use worker::{
 };
 
 use crate::problem::problem;
+use crate::VERSION_HEADER;
 
 #[durable_object]
 pub struct EngineObject {
@@ -43,7 +44,11 @@ pub struct EngineObject {
 struct Run {
     principal: String,
     document: String,
+    /// The ref it was opened by, then the branch it is saved on.
     reference: String,
+    /// The version the working copy was made from.
+    #[serde(default)]
+    version: String,
     key: Vec<u8>,
 }
 
@@ -172,6 +177,7 @@ impl DurableObject for EngineObject {
                     principal,
                     document: h("x-paged-document"),
                     reference: h("x-paged-ref"),
+                    version: h(VERSION_HEADER),
                     key: stored
                         .map(|r| r.key)
                         .unwrap_or_else(|| crate::crypto::random_bytes(32)),
@@ -212,9 +218,23 @@ impl DurableObject for EngineObject {
                 let mut r = Response::from_bytes(bytes)?;
                 r.headers_mut().set("x-paged-document", &meta.document)?;
                 r.headers_mut().set("x-paged-ref", &meta.reference)?;
+                r.headers_mut().set(VERSION_HEADER, &meta.version)?;
                 Ok(r)
             }
-            _ => problem(404, "Not found", "open, run or file"),
+            // The repository kept the working copy as a version.
+            "saved" => {
+                let Some(meta) = stored else {
+                    return problem(409, "Nothing open", "open a document first");
+                };
+                let meta = Run {
+                    reference: h("x-paged-ref"),
+                    version: h(VERSION_HEADER),
+                    ..meta
+                };
+                self.state.storage().put("run", &meta).await?;
+                Response::from_json(&json!({ "ref": meta.reference, "version": meta.version }))
+            }
+            _ => problem(404, "Not found", "open, run, file or saved"),
         }
     }
 }

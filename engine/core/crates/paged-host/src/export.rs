@@ -91,18 +91,13 @@ impl std::fmt::Display for ExportFormat {
     }
 }
 
-/// `FROM-TO`, 0-based and inclusive: a command line's spelling of
-/// [`PdfExportOptions::page_from`] and [`PdfExportOptions::page_to`].
+/// `3` or `1-9`, 1-based and inclusive as a page list is: a command line's
+/// spelling of [`PdfExportOptions::page_from`] and
+/// [`PdfExportOptions::page_to`], which count from 0.
 pub fn parse_page_range(spec: &str) -> Result<(u32, u32)> {
-    let (a, b) = spec
-        .split_once('-')
-        .ok_or_else(|| Error::invalid(format!("--pages wants FROM-TO, got {spec:?}")))?;
-    let page = |n: &str| {
-        n.trim()
-            .parse::<u32>()
-            .map_err(|e| Error::new(ErrorKind::Invalid, e))
-    };
-    Ok((page(a)?, page(b)?))
+    let (from, to) = crate::render::page_span(spec.trim())?;
+    let index = |n: usize| u32::try_from(n - 1).map_err(|e| Error::new(ErrorKind::Invalid, e));
+    Ok((index(from)?, index(to)?))
 }
 
 /// `TOP,INSIDE,BOTTOM,OUTSIDE` in points: a command line's spelling of
@@ -155,10 +150,8 @@ pub fn export(
     export_wire(session, format, wire)
 }
 
-/// [`export`] with the PDF options as the wire spells them, every one the
-/// writer takes (`paged serve`'s calls send them so): the same writers and
-/// the same notices.
-pub fn export_wire(
+/// [`export`] with its options as the engine's message takes them.
+fn export_wire(
     session: &mut DocSession,
     format: ExportFormat,
     pdf: ExportPdfWireOptions,
@@ -178,6 +171,7 @@ pub fn export_wire(
         }
         ExportFormat::Paged => export_paged(session)?,
         ExportFormat::Pdf => {
+            session.notice_web_frames();
             let out = export_pdf(session, pdf)?;
             for line in out.diagnostics {
                 session.notice(Notice::PdfDiagnostic { line });
@@ -290,15 +284,13 @@ mod tests {
 
     #[test]
     fn a_page_range_is_from_dash_to() {
-        assert_eq!(parse_page_range("0-9").unwrap(), (0, 9));
-        assert_eq!(parse_page_range(" 2 - 3 ").unwrap(), (2, 3));
-        assert_eq!(
-            parse_page_range("7").unwrap_err().to_string(),
-            "--pages wants FROM-TO, got \"7\""
-        );
-        assert_eq!(
-            parse_page_range("a-2").unwrap_err().to_string(),
-            "invalid digit found in string"
-        );
+        // Counted from 1, as every page list is; the engine's range from 0.
+        assert_eq!(parse_page_range("1-10").unwrap(), (0, 9));
+        assert_eq!(parse_page_range(" 3 - 4 ").unwrap(), (2, 3));
+        assert_eq!(parse_page_range("7").unwrap(), (6, 6));
+        let refused = |spec: &str| parse_page_range(spec).unwrap_err().to_string();
+        assert_eq!(refused("0-9"), "pages: \"0-9\": pages count from 1");
+        assert_eq!(refused("a-2"), "pages: \"a-2\" is not a page number");
+        assert_eq!(refused("3-1"), "pages: \"3-1\" runs backwards");
     }
 }

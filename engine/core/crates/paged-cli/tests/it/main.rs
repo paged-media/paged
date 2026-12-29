@@ -28,6 +28,7 @@ mod ids_surfaces;
 mod invoke_surface;
 mod isolation;
 mod jobs_surfaces;
+mod library_sync;
 mod mcp_stdio;
 mod object_surface;
 mod package_folder;

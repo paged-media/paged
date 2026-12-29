@@ -22,7 +22,7 @@ use std::io::{Cursor, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use paged_repo::{Ctx, MemoryStore, Policy, Repo};
-use paged_sync::Remote;
+use paged_server_tests::repository;
 use serde_json::{json, Value};
 
 struct Mcp {
@@ -148,7 +148,7 @@ fn a_model_proposes_and_a_person_merges() {
     let mut repo = Repo::new(MemoryStore::default(), Ok(Policy::local("user:dev")));
     repo.import(&story("Old headline"), "brochure.idml", "main", &me)
         .unwrap();
-    let remote = Remote::new(&url, &name, "dev-token");
+    let remote = repository(&url, &name, "dev-token");
     remote.push(&repo, "main").unwrap();
 
     let mut mcp = Mcp::connect(&url);

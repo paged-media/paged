@@ -190,6 +190,67 @@ fn a_model_works_on_a_local_document_with_no_server() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Two assistants on one branch: the second save would undo the first, so it
+/// is refused, and main opened again gets a branch of its own.
+#[test]
+fn a_save_never_undoes_what_another_client_saved() {
+    let dir = std::env::temp_dir().join(format!("paged-mcp-stale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let lib = dir.join("library");
+    let connect = || {
+        let mut mcp = Mcp::spawn(&lib);
+        mcp.rpc(
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+        );
+        mcp
+    };
+    let frame = |mcp: &mut Mcp, x: u32| {
+        let source = format!(
+            "paged.insertFrame(paged.pages()[0].selfId, [{x}, 10, {}, 50]);",
+            x + 40
+        );
+        mcp.tool("run_script", json!({ "source": source })).unwrap();
+    };
+    let mut one = connect();
+    one.tool(
+        "create_document",
+        json!({ "name": "poster", "width": 300, "height": 300 }),
+    )
+    .unwrap();
+    frame(&mut one, 10);
+    let first = one.tool("save_document", json!({})).unwrap();
+    let branch = first["ref"].as_str().unwrap().to_string();
+
+    let mut two = connect();
+    let open = json!({ "document": "poster", "ref": branch });
+    two.tool("open_document", open.clone()).unwrap();
+    frame(&mut one, 60);
+    let second = one.tool("save_document", json!({})).unwrap();
+    assert_eq!(second["ref"], first["ref"]);
+    frame(&mut two, 120);
+    let stale = two.tool("save_document", json!({})).unwrap_err();
+    assert!(stale.contains("moved"), "{stale}");
+    let history = two
+        .tool(
+            "history",
+            json!({ "document": "poster", "ref": branch.clone() }),
+        )
+        .unwrap();
+    assert_eq!(history["versions"][0]["version"], second["at"]);
+
+    one.tool("open_document", json!({ "document": "poster" }))
+        .unwrap();
+    frame(&mut one, 180);
+    let apart = one.tool("save_document", json!({})).unwrap();
+    assert_ne!(
+        apart["ref"], first["ref"],
+        "main opened again: a new branch"
+    );
+    drop((one, two));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_model_makes_a_document_from_nothing_and_exports_it() {
     let dir = std::env::temp_dir().join(format!("paged-mcp-create-{}", std::process::id()));
@@ -273,4 +334,196 @@ fn a_model_makes_a_document_from_nothing_and_exports_it() {
         .is_err());
     drop(mcp);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A library with one document, `brochure`, and a server on it with that
+/// document open.
+fn opened(tag: &str) -> (std::path::PathBuf, std::path::PathBuf, Mcp) {
+    let dir = std::env::temp_dir().join(format!("paged-mcp-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("brochure.paged");
+    let lib = dir.join("library");
+    paged(&["new", "--size", "a5", "--out", file.to_str().unwrap()]);
+    paged(&[
+        "library",
+        "import",
+        file.to_str().unwrap(),
+        "--library",
+        lib.to_str().unwrap(),
+    ]);
+    let mut mcp = Mcp::spawn(&lib);
+    mcp.rpc(
+        "initialize",
+        json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+    );
+    mcp.tool("open_document", json!({ "document": "brochure" }))
+        .unwrap();
+    (dir, lib, mcp)
+}
+
+/// A model's script is a script of the application host (PM-0026): it opens,
+/// saves and exports as `paged script` does, in the library's folder, and
+/// writes nowhere but its exports.
+#[test]
+fn a_script_reaches_the_library_and_writes_its_exports_only() {
+    let (dir, lib, mut mcp) = opened("sandbox");
+    std::fs::copy(dir.join("brochure.paged"), lib.join("other.paged")).unwrap();
+    let ran = mcp
+        .tool(
+            "run_script",
+            json!({ "source": r#"
+                const mine = paged.activeDocument();
+                console.log(mine.name);
+                mine.export("/exports/from-script.pdf");
+                const other = paged.open("/other.paged");
+                paged.insertTextFrame(JSON.parse(paged.pages())[0].selfId, [10, 10, 50, 50]);
+                for (const to of ["/repos/brochure/x.pdf", "/x.pdf", "/exports/../../x.pdf"]) {
+                  try { other.export(to); console.log("WROTE " + to); } catch (e) { console.log("refused"); }
+                }
+            "# }),
+        )
+        .unwrap();
+    let lines: Vec<&str> = ran["result"]["output"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l.as_str().unwrap_or_default().trim_start_matches("[log] "))
+        .collect();
+    assert_eq!(
+        lines,
+        ["brochure.paged", "refused", "refused", "refused"],
+        "{ran}"
+    );
+    assert!(lib.join("exports/from-script.pdf").exists());
+    let said = ran["diagnostics"].to_string();
+    assert!(
+        said.contains("other.paged was closed with unsaved changes"),
+        "{said}"
+    );
+    // The next script starts on the library's document again.
+    let again = mcp
+        .tool(
+            "run_script",
+            json!({ "source": "console.log(paged.activeDocument().name)" }),
+        )
+        .unwrap();
+    assert!(again["result"]["output"].to_string().contains("brochure"));
+    drop(mcp);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A tool answers what the command of its name answers.
+#[test]
+fn the_document_tools_are_the_commands() {
+    let (dir, lib, mut mcp) = opened("tools");
+    let checked = mcp.tool("preflight_document", json!({})).unwrap();
+    mcp.tool("export_document", json!({ "format": "paged" }))
+        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_paged"))
+        .args(["preflight", "--json"])
+        .arg(lib.join("exports/brochure.paged"))
+        .output()
+        .unwrap();
+    let command: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(checked, command);
+
+    let packed = mcp
+        .tool(
+            "package_document",
+            json!({ "pdf": { "profile": "standard" } }),
+        )
+        .unwrap();
+    let folder = lib.join("exports/brochure-package");
+    assert_eq!(packed["path"], json!(folder));
+    for file in ["brochure.idml", "brochure.paged", "brochure.pdf"] {
+        assert!(folder.join(file).exists(), "{file}: {packed}");
+    }
+    assert!(
+        mcp.tool("package_document", json!({}))
+            .unwrap_err()
+            .contains("not empty"),
+        "a package goes into a new folder"
+    );
+
+    let links = mcp.tool("list_links", json!({})).unwrap();
+    assert_eq!(links["links"], json!([]));
+    assert!(mcp.tool("list_fonts", json!({})).unwrap()["fonts"].is_array());
+    assert!(mcp.tool("data_bindings", json!({})).unwrap()["bindings"].is_array());
+
+    // An option the host does not know is refused by its name, on every tool.
+    for (tool, args) in [
+        (
+            "export_document",
+            json!({ "format": "pdf", "colour": "red" }),
+        ),
+        ("package_document", json!({ "file": "b", "colour": "red" })),
+        ("preflight_document", json!({ "colour": "red" })),
+        ("sign_off_document", json!({ "colour": "red" })),
+        ("apply_data", json!({ "colour": "red" })),
+        (
+            "create_document",
+            json!({ "name": "new", "size": "a4", "colour": "red" }),
+        ),
+    ] {
+        let refused = mcp.tool(tool, args).unwrap_err();
+        assert!(refused.contains("colour"), "{tool}: {refused}");
+    }
+    // An agent signs as itself, whatever it is told.
+    let signed = mcp.tool("sign_off_document", json!({ "by": "Jane" }));
+    let answer = signed.map_or_else(|e| e, |v| v.to_string());
+    assert!(!answer.contains("Jane"), "{answer}");
+    drop(mcp);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Every option a tool's schema lists is one its host option type takes, so
+/// a schema cannot promise what the host refuses.
+#[test]
+fn a_schema_lists_the_host_s_own_options() {
+    use paged_host_api::{
+        DataApplyOptions, NewDocument, PackageOptions, PdfExportOptions, PreflightOptions,
+    };
+    use serde::de::DeserializeOwned;
+    fn takes<T: DeserializeOwned>(option: &str) -> bool {
+        // A known option may refuse the value; an unknown one is refused by
+        // its name.
+        serde_json::from_value::<T>(json!({ option: null }))
+            .err()
+            .is_none_or(|e| !e.to_string().contains("unknown field"))
+    }
+    type Takes = fn(&str) -> bool;
+    let typed: [(&str, &[&str], Takes); 5] = [
+        ("create_document", &["name"], takes::<NewDocument>),
+        (
+            "export_document",
+            &["format", "file", "pages"],
+            takes::<PdfExportOptions>,
+        ),
+        ("package_document", &["file"], takes::<PackageOptions>),
+        ("preflight_document", &[], takes::<PreflightOptions>),
+        ("apply_data", &[], takes::<DataApplyOptions>),
+    ];
+    let open: Vec<_> = paged_mcp::tools::catalog()
+        .into_iter()
+        .filter(|t| t.input_schema["additionalProperties"] == true)
+        .collect();
+    assert_eq!(
+        open.len(),
+        typed.len(),
+        "a tool with host options and no type here"
+    );
+    for tool in open {
+        let (_, own, takes) = typed
+            .iter()
+            .find(|(name, ..)| *name == tool.name)
+            .unwrap_or_else(|| panic!("{} has host options: name its type here", tool.name));
+        for option in tool.input_schema["properties"].as_object().unwrap().keys() {
+            assert!(
+                own.contains(&option.as_str()) || takes(option),
+                "{} lists {option}, which its option type does not know",
+                tool.name
+            );
+        }
+    }
 }
