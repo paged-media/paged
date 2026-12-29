@@ -235,7 +235,8 @@ export class RecoveryJournal {
   private readonly keepPerSession: number;
   private readonly maxSessions: number;
   private readonly maxBytes: number;
-  private readonly maxCheckpointBytes: number;
+  /** A copy larger than this is not kept (`write` answers null). */
+  readonly maxCheckpointBytes: number;
   private readonly maxAgeMs: number;
   /** Sessions this journal began: never orphans, whatever the locks say. */
   private readonly own = new Set<string>();

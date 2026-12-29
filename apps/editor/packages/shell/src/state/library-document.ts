@@ -34,7 +34,11 @@
 // exactly as it did: open loads, save writes the file. A library that fails
 // must never cost the user the file save it rides alongside.
 
-import type { DocumentEntry, LibraryClient } from "@paged-media/repository";
+import type {
+  DocumentEntry,
+  LibraryClient,
+  LibrarySave,
+} from "@paged-media/repository";
 
 import { documentScoped, scoped, type EditorScope } from "./editor-scope";
 
@@ -57,6 +61,11 @@ const CURRENT = documentScoped("libraryDocumentOpen", () => ({
   /** The layout variant the open document is (its ref), or null for main
    *  (editor ADR 1235): a save commits there. */
   ref: null as string | null,
+  /** The version of that ref the open document goes on from: the one it
+   *  was opened at, then each of its own saves. Null: not known. A save
+   *  finds another one there when another tab saved meanwhile (editor ADR
+   *  1250, amendment 4). */
+  head: null as string | null,
   /** The import of the file just opened, until it lands: a save that races
    *  it waits for it rather than minting a second document. */
   opening: null as Promise<void> | null,
@@ -110,6 +119,7 @@ export function setCurrentLibraryDocument(
   open.opening = null;
   open.entry = entry;
   open.ref = null;
+  open.head = null;
   changed(scope.get(LIBRARY));
 }
 
@@ -119,12 +129,15 @@ export function currentLibraryRef(scope: EditorScope): string | null {
 }
 
 /** The open document is the layout variant `ref` of its library document
- *  (null: its main layout). Set after the variant is opened. */
+ *  (null: its main layout), opened while that ref stood at `head`. Set
+ *  after it is opened. */
 export function setCurrentLibraryRef(
   scope: EditorScope,
   ref: string | null,
+  head: string | null = null,
 ): void {
   const open = scope.get(CURRENT);
+  open.head = head;
   if (open.ref === ref) return;
   open.ref = ref;
   changed(scope.get(LIBRARY));
@@ -141,12 +154,15 @@ export function rememberOpenedFile(
   const open = scope.get(CURRENT);
   open.entry = null;
   open.ref = null;
+  open.head = null;
   if (!st.library) return changed(st);
   const lib = st.library;
   const run: Promise<void> = lib
     .importFile(bytes, name)
     .then((entry) => {
-      if (open.opening === run) open.entry = entry;
+      if (open.opening !== run) return;
+      open.entry = entry;
+      open.head = entry.head;
     })
     .catch((err: unknown) =>
       console.warn(`library: could not keep ${name}:`, err),
@@ -159,32 +175,56 @@ export function rememberOpenedFile(
   changed(st);
 }
 
+/** How a save goes into the library. */
+export interface LibraryCommit {
+  /** What its version is called in the history. Default "Save". */
+  message?: string;
+  /** Go on from this version instead of the one the document was opened
+   *  at: the person said to save over it. */
+  onto?: string;
+  /** Keep the bytes as a library document of their own, which the open
+   *  document is from then on. */
+  separate?: boolean;
+}
+
 /** A save: commits the saved bytes to the open document's repository (making
- *  one for a document that has none yet). Null when there is no library. */
+ *  one for a document that has none yet). Null when there is no library. A
+ *  result with `moved` wrote nothing: the document has a newer version than
+ *  the one that was opened, and the person decides. */
 export async function commitSave(
   scope: EditorScope,
   bytes: Uint8Array,
   name: string,
-): Promise<{ head: string; changed: boolean } | null> {
+  { message = "Save", onto, separate = false }: LibraryCommit = {},
+): Promise<LibrarySave | null> {
   const st = scope.get(LIBRARY);
   const open = scope.get(CURRENT);
   if (!st.library) return null;
   if (open.opening) await open.opening;
-  if (!open.entry) {
+  if (!open.entry || separate) {
     // A blank document's first save is no import: its timeline starts at
     // the first checkpoint the user keeps (editor ADR 1234).
-    open.entry = await st.library.importFile(bytes, name, {
+    const entry = await st.library.importFile(bytes, name, {
       checkpoint: false,
     });
+    open.entry = entry;
+    open.ref = null;
+    open.head = entry.head;
     changed(st);
-    return { head: open.entry.head ?? "", changed: true };
+    return { head: entry.head ?? "", changed: true };
   }
   // A layout variant saves on its own ref (editor ADR 1235); main's head
   // is what the entry records.
   const { entry, ref } = open;
-  const result = ref
-    ? await st.library.save(entry.id, bytes, "Save", ref)
-    : await st.library.save(entry.id, bytes);
+  const result = await st.library.save(
+    entry.id,
+    bytes,
+    message,
+    ref ?? "main",
+    onto ?? open.head,
+  );
+  if (result.moved) return result;
+  open.head = result.head;
   open.entry = {
     ...entry,
     ...(ref ? {} : { head: result.head }),

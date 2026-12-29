@@ -132,3 +132,30 @@ Test: `apps/canvas/test/embed/engine-stopped.dom.test.tsx` (two embedded editors
 engines; the engine of one stops during a frame move after a confirmed copy of seven edits; the
 notice names it and offers the host's restart; the sibling keeps running; restarted, the editor
 restores the seven edits without the move).
+
+## Amendment 4 (2026-12-29): work without a recovery copy says so; unfinished work in a context
+
+- **No copy is no secret.** Decision 4 does not keep a copy over 256 MB, and decision 1 keeps none
+  where the browser has no locks or no private file system. Neither was said. The save status's details
+  now have a line while there is unsaved work ("No recovery copy: the document is too large for one."),
+  worded for the changes since where an older copy exists, and the user is told once: per document for
+  one that is too large or that the storage refused, per editor for a browser that lets the page keep
+  none, and only when there is work to protect (`recoveryGap`). Repeated attempts say nothing more, so a
+  dismissed notice stays dismissed; the next copy that is kept takes it back. An editor whose journal is
+  off by its setting or its host is not missing anything and says nothing.
+- **A document too large for a copy is written out again only after another edit.**
+- **Leaving the page asks about work that is not in the document yet**: an edit context whose `isDirty`
+  answers yes (painted pixels before Apply, a cell or web text still being typed) counts for the
+  `beforeunload` question as an edited document does. A context entered and left clean does not.
+- **Not covered: that work is in no recovery copy.** A copy is the document as the engine exports it. A
+  draft gets into the document only by being applied (`onWillSave`), and a checkpoint taken behind the
+  user's back must not apply it: extensions ADR 1116 promises that discarding a draft leaves a document
+  that never had it. A cell or web text still being typed is not in what the modules write before a save
+  either. To protect both, a context has to be able to hand out its draft without applying it and to take
+  it back after a restart, which is an addition to the extension contract, and the journal has to keep it
+  beside the document's copy.
+
+Tests: `packages/shell/test/state/recovery-restore.test.ts`,
+`packages/shell/test/chrome/save-status.dom.test.tsx`,
+`apps/canvas/test/unit/app/recovery-start.test.ts` and
+`apps/canvas/test/shell/unsaved-changes-guard.dom.test.tsx`.

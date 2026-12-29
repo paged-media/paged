@@ -80,3 +80,27 @@ Decision 5 assumed one document at a time. The editor will hold several
 
 `apps/canvas/tests/headless/multi-document.test.ts` pins point 1 on today's engine: two documents
 in one engine instance, a copy in one pasted into the other, undone there alone.
+
+## Amendment (2026-12-29): a picture from elsewhere, and which copy is the newest
+
+Decision 3 says that Paste pastes the newest content. Three cases did not.
+
+1. **A picture is placed.** A screenshot, or a picture copied in a browser, is on the clipboard as
+   `image/png`, which ADR 289 names as readable. Paste gives it to Place (`placeImage`), its middle at
+   the centre of the view, one undo step; Paste in place too, since it has no place on a page. It is
+   read only where there is no text and no drawing: a spreadsheet's cells come with a picture of
+   themselves.
+2. **An older copy of ours is never the fallback.** Where the clipboard holds something the editor
+   cannot paste, the paste says so. That includes a clipboard on which the text of our copy is gone.
+   Our copy is still pasted when the browser refuses the read, and when the clipboard is empty and our
+   copy never put text on it.
+3. **A copy the browser would not write is the newest one** (decision 2: it stands either way), as long
+   as nothing else can have been copied: until this page writes another copy or its window loses the
+   focus (`clipboardChanges`, `clipboard-order.ts`). After that the clipboard's content is as likely the
+   newer one, and is pasted.
+
+**Cut deletes what it copied**, not what is selected when the copy is done. What the user selected
+meanwhile stays selected.
+
+Held by `apps/canvas/tests/headless/commands-clipboard.test.ts` and
+`apps/canvas/test/unit/commands/vector-clipboard.test.ts`.

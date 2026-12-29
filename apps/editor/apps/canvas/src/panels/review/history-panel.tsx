@@ -66,6 +66,7 @@ import {
   CockpitBtn,
   PanelToolbar,
   ToolbarBtn,
+  commitSave,
   currentLibraryDocument,
   getLibrary,
   SETTINGS_COMMAND,
@@ -88,6 +89,7 @@ import {
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { keepCheckpoint } from "../../checkpoints/checkpoints";
 import { pageDoorsOf } from "../../plugins/plugin-pages";
 import { historyStoreOf, type HistorySnapshot } from "./history-store";
 import {
@@ -1044,7 +1046,9 @@ function ContextSteps({ history }: { history: EditContextHistory }) {
 }
 
 /** ADR 180 — a snapshot is also a version in the local library, when the
- *  editor keeps this document there; never at the cost of the snapshot. */
+ *  editor keeps this document there; never at the cost of the snapshot. It
+ *  is a version of the layout that is open (ADR 1235), and never takes the
+ *  place of one saved elsewhere since: then it is kept as a checkpoint. */
 async function keepInLibrary(
   editor: ReturnType<typeof usePaged>,
   name: string,
@@ -1054,7 +1058,10 @@ async function keepInLibrary(
   if (!library || !current) return;
   try {
     const bytes = await editor.client.exportPaged();
-    await library.save(current.id, bytes, `Snapshot: ${name}`);
+    const kept = await commitSave(editor.scope, bytes, name, {
+      message: `Snapshot: ${name}`,
+    });
+    if (kept?.moved) await keepCheckpoint(editor, name, "named");
   } catch (err) {
     console.warn("History: the library did not keep the snapshot:", err);
   }

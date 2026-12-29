@@ -34,6 +34,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { createBundleHost } from "@paged-media/plugin-sdk";
 import {
+  closeDocument,
   closeDocumentTab,
   documentSessionsOf,
   editorShown,
@@ -250,6 +251,30 @@ describe("a plugin under several open documents", () => {
     expect(s.dialog()).not.toBeNull();
     await s.click("replace-document-keep");
     expect(host.document.activeId()).toBe(b);
+  });
+
+  test("what it cannot write keeps the document open when the person goes on editing", async () => {
+    const { s, host, b } = await both();
+    host.document.onWillSave(async () => {
+      throw new Error("The frame is locked.");
+    });
+    const open = () => documentSessionsOf(s.scope).snapshot().open.length;
+    await act(async () => {
+      void closeDocument(s.editor());
+    });
+    await settle();
+    expect(document.body.textContent).toContain("The frame is locked.");
+    await s.click("unprepared-keep");
+    expect(open()).toBe(2);
+    expect(host.document.activeId()).toBe(b);
+
+    await act(async () => {
+      void closeDocument(s.editor());
+    });
+    await settle();
+    await s.click("unprepared-proceed");
+    await settle();
+    expect(open()).toBe(1);
   });
 
   test("work begun in one document lands there, with its selection, while another is on screen", async () => {

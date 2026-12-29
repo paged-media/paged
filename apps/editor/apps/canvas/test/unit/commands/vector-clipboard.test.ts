@@ -28,11 +28,17 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
+import type { PagedEditor } from "@paged-media/shell";
+
 import {
   browserClipboard,
+  copySelection,
+  pageItemClipboard,
   plainTextOf,
   resolvePaste,
   svgDocumentOf,
+  type ClipboardForms,
+  type PageItemClip,
 } from "../../../src/commands/clipboard-commands";
 import { createEditorClipboardBackend } from "../../../src/plugins/plugin-clipboard";
 
@@ -188,6 +194,84 @@ describe("ADR 289: the vector clipboard [editor-shell.vector-clipboard]", () => 
     ).toBe(true);
     expect(plain.item?.["image/svg+xml"]).toBeUndefined();
     expect(await text(plain.item?.["text/plain"])).toBe("t");
+  });
+
+  test("a picture is read where there is no text beside it; anything else is known to be there", async () => {
+    const store = fakeClipboard(() => true);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const picture = new Blob([png], { type: "image/png" });
+    store.item = { "image/png": picture };
+    expect(await browserClipboard().read()).toEqual({
+      text: "",
+      html: "",
+      image: { bytes: png, mimeType: "image/png" },
+    });
+    // A picture copied in a browser comes with the HTML that shows it.
+    const html = '<img src="https://paged.example/a.png">';
+    store.item = { "text/html": new Blob([html]), "image/png": picture };
+    const web = await browserClipboard().read();
+    expect(resolvePaste(web, null)).toEqual({
+      kind: "image",
+      image: { bytes: png, mimeType: "image/png" },
+    });
+    // A spreadsheet's cells bring a picture of themselves: they are text.
+    store.item = { "text/plain": new Blob(["1\t2"]), "image/png": picture };
+    expect(resolvePaste(await browserClipboard().read(), null)).toEqual({
+      kind: "text",
+      text: "1\t2",
+    });
+    store.item = { "web application/x-other": new Blob(["?"]) };
+    expect(await browserClipboard().read()).toEqual({
+      text: "",
+      html: "",
+      other: true,
+    });
+  });
+
+  test("our copy is pasted only while nothing says that something else was copied since", async () => {
+    const { token } = (await copySelection(
+      {
+        selection: { elementSelection: [{ kind: "rectangle", id: "u1" }] },
+        client: {
+          send: async () => ({
+            kind: "elementsExported",
+            payload: { snippet: "{S}", text: "Hello", count: 1 },
+          }),
+          elementGeometry: async () => [],
+        },
+      } as unknown as PagedEditor,
+      {
+        report: () => undefined,
+        system: { write: async () => true, read: async () => null },
+        deleteItems: async () => undefined,
+      },
+    ))!;
+    pageItemClipboard.set(null);
+    const ours: PageItemClip = {
+      snippet: "{S}",
+      text: "Hello",
+      count: 1,
+      token,
+    };
+    const items = { kind: "items", snippet: "{S}" };
+    const read = (forms: Partial<ClipboardForms>, clip = ours) =>
+      resolvePaste({ text: "", html: "", ...forms }, clip);
+    expect(read({ other: true })).toEqual({ kind: "foreign" });
+    expect(read({ html: "<img src='x'>" })).toEqual({ kind: "foreign" });
+    // Another window's copy too large to carry its items.
+    expect(read({ html: '<div data-paged-clip="other:1"></div>' })).toEqual({
+      kind: "foreign",
+    });
+    // An earlier copy of this page: ours came after it and was refused.
+    const [session] = token.split(":");
+    expect(
+      read({ html: `<div data-paged-clip="${session}:0">x</div>`, text: "x" }),
+    ).toEqual(items);
+    // Nothing at all: our text was there, so it was replaced or cleared;
+    // a copy that never got there is still ours.
+    expect(read({})).toEqual({ kind: "foreign" });
+    expect(read({}, { ...ours, refusedAt: 0 })).toEqual(items);
+    expect(read({}, { ...ours, text: "" })).toEqual(items);
   });
 
   test("a browser that names the SVG type but refuses the write still gets text and HTML", async () => {

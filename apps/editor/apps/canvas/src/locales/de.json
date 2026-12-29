@@ -875,6 +875,7 @@
   "app.characterStylesPanel.nextTextHeld": "Nur Zeichen, die ab dieser Stelle getippt werden, erhalten {style}.",
   "app.characterStylesPanel.nextTextNone": "Zeichen, die an der Einfügemarke getippt werden, übernehmen das Format des umgebenden Texts.",
   "app.clipboardCommands.clipboardEmpty": "{verb}: Die Zwischenablage enthält nichts zum Einfügen.",
+  "app.clipboardCommands.clipboardForeign": "{verb}: Die Zwischenablage enthält etwas, das sich hier nicht einfügen lässt.",
   "app.clipboardCommands.copy": "Kopieren",
   "app.clipboardCommands.cut": "Ausschneiden",
   "app.clipboardCommands.duplicate": "Duplizieren",
@@ -883,6 +884,7 @@
   "app.clipboardCommands.noAnswer": "die Auswahl konnte nicht gelesen werden",
   "app.clipboardCommands.nothingToCopy": "Nichts zu kopieren",
   "app.clipboardCommands.paste": "Einfügen",
+  "app.clipboardCommands.pastedImage": "Eingefügtes Bild",
   "app.clipboardCommands.pasteInPlace": "An Originalposition einfügen",
   "app.clipboardCommands.refused": "{verb} abgelehnt: {reason}",
   "app.clipboardCommands.svgApproximated": "{verb} (SVG): {message} ({count}×)",
@@ -6551,5 +6553,8 @@
   "app.printCheck.spot": "Die Volltonfarbe {name} erhält eine eigene Druckplatte.",
   "app.printCheck.rgb": "{count, plural, one {# RGB-Bild wird} other {# RGB-Bilder werden}} in die Ausgabebedingung umgewandelt.",
   "app.printCheck.fontEmbedding": "Die Lizenz von {font} ({styles}) verbietet das Einbetten in ein PDF.",
-  "app.printCheck.overprintWhite": "{count, plural, one {# weißes Objekt überdruckt und verschwindet} other {# weiße Objekte überdrucken und verschwinden}} im Druck."
+  "app.printCheck.overprintWhite": "{count, plural, one {# weißes Objekt überdruckt und verschwindet} other {# weiße Objekte überdrucken und verschwinden}} im Druck.",
+  "app.librarySave.moved": "die Bibliothek dieses Browsers hat eine neuere Version des Dokuments, die nach dem Öffnen hier gespeichert wurde",
+  "app.savePaged.newerKept": "die neuere Version in der Bibliothek wurde behalten",
+  "app.variants.promotedOnly": "{name} ist jetzt das Hauptlayout."
 }

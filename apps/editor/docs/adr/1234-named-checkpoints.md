@@ -77,3 +77,25 @@ one, a visual comparison with the current state, durable snapshots, and no silen
   timeline; Save checkpoint… keeps an unsaved state without a new version; Preview and Compare
   change neither the model nor the history and show the moved frame; Restore is a new version
   with the open state kept first and nothing to undo).
+
+## Amendment 2026-12-29 — a restored version is on screen
+
+Decision 5 holds, and is now what happens in an editor of several documents (ADR 1250) too.
+
+- **Shown in place.** Restore opened "the document", and the tab that had it was shown as it was: the
+  library had moved, the screen had not, and the next save put the old state on top. What Restore,
+  Pull, Merge and "Make this the main layout" bring now takes the open document's place
+  (`replace`), never another tab.
+- **No second question where a copy was kept.** Restore and Make this the main layout keep the open
+  state first, so they ask nothing more. When that state could not be kept (over 256 MB, say), the
+  replace question asks before the library changes. Pull and Merge keep no copy, so they
+  ask, also before the library changes: "Save" in a question asked afterwards would have saved over
+  what they had just brought.
+- **What is still being typed is part of the open state.** A field, a plugin's pending work and an
+  open edit context go into the document before it is kept or asked about.
+- **A History snapshot never takes the newest place from a version saved elsewhere.** It is a version
+  of the document as long as nothing moved it since it was opened (ADR 1250, amendment 4); then it is
+  kept as a named checkpoint of the timeline.
+
+Held by `apps/canvas/test/shell/library-versions.dom.test.tsx` (the shell with several documents,
+the real engine and a real library) and `test/panels/library-panel.dom.test.tsx`.

@@ -26,6 +26,8 @@
 // `data-save-state` carries the machine's state (`new`, `editing`, …,
 // `recovered`): the suite and scripts read it.
 
+import { useSyncExternalStore } from "react";
+
 import type {
   SaveDestination,
   SaveFailureCode,
@@ -43,6 +45,7 @@ import {
 import { useDocument } from "../state/document-context";
 import { useEditorScope } from "../state/editor-scope";
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
+import { recoveryGap, type RecoveryGap } from "../state/recovery";
 import { documentSaver } from "../state/replace-guard";
 import { openFileConflict, saveDoorsOf } from "../state/save-dialogs";
 import { useSaveState } from "../state/save-status";
@@ -289,6 +292,7 @@ export function SaveStatus() {
             })}
           </p>
         )}
+        {state.dirty && <RecoveryGapLine after={state.checkpointAt} />}
         {problem?.detail && (
           <details style={{ marginTop: 6, color: "var(--pg-muted-fg)" }}>
             <summary>{strings.t(SAVE_STATUS.details)}</summary>
@@ -323,6 +327,31 @@ export function SaveStatus() {
         )}
       </PopoverContent>
     </Popover>
+  );
+}
+
+const GAP: Record<RecoveryGap, string> = {
+  unavailable: SAVE_STATUS.gapUnavailable,
+  "too-large": SAVE_STATUS.gapTooLarge,
+  refused: SAVE_STATUS.gapRefused,
+};
+
+/** Why the unsaved work has no recovery copy (editor ADR 1204), or none
+ *  newer than the one kept `after`. */
+function RecoveryGapLine({ after }: { after: number | null }) {
+  const strings = useStrings();
+  const { subscribe, current } = recoveryGap(useEditorScope());
+  const gap = useSyncExternalStore(subscribe, current, current);
+  if (!gap) return null;
+  return (
+    <p style={lineStyle} data-save-status-no-copy={gap}>
+      {strings.t(
+        after === null
+          ? SAVE_STATUS.noCheckpoint
+          : SAVE_STATUS.noNewerCheckpoint,
+        { reason: strings.t(GAP[gap]) },
+      )}
+    </p>
   );
 }
 

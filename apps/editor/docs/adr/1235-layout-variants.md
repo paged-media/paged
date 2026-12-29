@@ -106,3 +106,10 @@ every variant at once from the main layout, is replaced; the rest of this record
 Held by `test/shell/dl-layout-variants.dom.test.tsx` (the study's acceptance test, over real
 engines and a real library), `test/unit/variants/plan.test.ts` and
 `tests/e2e/px-variants.spec.ts`.
+
+## Amendment 2026-12-29 — what is saved from a variant stays the variant's
+
+- A History snapshot of an open variant was committed to the main layout. It goes to the variant's own
+  ref, as a save does (decision 2), through the same door (`commitSave`).
+- Opening a variant in the place of the open layout asks about unsaved edits. In an editor of several
+  documents that question had gone, since opening there usually takes a new tab.

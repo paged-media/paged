@@ -36,6 +36,7 @@ import { EngineFailureNotice } from "../chrome/EngineFailureNotice";
 import { ExportPdfDialog } from "../chrome/export-pdf/ExportPdfDialog";
 import { FeedbackToasts } from "../chrome/FeedbackToasts";
 import { FileConflictDialog } from "../chrome/file-dialogs/FileConflictDialog";
+import { LibraryMovedDialog } from "../chrome/file-dialogs/LibraryMovedDialog";
 import { SaveWorkingCopyDialog } from "../chrome/file-dialogs/SaveWorkingCopyDialog";
 import { UnpreparedDialog } from "../chrome/file-dialogs/UnpreparedDialog";
 import { NewDocumentDialog } from "../chrome/NewDocumentDialog";
@@ -139,6 +140,7 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
       >
         <UnpreparedDialog />
         <SaveWorkingCopyDialog />
+        <LibraryMovedDialog />
         <FileConflictDialog />
       </DialogErrorBoundary>
       {/* ADR 1201 D-03 (amended) — the user's panel-hide chord. */}

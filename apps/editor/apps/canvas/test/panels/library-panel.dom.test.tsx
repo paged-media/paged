@@ -138,8 +138,8 @@ describe("Library panel", () => {
     const { h, lib, entry } = await withDocument(2);
     const older = versions(h)[1].getAttribute("data-library-version")!;
     expect(versions(h)[0].querySelector("[data-library-restore]")).toBeNull();
-    // Restoring reopens the document, which asks before discarding the
-    // open document's unsaved edits: answer "discard".
+    // Restoring reopens the document over its unsaved edits, which are
+    // kept as a checkpoint first: nothing is lost, so nothing is asked.
     const asked: string[] = [];
     globalThis.confirm = ((message?: string) => {
       asked.push(String(message));
@@ -153,7 +153,11 @@ describe("Library panel", () => {
     );
     await h.click(ask.querySelector("[data-library-restore-go]")!);
     await h.settle();
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual([]);
+    expect((await lib.checkpoints(entry.id)).map((c) => c.kind)).toEqual([
+      "import",
+      "before",
+    ]);
     const log = await lib.log(entry.id);
     expect(log).toHaveLength(3);
     expect(versions(h)).toHaveLength(3);

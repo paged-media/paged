@@ -33,6 +33,7 @@ import {
 import { confirmOpen, openDocumentIn } from "./documents/open-target";
 import { getLibrary, setCurrentLibraryRef } from "./library-document";
 import type { PagedEditor } from "./paged-editor";
+import { confirmReplace } from "./replace-guard";
 
 /** Resolves true once `entry` (at `target`, a ref or a version) is the
  *  open document; false when the user kept the open one or there is no
@@ -80,13 +81,17 @@ export async function openLibraryDocument(
     return showAlreadyOpen(editor.scope, open, entry.name, () => {
       void openLibraryDocument(editor, entry, { ...options, again: true });
     });
+  // One that opens beside the others asks nothing; one that takes the place
+  // of the document on screen asks about it, also where several may be open.
+  const confirm = options.replace ? confirmReplace : confirmOpen;
   if (
     !options.confirmed &&
-    !(await confirmOpen(editor.scope, editor.client, {
-      action: options.action,
-    }))
+    !(await confirm(editor.scope, editor.client, { action: options.action }))
   )
     return false;
+  // Read before the bytes: a save another tab makes in between is one made
+  // since, and is asked about.
+  const heads = await library.refs(entry.id);
   const bytes = await library.exportPaged(entry.id, at);
   if (options.stillWanted && !options.stillWanted()) return false;
   const opened = await openDocumentIn(
@@ -107,6 +112,11 @@ export async function openLibraryDocument(
       ),
     { replace: options.replace, background: options.background },
   );
-  if (opened.landed) setCurrentLibraryRef(opened.scope, variant);
+  if (opened.landed)
+    setCurrentLibraryRef(
+      opened.scope,
+      variant,
+      heads[variant ?? "main"] ?? null,
+    );
   return true;
 }

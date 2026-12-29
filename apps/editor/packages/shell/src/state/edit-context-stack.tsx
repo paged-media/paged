@@ -292,3 +292,11 @@ export function useContextExit(): ContextExit {
 export function useOptionalEditContextStack(): EditContextStackValue | null {
   return useContext(Context);
 }
+
+/** Is an edit context of the document around this entered? For what mounts
+ *  once per open document, outside the provider of the one on screen. */
+export function useContextEntered(): boolean {
+  const { value } = useDocumentScope().get(CONTEXTS);
+  const read = () => value.get().active !== null;
+  return useSyncExternalStore(value.subscribe, read, read);
+}

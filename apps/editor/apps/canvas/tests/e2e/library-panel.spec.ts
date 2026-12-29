@@ -133,15 +133,14 @@ test.describe("library panel @feat:editor-shell.panels.library", () => {
     await page.reload();
     await openCanvas(page);
     await openPanel(page, "paged.library");
-    const docs = page.locator("[data-library-panel] [data-library-document]");
-    await expect(docs).toHaveCount(1);
     // The document open last comes back by itself after the reload (editor
-    // ADR 1224, decision 1), with all four versions; being the open one, its
-    // row offers no Open.
-    await expect(
-      page.locator("[data-library-panel] [data-library-version]"),
-    ).toHaveCount(4, { timeout: 30_000 });
-    await expect(docs.first().locator("[data-library-open]")).toHaveCount(0);
+    // ADR 1224, decision 1), with all four versions. It is the library's only
+    // one: Open recent lists the others, and there are none.
+    await expect(versions).toHaveCount(4, { timeout: 30_000 });
+    await expect(versions.first()).toContainText("Restore");
+    await panel.getByRole("tab", { name: "Open recent" }).click();
+    await expect(panel.locator('[data-library-view="recent"]')).toBeVisible();
+    await expect(panel.locator("[data-library-document]")).toHaveCount(0);
     await clearLibrary(page);
   });
 });

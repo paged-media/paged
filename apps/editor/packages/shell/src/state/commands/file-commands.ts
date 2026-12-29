@@ -374,8 +374,9 @@ export async function openDocumentFile(
 }
 
 /** A picture handed to Place without a picker (UX audit F-03): dropped on
- *  the canvas at a point (ADR 258), or opened with nothing open, to fill
- *  the page minted for it (ADR 262). One of `at` and `fillPage` is set. */
+ *  the canvas at a point (ADR 258), opened with nothing open, to fill the
+ *  page minted for it (ADR 262), or pasted (ADR 231). One of `at`,
+ *  `fillPage` and `centered` is set. */
 export interface PlaceDropPayload {
   file: { name: string; bytes: Uint8Array; mimeType: string };
   /** Where it was dropped: the picture's top-left lands there. */
@@ -390,6 +391,9 @@ export interface PlaceDropPayload {
   replaces?: boolean;
   /** The page it fills, edge to edge. */
   fillPage?: { pageId: string; widthPt: number; heightPt: number };
+  /** The page it goes on, and where its middle lands, in the page's own
+   *  points. */
+  centered?: { pageId: string; center: [number, number] };
 }
 
 /** The command a dropped picture is placed through. */
@@ -793,9 +797,12 @@ export function buildNewFromBriefCommand(
  */
 export async function closeDocument(editor: PagedEditor): Promise<boolean> {
   if (!hasDocument(editor)) return false;
+  const sessions = documentSessionsOf(editor.scope);
+  // What was typed and not entered yet, or is still with a plugin, is an
+  // edit too: the question is asked with it in the document.
+  if (!(await sessions.finish())) return false;
   const name = editor.document.sourceName ?? t(REPLACE.aDocument);
   if (!(await confirmClose(editor, name))) return false;
-  const sessions = documentSessionsOf(editor.scope);
   const session = documentSessionOf(editor.scope);
   // Where several documents may be open its engine document closes too;
   // the one document of every other editor is replaced by the next load.
@@ -855,7 +862,7 @@ export async function closeDocumentTab(
   if (handle !== null) {
     // What was typed and not entered yet, or is still with a plugin, is an
     // edit too.
-    if (session === shown) await sessions.finish();
+    if (session === shown && !(await sessions.finish())) return false;
     const asks =
       hasUnfinishedContext(session.scope) ||
       (await documentDirty(session.scope, session.client));
