@@ -1785,9 +1785,11 @@ export {
   type LibraryMovedRequest,
   type PendingLibraryMoved,
 } from "./state/library-moved";
-export { LibraryMovedDialog } from "./chrome/file-dialogs/LibraryMovedDialog";
 export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
-export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
+export {
+  FileConflictDialog,
+  LibraryMovedDialog,
+} from "./chrome/file-dialogs/conflict-dialogs";
 
 export {
   attachFileSource,
