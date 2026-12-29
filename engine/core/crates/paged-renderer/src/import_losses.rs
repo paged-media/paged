@@ -47,7 +47,7 @@ pub const NESTED_FRAME: &str = "idml.import.nestedFrame";
 pub const PROFILE_MISSING: &str = "idml.import.cmykProfileMissing";
 
 /// The CMYK working space a build ran with, against the one its document
-/// asks for ([`paged_model::OpeningCmyk`]).
+/// asks for ([`paged_model::document_setup::OpeningCmyk`]).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct WorkingSpace<'a> {
     /// The profile the document asks for and nothing served.
