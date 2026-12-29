@@ -52,6 +52,7 @@ import {
 import {
   notInsideAnEditContext,
   onSelectedObjects,
+  onSelectionOutsidePathEdit,
   onSelectionWhereKeysApply,
 } from "./when";
 
@@ -206,7 +207,7 @@ export function buildObjectCommands(
       applicability: commandNeeds(
         "outsideContext",
         "noText",
-        "noPathEdit",
+        "noPoint",
         "selection",
       ),
       handler: () => handlers.delete(),
@@ -220,7 +221,7 @@ export function buildObjectCommands(
         applicability: commandNeeds(
           "outsideContext",
           "noText",
-          "noPathEdit",
+          "noPoint",
           "selection",
         ),
         handler: () => handlers.nudge(direction, large),
@@ -254,7 +255,7 @@ export function buildObjectCommands(
       id: PAGED_OBJECT_LOCK,
       title: t(M.lock),
       category: "Object",
-      when: onSelectionWhereKeysApply,
+      when: onSelectionOutsidePathEdit,
       applicability: commandNeeds(
         "outsideContext",
         "noText",
@@ -275,7 +276,7 @@ export function buildObjectCommands(
       id: PAGED_OBJECT_HIDE,
       title: t(M.hide),
       category: "Object",
-      when: onSelectionWhereKeysApply,
+      when: onSelectionOutsidePathEdit,
       applicability: commandNeeds(
         "outsideContext",
         "noText",

@@ -53,6 +53,7 @@ import { PNG } from "pngjs";
 import { menus } from "../drivers";
 import { openCanvas, openPanel } from "../fidelity/canvas-driver";
 import { pagePng } from "./harness/gesture";
+import { screenPoint } from "./harness/viewport";
 import { clickMenuRow } from "./harness/shell-surface";
 import { diffPngPixels } from "./harness/pixel-diff";
 
@@ -1969,7 +1970,7 @@ test.describe("E2E paged.object — the keys belong to whoever is being edited",
     ).toBe(false);
   });
 
-  test("AC-OBJ-27 — in path-edit mode Backspace is the anchor's key, not the frame's @feat:editor-tools.path.direct-edit @feat:frames-paths.frame.delete @feat:editor-shell.keyboard-shortcuts @level:edge", async ({
+  test("AC-OBJ-27 — in path-edit mode the keys are the frame's until an anchor is chosen, then the anchor's @feat:editor-tools.path.direct-edit @feat:frames-paths.frame.delete @feat:editor-shell.keyboard-shortcuts @level:edge", async ({
     page,
   }) => {
     const [r] = await insertStack(page, 1);
@@ -1977,14 +1978,23 @@ test.describe("E2E paged.object — the keys belong to whoever is being edited",
     const [start] = await geometry(page, [r]);
 
     // Enter on a single path-bearing selection enters path-edit mode
-    // (`usePathEditMode`). With no anchor picked, Backspace does
-    // nothing there — and it must not fall through to the frame.
+    // (`usePathEditMode`). With no anchor chosen the arrows and Delete are
+    // still the frame's (editor ADR 1260; before, they did nothing).
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Backspace");
-    await page.keyboard.press("Delete");
     await page.keyboard.press("ArrowRight");
+    await expect
+      .poll(async () => (await geometry(page, [r]))[0]?.transform ?? null)
+      .toEqual([1, 0, 0, 1, 1, 0]);
+    // A chosen anchor takes them: the frame stays.
+    const [top, left] = start!.bounds;
+    const corner = await screenPoint(page, left + 1, top);
+    await page.mouse.click(corner.x, corner.y);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Backspace");
     await page.waitForTimeout(200);
-    expect(await geometry(page, [r])).toEqual([start]);
+    expect((await geometry(page, [r]))[0]?.transform).toEqual([
+      1, 0, 0, 1, 1, 0,
+    ]);
 
     await page.keyboard.press("Escape");
     await page.keyboard.press("Backspace");

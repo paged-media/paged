@@ -42,6 +42,7 @@ import {
 } from "@paged-media/test-kit";
 import { dumpDiff } from "@paged-media/test-kit/headless";
 
+import { OBJECT_KEYBINDINGS } from "../../src/commands/object";
 import { mountCanvas, type MountedCanvas } from "./canvas-dom";
 
 let c: MountedCanvas | null = null;
@@ -286,6 +287,53 @@ describe("Direct Selection (paged.tool.directSelect)", () => {
       before.map((a) => a.anchor),
     );
     expect(dumpDiff(dump, await m.dump())).toEqual([]);
+  });
+
+  // AC-OBJ-27, amended: the keys are a point's only once one is chosen.
+  test("Delete and the arrows are the object's until a point is chosen, then the point's", async () => {
+    covers("tool:paged.tool.directSelect");
+    const m = await targets();
+    const asked: string[] = [];
+    const { commands, keybindings } = m.state.registries;
+    for (const id of ["paged.object.delete", "paged.object.nudgeRight"])
+      commands.register({ id, title: id, handler: () => void asked.push(id) });
+    for (const key of OBJECT_KEYBINDINGS)
+      if (commands.get(key.command)) keybindings.register(key);
+    const [x, y] = T.path.anchors[1];
+    await m.g
+      .tool("paged.tool.directSelect")
+      .click(on([x, y - 20]))
+      .settle();
+    expect(m.state.pathEditMode).toBe(true);
+    await m.g.key("ArrowRight").key("Delete").settle();
+    expect(asked).toEqual(["paged.object.nudgeRight", "paged.object.delete"]);
+    // A point chosen: it moves, the object's commands are not asked.
+    asked.length = 0;
+    const before = await anchors(m);
+    await m.g
+      .click(on([x, y]))
+      .key("ArrowRight")
+      .settle();
+    expect(asked).toEqual([]);
+    expect((await anchors(m))[1].anchor).toEqual([
+      before[1].anchor[0] + 1,
+      before[1].anchor[1],
+    ]);
+    // Deleted with a key that stays down: the object is not next.
+    await m.g.key("Delete").settle();
+    expect(await anchors(m)).toHaveLength(before.length - 1);
+    const held = new KeyboardEvent("keydown", {
+      key: "Delete",
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => void document.body.dispatchEvent(held));
+    await m.settle();
+    expect(asked).toEqual([]);
+    // Pressed again, it is.
+    await m.g.key("Delete").settle();
+    expect(asked).toEqual(["paged.object.delete"]);
   });
 
   // F-29: Direct Selection on a grouped shape selected the whole group.

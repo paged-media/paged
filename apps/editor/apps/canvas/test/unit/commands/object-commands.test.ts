@@ -1161,10 +1161,15 @@ describe("inside an edit context the object verbs do not apply", () => {
         contentSelection: { storyId: "uS", start: 0, end: 0 },
       },
     };
-    // Path-edit mode is entered on a selected path.
+    // Path-edit mode is entered on a selected path; the keys are a
+    // point's once one is chosen.
     const pathEdit = {
       editContext: null,
-      selection: { pathEditMode: true, elementSelection: [A] },
+      selection: {
+        pathEditMode: true,
+        selectedAnchors: [0],
+        elementSelection: [A],
+      },
     };
     expect(objectVerbApplies(caret)).toBe(false);
     expect(objectVerbApplies(pathEdit)).toBe(false);
@@ -1179,6 +1184,33 @@ describe("inside an edit context the object verbs do not apply", () => {
       await h.invoke("paged.object.bringToFront");
       expect(h.fake.mutations()).toHaveLength(1);
     }
+  });
+
+  test("AC-OBJ-27, amended: until a point is chosen Delete and the nudges are the object's, Lock and Hide still wait", async () => {
+    covers("command:paged.object.delete", "command:paged.object.nudgeLeft");
+    const h = objects({
+      tree: flat(),
+      selection: [A],
+      geometry: (id) => ({
+        id,
+        pageId: "p1",
+        bounds: [0, 0, 10, 10],
+        itemTransform: null,
+      }),
+    });
+    Object.assign(h.state, {
+      selection: {
+        ...(h.state as { selection: object }).selection,
+        pathEditMode: true,
+        selectedAnchors: [],
+        elementSelection: [A],
+      },
+    });
+    await h.invoke("paged.object.lock");
+    await h.invoke("paged.object.hide");
+    expect(h.fake.mutations()).toEqual([]);
+    await h.invoke("paged.object.nudgeLeft");
+    expect(h.fake.mutations()).toHaveLength(1);
   });
 
   test("the keys yield to the Page tool (Delete) and to a drag in progress (arrows)", () => {
@@ -1223,8 +1255,12 @@ describe("inside an edit context the object verbs do not apply", () => {
         interactions: { current: () => session },
       });
       expect(nudgeKeyApplies(resting(null))).toBe(true);
-      expect(nudgeKeyApplies(resting({ owner: "canvas-tool" }))).toBe(false);
+      expect(nudgeKeyApplies(resting({ transient: false }))).toBe(false);
+      // A loaded cursor is no press.
+      expect(nudgeKeyApplies(resting({ transient: true }))).toBe(true);
     }
+    const dragging = { interactions: { current: () => ({}) } };
+    expect(deleteKeyApplies(dragging)).toBe(false);
     expect(
       nudgeKeyApplies({ overlaySignals: { marqueeRect: [0, 0, 1, 1] } }),
     ).toBe(false);

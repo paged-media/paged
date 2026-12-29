@@ -18,7 +18,7 @@
  */
 
 // While a press moves, resizes or turns the selection, its frame, its
-// handles and its numbers go with it (editor ADR 1260; `UXI-GST-007`,
+// handles and its numbers go with it (editor ADR 1260; `UXI-GST-015`,
 // GC-04), and when the press ends nothing goes back to where it was.
 // Driven on a mounted canvas over the real engine (`canvas-dom.tsx`).
 

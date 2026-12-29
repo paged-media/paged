@@ -52,9 +52,13 @@ const hasSelection = (state: unknown): boolean =>
 export const onSelectedObjects = (state: unknown): boolean =>
   notInsideAnEditContext(state) && hasSelection(state);
 
+/** Lock and Hide: outside text and point editing, on a selection. */
+export const onSelectionOutsidePathEdit = (state: unknown): boolean =>
+  objectVerbApplies(state) && hasSelection(state);
+
 /** Delete and nudge: where the keys are the object's, on a selection. */
 export const onSelectionWhereKeysApply = (state: unknown): boolean =>
-  objectVerbApplies(state) && hasSelection(state);
+  objectKeysApply(state) && hasSelection(state);
 
 /** The slices of `PagedEditor` the delete + nudge guards read. Read
  *  structurally (every member optional) so the predicates stay total
@@ -62,13 +66,18 @@ export const onSelectionWhereKeysApply = (state: unknown): boolean =>
 interface KeyOwnerState {
   editContext?: unknown;
   contentSelection?: { contentSelection?: unknown } | null;
-  selection?: { pathEditMode?: boolean } | null;
+  selection?: {
+    pathEditMode?: boolean;
+    selectedAnchors?: readonly number[];
+  } | null;
   tool?: { effectiveTool?: string } | null;
   toolSettings?: {
     getValue?: (toolId: string, key: string) => unknown;
   } | null;
   overlaySignals?: { toolPreview?: unknown; marqueeRect?: unknown } | null;
-  interactions?: { current(): unknown } | null;
+  interactions?: {
+    current(): { transient?: boolean } | null;
+  } | null;
 }
 
 /**
@@ -82,8 +91,9 @@ interface KeyOwnerState {
  *    move the caret (`useTextEditing`), and that listener does not stop
  *    Backspace from propagating, so without this the frame would go
  *    with the character;
- *  · in path-edit mode — Backspace removes the selected ANCHOR
- *    (`usePathEditMode`).
+ *  · in path-edit mode — the points are what the user works on. Delete and
+ *    the nudges ask `objectKeysApply` instead: they are the object's until
+ *    a point is chosen.
  *
  * On the COMMAND and the MENU ITEM as well as the keys, so the menu
  * greys and the palette hides where the keys go quiet: "Delete" on the
@@ -97,6 +107,28 @@ export const objectVerbApplies = (state: unknown): boolean => {
     s?.contentSelection?.contentSelection == null &&
     !s?.selection?.pathEditMode
   );
+};
+
+/** Where Delete and the arrows are the object's: as `objectVerbApplies`,
+ *  and while its points are edited as long as none is chosen — from then on
+ *  Backspace removes the chosen ANCHOR (`usePathEditMode`). */
+export const objectKeysApply = (state: unknown): boolean => {
+  const s = state as KeyOwnerState | null;
+  return (
+    notInsideAnEditContext(s) &&
+    s?.contentSelection?.contentSelection == null &&
+    !(
+      s?.selection?.pathEditMode &&
+      (s.selection.selectedAnchors?.length ?? 0) > 0
+    )
+  );
+};
+
+/** Is a press held on the canvas? The keys are its own then. (A loaded
+ *  cursor is a mode, not a press.) */
+const pressHeld = (s: KeyOwnerState | null): boolean => {
+  const session = s?.interactions?.current();
+  return session != null && session.transient !== true;
 };
 
 /** The Page tool's id (`@paged-media/tools`), spelled here rather than
@@ -139,7 +171,8 @@ function toolOwnsDeleteKeys(s: KeyOwnerState | null): boolean {
 }
 
 /**
- * The Backspace/Delete KEYS, on top of `objectVerbApplies`: while the
+ * The Backspace/Delete KEYS, on top of `objectKeysApply`: while a press is
+ * held they do nothing to what it drags, and while the
  * Page tool (or the Artboard tool) is in hand those keys delete the armed
  * PAGE (its `onKey`),
  * and one press must not take a page and the selected frames with it.
@@ -149,7 +182,8 @@ function toolOwnsDeleteKeys(s: KeyOwnerState | null): boolean {
  * active is unambiguous and still runs.
  */
 export const deleteKeyApplies = (state: unknown): boolean =>
-  objectVerbApplies(state) &&
+  objectKeysApply(state) &&
+  !pressHeld(state as KeyOwnerState | null) &&
   !toolOwnsDeleteKeys(state as KeyOwnerState | null);
 
 /** The tools whose marks stand on the canvas with nothing being drawn: the
@@ -164,7 +198,7 @@ const TOOLS_WITH_STANDING_MARKS: ReadonlySet<unknown> = new Set([
 ]);
 
 /**
- * The ARROW keys, on top of `objectVerbApplies`: while a press is held, a
+ * The ARROW keys, on top of `objectKeysApply`: while a press is held, a
  * tool is drawing (its preview is up) or a marquee is open, the arrows
  * belong to that drag — the Rectangle tool grids its frame with them,
  * and says so ("the selection doesn't nudge while we gridify"). While the
@@ -174,9 +208,9 @@ export const nudgeKeyApplies = (state: unknown): boolean => {
   const s = state as KeyOwnerState | null;
   const signals = s?.overlaySignals;
   return (
-    objectVerbApplies(state) &&
+    objectKeysApply(state) &&
     !penDraws(s) &&
-    s?.interactions?.current() == null &&
+    !pressHeld(s) &&
     (signals?.toolPreview == null ||
       TOOLS_WITH_STANDING_MARKS.has(s?.tool?.effectiveTool)) &&
     signals?.marqueeRect == null
