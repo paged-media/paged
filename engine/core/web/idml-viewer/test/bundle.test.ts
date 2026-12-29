@@ -35,12 +35,16 @@ const repo = resolve(root, "../../../..");
 const wasm = join(root, "wasm/paged_sdk_bg.wasm");
 const paged = process.env.PAGED_CLI_BIN ?? "";
 
-const DOCUMENTS = [
-  "apps/editor/apps/canvas/demos/assets/business-card.paged",
-  "apps/editor/apps/canvas/demos/assets/postcard.paged",
-  "apps/editor/apps/canvas/demos/assets/price-list.paged",
-  "engine/core/corpus/ids-scripts/templates/basic.idml",
+/** The documents, with the families each sets text in and does not carry. */
+const DOCUMENTS: [document: string, families: string[]][] = [
+  ["apps/editor/apps/canvas/demos/assets/business-card.paged", []],
+  ["apps/editor/apps/canvas/demos/assets/postcard.paged", []],
+  ["apps/editor/apps/canvas/demos/assets/price-list.paged", []],
+  ["engine/core/corpus/ids-scripts/templates/basic.idml", ["Open Sans"]],
 ];
+
+/** What stands in for them on both sides. */
+const FACE = join(repo, "engine/core/corpus/fonts/Inter.ttf");
 
 /** The profile both sides are given for a document that asks for one, so
  *  the test does not depend on the profiles this machine has. */
@@ -54,6 +58,11 @@ interface BundledSession {
     bytes: Uint8Array,
     font?: Uint8Array,
   ): { ok: boolean; messages: { code: string; message: string }[] };
+  register_font(
+    family: string,
+    style: string | undefined,
+    bytes: Uint8Array,
+  ): void;
   register_color_profile(name: string, bytes: Uint8Array): void;
   pageDigests(): BigUint64Array;
   free(): void;
@@ -88,7 +97,7 @@ describe.skipIf(missing !== null)("the shipped session wasm", () => {
     open = () => glue.ViewerSession["new"]();
   });
 
-  for (const document of DOCUMENTS) {
+  for (const [document, families] of DOCUMENTS) {
     it(`lays out ${document.split("/").pop()} as paged does`, async () => {
       const file = join(repo, document);
       const bytes = readFileSync(file);
@@ -100,13 +109,26 @@ describe.skipIf(missing !== null)("the shipped session wasm", () => {
           .find((m) => m.code === "idml.import.cmykProfileMissing")
           ?.message.match(/"([^"]+)"/)?.[1];
         const given: string[] = [];
+        // `paged digest` marks text set in a stand-in face, as the editor's
+        // canvas does; the viewer reports it instead. So both get a face for
+        // every family the document names.
+        const standIns = loaded.messages.filter(
+          (m) => m.code === "idml.import.fontSubstituted",
+        );
+        expect(standIns.length).toBe(families.length);
+        for (const family of families) {
+          session.register_font(family, undefined, readFileSync(FACE));
+          given.push("--font-family", `${family}=${FACE}`);
+        }
         if (wanted) {
           session.register_color_profile(wanted, readFileSync(PROFILE));
-          loaded = session.load(bytes);
-          expect(loaded.messages.map((m) => m.code)).not.toContain(
-            "idml.import.cmykProfileMissing",
-          );
           given.push("--cmyk-profile", PROFILE);
+        }
+        if (given.length > 0) {
+          loaded = session.load(bytes);
+          const codes = loaded.messages.map((m) => m.code);
+          expect(codes).not.toContain("idml.import.cmykProfileMissing");
+          expect(codes).not.toContain("idml.import.fontSubstituted");
         }
 
         const report = JSON.parse(

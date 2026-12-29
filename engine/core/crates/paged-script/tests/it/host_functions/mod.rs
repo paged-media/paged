@@ -325,24 +325,11 @@ pub fn mints(m: &mut CanvasModel, call: &str, shape: impl Fn(&str) -> bool) -> S
     id
 }
 
-/// Assert `call` writes a document SETTING the engine keeps out of the undo
-/// log (colour settings, proofing, defaults, inks: "app-level state, not
-/// undoable" in the model): it answers `want` and changes the state, and a
-/// following `paged.undo()` has nothing to undo (run it on a model with an
-/// empty history).
+/// Assert `call` writes a document setting: one undo step, as any other
+/// write is (engine ADR 1520). Answers the state it leaves.
 pub fn sets(m: &mut CanvasModel, call: &str, want: &str) -> Value {
-    let before = snapshot(m);
-    let out = ok(m, call);
-    assert_eq!(last_line(&out), want, "{call}");
-    let after = snapshot(m);
-    assert_ne!(before, after, "{call} answered {want} and changed nothing");
-    assert_eq!(
-        ok(m, "paged.undo()"),
-        "false",
-        "{call}: a setting is not an undo step"
-    );
-    assert!(snapshot(m) == after, "{call}: the setting stays");
-    after
+    writes(m, call, want);
+    snapshot(m)
 }
 
 /// Assert `call` answers `want` (`false`, `null`, …) without throwing and

@@ -89,6 +89,7 @@ mod insert_frame_undo;
 mod insert_shape_bridge;
 mod inspector_wire;
 mod item_hyperlink_in_batch;
+mod item_sets;
 mod laid_out_bounds;
 mod late_fonts;
 mod layers_wire;

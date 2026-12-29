@@ -16,10 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Reflect and Transform again (`paged.transform.*`), ported from the cases
-// paged.draw's own copy was held to: R ∘ M per element (the write REPLACES a
-// transform), a group in its parent's frame, copy ordering, a page-space
-// axis point, the session's last transform and re-centring.
+// Reflect, the rotate and scale steps and Transform again: one
+// `transformItems` over the whole selection (engine ADR 1528), copy
+// ordering, a page-space axis point, the session's last transform.
 
 import { describe, expect, test } from "bun:test";
 
@@ -29,7 +28,6 @@ import {
   TRANSFORM_MEMORY,
   routeAddress,
 } from "@paged-media/shell";
-import { compose, reflectMatrix, type Affine } from "@paged-media/helpers";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -44,175 +42,68 @@ import {
   PAGED_TRANSFORM_ROTATE_STEP_CW,
   PAGED_TRANSFORM_SCALE_DOWN,
   PAGED_TRANSFORM_SCALE_UP,
-  planTransform,
   rotationRecord,
   reflectPayloadOf,
   REFLECT_MENU_ITEMS,
-  spreadPivotOf,
+  transformRecordOps,
 } from "../../../src/commands/reflect-commands";
-import {
-  apply,
-  type SpreadTarget,
-} from "../../../src/commands/transform-targets";
 
 const near = (got: readonly number[], want: readonly number[]) => {
   expect(got).toHaveLength(want.length);
   got.forEach((v, i) => expect(v).toBeCloseTo(want[i]!, 6));
 };
 
-const item = (
-  address: string,
-  box: [number, number, number, number],
-  composed: Affine | null = null,
-): SpreadTarget => ({
-  address,
-  box,
-  pageId: "p1",
-  spreadId: "s1",
-  composed,
-});
+/** The arguments of a `core.transformItems`. */
+const sent = (op: unknown) => {
+  const { command, args } = op as {
+    command: string;
+    args: { items: string[]; change: { matrix: number[] }; about: unknown };
+  };
+  expect(command).toBe("core.transformItems");
+  return args;
+};
+const matrixOf = (op: unknown) => sent(op).change.matrix;
 
-const valueOf = (op: unknown) => (op as { value: number[] }).value;
+describe("transformRecordOps: what a reflect sends [editor-shell.transform-reflect]", () => {
+  const reflect = (angleDeg: number, copy = false) =>
+    ({ kind: "reflect", angleDeg, copy }) as const;
 
-describe("planTransform: the writes of a reflect [editor-shell.transform-reflect]", () => {
-  test("a page item is written R ∘ M about the centre of the selection's box", () => {
+  test("one mirror over all the items, about the centre of their box", () => {
     covers("command:paged.transform.reflectHorizontal");
-    const turned: Affine = [0, 1, -1, 0, 40, 0];
-    const ops = planTransform(
-      [item("rectangle:a", [0, 100, 20, 200], turned)],
-      { kind: "reflect", angleDeg: 90, copy: false },
-    );
-    expect(ops).toHaveLength(1);
-    expect(ops[0]).toMatchObject({
-      op: "set",
-      address: "rectangle:a",
-      path: "frameTransform",
-    });
-    // Writing R alone would lose the rotation M carries: R ∘ M keeps it.
-    near(valueOf(ops[0]), compose(reflectMatrix(90, [150, 10]), turned));
-  });
-
-  test("the centre is the union's: two items mirror about ONE axis", () => {
     covers("command:paged.transform.reflectVertical");
-    const ops = planTransform(
-      [item("rectangle:a", [0, 0, 10, 10]), item("oval:b", [90, 90, 110, 110])],
-      { kind: "reflect", angleDeg: 0, copy: false },
-    );
-    near(valueOf(ops[0]), [1, 0, 0, -1, 0, 110]);
-    near(valueOf(ops[1]), [1, 0, 0, -1, 0, 110]);
-  });
-
-  test("a top-level group is written R ∘ G through setGroupTransform", () => {
-    covers("command:paged.transform.reflectHorizontal");
-    const stored: Affine = [1, 0, 0, 1, 10, 0];
-    const g: SpreadTarget = {
-      ...item("group:g", [100, 100, 160, 200], stored),
-      group: { stored },
-    };
-    const ops = planTransform([g], {
-      kind: "reflect",
-      angleDeg: 90,
-      copy: false,
-    });
-    expect(ops[0]).toMatchObject({
-      op: "invoke",
-      command: "core.setGroupTransform",
-      args: { groupId: "group:g" },
-    });
+    const items = ["rectangle:a", "group:b"];
+    const [across, ...rest] = transformRecordOps(items, reflect(90));
+    expect(rest).toEqual([]);
+    expect(sent(across)).toMatchObject({ items, about: "CenterAnchor" });
+    near(matrixOf(across), [-1, 0, 0, 1, 0, 0]);
     near(
-      (ops[0] as { args: { transform: number[] } }).args.transform,
-      compose(reflectMatrix(90, [150, 130]), stored),
+      matrixOf(transformRecordOps(items, reflect(0))[0]),
+      [1, 0, 0, -1, 0, 0],
     );
-  });
-
-  test("a NESTED group in a parent turned 90 degrees: the page mirror lands as a page mirror", () => {
-    covers("command:paged.transform.reflectHorizontal");
-    // The parent: a quarter turn about (200, 200), (x, y) -> (400 - y, x).
-    const parent: Affine = [0, 1, -1, 0, 400, 0];
-    const inner: Affine = [1, 0, 0, 1, 10, 0];
-    const composed = compose(parent, inner);
-    const g: SpreadTarget = {
-      ...item("group:inner", [100, 100, 160, 200], composed),
-      group: { stored: inner },
-    };
-    const ops = planTransform([g], {
-      kind: "reflect",
-      angleDeg: 90,
-      copy: false,
-    });
-    const written = (ops[0] as { args: { transform: number[] } }).args
-      .transform as unknown as Affine;
-    // Seen from the quarter-turned frame it is a top / bottom flip.
-    near(written, [1, 0, 0, -1, 10, 500]);
-    // What the user sees: the group through its parent lands mirrored.
-    const now = compose(parent, written);
-    near(now, compose(reflectMatrix(90, [150, 130]), composed));
-    for (const [x, y] of [
-      [0, 0],
-      [40, 0],
-      [-25, 13],
-    ] as const) {
-      const [bx, by] = apply(composed, x, y);
-      const [ax, ay] = apply(now, x, y);
-      expect(ax).toBeCloseTo(300 - bx, 6);
-      expect(ay).toBeCloseTo(by, 6);
-    }
   });
 
   test("a copy puts ONE duplicateElements first and reflects the sources", () => {
     covers("command:paged.transform.reflectHorizontal");
-    const ops = planTransform(
-      [item("rectangle:a", [0, 0, 10, 10]), item("oval:b", [0, 20, 10, 30])],
-      { kind: "reflect", angleDeg: 90, copy: true },
-    );
-    expect(ops).toHaveLength(3);
+    const items = ["rectangle:a", "oval:b"];
+    const ops = transformRecordOps(items, reflect(90, true));
+    expect(ops).toHaveLength(2);
     expect(ops[0]).toEqual({
       op: "invoke",
       command: "core.duplicateElements",
-      args: { elementIds: ["rectangle:a", "oval:b"], offset: [0, 0] },
+      args: { elementIds: items, offset: [0, 0] },
     });
-    expect(ops[1]).toMatchObject({ address: "rectangle:a" });
-    expect(ops[2]).toMatchObject({ address: "oval:b" });
+    expect(sent(ops[1]).items).toEqual(items);
   });
 
-  test("a PAGE-space axis point is taken to the spread by the page's origin", () => {
-    covers("command:paged.transform.reflectHorizontal");
-    const t = {
-      ...item("rectangle:a", [0, 500, 10, 520]),
-      origin: [400, 0] as const,
-    };
-    expect(spreadPivotOf([100, 5], [t])).toEqual([500, 5]);
-    expect(
-      spreadPivotOf([100, 5], [item("rectangle:a", [0, 0, 1, 1])]),
-    ).toEqual([100, 5]);
-    const ops = planTransform(
-      [t],
-      { kind: "reflect", angleDeg: 90, copy: false },
-      [100, 5],
-    );
-    // Mirror about x = 500 (page 100 + origin 400).
-    near(valueOf(ops[0]), [-1, 0, 0, 1, 1000, 0]);
-  });
-
-  test("a linear record is re-centred on the target it is applied to", () => {
+  test("a linear record is its matrix; nothing selected, nothing sent", () => {
     covers("command:paged.transform.again");
-    const half = {
-      kind: "linear" as const,
-      linear: [-1, 0, 0, -1] as const,
-      copy: false as const,
-    };
-    const ops = planTransform([item("rectangle:a", [0, 0, 10, 20])], half);
-    // A half turn about (10, 5): the centre stays.
-    const m = valueOf(ops[0]) as unknown as Affine;
-    near(apply(m, 10, 5), [10, 5]);
-    near(apply(m, 0, 0), [20, 10]);
-  });
-
-  test("no geometry, no writes", () => {
-    covers("command:paged.transform.reflectHorizontal");
-    expect(
-      planTransform([], { kind: "reflect", angleDeg: 90, copy: false }),
-    ).toEqual([]);
+    const [op] = transformRecordOps(["rectangle:a"], {
+      kind: "linear",
+      linear: [-1, 0, 0, -1],
+      copy: false,
+    });
+    near(matrixOf(op), [-1, 0, 0, -1, 0, 0]);
+    expect(transformRecordOps([], reflect(90))).toEqual([]);
   });
 });
 
@@ -244,24 +135,14 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     const batches: Array<{ ops: unknown[]; label?: string }> = [];
     const opened: Array<readonly string[]> = [];
     let selection: string[] = ["rectangle:a"];
-    let boxes: Record<string, [number, number, number, number]> = {
-      "rectangle:a": [0, 0, 10, 10],
-    };
     const client = {
       async elementGeometry(ids: { kind: string; id: unknown }[]) {
-        return ids.map((id) => ({
+        // The first sits on the pasteboard, the others on a recto.
+        return ids.map((id, i) => ({
           id,
-          pageId: "p1",
-          spreadId: "s1",
-          bounds: boxes[`${id.kind}:${String(id.id)}`] ?? [0, 0, 10, 10],
-          itemTransform: null,
+          bounds: [0, 0, 10, 10],
+          pageOrigin: i === 0 ? null : [400, 20],
         }));
-      },
-      async elementProperties() {
-        return null;
-      },
-      async collection() {
-        return [];
       },
     };
     const scope = createEditorScope();
@@ -289,9 +170,8 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
       memory,
       batches,
       opened,
-      select(next: string[], b: typeof boxes) {
+      select(...next: string[]) {
         selection = next;
-        boxes = b;
       },
     };
   }
@@ -303,7 +183,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     expect(r).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toHaveLength(1);
     expect(h.batches[0]!.label).toBe("reflect");
-    near(valueOf(h.batches[0]!.ops[0]), [-1, 0, 0, 1, 10, 0]);
+    near(matrixOf(h.batches[0]!.ops[0]), [-1, 0, 0, 1, 0, 0]);
     expect(h.memory.last()).toEqual({
       kind: "reflect",
       angleDeg: 90,
@@ -315,7 +195,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     covers("command:paged.transform.reflectVertical");
     const h = harness();
     await h.registry.invoke(PAGED_TRANSFORM_REFLECT_VERTICAL);
-    near(valueOf(h.batches[0]!.ops[0]), [1, 0, 0, -1, 0, 10]);
+    near(matrixOf(h.batches[0]!.ops[0]), [1, 0, 0, -1, 0, 0]);
     await h.registry.invoke(PAGED_TRANSFORM_REFLECT_VERTICAL, {
       angleDeg: 90,
       copy: true,
@@ -334,22 +214,38 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     ).toMatchObject({ applied: false });
     expect(refused.memory.last()).toBeNull();
     const h = harness();
-    h.select([], {});
+    h.select();
     expect(await h.registry.invoke(PAGED_TRANSFORM_REFLECT_HORIZONTAL)).toEqual(
       { applied: false, undoSteps: 0 },
     );
     expect(h.batches).toEqual([]);
   });
 
-  test("Transform again repeats the last reflect about the NEW selection's centre", async () => {
+  test("a PAGE-space axis point is taken to the spread by its page's origin", async () => {
+    covers("command:paged.transform.reflectHorizontal");
+    const h = harness();
+    const about = async (...items: string[]) => {
+      h.select(...items);
+      await h.registry.invoke(PAGED_TRANSFORM_REFLECT_HORIZONTAL, {
+        pivot: [100, 5],
+      });
+      return sent(h.batches.at(-1)!.ops[0]).about;
+    };
+    expect(await about("rectangle:a", "oval:b")).toEqual([500, 25]);
+    expect(await about("rectangle:a")).toEqual([100, 5]);
+  });
+
+  test("Transform again repeats the last reflect on the NEW selection", async () => {
     covers("command:paged.transform.again");
     const h = harness();
     await h.registry.invoke(PAGED_TRANSFORM_REFLECT_HORIZONTAL);
-    h.select(["oval:b"], { "oval:b": [100, 100, 120, 140] });
+    h.select("oval:b");
     const r = await h.registry.invoke(PAGED_TRANSFORM_AGAIN);
     expect(r).toEqual({ applied: true, undoSteps: 1 });
-    // Mirrored about its own centre x = 120, not about x = 5.
-    near(valueOf(h.batches[1]!.ops[0]), [-1, 0, 0, 1, 240, 0]);
+    expect(sent(h.batches[1]!.ops[0])).toEqual({
+      ...sent(h.batches[0]!.ops[0]),
+      items: ["oval:b"],
+    });
   });
 
   test("Transform again repeats a Rotate / Scale / Shear tool's linear part", async () => {
@@ -357,8 +253,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     const h = harness();
     h.memory.remember({ kind: "linear", linear: [2, 0, 0, 2], copy: false });
     await h.registry.invoke(PAGED_TRANSFORM_AGAIN);
-    // Doubled about the centre (5, 5).
-    near(valueOf(h.batches[0]!.ops[0]), [2, 0, 0, 2, -5, -5]);
+    near(matrixOf(h.batches[0]!.ops[0]), [2, 0, 0, 2, 0, 0]);
     expect(h.batches[0]!.label).toBe("transform again");
   });
 
@@ -377,7 +272,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     const h = harness();
     await h.registry.invoke(PAGED_TRANSFORM_REFLECT_OPTIONS);
     expect(h.opened).toEqual([["rectangle:a"]]);
-    h.select([], {});
+    h.select();
     await h.registry.invoke(PAGED_TRANSFORM_REFLECT_OPTIONS);
     expect(h.opened).toHaveLength(1);
   });
@@ -427,8 +322,9 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     expect(r).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toHaveLength(1);
     expect(h.batches[0]!.label).toBe("rotate");
-    // +x turns toward +y (clockwise on screen); the centre (5, 5) stays.
-    near(valueOf(h.batches[0]!.ops[0]), [0, 1, -1, 0, 10, 0]);
+    // +x turns toward +y (clockwise on screen).
+    near(matrixOf(h.batches[0]!.ops[0]), [0, 1, -1, 0, 0, 0]);
+    expect(sent(h.batches[0]!.ops[0]).about).toBe("CenterAnchor");
     expect(h.memory.last()).toEqual(rotationRecord(90));
   });
 
@@ -440,11 +336,11 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     covers("command:paged.transform.scaleDown");
     const h = harness();
     await h.registry.invoke(PAGED_TRANSFORM_ROTATE_90_CCW);
-    near(valueOf(h.batches[0]!.ops[0]), [0, -1, 1, 0, 0, 10]);
+    near(matrixOf(h.batches[0]!.ops[0]), [0, -1, 1, 0, 0, 0]);
     await h.registry.invoke(PAGED_TRANSFORM_ROTATE_STEP_CW);
     await h.registry.invoke(PAGED_TRANSFORM_ROTATE_STEP_CCW);
-    const cw = valueOf(h.batches[1]!.ops[0]);
-    const ccw = valueOf(h.batches[2]!.ops[0]);
+    const cw = matrixOf(h.batches[1]!.ops[0]);
+    const ccw = matrixOf(h.batches[2]!.ops[0]);
     near(cw.slice(0, 4), [
       Math.cos(Math.PI / 12),
       Math.sin(Math.PI / 12),
@@ -453,12 +349,12 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     ]);
     near(ccw.slice(0, 4), [cw[0]!, -cw[1]!, -cw[2]!, cw[3]!]);
     await h.registry.invoke(PAGED_TRANSFORM_SCALE_UP);
-    near(valueOf(h.batches[3]!.ops[0]), [1.1, 0, 0, 1.1, -0.5, -0.5]);
+    near(matrixOf(h.batches[3]!.ops[0]), [1.1, 0, 0, 1.1, 0, 0]);
     expect(h.batches[3]!.label).toBe("scale");
     await h.registry.invoke(PAGED_TRANSFORM_SCALE_DOWN);
-    near(valueOf(h.batches[4]!.ops[0]), [0.9, 0, 0, 0.9, 0.5, 0.5]);
+    near(matrixOf(h.batches[4]!.ops[0]), [0.9, 0, 0, 0.9, 0, 0]);
     // Nothing selected: nothing written.
-    h.select([], {});
+    h.select();
     await h.registry.invoke(PAGED_TRANSFORM_SCALE_UP);
     expect(h.batches).toHaveLength(5);
   });

@@ -92,8 +92,6 @@ const M = defineMessages("app.bookmarksPanel", {
   deleted: "The bookmark was deleted.",
   retarget: "Point at page {folio}",
   retargeted: "The bookmark goes to page {folio} now.",
-  retargetGated:
-    "This bookmark has bookmarks under it, so its page cannot be changed. Bookmark the page again, then move these bookmarks under the new one.",
   missingLeftOut: "The PDF export leaves out a bookmark whose page is gone.",
   pdfIncluded: "The PDF export writes these bookmarks as its outline.",
   pdfHeadings:
@@ -268,28 +266,15 @@ function BookmarkDetail({
     report(refusal, strings.t(M.deleted));
     if (!refusal) onDeleted();
   };
-  // Delete and re-create in its place, one undo step.
   const retarget = async () => {
     if (!here) return;
-    const siblings = all.filter((b) => b.parent === bookmark.parent);
-    const index = siblings.findIndex((b) => b.selfId === bookmark.selfId);
     const refusal = await apply(client, [
       {
-        op: "deleteBookmark",
-        args: { bookmarkId: bookmark.selfId },
-      } as Mutation,
-      {
-        op: "createBookmark",
-        args: {
-          name: bookmark.name,
-          page: here,
-          ...(bookmark.parent ? { parent: bookmark.parent } : {}),
-          index,
-        },
+        op: "setBookmarkDestination",
+        args: { bookmarkId: bookmark.selfId, page: here },
       } as Mutation,
     ]);
     report(refusal, strings.t(M.retargeted, { folio: hereFolio }));
-    if (!refusal) onDeleted();
   };
   return (
     <div
@@ -331,7 +316,7 @@ function BookmarkDetail({
             {strings.t(M.goTo, { folio: place.folio })}
           </button>
         )}
-        {place.state === "missing" && under === 0 && here && (
+        {place.state === "missing" && here && (
           <button
             type="button"
             className={button}
@@ -354,9 +339,6 @@ function BookmarkDetail({
             : strings.t(M.delete)}
         </button>
       </div>
-      {place.state === "missing" && under > 0 && (
-        <Reason attr="data-retarget-gated">{strings.t(M.retargetGated)}</Reason>
-      )}
     </div>
   );
 }

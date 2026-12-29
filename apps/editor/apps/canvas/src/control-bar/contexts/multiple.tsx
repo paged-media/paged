@@ -46,7 +46,7 @@ import { t, useStrings } from "@paged-media/strings";
 import { NumericField } from "@paged-media/ui";
 import { useSyncExternalStore } from "react";
 
-import { ALIGN_COMMAND, type AlignKind } from "../../commands/align-plan";
+import { ALIGN_COMMAND, type AlignKind } from "../../commands/align-args";
 import { ToolPill } from "../pills";
 import { BarChoice } from "./kit";
 import { useItemNames } from "./reads";

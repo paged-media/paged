@@ -1155,7 +1155,6 @@ export async function createHeadlessEditor(
   );
   const alignCommands = buildTransformCommands(
     objectRegistry,
-    (address) => editorObjectsOf(scope).model.elementIdOf?.(address) ?? null,
   );
   const reflectCommands = buildReflectCommands({
     objects: objectRegistry,

@@ -885,6 +885,11 @@ export type MutationOutcome =
        *  host bridge reports it back as `HostObjectsResult.committed` so
        *  the write folds into the script's undo step (protocol 71). */
       appliedSeq?: number;
+      /** The page items whose own properties the mutation wrote, when the
+       *  engine can name them all (the wire's `mutationApplied.changedIds`).
+       *  An EMPTY list: it changed nothing and left no undo step, as an
+       *  align of objects that are aligned already does. */
+      changedIds?: ElementId[];
     }
   | { applied: false; error: unknown };
 

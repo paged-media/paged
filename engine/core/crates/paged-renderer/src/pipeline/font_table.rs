@@ -712,11 +712,16 @@ impl FontTable {
         self.fallback.clone().map(|b| (b, false))
     }
 
-    /// A4 — the resolver-substituted `(family, style)` keys, in
-    /// deterministic order. `build_document` fires one
-    /// `FontSubstituted` diagnostic per entry.
+    /// A4 — the `(family, style)` keys a substitute sets, in deterministic
+    /// order: [`Self::bytes_for`]'s own answer, so the report names what the
+    /// highlight marks, whether the resolver substituted or the default face
+    /// stands in. `build_document` fires one `FontSubstituted` diagnostic
+    /// per entry.
     pub(super) fn substituted_keys(&self) -> impl Iterator<Item = &(String, Option<String>)> + '_ {
-        self.substituted.iter()
+        self.keys.iter().filter(|(family, style)| {
+            self.bytes_for(Some(family), style.as_deref())
+                .is_some_and(|(_, substituted)| substituted)
+        })
     }
 
     /// Resolve a paragraph's per-run font bytes, filling any

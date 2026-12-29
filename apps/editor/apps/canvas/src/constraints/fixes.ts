@@ -18,43 +18,29 @@
  */
 
 // A design constraint's suggested fix, applied (editor ADR 1233): the moves
-// the evaluation planned, written through the one translation path the
-// nudge and the Transform panel use (`translationPlan`), sent as ONE batch
-// — one undo step. Only ever on the user's click: the evaluation plans,
-// it never applies.
+// the evaluation planned, written as the nudge and the Transform panel
+// write theirs (`moveItems`), sent as ONE batch — one undo step. Only ever
+// on the user's click: the evaluation plans, it never applies.
 
 import type { Mutation } from "@paged-media/client";
 import type { PagedEditor } from "@paged-media/shell";
 
-import { translationPlan, type TranslationClient } from "../commands/object";
+import { asOneMutation, moveItems } from "../commands/object";
 import type { FixPlan } from "./evaluate";
 
-/** The ops of a move fix, or why there are none. */
-export async function moveFixOps(
-  client: TranslationClient,
-  plan: Extract<FixPlan, { kind: "move" }>,
-): Promise<{ ok: true; ops: Mutation[] } | { ok: false; reason: string }> {
-  const ops: Mutation[] = [];
-  for (const m of plan.moves) {
-    if (m.dx === 0 && m.dy === 0) continue;
-    const p = await translationPlan(client, [m.member], m.dx, m.dy);
-    if (!p.ok) return p;
-    ops.push(...p.ops);
-  }
-  return { ok: true, ops };
-}
+/** The ops of a move fix. */
+const moveFixOps = (plan: Extract<FixPlan, { kind: "move" }>): Mutation[] =>
+  plan.moves
+    .filter((m) => m.dx !== 0 || m.dy !== 0)
+    .map((m) => moveItems([m.member], m.dx, m.dy));
 
 /** Apply a move fix as one undo step. True when the engine took it. */
 export async function applyMoveFix(
   paged: PagedEditor,
   plan: Extract<FixPlan, { kind: "move" }>,
 ): Promise<boolean> {
-  const planned = await moveFixOps(paged.client, plan);
-  if (!planned.ok || planned.ops.length === 0) return false;
-  const reply = await paged.client.mutate(
-    planned.ops.length === 1
-      ? planned.ops[0]!
-      : { op: "batch", args: { ops: planned.ops } },
-  );
+  const ops = moveFixOps(plan);
+  if (ops.length === 0) return false;
+  const reply = await paged.client.mutate(asOneMutation(ops));
   return reply.kind === "mutationApplied";
 }

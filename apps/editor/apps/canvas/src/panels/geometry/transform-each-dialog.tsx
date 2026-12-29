@@ -23,7 +23,7 @@
 // reference point every object transforms about (its own box's, 9-point
 // grid), and Random (each object its own amounts, from a seed the dialog
 // draws when it opens). OK runs the typed command
-// `paged.object.transformEach` (transform-each-plan.ts) over the
+// `paged.object.transformEach` (transform-each-args.ts) over the
 // selection the dialog opened with: ONE batch, one undo step.
 // The command and the open state load with the editor, the form
 // (`transform-each-form.tsx`) the first time it opens.

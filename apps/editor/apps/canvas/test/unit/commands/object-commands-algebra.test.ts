@@ -17,21 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// `paged.object.*` — the ORDERING ALGEBRA, tested in the open.
-//
-// These need no browser: `commands/object/` imports only
-// TYPES, so its pure half (`zSlots`, `arrangePlan`, `parentGroupOf`,
-// `groupMembersOf`) is directly importable here. The engine half is
-// proven against the real wasm in `tests/e2e/object-commands.spec.ts`; this
-// tier proves the thing an e2e test can only sample — that a
-// multi-selection Arrange comes out in the SAME relative order it went
-// in, for every verb and at both boundaries.
-//
-// `applyReorder` below mirrors core's `apply_reorder_node` exactly
-// (`remove(from)` + `insert(to)`, with Front → last, Back → 0,
-// Forward → min(from+1,last), Backward → max(from-1,0)). If core's
-// verb semantics ever change, the e2e tier catches it and this tier's
-// model has to follow — the model is a convenience, never the source.
+// `paged.object.*` — the pure half, tested in the open: the scene tree
+// reads (`zSlots`, `parentGroupOf`, `groupMembersOf`), the clipping plans,
+// what a verb sends, and the guards. These need no browser:
+// `commands/object/` imports only TYPES. What an operation does to a
+// document is the engine's (ADR 1528): `paged-canvas`'s `item_sets` tests
+// and `tests/headless/commands-object.test.ts` over the real wasm.
 
 import { routeAddress } from "@paged-media/shell";
 import { describe, expect, test } from "bun:test";
@@ -43,12 +34,10 @@ import type {
 } from "@paged-media/client";
 
 import {
-  arrangePlan,
   arrangeSelection,
   buildObjectCommands,
   canClipBy,
   clipPlan,
-  clippedContent,
   editClippingContents,
   makeClippingMask,
   OBJECT_KEYBINDINGS,
@@ -61,7 +50,6 @@ import {
   type ObjectCommandHandlers,
   type PageItemId,
   deleteKeyApplies,
-  deletePlan,
   deleteSelection,
   elementKey,
   groupMembersOf,
@@ -69,11 +57,8 @@ import {
   nudgeDelta,
   nudgeKeyApplies,
   nudgeSelection,
-  nudgeTargets,
   objectVerbApplies,
   parentGroupOf,
-  stepInParentFrame,
-  translated,
   ungroupSelection,
   zSlots,
   type ArrangeTarget,
@@ -105,49 +90,7 @@ const spreadOf = (children: SceneTreeNode[]): SceneTreeNode[] => [
   },
 ];
 
-/** The engine's own reorder, in miniature — see the header note. */
-function applyReorder(
-  list: string[],
-  plan: readonly ElementId[],
-  target: ArrangeTarget,
-): string[] {
-  const out = [...list];
-  for (const id of plan) {
-    const key = elementKey(id);
-    const from = out.indexOf(key);
-    if (from < 0) continue;
-    const last = out.length - 1;
-    const to =
-      target === "front"
-        ? last
-        : target === "back"
-          ? 0
-          : target === "forward"
-            ? Math.min(from + 1, last)
-            : Math.max(from - 1, 0);
-    out.splice(from, 1);
-    out.splice(to, 0, key);
-  }
-  return out;
-}
-
-/** Run the real planner over a flat back-to-front list and report the
- *  resulting order as plain letters. */
-function arrange(
-  order: string[],
-  selection: string[],
-  target: ArrangeTarget,
-): string[] {
-  const roots = spreadOf(order.map(leaf));
-  const plan = arrangePlan(selection.map(rect), zSlots(roots), target);
-  return applyReorder(
-    order.map((id) => elementKey(rect(id))),
-    plan,
-    target,
-  ).map((k) => k.slice("rectangle:".length));
-}
-
-describe("paged.object — the arrange ordering algebra", () => {
+describe("paged.object — the stacking read", () => {
   test("AC-OBJ-PURE-1 — zSlots reads the engine's stacking model off the tree @feat:layers.z-ordering @level:happy", () => {
     const roots = spreadOf([
       leaf("a"),
@@ -193,124 +136,6 @@ describe("paged.object — the arrange ordering algebra", () => {
     ]);
     expect(slots.get("rectangle:c")?.siblingIndex).toBe(2);
     expect(slots.get("rectangle:d")?.siblingIndex).toBe(3);
-  });
-
-  test("AC-OBJ-PURE-3 — bring to front keeps the selection's relative order @feat:layers.z-ordering @level:happy", () => {
-    expect(arrange(["a", "b", "c", "d", "e"], ["b", "c"], "front")).toEqual([
-      "a",
-      "d",
-      "e",
-      "b",
-      "c",
-    ]);
-    // The CLICK order is irrelevant — the plan reads the engine's order.
-    expect(arrange(["a", "b", "c", "d", "e"], ["c", "b"], "front")).toEqual([
-      "a",
-      "d",
-      "e",
-      "b",
-      "c",
-    ]);
-    // A three-way selection spanning the whole list is a no-op, not a
-    // reversal (which is what a naive forEach produces).
-    expect(arrange(["a", "b", "c"], ["a", "b", "c"], "front")).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-  });
-
-  test("AC-OBJ-PURE-4 — send to back keeps the selection's relative order @feat:layers.z-ordering @level:happy", () => {
-    expect(arrange(["a", "b", "c", "d", "e"], ["c", "d"], "back")).toEqual([
-      "c",
-      "d",
-      "a",
-      "b",
-      "e",
-    ]);
-    expect(arrange(["a", "b", "c", "d", "e"], ["d", "c"], "back")).toEqual([
-      "c",
-      "d",
-      "a",
-      "b",
-      "e",
-    ]);
-    expect(arrange(["a", "b", "c"], ["a", "b", "c"], "back")).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-  });
-
-  test("AC-OBJ-PURE-5 — bring forward / send backward step the whole run by one @feat:layers.z-ordering @level:happy", () => {
-    // The run {b,c} steps past exactly one unselected neighbour, and
-    // stays in order — which is what distinguishes forward from front.
-    expect(arrange(["a", "b", "c", "d", "e"], ["b", "c"], "forward")).toEqual([
-      "a",
-      "d",
-      "b",
-      "c",
-      "e",
-    ]);
-    expect(arrange(["a", "b", "c", "d", "e"], ["c", "d"], "backward")).toEqual([
-      "a",
-      "c",
-      "d",
-      "b",
-      "e",
-    ]);
-    // A non-contiguous selection moves each part one step.
-    expect(arrange(["a", "b", "c", "d"], ["a", "c"], "forward")).toEqual([
-      "b",
-      "a",
-      "d",
-      "c",
-    ]);
-  });
-
-  test("AC-OBJ-PURE-6 — the run already AT the end cannot step past itself @feat:layers.z-ordering @level:edge", () => {
-    // Without blocking, `backward` on {a,b} swaps two SELECTED items
-    // and comes out ["b","a","c"] — the relative order violated at the
-    // boundary. Illustrator's rule: the blocked run stays put.
-    expect(arrange(["a", "b", "c"], ["a", "b"], "backward")).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-    expect(arrange(["a", "b", "c"], ["b", "c"], "forward")).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-    // Only the blocked PREFIX is held — the rest still moves.
-    expect(arrange(["a", "b", "c", "d"], ["a", "b", "d"], "backward")).toEqual([
-      "a",
-      "b",
-      "d",
-      "c",
-    ]);
-  });
-
-  test("AC-OBJ-PURE-7 — a grouped item arranges INSIDE its group @feat:layers.z-ordering @feat:frames-paths.groups @level:edge", () => {
-    // `reorderElement` derives the sibling list from where the node
-    // already is, so this cannot lift `x` out of `g` — by design.
-    const roots = spreadOf([leaf("a"), group("g", [leaf("x"), leaf("y")])]);
-    const plan = arrangePlan([rect("x")], zSlots(roots), "front");
-    expect(plan.map(elementKey)).toEqual(["rectangle:x"]);
-    // Both group members selected: they keep their order within the
-    // group, and the top-level list is untouched.
-    const both = arrangePlan([rect("y"), rect("x")], zSlots(roots), "front");
-    expect(both.map(elementKey)).toEqual(["rectangle:x", "rectangle:y"]);
-  });
-
-  test("AC-OBJ-PURE-8 — ids the tree does not carry still run, last @feat:layers.z-ordering @level:edge", () => {
-    const roots = spreadOf([leaf("a"), leaf("b")]);
-    const plan = arrangePlan(
-      [rect("ghost"), rect("a")],
-      zSlots(roots),
-      "front",
-    );
-    expect(plan.map(elementKey)).toEqual(["rectangle:a", "rectangle:ghost"]);
   });
 });
 
@@ -434,9 +259,6 @@ const VERBS: Array<
   ],
   ["group", groupSelection, [rect("a"), rect("b")]],
   ["ungroup", ungroupSelection, [{ kind: "group", id: "g1" }]],
-  // Delete needs the WHOLE group: a lone member of a surviving group is
-  // refused before the wire, which would pass the guard test for the
-  // wrong reason.
   ["delete", deleteSelection, [{ kind: "group", id: "g1" }]],
   ["nudge", (d) => nudgeSelection(d, "right", false), [rect("a")]],
   ["make clipping mask", makeClippingMask, [rect("c"), rect("d")]],
@@ -474,286 +296,41 @@ describe("paged.object — the edit-context guard", () => {
   });
 });
 
-// ── Delete ───────────────────────────────────────────────────────────
-//
-// The plan is where two things are kept off the wire: a group id handed
-// to `deleteFrame` (the engine refuses it), and an EMPTY group left
-// behind when a delete takes every member of one (it is dissolved in
-// the same batch instead).
-// The e2e tier proves the engine behaviour; this tier proves the plan
-// for every shape of selection, which an e2e test can only sample.
-
 const g = (id: string): ElementId => ({ kind: "group", id });
 
-describe("paged.object — the delete plan", () => {
-  const roots = spreadOf([
-    leaf("free"),
-    group("gOuter", [
-      group("gInner", [leaf("deep1"), leaf("deep2")]),
-      leaf("shallow"),
-    ]),
-    group("gOther", [leaf("o1"), leaf("o2")]),
-    leaf("top"),
-  ]);
-
-  test("AC-OBJ-PURE-11 — a leaf is one deleteFrame, by bare id @feat:frames-paths.frame.delete @level:happy", () => {
-    const plan = deletePlan([rect("free"), rect("top")], roots);
-    expect(plan.ok).toBe(true);
-    if (!plan.ok) return;
-    expect(plan.ops).toEqual([
-      { op: "deleteFrame", args: { frameId: "free" } },
-      { op: "deleteFrame", args: { frameId: "top" } },
-    ]);
-    expect(plan.removed.map(elementKey)).toEqual([
-      "rectangle:free",
-      "rectangle:top",
-    ]);
-  });
-
-  test("AC-OBJ-PURE-12 — a group is dissolved outermost-first, THEN its leaves go @feat:frames-paths.frame.delete @feat:frames-paths.groups @level:happy", () => {
-    const plan = deletePlan([g("gOuter")], roots);
-    expect(plan.ok).toBe(true);
-    if (!plan.ok) return;
-    expect(plan.ops).toEqual([
-      { op: "dissolveGroup", args: { groupId: "gOuter" } },
-      { op: "dissolveGroup", args: { groupId: "gInner" } },
-      { op: "deleteFrame", args: { frameId: "deep1" } },
-      { op: "deleteFrame", args: { frameId: "deep2" } },
-      { op: "deleteFrame", args: { frameId: "shallow" } },
-    ]);
-    // Every dissolve precedes every delete — a group whose leaves all
-    // go while it still stands is left behind empty.
-    const firstDelete = plan.ops.findIndex((o) => o.op === "deleteFrame");
-    expect(
-      plan.ops.slice(firstDelete).every((o) => o.op === "deleteFrame"),
-    ).toBe(true);
-  });
-
-  test("AC-OBJ-PURE-13 — an item inside a SELECTED group is covered, not deleted twice @feat:frames-paths.frame.delete @feat:frames-paths.groups @level:edge", () => {
-    // Order of the selection must not matter: member first, group first.
-    for (const selection of [
-      [rect("deep1"), g("gOuter"), g("gInner")],
-      [g("gOuter"), rect("shallow"), rect("deep2")],
-    ]) {
-      const plan = deletePlan(selection, roots);
-      expect(plan.ok).toBe(true);
-      if (!plan.ok) return;
-      expect(plan.ops.filter((o) => o.op === "deleteFrame")).toHaveLength(3);
-      expect(plan.ops.filter((o) => o.op === "dissolveGroup")).toHaveLength(2);
-    }
-  });
-
-  test("AC-OBJ-PURE-14 — a member of a group goes on its own; a group the delete EMPTIES is dissolved first @feat:frames-paths.frame.delete @feat:frames-paths.groups @level:edge", () => {
-    // One member of a group that keeps another: just the member.
-    const leafCase = deletePlan([rect("free"), rect("o1")], roots);
-    expect(leafCase.ok).toBe(true);
-    if (!leafCase.ok) return;
-    expect(leafCase.ops).toEqual([
-      { op: "deleteFrame", args: { frameId: "free" } },
-      { op: "deleteFrame", args: { frameId: "o1" } },
-    ]);
-
-    // A nested group inside a surviving one: dissolved and its leaves
-    // removed; the outer group keeps `shallow`.
-    const nested = deletePlan([g("gInner")], roots);
-    expect(nested.ok).toBe(true);
-    if (!nested.ok) return;
-    expect(nested.ops).toEqual([
-      { op: "dissolveGroup", args: { groupId: "gInner" } },
-      { op: "deleteFrame", args: { frameId: "deep1" } },
-      { op: "deleteFrame", args: { frameId: "deep2" } },
-    ]);
-
-    // Every member selected, the group not: the group is dissolved in
-    // the same batch, ahead of the deletes, so nothing empty stays.
-    const every = deletePlan([rect("o2"), rect("o1")], roots);
-    expect(every.ok).toBe(true);
-    if (!every.ok) return;
-    expect(every.ops).toEqual([
-      { op: "dissolveGroup", args: { groupId: "gOther" } },
-      { op: "deleteFrame", args: { frameId: "o2" } },
-      { op: "deleteFrame", args: { frameId: "o1" } },
-    ]);
-
-    // Emptying cascades: the inner group's leaves and `shallow` leave
-    // gInner AND gOuter empty — both dissolved, outermost first.
-    const cascade = deletePlan(
-      [rect("deep1"), rect("shallow"), rect("deep2")],
-      roots,
-    );
-    expect(cascade.ok).toBe(true);
-    if (!cascade.ok) return;
-    expect(cascade.ops).toEqual([
-      { op: "dissolveGroup", args: { groupId: "gOuter" } },
-      { op: "dissolveGroup", args: { groupId: "gInner" } },
-      { op: "deleteFrame", args: { frameId: "deep1" } },
-      { op: "deleteFrame", args: { frameId: "shallow" } },
-      { op: "deleteFrame", args: { frameId: "deep2" } },
-    ]);
-
-    // Partly: gInner emptied, gOuter keeps `shallow`.
-    const partly = deletePlan([rect("deep1"), rect("deep2")], roots);
-    expect(partly.ok && partly.ops).toEqual([
-      { op: "dissolveGroup", args: { groupId: "gInner" } },
-      { op: "deleteFrame", args: { frameId: "deep1" } },
-      { op: "deleteFrame", args: { frameId: "deep2" } },
-    ]);
-  });
-
-  test("AC-OBJ-PURE-15 — content addresses are not page items; stale ids still reach the engine @feat:frames-paths.frame.delete @level:edge", () => {
-    const cell: ElementId = {
-      kind: "tableCell",
-      id: { story_id: "s", table_id: "t", row: 0, col: 0 },
-    };
-    const none = deletePlan([cell], roots);
-    expect(none.ok && none.ops).toEqual([]);
-
-    // Not in the tree: the op still goes out, so the ENGINE answers
-    // (a pasted-into child is absent from the tree by design and gets
-    // the engine's own "release it before removing").
-    const stale = deletePlan([rect("ghost"), g("ghostGroup")], roots);
-    expect(stale.ok).toBe(true);
-    if (!stale.ok) return;
-    expect(stale.ops).toEqual([
-      { op: "dissolveGroup", args: { groupId: "ghostGroup" } },
-      { op: "deleteFrame", args: { frameId: "ghost" } },
-    ]);
-  });
-});
+// ── Delete ───────────────────────────────────────────────────────────
 
 describe("paged.object — delete, against a recorded client", () => {
-  /** A client that records every mutation and serves two trees: the
-   *  one before the delete and the one "the engine" holds after. */
-  function recordingDeps(
-    selection: ElementId[],
-    before: SceneTreeNode[],
-    after: SceneTreeNode[],
-    images: string[] = [],
-  ) {
+  const cell: ElementId = {
+    kind: "tableCell",
+    id: { story_id: "s", table_id: "t", row: 0, col: 0 },
+  };
+
+  test("AC-OBJ-PURE-17 — a delete is ONE operation on the page items selected, and leaves the selection empty @feat:frames-paths.frame.delete @feat:frames-paths.groups @feat:round-tripping.undo-redo @level:happy", async () => {
     const sent: unknown[] = [];
-    const reports: Array<{ severity: string; message: string }> = [];
+    const reports: unknown[] = [];
     const selections: ElementId[][] = [];
-    let undone = 0;
-    let deleted = false;
-    const deps: ObjectCommandDeps = {
+    const deps = {
       client: {
-        mutate: async (m: { op: string; args: { ops?: unknown[] } }) => {
+        mutate: async (m: unknown) => {
           sent.push(m);
-          // The purge after a revert is an EMPTY batch; anything else
-          // is the delete itself.
-          if (!(m.op === "batch" && m.args.ops?.length === 0)) deleted = true;
-          return {
-            kind: "mutationApplied",
-            payload: { createdId: null, pageIds: [] },
-          } as never;
+          return { kind: "mutationApplied", payload: {} };
         },
-        sceneTree: async () => (deleted && undone === 0 ? after : before),
-        setElementSelection: async (ids: unknown[]) => ids,
-        elementGeometry: async (ids: ElementId[]) =>
-          ids.map((id) => ({
-            id,
-            bounds: [0, 0, 10, 10],
-            itemTransform: null,
-            hasImage: images.includes(String((id as { id: unknown }).id)),
-          })),
-        layers: async () => [],
-        elementProperties: async () => null,
-        undo: async () => {
-          undone += 1;
-          return { kind: "undoApplied", payload: {} } as never;
-        },
-      } as unknown as ObjectCommandDeps["client"],
-      getSelection: () => selection,
-      setSelection: async (ids) => {
+      },
+      getSelection: () => [rect("x"), g("g1"), cell],
+      setSelection: async (ids: ElementId[]) => {
         selections.push(ids);
       },
-      refreshSelectionGeometry: async () => {},
-      report: (severity, message) => reports.push({ severity, message }),
+      report: (...r: unknown[]) => reports.push(r),
       activeEditContext: () => null,
-    };
-    return { deps, sent, reports, selections, undone: () => undone };
-  }
-
-  const before = spreadOf([
-    leaf("x"),
-    group("g1", [leaf("a"), leaf("b")]),
-    leaf("z"),
-  ]);
-
-  test("AC-OBJ-PURE-17 — a clean delete is ONE batch and leaves the selection empty @feat:frames-paths.frame.delete @feat:round-tripping.undo-redo @level:happy", async () => {
-    const after = spreadOf([group("g1", [leaf("a"), leaf("b")])]);
-    const r = recordingDeps([rect("x"), rect("z")], before, after);
-    await deleteSelection(r.deps);
-    expect(r.sent).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [
-            { op: "deleteFrame", args: { frameId: "x" } },
-            { op: "deleteFrame", args: { frameId: "z" } },
-          ],
-        },
-      },
+    } as unknown as ObjectCommandDeps;
+    await deleteSelection(deps);
+    // A cell is content, not a page item: it is not the verb's to delete.
+    expect(sent).toEqual([
+      { op: "deleteItems", args: { items: [rect("x"), g("g1")] } },
     ]);
-    expect(r.selections).toEqual([[]]);
-    expect(r.reports).toEqual([]);
-    expect(r.undone()).toBe(0);
-  });
-
-  test("AC-OBJ-PURE-18 — a delete below a group is ONE op and is not second-guessed @feat:frames-paths.frame.delete @feat:frames-paths.groups @level:edge", async () => {
-    // Up to engine 0.64 removing `x` re-seated g1's members, so the tree
-    // was read back and a damaging delete undone. 0.65 renumbers the
-    // member table; whatever the tree says afterwards, the delete stands.
-    const damaged = spreadOf([group("g1", [leaf("b"), leaf("z")]), leaf("z")]);
-    const r = recordingDeps([rect("x")], before, damaged);
-    await deleteSelection(r.deps);
-
-    expect(r.undone()).toBe(0);
-    expect(r.sent).toEqual([{ op: "deleteFrame", args: { frameId: "x" } }]);
-    expect(r.selections).toEqual([[]]);
-    expect(r.reports).toEqual([]);
-  });
-
-  test("AC-OBJ-PURE-19 — a member of a surviving group goes to the wire alone; its last members take the group with them @feat:frames-paths.frame.delete @feat:frames-paths.groups @level:edge", async () => {
-    // One member: a single deleteFrame, no report, selection cleared.
-    const one = recordingDeps(
-      [rect("a")],
-      before,
-      spreadOf([leaf("x"), group("g1", [leaf("b")]), leaf("z")]),
-    );
-    await deleteSelection(one.deps);
-    expect(one.sent).toEqual([{ op: "deleteFrame", args: { frameId: "a" } }]);
-    expect(one.reports).toEqual([]);
-    expect(one.selections).toEqual([[]]);
-
-    // Both members: ONE batch that dissolves g1 ahead of the deletes.
-    const both = recordingDeps(
-      [rect("a"), rect("b")],
-      before,
-      spreadOf([leaf("x"), leaf("z")]),
-    );
-    await deleteSelection(both.deps);
-    expect(both.sent).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [
-            { op: "dissolveGroup", args: { groupId: "g1" } },
-            { op: "deleteFrame", args: { frameId: "a" } },
-            { op: "deleteFrame", args: { frameId: "b" } },
-          ],
-        },
-      },
-    ]);
-    expect(both.reports).toEqual([]);
-  });
-
-  test("AC-OBJ-PURE-20 — a deleted image frame posts no notice (undo keeps the image since engine 0.65) @feat:frames-paths.frame.delete @feat:round-tripping.undo-redo @level:edge", async () => {
-    const after = spreadOf([group("g1", [leaf("a"), leaf("b")]), leaf("z")]);
-    const r = recordingDeps([rect("x")], before, after, ["x"]);
-    await deleteSelection(r.deps);
-    expect(r.selections).toEqual([[]]);
-    expect(r.reports).toEqual([]);
+    expect(selections).toEqual([[]]);
+    expect(reports).toEqual([]);
   });
 });
 
@@ -769,64 +346,9 @@ describe("paged.object — nudge", () => {
     expect(nudgeDelta("down", true)).toEqual([0, 10]);
   });
 
-  test("AC-OBJ-PURE-22 — a move touches the translation and nothing else @feat:frames-paths.frame.move-op @level:happy", () => {
-    // `null` is the engine's identity.
-    expect(translated(null, 3, -2)).toEqual([1, 0, 0, 1, 3, -2]);
-    // A rotated frame keeps its rotation: it moves along the PAGE's
-    // axes, which is why this is a transform write and not a bounds one.
-    const rotated = [0.8660254, 0.5, -0.5, 0.8660254, 40, 60];
-    expect(translated(rotated, 10, 0)).toEqual([
-      0.8660254, 0.5, -0.5, 0.8660254, 50, 60,
-    ]);
-  });
-
-  test("AC-OBJ-PURE-42 — a nested group steps in its parent's frame; without a placed transform the step is the page's @feat:editor-tools.move.translate @feat:frames-paths.groups @level:edge", () => {
-    // Parent rotated 90° (x → y, y → −x), the group itself unrotated:
-    // its composed transform IS the parent's rotation. A page step to
-    // the right is a step "up" in the parent's own axes.
-    const rot90 = [0, 1, -1, 0, 0, 0];
-    const [x, y] = stepInParentFrame([1, 0, 0, 1, 5, 5], rot90, 10, 0);
-    expect(x).toBeCloseTo(0, 9);
-    expect(y).toBeCloseTo(-10, 9);
-    // A top-level group: composed = own, whatever its rotation.
-    const own = [0.8660254, 0.5, -0.5, 0.8660254, 40, 60];
-    const [tx, ty] = stepInParentFrame(own, own, 10, -3);
-    expect(tx).toBeCloseTo(10, 6);
-    expect(ty).toBeCloseTo(-3, 6);
-    // No geometry for the group (an engine that answers none): the step
-    // as it is — NOT turned by the group's own rotation.
-    expect(stepInParentFrame(own, null, 10, -3)).toEqual([10, -3]);
-    expect(stepInParentFrame(own, undefined, 10, -3)).toEqual([10, -3]);
-    // A degenerate placed transform leaves the step alone too.
-    expect(stepInParentFrame(null, [0, 0, 0, 0, 0, 0], 4, 2)).toEqual([4, 2]);
-  });
-
-  test("AC-OBJ-PURE-23 — a group's own members are not moved a second time @feat:editor-tools.move.translate @feat:frames-paths.groups @level:edge", () => {
-    const roots = spreadOf([
-      group("gOuter", [group("gInner", [leaf("deep")]), leaf("shallow")]),
-      leaf("free"),
-    ]);
-    const cell: ElementId = {
-      kind: "tableCell",
-      id: { story_id: "s", table_id: "t", row: 0, col: 0 },
-    };
-    expect(
-      nudgeTargets(
-        [
-          rect("deep"),
-          g("gOuter"),
-          rect("free"),
-          g("gInner"),
-          cell,
-          rect("free"),
-        ],
-        roots,
-      ).map(elementKey),
-    ).toEqual(["group:gOuter", "rectangle:free"]);
-    // A member on its own (its group NOT selected) moves on its own.
-    expect(nudgeTargets([rect("deep")], roots).map(elementKey)).toEqual([
-      "rectangle:deep",
-    ]);
+  const moved = (items: ElementId[], dx: number, dy: number) => ({
+    op: "transformItems",
+    args: { items, change: { translate: [dx, dy] } },
   });
 
   /** A client whose `mutate` resolves only when the test says so — the
@@ -834,58 +356,20 @@ describe("paged.object — nudge", () => {
   function gatedDeps(selectionRef: { current: ElementId[] }) {
     const sent: Array<{ op: string; args: Record<string, unknown> }> = [];
     const gates: Array<() => void> = [];
-    const transforms = new Map<string, number[] | null>();
     const refreshes = { count: 0 };
     const reports: Array<{ severity: string; message: string }> = [];
-    const apply = (m: { op: string; args: Record<string, unknown> }) => {
-      if (m.op === "batch") (m.args.ops as (typeof m)[]).forEach(apply);
-      if (m.op === "moveFrame") {
-        transforms.set(`leaf:${m.args.frameId}`, m.args.transform as number[]);
-      }
-      if (m.op === "setGroupTransform") {
-        transforms.set(`group:${m.args.groupId}`, m.args.transform as number[]);
-      }
-    };
     const deps: ObjectCommandDeps = {
       client: {
         mutate: (m: { op: string; args: Record<string, unknown> }) =>
           new Promise((resolve) => {
             sent.push(m);
-            gates.push(() => {
-              apply(m);
+            gates.push(() =>
               resolve({
                 kind: "mutationApplied",
                 payload: { createdId: null, pageIds: [] },
-              } as never);
-            });
+              } as never),
+            );
           }),
-        sceneTree: async () =>
-          spreadOf([group("g1", [leaf("a"), leaf("b")]), leaf("c")]),
-        setElementSelection: async (ids: unknown[]) => ids,
-        elementGeometry: async (ids: ElementId[]) =>
-          ids.map((id) => ({
-            id,
-            bounds: [0, 0, 10, 10],
-            itemTransform:
-              transforms.get(`leaf:${(id as { id: string }).id}`) ?? null,
-            hasImage: false,
-          })),
-        layers: async () => [],
-        elementProperties: async (id: ElementId) => ({
-          id,
-          kind: "Group",
-          entries: [
-            {
-              path: "frameTransform",
-              value: {
-                type: "transform",
-                value:
-                  transforms.get(`group:${(id as { id: string }).id}`) ?? null,
-              },
-            },
-          ],
-        }),
-        undo: async () => ({ kind: "undoApplied", payload: {} }) as never,
       } as unknown as ObjectCommandDeps["client"],
       getSelection: () => selectionRef.current,
       setSelection: async () => {},
@@ -895,35 +379,17 @@ describe("paged.object — nudge", () => {
       report: (severity, message) => reports.push({ severity, message }),
       activeEditContext: () => null,
     };
-    /** Let pending microtasks (the reads before a write) run. */
+    /** Let pending microtasks run. */
     const settle = () => new Promise((r) => setTimeout(r, 0));
     return { deps, sent, gates, refreshes, reports, settle };
   }
 
-  test("AC-OBJ-PURE-24 — a leaf rides moveFrame, a group rides setGroupTransform, in ONE batch @feat:frames-paths.frame.move-op @feat:frames-paths.groups @level:happy", async () => {
-    // The group AND one of its members AND a free leaf: the member is
-    // carried by the group, so exactly two ops go out.
+  test("AC-OBJ-PURE-24 — whatever is selected moves in ONE operation @feat:frames-paths.frame.move-op @feat:frames-paths.groups @level:happy", async () => {
     const sel = { current: [g("g1"), rect("a"), rect("c")] };
     const h = gatedDeps(sel);
     const done = nudgeSelection(h.deps, "right", true);
     await h.settle();
-    expect(h.sent).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [
-            {
-              op: "moveFrame",
-              args: { frameId: "c", transform: [1, 0, 0, 1, 10, 0] },
-            },
-            {
-              op: "setGroupTransform",
-              args: { groupId: "g1", transform: [1, 0, 0, 1, 10, 0] },
-            },
-          ],
-        },
-      },
-    ]);
+    expect(h.sent).toEqual([moved(sel.current, 10, 0)]);
     h.gates[0]!();
     await done;
     // The selection chrome is re-read, and nothing was reported.
@@ -931,22 +397,16 @@ describe("paged.object — nudge", () => {
     expect(h.reports).toEqual([]);
   });
 
-  test("AC-OBJ-PURE-25 — presses during a round trip FOLD into the next batch, and none is lost @feat:editor-tools.move.translate @feat:round-tripping.undo-redo @level:edge", async () => {
+  test("AC-OBJ-PURE-25 — presses during a round trip FOLD into the next move, and none is lost @feat:editor-tools.move.translate @feat:round-tripping.undo-redo @level:edge", async () => {
     const sel = { current: [rect("c")] };
     const h = gatedDeps(sel);
 
-    // One press goes out at once: a single press is always one batch.
+    // One press goes out at once: a single press is always one step.
     const first = nudgeSelection(h.deps, "right", false);
     await h.settle();
-    expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]).toEqual({
-      op: "moveFrame",
-      args: { frameId: "c", transform: [1, 0, 0, 1, 1, 0] },
-    });
+    expect(h.sent).toEqual([moved([rect("c")], 1, 0)]);
 
-    // Four more while it is in flight — a held key. Nothing is sent
-    // yet: each is an ABSOLUTE write built from a read, and reading
-    // before the first write landed would lose the first move.
+    // Four more while it is in flight — a held key. Nothing is sent yet.
     void nudgeSelection(h.deps, "right", false);
     void nudgeSelection(h.deps, "right", false);
     void nudgeSelection(h.deps, "down", true);
@@ -954,24 +414,18 @@ describe("paged.object — nudge", () => {
     await h.settle();
     expect(h.sent).toHaveLength(1);
 
-    // The first lands; the four fold into ONE batch, read AFTER it —
-    // so the transform is the first move plus all four, not just four.
+    // The first lands; the four fold into ONE move.
     h.gates[0]!();
     await h.settle();
-    expect(h.sent).toHaveLength(2);
-    expect(h.sent[1]).toEqual({
-      op: "moveFrame",
-      args: { frameId: "c", transform: [1, 0, 0, 1, 4, 10] },
-    });
+    expect(h.sent.slice(1)).toEqual([moved([rect("c")], 3, 10)]);
     h.gates[1]!();
     await Promise.all([first, last]);
     expect(h.sent).toHaveLength(2);
 
-    // The queue is idle again, and the next press starts a fresh batch.
+    // The queue is idle again, and the next press starts afresh.
     const again = nudgeSelection(h.deps, "left", false);
     await h.settle();
-    expect(h.sent).toHaveLength(3);
-    expect(h.sent[2]!.args.transform).toEqual([1, 0, 0, 1, 3, 10]);
+    expect(h.sent.slice(2)).toEqual([moved([rect("c")], -1, 0)]);
     h.gates[2]!();
     await again;
   });
@@ -988,30 +442,27 @@ describe("paged.object — nudge", () => {
     h.gates[0]!();
     await h.settle();
     // `c`'s queued press goes out alone — it does not absorb `a`'s.
-    expect(h.sent[1]).toEqual({
-      op: "moveFrame",
-      args: { frameId: "c", transform: [1, 0, 0, 1, 2, 0] },
-    });
+    expect(h.sent[1]).toEqual(moved([rect("c")], 1, 0));
     h.gates[1]!();
     await h.settle();
-    expect(h.sent[2]).toEqual({
-      op: "moveFrame",
-      args: { frameId: "a", transform: [1, 0, 0, 1, 1, 0] },
-    });
+    expect(h.sent[2]).toEqual(moved([rect("a")], 1, 0));
     h.gates[2]!();
     await Promise.all([first, last]);
   });
 
-  test("AC-OBJ-PURE-27 — an element with no geometry is refused, not skipped @feat:editor-tools.move.translate @level:edge", async () => {
-    const sel = { current: [rect("c")] };
-    const h = gatedDeps(sel);
-    (h.deps.client as unknown as { elementGeometry: unknown }).elementGeometry =
-      async () => [];
+  test("AC-OBJ-PURE-27 — the engine's refusal is said in its words @feat:editor-tools.move.translate @level:edge", async () => {
+    const h = gatedDeps({ current: [rect("c")] });
+    h.deps.client.mutate = async () =>
+      ({
+        kind: "mutationFailed",
+        payload: {
+          error: { kind: "notImplemented", details: { what: "c: gone" } },
+        },
+      }) as never;
     await nudgeSelection(h.deps, "right", false);
-    expect(h.sent).toEqual([]);
-    expect(h.reports).toHaveLength(1);
-    expect(h.reports[0]!.message).toContain("Nudge refused");
-    expect(h.reports[0]!.message).toContain("rectangle c");
+    expect(h.reports).toEqual([
+      { severity: "error", message: "Nudge refused: c: gone" },
+    ]);
   });
 });
 
@@ -1377,41 +828,10 @@ describe("paged.object — the clipping-mask plan", () => {
     ]);
   });
 
-  test("AC-OBJ-PURE-35 — what a frame holds is read off the tree, at every depth @feat:frames-paths.nested-content @level:edge", () => {
-    // k holds a and o2; o2 is itself a frame holding c; a pasted-in group
-    // gp holds a frame f with d inside.
-    const roots = spreadOf([
-      {
-        ...node(ov("k")),
-        children: [
-          node(r("a")),
-          { ...node(ov("o2")), children: [node(r("c"))] },
-          group("gp", [{ ...node(r("f")), children: [node(r("d"))] }]),
-        ],
-      },
-      node(r("x")),
-    ]);
-    expect(clippedContent(roots, [ov("k")]).map(elementKey)).toEqual([
-      "rectangle:a",
-      "oval:o2",
-      "rectangle:c",
-      "group:gp",
-      "rectangle:d",
-    ]);
+  test("AC-OBJ-PURE-35 — paths clip; a line, a text frame and a group do not @feat:frames-paths.nested-content @level:edge", () => {
     expect(
       [r("a"), ov("o"), poly("p"), ln("l"), tf("t"), g("g")].map(canClipBy),
     ).toEqual([true, true, true, false, false, false]);
-  });
-
-  test("AC-OBJ-PURE-36 — a deleted frame's content is the engine's to take @feat:frames-paths.frame.delete @feat:frames-paths.nested-content @level:happy", () => {
-    const roots = spreadOf([
-      { ...node(ov("k")), children: [node(r("a"))] },
-      node(r("x")),
-    ]);
-    const plan = deletePlan([ov("k")], roots);
-    expect(plan.ok && plan.ops).toEqual([
-      { op: "deleteFrame", args: { frameId: "k" } },
-    ]);
   });
 });
 
@@ -1573,47 +993,6 @@ describe("paged.object — clipping masks, against a recorded client", () => {
       "Release clipping mask refused: select a clipping mask — a clip " +
         "group, something inside one, or a frame that holds pasted-in content.",
     );
-  });
-
-  test("AC-OBJ-PURE-40 — a nudged frame carries its pasted-in content, a group child by its own transform @feat:editor-tools.move.translate @feat:frames-paths.nested-content @level:happy", async () => {
-    const tree = spreadOf([
-      {
-        ...node(ov("k")),
-        children: [node(r("a")), group("gp", [node(r("m"))])],
-      },
-    ]);
-    const props = new Map<string, ElementProperties>([
-      [
-        "group:gp",
-        {
-          id: g("gp"),
-          kind: "Group",
-          entries: [
-            {
-              path: "frameTransform",
-              value: { type: "transform", value: [1, 0, 0, 1, 2, 3] },
-            },
-          ],
-        } as unknown as ElementProperties,
-      ],
-    ]);
-    const nudge = clipDeps({ selection: [ov("k")], tree, props });
-    await nudgeSelection(nudge.deps, "right", true);
-    expect(nudge.sent).toHaveLength(1);
-    expect(opsOf(nudge.sent[0])).toEqual([
-      {
-        op: "moveFrame",
-        args: { frameId: "k", transform: [1, 0, 0, 1, 15, 5] },
-      },
-      {
-        op: "moveFrame",
-        args: { frameId: "a", transform: [1, 0, 0, 1, 15, 5] },
-      },
-      {
-        op: "setGroupTransform",
-        args: { groupId: "gp", transform: [1, 0, 0, 1, 12, 3] },
-      },
-    ]);
   });
 
   test("AC-OBJ-PURE-43 — Edit contents selects what the mask clips, not its path @feat:frames-paths.clip-groups @level:happy", async () => {

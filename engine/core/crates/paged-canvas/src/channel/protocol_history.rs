@@ -1055,3 +1055,7 @@
 //   - `TextOutlinesResult.overset` and `thread`: text the frame's story has that the
 //     outlines do not. `runs` holds the frame's glyphs by ownership, not by position.
 //   Additive.
+// v93 — operations on a set of page items (engine ADR 1528), riding the v93 bump:
+//   - Mutations `alignItems`, `transformItems`, `resizeItems`, `arrangeItems` and
+//     `deleteItems`: the engine reads where the items are and works out the rest. Each is one
+//     undo step, or none when it changes nothing. Additive.

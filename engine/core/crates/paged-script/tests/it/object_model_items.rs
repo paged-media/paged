@@ -186,7 +186,7 @@ fn an_item_transforms_about_its_reference_point() {
             "[20,10,70,410]",
             "[20,38.346,70,438.346]",
             "-0.5",
-            "change: no spin; one of matrix, scale, shear, rotate, reflect, translate, moveTo",
+            "change: unknown field `spin`, expected one of `matrix`, `scale`, `size`, `shear`, `rotate`, `reflect`, `translate`, `moveTo`",
         ]
     );
 }

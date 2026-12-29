@@ -687,12 +687,12 @@ fn transform_item() {
     throws(
         &mut m,
         &format!("paged.transformItem({a:?}, {{ spin: 3 }})"),
-        "change: no spin",
+        "change: unknown field `spin`",
     );
     throws(
         &mut m,
         &format!("paged.transformItem({a:?}, {{ rotate: 90 }}, 'Middle')"),
-        "about: one of",
+        "about: an AnchorPoint name",
     );
     throws(
         &mut m,
@@ -728,6 +728,146 @@ fn transform_item() {
         &mut m,
         &format!("paged.transformItem({g:?}, {{ translate: [10, 20] }})"),
         "true",
+    );
+}
+
+/// The box a set-of-items function left item `id` in, `[t, l, b, r]`.
+fn box_of(m: &mut CanvasModel, id: &str) -> Vec<f64> {
+    let g = json_of(&ok(m, &format!("paged.elementGeometry([{id:?}])")));
+    let read = |v: &Value| -> Vec<f64> { serde_json::from_value(v.clone()).unwrap() };
+    let b = read(&g[0]["bounds"]);
+    let t = match &g[0]["itemTransform"] {
+        Value::Null => vec![1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        t => read(t),
+    };
+    vec![b[0] + t[5], b[1] + t[4], b[2] + t[5], b[3] + t[4]]
+}
+
+#[test]
+fn align_items() {
+    covers!("script:paged.alignItems");
+    let (mut m, _, a, b) = two_ovals();
+    let left = box_of(&mut m, &a)[1].min(box_of(&mut m, &b)[1]);
+    writes(
+        &mut m,
+        &format!("paged.alignItems([{a:?}, {b:?}], 'left')"),
+        "true",
+    );
+    assert_eq!(box_of(&mut m, &a)[1], left);
+    assert_eq!(box_of(&mut m, &b)[1], left);
+    writes(
+        &mut m,
+        &format!("paged.alignItems([{a:?}], 'left', {{ to: 'page' }})"),
+        "true",
+    );
+    assert_eq!(box_of(&mut m, &a)[1], 0.0);
+    throws(
+        &mut m,
+        &format!("paged.alignItems([{a:?}], 'middle')"),
+        "align: unknown variant `middle`",
+    );
+    throws(
+        &mut m,
+        &format!("paged.alignItems([{a:?}, 'oval:none'], 'left')"),
+        "alignItems: none: no such page item",
+    );
+    throws(
+        &mut m,
+        &format!("paged.alignItems([{a:?}], 'left', {{ on: 'page' }})"),
+        "options: unknown field `on`",
+    );
+}
+
+#[test]
+fn transform_items() {
+    covers!("script:paged.transformItems");
+    let (mut m, _, a, b) = two_ovals();
+    let before = box_of(&mut m, &b);
+    writes(
+        &mut m,
+        &format!("paged.transformItems([{a:?}, {b:?}], {{ translate: [10, -5] }})"),
+        "true",
+    );
+    let after = box_of(&mut m, &b);
+    assert_eq!((after[1], after[0]), (before[1] + 10.0, before[0] - 5.0));
+    writes(
+        &mut m,
+        &format!(
+            "paged.transformItems([{a:?}, {b:?}], {{ rotate: 45 }}, {{ about: 'CenterAnchor', each: true }})"
+        ),
+        "true",
+    );
+    throws(
+        &mut m,
+        &format!("paged.transformItems([{a:?}], {{ rotate: 45 }}, {{ random: 3 }})"),
+        "random: only with each",
+    );
+    throws(&mut m, "paged.transformItems('a', {})", "items:");
+}
+
+#[test]
+fn resize_items() {
+    covers!("script:paged.resizeItems");
+    let (mut m, _, a, b) = two_ovals();
+    writes(
+        &mut m,
+        &format!("paged.resizeItems([{a:?}, {b:?}], {{ width: 30, anchor: 'TopLeftAnchor' }})"),
+        "true",
+    );
+    let g = box_of(&mut m, &b);
+    assert_eq!(g[3] - g[1], 30.0);
+    throws(
+        &mut m,
+        &format!("paged.resizeItems([{a:?}], {{}})"),
+        "a width or a height",
+    );
+    throws(
+        &mut m,
+        &format!("paged.resizeItems([{a:?}], {{ width: 0 }})"),
+        "width: a size above nothing",
+    );
+}
+
+#[test]
+fn arrange_items() {
+    covers!("script:paged.arrangeItems");
+    let (mut m, _, a, b) = two_ovals();
+    writes(
+        &mut m,
+        &format!("paged.arrangeItems([{a:?}], 'front')"),
+        "true",
+    );
+    // It is there: the document stays as it is.
+    reads(&mut m, &format!("paged.arrangeItems([{a:?}], 'front')"));
+    writes(
+        &mut m,
+        &format!("paged.arrangeItems([{b:?}], {{ index: 1 }})"),
+        "true",
+    );
+    throws(
+        &mut m,
+        &format!("paged.arrangeItems([{b:?}], {{ index: 9 }})"),
+        "slot 9 is past the last one",
+    );
+}
+
+#[test]
+fn delete_items() {
+    covers!("script:paged.deleteItems");
+    let (mut m, _, a, b) = two_ovals();
+    writes(
+        &mut m,
+        &format!("paged.deleteItems([{a:?}, {b:?}])"),
+        "true",
+    );
+    assert_eq!(
+        json_of(&ok(&mut m, "paged.query('oval')")),
+        serde_json::json!([])
+    );
+    throws(
+        &mut m,
+        &format!("paged.deleteItems([{a:?}])"),
+        "no such page item",
     );
 }
 

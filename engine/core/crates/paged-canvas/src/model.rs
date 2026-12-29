@@ -48,6 +48,7 @@ mod element_properties;
 mod fonts;
 mod frame_text_paint;
 mod history;
+mod item_ops;
 mod load;
 pub(crate) mod lowering;
 mod object_rows;

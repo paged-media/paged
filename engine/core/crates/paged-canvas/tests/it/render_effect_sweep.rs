@@ -297,6 +297,7 @@ fn read_corpus(rel: &str) -> Vec<u8> {
 /// `SetColorSettings` switching TO it is a real working-space change.
 mod core_gaps;
 mod direct_layout;
+mod item_sets;
 const SWEEP_CMYK: &str = "Sweep CMYK";
 
 /// Load a `paged-gen` sample as a `CanvasModel`. Generated in memory
@@ -1446,6 +1447,7 @@ fn cases() -> Vec<Case> {
     document_cases(&mut c);
     direct_layout::direct_layout_cases(&mut c);
     core_gaps::core_gap_cases(&mut c);
+    item_sets::item_set_cases(&mut c);
     c
 }
 

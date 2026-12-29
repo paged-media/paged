@@ -60,7 +60,7 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { translated } from "../../../commands/object/plans/translation";
+import { moveItems } from "../../../commands/object/plans/move";
 import {
   openSideDocument,
   type SideDocument,
@@ -196,15 +196,7 @@ function Proof({
   };
 
   const move = async (id: ElementId, dx: number, dy: number) => {
-    const [g] = await client.elementGeometry([id]);
-    if (!g) return;
-    const reply = await client.mutate({
-      op: "moveFrame",
-      args: {
-        frameId: String(id.id),
-        transform: translated(g.itemTransform, dx, dy),
-      },
-    } as never);
+    const reply = await client.mutate(moveItems([id], dx, dy));
     onRefused(
       reply.kind === "mutationFailed"
         ? `${strings.t(PREVIEW.lockedHere)} ${refusalText(reply.payload.error)}`

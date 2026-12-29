@@ -100,8 +100,7 @@ export function refusalOf(reply: WorkerToMain): string | null {
 
 /** One mutation, or a BATCH when there are several. A batch is atomic
  *  in the engine (a failing child rolls back the ones before it) and
- *  costs ONE undo step — so a five-object Bring to front is one Cmd+Z,
- *  which is what a DTP user means by it. */
+ *  costs ONE undo step. */
 export function asOneMutation(ops: Mutation[]): Mutation {
   return ops.length === 1 ? ops[0] : { op: "batch", args: { ops } };
 }

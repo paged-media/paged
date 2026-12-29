@@ -185,6 +185,10 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "SetGuideLocked" => "Lock guide",
         "MoveFrameToPage" => "Move to page",
         "ApplyFieldRemedy" => "Make the field fit",
+        "TransformItems" => "Transform",
+        "ResizeItems" => "Resize",
+        "ArrangeItems" => "Arrange",
+        "DeleteItems" => "Delete",
         _ => return None,
     })
 }
@@ -199,6 +203,14 @@ pub fn for_mutation(m: &Mutation) -> UndoLabel {
             format!("clear:{path}"),
         ),
         Mutation::SetElementProperty { path, .. } => property_label(path.label()),
+        // Moving items up to a line, or apart.
+        Mutation::AlignItems(a) => {
+            let text = match format!("{:?}", a.align) {
+                k if k.starts_with("Distribute") || k.starts_with("Space") => "Distribute",
+                _ => "Align",
+            };
+            UndoLabel::derived(text, m.wire_tag())
+        }
         Mutation::Batch { ops } => common(
             ops.iter()
                 .filter(|c| !matches!(c, Mutation::BindCreated { .. }))

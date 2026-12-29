@@ -1708,7 +1708,8 @@ pub enum WorkerToMainKind {
         /// restack, a write on a group, a style or layer edit, a text
         /// edit, and every reply of an older worker: a host then assumes
         /// any item changed, as it did before. A host that keeps facts per
-        /// item (the editor's Layers panel) reads only these again.
+        /// item (the editor's Layers panel) reads only these again. An
+        /// EMPTY list: nothing changed, and no undo step was left (ADR 1528).
         /// Additive (governance rule 1).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         changed_ids: Option<Vec<crate::element_selection::ElementId>>,

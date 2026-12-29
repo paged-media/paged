@@ -15,8 +15,8 @@
 # Pipeline per fixture:
 #   1. paged export → <name>.pdf (PDF 1.7, no output intent — pure
 #      geometry/colour pin).
-#   2. pdftoppm -r 144 → pdf-NNN.png.
-#   3. paged render --all (CPU, 144 dpi) → native/page-NNN.png.
+#   2. paged render --all (CPU, 144 dpi) → native/page-NNN.png.
+#   3. pdftoppm -r 144, page by page, cut to that size → pdf-N.png.
 #   4. paged-diff per page; fail when mean ΔE > 1.5 or SSIM < 0.93
 #      (text AA differs between poppler and the CPU lane; geometry or
 #      colour bugs blow past these immediately). A few fixtures carry
@@ -189,7 +189,6 @@ for idml in "${fixtures[@]}"; do
   mkdir "$dir/native"
   "$PAGED" export "$idml" -o "$dir/$name.pdf" --bleed 0,0,0,0 "${open_args[@]}" >"$dir/export.log" 2>&1 \
     || { echo "$name: paged export failed"; cat "$dir/export.log"; exit 1; }
-  pdftoppm -png -r 144 "$dir/$name.pdf" "$dir/pdf"
   "$PAGED" render "$idml" --all --dpi 144 -o "$dir/native" "${open_args[@]}" >"$dir/render.log" 2>&1 \
     || { echo "$name: paged render failed"; cat "$dir/render.log"; exit 1; }
   max_mean="$(max_mean_for "$name")"
@@ -197,19 +196,14 @@ for idml in "${fixtures[@]}"; do
 
   page=1
   for native in "$dir"/native/page-*.png; do
-    # pdftoppm zero-pads the page number to the WIDTH OF THE TOTAL
-    # PAGE COUNT — `pdf-1.png` for a 9-page document, `pdf-001.png` for
-    # a 134-page one. Probing only widths 1 and 2 therefore worked for
-    # every fixture until a long one arrived: `annual-base` has 134
-    # pages, so pages 1-99 were reported "missing pdf raster" while
-    # 100-134 matched by accident (no padding needed at three digits)
-    # and compared green. Probe every plausible width instead.
-    pdfpage=""
-    for w in 1 2 3 4 5; do
-      cand=$(printf "%s/pdf-%0*d.png" "$dir" "$w" "$page")
-      if [ -f "$cand" ]; then pdfpage="$cand"; break; fi
-    done
-    [ -n "$pdfpage" ] || { echo "$name p$page: missing pdf raster"; fail=1; page=$((page+1)); continue; }
+    # Page by page, cut to the rendered page's own size: poppler rounds a
+    # page of 839.06 px up to 840, `paged render` rounds it to 839, and both
+    # place the art from the top left corner.
+    read -r w h < <(python3 -c "import struct,sys; print(*struct.unpack('>II', open(sys.argv[1],'rb').read(24)[16:24]))" "$native")
+    pdfpage="$dir/pdf-$page.png"
+    pdftoppm -png -r 144 -f "$page" -l "$page" -singlefile -x 0 -y 0 -W "$w" -H "$h" \
+      "$dir/$name.pdf" "${pdfpage%.png}" || true
+    [ -f "$pdfpage" ] || { echo "$name p$page: missing pdf raster"; fail=1; page=$((page+1)); continue; }
     # paged-diff exits non-zero when its own default threshold trips
     # — we gate on OUR thresholds below, so tolerate the status.
     json="$("$DIFF" --json "$native" "$pdfpage" || true)"

@@ -71,6 +71,7 @@ pub mod text_defaults;
 mod vector_effect_spec;
 
 pub use apply::apply;
+pub use apply::implicit_order;
 pub use apply::is_locked;
 pub use apply::review::{comment_story, next_change_id, next_comment_id, resolve_changes};
 pub use apply::theme_interchange::{

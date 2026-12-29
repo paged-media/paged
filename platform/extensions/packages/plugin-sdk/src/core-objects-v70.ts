@@ -1295,6 +1295,7 @@ export function createCoreObjectsV70(
             pageIds: p.pageIds,
             ...(p.minted ? { minted: p.minted } : {}),
             ...(p.createdPages ? { createdPages: p.createdPages } : {}),
+            ...(p.changedIds ? { changedIds: p.changedIds } : {}),
             ...(typeof p.appliedSeq === "number"
               ? { appliedSeq: p.appliedSeq }
               : {}),

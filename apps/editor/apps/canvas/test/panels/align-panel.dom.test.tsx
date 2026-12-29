@@ -31,13 +31,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { ALIGN_SCOPE } from "@paged-media/shell";
 
-import { ALIGN_COMMAND } from "../../src/commands/align-plan";
+import { ALIGN_COMMAND } from "../../src/commands/align-args";
 import { AlignPanel } from "../../src/panels/geometry/align-panel";
 import { buildTransformCommands } from "../../src/commands/transform-commands";
-import {
-  transformBounds,
-  type Affine,
-} from "../../src/commands/transform-targets";
+import { transformBounds, type Affine } from "@paged-media/helpers";
 import { richScene, type RichScene } from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 import { addr } from "./support/frames";

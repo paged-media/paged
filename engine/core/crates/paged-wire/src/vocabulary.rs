@@ -274,6 +274,11 @@ mutation_vocabulary! {
     SetGuideLocked,
     MoveFrameToPage,
     ApplyFieldRemedy,
+    AlignItems,
+    TransformItems,
+    ResizeItems,
+    ArrangeItems,
+    DeleteItems,
 }
 
 #[cfg(feature = "mutations")]

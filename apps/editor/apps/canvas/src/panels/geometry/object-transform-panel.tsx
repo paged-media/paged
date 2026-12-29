@@ -27,7 +27,7 @@
 // used to be `frameBounds`' top-left — the item's INNER box — and stood
 // still after a nudge, a rotation or any move that writes the transform.
 // Typing a value moves the selection by the difference through the
-// nudge's own write (`translationPlan`), so read and write cannot
+// nudge's own write (`moveItems`), so read and write cannot
 // disagree, for a rotated frame, a line, a pen path or a group alike.
 // W / H stay the inner box's size: that is the frame's own width,
 // rotated or not, as InDesign shows it.

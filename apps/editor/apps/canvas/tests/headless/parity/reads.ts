@@ -180,6 +180,18 @@ export const READ_CASES: readonly ReadCase[] = [
       { kind: "declaredFonts" },
       // Engine ADR 1397 — the master items a page shows.
       { kind: "masterItems", pageId: P.page },
+      // Engine ADR 1528 — what an alignment would move.
+      {
+        kind: "alignMoves",
+        align: {
+          items: [
+            { kind: "rectangle", id: P.frame },
+            { kind: "group", id: P.group },
+          ],
+          align: "right",
+          to: "page",
+        },
+      },
     ] as const
   ).map((query): ReadCase => ({
     fn: "paged.lookup",

@@ -177,7 +177,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_220_of_221() {
+fn the_script_surface_reaches_all_operations_but_one() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -210,9 +210,10 @@ fn the_script_surface_reaches_220_of_221() {
     // removePicture, fitFrame, setHiddenTextView and duplicateSpread (engine
     // ADR 1397), setTargetEffectProperty, setGuideLocked and moveFrameToPage
     // (engine ADR 1398), applyFieldRemedy (engine ADR 1399),
-    // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506).
-    assert_eq!(ops_the_bridge_names().len(), 220);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 221);
+    // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506);
+    // the five operations on a set of items (engine ADR 1528).
+    assert_eq!(ops_the_bridge_names().len(), 225);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 226);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`
@@ -266,6 +267,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let lookups = include_str!("../../src/provenance/lookups.rs");
     let edits = include_str!("../../src/provenance/edits.rs");
     let panel_gaps = include_str!("../../src/provenance/panel_gaps.rs");
+    let items = include_str!("../../src/item_ops.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -275,6 +277,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (lookups, "pub(super) fn functions("),
         (edits, "pub(super) fn functions("),
         (panel_gaps, "pub(super) fn functions("),
+        (items, "pub(crate) fn functions("),
     ] {
         let at = docs
             .find(anchor)

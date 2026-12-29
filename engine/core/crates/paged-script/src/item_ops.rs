@@ -16,351 +16,33 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Transforming and fitting page items (engine ADR 1341): `paged.transformItem`
-//! moves, rotates, scales, shears and reflects an item about a reference
-//! point in its spread's coordinates; `paged.fitFrame` fits a frame's
-//! picture to the frame, or the frame to its picture, with the engine's own
-//! fitting (`paged_model::fitting`). Each is one mutation of the item's
-//! stored transform (a group's rebases its members), its picture's
-//! transform or its bounds.
+//! The script functions on page items (engine ADRs 1341, 1528). Each reads
+//! its arguments into the payload of one wire mutation and applies it: the
+//! engine works out where the items go. `paged.transformItem` is
+//! `paged.transformItems` for one item; `paged.fitFrame` fits a frame's
+//! picture to the frame, or the frame to its picture.
 
 use super::*;
 use paged_canvas::element_selection::ElementId;
-use paged_mutate::group_frame::{composed_transform, parent_frame, stored_in_frame};
-use paged_mutate::path_math::{affine_multiply, Affine, AFFINE_IDENTITY};
-use paged_mutate::{PropertyPath, Value};
+use paged_wire::item_ops::{AlignItems, ItemChange, ReferencePoint, ResizeItems, TransformItems};
 
-/// The anchors of a box, as IDML's `AnchorPoint` names them, with the
-/// fraction of its width and height they sit at.
-const ANCHORS: &[(&str, f32, f32)] = &[
-    ("TopLeftAnchor", 0.0, 0.0),
-    ("TopCenterAnchor", 0.5, 0.0),
-    ("TopRightAnchor", 1.0, 0.0),
-    ("LeftCenterAnchor", 0.0, 0.5),
-    ("CenterAnchor", 0.5, 0.5),
-    ("RightCenterAnchor", 1.0, 0.5),
-    ("BottomLeftAnchor", 0.0, 1.0),
-    ("BottomCenterAnchor", 0.5, 1.0),
-    ("BottomRightAnchor", 1.0, 1.0),
-];
+type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
 
-/// `[t, l, b, r]` through `m`: the bounds of its four corners.
-fn through(m: Affine, b: [f32; 4]) -> [f32; 4] {
-    let [a, bb, c, d, e, f] = m;
-    let corners = [(b[1], b[0]), (b[3], b[0]), (b[1], b[2]), (b[3], b[2])];
-    let mut out = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
-    for (x, y) in corners {
-        let (px, py) = (a * x + c * y + e, bb * x + d * y + f);
-        out[0] = out[0].min(py);
-        out[1] = out[1].min(px);
-        out[2] = out[2].max(py);
-        out[3] = out[3].max(px);
-    }
-    out
-}
-
-/// What an item is for a transform: a leaf with its stored transform (in
-/// spread space) and its spread-space box, or a group with its spread
-/// index, group index and box.
-enum Item {
-    Leaf {
-        stored: Affine,
-        inner: [f32; 4],
-        outer: [f32; 4],
-    },
-    Group {
-        spread: usize,
-        group: usize,
-        outer: [f32; 4],
-    },
-}
-
-fn locate(m: &CanvasModel, id: &ElementId) -> Option<Item> {
-    let raw = id.raw_id();
-    for (si, parsed) in m.scene().spreads.iter().enumerate() {
-        let s = &parsed.spread;
-        let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
-        let leaf = match id {
-            ElementId::TextFrame(_) => s
-                .text_frames
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.item_transform)),
-            ElementId::Rectangle(_) => s
-                .rectangles
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.item_transform)),
-            ElementId::Oval(_) => s
-                .ovals
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.item_transform)),
-            ElementId::Polygon(_) => s
-                .polygons
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.item_transform)),
-            ElementId::GraphicLine(_) => s
-                .graphic_lines
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.item_transform)),
-            ElementId::Group(_) => {
-                if let Some(gi) = s.groups.iter().position(|g| is(&g.self_id)) {
-                    let props = m.element_read_properties(id)?;
-                    let outer = props
-                        .entries
-                        .iter()
-                        .find_map(|e| match (&e.path, &e.value) {
-                            (PropertyPath::FrameBounds, Some(Value::Bounds(b))) => Some(*b),
-                            _ => None,
-                        })?;
-                    return Some(Item::Group {
-                        spread: si,
-                        group: gi,
-                        outer,
-                    });
-                }
-                None
-            }
-            _ => None,
-        };
-        if let Some((b, t)) = leaf {
-            let stored = t.unwrap_or(AFFINE_IDENTITY);
-            let inner = [b.top, b.left, b.bottom, b.right];
-            let outer = through(stored, inner);
-            return Some(Item::Leaf {
-                stored,
-                inner,
-                outer,
-            });
-        }
-    }
-    None
-}
-
-/// The fraction of a box's width and height an anchor's name sits at.
-fn anchor_fraction(name: &str) -> Result<(f32, f32), String> {
-    ANCHORS
-        .iter()
-        .find(|(n, ..)| *n == name)
-        .map(|(_, fx, fy)| (*fx, *fy))
-        .ok_or_else(|| {
-            format!(
-                "about: one of {} or [x, y], not {name}",
-                ANCHORS
-                    .iter()
-                    .map(|(n, ..)| *n)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            )
-        })
-}
-
-/// `{ anchor, own: true, stroke? }`: the anchor of the item's own box — its
-/// path's bounds (grown by the stroke outside it with `stroke`), turned and
-/// slanted with the item — in spread coordinates; `None` for another
-/// `about`.
-fn own_anchor(
-    m: &CanvasModel,
-    id: &ElementId,
-    about: &serde_json::Value,
-    stored: Affine,
-    inner: [f32; 4],
-) -> Result<Option<(f32, f32)>, String> {
-    let Some(o) = about.as_object() else {
-        return Ok(None);
-    };
-    if o.get("own").and_then(serde_json::Value::as_bool) != Some(true) {
-        return Err(format!(
-            "about: an anchor, [x, y] or {{ anchor, own: true }}, not {about}"
-        ));
-    }
-    let name = o
-        .get("anchor")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("TopLeftAnchor");
-    let (fx, fy) = anchor_fraction(name)?;
-    let b = if o.get("stroke").and_then(serde_json::Value::as_bool) == Some(true) {
-        m.item_visible_bounds(id).unwrap_or(inner)
-    } else {
-        inner
-    };
-    let (x, y) = (b[1] + fx * (b[3] - b[1]), b[0] + fy * (b[2] - b[0]));
-    let [a, bb, c, d, e, f] = stored;
-    Ok(Some((a * x + c * y + e, bb * x + d * y + f)))
-}
-
-/// The point `about` names on `outer`: an anchor's name, or `[x, y]` in
-/// spread coordinates; the box's top-left when absent.
-fn about_point(about: &serde_json::Value, outer: [f32; 4]) -> Result<(f32, f32), String> {
-    let at = |fx: f32, fy: f32| {
-        (
-            outer[1] + fx * (outer[3] - outer[1]),
-            outer[0] + fy * (outer[2] - outer[0]),
-        )
-    };
-    match about {
-        serde_json::Value::Null => Ok(at(0.0, 0.0)),
-        serde_json::Value::String(name) => {
-            let (fx, fy) = anchor_fraction(name)?;
-            Ok(at(fx, fy))
-        }
-        serde_json::Value::Array(xy) if xy.len() == 2 => match (xy[0].as_f64(), xy[1].as_f64()) {
-            (Some(x), Some(y)) => Ok((x as f32, y as f32)),
-            _ => Err("about: [x, y] of numbers".into()),
-        },
-        other => Err(format!("about: an anchor or [x, y], not {other}")),
-    }
-}
-
-fn number(v: &serde_json::Value, what: &str) -> Result<f32, String> {
-    v.as_f64()
-        .map(|n| n as f32)
-        .filter(|n| n.is_finite())
-        .ok_or_else(|| format!("{what}: a number, not {v}"))
-}
-
-fn pair(v: &serde_json::Value, what: &str) -> Result<(f32, f32), String> {
-    match v.as_array().map(Vec::as_slice) {
-        Some([a, b]) => Ok((number(a, what)?, number(b, what)?)),
-        _ => Err(format!("{what}: [a, b], not {v}")),
-    }
-}
-
-/// The keys a change takes.
-const CHANGES: &[&str] = &[
-    "matrix",
-    "scale",
-    "shear",
-    "rotate",
-    "reflect",
-    "translate",
-    "moveTo",
-];
-
-/// The spread-space matrix `change` describes about `(px, py)`: its
-/// linear parts (`matrix`, `scale`, `shear`, `rotate`, `reflect`, applied
-/// in that order) conjugated by the point, then its moves (`translate`,
-/// and `moveTo`, which puts the reference point at a place).
-fn delta(change: &serde_json::Value, (px, py): (f32, f32)) -> Result<Affine, String> {
-    let Some(o) = change.as_object() else {
-        return Err(format!("change: an object, not {change}"));
-    };
-    if let Some(k) = o.keys().find(|k| !CHANGES.contains(&k.as_str())) {
-        return Err(format!("change: no {k}; one of {}", CHANGES.join(", ")));
-    }
-    let mut linear = AFFINE_IDENTITY;
-    if let Some(m) = o.get("matrix") {
-        let Some(m) = m.as_array().filter(|m| m.len() == 6) else {
-            return Err("matrix: [a, b, c, d, tx, ty]".into());
-        };
-        let mut out = [0.0f32; 6];
-        for (slot, v) in out.iter_mut().zip(m) {
-            *slot = number(v, "matrix")?;
-        }
-        linear = affine_multiply(out, linear);
-    }
-    if let Some(s) = o.get("scale") {
-        let (sx, sy) = pair(s, "scale")?;
-        linear = affine_multiply([sx, 0.0, 0.0, sy, 0.0, 0.0], linear);
-    }
-    if let Some(s) = o.get("shear") {
-        // A shear angle slants vertical edges: positive leans the top to
-        // the right (y points down: x' = x - tan θ · y).
-        let t = number(s, "shear")?.to_radians().tan();
-        linear = affine_multiply([1.0, 0.0, -t, 1.0, 0.0, 0.0], linear);
-    }
-    if let Some(r) = o.get("rotate") {
-        // Counter-clockwise on the page (y points down).
-        let (sin, cos) = number(r, "rotate")?.to_radians().sin_cos();
-        linear = affine_multiply([cos, -sin, sin, cos, 0.0, 0.0], linear);
-    }
-    if let Some(r) = o.get("reflect") {
-        let m = match r.as_str() {
-            Some("horizontal") => [-1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-            Some("vertical") => [1.0, 0.0, 0.0, -1.0, 0.0, 0.0],
-            Some("both") => [-1.0, 0.0, 0.0, -1.0, 0.0, 0.0],
-            _ => return Err(format!("reflect: horizontal, vertical or both, not {r}")),
-        };
-        linear = affine_multiply(m, linear);
-    }
-    // About the point: T(p) ∘ linear ∘ T(-p).
-    let mut d = affine_multiply(
-        [1.0, 0.0, 0.0, 1.0, px, py],
-        affine_multiply(linear, [1.0, 0.0, 0.0, 1.0, -px, -py]),
-    );
-    if let Some(t) = o.get("translate") {
-        let (dx, dy) = pair(t, "translate")?;
-        d[4] += dx;
-        d[5] += dy;
-    }
-    if let Some(t) = o.get("moveTo") {
-        let (x, y) = pair(t, "moveTo")?;
-        // Where the reference point lands now, moved onto (x, y).
-        let (nx, ny) = (d[0] * px + d[2] * py + d[4], d[1] * px + d[3] * py + d[5]);
-        d[4] += x - nx;
-        d[5] += y - ny;
-    }
-    Ok(d)
-}
-
-/// The mutation that transforms `id` by `change` about `about`.
-fn transform_mutation(
-    m: &CanvasModel,
-    id: &ElementId,
-    change: &serde_json::Value,
-    about: &serde_json::Value,
-) -> Result<Mutation, String> {
-    let item = locate(m, id).ok_or_else(|| format!("{}: no such page item", id.raw_id()))?;
-    match item {
-        Item::Leaf {
-            stored,
-            inner,
-            outer,
-        } => {
-            let at = match own_anchor(m, id, about, stored, inner)? {
-                Some(p) => p,
-                None => about_point(about, outer)?,
-            };
-            let d = delta(change, at)?;
-            Ok(Mutation::SetElementProperty {
-                element_id: id.clone(),
-                path: PropertyPath::FrameTransform,
-                value: Value::Transform(Some(affine_multiply(d, stored))),
-            })
-        }
-        Item::Group {
-            spread,
-            group,
-            outer,
-        } => {
-            let at = if about.is_object() {
-                // A group's own box is its members' bounds.
-                let name = about
-                    .get("anchor")
-                    .and_then(serde_json::Value::as_str)
-                    .unwrap_or("TopLeftAnchor");
-                let (fx, fy) = anchor_fraction(name)?;
-                (
-                    outer[1] + fx * (outer[3] - outer[1]),
-                    outer[0] + fy * (outer[2] - outer[0]),
-                )
-            } else {
-                about_point(about, outer)?
-            };
-            let d = delta(change, at)?;
-            let s = &m.scene().spreads[spread].spread;
-            let composed = composed_transform(s, group).unwrap_or(AFFINE_IDENTITY);
-            let stored = stored_in_frame(parent_frame(s, group), affine_multiply(d, composed))
-                .ok_or_else(|| "the group's frame is singular".to_string())?;
-            Ok(Mutation::SetGroupTransform {
-                group_id: id.raw_id().to_string(),
-                transform: Some(stored),
-            })
-        }
-    }
+/// The functions here, by their name in the `paged` namespace.
+pub(crate) fn functions(
+    on_document: fn(Native) -> boa_engine::NativeFunction,
+) -> [(&'static str, boa_engine::NativeFunction, usize); 9] {
+    [
+        ("moveFrame", on_document(paged_move_frame), 2),
+        ("resizeFrame", on_document(paged_resize_frame), 2),
+        ("transformItem", on_document(paged_transform_item), 3),
+        ("transformItems", on_document(paged_transform_items), 3),
+        ("alignItems", on_document(paged_align_items), 3),
+        ("resizeItems", on_document(paged_resize_items), 2),
+        ("arrangeItems", on_document(paged_arrange_items), 2),
+        ("deleteItems", on_document(paged_delete_items), 1),
+        ("fitFrame", on_document(paged_fit_frame), 2),
+    ]
 }
 
 fn js_json(v: &JsValue, ctx: &mut Context) -> JsResult<serde_json::Value> {
@@ -374,20 +56,50 @@ fn refuse(message: String) -> boa_engine::JsError {
     JsNativeError::typ().with_message(message).into()
 }
 
-/// `paged.transformItem(item, change, about?)` — transform a page item in
-/// its spread's coordinates (engine ADR 1341). `change` is `{ matrix?,
-/// scale?: [sx, sy], shear?: deg, rotate?: deg, reflect?: "horizontal" |
-/// "vertical" | "both", translate?: [dx, dy], moveTo?: [x, y] }`; `about`
-/// an `AnchorPoint` name of the item's bounding box, `{ anchor, own: true,
-/// stroke? }` for one of its own (turned) box, or `[x, y]`; its top-left
-/// when absent. One mutation: a leaf's stored transform, or a group's (its
-/// members follow). Throws on a malformed change; answers whether the
-/// engine applied it.
-pub(crate) fn paged_transform_item(
-    _this: &JsValue,
+/// Argument `i` as `T`; `what` names it when it does not read as one.
+fn read<T: serde::de::DeserializeOwned>(
     args: &[JsValue],
+    i: usize,
+    what: &str,
     ctx: &mut Context,
-) -> JsResult<JsValue> {
+) -> JsResult<T> {
+    let json = js_json(args.get_or_undefined(i), ctx)?;
+    serde_json::from_value(json).map_err(|e| refuse(format!("{what}: {e}")))
+}
+
+/// Argument 0 as page items: an array of addresses, every one of them good.
+fn read_items(args: &[JsValue], ctx: &mut Context) -> JsResult<Vec<ElementId>> {
+    read::<Vec<String>>(args, 0, "items", ctx)?
+        .iter()
+        .map(|a| parse_element_id(a).ok_or_else(|| refuse(format!("{a}: not a page item"))))
+        .collect()
+}
+
+fn read_about(args: &[JsValue], i: usize, ctx: &mut Context) -> JsResult<Option<ReferencePoint>> {
+    let json = js_json(args.get_or_undefined(i), ctx)?;
+    about_of(&json).map_err(refuse)
+}
+
+fn about_of(json: &serde_json::Value) -> Result<Option<ReferencePoint>, String> {
+    serde_json::from_value(json.clone()).map_err(|_| {
+        format!("about: an AnchorPoint name, [x, y] or {{ anchor, own: true }}, not {json}")
+    })
+}
+
+/// Apply `mutation`. A refusal of what was asked is thrown, in the engine's
+/// words; a lock or a permission answers `false`, as every write does.
+fn apply_items(mutation: &Mutation) -> JsResult<JsValue> {
+    use paged_canvas::channel::WorkerError;
+    match with_model(|m| m.apply_mutation(mutation)) {
+        Ok(_) => Ok(JsValue::from(true)),
+        Err(WorkerError::NotImplemented { what }) => Err(refuse(what)),
+        Err(_) => Ok(JsValue::from(false)),
+    }
+}
+
+/// `paged.transformItem(item, change, about?)` — [`paged_transform_items`]
+/// for one item.
+fn paged_transform_item(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let address = args
         .get_or_undefined(0)
         .to_string(ctx)?
@@ -395,10 +107,112 @@ pub(crate) fn paged_transform_item(
     let Some(id) = parse_element_id(&address) else {
         return Err(refuse(format!("{address}: not a page item")));
     };
-    let change = js_json(args.get_or_undefined(1), ctx)?;
-    let about = js_json(args.get_or_undefined(2), ctx)?;
-    let mutation = with_model(|m| transform_mutation(m, &id, &change, &about)).map_err(refuse)?;
-    Ok(apply_bool(&mutation))
+    apply_items(&Mutation::TransformItems(TransformItems {
+        items: vec![id],
+        change: read(args, 1, "change", ctx)?,
+        about: read_about(args, 2, ctx)?,
+        each: true,
+        random: None,
+    }))
+}
+
+/// `paged.transformItems(items, change, options?)` — move, scale, turn, slant
+/// or mirror page items in their spread's coordinates, as one or (`each`)
+/// each on its own. `change` is `{ matrix?, scale?: [sx, sy], size?: [w, h],
+/// shear?: deg, rotate?: deg, reflect?: "horizontal" | "vertical" | "both",
+/// translate?: [dx, dy], moveTo?: [x, y] }`; `options` is `{ about?, each?,
+/// random? }`, `about` an `AnchorPoint` name of the box, `{ anchor, own:
+/// true, stroke? }` for one of an item's own (turned) box, or `[x, y]`; the
+/// top-left when absent. One mutation (`Mutation::TransformItems`).
+fn paged_transform_items(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        about: serde_json::Value,
+        each: bool,
+        random: Option<u32>,
+    }
+    let items = read_items(args, ctx)?;
+    let change: ItemChange = read(args, 1, "change", ctx)?;
+    let options = read::<Option<Options>>(args, 2, "options", ctx)?.unwrap_or_default();
+    apply_items(&Mutation::TransformItems(TransformItems {
+        items,
+        change,
+        about: about_of(&options.about).map_err(refuse)?,
+        each: options.each,
+        random: options.random,
+    }))
+}
+
+/// `paged.alignItems(items, align, options?)` — align or distribute page
+/// items (`Mutation::AlignItems`): `align` is `left` … `bottom`,
+/// `distributeLeft` … `distributeBottom`, `spaceH` or `spaceV`; `options` is
+/// `{ to?: "selection" | "keyObject" | "margins" | "page" | "spread", key?,
+/// spacing? }`.
+fn paged_align_items(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        to: paged_wire::item_ops::AlignTo,
+        key: Option<String>,
+        spacing: Option<f32>,
+    }
+    let items = read_items(args, ctx)?;
+    let align = read(args, 1, "align", ctx)?;
+    let options = read::<Option<Options>>(args, 2, "options", ctx)?.unwrap_or_default();
+    let key = match options.key {
+        Some(a) => {
+            Some(parse_element_id(&a).ok_or_else(|| refuse(format!("{a}: not a page item")))?)
+        }
+        None => None,
+    };
+    apply_items(&Mutation::AlignItems(AlignItems {
+        items,
+        align,
+        to: options.to,
+        key,
+        spacing: options.spacing,
+    }))
+}
+
+/// `paged.resizeItems(items, { width?, height?, anchor? })` — make each
+/// item's own box a size, a point of it kept (`Mutation::ResizeItems`).
+fn paged_resize_items(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Size {
+        width: Option<f32>,
+        height: Option<f32>,
+        anchor: Option<paged_wire::item_ops::BoxAnchor>,
+    }
+    let items = read_items(args, ctx)?;
+    let size: Size = read(args, 1, "size", ctx)?;
+    apply_items(&Mutation::ResizeItems(ResizeItems {
+        items,
+        width: size.width,
+        height: size.height,
+        anchor: size.anchor,
+    }))
+}
+
+/// `paged.arrangeItems(items, to)` — restack page items among their siblings
+/// (`front`, `back`, `forward`, `backward` or `{ index }`), their own order
+/// kept (`Mutation::ArrangeItems`).
+fn paged_arrange_items(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let items = read_items(args, ctx)?;
+    let to = read(args, 1, "to", ctx)?;
+    apply_items(&Mutation::ArrangeItems { items, to })
+}
+
+/// `paged.deleteItems(items)` — remove page items, a group with everything in
+/// it (`Mutation::DeleteItems`).
+fn paged_delete_items(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let items = read_items(args, ctx)?;
+    apply_items(&Mutation::DeleteItems { items })
 }
 
 /// `paged.fitFrame(frame, mode)` — fit a graphic frame's picture to the
@@ -407,11 +221,7 @@ pub(crate) fn paged_transform_item(
 /// reference point, or the frame to its picture (`FrameToContent`), with
 /// the engine's fitting (engine ADR 1341). One mutation; throws when the
 /// frame shows no picture or the mode is none of these.
-pub(crate) fn paged_fit_frame(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
+fn paged_fit_frame(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let address = args
         .get_or_undefined(0)
         .to_string(ctx)?
@@ -435,11 +245,7 @@ pub(crate) fn paged_fit_frame(
 /// `paged.moveFrame(frameId, [a,b,c,d,tx,ty])` — set a frame's affine
 /// placement transform (`Mutation::MoveFrame`), in the space of the page
 /// it sits on (the space element geometry reads).
-pub(crate) fn paged_move_frame(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
+fn paged_move_frame(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let id = args
         .get_or_undefined(0)
         .to_string(ctx)?
@@ -455,11 +261,7 @@ pub(crate) fn paged_move_frame(
 
 /// `paged.resizeFrame(frameId, [t,l,b,r])` — set a frame's content-box
 /// bounds (`Mutation::ResizeFrame`; this is the re-paginating resize).
-pub(crate) fn paged_resize_frame(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
+fn paged_resize_frame(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let id = args
         .get_or_undefined(0)
         .to_string(ctx)?

@@ -23,47 +23,22 @@ import { t } from "@paged-media/strings";
 import { M } from "../messages";
 import type { ArrangeTarget } from "../ids";
 import type { ObjectCommandDeps } from "../deps";
-import {
-  asOneMutation,
-  blockedByEditContext,
-  refusalOf,
-  refused,
-} from "../report";
-import { zSlots } from "../plans/tree";
-import { arrangePlan } from "../plans/arrange";
+import { blockedByEditContext, refusalOf, refused } from "../report";
+import { isPageItem } from "../plans/tree";
 
-/** Arrange the current selection. Multi-selection keeps its relative
- *  order — see `arrangePlan`. */
+/** Arrange the current selection. A multi-selection keeps its relative
+ *  order (engine ADR 1528, `arrangeItems`). */
 export async function arrangeSelection(
   deps: ObjectCommandDeps,
   target: ArrangeTarget,
 ): Promise<void> {
   if (blockedByEditContext(deps, "Arrange")) return;
-  const selection = [...deps.getSelection()];
-  if (selection.length === 0) return;
-
-  let plan = selection;
-  try {
-    plan = arrangePlan(
-      selection,
-      zSlots(await deps.client.sceneTree()),
-      target,
-    );
-  } catch {
-    // An unreadable tree leaves selection order in place rather than
-    // aborting: the single-selection case (the common one) is correct
-    // either way, and a multi-selection still moves.
-  }
-  if (plan.length === 0) return; // every operand was blocked — nothing to do.
-
-  const reply = await deps.client.mutate(
-    asOneMutation(
-      plan.map((elementId) => ({
-        op: "reorderElement" as const,
-        args: { elementId, to: target },
-      })),
-    ),
-  );
+  const items = deps.getSelection().filter(isPageItem);
+  if (items.length === 0) return;
+  const reply = await deps.client.mutate({
+    op: "arrangeItems",
+    args: { items, to: target },
+  });
   const refusal = refusalOf(reply);
   if (refusal) {
     deps.report("error", refused("Arrange", refusal));

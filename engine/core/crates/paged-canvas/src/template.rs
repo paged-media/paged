@@ -241,7 +241,7 @@ pub struct TemplateFieldSummary {
     pub fits: bool,
 }
 
-fn element_of(node: &paged_mutate::NodeId) -> Option<ElementId> {
+pub(crate) fn element_of(node: &paged_mutate::NodeId) -> Option<ElementId> {
     use paged_mutate::NodeId as N;
     Some(match node {
         N::TextFrame(s) => ElementId::TextFrame(s.clone()),

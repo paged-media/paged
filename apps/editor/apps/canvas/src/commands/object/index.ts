@@ -30,125 +30,64 @@
 // gaps, and paged.draw's three structural commands were retired so
 // there is exactly ONE implementation of each.
 //
-// Four measured facts shape the code below; each is load-bearing.
+// THE ENGINE WORKS OUT WHAT A VERB DOES (engine ADR 1528). Arrange, Delete
+// and the moves each send one operation on the selected items:
+// `arrangeItems`, `deleteItems`, `transformItems`. It reads the items when
+// it applies, so nothing is planned here from a copy of the document, and a
+// script or the command line does the same thing with the same call. What
+// stays here is what only the editor knows: the selection, the edit
+// context, and how a refusal is said. Six facts:
 //
-//  1. ARRANGE RIDES `reorderElement { elementId, to }` (protocol 59)
-//     with the four RELATIVE verbs, never `{ index }`. The verbs are
-//     evaluated against the order the engine holds AT APPLY TIME, so a
-//     concurrent insert cannot make them restack the wrong item. The
-//     absolute form is the honest shape for a layers-panel DRAG (the
-//     schema-panel renderer uses it, and an out-of-range index is
-//     REFUSED, not clamped) — it is the wrong shape for a menu verb.
+//  1. ARRANGE CANNOT REPARENT, AND IS WITHIN A LAYER. Bring to front on a
+//     grouped item brings it to the front OF ITS GROUP. The renderer sorts
+//     by `ItemLayer` before it paints, so an item cannot be lifted above
+//     one on a higher layer — InDesign's model, where crossing layers is a
+//     different gesture. The z table still changes; nothing moves on the
+//     canvas. When the document carries more than one layer we say so
+//     through `report` rather than letting the user discover it.
 //
-//  2. `reorderElement` CANNOT REPARENT. The engine derives the sibling
-//     list from where the node already is (spread `frames_in_order`,
-//     `Group::members`, or a container's nested children), so a reorder
-//     structurally cannot leave a group. That is by design — there is
-//     deliberately no parent argument here, and Bring to front on a
-//     grouped item brings it to the front OF ITS GROUP.
-//
-//  3. ARRANGE IS WITHIN A LAYER. The renderer sorts `frames_in_order`
-//     by `ItemLayer` before it paints, so bring-to-front cannot lift an
-//     item above one on a higher layer — InDesign's model, where
-//     crossing layers is a different gesture. The op still applies and
-//     the z table still changes; nothing moves on canvas. When the
-//     document carries more than one layer we say so through `report`
-//     rather than letting the user discover it.
-//
-//  4. `client.mutate` NEVER REJECTS. A refusal arrives as a resolved
+//  2. `client.mutate` NEVER REJECTS. A refusal arrives as a resolved
 //     `WorkerToMain` of kind `mutationFailed`, so a bare `.catch`
 //     swallows exactly the loud rejection this design exists to give.
 //     Every call site here inspects the reply.
 //
-// Multi-selection preserves RELATIVE ORDER — see `arrangePlan`.
+//  3. A GROUP IS DELETED WITH ITS MEMBERS, a member on its own (the group
+//     keeps the others), and a group the delete empties goes too. One undo
+//     brings all of it back under its own ids.
 //
-// DELETE AND NUDGE joined later, for the same reason the first seven
-// exist: until then the editor could not delete an object or move one
-// with the arrow keys at all. `deleteFrame` was called by no editor
-// source, and Backspace was handled only by text editing, path-edit
-// mode and the page tool. Five more measured facts shape them; each
-// was read off the engine before a line was written.
-//
-//  5. A GROUP IS NOT A FRAME. `deleteFrame { frameId }` resolves its id
-//     against the spread's five leaf lists and refuses anything else
-//     ("Mutation::DeleteFrame"). A group dies by `dissolveGroup` plus a
-//     `deleteFrame` per leaf, in ONE batch — and one undo brings the
-//     group back under its own id with its members in order.
-//
-//  6. A MEMBER OF A GROUP IS DELETED ON ITS OWN. Up to
-//     engine 0.64 `deleteFrame` did not renumber group member tables
-//     (engine-findings §10): deleting a member, or any OLDER item of the
-//     same kind, left a surviving group pointing at its neighbours, so
-//     this layer refused the member case and read the member tables back
-//     after every other delete, undoing it on a difference. 0.65 fixed
-//     the renumbering (core 4fa48f1), and the read-back went with it: a
-//     delete below a group is an ordinary delete (AC-OBJ-18), and so is
-//     a member delete (AC-OBJ-17): the group keeps its other members.
-//     Deleting EVERY member one by one would leave an empty `group:<id>`
-//     in the tree (measured on 0.66.0), whose undo paged.draw pinned as
-//     incomplete — so a group the delete empties is dissolved in the
-//     same batch (fact 5's shape). See `deletePlan`.
-//
-//  7. NUDGE IS A TRANSFORM WRITE, NEVER A BOUNDS WRITE. A page item's
-//     `ItemTransform` is the last step into spread space, so adding the
-//     step to its translation moves a rectangle, a rotated rectangle, a
-//     text frame, a line and a pen path identically, content and all —
-//     rigid by construction. `moveFrame` is that whole-transform write
-//     by name (the engine maps it to `SetProperty { FrameTransform }`),
-//     and it is display geometry: no re-pagination, unlike a resize.
-//
-//     `frameBounds` is the other candidate, and it is what the engine's
-//     own translate GESTURE commits for an un-rotated item. It is not
-//     correct for every kind, on two counts, both measured: it lives in
-//     the item's INNER space, so on a rotated frame it moves along the
-//     rotated axes (the gesture itself switches to the transform
-//     there); and up to engine 0.64, on a line or a pen path it moved
-//     the box and left the anchors where they were, so a dragged line
-//     snapped back (engine-findings §14, fixed in the GESTURE by 0.65,
-//     core 91bafcc — a plain `frameBounds` write still moves only the
-//     box). For a plain rectangle the two writes paint the same pixels.
-//
+//  4. A MOVE IS A TRANSFORM WRITE, NEVER A BOUNDS WRITE. A page item's
+//     `ItemTransform` is the last step into spread space, so moving it
+//     moves a rectangle, a rotated rectangle, a text frame, a line and a
+//     pen path identically, content and all, and re-paginates nothing.
 //     The readouts follow it: Properties ▸ Bounds and Transform ▸ X/Y
-//     compose the transform (`panels/geometry/page-position.ts`), and a typed
-//     X/Y moves through `translationPlan` below — this same write.
+//     compose the transform (`panels/geometry/page-position.ts`), and a
+//     typed X/Y moves through `moveItems` below — this same write.
 //
-//  8. A GROUP MOVES ONLY THROUGH `setGroupTransform`. Its members hold
-//     ABSOLUTE transforms, and that op is the one that rebases them.
-//     `setElementProperty { frameTransform }` on a group id is accepted
-//     and moves nothing — it rewrites the group's stored matrix and
-//     leaves every member where it was. `moveFrame` on a group id is
-//     refused. So a nudge reads which kind it holds and picks the op.
+//  5. A FRAME'S PASTED-IN CONTENT MOVES WITH IT here, although it keeps a
+//     spread-space transform of its own and `moveFrame` alone moves the
+//     mask over content that stays: the operation takes it along.
 //
-//  9. THE HOST HAS NO UNDO COALESCING. The undo log has no merge-with-
-//     previous; `batch` needs its ops up front; the only many-updates-
-//     one-commit path is a pointer GESTURE session, which is exclusive,
-//     needs an end signal the keybinding registry does not deliver, and
-//     commits a bounds write for an un-rotated box. So a nudge is one
-//     undo step per engine round trip — see `nudgeSelection` for what
-//     that means under key repeat.
+//  6. THE HOST HAS NO UNDO COALESCING for a key held down, so a nudge is
+//     one undo step per engine round trip — see `nudgeSelection`.
 //
 // MAKE / RELEASE CLIPPING MASK joined last. Illustrator's rule: with
 // two or more objects selected the TOPMOST is the clipping path and the
-// rest become its content. Four measured facts:
+// rest become its content. Three measured facts:
 //
-// 10. A CLIPPING MASK IS A CLIP GROUP (engine ADR 1010). `createGroup
+//  7. A CLIPPING MASK IS A CLIP GROUP (engine ADR 1010). `createGroup
 //     { memberIds, clip: true }` groups the selection and makes its
 //     top-most member the clipping path: the others paint inside its
 //     outline, and the path paints nothing of its own. The path must be
 //     a rectangle, an ellipse or a path (the engine refuses anything
 //     else, and a path that holds pasted-in content); the content may be
 //     anything a group may hold, groups included. One op, one undo step.
-//     Up to engine ADR 1010 Make pasted each content item into the path
-//     (B-18), which refused groups and grouped items.
 //
-// 11. THE TREE LISTS WHAT A FRAME HOLDS. Since engine ADR 1010 the scene
+//  8. THE TREE LISTS WHAT A FRAME HOLDS. Since engine ADR 1010 the scene
 //     tree lists a container's pasted-in children under it, and marks a
-//     clip group's row `clip: true` (its last child is the path). So
-//     Release, Edit contents, Delete and Nudge read the tree; the object
-//     layer kept its own index of pasted-in content before, because no
-//     read listed it.
+//     clip group's row `clip: true` (its last child is the path). Release
+//     and Edit contents read the tree.
 //
-// 12. RELEASE DISSOLVES THE CLIP GROUP: its members come back in place,
+//  9. RELEASE DISSOLVES THE CLIP GROUP: its members come back in place,
 //     in order, the former path on top (Illustrator's Release). Content
 //     pasted into a frame (InDesign's paste-into, a script, an older
 //     editor's clipping mask) is released with `releaseFrom`, which has
@@ -156,15 +95,7 @@
 //     each one is followed by a `reorderElement { index }` that puts it
 //     directly BENEATH its frame, in the order it held inside. Where the
 //     frame is inside a group the content lands beneath that group
-//     instead: a reorder cannot reparent (fact 2). See `releasePlan`.
-//
-// 13. A FRAME'S PASTED-IN CONTENT DOES NOT MOVE WITH IT. Nested children
-//     keep spread-space transforms, so `moveFrame` on the container — and
-//     the engine's own drag — move the MASK over content that stays where
-//     it was (§16). So Nudge moves each child by the same step (a group
-//     child by its own `setGroupTransform`). A clip group is a group and
-//     moves whole. Delete leaves the content to the engine, which removes
-//     it with its container (0.65+; a pasted-in group too since ADR 1010).
+//     instead: a reorder cannot reparent (fact 1). See `releasePlan`.
 
 export {
   type ArrangeTarget,
@@ -200,7 +131,6 @@ export { type ObjectCommandDeps, type ObjectReport } from "./deps";
 export { asOneMutation, refusalOf } from "./report";
 export {
   type PageItemId,
-  type ZSlot,
   describeElement,
   elementKey,
   groupMembersOf,
@@ -209,26 +139,13 @@ export {
   treePlaces,
   zSlots,
 } from "./plans/tree";
-export { arrangePlan } from "./plans/arrange";
-export { type DeletePlan, deletePlan } from "./plans/delete";
-export {
-  type Affine,
-  type TranslationClient,
-  type TranslationPlan,
-  nudgeDelta,
-  nudgeTargets,
-  ownTransformOf,
-  stepInParentFrame,
-  translated,
-  translationPlan,
-} from "./plans/translation";
+export { moveItems, nudgeDelta } from "./plans/move";
 export {
   type ClipPlan,
   canClipBy,
   clipGroupContent,
   clipGroupFor,
   clipPlan,
-  clippedContent,
   pastedInContentOf,
 } from "./plans/clip";
 export { type ClipRelease, releasePlan } from "./plans/release";

@@ -118,6 +118,12 @@ pub enum LookupQuery {
     /// `Resources/Fonts.xml`): family, style, PostScript name, the status
     /// InDesign recorded and whether this editor has the family.
     DeclaredFonts,
+    /// Engine ADR 1528 — the items an `alignItems` would move, and how far:
+    /// what a panel shows before it is done. Empty when nothing would move,
+    /// or when the operation would be refused.
+    AlignMoves {
+        align: paged_wire::item_ops::AlignItems,
+    },
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -138,6 +144,7 @@ pub enum LookupAnswer {
     ExportTags(Vec<StyleExportTag>),
     MasterItems(Vec<MasterItemOnPage>),
     DeclaredFonts(Vec<DeclaredFont>),
+    AlignMoves(Vec<paged_wire::item_ops::ItemMove>),
 }
 
 impl CanvasModel {
@@ -173,6 +180,9 @@ impl CanvasModel {
                 LookupAnswer::MasterItems(self.master_items_on_page(page_id))
             }
             LookupQuery::DeclaredFonts => LookupAnswer::DeclaredFonts(self.declared_fonts()),
+            LookupQuery::AlignMoves { align } => {
+                LookupAnswer::AlignMoves(self.align_preview(align))
+            }
         }
     }
 }

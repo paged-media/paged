@@ -33,7 +33,7 @@ export function elementKey(id: ElementId): string {
 
 /** One node's place in the engine's stacking model, read off the
  *  scene tree. */
-export interface ZSlot {
+interface ZSlot {
   /** The sibling list the node belongs to. `reorderElement` moves it
    *  only WITHIN this list. */
   bucket: string;

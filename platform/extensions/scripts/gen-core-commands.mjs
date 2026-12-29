@@ -264,7 +264,11 @@ export function generate(schemaText) {
   const rows = [];
   for (const arm of mutation.oneOf) {
     const op = arm.properties?.op?.const;
-    const argsNode = arm.properties?.args;
+    let argsNode = arm.properties?.args;
+    // A newtype arm (`AlignItems(AlignItems)`): its arguments are the struct
+    // it names.
+    if (typeof argsNode?.$ref === "string")
+      argsNode = defs[refName(argsNode, `${op}.args`)];
     if (typeof op !== "string" || !argsNode || !isStruct(argsNode)) {
       throw new Error(`Mutation arm ${op}: no literal op / args`);
     }

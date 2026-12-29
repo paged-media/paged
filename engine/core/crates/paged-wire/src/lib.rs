@@ -61,10 +61,13 @@ use tsify_next::Tsify;
 mod address;
 mod element_id;
 mod find;
+pub mod item_ops;
+mod references;
 mod selection;
 mod virtual_target;
 mod vocabulary;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
+pub use references::{CrossReferenceKind, CrossReferenceTarget, SectionStartSpec, TocLevelSpec};
 pub use selection::{ElementSelection, SelectionMode};
 pub use vocabulary::wire_tag_of;
 #[cfg(feature = "mutations")]
@@ -360,65 +363,6 @@ impl From<Vec<u8>> for ByteBuf {
     fn from(v: Vec<u8>) -> Self {
         Self(v)
     }
-}
-
-/// Engine ADR 1022 — where a growing chain's first page must fall (Word's
-/// section break type).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub enum SectionStartSpec {
-    /// Any page (Word's "next page").
-    #[default]
-    NewPage,
-    /// An odd-numbered page: a blank page goes in front otherwise.
-    OddPage,
-    /// An even-numbered page: a blank page goes in front otherwise.
-    EvenPage,
-}
-
-/// Engine ADR 1022 — what a cross-reference points at: a bookmark (a text
-/// destination, by its name or `Self`), or a paragraph of a story (a
-/// heading), which gets a hidden `_Ref` bookmark of its own as Word gives it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct CrossReferenceTarget {
-    #[serde(default)]
-    pub bookmark: Option<String>,
-    #[serde(default)]
-    pub story_id: Option<String>,
-    #[serde(default)]
-    pub paragraph: Option<u32>,
-}
-
-/// Engine ADR 1022 — what a cross-reference says (Word's "Insert reference
-/// to").
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub enum CrossReferenceKind {
-    /// The target's text (`REF`).
-    #[default]
-    Text,
-    /// The target's page number (`PAGEREF`).
-    PageNumber,
-    /// "above" / "below", or "on page N" from another page (`PAGEREF \p`).
-    AboveBelow,
-}
-
-/// Engine ADR 1022 — one level of a table of contents: paragraphs in
-/// `style` (a `ParagraphStyle/…` id) become entries at `level` (1 = top).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub struct TocLevelSpec {
-    pub style: String,
-    pub level: u32,
 }
 
 /// A content-space mutation. Phase 1 carries the *envelope* only —
@@ -2758,5 +2702,27 @@ pub enum Mutation {
         frame_id: String,
         #[serde(default)]
         remedy: Option<paged_mutate::OverflowRemedy>,
+    },
+    /// v93 (engine ADR 1528) — align or distribute page items, in one undo
+    /// step. An alignment every item already has changes nothing and leaves
+    /// no undo step.
+    AlignItems(item_ops::AlignItems),
+    /// v93 (engine ADR 1528) — move, scale, turn, slant or mirror page
+    /// items, as one or each on its own, in one undo step. An item inside a
+    /// group that is named too moves with the group.
+    TransformItems(item_ops::TransformItems),
+    /// v93 (engine ADR 1528) — make each item's own box a size.
+    ResizeItems(item_ops::ResizeItems),
+    /// v93 (engine ADR 1528) — restack page items, each among its own
+    /// siblings, keeping their order among themselves. One undo step.
+    ArrangeItems {
+        items: Vec<ElementId>,
+        to: paged_mutate::ZOrderTarget,
+    },
+    /// v93 (engine ADR 1528) — remove page items: a group with everything in
+    /// it, a member out of a group that stays, and a group left empty by it
+    /// too. One undo step.
+    DeleteItems {
+        items: Vec<ElementId>,
     },
 }

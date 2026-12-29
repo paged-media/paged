@@ -89,9 +89,13 @@ pub(super) fn fr_same_kind(a: &FrameRef, b: &FrameRef) -> bool {
 /// existing groups, so a group member that is itself a group still
 /// resolves.
 pub(super) fn ensure_frames_in_order(spread: &mut Spread) {
-    if !spread.frames_in_order.is_empty() {
-        return;
+    if spread.frames_in_order.is_empty() {
+        spread.frames_in_order = implicit_order(spread);
     }
+}
+
+/// The stacking order of a spread that stores none, backmost first.
+pub fn implicit_order(spread: &Spread) -> Vec<FrameRef> {
     let mut v: Vec<FrameRef> = Vec::new();
     v.extend((0..spread.text_frames.len()).map(FrameRef::TextFrame));
     v.extend((0..spread.rectangles.len()).map(FrameRef::Rectangle));
@@ -100,7 +104,7 @@ pub(super) fn ensure_frames_in_order(spread: &mut Spread) {
     v.extend((0..spread.polygons.len()).map(FrameRef::Polygon));
     v.extend((0..spread.groups.len()).map(FrameRef::Group));
     v.extend((0..spread.instances.len()).map(FrameRef::Instance));
-    spread.frames_in_order = v;
+    v
 }
 
 /// The z table a spread would have had just before `template` was

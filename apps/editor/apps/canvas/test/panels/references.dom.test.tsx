@@ -429,24 +429,13 @@ describe("Bookmarks", () => {
     const from = h.mark();
     await h.click(q(h, "[data-retarget-bookmark]")!);
     expect(h.mutations(from)).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [
-            { op: "deleteBookmark", args: { bookmarkId: id } },
-            {
-              op: "createBookmark",
-              args: { name: "Gone", page: p1, index: 0 },
-            },
-          ],
-        },
-      },
+      { op: "setBookmarkDestination", args: { bookmarkId: id, page: p1 } },
     ] as never);
     await waitFor(h, () => rows(h.root)[0]?.secondary === "→ Page 1");
     expect(rows(h.root)[0]!.badge).toBeNull();
   });
 
-  test("a Missing bookmark with bookmarks under it says why it cannot be re-aimed here", async () => {
+  test("a Missing bookmark with bookmarks under it points at the page too, and keeps them", async () => {
     covers("panel:paged.bookmarks");
     const h = await mountPanel(BookmarksPanel, {
       id: "paged.bookmarks",
@@ -468,10 +457,13 @@ describe("Bookmarks", () => {
     await h.mutate({ op: "deletePage", args: { pageId: p2 } } as Mutation);
     await waitFor(h, () => rows(h.root)[0]?.badge === "Missing");
     await h.click(q(h, `[data-list-row="${gone}"]`)!);
-    expect(q(h, "[data-retarget-bookmark]")).toBeNull();
-    expect(q(h, "[data-retarget-gated]")!.textContent).toContain(
-      "Bookmark the page again, then move these bookmarks under the new one",
-    );
+    await h.click(q(h, "[data-retarget-bookmark]")!);
+    await waitFor(h, () => rows(h.root)[0]?.badge === null);
+    const after = (await h.client.collection("bookmarks")) as BookmarkSummary[];
+    expect(after.map((b) => [b.name, b.parent ?? null])).toEqual([
+      ["Gone", null],
+      ["Child", gone],
+    ]);
   });
 
   test("the panel says what the PDF export does with the bookmarks and leads to its options", async () => {

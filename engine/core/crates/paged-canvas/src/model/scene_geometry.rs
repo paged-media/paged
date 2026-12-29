@@ -21,6 +21,19 @@
 
 use super::*;
 
+/// The page of `spread` the spread-space point `(x, y)` lies on; `None` on the
+/// pasteboard. An item is on the page its box's centre lies on.
+pub(super) fn page_under(
+    spread: &paged_model::Spread,
+    x: f32,
+    y: f32,
+) -> Option<&paged_model::Page> {
+    spread.pages.iter().find(|p| {
+        let b = crate::hit::transform_bbox(p.bounds, p.item_transform);
+        x >= b.left && x <= b.right && y >= b.top && y <= b.bottom
+    })
+}
+
 /// An item's spread-space `ItemTransform` as seen from the page it sits
 /// on: the page's origin inside its spread folded in, so `bounds`
 /// through it lands in page coordinates — the space the hit test's
@@ -382,12 +395,11 @@ impl CanvasModel {
         item_transform: Option<[f32; 6]>,
     ) -> Option<&BuiltPage> {
         let aabb = crate::hit::transform_bbox(bounds, item_transform);
-        let cx = (aabb.left + aabb.right) * 0.5;
-        let cy = (aabb.top + aabb.bottom) * 0.5;
-        let host = spread.pages.iter().find(|p| {
-            let pb = crate::hit::transform_bbox(p.bounds, p.item_transform);
-            cx >= pb.left && cx <= pb.right && cy >= pb.top && cy <= pb.bottom
-        })?;
+        let host = page_under(
+            spread,
+            (aabb.left + aabb.right) * 0.5,
+            (aabb.top + aabb.bottom) * 0.5,
+        )?;
         let sid = host.self_id.as_deref()?;
         self.built().pages.iter().find(|bp| bp.id.as_str() == sid)
     }

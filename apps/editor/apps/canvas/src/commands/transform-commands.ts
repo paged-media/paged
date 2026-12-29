@@ -17,18 +17,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// WP4.4 — the typed commands that move objects in spread space: Align
-// (`paged.align.objects`, align-plan.ts), Transform Each
-// (`paged.object.transformEach`, transform-each-plan.ts) and, for a
+// WP4.4 — the typed commands over several objects: Align
+// (`paged.align.objects`, align-args.ts), Transform Each
+// (`paged.object.transformEach`, transform-each-args.ts) and, for a
 // recorded canvas gesture (editor ADR 1240, amendment 1), Transform the
 // selection (`paged.object.transformSelection`,
-// transform-selection-plan.ts). All read
-// through the invoking editor's canvas client (spread-targets.ts) and
-// commit through `host.objects`: ONE batch, one undo step. The canvas
-// app and the headless editor register them from here, so the two run
-// the same code.
+// transform-selection-args.ts). Each names one engine operation on the set
+// (engine ADR 1528) and commits it through `host.objects`: one undo step,
+// none when nothing changes. The canvas app and the headless editor
+// register them from here, so the two run the same code.
 
-import type { ElementId } from "@paged-media/client";
 import type {
   CommandContribution,
   ShellObjectOp,
@@ -39,26 +37,22 @@ import { defineMessages, t } from "@paged-media/strings";
 import {
   ALIGN_ARGS,
   ALIGN_COMMAND,
-  runAlign,
+  alignOps,
   type AlignArgs,
-} from "./align-plan";
+} from "./align-args";
 import {
-  readAlignPages,
-  readSpreadTargets,
-  type SpreadReadClient,
-} from "./spread-targets";
-import {
-  runTransformEach,
   TRANSFORM_EACH_ARGS,
   TRANSFORM_EACH_COMMAND,
+  transformEachOps,
   type TransformEachArgs,
-} from "./transform-each-plan";
+} from "./transform-each-args";
 import {
-  runTransformSelection,
   TRANSFORM_SELECTION_ARGS,
   TRANSFORM_SELECTION_COMMAND,
+  transformSelectionOps,
+  transformSelectionRefusal,
   type TransformSelectionArgs,
-} from "./transform-selection-plan";
+} from "./transform-selection-args";
 
 const M = defineMessages("app.transformCommands", {
   alignObjects: "Align objects",
@@ -74,18 +68,13 @@ export interface TransformCommandObjects {
   ): Promise<ShellObjectWriteResult>;
 }
 
-const clientOf = (paged: unknown): SpreadReadClient => {
-  const client = (paged as { client?: SpreadReadClient } | null)?.client;
-  if (!client) throw new Error("failed: no canvas client to read from");
-  return client;
-};
+const NOTHING: ShellObjectWriteResult = { applied: true, undoSteps: 0 };
 
 export function buildTransformCommands(
   objects: TransformCommandObjects,
-  elementIdOf?: (address: string) => ElementId | null,
 ): CommandContribution[] {
-  const targetsOf = (paged: unknown) => (addresses: readonly string[]) =>
-    readSpreadTargets(clientOf(paged), addresses, elementIdOf);
+  const commit = async (ops: readonly ShellObjectOp[], label: string) =>
+    ops.length === 0 ? NOTHING : objects.batch(ops, { label });
   return [
     {
       id: ALIGN_COMMAND,
@@ -94,15 +83,10 @@ export function buildTransformCommands(
       },
       category: "Object",
       args: ALIGN_ARGS,
-      handler: (paged: unknown, payload?: unknown) =>
-        runAlign(
-          {
-            targets: targetsOf(paged),
-            pages: () => readAlignPages(clientOf(paged)),
-            batch: (ops, opts) => objects.batch(ops, opts),
-          },
-          payload as AlignArgs,
-        ),
+      handler: (_paged: unknown, payload?: unknown) => {
+        const args = payload as AlignArgs;
+        return commit(alignOps(args), `align ${args.kind}`);
+      },
     },
     {
       id: TRANSFORM_EACH_COMMAND,
@@ -111,13 +95,10 @@ export function buildTransformCommands(
       },
       category: "Object",
       args: TRANSFORM_EACH_ARGS,
-      handler: (paged: unknown, payload?: unknown) =>
-        runTransformEach(
-          {
-            targets: targetsOf(paged),
-            batch: (ops, opts) => objects.batch(ops, opts),
-          },
-          payload as TransformEachArgs,
+      handler: (_paged: unknown, payload?: unknown) =>
+        commit(
+          transformEachOps(payload as TransformEachArgs),
+          "transform each",
         ),
     },
     {
@@ -127,14 +108,15 @@ export function buildTransformCommands(
       },
       category: "Object",
       args: TRANSFORM_SELECTION_ARGS,
-      handler: (paged: unknown, payload?: unknown) =>
-        runTransformSelection(
-          {
-            targets: targetsOf(paged),
-            batch: (ops, opts) => objects.batch(ops, opts),
-          },
-          payload as TransformSelectionArgs,
-        ),
+      handler: async (_paged: unknown, payload?: unknown) => {
+        const args = payload as TransformSelectionArgs;
+        const refused = transformSelectionRefusal(args);
+        if (refused) throw new Error(`invalidValue: ${refused}`);
+        return commit(
+          transformSelectionOps(args),
+          `transform selection ${args.transform}`,
+        );
+      },
     },
   ];
 }

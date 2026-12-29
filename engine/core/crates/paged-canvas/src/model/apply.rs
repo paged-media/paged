@@ -250,6 +250,12 @@ pub(super) fn element_of_id(
     None
 }
 
+/// Whether a mutation answered that it changed nothing: it names no item
+/// and left no undo step (ADR 1528).
+fn changed_nothing(outcome: &MutationOutcome) -> bool {
+    outcome.changed_ids.as_ref().is_some_and(Vec::is_empty)
+}
+
 /// The element an operation created, or the LAST of them. `doc` is the
 /// document the op was (or is about to be) applied to: a duplicate's
 /// clones are named by walking its SOURCES, which are there either way.
@@ -694,6 +700,18 @@ impl CanvasModel {
             Mutation::RemovePicture { element_id } => Some(self.lower_remove_picture(element_id)?),
             Mutation::FitFrame { element_id, fit } => Some(self.lower_fit_frame(element_id, fit)?),
             Mutation::DuplicateSpread { spread } => Some(self.lower_duplicate_spread(spread)?),
+            // Engine ADR 1528 — the item sets, on the pages or on a master.
+            _ if item_ops::is_item_set(mutation) => {
+                let (on, master) = match mutation {
+                    Mutation::OnMaster { master, mutation } => (&**mutation, Some(master.as_str())),
+                    other => (other, None),
+                };
+                let op = self.lower_item_set(on, master)?;
+                if item_ops::is_nothing(&op) {
+                    return Ok(self.outcome_without_step());
+                }
+                Some(op)
+            }
             _ => self.try_translate_frame_mutation_to_operation(mutation, &mut 0),
         };
         if let Some(op) = lowered {
@@ -1000,7 +1018,8 @@ impl CanvasModel {
         // lands nothing, so it gives them back.
         let redo = std::mem::take(&mut self.redo_log);
         let result = self.apply_mixed_batch_children(ops);
-        if result.is_err() {
+        // Neither does one whose children all changed nothing (ADR 1528).
+        if result.as_ref().map_or(true, changed_nothing) {
             self.redo_log = redo;
         }
         self.applied_log_cap_held = outer_cap_held;
@@ -1049,6 +1068,7 @@ impl CanvasModel {
         // Every page the children created, in order.
         let mut created_pages: Vec<PageId> = Vec::new();
         let mut page_structure_changed = false;
+        let mut nothing = !ops.is_empty();
         // C-15 — handle resolution is OFF unless the batch binds a
         // name. A batch that binds nothing takes byte-identical
         // decisions to the pre-C-15 path: no rewrite, no re-encode.
@@ -1113,6 +1133,7 @@ impl CanvasModel {
                 );
             match self.apply_mutation(child) {
                 Ok(outcome) => {
+                    nothing &= changed_nothing(&outcome);
                     if binds_page {
                         if let Some(page) = outcome.created_pages.last() {
                             scope.set_created_page(page.0.clone());
@@ -1167,6 +1188,10 @@ impl CanvasModel {
                     });
                 }
             }
+        }
+
+        if nothing {
+            return Ok(self.outcome_without_step());
         }
 
         // Collapse the children's records into ONE undo entry.

@@ -38,8 +38,8 @@
 //    transformed boxes and moves with `setGroupTransform`), so a group
 //    is read as it is.
 //  · WRITE a position: the DIFFERENCE to the shown value, through
-//    `translationPlan` — the nudge's own path, rigid for every kind,
-//    groups and clipped content included. One batch, one undo step.
+//    `moveItems` — the nudge's own write, rigid for every kind, groups
+//    and clipped content included. One undo step.
 //  · WRITE an edge (Bounds ▸ T/L/B/R): only where an inner-box write IS
 //    what the user sees — one rectangle, ellipse or text frame whose
 //    transform is a pure translation. Anywhere else the edge readout is
@@ -80,9 +80,9 @@ import {
 import {
   asOneMutation,
   isPageItem,
+  moveItems,
   OBJECT_DIAGNOSTIC_SOURCE,
   refusalOf,
-  translationPlan,
 } from "../../commands/object";
 import {
   composedBox,
@@ -388,14 +388,9 @@ export function usePagePosition(): PagePosition {
     async (dx: number, dy: number, opts: WriteOptions = {}) => {
       problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
       if (dx === 0 && dy === 0) return;
-      const plan = await translationPlan(client, elementSelection, dx, dy);
-      if (!plan.ok) {
-        report(problemsSink, t(M.moveRefused, { reason: plan.reason }));
-        return;
-      }
-      await send(M.moveRefused, plan.ops, opts);
+      await send(M.moveRefused, [moveItems(elementSelection, dx, dy)], opts);
     },
-    [problemsSink, client, elementSelection, send],
+    [problemsSink, elementSelection, send],
   );
 
   const leaf = state.leaf;

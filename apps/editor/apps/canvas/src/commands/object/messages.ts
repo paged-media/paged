@@ -73,14 +73,7 @@ export const M = defineMessages("app.objectCommands", {
   notPermitted: "the template does not permit {permission} on {target}",
   layerLimit:
     "Arrange is within a layer. This document has {count} layers, and the renderer sorts by layer before stacking order — an item on a higher layer still paints above the one you moved. Move it between layers to change that (InDesign's model).",
-  treeUnreadableNothingRemoved:
-    "the document structure could not be read, so nothing was removed.",
   treeUnreadable: "the document structure could not be read.",
-  treeUnreadableGroups:
-    "the document structure could not be read, so a group and its own members could not be told apart.",
-  noGeometry: "the position of {item} is not known, so it cannot be moved.",
-  notInDocument: "{item} is not in the document.",
-  positionUnreadable: "the selection's position could not be read",
   treeUnreadableTopmost:
     "the document structure could not be read, so the topmost object could not be found.",
   selectClipPath:

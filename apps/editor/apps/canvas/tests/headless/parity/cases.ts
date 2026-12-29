@@ -128,6 +128,16 @@ const square = (x: number, y: number, s: number) =>
 /** A plugin label's value: the versioned JSON envelope the engine takes. */
 const LABEL = JSON.stringify({ v: 1, data: { note: "parity" } });
 
+/** Three items an operation takes as one set: a frame, a path and a group. */
+const ITEM_SET = [
+  E("rectangle", P.frame),
+  E("polygon", P.open),
+  E("group", P.group),
+];
+const ITEM_SET_ADDRESSES = JSON.stringify(
+  ITEM_SET.map((id) => A(id.kind, id.id)),
+);
+
 const SWATCH = {
   selfId: "Color/Parity",
   name: "Parity",
@@ -622,6 +632,66 @@ export const PARITY_CASES: readonly ParityCase[] = [
       id: "paged.object.sendToBack",
       select: [E("textFrame", P.textFrame2)],
     },
+  },
+  // ------------------------------------ sets of items (engine ADR 1528)
+  {
+    op: "alignItems",
+    args: { items: ITEM_SET, align: "right", to: "margins" },
+    boa: () =>
+      `paged.alignItems(${ITEM_SET_ADDRESSES}, "right", { to: "margins" })`,
+  },
+  {
+    op: "alignItems",
+    variant: "spaceH",
+    args: {
+      items: ITEM_SET,
+      align: "spaceH",
+      to: "keyObject",
+      key: ITEM_SET[0],
+      spacing: 9,
+    },
+    boa: () =>
+      `paged.alignItems(${ITEM_SET_ADDRESSES}, "spaceH", { to: "keyObject", key: ${q(A("rectangle", P.frame))}, spacing: 9 })`,
+  },
+  {
+    op: "transformItems",
+    args: {
+      items: ITEM_SET,
+      change: { scale: [1.5, 0.5], rotate: 30, translate: [4, -6] },
+      about: "CenterAnchor",
+    },
+    boa: (a) =>
+      `paged.transformItems(${ITEM_SET_ADDRESSES}, ${q(a.change)}, { about: "CenterAnchor" })`,
+  },
+  {
+    op: "transformItems",
+    variant: "nudge",
+    args: { items: [ITEM_SET[2]], change: { translate: [1, 0] } },
+    boa: () =>
+      `paged.transformItems([${q(A("group", P.group))}], { translate: [1, 0] })`,
+    command: { id: "paged.object.nudgeRight", select: [E("group", P.group)] },
+  },
+  {
+    op: "resizeItems",
+    args: {
+      items: [ITEM_SET[0], ITEM_SET[2]],
+      width: 200,
+      anchor: "BottomRightAnchor",
+    },
+    boa: () =>
+      `paged.resizeItems([${q(A("rectangle", P.frame))}, ${q(A("group", P.group))}], { width: 200, anchor: "BottomRightAnchor" })`,
+  },
+  {
+    op: "arrangeItems",
+    args: { items: ITEM_SET, to: "front" },
+    boa: () => `paged.arrangeItems(${ITEM_SET_ADDRESSES}, "front")`,
+    command: { id: "paged.object.bringToFront", select: ITEM_SET },
+  },
+  {
+    op: "deleteItems",
+    args: { items: ITEM_SET },
+    boa: () => `paged.deleteItems(${ITEM_SET_ADDRESSES})`,
+    command: { id: "paged.object.delete", select: ITEM_SET },
   },
   // ----------------------------------------------------------- groups
   {
