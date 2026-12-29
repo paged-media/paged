@@ -373,3 +373,93 @@ fn template_fields() {
         "makeAlternates",
     );
 }
+
+#[test]
+fn cut_path_at() {
+    covers!("script:paged.cutPathAt");
+    let mut m = blank();
+    let pid = page_id(&mut m);
+    let shape = ok(
+        &mut m,
+        &format!("paged.insertFrame({pid:?}, [100, 100, 200, 200])"),
+    );
+    let seen = json_of(&ok(
+        &mut m,
+        &format!(
+            "paged.lookup({{ kind: 'pathCut', cut: {{ item: {{ kind: 'rectangle', id: {:?} }}, point: [150, 101], tolerance: 2 }} }})",
+            shape.trim_start_matches("rectangle:")
+        ),
+    ));
+    assert_eq!(seen, serde_json::json!([150.0, 100.0]));
+    let cut = |at: &str| format!("paged.cutPathAt({shape:?}, {at})");
+    throws(&mut m, &cut("[150, 104]"), "not on its path");
+    writes(
+        &mut m,
+        &cut(&format!("[150, 104], {{ page: {pid:?}, tolerance: 5 }}")),
+        "true",
+    );
+    throws(
+        &mut m,
+        &cut("[150, 104], { page: 'gone' }"),
+        "no page of its spread",
+    );
+    let id = ElementId::Rectangle(shape.trim_start_matches("rectangle:").into());
+    assert_eq!(m.path_anchors(&id).expect("a path").subpath_open, [true]);
+}
+
+#[test]
+fn insert_barcode() {
+    covers!("script:paged.insertBarcode");
+    let mut m = blank();
+    let pid = page_id(&mut m);
+    let group = ok(
+        &mut m,
+        &format!("paged.insertBarcode({pid:?}, 'qr', 'https://paged.media', {{ width: 60, height: 60, center: [100, 100] }})"),
+    );
+    assert!(group.starts_with("group:"), "{group}");
+    let g = m
+        .element_geometry(&[ElementId::Group(group.trim_start_matches("group:").into())])
+        .remove(0);
+    let [t, l, b, r] = g.bounds;
+    let [.., x, y] = g.item_transform.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    assert!(t + y > 70.0 && l + x > 70.0 && b + y < 130.0 && r + x < 130.0);
+    throws(
+        &mut m,
+        &format!("paged.insertBarcode({pid:?}, 'qr', 'x', {{ size: 60 }})"),
+        "options: unknown field `size`",
+    );
+}
+
+#[test]
+fn styles_from_a_text() {
+    covers!(
+        "script:paged.redefineStyle",
+        "script:paged.createParagraphStyleFrom"
+    );
+    let (mut m, _, _, sid) = with_story("Prices");
+    let text = format!("storyRange:{sid}@0..6");
+    ok(
+        &mut m,
+        &format!("paged.set({text:?}, 'characterFontSize', 21)"),
+    );
+    writes(
+        &mut m,
+        &format!("paged.createParagraphStyleFrom({text:?}, 'Price', {{ apply: true }})"),
+        "true",
+    );
+    let style = at(&mut m, &text, "appliedParagraphStyle");
+    let style = format!("style:paragraph/{}", style.as_str().unwrap());
+    assert_eq!(at(&mut m, &style, "name"), "Price");
+    assert_eq!(at(&mut m, &style, "characterFontSize"), 21.0);
+    ok(
+        &mut m,
+        &format!("paged.set({text:?}, 'characterFontSize', 24)"),
+    );
+    writes(&mut m, &format!("paged.redefineStyle({text:?})"), "true");
+    assert_eq!(at(&mut m, &style, "characterFontSize"), 24.0);
+    throws(
+        &mut m,
+        &format!("paged.redefineStyle({text:?}, 'swatch:Color/Black')"),
+        "not a paragraph style",
+    );
+}

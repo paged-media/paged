@@ -4226,6 +4226,7 @@ dependencies = [
  "paged-color",
  "paged-compose",
  "paged-composition",
+ "paged-data-barcode",
  "paged-export-pdf",
  "paged-gen",
  "paged-geom",

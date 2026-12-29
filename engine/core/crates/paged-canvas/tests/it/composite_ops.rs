@@ -462,10 +462,10 @@ fn artboards_stand_in_a_grid_and_keep_their_items_in_place() {
     let start = m.page_origins_pt()[0];
     once(
         &mut m,
-        Mutation::ArrangeArtboards {
+        Mutation::ArrangeArtboards(ArrangeArtboards {
             columns: 2,
             spacing: 20.0,
-        },
+        }),
     );
     let at = m.page_origins_pt();
     assert_eq!(at, [start, (start.0 + 420.0, start.1)]);
@@ -477,10 +477,10 @@ fn artboards_stand_in_a_grid_and_keep_their_items_in_place() {
         [t[4] + ox, t[5] + oy]
     };
     let before = place(&m);
-    let op = Mutation::ResizeArtboard {
+    let op = Mutation::ResizeArtboard(ResizeArtboard {
         page: PageId("p1".into()),
         rect: [x - 30.0, y - 10.0, 500.0, 700.0],
-    };
+    });
     once(&mut m, op.clone());
     assert_eq!(m.page_origins_pt()[0], (x - 30.0, y - 10.0));
     let b = m.scene().spreads[0].spread.pages[0].bounds;
@@ -520,9 +520,11 @@ fn a_template_field_brings_its_name_and_tag_and_takes_them_away() {
 #[test]
 fn alternates_show_the_first_and_hide_the_rest() {
     let mut m = load();
-    let op = |items: &[&str]| Mutation::MakeAlternates {
-        items: items.iter().map(|i| rect(i)).collect(),
-        field: "badge".into(),
+    let op = |items: &[&str]| {
+        Mutation::MakeAlternates(MakeAlternates {
+            items: items.iter().map(|i| rect(i)).collect(),
+            field: "badge".into(),
+        })
     };
     once(&mut m, op(&["a", "b"]));
     let shown = |id| get(&m, &format!("rectangle:{id}"), "elementVisible");
@@ -566,4 +568,230 @@ fn a_composite_in_a_batch_sees_what_came_before_it() {
         get(&m, "table:tb", "columns[2].width"),
         Value::Length(Some(90.0))
     );
+}
+
+fn cut(item: &str, point: [f32; 2], tolerance: f32) -> Mutation {
+    Mutation::CutPathAt(CutPathAt {
+        item: rect(item),
+        point,
+        page: None,
+        tolerance: Some(tolerance),
+    })
+}
+
+/// The contours of `item`'s path: each one's anchors, on the page, and
+/// whether it is open.
+fn contours(m: &CanvasModel, item: &ElementId) -> Vec<(Vec<[f32; 2]>, bool)> {
+    let path = m.path_anchors(item).expect("a path");
+    let [a, b, c, d, x, y] = path.item_transform.expect("placed");
+    let mut starts: Vec<usize> = path.subpath_starts.iter().map(|s| *s as usize).collect();
+    if starts.is_empty() {
+        starts.push(0);
+    }
+    let ends = starts[1..].iter().copied().chain([path.anchors.len()]);
+    let spans: Vec<_> = starts.iter().copied().zip(ends).collect();
+    spans
+        .into_iter()
+        .enumerate()
+        .map(|(k, (from, to))| {
+            let on_page = |p: &[f32; 2]| [a * p[0] + c * p[1] + x, b * p[0] + d * p[1] + y];
+            let points = path.anchors[from..to]
+                .iter()
+                .map(|p| on_page(&p.anchor))
+                .collect();
+            (points, path.subpath_open.get(k).copied().unwrap_or(false))
+        })
+        .collect()
+}
+
+#[test]
+fn a_path_is_cut_where_a_point_lies_on_it() {
+    // The box of `a` runs from (30, 400) to (130, 500).
+    let mut m = load();
+    // Beside the top edge, on the edge that closes the path, and an anchor.
+    for (point, at) in [
+        ([70.0, 401.0], [70.0, 400.0]),
+        ([31.0, 450.0], [30.0, 450.0]),
+        ([131.0, 401.0], [130.0, 400.0]),
+    ] {
+        let query = paged_canvas::lookup::LookupQuery::PathCut {
+            cut: match cut("a", point, 2.0) {
+                Mutation::CutPathAt(c) => c,
+                _ => unreachable!(),
+            },
+        };
+        let answer = m.lookup(&query);
+        once(&mut m, cut("a", point, 2.0));
+        let open = contours(&m, &rect("a"));
+        let [(points, true)] = &open[..] else {
+            panic!("one open path: {open:?}");
+        };
+        let ends = [points[0], points[points.len() - 1]];
+        for end in ends {
+            assert!((end[0] - at[0]).abs() < 0.01, "{end:?} {at:?}");
+            assert!((end[1] - at[1]).abs() < 0.01, "{end:?} {at:?}");
+        }
+        let paged_canvas::lookup::LookupAnswer::PathCut(Some(seen)) = answer else {
+            panic!("{answer:?}");
+        };
+        assert!((seen[0] - at[0]).abs() < 0.01 && (seen[1] - at[1]).abs() < 0.01);
+        m.undo().expect("an undo");
+    }
+    // An open one becomes two; its end cannot be cut.
+    m.apply_mutation(&cut("a", [70.0, 400.0], 1.0)).unwrap();
+    m.apply_mutation(&cut("a", [130.0, 450.0], 1.0)).unwrap();
+    let two = contours(&m, &rect("a"));
+    assert_eq!(two.len(), 2, "{two:?}");
+    assert!(two.iter().all(|(_, open)| *open));
+    assert!(refusal(&mut m, cut("a", [70.0, 400.0], 1.0)).contains("an end of the path"));
+    assert!(refusal(&mut m, cut("a", [80.0, 450.0], 5.0)).contains("not on its path"));
+    let oval = Mutation::CutPathAt(CutPathAt {
+        item: ElementId::Oval("o".into()),
+        point: [80.0, 480.0],
+        page: None,
+        tolerance: None,
+    });
+    assert!(refusal(&mut m, oval).contains("can be cut"));
+}
+
+#[test]
+fn a_barcode_is_a_group_of_black_shapes_centred_on_the_page() {
+    let mut m = load();
+    let barcode = |symbology: &str, data: &str, center| {
+        Mutation::InsertBarcode(InsertBarcode {
+            page_id: PageId("p1".into()),
+            symbology: symbology.into(),
+            data: data.into(),
+            quiet_zone: None,
+            width: None,
+            height: None,
+            center,
+        })
+    };
+    let ean = barcode("ean13", "4006381333931", None);
+    once(&mut m, ean.clone());
+    m.undo().expect("an undo");
+    let created = m.apply_mutation(&ean).expect("applies").created_id;
+    let Some(group @ ElementId::Group(_)) = created else {
+        panic!("a group: {created:?}");
+    };
+    let g = m.element_geometry(&[group]).remove(0);
+    let [t, l, b, r] = g.bounds;
+    let [.., x, y] = g.item_transform.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    // 72 high in the middle of a 400 x 600 page; the quiet zones are empty.
+    assert_eq!((t + y, b + y), (264.0, 336.0));
+    assert!(l + x > 125.0 && r + x < 275.0, "{l} {r} {x}");
+    let spread = &m.scene().spreads[0].spread;
+    let black = |p: &&paged_model::Polygon| p.fill_color.as_deref() == Some("Color/Black");
+    let bars: Vec<_> = spread.polygons.iter().filter(black).collect();
+    // An EAN-13 has thirty bars; none is outlined.
+    assert_eq!(bars.len(), 30);
+    assert!(bars
+        .iter()
+        .all(|p| p.stroke_color.as_deref() == Some("Swatch/None")));
+    assert!(refusal(&mut m, barcode("ean13", "12", None)).contains("insertBarcode"));
+    assert!(refusal(&mut m, barcode("aztec", "12", None)).contains("ean13, upca, code128 or qr"));
+}
+
+#[test]
+fn a_style_takes_what_a_text_shows() {
+    let mut m = load();
+    // Two paragraphs, "Plain " and "big"; the first is styled below.
+    m.apply_mutation(&Mutation::InsertText {
+        story_id: "st".into(),
+        offset: 6,
+        text: "\n".into(),
+        cell: None,
+    })
+    .unwrap();
+    let text = "storyRange:st@0..3";
+    let set = |m: &mut CanvasModel, address: &str, path: &str, value| {
+        m.apply_mutation(&Mutation::Set {
+            address: Address::parse(address).unwrap(),
+            path: path.into(),
+            value,
+        })
+        .unwrap();
+    };
+    m.apply_mutation(&Mutation::CreateParagraphStyle {
+        self_id: Some("ParagraphStyle/body".into()),
+        name: Some("Body".into()),
+        based_on: None,
+    })
+    .unwrap();
+    let body = "style:paragraph/ParagraphStyle/body";
+    set(&mut m, body, "characterFontSize", Value::Length(Some(10.0)));
+    set(
+        &mut m,
+        text,
+        "appliedParagraphStyle",
+        Value::Text("ParagraphStyle/body".into()),
+    );
+    let redefine = || {
+        Mutation::RedefineStyle(RedefineStyle {
+            text: text.into(),
+            style: None,
+        })
+    };
+    // The text follows its style: there is nothing to take.
+    unchanged(&mut m, redefine());
+    set(&mut m, text, "characterFontSize", Value::Length(Some(13.0)));
+    set(
+        &mut m,
+        text,
+        "paragraphSpaceBefore",
+        Value::Length(Some(6.0)),
+    );
+    let lead = Mutation::CreateParagraphStyleFrom(CreateParagraphStyleFrom {
+        text: text.into(),
+        name: "Lead".into(),
+        apply: true,
+    });
+    once(&mut m, lead.clone());
+    let created = get(&m, text, "appliedParagraphStyle");
+    let Value::Text(id) = &created else {
+        panic!("{created:?}");
+    };
+    let new = format!("style:paragraph/{id}");
+    assert_eq!(get(&m, &new, "name"), Value::Text("Lead".into()));
+    assert_eq!(
+        get(&m, &new, "characterFontSize"),
+        Value::Length(Some(13.0))
+    );
+    m.undo().expect("an undo");
+
+    once(&mut m, redefine());
+    assert_eq!(
+        [
+            get(&m, body, "characterFontSize"),
+            get(&m, body, "paragraphSpaceBefore")
+        ],
+        [Value::Length(Some(13.0)), Value::Length(Some(6.0))]
+    );
+    unchanged(&mut m, redefine());
+    let other = |text: &str, style: Option<&str>| {
+        Mutation::RedefineStyle(RedefineStyle {
+            text: text.into(),
+            style: style.map(str::to_string),
+        })
+    };
+    // Paragraphs in two styles: a new one is based on the first's.
+    let all = "storyRange:st@0..9".to_string();
+    assert!(refusal(&mut m, other(&all, None)).contains("more than one paragraph style"));
+    let from_all = CreateParagraphStyleFrom {
+        text: all,
+        name: "Both".into(),
+        apply: false,
+    };
+    once(&mut m, Mutation::CreateParagraphStyleFrom(from_all));
+    let both = m
+        .scene()
+        .styles
+        .paragraph_styles
+        .values()
+        .find(|s| s.name.as_deref() == Some("Both"));
+    let based_on = both.and_then(|s| s.based_on.as_deref());
+    assert_eq!(based_on, Some("ParagraphStyle/body"));
+    assert!(refusal(&mut m, other("textFrame:t", None)).contains("not a text range"));
+    assert!(refusal(&mut m, other(text, Some("swatch:r"))).contains("not a paragraph style"));
 }

@@ -24,15 +24,17 @@ use super::item_ops::{apply_items, read, read_items, refuse, Native};
 use super::*;
 use paged_canvas::element_selection::ElementId;
 use paged_wire::composite_ops::{
-    AnchorEdit, CreateCellStyleFrom, CreateGuides, EditAnchors, GuideFit, InsertPolygon,
-    MergeCells, MergedText, MoveSwatchesToGroup, ReplaceMaster, SetTemplateField,
+    AnchorEdit, ArrangeArtboards, CreateCellStyleFrom, CreateGuides, CreateParagraphStyleFrom,
+    CutPathAt, EditAnchors, GuideFit, InsertBarcode, InsertPolygon, MakeAlternates, MergeCells,
+    MergedText, MoveSwatchesToGroup, RedefineStyle, ReplaceMaster, ResizeArtboard,
+    SetTemplateField,
 };
 use paged_wire::PageId;
 
 /// The functions here, by their name in the `paged` namespace.
 pub(crate) fn functions(
     on_document: fn(Native) -> boa_engine::NativeFunction,
-) -> [(&'static str, boa_engine::NativeFunction, usize); 16] {
+) -> [(&'static str, boa_engine::NativeFunction, usize); 20] {
     [
         ("mergeCells", on_document(merge_cells), 6),
         ("distributeColumns", on_document(distribute_columns), 1),
@@ -58,6 +60,14 @@ pub(crate) fn functions(
         ("resizeArtboard", on_document(resize_artboard), 2),
         ("setTemplateField", on_document(set_template_field), 2),
         ("makeAlternates", on_document(make_alternates), 2),
+        ("cutPathAt", on_document(cut_path_at), 3),
+        ("insertBarcode", on_document(insert_barcode), 4),
+        ("redefineStyle", on_document(redefine_style), 2),
+        (
+            "createParagraphStyleFrom",
+            on_document(create_paragraph_style_from),
+            3,
+        ),
     ]
 }
 
@@ -231,18 +241,18 @@ fn edit_anchors(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
 
 /// `paged.arrangeArtboards(columns, spacing)`.
 fn arrange_artboards(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    apply_items(&Mutation::ArrangeArtboards {
+    apply_items(&Mutation::ArrangeArtboards(ArrangeArtboards {
         columns: read(args, 0, "columns", ctx)?,
         spacing: read(args, 1, "spacing", ctx)?,
-    })
+    }))
 }
 
 /// `paged.resizeArtboard(pageId, [x, y, width, height])`.
 fn resize_artboard(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    apply_items(&Mutation::ResizeArtboard {
+    apply_items(&Mutation::ResizeArtboard(ResizeArtboard {
         page: PageId(read(args, 0, "pageId", ctx)?),
         rect: read(args, 1, "rect", ctx)?,
-    })
+    }))
 }
 
 /// `paged.setTemplateField(item, policy | null)`.
@@ -256,8 +266,78 @@ fn set_template_field(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> J
 /// `paged.makeAlternates(items, field)`.
 fn make_alternates(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let items = read_items(args, ctx)?;
-    apply_items(&Mutation::MakeAlternates {
+    apply_items(&Mutation::MakeAlternates(MakeAlternates {
         items,
         field: read(args, 1, "field", ctx)?,
-    })
+    }))
+}
+
+/// `paged.cutPathAt(item, [x, y], { page?, tolerance? }?)`.
+fn cut_path_at(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        page: Option<String>,
+        tolerance: Option<f32>,
+    }
+    let options = read::<Option<Options>>(args, 2, "options", ctx)?.unwrap_or_default();
+    apply_items(&Mutation::CutPathAt(CutPathAt {
+        item: read_item(args, ctx)?,
+        point: read(args, 1, "point", ctx)?,
+        page: options.page.map(PageId),
+        tolerance: options.tolerance,
+    }))
+}
+
+/// `paged.insertBarcode(pageId, symbology, data, { quietZone?, width?,
+/// height?, center? }?)`: the address of the group that holds its shapes.
+fn insert_barcode(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields, rename_all = "camelCase")]
+    struct Options {
+        quiet_zone: Option<u32>,
+        width: Option<f32>,
+        height: Option<f32>,
+        center: Option<[f32; 2]>,
+    }
+    let options = read::<Option<Options>>(args, 3, "options", ctx)?.unwrap_or_default();
+    let barcode = Mutation::InsertBarcode(InsertBarcode {
+        page_id: PageId(read(args, 0, "pageId", ctx)?),
+        symbology: read(args, 1, "symbology", ctx)?,
+        data: read(args, 2, "data", ctx)?,
+        quiet_zone: options.quiet_zone,
+        width: options.width,
+        height: options.height,
+        center: options.center,
+    });
+    Ok(apply_insert(&barcode))
+}
+
+/// `paged.redefineStyle(text, style?)`.
+fn redefine_style(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    apply_items(&Mutation::RedefineStyle(RedefineStyle {
+        text: read(args, 0, "text", ctx)?,
+        style: read(args, 1, "style", ctx)?,
+    }))
+}
+
+/// `paged.createParagraphStyleFrom(text, name, { apply? }?)`.
+fn create_paragraph_style_from(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        apply: bool,
+    }
+    let options = read::<Option<Options>>(args, 2, "options", ctx)?.unwrap_or_default();
+    apply_items(&Mutation::CreateParagraphStyleFrom(
+        CreateParagraphStyleFrom {
+            text: read(args, 0, "text", ctx)?,
+            name: read(args, 1, "name", ctx)?,
+            apply: options.apply,
+        },
+    ))
 }

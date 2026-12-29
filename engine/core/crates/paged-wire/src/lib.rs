@@ -2740,23 +2740,21 @@ pub enum Mutation {
     InsertPolygon(composite_ops::InsertPolygon),
     /// v93 (engine ADR 1529) — move, line up, convert or remove anchors.
     EditAnchors(composite_ops::EditAnchors),
-    /// v93 (engine ADR 1529) — every artboard in a grid of `columns`,
-    /// `spacing` apart, in page order, from where the first one is.
-    ArrangeArtboards {
-        columns: u32,
-        spacing: f32,
-    },
-    /// v93 (engine ADR 1529) — an artboard at `rect` on the canvas (`[x, y,
-    /// width, height]`); its items stay where they are.
-    ResizeArtboard {
-        page: PageId,
-        rect: [f32; 4],
-    },
+    /// v93 (engine ADR 1529) — every artboard in a grid.
+    ArrangeArtboards(composite_ops::ArrangeArtboards),
+    /// v93 (engine ADR 1529) — an artboard at a place and size on the canvas.
+    ResizeArtboard(composite_ops::ResizeArtboard),
     /// v93 (engine ADR 1529) — an item's template policy, its name and tag.
     SetTemplateField(composite_ops::SetTemplateField),
-    /// v93 (engine ADR 1529) — the items as one field's alternates, the first shown.
-    MakeAlternates {
-        items: Vec<ElementId>,
-        field: String,
-    },
+    /// v93 (engine ADR 1529) — the items as one field's alternates.
+    MakeAlternates(composite_ops::MakeAlternates),
+    /// v93 (engine ADR 1529) — a path cut at a point: a closed one opens
+    /// there, an open one becomes two.
+    CutPathAt(composite_ops::CutPathAt),
+    /// v93 (engine ADR 1529) — a barcode as vector shapes.
+    InsertBarcode(composite_ops::InsertBarcode),
+    /// v93 (engine ADR 1529) — a paragraph style takes a text's formatting.
+    RedefineStyle(composite_ops::RedefineStyle),
+    /// v93 (engine ADR 1529) — a paragraph style from a text's formatting.
+    CreateParagraphStyleFrom(composite_ops::CreateParagraphStyleFrom),
 }

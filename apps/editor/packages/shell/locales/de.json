@@ -1074,7 +1074,6 @@
   "shell.exportReadiness.destination": "Ziel",
   "shell.exportReadiness.download": "Download: {file}",
   "shell.newDocument.title": "Neues Dokument …",
-  "shell.newDocument.refused": "Das neue Dokument wurde erstellt, aber seine Einrichtung wurde abgelehnt: {reason}. Legen Sie Ränder und Spalten unter Layout ▸ Ränder und Spalten … fest.",
   "shell.newDocumentDialog.title": "Neues Dokument",
   "shell.newDocumentDialog.description": "Wählen Sie einen Zweck und passen Sie dann jedes Feld an. Die Vorschau zeigt die Seite mit Anschnitt, Rändern und Spalten.",
   "shell.newDocumentDialog.print": "Druck",

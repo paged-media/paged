@@ -194,6 +194,8 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "ClearOverrides" => "Clear overrides",
         "EditAnchors" => "Edit path",
         "SetTemplateField" => "Set template field",
+        "CutPathAt" => "Cut path",
+        "CreateParagraphStyleFrom" => "Create paragraph style",
         _ => return None,
     })
 }

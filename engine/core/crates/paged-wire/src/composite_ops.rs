@@ -241,3 +241,115 @@ pub struct SetTemplateField {
     #[tsify(optional)]
     pub policy: Option<paged_mutate::ItemPolicy>,
 }
+
+/// The payload of `cutPathAt`: the path of `item` cut at `point`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct CutPathAt {
+    pub item: ElementId,
+    pub point: [f32; 2],
+    /// The page `point` is on, of the item's spread; absent: the item's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub page: Option<PageId>,
+    /// How far from the path `point` may be; absent: 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub tolerance: Option<f32>,
+}
+
+/// The payload of `insertBarcode`: `data` drawn as a symbol, one group of
+/// black shapes on a page.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct InsertBarcode {
+    pub page_id: PageId,
+    /// `ean13`, `upca`, `code128` or `qr`.
+    pub symbology: String,
+    pub data: String,
+    /// Light modules on each side beyond the symbology's own quiet zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub quiet_zone: Option<u32>,
+    /// Its size; absent: 108 square for a `qr`, 72 high for the others and
+    /// 150 wide (`code128` 180).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub width: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub height: Option<f32>,
+    /// Its centre on the page; absent: the page's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub center: Option<[f32; 2]>,
+}
+
+/// The payload of `redefineStyle`: a paragraph style takes the formatting of
+/// the text at an address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct RedefineStyle {
+    /// The text's address, a `storyRange:`.
+    pub text: String,
+    /// The paragraph style's address; absent: the text's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub style: Option<String>,
+}
+
+/// The payload of `createParagraphStyleFrom`: a paragraph style with the
+/// formatting of the text at an address, based on the style that text begins
+/// with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateParagraphStyleFrom {
+    /// The text's address, a `storyRange:`.
+    pub text: String,
+    pub name: String,
+    /// Put the text's paragraphs in the new style.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[tsify(optional)]
+    pub apply: bool,
+}
+
+/// The payload of `arrangeArtboards`: every artboard in a grid of `columns`,
+/// `spacing` apart, in page order, from where the first one is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct ArrangeArtboards {
+    pub columns: u32,
+    pub spacing: f32,
+}
+
+/// The payload of `resizeArtboard`: an artboard at `rect` on the canvas
+/// (`[x, y, width, height]`); its items stay where they are.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct ResizeArtboard {
+    pub page: PageId,
+    pub rect: [f32; 4],
+}
+
+/// The payload of `makeAlternates`: the items as one field's alternates, the
+/// first of them shown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct MakeAlternates {
+    pub items: Vec<ElementId>,
+    pub field: String,
+}

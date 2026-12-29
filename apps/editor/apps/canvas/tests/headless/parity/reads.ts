@@ -198,6 +198,14 @@ export const READ_CASES: readonly ReadCase[] = [
         grid: { page: P.page, columns: 3, columnGutter: 12, fit: "page" },
       },
       { kind: "artboardGrid", columns: 1, spacing: 24 },
+      {
+        kind: "pathCut",
+        cut: {
+          item: { kind: "polygon", id: P.quad },
+          point: [350, 301],
+          tolerance: 2,
+        },
+      },
     ] as const
   ).map((query): ReadCase => ({
     fn: "paged.lookup",

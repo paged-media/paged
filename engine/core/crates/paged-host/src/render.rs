@@ -856,6 +856,7 @@ mod tests {
                 font: None,
                 pages: None,
                 facing_pages: false,
+                setup: None,
                 open: None,
             })
             .unwrap();

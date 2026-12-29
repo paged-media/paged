@@ -428,6 +428,19 @@ impl CanvasModel {
         Self::new_blank_layout(doc_id, width_pt, height_pt, 1, false, opts)
     }
 
+    /// [`Self::new_blank_layout`] with `setup`: its margins, columns, bleed
+    /// and slug are the document's from the start, not edits of it.
+    pub fn new_document(
+        doc_id: impl Into<String>,
+        (width_pt, height_pt): (f32, f32),
+        (pages, facing): (u32, bool),
+        setup: &crate::blank::PageSetup,
+        opts: CanvasOptions,
+    ) -> Result<Self, LoadError> {
+        let bytes = crate::blank::blank_idml_layout(width_pt, height_pt, pages, facing, setup);
+        Self::load(doc_id, &bytes, opts)
+    }
+
     /// v81 (engine ADR 1307) — [`Self::new_blank`] with `pages` pages, laid
     /// out as facing spreads when `facing` (page 1 a right-hand page).
     pub fn new_blank_layout(
@@ -438,8 +451,8 @@ impl CanvasModel {
         facing: bool,
         opts: CanvasOptions,
     ) -> Result<Self, LoadError> {
-        let bytes = crate::blank::blank_idml_layout(width_pt, height_pt, pages, facing);
-        Self::load(doc_id, &bytes, opts)
+        let setup = crate::blank::PageSetup::default();
+        Self::new_document(doc_id, (width_pt, height_pt), (pages, facing), &setup, opts)
     }
 
     /// Initial canonical hash captured at load. Phase 3 Item 6 —

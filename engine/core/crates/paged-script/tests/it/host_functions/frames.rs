@@ -21,6 +21,7 @@
 //! frames.
 
 use super::*;
+use paged_canvas::ElementId;
 
 /// A 1×1 PNG, as the JS byte array `replaceImageBytes` takes.
 const PNG: &str = "[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,\
@@ -732,15 +733,12 @@ fn transform_item() {
 }
 
 /// The box a set-of-items function left item `id` in, `[t, l, b, r]`.
-fn box_of(m: &mut CanvasModel, id: &str) -> Vec<f64> {
-    let g = json_of(&ok(m, &format!("paged.elementGeometry([{id:?}])")));
-    let read = |v: &Value| -> Vec<f64> { serde_json::from_value(v.clone()).unwrap() };
-    let b = read(&g[0]["bounds"]);
-    let t = match &g[0]["itemTransform"] {
-        Value::Null => vec![1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
-        t => read(t),
-    };
-    vec![b[0] + t[5], b[1] + t[4], b[2] + t[5], b[3] + t[4]]
+fn box_of(m: &mut CanvasModel, id: &str) -> [f32; 4] {
+    let oval = ElementId::Oval(id.trim_start_matches("oval:").into());
+    let g = m.element_geometry(&[oval]).remove(0);
+    let [t, l, b, r] = g.bounds;
+    let [.., x, y] = g.item_transform.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    [t + y, l + x, b + y, r + x]
 }
 
 #[test]

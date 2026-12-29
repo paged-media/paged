@@ -560,6 +560,7 @@ impl WorkerCore {
                 font,
                 pages,
                 facing_pages,
+                setup,
                 open,
             } => {
                 effect = CacheEffect::ClearAll;
@@ -567,6 +568,7 @@ impl WorkerCore {
                     msg.seq,
                     (width_pt, height_pt),
                     (pages.unwrap_or(1), facing_pages),
+                    &setup.unwrap_or_default(),
                     font.map(|b| b.into_vec()),
                     open.unwrap_or_default(),
                 )

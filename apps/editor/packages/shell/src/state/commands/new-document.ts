@@ -18,23 +18,17 @@
  */
 
 // Creating a document from the New document dialog's setup (editor ADR
-// 1213). The page comes from the one blank path (`mintBlankDocument`, the
-// engine's `newBlankDocument`); what the blank document does not carry is
-// written with the engine's own operations, the ones Document Setup and
-// Margins and Columns write (ADRs 267, 323): `insertPage` for the further
-// pages, `set` on `doc` for the bleed and on each `page:#n` for its margins,
-// columns and gutter. A facing-pages setup has the engine make all its
-// pages as spreads (engine ADR 1307), and a left-hand page takes its inside
-// margin on its right. The writes are ONE undo group, and the document is
-// then marked as it was made (`markSaved`, as an importer's build is, UX
-// audit F-08): it opens clean, "Not saved yet", not "Unsaved changes".
+// 1220). The engine makes the whole document (`newBlankDocument`): its pages,
+// singly or as facing spreads (engine ADR 1307), with their margins, columns
+// and bleed (engine ADR 1529), the one blank document of the editor, the
+// command line and the servers. So the setup is how the document was made:
+// there is nothing to undo, and it opens clean, "Not saved yet".
 
-import type { DocumentHandle, Mutation, Value } from "@paged-media/client";
+import type { PageSetup } from "@paged-media/client";
 
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { CommandContribution } from "../../registries";
-import type { PagedEditor } from "../paged-editor";
 import type { NewDocumentSetup } from "../new-document-presets";
 
 /** The command that opens the New document dialog. */
@@ -47,103 +41,19 @@ export const PAGED_FILE_PUBLICATION_SETUP = "paged.file.publicationSetup";
 
 const M = defineMessages("shell.newDocument", {
   title: "New document…",
-  refused:
-    "The new document was created, but its setup was refused: {reason}. Set the margins and columns in Layout ▸ Margins and columns….",
 });
 
-const BLEED_PATHS = [
-  "documentBleedTop",
-  "documentBleedBottom",
-  "documentBleedInsideOrLeft",
-  "documentBleedOutsideOrRight",
-] as const;
-
-const length = (value: number): Value => ({ type: "length", value });
-
-/** The writes that turn a one-page blank document into `setup`, in the
- *  order they apply: the further pages, then the bleed and every page's
- *  margins and columns. */
-export function setupMutations(
-  setup: NewDocumentSetup,
-  firstPageId: string,
-): { pages: Mutation | null; layout: Mutation } {
-  const pages: Mutation[] = [];
-  // Facing pages come from the engine as spreads, all of them at once.
-  if (setup.facingPages !== true)
-    for (let i = 1; i < setup.pages; i++)
-      pages.push({
-        op: "insertPage",
-        args: { afterPageId: firstPageId, masterId: null },
-      });
-  const layout: Mutation[] = [];
-  if (setup.bleedPt > 0)
-    for (const path of BLEED_PATHS)
-      layout.push({
-        op: "set",
-        args: { address: "doc", path, value: length(setup.bleedPt) },
-      });
-  const m = setup.margins;
-  for (let n = 1; n <= setup.pages; n++) {
-    const address = `page:#${n}`;
-    const set = (path: string, value: Value) =>
-      layout.push({ op: "set", args: { address, path, value } });
-    // A left-hand page (an even page of a facing document) binds on its
-    // right: its inside margin is its right one.
-    const verso = setup.facingPages === true && n % 2 === 0;
-    set("pageMarginTop", length(m.top));
-    set("pageMarginBottom", length(m.bottom));
-    set("pageMarginLeft", length(verso ? m.outside : m.inside));
-    set("pageMarginRight", length(verso ? m.inside : m.outside));
-    set("pageColumnCount", { type: "number", value: setup.columns });
-    set("pageColumnGutter", length(setup.gutterPt));
-  }
+/** The engine's form of the dialog's setup: every page's margins, columns and
+ *  bleed. The inside margin is the binding side, whichever hand the page is. */
+export function pageSetupOf(setup: NewDocumentSetup): PageSetup {
+  const { top, inside, bottom, outside } = setup.margins;
+  const bleed = setup.bleedPt;
   return {
-    pages: pages.length > 0 ? { op: "batch", args: { ops: pages } } : null,
-    layout: { op: "batch", args: { ops: layout } },
+    margins: [top, inside, bottom, outside],
+    columns: setup.columns,
+    gutter: setup.gutterPt,
+    ...(bleed > 0 ? { bleed: [bleed, bleed, bleed, bleed] } : {}),
   };
-}
-
-/** What a write answered, when it was refused. */
-function refusal(reply: { kind: string; payload?: unknown }): string | null {
-  if (reply.kind === "mutationApplied") return null;
-  const error = (reply.payload as { error?: unknown } | undefined)?.error;
-  if (typeof error === "string") return error;
-  const kind = (error as { kind?: string } | undefined)?.kind;
-  return kind ?? reply.kind;
-}
-
-/**
- * Write what `setup` asks of the blank document `handle` was just minted
- * as (the caller minted it at the setup's size, after asking to discard).
- * A write the engine refuses leaves the document as far as it got and
- * says why through `pushWarning` (nothing is faked); otherwise the
- * document is marked as made.
- */
-export async function applyDocumentSetup(
-  editor: PagedEditor,
-  handle: DocumentHandle,
-  setup: NewDocumentSetup,
-  sinks: { pushWarning: (w: string) => void },
-): Promise<boolean> {
-  const first = handle.pageIds[0];
-  if (!first) return false;
-  const writes = setupMutations(setup, first);
-  const client = editor.client;
-  client.beginUndoGroup();
-  let refused: string | null = null;
-  try {
-    if (writes.pages) refused = refusal(await client.mutate(writes.pages));
-    if (!refused) refused = refusal(await client.mutate(writes.layout));
-  } finally {
-    await client.endUndoGroup();
-  }
-  if (refused) {
-    sinks.pushWarning(t(M.refused, { reason: refused }));
-    return false;
-  }
-  // The setup is how the document was made, not an edit of it.
-  client.markSaved();
-  return true;
 }
 
 /** File ▸ New document… — opens the New document dialog (editor ADR

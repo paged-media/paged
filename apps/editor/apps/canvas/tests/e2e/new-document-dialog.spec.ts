@@ -50,7 +50,7 @@ async function fill(page: Page, field: string, text: string) {
 }
 
 test.describe("File ▸ New document…", () => {
-  test("Create makes the page size, pages, bleed, margins and columns it shows, as one undo step @feat:editor-shell.file-intake @level:happy", async ({
+  test("Create makes the page size, pages, bleed, margins and columns it shows, with nothing to undo @feat:editor-shell.file-intake @level:happy", async ({
     page,
   }) => {
     covers("menu:File/New document…", "command:paged.file.newDialog");
@@ -112,9 +112,9 @@ test.describe("File ▸ New document…", () => {
     expect(near(await objGet(page, "doc", "documentBleedTop"), 3 * MM)).toBe(
       true,
     );
-    // The setup is how the document was made: one undo step, and the
+    // The setup is how the document was made: nothing to undo, and the
     // document opens clean.
-    expect(await undoDepth(page)).toBe(1);
+    expect(await undoDepth(page)).toBe(0);
     expect((await meta(page)).dirty).toBe(false);
   });
 
@@ -162,8 +162,7 @@ test.describe("File ▸ New document…", () => {
     ]);
     expect(pages[1]!.spreadId).toBe(pages[2]!.spreadId);
     expect(pages[0]!.spreadId).not.toBe(pages[1]!.spreadId);
-    // A left-hand page binds on its right: its inside margin is there. The
-    // setup's writes land after the pages exist (one undo group): poll.
+    // A left-hand page binds on its right: its inside margin is there.
     const near = (v: unknown, want: number) =>
       typeof v === "number" && Math.abs(v - want) < 0.01;
     const margin = (id: string, side: string, want: number) =>
@@ -173,7 +172,7 @@ test.describe("File ▸ New document…", () => {
     await margin("page:#1", "pageMarginLeft", 40);
     await margin("page:#2", "pageMarginRight", 40);
     await margin("page:#2", "pageMarginLeft", 20);
-    await expect.poll(() => undoDepth(page)).toBe(1);
+    expect(await undoDepth(page)).toBe(0);
     expect((await meta(page)).dirty).toBe(false);
   });
 

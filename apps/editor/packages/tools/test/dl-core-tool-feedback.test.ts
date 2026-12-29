@@ -567,34 +567,34 @@ const SQUARE = {
 };
 
 describe("DL-10.04 — Scissors: the cut point is previewed, and the click cuts there", () => {
-  it("the hover rings the point on the path a click cuts at; the click inserts one point there and opens the path at it", async () => {
+  it("the hover rings the point the engine would cut at; the click asks for the same cut", async () => {
     covers("tool:paged.tool.scissors");
+    const asked: unknown[] = [];
     const { fake, g } = harness({
       hitTest: () => PATH,
-      pathAnchors: () => SQUARE as never,
+      reply(message) {
+        if ((message.kind as string) !== "lookup") return undefined;
+        asked.push((message as { payload?: unknown }).payload);
+        return {
+          kind: "lookup",
+          payload: { kind: "pathCut", answer: [160, 100] },
+        } as never;
+      },
     });
     await g.tool(createScissorsHandler).hover([160, 103]).settle();
+    const cut = {
+      item: PATH,
+      point: [160, 103],
+      page: fake.pages[0]!.id,
+      tolerance: 6,
+    };
+    expect(asked).toEqual([{ query: { kind: "pathCut", cut } }]);
     const shapes = shown(fake);
     const ring = shapes.find((s) => s.kind === "handle")!;
-    expect(
-      rb([ring.x!, ring.y!].map((v) => Math.round(v * 1e4) / 1e4)),
-    ).toEqual([160, 100]);
+    expect([ring.x, ring.y]).toEqual([160, 100]);
     expect(texts(shapes)).toEqual(["Cut here"]);
     await g.click([160, 103]).settle();
-    const [m] = fake.mutations() as {
-      op: string;
-      args: { ops: { op: string; args: Record<string, unknown> }[] };
-    }[];
-    expect(fake.mutations()).toHaveLength(1);
-    const insert = m!.args.ops.find((o) => o.op === "pathPointInsert")!;
-    // The point inserted is the point ringed, exactly.
-    expect(
-      (insert.args as { anchor: { anchor: number[] } }).anchor.anchor,
-    ).toEqual([ring.x!, ring.y!]);
-    expect(m!.args.ops.at(-1)).toEqual({
-      op: "pathOpenAt",
-      args: { elementId: PATH, index: 1 },
-    });
+    expect(fake.mutations()).toEqual([{ op: "cutPathAt", args: cut }] as never);
     // The cut took the preview away.
     expect(shown(fake)).toEqual([]);
   });

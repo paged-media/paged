@@ -19,7 +19,8 @@
 //! The composite operations (engine ADR 1529): merge cells, distribute
 //! columns, a guide grid, a guide to another page, swatches into a group,
 //! another master, clipping masks, clear overrides, a live polygon, edits of
-//! several anchors, the artboard grid, and a template field with its tag.
+//! several anchors, a cut path, a barcode, styles from a text, the artboard
+//! grid, and a template field with its tag.
 //!
 //! Each reads the document when it applies and answers the wire operations it
 //! is made of; [`CanvasModel::apply_mutation`] applies those as one batch, so
@@ -43,6 +44,10 @@ use super::item_ops::{self_id, stack_of};
 use super::*;
 use crate::element_selection::ElementId;
 use crate::explain::ValueSource;
+
+mod barcode;
+mod cut;
+mod styles;
 
 type Ops = Result<Vec<Mutation>, String>;
 
@@ -187,12 +192,14 @@ impl CanvasModel {
             Mutation::ClearOverrides { address } => self.clear_overrides(address),
             Mutation::InsertPolygon(p) => insert_polygon(p),
             Mutation::EditAnchors(e) => self.edit_anchors(e),
-            Mutation::ArrangeArtboards { columns, spacing } => {
-                self.arrange_artboards(*columns, *spacing)
-            }
-            Mutation::ResizeArtboard { page, rect } => self.resize_artboard(page, *rect),
+            Mutation::ArrangeArtboards(a) => self.arrange_artboards(a.columns, a.spacing),
+            Mutation::ResizeArtboard(r) => self.resize_artboard(&r.page, r.rect),
             Mutation::SetTemplateField(f) => self.set_template_field(f),
-            Mutation::MakeAlternates { items, field } => self.make_alternates(items, field),
+            Mutation::MakeAlternates(a) => self.make_alternates(&a.items, &a.field),
+            Mutation::CutPathAt(c) => self.cut_path_at(c),
+            Mutation::InsertBarcode(b) => self.insert_barcode(b),
+            Mutation::RedefineStyle(r) => self.redefine_style(r),
+            Mutation::CreateParagraphStyleFrom(c) => self.create_paragraph_style_from(c),
             _ => return None,
         };
         let Some(master) = master else {
@@ -959,7 +966,9 @@ impl CanvasModel {
 pub(super) fn creates(m: &Mutation) -> bool {
     matches!(
         m,
-        Mutation::InsertPolygon { .. } | Mutation::MakeClippingMask { .. }
+        Mutation::InsertPolygon { .. }
+            | Mutation::InsertBarcode { .. }
+            | Mutation::MakeClippingMask { .. }
     )
 }
 

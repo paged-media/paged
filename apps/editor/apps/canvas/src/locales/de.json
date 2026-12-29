@@ -2790,8 +2790,6 @@
   "app.starDialog.rotation": "Drehung",
   "app.starDialog.title": "Stern",
   "app.barcodeCommands.noData": "ein Strichcode braucht Daten zum Kodieren.",
-  "app.barcodeCommands.noEngine": "hier lässt sich kein Strichcode erstellen.",
-  "app.barcodeCommands.noModules": "das Symbol hat keine dunklen Module.",
   "app.barcodeCommands.title": "Einfügen: Strichcode …",
   "app.barcodeDialog.cancel": "Abbrechen",
   "app.barcodeDialog.code128": "Code-128",

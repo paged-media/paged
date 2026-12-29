@@ -28,6 +28,7 @@ import type {
   DocumentMeta,
   DocumentStats,
   ElementId,
+  PageSetup,
 } from "../protocol";
 import type { EditScope } from "./api";
 import type { ClientCore } from "./core";
@@ -132,7 +133,7 @@ export async function newBlankDocument(
   widthPt: number,
   heightPt: number,
   font?: Uint8Array,
-  layout?: { pages?: number; facingPages?: boolean },
+  layout?: { pages?: number; facingPages?: boolean; setup?: PageSetup },
 ): Promise<DocumentHandle> {
   // U5/A7 — same default-font door as `loadDocument`; this path rides
   // the JSON channel, so the bytes go as `number[]` like a
@@ -146,6 +147,7 @@ export async function newBlankDocument(
       font: fontBytes ? Array.from(fontBytes) : null,
       ...(layout?.pages !== undefined ? { pages: layout.pages } : {}),
       ...(layout?.facingPages ? { facingPages: true } : {}),
+      ...(layout?.setup ? { setup: layout.setup } : {}),
     },
   });
   if (reply.kind === "documentLoaded") {

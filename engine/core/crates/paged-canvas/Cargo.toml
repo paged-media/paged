@@ -48,6 +48,8 @@ paged-raster = { path = "../paged-raster" }
 # lowered and their styles mapped onto the effect stack at the PSD boundary.
 paged-psd = { path = "../paged-psd" }
 paged-psd-fx = { path = "../paged-psd-fx" }
+# Engine ADR 1529 — `insertBarcode`: the symbology encoders, a leaf.
+paged-data-barcode = { path = "../paged-data-barcode" }
 # ADR 132 — the property schemas and the virtual path table `Mutation::Set`
 # resolves against (and the v65 style-properties coverage gate).
 paged-introspect = { path = "../paged-introspect", default-features = false }

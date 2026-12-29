@@ -67,11 +67,11 @@ pub struct NewDocument {
     /// size as given.
     pub orientation: Option<String>,
     /// Every page's margins, `[top, inside or left, bottom, outside or
-    /// right]` in points; `None`: 36 each.
+    /// right]` in points, a left-hand page's inside on its right; `None`: none.
     pub margins: Option<[f32; 4]>,
     /// Every page's columns; `None`: one.
     pub columns: Option<u32>,
-    /// The gap between columns, in points; `None`: 12.
+    /// The gap between columns, in points; `None`: none.
     pub gutter: Option<f32>,
     /// The document's bleed, `[top, inside or left, bottom, outside or
     /// right]` in points; `None`: none.
@@ -106,8 +106,6 @@ impl Default for NewDocument {
 }
 
 impl NewDocument {
-    /// The page size, in points: `size` when it names one, else the width
-    /// and the height.
     /// These settings over the profile `base`: every field of `self` that
     /// is not at its default replaces the profile's (a size given in either
     /// spelling replaces both). The result names no profile.
@@ -159,6 +157,8 @@ impl NewDocument {
         })
     }
 
+    /// The page size, in points: `size` when it names one, else the width
+    /// and the height.
     fn unturned_size(&self) -> Result<(f32, f32), HostError> {
         match &self.size {
             Some(spec) => crate::options::parse_page_size(spec).ok_or_else(|| {

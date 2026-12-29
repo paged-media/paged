@@ -841,11 +841,10 @@ export { pickDocumentFile } from "./shell/registration/pick-document-file";
 // Editor ADR 1220 — File ▸ New document…: the dialog, its presets and the
 // setup a document is created from.
 export {
-  applyDocumentSetup,
   buildNewDocumentDialogCommand,
   PAGED_FILE_NEW_DIALOG,
   PAGED_FILE_PUBLICATION_SETUP,
-  setupMutations,
+  pageSetupOf,
 } from "./state/commands/new-document";
 export {
   NewDocumentDialog,

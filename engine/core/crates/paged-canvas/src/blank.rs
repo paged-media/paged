@@ -35,6 +35,77 @@
 //! is assembled with the same `zip` crate the parser reads and the
 //! writer emits — no hand-rolled archive.
 
+use serde::{Deserialize, Serialize};
+use tsify_next::Tsify;
+
+/// How a new document's pages are set up; what is left out it does not have.
+/// Lengths are points.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PageSetup {
+    /// Every page's `[top, inside, bottom, outside]`. Inside is the left of a
+    /// single or right-hand page and the right of a left-hand one (engine ADR
+    /// 1307).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub margins: Option<[f32; 4]>,
+    /// Every page's columns, and the gap between two.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub columns: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub gutter: Option<f32>,
+    /// The document's bleed and slug, `[top, inside or left, bottom, outside
+    /// or right]`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub bleed: Option<[f32; 4]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub slug: Option<[f32; 4]>,
+}
+
+impl PageSetup {
+    /// What is wrong with it: a length below nothing, no columns.
+    pub fn problem(&self) -> Option<String> {
+        let sides = [
+            ("margins", &self.margins),
+            ("bleed", &self.bleed),
+            ("slug", &self.slug),
+        ];
+        let is_length = |v: &f32| v.is_finite() && *v >= 0.0;
+        for (name, four) in sides {
+            if four.iter().flatten().any(|v| !is_length(v)) {
+                return Some(format!("{name}: lengths of nothing or more"));
+            }
+        }
+        if self.gutter.iter().any(|v| !is_length(v)) {
+            return Some("gutter: a length of nothing or more".into());
+        }
+        (self.columns == Some(0)).then(|| "columns: one or more".into())
+    }
+
+    /// A page's `<MarginPreference>`; `verso`: a left-hand page.
+    fn margin_preference(&self, verso: bool) -> String {
+        if self.margins.is_none() && self.columns.is_none() && self.gutter.is_none() {
+            return String::new();
+        }
+        let [top, inside, bottom, outside] = self.margins.unwrap_or_default();
+        let (left, right) = match verso {
+            true => (outside, inside),
+            false => (inside, outside),
+        };
+        format!(
+            "<MarginPreference ColumnCount=\"{}\" ColumnGutter=\"{}\" Top=\"{top}\" \
+Bottom=\"{bottom}\" Left=\"{left}\" Right=\"{right}\" ColumnDirection=\"Horizontal\"/>",
+            self.columns.unwrap_or(1),
+            self.gutter.unwrap_or(0.0),
+        )
+    }
+}
+
 /// IDML/OCF package mimetype. MUST be the first ZIP entry and STORED.
 const MIME: &str = "application/vnd.adobe.indesign-idml-package";
 
@@ -146,13 +217,14 @@ struct BlankPage {
 
 /// An empty spread of `pages` — the blank canvas. No page items. `y` is
 /// where it sits on the pasteboard.
-fn spread(id: &str, pages: &[BlankPage], bounds: &str, y: f32) -> String {
+fn spread(id: &str, pages: &[BlankPage], bounds: &str, y: f32, setup: &PageSetup) -> String {
     let body: String = pages
         .iter()
         .map(|p| {
+            let margins = setup.margin_preference(p.x < 0.0);
             format!(
                 "<Page Self=\"{}\" Name=\"{}\" GeometricBounds=\"{bounds}\" \
-ItemTransform=\"1 0 0 1 {} 0\" AppliedMaster=\"um\"/>\n",
+ItemTransform=\"1 0 0 1 {} 0\" AppliedMaster=\"um\">{margins}</Page>\n",
                 p.id, p.name, p.x
             )
         })
@@ -219,14 +291,27 @@ fn blank_spreads(width_pt: f32, pages: u32, facing: bool) -> Vec<(String, Vec<Bl
 /// `[width, height]` page is `0 0 height width`. The returned bytes
 /// parse through [`paged_scene::Document::open`] like any opened file.
 pub fn blank_idml(width_pt: f32, height_pt: f32) -> Vec<u8> {
-    blank_idml_layout(width_pt, height_pt, 1, false)
+    blank_idml_layout(width_pt, height_pt, 1, false, &PageSetup::default())
 }
 
 /// [`blank_idml`] with `pages` pages (at least one), laid out as facing
 /// spreads when `facing` (engine ADR 1307): `FacingPages="true"` in the
 /// document's preferences, page 1 alone as a right-hand page, then
-/// left/right pairs — each page binding on the spine between them.
-pub fn blank_idml_layout(width_pt: f32, height_pt: f32, pages: u32, facing: bool) -> Vec<u8> {
+/// left/right pairs — each page binding on the spine between them. `setup`:
+/// its margins, columns, bleed and slug.
+pub fn blank_idml_layout(
+    width_pt: f32,
+    height_pt: f32,
+    pages: u32,
+    facing: bool,
+    setup: &PageSetup,
+) -> Vec<u8> {
+    let [bleed_top, bleed_in, bleed_bottom, bleed_out] = setup.bleed.unwrap_or_default();
+    let [slug_top, slug_in, slug_bottom, slug_out] = setup.slug.unwrap_or_default();
+    let uniform =
+        |four: Option<[f32; 4]>| four.is_some_and(|[a, b, c, d]| a == b && b == c && c == d);
+    let bleed_uniform = setup.bleed.is_none() || uniform(setup.bleed);
+    let slug_uniform = uniform(setup.slug);
     let bounds = format!("0 0 {height_pt} {width_pt}");
     let spreads = blank_spreads(width_pt, pages, facing);
     let ids: Vec<String> = spreads.iter().map(|(id, _)| id.clone()).collect();
@@ -252,7 +337,7 @@ pub fn blank_idml_layout(width_pt: f32, height_pt: f32, pages: u32, facing: bool
     // document size (Letter, measured on 20.0.1) beside the page's own
     // 400 x 300 pt, so every page added there came out Letter. Single
     // pages or facing spreads as asked (engine ADR 1307; the master is one
-    // page either way), no bleed. Then the one text
+    // page either way). Then the one text
     // preference the engine composes under: no optical sizing
     // (InDesign's application default re-instances variable fonts by
     // point size — see `paged_gen::builders::resources::preferences_xml`).
@@ -261,10 +346,12 @@ pub fn blank_idml_layout(width_pt: f32, height_pt: f32, pages: u32, facing: bool
         &xml(&format!(
             "<idPkg:Preferences xmlns:idPkg=\"{NS}\" DOMVersion=\"20.0\">\
 <DocumentPreference PageHeight=\"{height_pt}\" PageWidth=\"{width_pt}\" PagesPerDocument=\"{page_count}\" \
-FacingPages=\"{facing}\" DocumentBleedTopOffset=\"0\" DocumentBleedBottomOffset=\"0\" \
-DocumentBleedInsideOrLeftOffset=\"0\" DocumentBleedOutsideOrRightOffset=\"0\" \
-DocumentBleedUniformSize=\"true\" SlugTopOffset=\"0\" SlugBottomOffset=\"0\" \
-SlugInsideOrLeftOffset=\"0\" SlugRightOrOutsideOffset=\"0\" DocumentSlugUniformSize=\"false\" \
+FacingPages=\"{facing}\" DocumentBleedTopOffset=\"{bleed_top}\" \
+DocumentBleedBottomOffset=\"{bleed_bottom}\" DocumentBleedInsideOrLeftOffset=\"{bleed_in}\" \
+DocumentBleedOutsideOrRightOffset=\"{bleed_out}\" DocumentBleedUniformSize=\"{bleed_uniform}\" \
+SlugTopOffset=\"{slug_top}\" SlugBottomOffset=\"{slug_bottom}\" \
+SlugInsideOrLeftOffset=\"{slug_in}\" SlugRightOrOutsideOffset=\"{slug_out}\" \
+DocumentSlugUniformSize=\"{slug_uniform}\" \
 PageBinding=\"LeftToRight\" ColumnDirection=\"Horizontal\" Intent=\"PrintIntent\"/>\
 <TextPreference UseOpticalSize=\"false\"/></idPkg:Preferences>"
         )),
@@ -275,7 +362,7 @@ PageBinding=\"LeftToRight\" ColumnDirection=\"Horizontal\" Intent=\"PrintIntent\
         let y = k as f32 * (height_pt + SPREAD_GAP_PT);
         put(
             &format!("Spreads/Spread_{id}.xml"),
-            &spread(id, pages, &bounds, y),
+            &spread(id, pages, &bounds, y, setup),
             false,
         );
     }
@@ -346,9 +433,15 @@ mod tests {
     /// the pasteboard, and `FacingPages="true"`.
     #[test]
     fn a_facing_blank_lays_its_pages_out_in_spreads() {
-        let doc = idml_import::import_idml(&blank_idml_layout(400.0, 300.0, 4, true))
-            .expect("blank IDML must parse")
-            .0;
+        let doc = idml_import::import_idml(&blank_idml_layout(
+            400.0,
+            300.0,
+            4,
+            true,
+            &PageSetup::default(),
+        ))
+        .expect("blank IDML must parse")
+        .0;
         assert_eq!(doc.designmap.document_preference.facing_pages, Some(true));
         let spreads: Vec<Vec<(String, f32)>> = doc
             .spreads
@@ -373,13 +466,60 @@ mod tests {
             ]
         );
         // Single pages: one spread each, as InsertPage makes them.
-        let single = idml_import::import_idml(&blank_idml_layout(400.0, 300.0, 3, false))
-            .unwrap()
-            .0;
+        let single = idml_import::import_idml(&blank_idml_layout(
+            400.0,
+            300.0,
+            3,
+            false,
+            &PageSetup::default(),
+        ))
+        .unwrap()
+        .0;
         assert_eq!(single.spreads.len(), 3);
         assert_eq!(
             single.designmap.document_preference.facing_pages,
             Some(false)
         );
+    }
+
+    /// A left-hand page's inside margin is its right one, and the setup is
+    /// the document's own: nothing was edited.
+    #[test]
+    fn a_blank_carries_its_setup() {
+        let setup = PageSetup {
+            margins: Some([10.0, 54.0, 20.0, 36.0]),
+            columns: Some(2),
+            gutter: Some(12.0),
+            bleed: Some([9.0; 4]),
+            slug: Some([1.0, 2.0, 3.0, 4.0]),
+        };
+        assert_eq!(setup.problem(), None);
+        let doc = idml_import::import_idml(&blank_idml_layout(400.0, 300.0, 3, true, &setup))
+            .unwrap()
+            .0;
+        let margins: Vec<[f32; 6]> = doc
+            .spreads
+            .iter()
+            .flat_map(|s| s.spread.pages.iter().map(|p| (&s.spread, p)))
+            .map(|(s, p)| {
+                let m = &s.page_margins[p.self_id.as_deref().unwrap()];
+                let columns = m.column_count as f32;
+                [m.top, m.left, m.bottom, m.right, columns, m.column_gutter]
+            })
+            .collect();
+        let recto = [10.0, 54.0, 20.0, 36.0, 2.0, 12.0];
+        let verso = [10.0, 36.0, 20.0, 54.0, 2.0, 12.0];
+        assert_eq!(margins, [recto, verso, recto]);
+        let p = &doc.designmap.document_preference;
+        assert_eq!(
+            (p.bleed_top, p.slug_top, p.slug_bottom),
+            (Some(9.0), Some(1.0), Some(3.0))
+        );
+        assert_eq!(p.slug_right_or_outside, Some(4.0));
+        let none = PageSetup {
+            columns: Some(0),
+            ..PageSetup::default()
+        };
+        assert!(none.problem().is_some());
     }
 }

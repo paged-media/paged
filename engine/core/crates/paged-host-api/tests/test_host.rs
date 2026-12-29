@@ -31,7 +31,7 @@ fn p(s: &str) -> VPath {
 fn host_with_template() -> (tempfile::TempDir, TestHost) {
     let dir = tempfile::tempdir().unwrap();
     let mut host = TestHost::new(dir.path());
-    let idml = paged_canvas::blank::blank_idml_layout(400.0, 300.0, 2, false);
+    let idml = paged_canvas::blank::blank_idml_layout(400.0, 300.0, 2, false, &Default::default());
     host.fs().write(&p("/templates/card.idml"), &idml).unwrap();
     (dir, host)
 }

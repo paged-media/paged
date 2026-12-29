@@ -132,6 +132,11 @@ pub enum LookupQuery {
     /// Engine ADR 1529 — where an `arrangeArtboards` would put every page,
     /// before it is done; empty when it would be refused.
     ArtboardGrid { columns: u32, spacing: f32 },
+    /// Engine ADR 1529 — the point on the page a `cutPathAt` would cut at,
+    /// before it is done; none where it cuts nothing.
+    PathCut {
+        cut: paged_wire::composite_ops::CutPathAt,
+    },
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -155,6 +160,7 @@ pub enum LookupAnswer {
     AlignMoves(Vec<paged_wire::item_ops::ItemMove>),
     GuideGrid(Option<Vec<paged_wire::composite_ops::PlannedGuide>>),
     ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
+    PathCut(Option<[f32; 2]>),
 }
 
 impl CanvasModel {
@@ -197,6 +203,7 @@ impl CanvasModel {
             LookupQuery::ArtboardGrid { columns, spacing } => LookupAnswer::ArtboardGrid(
                 self.artboard_grid(*columns, *spacing).unwrap_or_default(),
             ),
+            LookupQuery::PathCut { cut } => LookupAnswer::PathCut(self.path_cut_point(cut)),
         }
     }
 }

@@ -120,6 +120,12 @@ export function createFakeShellEditor(
       });
       return r.kind === "marqueeHits" ? r.payload.ids : [];
     },
+    /** A lookup, answered by the test's own `reply`. */
+    async lookup(query: unknown) {
+      const r = await send({ kind: "lookup", payload: { query } } as never);
+      if (r.kind === "lookup") return r.payload;
+      throw new Error(`lookup failed: ${describe(r)}`);
+    },
     async requestSnapshot(pageId: string, targetWidthPx: number, dpi?: number) {
       const r = await send({
         kind: "requestSnapshot",

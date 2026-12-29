@@ -362,10 +362,16 @@ impl App {
             font,
             pages: (spec.pages > 1).then_some(spec.pages),
             facing_pages: spec.facing,
+            setup: Some(paged_canvas::blank::PageSetup {
+                margins: spec.margins,
+                columns: spec.columns,
+                gutter: spec.gutter,
+                bleed: spec.bleed,
+                slug: spec.slug,
+            }),
             open: None,
         })?;
-        let handle = crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
-        apply_layout(&mut session, &handle, spec)?;
+        crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(_) => (), "new blank document")?;
         let name = self.untitled_name();
         Ok(self.adopt(session, name, None, assets))
     }
@@ -630,68 +636,6 @@ impl App {
         }
         Ok(out)
     }
-}
-
-/// Engine ADR 1357 — a new document's margins, columns, bleed and slug,
-/// written as the catalog's rows (`pageMargin*`, `pageColumn*` on every
-/// page, `documentBleed*`, `documentSlug*`) after the blank document is
-/// made; what the spec leaves out keeps the blank document's.
-fn apply_layout(
-    session: &mut DocSession,
-    handle: &paged_canvas::DocumentHandle,
-    spec: &NewDocument,
-) -> Result<()> {
-    use paged_wire::Address;
-    let mut sets: Vec<(Address, &str, f32)> = Vec::new();
-    let pages: Vec<Address> = handle
-        .page_ids
-        .iter()
-        .map(|p| Address::Page { id: p.0.clone() })
-        .collect();
-    for (n, page) in pages.iter().enumerate() {
-        if let Some([top, inside, bottom, outside]) = spec.margins {
-            // A left-hand page (every second page of facing spreads) binds
-            // on its right: its inside margin is its right one (engine ADR
-            // 1307).
-            let verso = spec.facing && n % 2 == 1;
-            let (left, right) = if verso {
-                (outside, inside)
-            } else {
-                (inside, outside)
-            };
-            sets.push((page.clone(), "pageMarginTop", top));
-            sets.push((page.clone(), "pageMarginLeft", left));
-            sets.push((page.clone(), "pageMarginBottom", bottom));
-            sets.push((page.clone(), "pageMarginRight", right));
-        }
-        if let Some(n) = spec.columns {
-            sets.push((page.clone(), "pageColumnCount", n as f32));
-        }
-        if let Some(g) = spec.gutter {
-            sets.push((page.clone(), "pageColumnGutter", g));
-        }
-    }
-    if let Some([t, l, b, r]) = spec.bleed {
-        sets.push((Address::Doc, "documentBleedTop", t));
-        sets.push((Address::Doc, "documentBleedInsideOrLeft", l));
-        sets.push((Address::Doc, "documentBleedBottom", b));
-        sets.push((Address::Doc, "documentBleedOutsideOrRight", r));
-    }
-    if let Some([t, l, b, r]) = spec.slug {
-        sets.push((Address::Doc, "documentSlugTop", t));
-        sets.push((Address::Doc, "documentSlugInsideOrLeft", l));
-        sets.push((Address::Doc, "documentSlugBottom", b));
-        sets.push((Address::Doc, "documentSlugRightOrOutside", r));
-    }
-    for (address, path, value) in sets {
-        let reply = session.send(MainToWorkerKind::Mutate(paged_wire::Mutation::Set {
-            address,
-            path: path.to_string(),
-            value: paged_mutate::Value::Length(Some(value)),
-        }))?;
-        crate::expect_reply!(reply, WorkerToMainKind::MutationApplied { .. } => (), path)?;
-    }
-    Ok(())
 }
 
 impl App {

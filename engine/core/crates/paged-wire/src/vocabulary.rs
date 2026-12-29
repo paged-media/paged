@@ -294,6 +294,10 @@ mutation_vocabulary! {
     ResizeArtboard,
     SetTemplateField,
     MakeAlternates,
+    CutPathAt,
+    InsertBarcode,
+    RedefineStyle,
+    CreateParagraphStyleFrom,
 }
 
 #[cfg(feature = "mutations")]

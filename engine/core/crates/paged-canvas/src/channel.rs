@@ -405,16 +405,12 @@ pub enum MainToWorkerKind {
         #[tsify(optional)]
         open: Option<OpenMode>,
     },
-    /// Replace the active document with a freshly-minted EMPTY one: a
-    /// single page sized `width_pt` × `height_pt` (points), seeded with
-    /// the default master / styles / swatches a parsed IDML carries.
-    /// Backs the editor's File ▸ New — the engine synthesises the blank
-    /// IDML package and loads it through the normal parse path, so the
-    /// result is identical in shape to `LoadDocument` (and `source_idml`
-    /// is populated for save-back). `font` is the optional default-font
-    /// fallback (the editor's auto-loaded Inter) so text the user then
-    /// types has glyph metrics, mirroring `LoadDocument`. Returns
-    /// `DocumentLoaded` (success) or `LoadFailed`.
+    /// Replace the active document with a freshly-minted EMPTY one, its pages
+    /// sized `width_pt` × `height_pt` (points), with the default master /
+    /// styles / swatches a parsed IDML carries, loaded through the normal
+    /// parse path, so the result is identical in shape to `LoadDocument`.
+    /// `font` is the optional default-font fallback, as `LoadDocument` takes
+    /// it. Returns `DocumentLoaded` (success) or `LoadFailed`.
     NewBlankDocument {
         width_pt: f32,
         height_pt: f32,
@@ -425,12 +421,14 @@ pub enum MainToWorkerKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
         pages: Option<u32>,
-        /// v81 (engine ADR 1307) — lay the pages out as facing spreads
-        /// (`FacingPages`): page 1 alone as a right-hand page, then
-        /// left/right pairs. Absent: one page per spread.
+        /// v81 (ADR 1307) — facing spreads, page 1 alone as a right-hand page.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         #[tsify(optional)]
         facing_pages: bool,
+        /// v93 — margins, columns, bleed and slug.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        setup: Option<crate::blank::PageSetup>,
         /// v93 (engine ADR 1396) — `add` opens it beside the open documents.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]

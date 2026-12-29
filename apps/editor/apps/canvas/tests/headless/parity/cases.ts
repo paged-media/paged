@@ -854,6 +854,54 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) =>
       `paged.makeAlternates([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], ${q(a.field)})`,
   },
+  {
+    op: "cutPathAt",
+    args: {
+      item: E("polygon", P.quad),
+      point: [350, 301],
+      page: P.page,
+      tolerance: 2,
+    },
+    boa: (a) =>
+      `paged.cutPathAt(${q(A("polygon", P.quad))}, [350, 301], { page: ${q(a.page)}, tolerance: 2 })`,
+  },
+  {
+    op: "insertBarcode",
+    role: "author",
+    args: {
+      pageId: P.page,
+      symbology: "ean13",
+      data: "4006381333931",
+      center: [300, 600],
+    },
+    boa: (a) =>
+      `paged.insertBarcode(${q(a.pageId)}, "ean13", ${q(a.data)}, { center: [300, 600] })`,
+  },
+  {
+    op: "redefineStyle",
+    setup: [
+      {
+        op: "createParagraphStyle",
+        args: { selfId: "ParagraphStyle/lead", name: "Lead" },
+      },
+    ],
+    args: {
+      text: `storyRange:${P.story}@0..5`,
+      style: "style:paragraph/ParagraphStyle/lead",
+    },
+    boa: (a) => `paged.redefineStyle(${q(a.text)}, ${q(a.style)})`,
+  },
+  {
+    op: "createParagraphStyleFrom",
+    role: "author",
+    args: {
+      text: `storyRange:${P.story}@0..5`,
+      name: "Taken",
+      apply: true,
+    },
+    boa: (a) =>
+      `paged.createParagraphStyleFrom(${q(a.text)}, ${q(a.name)}, { apply: true })`,
+  },
   // ----------------------------------------------------------- groups
   {
     op: "createGroup",

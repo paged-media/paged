@@ -1063,5 +1063,7 @@
 //   - Mutations `mergeCells`, `distributeColumns`, `createCellStyleFrom`, `createGuides`,
 //     `moveSwatchesToGroup`, `replaceMaster`, `makeClippingMask`, `releaseClippingMask`,
 //     `clearOverrides`, `insertPolygon`, `editAnchors`, `arrangeArtboards`, `resizeArtboard`,
-//     `setTemplateField` and `makeAlternates`, and `moveGuide.page`. Each reads the document
-//     when it applies and is one undo step, or none when it changes nothing. Additive.
+//     `setTemplateField`, `makeAlternates`, `cutPathAt`, `insertBarcode`, `redefineStyle` and
+//     `createParagraphStyleFrom`, and `moveGuide.page`. Each reads the document when it applies
+//     and is one undo step, or none when it changes nothing. Additive.
+//   - `NewBlankDocument.setup`: margins, columns, bleed and slug, with no edit. Additive.

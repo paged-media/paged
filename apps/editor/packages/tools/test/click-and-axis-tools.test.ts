@@ -60,70 +60,46 @@ const SQUARE = {
 };
 
 describe("Scissors tool", () => {
-  it("a click on an anchor opens the path there (pathOpenAt, the clicked element by hit test) @level:gesture", async () => {
-    covers("tool:paged.tool.scissors");
-    const { fake, g } = harness({
-      hitTest: () => PATH,
-      pathAnchors: () => SQUARE as never,
-    });
-    await g.tool(createScissorsHandler).click([203, 198]).settle();
-    expect(fake.mutations()).toEqual([
-      { op: "pathOpenAt", args: { elementId: PATH, index: 2 } },
-    ]);
+  const cut = (
+    point: [number, number],
+    tolerance = 6,
+  ): Record<string, unknown> => ({
+    op: "cutPathAt",
+    args: { item: PATH, point, page: "page-1", tolerance },
   });
 
-  it("the pick radius is 6 screen px: an anchor 10 pt away is cut at 25% zoom, not at 100% @level:gesture", async () => {
-    for (const [zoom, cuts] of [
-      [0.25, 1],
-      [1, 0],
+  it("a click cuts the clicked path at that point of the page (cutPathAt) @level:gesture", async () => {
+    covers("tool:paged.tool.scissors");
+    const { fake, g } = harness({ hitTest: () => PATH });
+    await g.tool(createScissorsHandler).click([203, 198]).settle();
+    expect(fake.mutations()).toEqual([cut([203, 198])]);
+  });
+
+  it("the pick radius is 6 screen px: 24 pt at 25% zoom, 6 pt at 100% @level:gesture", async () => {
+    for (const [zoom, tolerance] of [
+      [0.25, 24],
+      [1, 6],
     ] as const) {
-      const { fake, g } = harness({
-        zoom,
-        hitTest: () => PATH,
-        pathAnchors: () => SQUARE as never,
-      });
+      const { fake, g } = harness({ zoom, hitTest: () => PATH });
       await g.tool(createScissorsHandler).click([210, 200]).settle();
-      expect(fake.mutations()).toHaveLength(cuts);
+      expect(fake.mutations()).toEqual([cut([210, 200], tolerance)]);
     }
   });
 
   it("falls back to the single selection when the hit test misses; a drag cuts nothing @level:gesture", async () => {
-    const { fake, g } = harness({
-      selection: [PATH],
-      pathAnchors: () => SQUARE as never,
-    });
+    const { fake, g } = harness({ selection: [PATH] });
     await g
       .tool(createScissorsHandler)
       .click([100, 101])
       .drag({ from: [100, 100], to: [150, 150] })
       .settle();
-    expect(fake.mutations()).toEqual([
-      { op: "pathOpenAt", args: { elementId: PATH, index: 0 } },
-    ]);
+    expect(fake.mutations()).toEqual([cut([100, 101])]);
   });
-});
 
-describe("Scissors tool: any point, through the path's transform", () => {
-  it("a click on a segment of a moved path inserts there and opens it, one batch @level:gesture", async () => {
-    covers("tool:paged.tool.scissors");
-    const { fake, g } = harness({
-      hitTest: () => PATH,
-      // The square drawn 50 pt to the right of its own space.
-      pathAnchors: () =>
-        ({ ...SQUARE, itemTransform: [1, 0, 0, 1, 50, 0] }) as never,
-    });
-    await g.tool(createScissorsHandler).click([200, 101]).settle();
-    const [m] = fake.mutations() as {
-      op: string;
-      args: { ops: { op: string; args: Record<string, unknown> }[] };
-    }[];
-    expect(m!.op).toBe("batch");
-    const ops = m!.args.ops;
-    expect(ops.at(-1)).toEqual({
-      op: "pathOpenAt",
-      args: { elementId: PATH, index: 1 },
-    });
-    expect(ops.some((o) => o.op === "pathPointInsert")).toBe(true);
+  it("a click with no path under it and none selected cuts nothing @level:gesture", async () => {
+    const { fake, g } = harness();
+    await g.tool(createScissorsHandler).click([100, 101]).settle();
+    expect(fake.mutations()).toEqual([]);
   });
 });
 

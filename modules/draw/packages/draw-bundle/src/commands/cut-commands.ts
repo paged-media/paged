@@ -21,7 +21,8 @@
 // so a script, the CLI and `host.objects.invoke` reach them through their
 // typed twins. Each runs exactly the tool's own code on the SELECTION
 // (the twins select their `targets` first) and lands as the tool's one
-// undo step. A cut that does nothing throws `failed: <why>`, so a caller
+// undo step; the Scissors' is the engine's `cutPathAt`. A cut that does
+// nothing throws `failed: <why>`, so a caller
 // is never left guessing.
 //
 //   knife       { page, cut: [[x, y], …] }        page pt; page "" = the
@@ -37,7 +38,6 @@ import type {
 
 import { applyKnife } from "./knife";
 import { selectionTopToBottom } from "./pathfinder-region";
-import { applyScissorsAt } from "@paged-media/vector-tools";
 import { applyShapeBuild } from "../handlers/shape-builder";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
@@ -77,6 +77,13 @@ const payloadOf = (p: unknown): Record<string, unknown> =>
 
 const failed = (why: string): never => {
   throw new Error(`failed: ${why}`);
+};
+
+/** The engine's own words for a refusal. */
+const whyRefused = (error: unknown): string => {
+  const what = (error as { details?: { what?: unknown } } | null)?.details
+    ?.what;
+  return typeof what === "string" ? what : JSON.stringify(error);
 };
 
 /** The page an item sits on (the knife's `page: ""`). */
@@ -121,27 +128,17 @@ export async function runScissorsAt(
   const selection = host.selection.get();
   if (selection.length !== 1) failed("select the one path to cut");
   const target = selection[0]!;
-  const page = (await pageOf(host, target)) ?? "";
-  const tolerance =
-    typeof p.tolerance === "number" && p.tolerance > 0 ? p.tolerance : 1;
-  const r = await applyScissorsAt(
-    {
-      pathAnchors: (id) => host.document.pathAnchors(id),
-      async mutate(m) {
-        const out = await host.document.mutate(m);
-        if (!out.applied)
-          host.log.warn(
-            `scissors: the cut was refused: ${JSON.stringify(out.error)}`,
-          );
-        return out.applied;
-      },
+  const out = await host.document.mutate({
+    op: "cutPathAt",
+    args: {
+      item: target,
+      point: point!,
+      ...(typeof p.tolerance === "number" && p.tolerance > 0
+        ? { tolerance: p.tolerance }
+        : {}),
     },
-    target,
-    page,
-    point!,
-    tolerance,
-  );
-  if (!r) failed(`the point is on no cuttable segment of ${String(target.id)}`);
+  });
+  if (!out.applied) failed(whyRefused(out.error));
   return { cut: String(target.id) };
 }
 

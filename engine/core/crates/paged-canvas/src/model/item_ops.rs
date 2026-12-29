@@ -252,10 +252,23 @@ fn followers(spread: &Spread, r: FrameRef, out: &mut Vec<FrameRef>) {
     }
 }
 
+/// A transform as the document stores it. What a turn and the turn back
+/// leave in the linear part, less than an `f32` holds beside the rest of it,
+/// is nothing: the item stands straight again.
+fn narrow(m: Affine64) -> [f32; 6] {
+    let size = m[..4].iter().fold(0.0, |s: f64, v| s.max(v.abs()));
+    let mut out = m.map(|v| v as f32);
+    for (kept, v) in out.iter_mut().zip(&m[..4]) {
+        if v.abs() < size * f64::from(f32::EPSILON) {
+            *kept = 0.0;
+        }
+    }
+    out
+}
+
 /// The write that puts `slot` under the spread-space `change`.
 fn moved(spread: &Spread, slot: FrameRef, change: &Affine64) -> Result<Operation, String> {
     let node = node_of(spread, slot).ok_or("an item with no id cannot be addressed")?;
-    let narrow = |m: Affine64| m.map(|v| v as f32);
     Ok(match slot {
         FrameRef::Group(i) => {
             let composed = wide(composed_transform(spread, i));
