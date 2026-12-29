@@ -224,6 +224,12 @@ impl AssetSource for HostAssets {
         let found = registry.find(&self.fonts, family, style)?;
         registry.face_bytes(&found.face.path)
     }
+
+    fn cmyk_profile(&self, name: &str) -> Option<Bytes> {
+        let bytes = paged_color::profiles::resolve_by_name(name)?;
+        crate::open::check_cmyk_icc(&bytes).ok()?;
+        Some(bytes.into())
+    }
 }
 
 #[cfg(test)]

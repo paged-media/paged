@@ -62,7 +62,7 @@ pub mod pattern;
 pub mod preferences;
 mod text_columns;
 pub use preferences::{CompositingSpace, TransparencyPreference, ViewPreference};
-mod document_setup;
+pub mod document_setup;
 pub mod report;
 pub mod review;
 pub mod script;

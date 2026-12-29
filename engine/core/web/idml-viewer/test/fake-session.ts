@@ -78,6 +78,11 @@ export class FakeSession implements ViewerSessionLike {
     this.fonts.push(family);
   }
 
+  profiles: string[] = [];
+  register_color_profile(name: string): void {
+    this.profiles.push(name);
+  }
+
   page_count(): number {
     return this.layout.pages.length;
   }

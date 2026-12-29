@@ -39,7 +39,9 @@ crate `paged-export-pdf`, written directly on `pdf-writer`, `subsetter` and `xmp
   `ExportPdfBegin` builds the document once more with the glyph table on and parks a
   session, `ExportPdfPage` exports one page per call, `ExportPdfFinish` returns the bytes
   with diagnostics and findings, `ExportPdfCancel` drops the session. The CLI reaches the
-  same session; a `paged-export` binary sits behind the crate's `cli` feature.
+  same session. (Amended 2026-12-29: the `paged-export` binary behind the crate's `cli`
+  feature is gone, and the gate below exports through `paged export`;
+  [ADR 1525](1525-one-rule-for-the-colours-a-document-opens-in.md).)
 
 ## Evidence
 

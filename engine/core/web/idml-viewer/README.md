@@ -35,8 +35,7 @@ await viewer.load("/files/brochure.idml"); // URL | ArrayBuffer | Uint8Array | B
   `renderPageThumbnail(n, { width })` (RGBA8 readback).
 - **Events** — `on("loaded" | "pageChanged" | "zoomChanged" |
 "scrollChanged" | "error", cb)` → unsubscribe function. `loaded` carries
-  `warnings`: what of the document the viewer does not draw as made (code
-  `effect_unsupported`: Add Noise and colour-adjustment effects).
+  `warnings`: what of the document the viewer does not draw as made, below.
 - **Failures** — a lost GPU is asked for again; when the browser grants none
   the viewer emits `GPU_UNAVAILABLE` once and tries again with the next
   frame. `ENGINE_FAILED` is fatal: the engine stopped in the middle of a
@@ -61,7 +60,28 @@ await viewer.load("/files/brochure.idml"); // URL | ArrayBuffer | Uint8Array | B
 
 Fonts: register faces before `load` with
 `viewer.registerFont(family, style, bytes)` — same contract as
-`paged-inspect --font-family`.
+`paged render --font-family`. Text in a family that is not registered shows
+in Inter, which the wasm carries, as `paged render` shows it.
+
+Colour profiles: a document names the CMYK profile it was made for. Register
+it before `load` with `viewer.registerColorProfile(name, bytes)`, under the
+name the document gives it (`"Coated FOGRA39 (ISO 12647-2:2004)"`). Without
+it CMYK colours are converted by formula, which is visibly off, and `load`
+says so. No profile ships with the package: their issuers license them.
+
+With the same faces and profiles the viewer lays every page out exactly as
+`paged render` does. What it draws or shows otherwise it lists in `warnings`,
+each with a `code`:
+
+| Code                             | What                                                                                                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effect_unsupported`             | Add Noise and colour-adjustment effects: the art shows without them                                                                                                         |
+| `approximated`                   | layer blurs, the blend modes only Photoshop has, overprinting ink, transparency groups that blend with what lies under them                                                 |
+| `idml.import.cmykProfileMissing` | the document's CMYK profile is not registered                                                                                                                               |
+| `idml.import.fontSubstituted`    | a face is not registered                                                                                                                                                    |
+| `idml.import.*`                  | a picture that is missing or does not decode, art drawn from its preview, a clipping path, a nested frame that was left out: the entries the editor's import report has too |
+| `web_frames`                     | frames that hold HTML show the content last baked for them                                                                                                                  |
+| `model_fallback`                 | a `.paged` whose native part does not read was opened from its IDML parts                                                                                                   |
 
 Pages are drawn where the document places them, else in one column, one
 page under the other. With `layoutMode: "spreads"` (a `createViewer` option

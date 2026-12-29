@@ -21,7 +21,7 @@
 //!
 //! PDF goes through the same begin/page/finish session the editor's
 //! Export dialog drives, so the CLI and the dialog produce the same
-//! file — and, unlike `paged-export`, it exports the loaded MODEL,
+//! file, and it exports the loaded MODEL,
 //! which means a `.paged` container's native part and anything a
 //! script just authored.
 

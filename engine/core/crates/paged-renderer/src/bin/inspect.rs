@@ -505,46 +505,36 @@ fn main() -> Result<()> {
         None
     };
 
-    // Resolve the CMYK ICC profile bytes — explicit CLI override wins;
-    // otherwise probe the document's declared name against the
-    // host's Adobe ColorSync install. Naive fallback is fine.
-    let cmyk_profile_bytes: Option<Vec<u8>> = match paged_color::profiles::choose(
-        args.cmyk_profile.as_deref(),
-        std::env::var("PAGED_CMYK_PROFILE").ok().as_deref(),
-        document.designmap.color_settings.cmyk_profile.as_deref(),
-    ) {
-        paged_color::profiles::CmykProfileChoice::Explicit(path) => {
-            Some(std::fs::read(&path).with_context(|| format!("read {}", path.display()))?)
+    // The CMYK working space by the rule every surface opens documents by
+    // (engine ADR 1525): a given file, else the document's own names among
+    // the host's installed profiles.
+    use paged_color::profiles::GivenProfile;
+    let env = std::env::var("PAGED_CMYK_PROFILE").ok();
+    let given = paged_color::profiles::given(args.cmyk_profile.as_deref(), env.as_deref());
+    let given_bytes = match &given {
+        Some(GivenProfile::Explicit(path)) => {
+            Some(std::fs::read(path).with_context(|| format!("read {}", path.display()))?)
         }
-        paged_color::profiles::CmykProfileChoice::Env { path, overrode } => {
-            match overrode {
-                Some(declared) => eprintln!(
-                    "color: PAGED_CMYK_PROFILE={} overrides the document's declared {declared:?}",
-                    path.display()
-                ),
-                None => eprintln!("color: using PAGED_CMYK_PROFILE {}", path.display()),
-            }
+        Some(GivenProfile::Env(path)) => {
+            eprintln!("color: using PAGED_CMYK_PROFILE {}", path.display());
             Some(
-                std::fs::read(&path)
+                std::fs::read(path)
                     .with_context(|| format!("read PAGED_CMYK_PROFILE {}", path.display()))?,
             )
         }
-        paged_color::profiles::CmykProfileChoice::Declared(name) => {
-            match paged_color::profiles::resolve_by_name(&name) {
-                Some(bytes) => {
-                    eprintln!("color: using CMYK profile match for {name:?}");
-                    Some(bytes)
-                }
-                None => {
-                    eprintln!(
-                        "color: no CMYK profile match for {name:?}; falling back to naive math"
-                    );
-                    None
-                }
-            }
-        }
-        paged_color::profiles::CmykProfileChoice::Naive => None,
+        None => None,
     };
+    let opening = document
+        .designmap
+        .color_settings
+        .opening_cmyk(given_bytes, paged_color::profiles::resolve_by_name);
+    if let Some(name) = &opening.name {
+        eprintln!("color: using CMYK profile match for {name:?}");
+    }
+    if let Some(name) = &opening.missing {
+        eprintln!("color: no CMYK profile match for {name:?}");
+    }
+    let cmyk_profile_bytes = opening.profile;
 
     let break_page_range = match args.break_page_range.as_deref() {
         Some(s) => {

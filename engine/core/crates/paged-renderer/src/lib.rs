@@ -26,10 +26,20 @@ pub mod container;
 pub mod diagnostics;
 pub mod flow;
 pub mod font_collection;
+pub mod import_losses;
+pub mod open_build;
 pub mod pipeline;
 pub mod resource_provider;
 
 mod module;
+
+/// The face a document shapes with when nobody names one: Inter (SIL Open
+/// Font License 1.1, `corpus/fonts/OFL-inter.txt`), the face the editor
+/// bundles as its default too. The hosts and the viewer hand it to the
+/// build when no `font` is given, so text in a family that is not here
+/// still shows, and the same everywhere; the renderer itself has no
+/// fallback.
+pub const BUNDLED_FONT: &[u8] = include_bytes!("../../../corpus/fonts/Inter.ttf");
 
 pub use asset::{AssetResolver, AssetSource, BytesResolver, ResolvedFont};
 pub use diagnostics::{

@@ -26,10 +26,10 @@
 //!   worker's registry; `LoadDocument` clones that registry into the
 //!   `CanvasOptions` it builds. Register after, and every styled run
 //!   keeps the substitute it was shaped with.
-//! * **A profile after the load needs telling.** The model binds its
-//!   working space at load, matching the designmap's declared
-//!   `CMYKProfile` against the registry, so a profile registered later
-//!   is resolvable but not active until a `SetColorSettings` says so.
+//! * **The working space is the load's to choose.** The engine asks the
+//!   host for the profiles a document names while it loads (engine ADR
+//!   1525), so the first layout has its colours. A profile the options
+//!   name instead is made the working space after the load.
 //!
 //! Getting the second one wrong is not hypothetical: the annual's own
 //! render harness registered a profile the document did not name and
@@ -41,7 +41,7 @@ use std::path::{Path, PathBuf};
 
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::{DocumentHandle, FontEntry};
-use paged_color::profiles::CmykProfileChoice;
+use paged_color::profiles::{given, GivenProfile};
 
 use crate::error::{Error, IoContext, Result};
 use crate::expect_reply;
@@ -49,12 +49,7 @@ use crate::session::{DocSession, Notice};
 
 pub use paged_host_api::options::{FontBinding, OpenOptions};
 
-/// The face a document shapes with when no `font` names one: Inter (SIL
-/// Open Font License 1.1, `corpus/fonts/OFL-inter.txt`), the face the
-/// editor bundles as its default too. Core itself ships no fallback, so
-/// before this a document naming a font the machine lacks rendered its
-/// text blank unless the caller named a fallback.
-pub const BUNDLED_FONT: &[u8] = include_bytes!("../../../corpus/fonts/Inter.ttf");
+pub use paged_renderer::BUNDLED_FONT;
 
 /// An ICC profile whose data colour space is CMYK, or what it is
 /// instead: the check the Node command line makes on `--cmyk-profile`.
@@ -87,9 +82,6 @@ fn read_cmyk_icc(path: &Path, what: &str) -> Result<Vec<u8>> {
         .map_err(|e| Error::invalid(format!("{what} {}: {e}", path.display())))?;
     Ok(bytes)
 }
-
-/// `(bytes to hand the load, profile to register under a name)`.
-type ProfilePlan = (Option<Vec<u8>>, Option<(String, Vec<u8>)>);
 
 /// The checks and reads of [`OpenOptions`] that touch the file system:
 /// the option type is plain data in `paged-host-api`, these are the
@@ -214,51 +206,34 @@ fn listed_files(paths: &[PathBuf]) -> Vec<PathBuf> {
     files
 }
 
-/// `(bytes to hand the load, profile to register under a name)`.
-fn resolve_profile(
-    opts: &OpenOptions,
-    declared: Option<&str>,
-    session: &mut DocSession,
-) -> Result<ProfilePlan> {
-    // A `cmyk_profile` that names a real file is an explicit
-    // override; anything else is a profile NAME.
+/// The CMYK profile the options give, which outranks what the document
+/// names: `cmyk_profile` as a file or as an installed profile's name, else
+/// the file `PAGED_CMYK_PROFILE` names.
+enum Given {
+    File { bytes: Vec<u8>, from_env: bool },
+    Name(String),
+    Nothing,
+}
+
+fn given_profile(opts: &OpenOptions) -> Result<Given> {
     let as_path = opts.cmyk_profile.as_ref().map(PathBuf::from);
-    let cli_path = as_path.filter(|p| p.is_file());
-    let env = std::env::var("PAGED_CMYK_PROFILE").ok();
-    match paged_color::profiles::choose(cli_path.as_deref(), env.as_deref(), declared) {
-        CmykProfileChoice::Explicit(path) => {
-            let bytes = read_cmyk_icc(&path, "--cmyk-profile")?;
-            Ok((Some(bytes), None))
-        }
-        CmykProfileChoice::Env { path, overrode } => {
-            if let Some(declared) = overrode {
-                session.notice(Notice::CmykProfileOverridden { declared });
-            }
-            let bytes = read_cmyk_icc(&path, "PAGED_CMYK_PROFILE")?;
-            Ok((Some(bytes), None))
-        }
-        CmykProfileChoice::Declared(name) => match paged_color::profiles::resolve_by_name(&name) {
-            Some(bytes) => Ok((None, Some((name, bytes)))),
-            None => {
-                session.notice(Notice::CmykProfileNotInstalled { name });
-                Ok((None, None))
-            }
-        },
-        CmykProfileChoice::Naive => {
-            // A NAME was given but named no file and no install.
-            if let Some(name) = &opts.cmyk_profile {
-                match paged_color::profiles::resolve_by_name(name) {
-                    Some(bytes) => return Ok((None, Some((name.clone(), bytes)))),
-                    None => {
-                        return Err(Error::invalid(format!(
-                            "--cmyk-profile {name:?} is neither a file nor an installed profile"
-                        )))
-                    }
-                }
-            }
-            Ok((None, None))
-        }
+    let file = as_path.filter(|p| p.is_file());
+    if let (None, Some(name)) = (&file, &opts.cmyk_profile) {
+        opts.check_cmyk_profile()?;
+        return Ok(Given::Name(name.clone()));
     }
+    let env = std::env::var("PAGED_CMYK_PROFILE").ok();
+    Ok(match given(file.as_deref(), env.as_deref()) {
+        Some(GivenProfile::Explicit(path)) => Given::File {
+            bytes: read_cmyk_icc(&path, "--cmyk-profile")?,
+            from_env: false,
+        },
+        Some(GivenProfile::Env(path)) => Given::File {
+            bytes: read_cmyk_icc(&path, "PAGED_CMYK_PROFILE")?,
+            from_env: true,
+        },
+        None => Given::Nothing,
+    })
 }
 
 impl DocSession {
@@ -303,39 +278,30 @@ impl DocSession {
         let font = opts.fallback_font()?;
         self.set_for_output(opts.for_output);
 
-        // A profile given as a FILE is handed to the load directly —
-        // that is the one input that outranks the registry.
-        let declared = declared_cmyk_profile(&bytes);
-        let (explicit_bytes, register_as) = resolve_profile(opts, declared.as_deref(), self)?;
-
-        if let Some((name, bytes)) = &register_as {
-            let reply = self.send(MainToWorkerKind::RegisterColorProfile {
-                name: name.clone(),
-                bytes: bytes.clone().into(),
-            })?;
-            expect_reply!(reply, WorkerToMainKind::ColorProfileRegistered { .. } => (),
-                format!("register colour profile {name:?}"))?;
-        }
-
+        // A profile given as a file is handed to the load; the ones the
+        // document names the load finds itself, among the host's
+        // (`HostAssets::cmyk_profile`).
+        let given = given_profile(opts)?;
+        let (file, from_env) = match &given {
+            Given::File { bytes, from_env } => (Some(bytes.clone()), *from_env),
+            _ => (None, false),
+        };
         let reply = self.send(MainToWorkerKind::LoadDocument {
             bytes: bytes.into(),
             font,
-            cmyk_icc_profile: explicit_bytes.map(Into::into),
+            cmyk_icc_profile: file.map(Into::into),
             first_pages: None,
             open: None,
         })?;
         let handle = expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h,
             format!("load {name}"))?;
 
-        // The load activates a registered profile only when the
-        // document named it. When we registered one the document did
-        // not name, say so explicitly.
-        if let Some((name, _)) = register_as {
-            let active = self
-                .model()
-                .ok()
-                .and_then(|m| m.color_settings_state().cmyk_profile_name.clone());
-            if active.as_deref() != Some(name.as_str()) {
+        let color = self.model()?.color_settings_state();
+        let (active, missing) = (color.cmyk_profile_name.clone(), color.missing.clone());
+        match given {
+            // One the document did not name is made its working space, as
+            // part of opening it: nothing for an undo to take back.
+            Given::Name(name) if active.as_ref() != Some(&name) => {
                 let settings = paged_canvas::channel::Mutation::SetColorSettings {
                     cmyk_profile_name: Some(name.clone()),
                     rgb_policy: None,
@@ -345,12 +311,23 @@ impl DocSession {
                     bpc: Some(true),
                     output_intent_profile_name: None,
                 };
-                // Part of opening it: nothing for an undo to take back.
                 self.model_mut()?
                     .apply_opening_setting(&settings)
                     .map_err(|e| {
                         Error::engine(format!("make {name:?} the working space: {e:?}"))
                     })?;
+            }
+            Given::Name(_) => {}
+            Given::File { .. } if from_env => {
+                if let Some(declared) = self.model()?.declared_cmyk_profile() {
+                    self.notice(Notice::CmykProfileOverridden { declared });
+                }
+            }
+            Given::File { .. } => {}
+            Given::Nothing => {
+                if let Some(name) = missing {
+                    self.notice(Notice::CmykProfileNotInstalled { name });
+                }
             }
         }
 
@@ -382,34 +359,6 @@ impl DocSession {
     }
 }
 
-/// One entry of a package, read within the import's limits.
-fn package_entry(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).ok()?;
-    let entry = zip.by_name(name).ok()?;
-    let declared = entry.size();
-    idml_import::zip_budget::ReadBudget::for_entry()
-        .read::<idml_import::ParseError>(name, declared, entry)
-        .ok()
-}
-
-/// The `CMYKProfile` a package's designmap declares, if any. Read
-/// straight off the container so it is known BEFORE the load that has
-/// to be told about it, and the two entries alone: the load reads the rest.
-fn declared_cmyk_profile(bytes: &[u8]) -> Option<String> {
-    let mimetype = package_entry(bytes, "mimetype")?;
-    if std::str::from_utf8(&mimetype).ok()?.trim() != "application/vnd.adobe.indesign-idml-package"
-    {
-        return None;
-    }
-    let designmap = package_entry(bytes, "designmap.xml")?;
-    let text = String::from_utf8_lossy(&designmap);
-    let at = text.find("CMYKProfile=\"")? + "CMYKProfile=\"".len();
-    let rest = &text[at..];
-    let end = rest.find('"')?;
-    let name = rest[..end].trim();
-    (!name.is_empty() && name != "$ID/").then(|| name.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -425,32 +374,6 @@ mod tests {
             Err("is a RGB profile, not CMYK".into())
         );
         assert!(check_cmyk_icc(b"").unwrap_err().contains("0 bytes"));
-    }
-
-    /// The declared profile is what the whole package read gave.
-    #[test]
-    fn the_declared_profile_is_read_from_the_package_alone() {
-        use std::io::Write as _;
-        let package = |mimetype: &str, designmap: Option<&str>| {
-            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-            let options = zip::write::SimpleFileOptions::default();
-            zip.start_file("mimetype", options).unwrap();
-            zip.write_all(mimetype.as_bytes()).unwrap();
-            if let Some(designmap) = designmap {
-                zip.start_file("designmap.xml", options).unwrap();
-                zip.write_all(designmap.as_bytes()).unwrap();
-            }
-            zip.finish().unwrap().into_inner()
-        };
-        const IDML: &str = "application/vnd.adobe.indesign-idml-package";
-        let named = Some(r#"<Document CMYKProfile="Coated FOGRA39" />"#);
-        let declared = declared_cmyk_profile(&package(IDML, named));
-        assert_eq!(declared.as_deref(), Some("Coated FOGRA39"));
-        let unnamed = Some(r#"<Document CMYKProfile="$ID/" />"#);
-        assert_eq!(declared_cmyk_profile(&package(IDML, unnamed)), None);
-        assert_eq!(declared_cmyk_profile(&package(IDML, None)), None);
-        assert_eq!(declared_cmyk_profile(&package("other", named)), None);
-        assert_eq!(declared_cmyk_profile(b"no package"), None);
     }
 
     /// The faces registered are those the scan finds, and a changed file is

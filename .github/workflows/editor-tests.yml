@@ -121,6 +121,7 @@ on:
       - "tooling/js/bun-react-compiler.ts"
       - ".github/actions/engine-wasm/**"
       - ".github/actions/module-wasm/**"
+      - ".github/actions/paged-cli/**"
       - ".github/actions/wasm-tools/**"
       - ".github/workflows/editor-tests.yml"
       - "tests/integration/**"
@@ -171,6 +172,7 @@ on:
       - "tooling/js/bun-react-compiler.ts"
       - ".github/actions/engine-wasm/**"
       - ".github/actions/module-wasm/**"
+      - ".github/actions/paged-cli/**"
       - ".github/actions/wasm-tools/**"
       - ".github/workflows/editor-tests.yml"
       - "tests/integration/**"
@@ -225,6 +227,20 @@ env:
   FULL: ${{ github.event_name == 'schedule' || inputs.full == true }}
 
 jobs:
+  # The native `paged` of this revision, built once for the run. The headless
+  # editor's parity suite (job `checks`) measures its CLI and MCP columns with
+  # it (docs/development/surface-parity.md).
+  paged-cli:
+    name: paged (the native command line)
+    runs-on: ubuntu-latest
+    # Seconds on a cache hit; a cold release build of the engine, about 20
+    # minutes, otherwise.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: paged
+        uses: ./.github/actions/paged-cli
+
   # Static guards that need only the editor repo itself — no plugin
   # siblings, no corpus/core checkout, no browser. These scripts all
   # EXISTED but ran in no CI job (audit 02 E8'): the boot-time
@@ -237,6 +253,11 @@ jobs:
   # lint.yml.
   checks:
     name: checks (boot-coi + thresholds + guards)
+    # The headless editor drives the native `paged`. A build of it that fails
+    # must not hide the other checks: this job still runs, and stops at the
+    # download below.
+    needs: paged-cli
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     # Seconds of checks; a cold engine or module wasm build (a cache miss)
     # takes the rest.
@@ -505,9 +526,30 @@ jobs:
       # The headless editor (apps/canvas/tests/headless): the shell, the
       # client and the real engine under bun test, no browser. Commands,
       # editor.* automation, Boa scripts and plugin hosts asserted against
-      # the canonical model dump, and the cross-surface parity suite.
+      # the canonical model dump, and the cross-surface parity suite. That
+      # suite runs every case through the native `paged` too (`paged invoke`,
+      # `paged script`, `paged mcp`); without the binary it would report those
+      # columns unavailable, so this lane, which has it, requires it.
+      - name: the native paged of this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: paged-cli
+          path: ${{ runner.temp }}/paged-cli
+      - name: make it executable (an artifact loses the bit)
+        run: chmod +x "$RUNNER_TEMP/paged-cli/paged"
       - name: headless editor
+        env:
+          PAGED_CLI_BIN: ${{ runner.temp }}/paged-cli/paged
+          PAGED_REQUIRE_PAGED_CLI: "1"
         run: bun run test:headless --reporter=junit --reporter-outfile="$RUNNER_TEMP/editor-junit/headless.bun.xml"
+      # The published viewer's wasm, held to the same binary: it lays every
+      # page out as `paged` does (engine ADR 1525).
+      - name: the viewer's bundle lays out what paged does
+        working-directory: engine/core/web/idml-viewer
+        env:
+          PAGED_CLI_BIN: ${{ runner.temp }}/paged-cli/paged
+          PAGED_REQUIRE_PAGED_CLI: "1"
+        run: bun test --timeout 60000 --preload ../../../../tooling/js/bun-test-setup.ts test/bundle.test.ts
       # A seam may not outlive the gap it names: a capability lands and
       # the UI still says it is missing, which is the same lie as
       # claiming an unbuilt feature works, only harder to notice.
@@ -1378,7 +1420,7 @@ jobs:
   # (.github/workflows/scheduled-failure-issue.yml). Scheduled runs only.
   notify:
     name: issue on a failing scheduled run
-    needs: [checks, surface, playwright, publish]
+    needs: [paged-cli, checks, surface, playwright, publish]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
       actions: read

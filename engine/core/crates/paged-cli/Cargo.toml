@@ -34,8 +34,8 @@ paged-snippet = { path = "../paged-snippet" }
 # The document lane. `paged-canvas` brings the CPU rasterizer (its
 # default `cpu` feature) and, through it, the renderer, the PDF
 # exporter, mutate, store and colour — so this leaf crate can hold every
-# subcommand without the dependency cycle that keeps `paged-inspect` and
-# `paged-export` in separate binaries.
+# subcommand without the dependency cycle that keeps `paged-inspect` in a
+# binary of its own.
 paged-canvas = { path = "../paged-canvas" }
 # The template policy's roles (`template` in the session, `serve`).
 paged-template = { path = "../paged-template" }

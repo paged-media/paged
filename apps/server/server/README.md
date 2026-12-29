@@ -187,8 +187,10 @@ With no editor tab connected, engine tools run headless:
   ```
 
   The build context is the repository root (`image_build_context`): the Dockerfile copies
-  `engine/core` from it. It is not in the local config, because `wrangler dev` would then need a Docker daemon.
-  The image has not been built yet.
+  the engine's Cargo workspace from it (`engine/core`, `modules`, `platform/shared`). It is not in the
+  local config, because `wrangler dev` would then need a Docker daemon.
+  `.github/workflows/server-engine-image.yml` builds the image and exports a PDF through it; it
+  has not been deployed yet.
 
 ## Live relay
 

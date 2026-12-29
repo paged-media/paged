@@ -61,10 +61,17 @@ fn viewer_build_matches_stock_build_document_for_every_page() {
         };
         let document = idml_import::import_idml_doc(&bytes).expect("open fixture");
 
-        let viewer =
-            paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
-        let stock =
-            pipeline::build_document(&document, &PipelineOptions::default()).expect("stock build");
+        let viewer = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+            .expect("viewer_build")
+            .built;
+        // What the viewer sets on purpose: the bundled face, no nonprinting
+        // items. `paged-host`'s `viewer` test holds it to `paged render`.
+        let options = PipelineOptions {
+            font: Some(paged_renderer::BUNDLED_FONT),
+            omit_nonprinting: true,
+            ..PipelineOptions::default()
+        };
+        let stock = pipeline::build_document(&document, &options).expect("stock build");
 
         assert_eq!(
             viewer.pages.len(),
@@ -95,12 +102,14 @@ fn digest_is_order_and_content_sensitive() {
         );
     };
     let document = idml_import::import_idml_doc(&bytes).expect("open fixture");
-    let built =
-        paged_sdk::viewer_build(&document, None, &BytesResolver::new()).expect("viewer_build");
+    let built = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
+        .expect("viewer_build")
+        .built;
 
     // Re-building yields identical digests (determinism)…
     let again = paged_sdk::viewer_build(&document, None, &BytesResolver::new())
-        .expect("viewer_build again");
+        .expect("viewer_build again")
+        .built;
     for (a, b) in built.pages.iter().zip(again.pages.iter()) {
         assert_eq!(
             a.list.digest(),

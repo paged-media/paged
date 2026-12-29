@@ -63,9 +63,9 @@ pub struct OpenOptions {
     /// not set, and the host says so.
     pub no_default_font: bool,
     /// A CMYK profile: a file path, or a name resolved against the
-    /// installed profiles. Absent, `PAGED_CMYK_PROFILE`, then the
-    /// document's own declared profile name, become the working space;
-    /// absent all three, colour is naive maths.
+    /// installed profiles. Absent, `PAGED_CMYK_PROFILE`, then the profile
+    /// the document was saved with, then the one it declares, become the
+    /// working space (engine ADR 1525); absent all, colour is naive maths.
     pub cmyk_profile: Option<String>,
     /// Folders of faces the host's font registry serves on demand (engine
     /// ADR 1331): a face is read when a document asks for its family, not

@@ -1,0 +1,142 @@
+name: server / engine image
+concurrency:
+  # A newer push to a pull request cancels the older run. Main pushes share
+  # one group per event type: a running main run always finishes, and a newer
+  # push replaces the one still waiting, so direct pushes queue at most one.
+  # A re-dispatch on the same wip/* branch cancels its older dispatched run,
+  # running or not: only a work branch's newest commit needs checking.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, github.event_name) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/wip/')) }}
+
+# The container image of paged.server's headless engine
+# (apps/server/server/engine/Dockerfile, server ADR 953): built as a
+# deployment builds it, then called once as the server calls it. `POST /run`
+# brings a document and asks for a PDF, and a PDF must come back. Nothing is
+# pushed to a registry. The binary itself is tested by the engine's own
+# engine_serve tests; this holds the image around it.
+#
+# Not a job of `server / rust`, which answers in minutes on every engine
+# change: the image compiles the whole engine cold. It runs when something it
+# can break on changes (the Dockerfile, a manifest or lockfile of the Cargo
+# workspace, the toolchain, the server's own crates), and once a week for the
+# rest: the base images, and a source file that starts to read something the
+# Dockerfile does not copy. That the COPY lines cover the workspace is checked
+# on every push (tooling/ci/engine-workspace-paths.test.mjs).
+on:
+  workflow_dispatch:
+  schedule:
+    # Mondays, 04:53 UTC.
+    - cron: "53 4 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - "apps/server/server/engine/**"
+      - ".github/workflows/server-engine-image.yml"
+      - "engine/core/Cargo.toml"
+      - "engine/core/Cargo.lock"
+      - "engine/core/rust-toolchain.toml"
+      - "engine/core/crates/*/Cargo.toml"
+      - "modules/**/Cargo.toml"
+      - "platform/shared/*/Cargo.toml"
+      # `paged serve`: the command, the HTTP server and the host behind it.
+      - "engine/core/crates/paged-cli/src/**"
+      - "engine/core/crates/paged-serve/**"
+      - "engine/core/crates/paged-host/**"
+      - "engine/core/crates/paged-host-api/**"
+  pull_request:
+    paths:
+      - "apps/server/server/engine/**"
+      - ".github/workflows/server-engine-image.yml"
+      - "engine/core/Cargo.toml"
+      - "engine/core/Cargo.lock"
+      - "engine/core/rust-toolchain.toml"
+      - "engine/core/crates/*/Cargo.toml"
+      - "modules/**/Cargo.toml"
+      - "platform/shared/*/Cargo.toml"
+      # `paged serve`: the command, the HTTP server and the host behind it.
+      - "engine/core/crates/paged-cli/src/**"
+      - "engine/core/crates/paged-serve/**"
+      - "engine/core/crates/paged-host/**"
+      - "engine/core/crates/paged-host-api/**"
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: build the image, export a PDF through it
+    runs-on: ubuntu-latest
+    # A cold release build of the engine, 13 to 20 minutes.
+    timeout-minutes: 75
+    env:
+      IMAGE: paged-engine
+      # A designed price list, not a blank page: opening it, laying it out and
+      # writing it all happen in the container.
+      DOCUMENT: apps/editor/apps/canvas/demos/assets/price-list.paged
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The command the Dockerfile's header names. BuildKit sends only the
+      # trees the Dockerfile copies, less Dockerfile.dockerignore.
+      - name: docker build
+        run: docker build --progress=plain -f apps/server/server/engine/Dockerfile -t "$IMAGE" .
+
+      - name: what the image holds (layer sizes)
+        run: docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE"
+
+      # The image's own entry point, `paged engine-serve` on 8080.
+      - name: start the container
+        run: |
+          set -euo pipefail
+          docker run --detach --name engine --publish 127.0.0.1:8080:8080 "$IMAGE"
+          for _ in $(seq 60); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/healthz; then
+              echo "the service answers /healthz"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::the engine never answered /healthz"
+          exit 1
+
+      - name: "POST /run: export a document as PDF"
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base64 -w0 "$GITHUB_WORKSPACE/$DOCUMENT" > document.b64
+          jq -n --rawfile file document.b64 '{file: $file, export: "pdf"}' > call.json
+          status=$(curl -sS -o answer.json -w '%{http_code}' \
+            -H 'content-type: application/json' --data-binary @call.json \
+            http://127.0.0.1:8080/run)
+          if [ "$status" != 200 ] || [ "$(jq -r '.error' answer.json)" != null ]; then
+            echo "::error::POST /run answered $status: $(jq -c 'del(.file)' answer.json | head -c 1000)"
+            exit 1
+          fi
+          if [ "$(jq -r '.format' answer.json)" != pdf ]; then
+            echo "::error::the answer is not a pdf export: $(jq -c 'del(.file)' answer.json)"
+            exit 1
+          fi
+          jq -r '.file' answer.json | base64 -d > out.pdf
+          if [ "$(head -c 5 out.pdf)" != "%PDF-" ] || ! tail -c 16 out.pdf | grep -q '%%EOF'; then
+            echo "::error::what came back is not a whole PDF"
+            exit 1
+          fi
+          echo "a PDF of $(stat -c %s out.pdf) bytes came back"
+
+      - name: the engine's log
+        if: ${{ !cancelled() }}
+        run: docker logs engine || true
+
+  # A failing scheduled run has no author looking at it: it opens (or
+  # updates) an issue instead, and the first green one closes it
+  # (.github/workflows/scheduled-failure-issue.yml). Scheduled runs only.
+  notify:
+    name: issue on a failing scheduled run
+    needs: [image]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    permissions:
+      actions: read
+      issues: write
+    uses: ./.github/workflows/scheduled-failure-issue.yml
+    with:
+      failed: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

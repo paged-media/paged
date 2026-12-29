@@ -95,8 +95,10 @@ made the working space with `SetColorSettings` **after** load, because
 the model binds its profile at load. Getting either backwards produces
 a document that looks right in the log and wrong on the page.
 
-When `--cmyk-profile` is absent the document's own declared profile name
-is resolved and registered under that name.
+When `--cmyk-profile` is absent, the file `$PAGED_CMYK_PROFILE` names is
+used, else the profile the document asks for by name, among the host's
+installed ones: the working space it was saved with, then the one it
+declares (engine ADR 1525).
 
 **Core ships no fallback face.** Text whose family no registered font
 answers for is not shaped, and an unshaped page renders white. The CLI

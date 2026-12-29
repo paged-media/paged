@@ -22,7 +22,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-369 codes in 25 components.
+370 codes in 26 components.
 
 ## doc/docx-lower
 
@@ -137,14 +137,6 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `idml.image.link`                   | dropped      | Image link `<value>` on `<value>` is missing from the export — the IDML exporter does not yet serialise \<Image>/\<Link> for a placed image.                                                                                                |
 | `idml.imageAdjustment.anchored`     | dropped      | An image filter stack on an anchored frame is a paged-native construct IDML cannot carry; InDesign shows the picture unadjusted and the stack is not kept.                                                                                  |
 | `idml.imageAdjustment.label`        | approximated | Image filter stack on \<kind> `<value>` (\<value>) is a paged-native construct — IDML has no adjustment on a placed picture, so InDesign shows it unadjusted.                                                                               |
-| `idml.import.clippingPath`          | approximated | A placed image's clipping path is not applied; the image is drawn unclipped.                                                                                                                                                                |
-| `idml.import.contentUnrenderable`   | dropped      | Placed content has no interpreter here (a format the engine cannot draw), so it is not shown.                                                                                                                                               |
-| `idml.import.drawnFromPreview`      | approximated | Placed art is drawn from its embedded preview, not from the art itself.                                                                                                                                                                     |
-| `idml.import.fontSubstituted`       | approximated | A font the document sets text in is not available; a substitute face sets it.                                                                                                                                                               |
-| `idml.import.imageUndecoded`        | dropped      | A placed graphic's bytes do not decode, so the frame shows no image.                                                                                                                                                                        |
-| `idml.import.linkMissing`           | dropped      | A placed graphic's link resolves to nothing, so the frame shows no image.                                                                                                                                                                   |
-| `idml.import.nestedFrame`           | dropped      | A frame nested in another frame in a way this editor cannot hold was left out.                                                                                                                                                              |
-| `idml.import.pageNumbering`         | info         | Page numbers are computed by a fallback rule, not the section's own numbering.                                                                                                                                                              |
 | `idml.legacy`                       | dropped      | A loss an older version kept as a plain sentence (before the codes); the sentence is the message.                                                                                                                                           |
 | `idml.lineEnd.office`               | approximated | Office line ends on `<value>` have no IDML form — they are written as InDesign's nearest arrowheads.                                                                                                                                        |
 | `idml.lineEnd.officeAnchored`       | dropped      | Office line ends on anchored frame `<id>` have no IDML form — the anchored frame keeps no line end, so InDesign shows the line without its heads.                                                                                           |
@@ -241,6 +233,20 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `psd.group-mask`       | dropped      | A layer group's mask is not carried.                                                                 |
 | `psd.hidden`           | info         | A hidden layer (not placed).                                                                         |
 | `psd.vector-mask`      | dropped      | A layer's vector mask is not carried.                                                                |
+
+## engine/paged-renderer
+
+| Code                              | Severity     | Meaning                                                                                                                                                                                      |
+| --------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idml.import.clippingPath`        | approximated | A placed image's clipping path is not applied; the image is drawn unclipped.                                                                                                                 |
+| `idml.import.cmykProfileMissing`  | approximated | The CMYK profile the document asks for is not available on this surface; its CMYK and spot colours are converted with the profile the file declares, or by formula when that is missing too. |
+| `idml.import.contentUnrenderable` | dropped      | Placed content has no interpreter here (a format the engine cannot draw), so it is not shown.                                                                                                |
+| `idml.import.drawnFromPreview`    | approximated | Placed art is drawn from its embedded preview, not from the art itself.                                                                                                                      |
+| `idml.import.fontSubstituted`     | approximated | A font the document sets text in is not available; a substitute face sets it.                                                                                                                |
+| `idml.import.imageUndecoded`      | dropped      | A placed graphic's bytes do not decode, so the frame shows no image.                                                                                                                         |
+| `idml.import.linkMissing`         | dropped      | A placed graphic's link resolves to nothing, so the frame shows no image.                                                                                                                    |
+| `idml.import.nestedFrame`         | dropped      | A frame nested in another frame in a way this editor cannot hold was left out.                                                                                                               |
+| `idml.import.pageNumbering`       | info         | Page numbers are computed by a fallback rule, not the section's own numbering.                                                                                                               |
 
 ## engine/paged-svg
 

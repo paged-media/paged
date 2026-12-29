@@ -54,4 +54,4 @@ pub use descriptor::{
 pub use tree::{build_tree, FrameEntry, InspectorTree, PageEntry, SpreadEntry};
 
 #[cfg(feature = "render")]
-pub use render::render_page_png;
+pub use render::{open_document, render_page_png};

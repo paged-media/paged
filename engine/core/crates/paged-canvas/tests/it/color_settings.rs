@@ -28,6 +28,11 @@ use std::io::Write;
 use paged_canvas::{channel::Mutation, CanvasModel, CanvasOptions, ColorProfileEntry};
 
 fn small_idml() -> Vec<u8> {
+    small_idml_with(|part| part.to_string())
+}
+
+/// [`small_idml`] with `edit` applied to its spread.
+fn small_idml_with(edit: impl Fn(&str) -> String) -> Vec<u8> {
     let mut buf = Vec::new();
     {
         let mut zip = zip::ZipWriter::new(std::io::Cursor::new(&mut buf));
@@ -66,15 +71,15 @@ fn small_idml() -> Vec<u8> {
         )
         .unwrap();
         zip.start_file("Spreads/Spread_s1.xml", opts).unwrap();
-        zip.write_all(
-            br#"<?xml version="1.0" encoding="UTF-8"?>
+        let spread = edit(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
 <idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="13.1">
 <Spread Self="s1" PageCount="1">
 <Page Self="p1" Name="1" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 0 0"/>
 <Rectangle Self="r1" FillColor="Color/cyan" GeometricBounds="50 50 200 200" ItemTransform="1 0 0 1 0 0"/>
 </Spread></idPkg:Spread>"#,
-        )
-        .unwrap();
+        );
+        zip.write_all(spread.as_bytes()).unwrap();
         zip.finish().unwrap();
     }
     buf
@@ -166,6 +171,84 @@ fn designmap_profile_name_activates_a_matching_registered_profile() {
         model.color_preview("Color/cyan").unwrap().rgb_hex,
         bare.color_preview("Color/cyan").unwrap().rgb_hex,
     );
+}
+
+/// A host with one installed profile.
+#[derive(Debug)]
+struct Installed(&'static str, Vec<u8>);
+
+impl paged_renderer::AssetSource for Installed {
+    fn cmyk_profile(&self, name: &str) -> Option<bytes::Bytes> {
+        (name == self.0).then(|| self.1.clone().into())
+    }
+}
+
+/// Engine ADR 1525 — the engine asks the host for the profiles a document
+/// and a setting name; nothing has to register them first.
+#[test]
+fn the_host_serves_the_profiles_a_document_and_a_setting_name() {
+    let Some(profile) = find_profile() else {
+        skip!(
+            Resource::Icc,
+            "{}",
+            paged_color::test_profiles::NO_PROFILE_HINT
+        );
+    };
+    let open = |installed: &'static str| {
+        let opts = CanvasOptions {
+            asset_source: Some(std::sync::Arc::new(Installed(installed, profile.clone()))),
+            ..CanvasOptions::default()
+        };
+        CanvasModel::load("doc1", &small_idml(), opts).expect("load")
+    };
+    let declared = open("Test CMYK Profile");
+    let color = declared.color_settings_state();
+    assert_eq!(
+        color.cmyk_profile_name.as_deref(),
+        Some("Test CMYK Profile")
+    );
+    assert_eq!(color.missing, None);
+    assert!(declared.icc_bytes().is_some());
+
+    let mut other = open("House Coated");
+    assert!(other.icc_bytes().is_none());
+    other
+        .apply_mutation(&Mutation::SetColorSettings {
+            cmyk_profile_name: Some("House Coated".into()),
+            rgb_policy: None,
+            intent: None,
+            bpc: None,
+            output_intent_profile_name: None,
+        })
+        .expect("the host has it");
+    assert!(other.icc_bytes().is_some());
+    assert_eq!(other.color_settings_state().missing, None);
+}
+
+/// Engine ADR 1525 — a document whose profile is not here says so, once,
+/// and only where a page draws a CMYK colour.
+#[test]
+fn a_profile_that_is_not_here_is_in_the_import_report() {
+    let losses = |idml: &[u8]| {
+        CanvasModel::load("doc1", idml, CanvasOptions::default())
+            .expect("load")
+            .import_losses()
+            .into_iter()
+            .filter(|l| l.code == "idml.import.cmykProfileMissing")
+            .map(|l| l.message)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        losses(&small_idml()),
+        [
+            "the document's CMYK profile \"Test CMYK Profile\" is not available here; \
+          its CMYK colours show by formula"
+        ]
+    );
+    let rgb = small_idml_with(|part| {
+        part.replace(r#"FillColor="Color/cyan""#, r#"FillColor="Color/labvivid""#)
+    });
+    assert!(losses(&rgb).is_empty());
 }
 
 #[test]
