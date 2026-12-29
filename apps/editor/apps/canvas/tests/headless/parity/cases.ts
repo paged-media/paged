@@ -65,8 +65,8 @@ export interface ParityCase {
    *  (`paged.object.group`), with the selection it needs. */
   command?: { id: string; select: Array<{ kind: string; id: string }> };
   /** The session's role for the setup and every door (the editor's when
-   *  absent): `author` for a case whose setup writes a template policy,
-   *  which only the template's author may (engine ADR 1000). */
+   *  absent): `author` for a case that writes what only a template's author
+   *  may: a template policy (engine ADR 1000), the XML structure. */
   role?: "author";
 }
 
@@ -2139,29 +2139,34 @@ export const PARITY_CASES: readonly ParityCase[] = [
   },
   {
     op: "tagItem",
+    role: "author",
     args: TAGGED_ITEM.args,
     boa: (a) => `paged.tagItem(${q(a.item)}, ${q(a.tag)}, ${q(a.selfId)})`,
   },
   {
     op: "untagItem",
+    role: "author",
     setup: [TAGGED_ITEM],
     args: { item: P.frame },
     boa: (a) => `paged.untagItem(${q(a.item)})`,
   },
   {
     op: "tagRange",
+    role: "author",
     args: TAGGED_RANGE.args,
     boa: (a) =>
       `paged.tagRange(${q(a.storyId)}, ${a.start}, ${a.end}, ${q(a.tag)}, ${q(a.selfId)})`,
   },
   {
     op: "untagRange",
+    role: "author",
     setup: [TAGGED_RANGE],
     args: { element: "dxWord" },
     boa: (a) => `paged.untagRange(${q(a.element)})`,
   },
   {
     op: "setXmlAttribute",
+    role: "author",
     setup: [TAGGED_ITEM],
     args: { element: "dxLogo", name: "label", value: "Hero" },
     boa: (a) =>
