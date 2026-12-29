@@ -1,0 +1,6 @@
+$ paged export doc.paged --format pdf -o c.docx
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the format pdf contradicts c.docx: name it .pdf, not .docx

@@ -1,0 +1,6 @@
+$ paged export doc.paged --format docx -o x
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: unsupported format "docx" (idml|paged|pdf)

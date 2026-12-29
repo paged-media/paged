@@ -1,0 +1,6 @@
+$ paged new --format pdf -o x.pdf
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: x.pdf cannot be written: a new document is a .paged or an .idml
