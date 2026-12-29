@@ -370,6 +370,28 @@ describe("export", () => {
     expect(bytes.toString("latin1")).toMatch(/\/Type\s*\/Page\b/);
   });
 
+  it("PDF: --pages counts from 1, as `paged` does", async () => {
+    const out = join(tmp.dir, "first.pdf");
+    const first = await cli([
+      "export",
+      fx.paged,
+      "--pages",
+      "1",
+      "-o",
+      out,
+      NP,
+    ]);
+    expect(first.code).toBe(0);
+    expect(
+      readFileSync(out)
+        .toString("latin1")
+        .match(/\/Type\s*\/Page\b/g),
+    ).toHaveLength(1);
+    const none = await cli(["export", fx.paged, "--pages", "0", "-o", out, NP]);
+    expect(none.code).toBe(2);
+    expect(none.json.error.message).toContain("from 1");
+  });
+
   it("IDML: an IDML package that reopens with the same content", async () => {
     const out = join(tmp.dir, "out.idml");
     const r = await cli(["export", fx.paged, "-o", out, NP]);
