@@ -392,7 +392,7 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             let options: RenderOptions =
                 serde_json::from_value(given).map_err(|e| BadCall(format!("`render`: {e}")))?;
             let format =
-                paged_host::render::ImageFormat::of(&options, std::path::Path::new("page.png"))?;
+                paged_host::render::ImageFormat::of(&options, std::path::Path::new("page"))?;
             let (file, key) = match format {
                 paged_host::render::ImageFormat::Png => (scratch.join("page.png"), "png"),
                 paged_host::render::ImageFormat::Jpeg => (scratch.join("page.jpg"), "jpeg"),

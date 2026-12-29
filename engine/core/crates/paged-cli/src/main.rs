@@ -23,6 +23,8 @@
 //! generated from it (`crates/paged-cli/cli.json`). This file is the
 //! dispatch and nothing else.
 
+use std::process::ExitCode;
+
 use anyhow::Result;
 use clap::Parser;
 use paged_cli::cli::{Cli, Command, GenCommand};
@@ -48,8 +50,30 @@ fn quiet_broken_pipe() {
     }));
 }
 
-fn main() -> Result<()> {
+/// An output whose name and format do not agree is a usage error, as an
+/// argument the parser refuses is: exit 2 (engine ADR 1526).
+fn names_no_output(e: &anyhow::Error) -> bool {
+    e.chain()
+        .filter_map(|c| c.downcast_ref::<paged_host::Error>())
+        .any(|e| e.kind() == paged_host::ErrorKind::Output)
+}
+
+fn main() -> ExitCode {
     quiet_broken_pipe();
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) if names_no_output(&e) => {
+            eprintln!("error: {e:#}");
+            ExitCode::from(2)
+        }
+        Err(e) => {
+            eprintln!("Error: {e:?}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
     match Cli::parse().command {
         Command::Render {
             doc,
@@ -184,7 +208,7 @@ fn main() -> Result<()> {
             columns,
             gutter,
         )
-        .and_then(|spec| paged_cli::new::run(&spec, &out, &format)),
+        .and_then(|spec| paged_cli::new::run(&spec, &out, format.as_deref())),
         Command::Gen { what } => match what {
             GenCommand::Emit { sample, out } => paged_cli::gen::emit(&sample, &out),
             GenCommand::EmitAll { out } => paged_cli::gen::emit_all(&out),

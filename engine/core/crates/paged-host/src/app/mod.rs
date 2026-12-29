@@ -387,11 +387,17 @@ impl App {
 
     /// Save to the native `to`, or to the file the document was opened from
     /// or last saved to. With `copy` the document keeps its file and its
-    /// unsaved state. Answers the file written.
+    /// unsaved state. A name another format's files have is refused (engine
+    /// ADR 1526). Answers the file written.
     pub fn save_file(&mut self, doc: DocHandle, to: Option<&Path>, copy: bool) -> Result<PathBuf> {
         let d = self.doc(doc)?;
         let target = match to {
-            Some(p) => p.to_path_buf(),
+            Some(p) => {
+                // An InDesign script saves under InDesign's names (PM-0022 §3).
+                let own = ["paged", "idml", "indd", "indt"];
+                crate::output::check_file(p, "paged", &own)?;
+                p.to_path_buf()
+            }
             None => d.file.clone().ok_or_else(|| {
                 Error::invalid(format!("{} is untitled: name a path to save it to", d.name))
             })?,
@@ -434,6 +440,7 @@ impl App {
         format: ExportFormat,
         pdf: &PdfExportOptions,
     ) -> Result<u64> {
+        format.check_name(path)?;
         let bytes = self.export_bytes(doc, format, pdf)?;
         crate::write_whole(path, &bytes)?;
         Ok(bytes.len() as u64)

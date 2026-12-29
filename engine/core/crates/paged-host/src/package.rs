@@ -65,9 +65,10 @@ impl Packaged {
     }
 }
 
-/// Refuse a package folder that exists and is not empty: a package goes
-/// into a new folder.
+/// Refuse a package folder called as a file is (`x.zip`, engine ADR 1526),
+/// or one that exists and is not empty: a package goes into a new folder.
 pub fn check_folder(out: &Path) -> Result<()> {
+    crate::output::check_folder_name(out, "a package")?;
     if out.exists()
         && std::fs::read_dir(out)
             .io_context(|| format!("read {}", out.display()))?

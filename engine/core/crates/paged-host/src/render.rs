@@ -30,8 +30,9 @@ use paged_canvas::snapshot::{SnapshotBackground, SnapshotClip, SnapshotFormat, S
 use paged_canvas::{DocumentHandle, ElementId, PageId, MAX_SNAPSHOT_SIDE_PX};
 pub use paged_host_api::options::{RenderOptions, DEFAULT_DPI, DEFAULT_PAGE};
 
-use crate::error::{Error, Result};
+use crate::error::{Error, ErrorKind, Result};
 use crate::expect_reply;
+use crate::output;
 use crate::session::DocSession;
 use crate::whole::write_whole;
 
@@ -153,27 +154,36 @@ pub enum ImageFormat {
 }
 
 impl ImageFormat {
-    /// The options' `format`, else the path's extension (`.jpg`,
-    /// `.jpeg`), else PNG.
+    /// The options' `format`, else the one the extension of the file `out`
+    /// names (`.png`, `.jpg`, `.jpeg`), else PNG for a name without one. A
+    /// name another format's files have is refused (engine ADR 1526).
     pub fn of(options: &RenderOptions, out: &Path) -> Result<Self> {
-        match options.format.as_deref() {
-            Some("png") => Ok(ImageFormat::Png),
-            Some("jpeg" | "jpg") => Ok(ImageFormat::Jpeg),
-            Some(other) => Err(Error::invalid(format!(
-                "format {other:?}: an image is png or jpeg"
-            ))),
-            None => Ok(
-                match out
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .map(str::to_ascii_lowercase)
-                    .as_deref()
-                {
-                    Some("jpg" | "jpeg") => ImageFormat::Jpeg,
-                    _ => ImageFormat::Png,
-                },
-            ),
+        let named = match crate::link::extension(out).as_str() {
+            "png" => Some(ImageFormat::Png),
+            "jpg" | "jpeg" => Some(ImageFormat::Jpeg),
+            _ => None,
+        };
+        let asked = match options.format.as_deref() {
+            Some("png") => ImageFormat::Png,
+            Some("jpeg" | "jpg") => ImageFormat::Jpeg,
+            Some(other) => {
+                return Err(Error::new(
+                    ErrorKind::Output,
+                    format!("format {other:?}: an image is png or jpeg"),
+                ))
+            }
+            // A folder takes a file per image, named by the format.
+            None if out.is_dir() || out.extension().is_none() => ImageFormat::Png,
+            None => return named.ok_or_else(|| output::not_written(out, ".png or .jpg")),
+        };
+        if !out.is_dir() {
+            let (format, own): (_, &[&str]) = match asked {
+                ImageFormat::Png => ("png", &["png"]),
+                ImageFormat::Jpeg => ("jpeg", &["jpg", "jpeg"]),
+            };
+            output::check_file(out, format, own)?;
         }
+        Ok(asked)
     }
 
     fn extension(self) -> &'static str {
@@ -823,9 +833,17 @@ mod tests {
             ..RenderOptions::default()
         };
         assert_eq!(
-            ImageFormat::of(&jpeg, Path::new("a.png")).unwrap(),
+            ImageFormat::of(&jpeg, Path::new("a")).unwrap(),
             ImageFormat::Jpeg
         );
+        assert_eq!(
+            ImageFormat::of(&opts, Path::new("a")).unwrap(),
+            ImageFormat::Png
+        );
+        for (options, out) in [(&jpeg, "a.png"), (&jpeg, "a.pdf"), (&opts, "a.pdf")] {
+            let e = ImageFormat::of(options, Path::new(out)).unwrap_err();
+            assert_eq!(e.kind(), ErrorKind::Output, "{e}");
+        }
         assert!(check_options(
             &RenderOptions {
                 transparent: true,

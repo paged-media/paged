@@ -34,6 +34,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::expect_reply;
+use crate::output;
 use crate::session::{DocSession, Notice};
 
 /// A format a document exports to.
@@ -68,20 +69,31 @@ impl ExportFormat {
     /// The format a path's extension names, so naming the output file
     /// is enough.
     pub fn for_path(path: &Path) -> Result<Self> {
-        match path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(str::to_ascii_lowercase)
-            .as_deref()
-        {
-            Some("pdf") => Ok(ExportFormat::Pdf),
-            Some("idml") => Ok(ExportFormat::Idml),
-            Some("paged") => Ok(ExportFormat::Paged),
-            _ => Err(Error::invalid(format!(
-                "cannot tell the format of {} — name it .pdf, .idml or .paged",
-                path.display()
-            ))),
-        }
+        Self::parse(&crate::link::extension(path))
+            .ok_or_else(|| output::not_written(path, ".pdf, .idml or .paged"))
+    }
+
+    /// The format `out` is written in: the one `asked` for, else the one
+    /// its extension names, else `default` for a name without an extension
+    /// (`book`, `/dev/stdout`). A name another format's files have is
+    /// refused, asked for or not: `c.docx` never receives a PDF.
+    pub fn for_output(asked: Option<&str>, out: &Path, default: Self) -> Result<Self> {
+        let Some(asked) = asked else {
+            return match out.extension() {
+                None => Ok(default),
+                Some(_) => Self::for_path(out),
+            };
+        };
+        let format =
+            Self::parse(asked).ok_or_else(|| output::unknown_format(asked, "idml|paged|pdf"))?;
+        format.check_name(out)?;
+        Ok(format)
+    }
+
+    /// Refuse to write this format under a name whose extension is another
+    /// format's.
+    pub fn check_name(self, out: &Path) -> Result<()> {
+        output::check_file(out, self.as_str(), &[self.as_str()])
     }
 }
 
@@ -276,10 +288,48 @@ mod tests {
             ExportFormat::Paged
         );
         let err = ExportFormat::for_path(Path::new("out.png")).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Output);
         assert!(err.to_string().contains("name it .pdf, .idml or .paged"));
         for f in [ExportFormat::Idml, ExportFormat::Paged, ExportFormat::Pdf] {
             assert_eq!(ExportFormat::parse(f.as_str()), Some(f));
         }
+    }
+
+    #[test]
+    fn an_output_is_written_in_the_format_its_name_says() {
+        let format =
+            |asked, out: &str| ExportFormat::for_output(asked, Path::new(out), ExportFormat::Pdf);
+        assert_eq!(format(None, "book.idml").unwrap(), ExportFormat::Idml);
+        assert_eq!(format(None, "book.PAGED").unwrap(), ExportFormat::Paged);
+        assert_eq!(format(Some("pdf"), "b.pdf").unwrap(), ExportFormat::Pdf);
+        // No extension: the default, or what is asked for.
+        for out in ["book", "/dev/stdout"] {
+            assert_eq!(format(None, out).unwrap(), ExportFormat::Pdf, "{out}");
+        }
+        // An extension that names no format is part of the name, and does
+        // not say what to write.
+        for out in ["book", "book.v2"] {
+            assert_eq!(format(Some("idml"), out).unwrap(), ExportFormat::Idml);
+        }
+        let refused = |asked, out: &str| {
+            let e = format(asked, out).unwrap_err();
+            assert_eq!(e.kind(), ErrorKind::Output, "{e}");
+            e.to_string()
+        };
+        assert_eq!(
+            refused(None, "c.docx"),
+            "c.docx cannot be written: name it .pdf, .idml or .paged, not .docx"
+        );
+        assert!(refused(None, "book.v2").ends_with("not .v2"));
+        assert_eq!(
+            refused(Some("pdf"), "book.idml"),
+            "the format pdf contradicts book.idml: name it .pdf, not .idml"
+        );
+        refused(Some("pdf"), "c.docx");
+        assert_eq!(
+            refused(Some("docx"), "book"),
+            "unsupported format \"docx\" (idml|paged|pdf)"
+        );
     }
 
     #[test]

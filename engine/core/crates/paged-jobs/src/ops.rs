@@ -811,9 +811,7 @@ fn write_out(
             Some(_) => return Err(invalid("`render` is an object")),
             None => Map::new(),
         };
-        if format == "jpeg" {
-            base.insert("format".into(), json!("jpeg"));
-        }
+        base.insert("format".into(), json!(format));
         if let Some(dpi) = w.dpi {
             base.insert("dpi".into(), json!(dpi));
         }

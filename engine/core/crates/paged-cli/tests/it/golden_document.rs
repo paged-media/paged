@@ -166,9 +166,23 @@ fn export() {
     fx.run(&["export", "doc.paged"])
         .code(2)
         .golden("paged export", "usage-no-out");
-    fx.run(&["export", "doc.paged", "--format", "docx", "-o", "x.docx"])
-        .code(1)
-        .golden("paged export", "input-unsupported-format");
+    // An output's name and its format agree, or nothing is written (ADR 1526).
+    for (case, args) in [
+        (
+            "usage-unsupported-format",
+            &["--format", "docx", "-o", "x"][..],
+        ),
+        ("usage-unwritable-name", &["-o", "c.docx"]),
+        (
+            "usage-format-contradicts-name",
+            &["--format", "pdf", "-o", "c.docx"],
+        ),
+    ] {
+        fx.run(&[&["export", "doc.paged"], args].concat())
+            .code(2)
+            .golden("paged export", case);
+    }
+    assert!(!fx.exists("c.docx"));
     fx.run(&["export", "missing.paged", "-o", "x.pdf"])
         .code(1)
         .golden("paged export", "input-missing-doc");
@@ -317,6 +331,10 @@ fn package() {
     fx.run(&["package", "doc.paged"])
         .code(2)
         .golden("paged package", "usage-no-out");
+    fx.run(&["package", "doc.paged", "-o", "x.zip"])
+        .code(2)
+        .golden("paged package", "usage-file-name");
+    assert!(!fx.exists("x.zip"));
     fx.run(&["package", "missing.paged", "-o", "failed"])
         .code(1)
         .golden("paged package", "input-missing-doc");
@@ -382,8 +400,14 @@ fn new() {
         .code(1)
         .golden("paged new", "input-bad-size");
     fx.run(&["new", "--format", "pdf", "-o", "x.pdf"])
-        .code(1)
-        .golden("paged new", "input-bad-format");
+        .code(2)
+        .golden("paged new", "usage-bad-format");
+    fx.run(&["new", "-o", "named.idml"])
+        .code(0)
+        .golden("paged new", "idml-by-name");
+    assert!(!zip_entries(&fx.read("named.idml"))
+        .iter()
+        .any(|n| n.starts_with("paged/")));
     fx.run(&["new", "-o", "letter.paged"])
         .code(0)
         .golden("paged new", "letter-paged");
