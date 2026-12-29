@@ -37,6 +37,8 @@
 //   click 1st anchor → close the path (commit { open: false })
 //   Enter            → commit the open path (≥ 2 anchors)
 //   Escape           → cancel
+//   Backspace        → take the last anchor back; the run is over when
+//                      none it placed is left
 //
 // v2 — EXISTING PATHS. v1 could only author a NEW path. With a hit
 // description on the event (which the HOST computes — the machine never
@@ -209,7 +211,7 @@ export type PenEvent =
       hits?: readonly PenHit[];
     }
   | { type: "up"; point: Vec2; modifiers: PenModifiers; sample?: PenSample }
-  | { type: "key"; key: "Enter" | "Escape" };
+  | { type: "key"; key: "Enter" | "Escape" | "Backspace" };
 
 export interface PenCommit {
   anchors: AnchorTriple[];
@@ -741,7 +743,22 @@ export class PenMachine {
     }
   }
 
-  private onKey(key: "Enter" | "Escape"): PenSnapshot {
+  /** Take the last anchor back. The one a button still holds is not placed
+   *  yet, and stays. A picked-up endpoint is the other path's: without an
+   *  anchor after it there is nothing left to continue with. */
+  private takeBack(): PenSnapshot {
+    if (this.pointerDown) return this.snapshot(null);
+    this.anchors.pop();
+    this.pressures.pop();
+    if (this.anchors.length > (this.origin ? 1 : 0)) return this.snapshot(null);
+    this.anchors = [];
+    this.pressures = [];
+    this.done = true;
+    return this.snapshot(null);
+  }
+
+  private onKey(key: "Enter" | "Escape" | "Backspace"): PenSnapshot {
+    if (key === "Backspace") return this.takeBack();
     if (key === "Escape") {
       this.done = true;
       this.anchors = [];

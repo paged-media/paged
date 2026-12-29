@@ -98,7 +98,8 @@ export interface DrawPress {
   move(e: CanvasPointerEvent): void;
   /** What was drawn, both points snapped; null for a click. */
   up(e: CanvasPointerEvent): Promise<DrawSample | null>;
-  /** Space, while the press is held. True when the key was taken. */
+  /** Space, while the press is held. True when the key was taken. The event
+   *  goes on: held past the release, the key is the Hand's (D-09). */
   key(e: KeyboardEvent): boolean;
   /** Is a press drawing (past the click distance)? */
   drawing(): boolean;
@@ -327,7 +328,6 @@ export function createDrawPress(host: DrawPressHost): DrawPress {
     },
     key(e) {
       if (e.key !== " " || !press) return false;
-      e.preventDefault();
       if (press.carry) return true;
       press.carry = { from: press.raw, start: press.start, end: press.end };
       host.paged()?.overlaySignals.setSnapLines?.([]);

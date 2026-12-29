@@ -1201,6 +1201,15 @@ describe("inside an edit context the object verbs do not apply", () => {
     expect(deleteKeyApplies(gradient("freeformPoints"))).toBe(false);
     expect(deleteKeyApplies(gradient("freeformLines"))).toBe(false);
     expect(deleteKeyApplies(gradient("linear"))).toBe(true);
+    // While the Pen draws, the selection is the path drawn before.
+    const pen = (path?: string) => ({
+      tool: { effectiveTool: "paged.tool.pen" },
+      toolSettings: { getValue: () => path },
+    });
+    for (const applies of [deleteKeyApplies, nudgeKeyApplies]) {
+      expect(applies(pen("2 points"))).toBe(false);
+      expect(applies(pen())).toBe(true);
+    }
     expect(
       nudgeKeyApplies({
         overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },

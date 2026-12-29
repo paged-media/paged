@@ -29,7 +29,15 @@ import { createPencilHandler } from "../src/handlers/pencil-tool";
 import { createPenHandler } from "../src/handlers/pen-tool";
 import { penCursor } from "../src/handlers/pen-states";
 import { createTypeHandler } from "../src/handlers/type-tool";
-import { harness, lastPreview, leaves, ops, previews, rb } from "./support";
+import {
+  harness,
+  lastPreview,
+  leaves,
+  onCanvas,
+  ops,
+  previews,
+  rb,
+} from "./support";
 
 type Anchor = { anchor: number[]; left: number[]; right: number[] };
 const insertedAnchors = (fake: ReturnType<typeof harness>["fake"]) =>
@@ -41,6 +49,7 @@ const insertedAnchors = (fake: ReturnType<typeof harness>["fake"]) =>
 const A: [number, number] = [100, 100];
 const B: [number, number] = [220, 160];
 const C: [number, number] = [150, 260];
+const TEXT = { kind: "textFrame", id: "t" };
 
 describe("Pen tool", () => {
   it("three clicks and Enter commit ONE open insertPath of three corner anchors (painted, selected) @level:gesture", async () => {
@@ -66,6 +75,23 @@ describe("Pen tool", () => {
     for (const a of path.anchors)
       expect([a.left, a.right]).toEqual([a.anchor, a.anchor]);
     expect(lastPreview(fake)).toBeNull();
+  });
+
+  it("Backspace and Delete take the last point back; the path drawn before stays @level:gesture", async () => {
+    const { fake, g } = harness();
+    await g.tool(createPenHandler).click(A).click(B).key("Enter").settle();
+    expect(leaves(fake).filter((m) => m.op === "insertPath")).toHaveLength(1);
+    await g.click([300, 300]).click([340, 390]).click([420, 300]).settle();
+    await g.key("Backspace").settle();
+    expect(lastPreview(fake)).toMatchObject({
+      anchors: [{ anchor: [300, 300] }, { anchor: [340, 390] }],
+    });
+    await g.key("Delete").key("Backspace").settle();
+    expect(lastPreview(fake)).toBeNull();
+    // Nothing in progress: Enter has nothing to commit.
+    await g.key("Enter").settle();
+    expect(leaves(fake).filter((m) => m.op === "insertPath")).toHaveLength(1);
+    expect(ops(fake)).not.toContain("removeElement");
   });
 
   it("a click on the first anchor closes the path @level:gesture", async () => {
@@ -423,6 +449,57 @@ describe("Type tool (the drag)", () => {
       {
         op: "insertTextFrame",
         args: { pageId: "page-1", bounds: [600, 500, 700, 700] },
+      },
+    ]);
+  });
+
+  it("Escape takes the frame back, and the release makes nothing @level:gesture", async () => {
+    const { fake, g } = harness();
+    await g
+      .tool(createTypeHandler)
+      .drag({ from: [100, 100], to: [300, 160], release: false })
+      .settle();
+    expect(lastPreview(fake)).not.toBeNull();
+    await g.key("Escape").settle();
+    expect(lastPreview(fake)).toBeNull();
+    await g.move([320, 180]).up([320, 180]).settle();
+    expect(lastPreview(fake)).toBeNull();
+    expect(fake.mutations()).toEqual([]);
+  });
+
+  it("a text answer that comes after the release still pulls out nothing @level:gesture", async () => {
+    let answer = () => {};
+    const late = new Promise<void>((r) => (answer = r));
+    const { fake, g } = harness();
+    const send = fake.shell.client.send.bind(fake.shell.client);
+    fake.shell.client.send = (async (m: Parameters<typeof send>[0]) => {
+      const reply = await send(m);
+      if (m.kind !== "hitTest") return reply;
+      await late;
+      return {
+        ...reply,
+        payload: { ...(reply as { payload: object }).payload, element: TEXT },
+      };
+    }) as typeof send;
+    await g
+      .tool(createTypeHandler)
+      .drag({ from: [100, 100], to: [300, 160] })
+      .settle();
+    answer();
+    await g.settle();
+    expect(fake.mutations()).toEqual([]);
+  });
+
+  it("begun on the pasteboard it pulls a frame out there; Shift makes it square @level:gesture", async () => {
+    const { fake, g } = harness();
+    await g
+      .tool(() => onCanvas(createTypeHandler()))
+      .drag({ from: [700, 100], to: [800, 160], mods: ["shift"] })
+      .settle();
+    expect(fake.mutations()).toEqual([
+      {
+        op: "insertTextFrame",
+        args: { pageId: "page-1", bounds: [100, 700, 200, 800] },
       },
     ]);
   });

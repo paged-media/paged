@@ -127,6 +127,43 @@ describe("PenMachine — drags (smooth anchors)", () => {
   });
 });
 
+describe("PenMachine — Backspace takes the last anchor back", () => {
+  const click = (m: PenMachine, point: [number, number]) => {
+    m.handle({ type: "down", point, modifiers: NONE });
+    return m.handle({ type: "up", point, modifiers: NONE });
+  };
+  const back = (m: PenMachine) => m.handle({ type: "key", key: "Backspace" });
+
+  it("one at a time; the first one ends the run with nothing to commit", () => {
+    const m = machine();
+    click(m, [10, 10]);
+    click(m, [50, 10]);
+    click(m, [50, 50]);
+    let snap = back(m);
+    expect(snap.anchors.map((a) => a.anchor)).toEqual([
+      [10, 10],
+      [50, 10],
+    ]);
+    expect(snap.pressures).toHaveLength(2);
+    expect(snap.active).toBe(true);
+    // The next anchor follows the one that is last now.
+    snap = click(m, [90, 90]);
+    expect(snap.anchors).toHaveLength(3);
+    back(m);
+    back(m);
+    snap = back(m);
+    expect(snap).toMatchObject({ active: false, commit: null, plan: null });
+    expect(snap.anchors).toEqual([]);
+  });
+
+  it("not while the button holds an anchor", () => {
+    const m = machine();
+    click(m, [10, 10]);
+    m.handle({ type: "down", point: [50, 10], modifiers: NONE });
+    expect(back(m).anchors).toHaveLength(2);
+  });
+});
+
 describe("PenMachine — closing + preview", () => {
   it("clicking the first anchor closes the path", () => {
     const m = machine();

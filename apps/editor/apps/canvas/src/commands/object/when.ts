@@ -109,13 +109,23 @@ const ARTBOARD_TOOL_ID = "paged.tool.artboard";
 const MESH_TOOL_ID = "paged.tool.mesh";
 const GRADIENT_SWATCH_TOOL_ID = "paged.tool.gradientSwatch";
 
+/** The Pen's (same reason). */
+const PEN_TOOL_ID = "paged.tool.pen";
+
+/** Is the Pen drawing a path? Its bar says how many points it has. */
+const penDraws = (s: KeyOwnerState | null): boolean =>
+  s?.tool?.effectiveTool === PEN_TOOL_ID &&
+  s.toolSettings?.getValue?.(PEN_TOOL_ID, "path") != null;
+
 /** True while the tool in hand takes Backspace/Delete for its own parts:
  *  the Page tool (the armed page), the Artboard tool (the selected
- *  artboard), the Mesh tool (the selected mesh
+ *  artboard), the Pen while it draws (the last point; the selection is the
+ *  path drawn before), the Mesh tool (the selected mesh
  *  point) and the Gradient Swatch tool in a freeform mode (the selected
  *  gradient point; WP7.2). */
 function toolOwnsDeleteKeys(s: KeyOwnerState | null): boolean {
   const tool = s?.tool?.effectiveTool;
+  if (penDraws(s)) return true;
   if (
     tool === PAGE_TOOL_ID ||
     tool === ARTBOARD_TOOL_ID ||
@@ -145,12 +155,14 @@ export const deleteKeyApplies = (state: unknown): boolean =>
  * The ARROW keys, on top of `objectVerbApplies`: while a tool is
  * drawing (the rubber band is up) or a marquee is open, the arrows
  * belong to that drag — the Rectangle tool grids its frame with them,
- * and says so ("the selection doesn't nudge while we gridify").
+ * and says so ("the selection doesn't nudge while we gridify"). While the
+ * Pen draws, the selection is the path drawn before.
  */
 export const nudgeKeyApplies = (state: unknown): boolean => {
   const signals = (state as KeyOwnerState | null)?.overlaySignals;
   return (
     objectVerbApplies(state) &&
+    !penDraws(state as KeyOwnerState | null) &&
     signals?.toolPreview == null &&
     signals?.marqueeRect == null
   );
