@@ -40,6 +40,7 @@ export {
   type HarnessOptions,
   type HeadlessHost,
   type HeadlessHostHandle,
+  type HostFace,
   type RecordedContribution,
   type ContributionCategory,
   type CategoryDrift,

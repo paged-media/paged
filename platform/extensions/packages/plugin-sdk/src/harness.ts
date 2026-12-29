@@ -474,6 +474,10 @@ export interface HeadlessHost {
   /** ADR 1117 — the documents open beside each other: open one more, switch
    *  and close, as the user does with their tabs. */
   readonly documents: HeadlessDocuments;
+  /** Give the session faces from the host's font sources: every later load
+   *  lays out in them, and a document that is open is laid out again where
+   *  they serve its text. */
+  registerFonts(faces: readonly HostFace[]): void;
   /** Load an IDML package into the headless document. Resolves to the
    *  loaded page ids (or throws on a parse failure). */
   load(idml: Uint8Array): Promise<string[]>;
@@ -527,14 +531,25 @@ let seqCounter = 1;
 interface RegistryFace {
   family: string;
   style: string | null;
-  bytes: number[];
+  bytes: number[] | Uint8Array;
   owner: string | null;
+}
+
+/** A face the host serves its documents (`HeadlessHost.registerFonts`). */
+export interface HostFace {
+  family: string;
+  /** `null` serves every style no other face of the family does. */
+  style: string | null;
+  /** The font file. */
+  bytes: Uint8Array;
 }
 
 /** ADR 330 — the two halves of every document load: `begin` drops the
  *  open document's faces (and answers them), `end` takes the load's reply
  *  and gives them back when the load failed. */
 interface DocumentLoads {
+  /** Give the session a face. Throws when the engine refuses it. */
+  face(face: HostFace): void;
   begin(): RegistryFace[];
   end(reply: WorkerToMain, dropped: RegistryFace[]): void;
   shown(docId: string | null): void;
@@ -612,16 +627,28 @@ function makeEngineEditor(
   const documentScope = (payload: unknown): boolean =>
     ((payload as { scope?: string } | null | undefined)?.scope ??
       "document") === "document";
-  const registerFace = (face: RegistryFace): boolean => {
-    const reply = dispatch("registerFont", {
-      family: face.family,
-      style: face.style,
-      bytes: face.bytes,
-      scope: "document",
-    });
-    if (reply.kind !== "fontRegistered") return false;
+  const sendFace = (face: RegistryFace): WorkerToMain =>
+    face.bytes instanceof Uint8Array && worker.registerFontDirect
+      ? (JSON.parse(
+          worker.registerFontDirect(
+            seqCounter++,
+            face.family,
+            face.style,
+            face.bytes,
+            "document",
+          ),
+        ) as WorkerToMain)
+      : dispatch("registerFont", {
+          family: face.family,
+          style: face.style,
+          bytes: Array.from(face.bytes),
+          scope: "document",
+        });
+  const registerFace = (face: RegistryFace): WorkerToMain | null => {
+    const reply = sendFace(face);
+    if (reply.kind !== "fontRegistered") return null;
     registry.push(face);
-    return true;
+    return reply;
   };
   /** Keep the ledger in step with a message the engine answered. */
   const note = (kind: string, payload: unknown, reply: WorkerToMain): void => {
@@ -650,6 +677,13 @@ function makeEngineEditor(
     }
   };
   const loads: DocumentLoads = {
+    face(face) {
+      const reply = registerFace({ ...face, owner: null });
+      if (!reply)
+        throw new Error(`the engine refused a face of ${face.family}`);
+      // An open document was laid out again in it.
+      if (openDocId !== null) fanOut(reply);
+    },
     begin() {
       const dropped = registry.filter((f) => f.owner !== null);
       if (dropped.length === 0) return dropped;
@@ -1506,6 +1540,7 @@ export async function createHeadlessHost(
     willSave,
     toolSettings,
     documents: several.surface,
+    registerFonts: (faces) => faces.forEach((face) => loads.face(face)),
     async load(idml: Uint8Array): Promise<string[]> {
       // loadDirect mirrors the worker's post-load resolve step.
       return landed(loadDirect(idml));

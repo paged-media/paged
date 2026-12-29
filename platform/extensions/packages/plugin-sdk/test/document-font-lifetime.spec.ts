@@ -28,7 +28,8 @@
 // than answering held); File ▸ New drops it too; reopening the same bytes
 // brings it back only through the bundle's own `onDidOpen` path; a face the
 // host registered for the session outlives every document; a load that fails
-// keeps the open document's faces; no open document is a refusal. And on a
+// keeps the open document's faces; no open document is a refusal;
+// `registerFonts` gives the session faces before a load and after one. And on a
 // fake host: the SDK forwards to the client's document-scoped registration
 // and advertises `@2` only when the client has one.
 
@@ -222,6 +223,25 @@ describe("a document face lives as long as its document (ADR 330, headless host)
     await openNaming(h);
     expect(await registryHolds(h.host, "Session Face")).toBe(true);
     expect(await registryHolds(h.host, FAMILY)).toBe(false);
+  });
+
+  it("the host gives its session faces, before a load or after one", async () => {
+    const face = { family: FAMILY, style: null, bytes: FACE };
+    h = await createHeadlessHost({ console: silent });
+    // After the load: the open document is laid out again in it.
+    await openNaming(h);
+    expect(await missing(h.host)).toBe(true);
+    h.registerFonts([face]);
+    expect(await missing(h.host)).toBe(false);
+    // It is the session's, so the next document has it from the start.
+    await openNaming(h);
+    expect(await missing(h.host)).toBe(false);
+    h.dispose();
+
+    h = await createHeadlessHost({ console: silent });
+    h.registerFonts([face]);
+    await openNaming(h);
+    expect(await missing(h.host)).toBe(false);
   });
 
   it("a load that fails leaves the open document with its faces", async () => {
