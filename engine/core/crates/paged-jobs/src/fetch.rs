@@ -289,8 +289,9 @@ impl fmt::Display for OriginRule {
 }
 
 /// What one surface may fetch from and upload to (see the module
-/// documentation).
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// documentation). It travels as JSON to a job's instance.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "PolicyWire", into = "PolicyWire")]
 pub struct FetchPolicy {
     origins: Vec<OriginRule>,
     /// Whether a host may resolve to a loopback, private or link-local
@@ -307,6 +308,45 @@ impl Default for FetchPolicy {
             private_addresses: false,
             limits: FetchLimits::default(),
         }
+    }
+}
+
+/// A [`FetchPolicy`] as JSON.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PolicyWire {
+    origins: Vec<String>,
+    private_addresses: bool,
+    max_bytes: u64,
+    timeout_ms: u64,
+    max_redirects: usize,
+}
+
+impl From<FetchPolicy> for PolicyWire {
+    fn from(p: FetchPolicy) -> PolicyWire {
+        PolicyWire {
+            origins: p.origins(),
+            private_addresses: p.private_addresses,
+            max_bytes: p.limits.max_bytes,
+            timeout_ms: u64::try_from(p.limits.timeout.as_millis()).unwrap_or(u64::MAX),
+            max_redirects: p.limits.max_redirects,
+        }
+    }
+}
+
+impl TryFrom<PolicyWire> for FetchPolicy {
+    type Error = String;
+
+    fn try_from(w: PolicyWire) -> Result<FetchPolicy, String> {
+        FetchPolicy::new(
+            &w.origins,
+            w.private_addresses,
+            FetchLimits {
+                max_bytes: w.max_bytes,
+                timeout: Duration::from_millis(w.timeout_ms),
+                max_redirects: w.max_redirects,
+            },
+        )
     }
 }
 
@@ -608,6 +648,27 @@ impl paged_host::data::Fetch for FetchPolicy {
     }
 }
 
+/// The fetch of a host whose operator lists the origins (`paged mcp
+/// --allow-origin`, `paged session --allow-origin`): a run's consent
+/// (`allowOrigins`) is granted for those only, and refused by name for any
+/// other.
+pub fn within(operator: FetchPolicy) -> paged_host::data::FetchFactory {
+    std::sync::Arc::new(move |asked: &[String]| {
+        let mut run = operator.clone();
+        run.origins.clear();
+        for flag in asked {
+            let origin = Origin::parse_flag(flag)?;
+            if !operator.allows(&origin) {
+                return Err(format!(
+                    "the origin {origin} is not one this host was started with (--allow-origin)"
+                ));
+            }
+            run.origins.push(OriginRule::Exact(origin));
+        }
+        Ok(Box::new(run) as Box<dyn paged_host::data::Fetch>)
+    })
+}
+
 /// GET `url` under `policy` into the file `to` (made or replaced).
 /// Answers the bytes written; a failure leaves no file.
 pub fn fetch_to_file(policy: &FetchPolicy, url: &str, to: &Path) -> Result<u64, FetchError> {
@@ -711,7 +772,7 @@ fn timed_out(limit: Duration) -> FetchError {
 }
 
 #[cfg(feature = "client")]
-pub(crate) use client::tls_config;
+pub use client::server_agent;
 
 #[cfg(feature = "client")]
 mod client {
@@ -802,7 +863,7 @@ mod client {
 
     /// rustls on `ring` with the platform's roots (none for plain http,
     /// which needs no trust store).
-    pub fn tls_config(url: &str) -> Result<TlsConfig, String> {
+    fn tls_config(url: &str) -> Result<TlsConfig, String> {
         let roots = if url
             .get(..8)
             .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
@@ -816,6 +877,18 @@ mod client {
             .root_certs(RootCerts::Specific(Arc::new(roots)))
             .unversioned_rustls_crypto_provider(Arc::new(ring_provider()))
             .build())
+    }
+
+    /// The agent a client command reaches the server `base` with, which the
+    /// person named: no policy, and an error status is an answer to read.
+    pub fn server_agent(base: &str, timeout: Duration) -> Result<ureq::Agent, String> {
+        let config = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .user_agent(format!("paged/{}", env!("CARGO_PKG_VERSION")))
+            .timeout_global(Some(timeout))
+            .tls_config(tls_config(base)?)
+            .build();
+        Ok(ureq::Agent::new_with_config(config))
     }
 
     fn agent(
@@ -1113,5 +1186,34 @@ mod tests {
         for (ip, want) in cases {
             assert_eq!(non_public(ip.parse().unwrap()), want, "{ip}");
         }
+    }
+
+    /// A host's operator lists the origins; a run is granted those it asks
+    /// for among them, and nothing it does not ask for.
+    #[test]
+    fn a_run_is_granted_what_its_operator_lists() {
+        let operator = FetchPolicy::new(
+            &["https://*.example.com".into(), "https://img.test".into()],
+            false,
+            FetchLimits::default(),
+        )
+        .unwrap();
+        let text = serde_json::to_string(&operator).unwrap();
+        assert_eq!(
+            serde_json::from_str::<FetchPolicy>(&text).unwrap(),
+            operator,
+            "the policy a job's instance gets is the server's"
+        );
+        let grant = within(operator);
+        assert!(grant(&["https://img.test".into()]).is_ok());
+        assert!(grant(&["https://a.example.com".into()]).is_ok());
+        let refused = grant(&["https://other.test".into()]).err().unwrap();
+        assert!(refused.contains("https://other.test"), "{refused}");
+        assert!(grant(&["*".into()]).is_err(), "a run names its origins");
+        let none = grant(&[]).unwrap();
+        assert!(matches!(
+            none.fetch("https://img.test/a.png"),
+            paged_host::data::Fetched::NotListed(_)
+        ));
     }
 }

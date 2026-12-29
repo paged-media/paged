@@ -4321,6 +4321,7 @@ dependencies = [
  "paged-script",
  "paged-serve",
  "paged-snippet",
+ "paged-sync",
  "paged-template",
  "paged-test-resources",
  "paged-wire",
@@ -5181,6 +5182,7 @@ dependencies = [
 name = "paged-repo"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "blake3",
  "fastcdc",
  "flate2",
@@ -5358,6 +5360,19 @@ dependencies = [
  "tsify-next",
  "usvg",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "paged-sync"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "paged-repo",
+ "paged-sync",
+ "serde",
+ "serde_json",
+ "ureq",
+ "zip",
 ]
 
 [[package]]

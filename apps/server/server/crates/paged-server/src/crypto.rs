@@ -62,13 +62,6 @@ pub fn hmac_ok(key: &[u8], data: &[u8], tag: &[u8]) -> bool {
     m.verify_slice(tag).is_ok()
 }
 
-/// Standard (padded) base64, as a model writes it.
-pub fn unb64_std(s: &str) -> Option<Vec<u8>> {
-    base64::engine::general_purpose::STANDARD
-        .decode(s.trim())
-        .ok()
-}
-
 /// The first byte of everything `seal` writes. A sealed object is
 /// `version ‖ nonce (12 bytes) ‖ ciphertext and tag`.
 const SEAL_V1: u8 = 1;

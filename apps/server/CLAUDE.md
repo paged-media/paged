@@ -14,7 +14,8 @@ limits and quotas are decided (ADR 955, amendment of 2026-11-29).
 ## Layout
 
 - `server/` — its own Cargo workspace (own `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`),
-  the Moon project `server`: `crates/paged-server` and `crates/paged-sync`; `engine/` holds
+  the Moon project `server`: `crates/paged-server` and `crates/paged-server-tests` (the
+  client is the engine's `paged-sync`); `engine/` holds
   the headless engine lane's container files (ADR 953).
 
 ## Commands

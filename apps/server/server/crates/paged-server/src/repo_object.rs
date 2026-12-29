@@ -25,7 +25,8 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use paged_repo::{
-    reachable, read_records, Actor, ActorKind, Ctx, Error, Hash, Kind, Policy, Refusal, Repo, Store,
+    reachable, read_records, tools, Actor, ActorKind, Ctx, Error, Hash, Kind, Policy, Refusal,
+    Repo, Store,
 };
 use serde::Deserialize;
 use worker::{
@@ -75,18 +76,8 @@ fn parse(h: &str) -> Option<Hash> {
 
 /// The kernel's verdicts as HTTP.
 fn answer(e: Error) -> Result<Response> {
-    match e {
-        Error::Refused(r) => problem(403, "Refused", &r.to_string()),
-        Error::RefConflict { name, found, .. } => {
-            let found = found
-                .map(|h| h.to_hex())
-                .unwrap_or_else(|| "nothing".into());
-            problem(409, "Ref moved", &format!("`{name}` is at {found}"))
-        }
-        Error::Missing(h) => problem(422, "Objects missing", &format!("upload {h} first")),
-        Error::Tampered(h) => problem(422, "Object does not match its address", &h.to_hex()),
-        other => problem(400, "Bad request", &other.to_string()),
-    }
+    let (status, title, detail) = e.problem();
+    problem(status, title, &detail)
 }
 
 /// What the caller may do here, decided from the policy alone and before any
@@ -825,18 +816,7 @@ impl DurableObject for RepoObject {
                             return problem(404, "Not found", "no such ref");
                         };
                         match tree_of(c) {
-                            Ok(t) => {
-                                let refs: BTreeMap<String, String> = store
-                                    .refs()
-                                    .into_iter()
-                                    .map(|(k, v)| (k, v.to_hex()))
-                                    .collect();
-                                Response::from_json(&serde_json::json!({
-                                    "version": c.to_hex(),
-                                    "refs": refs,
-                                    "parts": t.entries.iter().map(|e| serde_json::json!({ "path": e.path, "size": e.size })).collect::<Vec<_>>(),
-                                }))
-                            }
+                            Ok(t) => Response::from_json(&tools::describe(&c, store.refs(), &t)),
                             Err(e) => answer(e),
                         }
                     }
@@ -845,13 +825,7 @@ impl DurableObject for RepoObject {
                             return problem(404, "Not found", "no such ref");
                         };
                         match (tree_of(a), tree_of(b)) {
-                            (Ok(ta), Ok(tb)) => {
-                                let changes: Vec<serde_json::Value> = paged_repo::diff_trees(&ta, &tb)
-                                    .into_iter()
-                                    .map(|c| serde_json::json!({ "path": c.path, "change": format!("{:?}", c.kind).to_lowercase() }))
-                                    .collect();
-                                Response::from_json(&changes)
-                            }
+                            (Ok(ta), Ok(tb)) => Response::from_json(&tools::changes(&ta, &tb)),
                             (Err(e), _) | (_, Err(e)) => answer(e),
                         }
                     }
@@ -914,20 +888,10 @@ impl DurableObject for RepoObject {
                     return problem(403, "Refused", "writing needs write access");
                 }
                 #[derive(Deserialize)]
-                struct P {
-                    path: String,
-                    #[serde(default)]
-                    text: Option<String>,
-                    #[serde(default)]
-                    base64: Option<String>,
-                    #[serde(default)]
-                    delete: bool,
-                }
-                #[derive(Deserialize)]
                 struct C {
                     branch: String,
                     message: String,
-                    parts: Vec<P>,
+                    parts: Vec<tools::PartEdit>,
                 }
                 let c: C = req.json().await?;
                 let Some(head) = store.get_ref(&c.branch) else {
@@ -944,47 +908,10 @@ impl DurableObject for RepoObject {
                         return problem(422, "Unreadable", "the branch's version could not be read")
                     }
                 };
-                let mut entries: BTreeMap<String, paged_repo::TreeEntry> = base
-                    .entries
-                    .into_iter()
-                    .map(|e| (e.path.clone(), e))
-                    .collect();
-                let mut objects = BTreeMap::new();
-                for part in c.parts {
-                    if part.delete {
-                        entries.remove(&part.path);
-                        continue;
-                    }
-                    let bytes = match (part.text, part.base64) {
-                        (Some(t), _) => t.into_bytes(),
-                        (None, Some(b)) => match crate::crypto::unb64_std(&b) {
-                            Some(b) => b,
-                            None => {
-                                return problem(
-                                    400,
-                                    "Bad part",
-                                    &format!("`{}` is not base64", part.path),
-                                )
-                            }
-                        },
-                        _ => {
-                            return problem(
-                                400,
-                                "Bad part",
-                                &format!("`{}` needs text, base64 or delete", part.path),
-                            )
-                        }
-                    };
-                    let e = paged_repo::part_entry(part.path.clone(), bytes, &mut objects);
-                    entries.insert(part.path, e);
-                }
-                let tree = paged_repo::Tree {
-                    v: 1,
-                    entries: entries.into_values().collect(),
+                let (tree_hash, objects) = match tools::edit_parts(base, c.parts) {
+                    Ok(edited) => edited,
+                    Err(e) => return answer(e),
                 };
-                if let Err(e) = tree.validate() {
-                    return answer(e);
-                }
                 let new = objects
                     .iter()
                     .filter(|(h, _)| !store.has(h))
@@ -1008,9 +935,6 @@ impl DurableObject for RepoObject {
                         small.insert(h, (kind, bytes));
                     }
                 }
-                let tree_bytes = paged_repo::encode(&tree);
-                let tree_hash = paged_repo::address(Kind::Tree, &tree_bytes);
-                small.insert(tree_hash, (Kind::Tree, tree_bytes));
                 let policy =
                     policy.unwrap_or_else(|| Err(Refusal::PolicyInvalid("no policy".into())));
                 let mut repo = Repo::new(store, policy);

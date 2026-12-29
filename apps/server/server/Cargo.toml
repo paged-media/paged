@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/paged-server", "crates/paged-sync"]
+members = ["crates/paged-server", "crates/paged-server-tests"]
 
 [workspace.package]
 version = "0.0.0"
@@ -14,6 +14,7 @@ publish = false
 # from engine/core in this repository (paths relative to this file).
 paged-repo = { path = "../../../engine/core/crates/paged-repo" }
 paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
+paged-sync = { path = "../../../engine/core/crates/paged-sync" }
 paged-mcp = { path = "../../../engine/core/crates/paged-mcp" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

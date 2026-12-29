@@ -1,0 +1,472 @@
+{
+  "documents": [
+    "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"
+  ],
+  "now": 1,
+  "owner": "user:dev",
+  "repo": "studio/brochure",
+  "steps": [
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "detail": "no such repository",
+              "title": "Not found"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 404
+        },
+        {
+          "answer": {
+            "json": [
+              "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2",
+              "ccae84578e307b97b82301651a5e5de147e2679f467c310c1e3a6d9593c6ba4f",
+              "6fc3403ea8d307844a1b2f0e0555bac4d2384ae641f1ea210c9cc796d65d6153",
+              "01ad915d8da11100bb07f2674ef46a3586c3b1f1b25c0adad9782c1c32a25ac1",
+              "817f44c191197fb7b37409cbfb79930fb2aa5fe51a5928f8d19e9499ba7e08a1"
+            ]
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/have",
+          "request": {
+            "json": [
+              "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2",
+              "ccae84578e307b97b82301651a5e5de147e2679f467c310c1e3a6d9593c6ba4f",
+              "6fc3403ea8d307844a1b2f0e0555bac4d2384ae641f1ea210c9cc796d65d6153",
+              "01ad915d8da11100bb07f2674ef46a3586c3b1f1b25c0adad9782c1c32a25ac1",
+              "817f44c191197fb7b37409cbfb79930fb2aa5fe51a5928f8d19e9499ba7e08a1"
+            ]
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "stored": 5
+            }
+          },
+          "method": "PUT",
+          "path": "/v1/w/studio/r/brochure/objects",
+          "request": {
+            "base64": "hGDwJ7qiIkA/3StE6Mcdhyu6sZCnydipFoIfTS30/V3S0QAAAF2OSU7EMBBFr4JqHSHPQy7BARBCZbtCIrAT2UlvWrk79ra3f3xPeMDMJziwUjkbzJ9fE5yVCGaIEckpbR1JZoO3wQnJuNEcNelEXFkSxvpFGRslZ5GTRJO89jKagGqBCfA6173C/IQt9cWrUZ0TPbrzu5WhrFfGAvcEmVrDn3H7cVB5C3WP61XpfUv5r8cHWsfc8rHXk9L3Uvc8Zgvm0XmNtxWFNt0QUcSgpeRqIeeSxGAtY4mhRkLhfMDIFqs9C1wl9IJMIExeMWLRes7hvv8Bg8yuhFeOMHuXuCMBZRpeXeFH4mefRnwxDB46bZWTxrpP7gAAAH2OzU7DMBCE38XnCry21/b2NTgihHbtNY1o2ogERKny7jgXygVO+zOj+eZqPswedkZPy9ugs9k/Xs3Ey8HszcNy3l7327w8v8Pd53g0O/M6nGpX5XiWfh143ryxFR+sV87V25RDYBDXrFpEFC6hOp8DawzQQNmBLVRKolgj1gjoe9I8fGmvguvup0HVeXg5jTz9h7bAlQBrrgwA1orY1FxMQVuI7DHH4qVjxWGxXLs5ZVegeMcOucANDb/Q4zDqcpn0L2qG1EIoQACUmiTxKVgq0lcib5s4ZmyKwEgut1yBlAKRcFKb+UYNfn1avwEBb8NAPqjTB4RKGy8OBVW6xNI4SuZB8eohDJzHltZdYVMPAAAAPFN0b3J5PjwvU3Rvcnk+AQGtkV2NoREAuwfyZ070ajWGw7HxslwK2tl4LBwyolrBCwAAADxEb2N1bWVudC8+AYF/RMGRGX+3s3QJy/t5kw+yql/lGlko+NGelJm6fgihKwAAAGFwcGxpY2F0aW9uL3ZuZC5hZG9iZS5pbmRlc2lnbi1pZG1sLXBhY2thZ2U="
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "at": "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2",
+              "ref": "main"
+            }
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/refs/main",
+          "request": {
+            "json": {
+              "expected": null,
+              "new": "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "A pushes a new document"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": [
+              "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf",
+              "9da9b32873677e31c2bf94d7c5f48f3ea83cb7aee63b66533716033304fba9d5",
+              "9b8660537a2f75e15c5d65afbeeaa889597afd4a82a7f9bcfb606eb9b07bbb9a"
+            ]
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/have",
+          "request": {
+            "json": [
+              "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf",
+              "9da9b32873677e31c2bf94d7c5f48f3ea83cb7aee63b66533716033304fba9d5",
+              "9b8660537a2f75e15c5d65afbeeaa889597afd4a82a7f9bcfb606eb9b07bbb9a",
+              "01ad915d8da11100bb07f2674ef46a3586c3b1f1b25c0adad9782c1c32a25ac1",
+              "817f44c191197fb7b37409cbfb79930fb2aa5fe51a5928f8d19e9499ba7e08a1"
+            ]
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "stored": 3
+            }
+          },
+          "method": "PUT",
+          "path": "/v1/w/studio/r/brochure/objects",
+          "request": {
+            "base64": "hLvWVU4HOeL2Xwyc/nWaPYBEosyxDb4MDrm9CDXei4W/rgAAABWPO47DMAxE78LahUTKouRrbLnYghSpTbCIN/CvCXL32O3MwwzeCw6Y4gBPWXzeVpi+IYcekFUEEVOgboaakpfG0QqjqmisQbhVK1JjLhh7MrSeuo0nDD8DbIs7TFBNqhIWpszsFBtqr8m4jT2VTi6FmrK4Z9KcRyKOORBRSF2l2ggDyL7d/heYXnC3c3FffZnMj7P5u89XctsfMsN7gIevq/xet19y+AlcOvH9AYOdqbMoc2d+McK/lNfF9I8+qDy3ruY7ZlM3FgMzBPup1esAAAB9js1Ow0AMhN9lzxWs9999DY4IIXvXphFNG5GAKFXenc2FcoGTf2Y031zNh9nDzshpeRtkNvvHq5loOZi9eVjO2+t+m5fnd7j7HI9mZ16HU+sqH8/crwPNmxe5pGSjz+Q0R4FYY0uRlEWISsGImbQFKo6yIlflZJMwss3MjNST5uFLepWy7n4aNJmHl9NI039oC9QQYiuNAMBa7pnqUg6iIZGPJVXPoMAuVkutm3NxFap35CJVuKHhF3ocRlkuk/xFLZA1hAoIgFk5s8/BYuW+Inqr7IiiSgSK6IqWBigYEJmy2EI3avDr0/oNAZuGYFN6L3XhXF1lr77qqIlZev1Kgqf5vPtgbrmwe7uaEgAAADxTdG9yeT50d288L1N0b3J5Pg=="
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "at": "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf",
+              "ref": "main"
+            }
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/refs/main",
+          "request": {
+            "json": {
+              "expected": "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2",
+              "new": "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "A pushes an edit"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "base64": "hLvWVU4HOeL2Xwyc/nWaPYBEosyxDb4MDrm9CDXei4W/rgAAABWPO47DMAxE78LahUTKouRrbLnYghSpTbCIN/CvCXL32O3MwwzeCw6Y4gBPWXzeVpi+IYcekFUEEVOgboaakpfG0QqjqmisQbhVK1JjLhh7MrSeuo0nDD8DbIs7TFBNqhIWpszsFBtqr8m4jT2VTi6FmrK4Z9KcRyKOORBRSF2l2ggDyL7d/heYXnC3c3FffZnMj7P5u89XctsfMsN7gIevq/xet19y+AlcOvH9AYOdqbMoc2d+McK/lNfF9I8+qDy3ruY7ZlM3FgMzBPup1esAAAB9js1Ow0AMhN9lzxWs9999DY4IIXvXphFNG5GAKFXenc2FcoGTf2Y031zNh9nDzshpeRtkNvvHq5loOZi9eVjO2+t+m5fnd7j7HI9mZ16HU+sqH8/crwPNmxe5pGSjz+Q0R4FYY0uRlEWISsGImbQFKo6yIlflZJMwss3MjNST5uFLepWy7n4aNJmHl9NI039oC9QQYiuNAMBa7pnqUg6iIZGPJVXPoMAuVkutm3NxFap35CJVuKHhF3ocRlkuk/xFLZA1hAoIgFk5s8/BYuW+Inqr7IiiSgSK6IqWBigYEJmy2EI3avDr0/oNAZuGYFN6L3XhXF1lr77qqIlZev1Kgqf5vPtgbrmwe7uaEgAAADxTdG9yeT50d288L1N0b3J5PgEBrZFdjaERALsH8mdO9Go1hsOx8bJcCtrZeCwcMqJawQsAAAA8RG9jdW1lbnQvPgGBf0TBkRl/t7N0Ccv7eZMPsqpf5RpZKPjRnpSZun4IoSsAAABhcHBsaWNhdGlvbi92bmQuYWRvYmUuaW5kZXNpZ24taWRtbC1wYWNrYWdlhGDwJ7qiIkA/3StE6Mcdhyu6sZCnydipFoIfTS30/V3S0QAAAF2OSU7EMBBFr4JqHSHPQy7BARBCZbtCIrAT2UlvWrk79ra3f3xPeMDMJziwUjkbzJ9fE5yVCGaIEckpbR1JZoO3wQnJuNEcNelEXFkSxvpFGRslZ5GTRJO89jKagGqBCfA6173C/IQt9cWrUZ0TPbrzu5WhrFfGAvcEmVrDn3H7cVB5C3WP61XpfUv5r8cHWsfc8rHXk9L3Uvc8Zgvm0XmNtxWFNt0QUcSgpeRqIeeSxGAtY4mhRkLhfMDIFqs9C1wl9IJMIExeMWLRes7hvv8Bg8yuhFeOMHuXuCMBZRpeXeFH4mefRnwxDB46bZWTxrpP7gAAAH2OzU7DMBCE38XnCry21/b2NTgihHbtNY1o2ogERKny7jgXygVO+zOj+eZqPswedkZPy9ugs9k/Xs3Ey8HszcNy3l7327w8v8Pd53g0O/M6nGpX5XiWfh143ryxFR+sV87V25RDYBDXrFpEFC6hOp8DawzQQNmBLVRKolgj1gjoe9I8fGmvguvup0HVeXg5jTz9h7bAlQBrrgwA1orY1FxMQVuI7DHH4qVjxWGxXLs5ZVegeMcOucANDb/Q4zDqcpn0L2qG1EIoQACUmiTxKVgq0lcib5s4ZmyKwEgut1yBlAKRcFKb+UYNfn1avwEBb8NAPqjTB4RKGy8OBVW6xNI4SuZB8eohDJzHltZdYVMPAAAAPFN0b3J5PjwvU3Rvcnk+"
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/fetch",
+          "request": {
+            "json": {
+              "have": [],
+              "want": "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "B clones"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": [
+              "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b",
+              "b0894e531ab5d4abf1077c4bb4b1fd8357d0c7f602d866b5df202f1dd710af5c",
+              "342fe840f6eb282bee859260531e1211dfa97ffd66b12431f7e637f2fa3d2f8e"
+            ]
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/have",
+          "request": {
+            "json": [
+              "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b",
+              "b0894e531ab5d4abf1077c4bb4b1fd8357d0c7f602d866b5df202f1dd710af5c",
+              "342fe840f6eb282bee859260531e1211dfa97ffd66b12431f7e637f2fa3d2f8e",
+              "01ad915d8da11100bb07f2674ef46a3586c3b1f1b25c0adad9782c1c32a25ac1",
+              "817f44c191197fb7b37409cbfb79930fb2aa5fe51a5928f8d19e9499ba7e08a1"
+            ]
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "stored": 3
+            }
+          },
+          "method": "PUT",
+          "path": "/v1/w/studio/r/brochure/objects",
+          "request": {
+            "base64": "hN+gumv+WxSLz3LoDxQ/8rHZd3CXKH8+WU4qYILhAFdLrAAAABWPO24DQQxD76J6C83s/K+RMkghjaTYCLwx9tcYvrtnW/KRBF9wQnMTPGnVZd+gfQOzpBiDYp6rekvRsNdummOlWQqGQL53diis2FG5smCZo2jhEtngZ4J9VYUGjKUGjbMjjhKIzWHOPTAHdiYjkwV7toReSkqDMY/enEh2SBY7TEDHfvtfob3gLqPx2HRtoudw/u7LpdyOBy3wnuCh20a/1+wXnTqA6457fwCDsIlOUxq11KvxB3xLtLH9g1fQx/YC2Ga13yAvHdcQr1ztAAAAfZDLTsNADEX/ZdYVjD3v/AZLhJA9Y9OIpq1IQJQq/85kU9jAyq+re2xfzYcZYGfkuLyNMpvh8WrOtOzNYB6W09a63+Ll+R3uPqeD2ZnX8dj6lA8n7tWe5k3rPKpkbzUKY0YWyaFgtMGBAAI0pZJUW4wM6B1okuiSopJrqFm60zx+iRnQrrvbBk3m8eU40fk/tAVqBULLjQDAWmbbjWPyoj6SCzlWx6DAGKql1sUpY4XqkDBQhRsa4Bd6GidZLmf5i5ohqfcVCkA/jBO75G2p3NNSnFVGoqASgPofsuYGRYovhSmJzfRD9W59Wr8BATQv6ED26ygr7oWSYFMeEhHfqX/9ZrEkMffmN/L6PS+OFAAAADxTdG9yeT50aHJlZTwvU3Rvcnk+"
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "at": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b",
+              "ref": "main"
+            }
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/refs/main",
+          "request": {
+            "json": {
+              "expected": "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf",
+              "new": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "A pushes again"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "base64": "hN+gumv+WxSLz3LoDxQ/8rHZd3CXKH8+WU4qYILhAFdLrAAAABWPO24DQQxD76J6C83s/K+RMkghjaTYCLwx9tcYvrtnW/KRBF9wQnMTPGnVZd+gfQOzpBiDYp6rekvRsNdummOlWQqGQL53diis2FG5smCZo2jhEtngZ4J9VYUGjKUGjbMjjhKIzWHOPTAHdiYjkwV7toReSkqDMY/enEh2SBY7TEDHfvtfob3gLqPx2HRtoudw/u7LpdyOBy3wnuCh20a/1+wXnTqA6457fwCDsIlOUxq11KvxB3xLtLH9g1fQx/YC2Ga13yAvHdcQr1ztAAAAfZDLTsNADEX/ZdYVjD3v/AZLhJA9Y9OIpq1IQJQq/85kU9jAyq+re2xfzYcZYGfkuLyNMpvh8WrOtOzNYB6W09a63+Ll+R3uPqeD2ZnX8dj6lA8n7tWe5k3rPKpkbzUKY0YWyaFgtMGBAAI0pZJUW4wM6B1okuiSopJrqFm60zx+iRnQrrvbBk3m8eU40fk/tAVqBULLjQDAWmbbjWPyoj6SCzlWx6DAGKql1sUpY4XqkDBQhRsa4Bd6GidZLmf5i5ohqfcVCkA/jBO75G2p3NNSnFVGoqASgPofsuYGRYovhSmJzfRD9W59Wr8BATQv6ED26ygr7oWSYFMeEhHfqX/9ZrEkMffmN/L6PS+OFAAAADxTdG9yeT50aHJlZTwvU3Rvcnk+AQGtkV2NoREAuwfyZ070ajWGw7HxslwK2tl4LBwyolrBCwAAADxEb2N1bWVudC8+AYF/RMGRGX+3s3QJy/t5kw+yql/lGlko+NGelJm6fgihKwAAAGFwcGxpY2F0aW9uL3ZuZC5hZG9iZS5pbmRlc2lnbi1pZG1sLXBhY2thZ2U="
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/fetch",
+          "request": {
+            "json": {
+              "have": [
+                "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf"
+              ],
+              "want": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "B pulls"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        }
+      ],
+      "step": "B is up to date"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": [
+              "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b",
+              "9af4b49c49fdcf1e67abc4d1a33ec77bda8a3170dd8575c67f0266f629f986ef",
+              "687054f88b5395e0e1c46ed3d5d58bb4264e91f42c52e97c4a2709df9da229f7"
+            ]
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/have",
+          "request": {
+            "json": [
+              "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b",
+              "9af4b49c49fdcf1e67abc4d1a33ec77bda8a3170dd8575c67f0266f629f986ef",
+              "687054f88b5395e0e1c46ed3d5d58bb4264e91f42c52e97c4a2709df9da229f7",
+              "01ad915d8da11100bb07f2674ef46a3586c3b1f1b25c0adad9782c1c32a25ac1",
+              "817f44c191197fb7b37409cbfb79930fb2aa5fe51a5928f8d19e9499ba7e08a1"
+            ]
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "stored": 3
+            }
+          },
+          "method": "PUT",
+          "path": "/v1/w/studio/r/brochure/objects",
+          "request": {
+            "base64": "hHVBNoQJ2BXQaZKlmox0XKY3Q56lpiIgiza4yvsTt7M7rAAAABWPO27DQAxE78Jaxf65u9dIGaQgl2RsBFYM/RrDd7fUzgzm4b3ggO4neNKi87ZC/wYxckyFTTP7VHkYBq3OfIpmgb00RHQNQ0WLmlvSQMXVoN65jInhZ4JtUYUOjSxxaiM1k2FeCxKPJJ5i1IHIQpWiRydSM+ZR0FwoxUpo1mpRgwlo327/C/QX3OV83FdduuhxNn/3+Upu+4NmeE/w0HWl3wv7RYeeg0vHvz+DmvS0nEn9zx5nq8TRoz7He9qKMXDdhXXGfwJm9in5hu/uAAAAfY7NTsMwEITfxecKvGtv7M1rcEQI7dprGtG0FQmIUuXdSS6FC5z2Z0bzzdV9uB52zo7z22CT6x+v7izz3vXuYT5tr/ttXp7f4e5zPLidex2OdVX1cNL12su0ebucPMWWs1JgMm9QYmc1VKqUVSN20RhaxEJonEoUTJ5r4yqI3NKaNA1f5nqEZXdrUG0aXo6jnP9De5DKQDVXAQDvVX1q2KVoLXYSKHclKDRQpOKlruaUsUAJKEhS4IaG3+hxGG2+nO0vaobUYizAAJyaJg0pei66rszBN0URakYgxJhbrsDGkVklmc/yQ41heVq+AQFocFT4i1OV4OHEbtPV1Yu0Jk6R9CxS6XxKJwnfnaIp9xUAAAA8U3Rvcnk+QSBmb3VyPC9TdG9yeT4="
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "at": "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b",
+              "ref": "main"
+            }
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/refs/main",
+          "request": {
+            "json": {
+              "expected": "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b",
+              "new": "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "A pushes first"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": [
+              "10dea8eaf36d7dd5b7a30c05cdd9d97eb7089ec1ea097e77d12b7b214ae6c4b8",
+              "96a43cc446edd398e3c038538fad164498901f53dfcc64054b6d8dd6f531fd29",
+              "7640920dbc24a2caf76250c277fa4bb87499ce01628392ffd708971cb2ae0d62"
+            ]
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/have",
+          "request": {
+            "json": [
+              "10dea8eaf36d7dd5b7a30c05cdd9d97eb7089ec1ea097e77d12b7b214ae6c4b8",
+              "96a43cc446edd398e3c038538fad164498901f53dfcc64054b6d8dd6f531fd29",
+              "7640920dbc24a2caf76250c277fa4bb87499ce01628392ffd708971cb2ae0d62",
+              "01ad915d8da11100bb07f2674ef46a3586c3b1f1b25c0adad9782c1c32a25ac1",
+              "817f44c191197fb7b37409cbfb79930fb2aa5fe51a5928f8d19e9499ba7e08a1",
+              "dfa0ba6bfe5b148bcf72e80f143ff2b1d9777097287f3e594e2a6082e100574b",
+              "b0894e531ab5d4abf1077c4bb4b1fd8357d0c7f602d866b5df202f1dd710af5c",
+              "342fe840f6eb282bee859260531e1211dfa97ffd66b12431f7e637f2fa3d2f8e",
+              "bbd6554e0739e2f65f0c9cfe759a3d8044a2ccb10dbe0c0eb9bd0835de8b85bf",
+              "9da9b32873677e31c2bf94d7c5f48f3ea83cb7aee63b66533716033304fba9d5",
+              "9b8660537a2f75e15c5d65afbeeaa889597afd4a82a7f9bcfb606eb9b07bbb9a",
+              "60f027baa222403fdd2b44e8c71d872bbab190a7c9d8a916821f4d2df4fd5dd2",
+              "ccae84578e307b97b82301651a5e5de147e2679f467c310c1e3a6d9593c6ba4f",
+              "6fc3403ea8d307844a1b2f0e0555bac4d2384ae641f1ea210c9cc796d65d6153"
+            ]
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "stored": 3
+            }
+          },
+          "method": "PUT",
+          "path": "/v1/w/studio/r/brochure/objects",
+          "request": {
+            "base64": "hBDeqOrzbX3Vt6MMBc3Z2X63CJ7B6gl+d9EreyFK5sS4rgAAABWPO24DMQxE78J6C30oidI1UgYpKJGMjcAbY3+N4bt7t30zmMF7wQHNT/DkRedthfYNYuw6526aukfqw0pQcuYxmoXupZZSXC2BikVNFTVwdhTUO5cKdviZYFtUoUHNjHEMxKwisZLG4SKlSMbiM2Kl6rylKDZGRpewZyGRfCJvEipMwPt2+1+gveAu5+K+6tJEjzP5u88Xue0PnuE9wUPXlX+v2y8+9CxcOv79AYOWpDzERu3TmOPAOFOPrRZEmJAfU9/MZAVLbY3W9TH9Ke4AAAB9kMtOw0AMRf9l1hWMPQ+P8xssEUL2PGhE01YkIEqVf2eyKWxg5deVj32v5sMMsDP1uLyNdTbD49WcZdmbwTwsp611v8XL8zvcfU4HszOv47H0qR5O2qu9zJuWoreMtmhGL5ilUcRgMxI18aqJPHOuFiImx9haIZuYICtKtSVi3zSPX9UMCOvudkGp8/hynOT8H9qCFIZQUhEAsFbVUsNIvjYfxYUUs1NooBiyldLFlDBDdigYJMMNDb/R0zjV5XKuf1ETUPM+AwMwNSV11B3I2lNmZ1t/TEKrASQwppYKcOVuggpVm+SH6t36tH4DAXZAkg28JKLK92JQwnf6S7h0mc4BYoOS/9cIlxyyrg1iFQAAADxTdG9yeT5CIGZvdXI8L1N0b3J5Pg=="
+          },
+          "status": 200
+        },
+        {
+          "answer": {
+            "json": {
+              "detail": "`main` moves only forward",
+              "title": "Refused"
+            }
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/refs/main",
+          "request": {
+            "json": {
+              "expected": "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b",
+              "new": "10dea8eaf36d7dd5b7a30c05cdd9d97eb7089ec1ea097e77d12b7b214ae6c4b8"
+            }
+          },
+          "status": 403
+        }
+      ],
+      "step": "B may not push over it"
+    },
+    {
+      "exchanges": [
+        {
+          "answer": {
+            "json": {
+              "main": "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b"
+            }
+          },
+          "method": "GET",
+          "path": "/v1/w/studio/r/brochure/refs",
+          "request": null,
+          "status": 200
+        },
+        {
+          "answer": {
+            "base64": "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"
+          },
+          "method": "POST",
+          "path": "/v1/w/studio/r/brochure/fetch",
+          "request": {
+            "json": {
+              "have": [
+                "10dea8eaf36d7dd5b7a30c05cdd9d97eb7089ec1ea097e77d12b7b214ae6c4b8"
+              ],
+              "want": "7541368409d815d06992a59a8c745ca637439ea5a622208b36b8cafb13b7b33b"
+            }
+          },
+          "status": 200
+        }
+      ],
+      "step": "nor pull past its own edit"
+    }
+  ],
+  "token": "dev-token"
+}

@@ -34,7 +34,10 @@ use std::path::{Path, PathBuf};
 use anyhow::{anyhow, bail, Context as _, Result};
 use paged_host::write_whole;
 use paged_repo::{faulting, Ctx, Error, Loc, PackStore, Policy, Repo};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+
+use crate::cli::RemoteArgs;
 
 /// The person a local library belongs to.
 pub const LOCAL_OWNER: &str = "user:local";
@@ -64,11 +67,7 @@ fn held(taken: std::io::Result<()>) -> std::io::Result<()> {
 }
 
 pub fn valid_name(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    paged_repo::tools::valid_name(name)
 }
 
 fn now() -> i64 {
@@ -264,8 +263,37 @@ impl DiskLibrary {
         Ok(())
     }
 
+    /// The server repository the document `name` last synced with.
+    pub fn remote(&self, name: &str) -> Result<Option<RemoteRef>> {
+        let meta = fs::read(self.existing(name)?.join("meta.json"))?;
+        let meta: Value = serde_json::from_slice(&meta)?;
+        Ok(serde_json::from_value(meta["remote"].clone()).ok())
+    }
+
+    /// Remembers `remote` as the one the document held syncs with.
+    pub fn set_remote(&self, lock: &RepoLock, remote: &RemoteRef) -> Result<()> {
+        let path = self.existing(&lock.name)?.join("meta.json");
+        let mut meta: Value = serde_json::from_slice(&fs::read(&path)?)?;
+        meta["remote"] = serde_json::to_value(remote)?;
+        write_whole(path, serde_json::to_vec(&meta)?)?;
+        Ok(())
+    }
+
     /// Opens a file as a new document named `name`.
     pub fn import(&self, name: &str, file: &[u8], file_name: &str) -> Result<String> {
+        let (_, head) = self.create(name, |repo| {
+            repo.import(file, file_name, "main", &Ctx::human(LOCAL_OWNER, now()))
+                .map_err(|e| anyhow!("{e}"))
+        })?;
+        Ok(head.to_hex())
+    }
+
+    /// A new document named `name`, with what `fill` puts in its repository.
+    fn create<T>(
+        &self,
+        name: &str,
+        fill: impl FnOnce(&mut Repo<PackStore>) -> Result<T>,
+    ) -> Result<(RepoLock, T)> {
         let taken = || anyhow!("a document named `{name}` exists");
         let dir = self.dir(name)?;
         if complete(&dir) {
@@ -273,9 +301,7 @@ impl DiskLibrary {
         }
         // In memory first: a file that is no document leaves nothing.
         let mut repo = Repo::new(PackStore::new(), Ok(Policy::local(LOCAL_OWNER)));
-        let head = repo
-            .import(file, file_name, "main", &Ctx::human(LOCAL_OWNER, now()))
-            .map_err(|e| anyhow!("{e}"))?;
+        let filled = fill(&mut repo)?;
         fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
         let lock = lock_dir(name, &dir)?;
         if complete(&dir) {
@@ -292,8 +318,174 @@ impl DiskLibrary {
             gone.with_context(|| format!("removing {}", left.display()))?;
         }
         self.persist(&lock, &mut repo)?;
-        Ok(head.to_hex())
+        Ok((lock, filled))
     }
+}
+
+/// A repository of a paged.server, as `meta.json` keeps it (the editor's
+/// library writes the same).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoteRef {
+    pub url: String,
+    /// `NAME`, or `WORKSPACE/NAME`.
+    pub repo: String,
+}
+
+impl std::fmt::Display for RemoteRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/{}", self.url, self.repo)
+    }
+}
+
+/// How long one request to a server may take: a pack is up to 32 MiB.
+#[cfg(feature = "fetch")]
+const SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(900);
+
+#[cfg(feature = "fetch")]
+impl RemoteRef {
+    fn new(url: &str, repo: &str) -> Result<RemoteRef> {
+        // The token goes with every request, so plain http is for this
+        // machine only, as in the fetch policy (engine ADR 1361).
+        let origin = paged_jobs::fetch::Origin::of(url).map_err(|e| anyhow!(e))?;
+        if origin.scheme() != "https" && !origin.is_loopback() {
+            bail!("{url} is not https: the token would travel in the clear");
+        }
+        let parts: Vec<&str> = repo.split('/').collect();
+        if parts.len() > 2 || !parts.iter().all(|p| valid_name(p)) {
+            bail!("`{repo}` is not a repository: NAME, or WORKSPACE/NAME");
+        }
+        Ok(RemoteRef {
+            url: url.trim_end_matches('/').to_string(),
+            repo: repo.to_string(),
+        })
+    }
+
+    /// What `args` name, else what `document` last synced with.
+    fn of(lib: &DiskLibrary, document: &str, args: &RemoteArgs) -> Result<RemoteRef> {
+        let last = lib.remote(document)?;
+        let url = args
+            .server
+            .as_deref()
+            .or(last.as_ref().map(|r| r.url.as_str()))
+            .ok_or_else(|| anyhow!("`{document}` has not synced yet: name the --server"))?;
+        let repo = args
+            .repo
+            .as_deref()
+            .or(last.as_ref().map(|r| r.repo.as_str()))
+            .unwrap_or(document);
+        RemoteRef::new(url, repo)
+    }
+
+    fn connect(&self) -> Result<paged_sync::Remote> {
+        let token = std::env::var("PAGED_SERVER_TOKEN").unwrap_or_default();
+        if token.is_empty() {
+            bail!("$PAGED_SERVER_TOKEN is not set: the token of {}", self.url);
+        }
+        let agent =
+            paged_jobs::fetch::server_agent(&self.url, SYNC_TIMEOUT).map_err(|e| anyhow!(e))?;
+        Ok(paged_sync::Remote::new(
+            agent, &self.url, &self.repo, &token,
+        ))
+    }
+}
+
+/// `paged library push <document>`.
+#[cfg(feature = "fetch")]
+pub fn push_cmd(root: &Path, document: &str, args: &RemoteArgs) -> Result<()> {
+    let lib = DiskLibrary::new(root);
+    let lock = lib.lock(document)?;
+    let mut repo = lib.open_held(&lock)?;
+    let to = RemoteRef::of(&lib, document, args)?;
+    let remote = to.connect()?;
+    let head = repo
+        .head(&args.ref_name)
+        .ok_or_else(|| anyhow!("`{document}` has no `{}`", args.ref_name))?;
+    let push = remote
+        .offer(&repo, &args.ref_name)
+        .map_err(|e| anyhow!("{e}"))?;
+    for (_, hash) in &push.objects {
+        if let Some(loc) = repo.store.locate(hash) {
+            let bytes = lib.read(document, &loc)?;
+            repo.store
+                .provide(*hash, bytes)
+                .map_err(|e| anyhow!("{e}"))?;
+        }
+    }
+    let sent = remote.send(&repo, push).map_err(|e| anyhow!("{e}"))?;
+    let ctx = Ctx::human(LOCAL_OWNER, now());
+    repo.record(&ctx, "push", &to.to_string(), "ok");
+    lib.persist(&lock, &mut repo)?;
+    lib.set_remote(&lock, &to)?;
+    println!(
+        "{document} {} {head} to {to}: {} objects, {} bytes",
+        args.ref_name, sent.sent, sent.bytes
+    );
+    Ok(())
+}
+
+/// `paged library pull <document>`.
+#[cfg(feature = "fetch")]
+pub fn pull_cmd(root: &Path, document: &str, args: &RemoteArgs) -> Result<()> {
+    let lib = DiskLibrary::new(root);
+    let lock = lib.lock(document)?;
+    let mut repo = lib.open_held(&lock)?;
+    let from = RemoteRef::of(&lib, document, args)?;
+    let fetched = from
+        .connect()?
+        .fetch(&repo, &args.ref_name)
+        .map_err(|e| anyhow!("{e}"))?;
+    let head = fetched.head;
+    if !fetched.changed() {
+        println!("{document} {} {head} is what {from} has", args.ref_name);
+        return Ok(());
+    }
+    let ctx = Ctx::human(LOCAL_OWNER, now());
+    lib.run(document, &mut repo, |r| fetched.receive(r, &ctx))?;
+    repo.record(&ctx, "pull", &from.to_string(), "ok");
+    lib.persist(&lock, &mut repo)?;
+    lib.set_remote(&lock, &from)?;
+    println!("{document} {} {head} from {from}", args.ref_name);
+    Ok(())
+}
+
+/// `paged library clone <repository> --server URL`.
+#[cfg(feature = "fetch")]
+pub fn clone_cmd(root: &Path, repo: &str, server: &str, name: Option<&str>) -> Result<()> {
+    let lib = DiskLibrary::new(root);
+    let from = RemoteRef::new(server, repo)?;
+    let name = name.unwrap_or_else(|| repo.rsplit('/').next().unwrap_or(repo));
+    let (lock, head) = lib.create(name, |repo| {
+        let ctx = Ctx::human(LOCAL_OWNER, now());
+        let head = from
+            .connect()?
+            .pull(repo, "main", &ctx)
+            .map_err(|e| anyhow!("{e}"))?;
+        repo.record(&ctx, "clone", &from.to_string(), "ok");
+        Ok(head)
+    })?;
+    lib.set_remote(&lock, &from)?;
+    println!("{name} {head} from {from}");
+    Ok(())
+}
+
+#[cfg(not(feature = "fetch"))]
+fn no_client() -> Result<()> {
+    bail!("this build of paged has no network client (the `fetch` feature)")
+}
+
+#[cfg(not(feature = "fetch"))]
+pub fn push_cmd(_: &Path, _: &str, _: &RemoteArgs) -> Result<()> {
+    no_client()
+}
+
+#[cfg(not(feature = "fetch"))]
+pub fn pull_cmd(_: &Path, _: &str, _: &RemoteArgs) -> Result<()> {
+    no_client()
+}
+
+#[cfg(not(feature = "fetch"))]
+pub fn clone_cmd(_: &Path, _: &str, _: &str, _: Option<&str>) -> Result<()> {
+    no_client()
 }
 
 /// Whether `dir` holds a document: `meta.json` is written last, but an

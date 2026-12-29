@@ -1,0 +1,6 @@
+$ paged library pull brochure
+--- exit: 0
+--- stdout
+brochure main <HASH> is what <SERVER>/brochure has
+--- stderr
+(empty)

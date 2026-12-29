@@ -116,6 +116,7 @@ console.log('seeded');
 pub struct Fx {
     dir: PathBuf,
     real: PathBuf,
+    env: Vec<(&'static str, String)>,
 }
 
 impl Fx {
@@ -124,7 +125,17 @@ impl Fx {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("create the fixture directory");
         let real = dir.canonicalize().unwrap_or_else(|_| dir.clone());
-        Fx { dir, real }
+        Fx {
+            dir,
+            real,
+            env: Vec::new(),
+        }
+    }
+
+    /// `name` set to `value` for every command.
+    pub fn env(mut self, name: &'static str, value: &str) -> Fx {
+        self.env.push((name, value.to_string()));
+        self
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -160,11 +171,13 @@ impl Fx {
             .current_dir(&self.dir)
             .env_remove("PAGED_CMYK_PROFILE")
             .env_remove("PAGED_LIBRARY")
+            .env_remove("PAGED_SERVER_TOKEN")
             .env_remove("RUST_BACKTRACE")
             .env_remove("RUST_LIB_BACKTRACE")
             .env_remove("CLICOLOR_FORCE")
             .env("NO_COLOR", "1")
-            .env("HOME", &self.dir);
+            .env("HOME", &self.dir)
+            .envs(self.env.iter().map(|(name, value)| (name, value)));
         c
     }
 

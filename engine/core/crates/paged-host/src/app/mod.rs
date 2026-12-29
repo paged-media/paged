@@ -129,7 +129,42 @@ impl From<Error> for HostError {
 
 /// A data session's error as the host's.
 fn data_error(e: anyhow::Error) -> HostError {
-    HostError::new(HostErrorKind::Invalid, format!("{e:#}"))
+    e.downcast::<HostError>()
+        .unwrap_or_else(|e| HostError::new(HostErrorKind::Invalid, format!("{e:#}")))
+}
+
+/// A script's files in a data run: the sandbox's, a relative picture beside
+/// the sources, else at its root.
+struct SandboxFiles {
+    fs: MountFs,
+    dirs: Vec<VPath>,
+}
+
+impl crate::data::RunFiles for SandboxFiles {
+    fn source(&mut self, file: &str) -> anyhow::Result<Vec<u8>> {
+        let at = VPath::root().join(file)?;
+        let bytes = self.fs.read(&at)?;
+        self.dirs.push(at.parent().unwrap_or_else(VPath::root));
+        Ok(bytes)
+    }
+
+    fn image(&mut self, given: &str) -> std::result::Result<(Vec<u8>, String), String> {
+        let tries: Vec<VPath> = if given.starts_with('/') {
+            VPath::parse(given).into_iter().collect()
+        } else {
+            self.dirs
+                .iter()
+                .chain(std::iter::once(&VPath::root()))
+                .filter_map(|d| d.join(given).ok())
+                .collect()
+        };
+        tries
+            .iter()
+            .find_map(|p| self.fs.read(p).ok().map(|b| (b, p.to_string())))
+            .ok_or_else(|| {
+                format!("no image file {given} (relative paths are read next to the sources)")
+            })
+    }
 }
 
 /// A host error as the host's own (the command line reports these).
@@ -458,8 +493,15 @@ impl App {
 
     /// Fill a template's fields as a filler: what `paged template fill`
     /// does.
+    ///
+    /// The document's session keeps the role it had: a script that fills a
+    /// template can go on editing it.
     pub fn fill(&mut self, doc: DocHandle, values: Vec<TemplateFieldValue>) -> Result<()> {
-        crate::template::fill(self.session(doc)?, values)
+        let session = self.session(doc)?;
+        let policy = session.model()?.session_policy().clone();
+        let filled = crate::template::fill(session, values);
+        session.send(MainToWorkerKind::SetSessionPolicy { policy })?;
+        filled
     }
 
     /// The document a script's `paged.*` calls act on when no object
@@ -665,66 +707,24 @@ impl App {
             &mut crate::data::ApplyRun<'_>,
         ) -> anyhow::Result<serde_json::Value>,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        if options.lowered.is_some() {
-            return Err(HostError::new(
-                HostErrorKind::Invalid,
-                "lowered content is written on the document itself (doc.dataApply), not read \
-                 here; a data run lowers the recipe's bindings",
-            ));
-        }
-        let mut sources = Vec::new();
-        let mut dirs = Vec::new();
-        for (id, file) in &options.sources {
-            let at = VPath::root().join(file)?;
-            sources.push(crate::data::RunSource::given(
-                id.clone(),
-                file.clone(),
-                self.fs.read(&at)?,
-            ));
-            dirs.push(at.parent().unwrap_or_else(VPath::root));
-        }
-        let fs = self.fs.clone();
-        let mut read_image = |given: &str| -> std::result::Result<(Vec<u8>, String), String> {
-            let tries: Vec<VPath> = if given.starts_with('/') {
-                VPath::parse(given).into_iter().collect()
-            } else {
-                dirs.iter()
-                    .chain(std::iter::once(&VPath::root()))
-                    .filter_map(|d| d.join(given).ok())
-                    .collect()
-            };
-            tries
-                .iter()
-                .find_map(|p| fs.read(p).ok().map(|b| (b, p.to_string())))
-                .ok_or_else(|| {
-                    format!("no image file {given} (relative paths are read next to the sources)")
-                })
+        let mut files = SandboxFiles {
+            fs: self.fs.clone(),
+            dirs: Vec::new(),
         };
-        let fetch: Box<dyn crate::data::Fetch> = match self.fetch {
+        let fetch: Box<dyn crate::data::Fetch> = match &self.fetch {
             Some(factory) => factory(&options.allow_origins)
                 .map_err(|e| HostError::new(HostErrorKind::Invalid, e))?,
             None => Box::new(crate::data::NoFetch),
         };
         let d = self.doc_mut(doc)?;
-        let container = !d
-            .file
-            .as_deref()
-            .and_then(|f| f.extension())
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-        run_on(
+        let container = crate::data::is_container(d.file.as_deref());
+        crate::data::run_with(
             &mut d.session,
-            &mut crate::data::ApplyRun {
-                record: options.record,
-                key: options.key.clone(),
-                today: crate::data::evaluation_day(options.evaluation_date.as_deref())
-                    .map_err(data_error)?,
-                locale: options.locale.clone(),
-                sources,
-                read_image: &mut read_image,
-                fetch: fetch.as_ref(),
-                container,
-            },
+            container,
+            options,
+            &mut files,
+            fetch.as_ref(),
+            run_on,
         )
         .map_err(data_error)
     }

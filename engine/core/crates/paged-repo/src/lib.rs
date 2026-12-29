@@ -36,6 +36,7 @@ mod reference;
 mod repo;
 mod store;
 mod sync;
+pub mod tools;
 
 pub use error::{Error, Refusal};
 pub use evidence::{verify_chain, EvidenceEntry};

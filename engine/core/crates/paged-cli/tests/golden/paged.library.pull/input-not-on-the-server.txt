@@ -1,0 +1,6 @@
+$ paged library pull brochure --server <SERVER>
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: 404 Not found: no `main` on the server

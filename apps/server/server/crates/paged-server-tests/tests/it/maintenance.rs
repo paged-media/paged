@@ -22,7 +22,8 @@ use std::io::{Cursor, Read, Write};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use paged_repo::{import, Ctx, Kind, MemoryStore, Policy, Repo, Store};
-use paged_sync::{Error, Remote};
+use paged_server_tests::repository;
+use paged_sync::Error;
 
 const BUCKET: &str = "paged-objects";
 
@@ -109,7 +110,7 @@ fn a_repository_is_sealed_collected_snapshotted_and_erased() {
     let mut repo = Repo::new(MemoryStore::default(), Ok(Policy::local("user:dev")));
     repo.import(&doc(&noise(1_000_000, 1)), "d.paged", "main", &me)
         .unwrap();
-    let remote = Remote::new(&url, &name, "dev-token");
+    let remote = repository(&url, &name, "dev-token");
     remote.push(&repo, "main").unwrap();
 
     // Sealed at rest: what R2 holds is not the blob.
@@ -160,7 +161,7 @@ fn a_repository_is_sealed_collected_snapshotted_and_erased() {
 
     // Erasure: owner only; the key goes first, then the bytes and the rows.
     assert!(matches!(
-        Remote::new(&url, &name, "other-token").erase(),
+        repository(&url, &name, "other-token").erase(),
         Err(Error::Server(403, ..)) | Err(Error::Server(404, ..))
     ));
     let erased = remote.erase().unwrap();

@@ -32,8 +32,7 @@ JavaScript only. The same job came out differently from two doors, or was missin
 
 | Surface | Its way to the engine | Still to do |
 |---|---|---|
-| `paged` commands, `paged script`, `serve`, `jobs`, SOAP, cloud routes | `paged-host` | page rendering, template fill, data runs and fetch policy in one place each |
-| `paged mcp`, `paged session` | the engine's messages | run on the host |
+| `paged` commands, `paged script`, `serve`, `jobs`, `mcp`, `session`, SOAP, cloud routes | `paged-host` | none known |
 | `paged-node` | its own TypeScript | shared commands run the native `paged`; JavaScript only for plug-ins |
 | Editor | the engine in a worker | composites, find and replace, presets and checks from the engine |
 | Viewer | the engine session | fallback face, profiles, diagnostics as the host has them |

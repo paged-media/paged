@@ -31,7 +31,7 @@ confidence-threshold = 0.9
 # actual transitive set (wgpu, rustybuzz, ttf-parser, tiny-skia, Vello,
 # lcms2, …).
 allow = [
-    # webpki-roots (via ureq, paged-sync): the Mozilla root CA data.
+    # webpki-roots (via ureq, paged-server-tests): the Mozilla root CA data.
     "CDLA-Permissive-2.0",
     "MPL-2.0",
     # First-party crates this workspace reaches outside itself (from another

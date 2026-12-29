@@ -50,6 +50,10 @@ pub struct WorkerSettings {
     /// only places a job's documents read links from (engine ADR 1366).
     #[serde(default)]
     pub link_roots: Vec<PathBuf>,
+    /// The server's fetch policy: a job's data run is granted the origins
+    /// it asks for that the policy lists ([`crate::fetch::within`]).
+    #[serde(default)]
+    pub fetch: crate::fetch::FetchPolicy,
 }
 
 /// One job's operation, as the runner sends it to an instance.
@@ -98,6 +102,7 @@ impl JobWorker {
             console: ConsoleSink::Discard,
             profiles: self.profiles.clone(),
         });
+        app.set_fetch(Some(crate::fetch::within(self.settings.fetch.clone())));
         let mut cx = OpContext {
             app: &mut app,
             dir: &call.dir,

@@ -1,13 +1,18 @@
 $ paged mcp --help
 --- exit: 0
 --- stdout
-Serve the paged MCP tools over stdio, for Claude Desktop or Claude Code: the library's documents, and the engine run here
+Serve the paged MCP tools over stdio, for Claude Desktop or Claude Code: the library's documents, and the engine run here.
+
+The tools and the scripts they run read the library's folder (`/`) and write its `exports` folder (`/exports`), nothing else: a picture a document links to elsewhere is found through `--link-folder`.
 
 Usage: paged mcp [OPTIONS]
 
 Options:
       --library <LIBRARY>
           The library directory. Default: `$PAGED_LIBRARY`, else `~/.paged/library`
+
+      --allow-origin <ORIGIN>
+          An origin a data apply may fetch pictures from, repeatable. Without any there is no network
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

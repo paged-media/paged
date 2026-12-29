@@ -10,10 +10,14 @@ core's `paged-repo` crate — the same code the editor runs in the browser.
 The browser is complete without this server; this adds sync, sharing and (next)
 an MCP endpoint. Concept: `../docs/concept.md`.
 
-| Crate                 | What                                                                |
-| --------------------- | ------------------------------------------------------------------- |
-| `crates/paged-server` | the Worker + `RepoObject` Durable Object (wasm32, `worker` 0.8)     |
-| `crates/paged-sync`   | a client: push (send only what the server lacks), pull, projections |
+| Crate                       | What                                                            |
+| --------------------------- | --------------------------------------------------------------- |
+| `crates/paged-server`       | the Worker + `RepoObject` Durable Object (wasm32, `worker` 0.8) |
+| `crates/paged-server-tests` | the integration tests, against a running Worker                 |
+
+The native client is the engine's `paged-sync` (`engine/core/crates/paged-sync`): push
+(send only what the server lacks), pull, projections. `paged library push`, `pull` and
+`clone` run it (engine ADR 1524).
 
 ## HTTP (M1)
 

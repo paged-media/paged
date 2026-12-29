@@ -56,7 +56,9 @@ pub struct NewDocument {
     /// `width_pt` and `height_pt`.
     pub size: Option<String>,
     /// Page width and height, in points.
+    #[serde(alias = "width")]
     pub width_pt: f32,
+    #[serde(alias = "height")]
     pub height_pt: f32,
     pub pages: u32,
     /// Facing spreads, page 1 a right-hand page.
