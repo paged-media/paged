@@ -358,6 +358,16 @@ describe("at 1440 px the bar keeps what a selection is worked on with", () => {
     width.set(1300);
     await h.settle();
     expect(modes(h).align).toBe("label");
+    const short = bar(h).querySelector(
+      '[data-bar-label-open="paged.layout.align"]',
+    )!;
+    expect(short.getAttribute("aria-label")).toBe("Align");
+    await press(h, short);
+    expect(
+      bar(h).querySelector(
+        '[data-more-popover] [data-cockpit-action="align-left"]',
+      ),
+    ).not.toBeNull();
   });
 
   test("a turned object keeps Fill and Stroke; its sizes give way first", async () => {

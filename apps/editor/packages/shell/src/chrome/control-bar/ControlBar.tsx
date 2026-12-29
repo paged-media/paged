@@ -309,7 +309,9 @@ function BarGroup({
       <Icon name="ui-detail" size={12} />
     </button>
   ) : null;
-  if (mode === "label")
+  if (mode === "label") {
+    // Buttons hold no value to sum up: the short form is the group's name.
+    const named = controls.some((c) => c.property) ? undefined : view.label;
     return (
       <div
         role="group"
@@ -327,6 +329,8 @@ function BarGroup({
             type="button"
             className="pg-bar-button"
             data-bar-label-open={view.id}
+            aria-label={named}
+            title={named}
             onClick={onOpenLabel}
           >
             <BarGroupSummary controls={controls} contexts={contexts} />
@@ -334,6 +338,7 @@ function BarGroup({
         </span>
       </div>
     );
+  }
   return (
     <div
       role="group"

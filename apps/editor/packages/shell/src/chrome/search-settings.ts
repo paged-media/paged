@@ -21,13 +21,15 @@
 // row of Edit ▸ Settings the host offers, found by its own words and its
 // group's ("dark" finds Appearance ▸ Dark, "density" the three densities),
 // showing whether it is on. A setting is a command: the result stands for
-// it, runs it, and is shown in its menu.
+// it, runs it, and is shown in its menu. The settings directory, the first
+// row there, is no setting: it stays the command "settings" finds first.
 
 import type { Strings } from "@paged-media/strings";
 
 import { routeOfItem, type MenuRegistry } from "../registries/menu";
 import type { CommandRegistry } from "../registries/command";
 import type { SearchProviderContribution } from "../registries/search";
+import { SETTINGS_COMMAND } from "../settings/settings-command";
 import type { FeatureStore } from "../state/features";
 import { menuLabel, PALETTE } from "./messages";
 
@@ -52,6 +54,7 @@ export function settingsSearchProvider(deps: {
           (item) =>
             (item.path === SETTINGS_MENU_PATH ||
               item.path.startsWith(`${SETTINGS_MENU_PATH}/`)) &&
+            item.command !== SETTINGS_COMMAND &&
             deps.features.allows("menu", item.path) &&
             deps.commands.get(item.command) !== undefined,
         )

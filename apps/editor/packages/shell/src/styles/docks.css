@@ -1364,15 +1364,15 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
+/* Beside touch-size buttons "6–7 of 96" takes two lines. */
 .pg-panel-position {
   padding-inline: 4px;
   font-size: var(--dock-text-2);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  overflow: hidden;
+  line-height: 1.25;
   min-width: 0;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 /* The page list's verbs: one row, and on a tall dock the study's form. */
 .pg-page-actions {

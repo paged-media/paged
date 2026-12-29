@@ -312,26 +312,44 @@ test.describe("ED-22 — a tool-drawn shape wears InDesign's graphic default", (
     const designer = new Designer(page);
     await designer.open();
     await designer.newDocument();
-    const set = await page.evaluate(() =>
-      (globalThis as unknown as CanvasGlobal).__canvas.client.mutate({
-        op: "setDocumentDefaults",
-        args: {
-          fillColor: "Color/Black",
-          strokeColor: null,
-          strokeWeight: null,
-        },
-      }),
-    );
-    expect(set.kind).toBe("mutationApplied");
-    await pickTool(page, "shape", "paged.tool.ellipse");
-    await dragPt(page, [100, 100], [260, 220]);
-    await expect.poll(async () => (await treeIds(page, "oval")).length).toBe(1);
-    const [oval] = await treeIds(page, "oval");
-    // The user's fill, and no stroke: their defaults say none.
-    expect(await paintOf(page, { kind: "oval", id: oval.id })).toEqual({
+    const setDefaults = async (strokeColor: string | null) => {
+      const set = await page.evaluate(
+        (strokeColor) =>
+          (globalThis as unknown as CanvasGlobal).__canvas.client.mutate({
+            op: "setDocumentDefaults",
+            args: { fillColor: "Color/Black", strokeColor, strokeWeight: null },
+          }),
+        strokeColor,
+      );
+      expect(set.kind).toBe("mutationApplied");
+    };
+    const drawn = async (
+      from: [number, number],
+      to: [number, number],
+    ): Promise<unknown> => {
+      const before = (await treeIds(page, "oval")).map((o) => o.id);
+      await pickTool(page, "shape", "paged.tool.ellipse");
+      await dragPt(page, from, to);
+      await expect
+        .poll(async () => (await treeIds(page, "oval")).length)
+        .toBe(before.length + 1);
+      const oval = (await treeIds(page, "oval")).find(
+        (o) => !before.includes(o.id),
+      )!;
+      return paintOf(page, { kind: "oval", id: oval.id });
+    };
+    // A chosen fill alone leaves the stroke as it is, black at 1 pt.
+    await setDefaults(null);
+    expect(await drawn([100, 100], [260, 220])).toEqual({
       fill: "Color/Black",
-      stroke: null,
-      weight: null,
+      stroke: "Color/Black",
+      weight: 1,
+    });
+    // A stroke of None is a choice too: the next shape has none.
+    await setDefaults("Swatch/None");
+    expect(await drawn([100, 400], [260, 520])).toMatchObject({
+      fill: "Color/Black",
+      stroke: "Swatch/None",
     });
   });
 

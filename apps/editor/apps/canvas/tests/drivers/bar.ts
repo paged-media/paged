@@ -118,7 +118,17 @@ export async function control(
   });
   if (!(await panel.isVisible())) await more.click();
   await expect(panel).toBeVisible();
-  return panel.getByRole(role, { name }).first();
+  const inMore = panel.getByRole(role, { name }).first();
+  // A group the bar shows in its short form is not in More until that form
+  // is pressed.
+  for (const short of await region(scope)
+    .locator("[data-bar-label-open]")
+    .all()) {
+    if (await inMore.isVisible()) break;
+    await short.click();
+    await inMore.waitFor({ timeout: 1_000 }).catch(() => {});
+  }
+  return inMore;
 }
 
 /** The trail of the entered edit contexts and groups; its current entry
