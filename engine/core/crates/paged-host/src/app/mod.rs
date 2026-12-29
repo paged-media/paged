@@ -47,11 +47,11 @@ use paged_script::{ScriptBudget, ScriptResult};
 
 use crate::data::Proof;
 use crate::error::{Error, ErrorKind, Result};
-use crate::export::ExportFormat;
+use crate::export::{ExportFormat, ExportFormatExt};
 use crate::link::Placed;
 use crate::package::Packaged;
 use crate::render::RenderedPage;
-use crate::session::{DocSession, NoticeSink};
+use crate::session::{DocSession, MadeFrom, NoticeSink};
 use crate::{OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, RenderOptions};
 
 /// How an [`App`] is set up.
@@ -334,8 +334,14 @@ impl App {
         let mut session = DocSession::with_sink(self.notices);
         session.open(path, &assets)?;
         let own = assets.save_to.as_deref().unwrap_or(path);
-        let (name, file) = if assets.copy {
+        let made_from = session.made_from();
+        let (name, file) = if assets.copy || made_from == MadeFrom::Template {
             (self.untitled_name(), None)
+        } else if made_from == MadeFrom::File && assets.save_to.is_none() {
+            // Another application's file is not written over: the document
+            // has no file until it is saved to one (engine ADR 1535).
+            let stem = path.file_stem().unwrap_or_default();
+            (stem.to_string_lossy().into_owned(), None)
         } else {
             (
                 own.file_name()
@@ -421,7 +427,10 @@ impl App {
                 p.to_path_buf()
             }
             None => d.file.clone().ok_or_else(|| {
-                Error::invalid(format!("{} is untitled: name a path to save it to", d.name))
+                Error::invalid(format!(
+                    "{} has no file yet: name a path to save it to",
+                    d.name
+                ))
             })?,
         };
         let bytes = self.saved_bytes(doc, &target)?;
@@ -791,8 +800,7 @@ impl DocumentHost for App {
                 }
                 (to, ExportFormat::Pdf, pdf)
             }
-            ExportRequest::Idml { to } => (to, ExportFormat::Idml, PdfExportOptions::default()),
-            ExportRequest::Paged { to } => (to, ExportFormat::Paged, PdfExportOptions::default()),
+            ExportRequest::File { format, to } => (to, *format, PdfExportOptions::default()),
             ExportRequest::Image { options, to } => {
                 return DocumentHost::render(self, doc, to, options);
             }

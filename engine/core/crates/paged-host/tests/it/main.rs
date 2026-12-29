@@ -22,6 +22,7 @@
 
 mod app;
 mod data_merge;
+mod files;
 mod font_soak;
 mod fonts;
 mod links;

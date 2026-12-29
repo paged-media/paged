@@ -135,8 +135,16 @@ fn render_png() {
     // Engine ADR 1534 — the other formats, by the render and by the export.
     for (ext, flags, options) in [
         ("svg", &["--svg-text", "text"][..], r#"{ svgText: "text" }"#),
-        ("webp", &["--dpi", "36", "--transparent"][..], "{ dpi: 36, transparent: true }"),
-        ("tif", &["--dpi", "36", "--color-space", "gray"][..], r#"{ dpi: 36, colorSpace: "gray" }"#),
+        (
+            "webp",
+            &["--dpi", "36", "--transparent"][..],
+            "{ dpi: 36, transparent: true }",
+        ),
+        (
+            "tif",
+            &["--dpi", "36", "--color-space", "gray"][..],
+            r#"{ dpi: 36, colorSpace: "gray" }"#,
+        ),
     ] {
         let cli = format!("cli.{ext}");
         let mut args = vec!["render", "doc.paged", "-o", &cli];

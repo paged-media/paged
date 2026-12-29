@@ -38,7 +38,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, keepSource } from "../../src/activate";
+import { activate } from "../../src/activate";
 import { slideEngine } from "../../src/engine";
 import {
   INSERT_SHAPE_COMMAND,
@@ -83,9 +83,8 @@ async function open(bytes: Uint8Array, name: string) {
     },
   });
   const exporter = h.exportersContributed()[0] as ExporterContribution;
-  const { paged, report } = (await slideEngine()).importPptx(bytes, name);
+  const { paged } = (await slideEngine()).importPptx(bytes, name);
   await h.load(paged);
-  await keepSource(host, bytes, report);
   return { host, exporter };
 }
 

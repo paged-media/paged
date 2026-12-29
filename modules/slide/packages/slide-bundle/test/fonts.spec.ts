@@ -26,6 +26,7 @@
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "bun:test";
+import { unzip } from "@paged-media/helpers";
 import { waitFor, inertSurface } from "@paged-media/test-kit";
 
 import type {
@@ -38,11 +39,10 @@ import type {
 import {
   activate,
   FONT_DIAGNOSTICS,
-  IMPORT_DIAGNOSTICS,
+  REPORT_PART,
   SOURCE_PART,
 } from "../src/activate";
-import type { EmbeddedFaceReport } from "../src/engine";
-import { type DocumentFontOutcome, usableFaces } from "../src/fonts";
+import type { DocumentFontOutcome } from "../src/fonts";
 
 const FONTS = new Uint8Array(
   readFileSync(
@@ -54,7 +54,6 @@ interface Call {
   family: string;
   style?: string;
   magic: string;
-  at: number;
 }
 
 function fontHost(options: {
@@ -71,7 +70,7 @@ function fontHost(options: {
   ]);
   const importers: ImporterContribution[] = [];
   const calls: Call[] = [];
-  const events: string[] = [];
+  const opens: Uint8Array[] = [];
   const parts = new Map<string, Uint8Array>();
   if (options.source) parts.set(SOURCE_PART, options.source);
   const diagnostics = new Map<string, Diagnostic[]>();
@@ -92,8 +91,7 @@ function fontHost(options: {
         style?: string,
       ) {
         const magic = Array.from(bytes.subarray(0, 4)).join(",");
-        calls.push({ family, style, magic, at: events.length });
-        events.push(`font ${family} ${style}`);
+        calls.push({ family, style, magic });
         return (
           options.answer?.(family, style) ?? {
             status: "registered",
@@ -103,8 +101,8 @@ function fontHost(options: {
       },
     },
     nativeDocument: {
-      async open() {
-        events.push("open");
+      async open(paged: Uint8Array) {
+        opens.push(paged);
       },
     },
     document: inertSurface({
@@ -141,7 +139,7 @@ function fontHost(options: {
     host,
     importers,
     calls,
-    events,
+    opened: opens,
     diagnostics,
     parts,
     fireOpened: (e: { returning?: boolean } = {}) =>
@@ -160,7 +158,7 @@ const STYLES = [
 ];
 
 describe("a deck's embedded fonts", () => {
-  it("are given to the deck's document once it is open, each style as a TrueType face", async () => {
+  it("are in the document the deck opens as, and handed to nobody", async () => {
     const r = fontHost({});
     activate(r.host);
     await r.importers[0].import({
@@ -168,25 +166,21 @@ describe("a deck's embedded fonts", () => {
       bytes: FONTS,
       mimeType: "",
     });
-    expect(r.calls.map((c) => `${c.family} ${c.style}`).sort()).toEqual(
+    expect(r.calls).toEqual([]);
+    const parts = Object.fromEntries(await unzip(r.opened[0]));
+    const list = JSON.parse(
+      new TextDecoder().decode(parts["paged/core/fonts/fonts.json"]),
+    ) as { faces: { family: string; style: string; part: string }[] };
+    expect(list.faces.map((f) => `${f.family} ${f.style}`).sort()).toEqual(
       [...STYLES].sort(),
     );
-    expect(r.calls.every((c) => c.magic === "0,1,0,0")).toBe(true);
-    // Every face after the open: a face belongs to the document open when it
-    // is given and goes with it (plugin-sdk ADR 330), so a face given before
-    // the open would leave with the document the deck replaces.
-    expect(r.events.indexOf("open")).toBe(0);
-    expect(r.calls.every((c) => c.at > 0)).toBe(true);
-    const messages = (r.diagnostics.get(IMPORT_DIAGNOSTICS) ?? []).map(
-      (d) => d.message,
-    );
-    expect(
-      messages.filter((m) => /embedded font|cannot give/i.test(m)),
-    ).toEqual([]);
+    for (const f of list.faces)
+      expect([...parts[f.part].subarray(0, 4)]).toEqual([0, 1, 0, 0]);
   });
 
   it("are named when the host refuses one", async () => {
     const r = fontHost({
+      source: FONTS,
       answer: (family, style) =>
         family === "Lato" && style === "Bold"
           ? { status: "refused", reason: "over the per-face cap" }
@@ -195,19 +189,14 @@ describe("a deck's embedded fonts", () => {
             : { status: "registered", pageIds: [] },
     });
     activate(r.host);
-    await r.importers[0].import({
-      name: "fonts.pptx",
-      bytes: FONTS,
-      mimeType: "",
-    });
-    const warnings = (r.diagnostics.get(IMPORT_DIAGNOSTICS) ?? []).filter((d) =>
-      d.message.includes("embedded font"),
+    await waitFor(() =>
+      expect(r.diagnostics.get(FONT_DIAGNOSTICS)).toHaveLength(1),
     );
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].message).toContain(
+    const [warning] = r.diagnostics.get(FONT_DIAGNOSTICS)!;
+    expect(warning.message).toContain(
       "“Lato” (Bold) was not loaded: over the per-face cap",
     );
-    expect(warnings[0].message).toContain("substitute");
+    expect(warning.message).toContain("substitute");
   });
 
   it("come back from the kept source deck when a deck document is opened again", async () => {
@@ -234,29 +223,12 @@ describe("a deck's embedded fonts", () => {
     expect(r.diagnostics.has(FONT_DIAGNOSTICS)).toBe(false);
   });
 
-  it("are used only when their licence allows an editable document", () => {
-    const face = (
-      use: EmbeddedFaceReport["use"],
-      length = 10,
-    ): EmbeddedFaceReport => ({
-      family: "F",
-      style: "Regular",
-      part: "ppt/fonts/font1.fntdata",
-      use,
-      fsType: 0,
-      subset: false,
-      offset: 0,
-      length,
-    });
-    const all: EmbeddedFaceReport[] = [
-      face("editable"),
-      face("previewAndPrint", 0),
-      face("restricted", 0),
-      face("bitmapOnly", 0),
-      face("sitesOnly", 0),
-      face("unreadable", 0),
-      face("missing", 0),
-    ];
-    expect(usableFaces(all).map((f) => f.use)).toEqual(["editable"]);
+  it("are left alone for a deck document that carries them itself", async () => {
+    const r = fontHost({ source: FONTS });
+    const report = { embeddedFonts: [{ family: "Lato", style: "Bold" }] };
+    r.parts.set(REPORT_PART, new TextEncoder().encode(JSON.stringify(report)));
+    activate(r.host);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(r.calls).toEqual([]);
   });
 });

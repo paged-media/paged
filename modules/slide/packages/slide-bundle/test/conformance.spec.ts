@@ -32,7 +32,6 @@ import type { ElementId } from "@paged-media/plugin-api";
 
 import { IMPORTER_ID } from "../src/activate";
 import { slideEngine } from "../src/engine";
-import { giveDocumentEmbeddedFonts } from "../src/fonts";
 import { slideBundle } from "../src/index";
 import { fileURLToPath } from "node:url";
 
@@ -196,14 +195,11 @@ describe("a deck's embedded fonts", () => {
           ),
         ),
       );
-      const { paged, report, fonts } = (await slideEngine()).importPptx(
-        bytes,
-        name,
-      );
+      const { paged, report } = (await slideEngine()).importPptx(bytes, name);
       expect(report.embeddedFonts).toHaveLength(count);
-      expect(
-        report.embeddedFonts.every((f) => f.use === "editable" && f.length > 0),
-      ).toBe(true);
+      expect(report.embeddedFonts.every((f) => f.use === "editable")).toBe(
+        true,
+      );
       expect(
         report.diagnostics.filter((d) => d.message?.includes("embedded font")),
       ).toEqual([]);
@@ -215,7 +211,9 @@ describe("a deck's embedded fonts", () => {
         const client = (
           h.host as unknown as { editor: { client: EngineClient } }
         ).editor.client;
-        const [page] = await h.load(paged);
+        // The document carries its faces (engine ADR 1535): nobody hands
+        // them to it.
+        await h.load(paged);
         const families = [
           ...new Set(report.embeddedFonts.map((f) => f.family)),
         ].sort();
@@ -224,20 +222,7 @@ describe("a deck's embedded fonts", () => {
             .filter((f) => families.includes(f.family) && f.isMissing)
             .map((f) => f.family)
             .sort();
-        // Before: every embedded family is missing; the text has no face.
-        expect(await missing()).toEqual(families);
-        const before = await h.host.render.snapshot(page, { widthPx: 960 });
-
-        // Through the host's own document-font door (plugin-sdk ADR 328).
-        expect(h.host.supports("assets.documentFont@1")).toBe(true);
-        const refused = await giveDocumentEmbeddedFonts(
-          h.host,
-          report.embeddedFonts,
-          fonts,
-        );
-        expect(refused).toEqual([]);
-
-        // After: none is missing, and each style resolves to its own face.
+        // None is missing, and each style resolves to its own face.
         expect(await missing()).toEqual([]);
         for (const f of report.embeddedFonts) {
           const r = await client.send({
@@ -246,21 +231,7 @@ describe("a deck's embedded fonts", () => {
           });
           expect(r.payload.found, `${f.family} ${f.style}`).toBe(true);
           expect(r.payload.style).toBe(f.style);
-          // The engine serves the very face the deck embedded.
-          expect((r.payload.bytes as number[]).length).toBe(f.length);
         }
-        const after = await h.host.render.snapshot(page, { widthPx: 960 });
-        expect(Buffer.from(after!.png).equals(Buffer.from(before!.png))).toBe(
-          false,
-        );
-
-        // A second time, every face is already the document's.
-        const again = await giveDocumentEmbeddedFonts(
-          h.host,
-          report.embeddedFonts,
-          fonts,
-        );
-        expect(again).toEqual([]);
       } finally {
         h.dispose();
       }
@@ -296,7 +267,7 @@ describe("File \u25b8 Open of a deck with embedded fonts", () => {
       const missing = (await h.host.document.collection<FontSummary>("fonts"))
         .filter((f) => f.isMissing)
         .map((f) => f.family);
-      // The importer gave the document every face before it opened. The
+      // The document carries every face the deck embeds (ADR 728). The
       // layouts' prompts (slide ADR 712: every layout is imported) are set
       // in the theme fonts, which the deck does not embed.
       expect(missing.filter((f) => !f.startsWith("Aptos"))).toEqual([]);

@@ -577,27 +577,33 @@ pub fn export_with(
     plan: &ExportPlan,
     document: Option<&[u8]>,
 ) -> Result<Exported, String> {
+    let held = document.map(native::Held::read).transpose();
+    let unread = held.as_ref().err().cloned();
+    let mut out = export_held(original, plan, held.unwrap_or_default().as_ref())?;
+    if let Some(e) = unread {
+        out.diagnostics.dropped(
+            "pptx.export.document",
+            &format!(
+                "the document could not be read ({e}); slides are written as the deck had them"
+            ),
+        );
+    }
+    Ok(out)
+}
+
+/// [`export_with`] over a document already read.
+pub fn export_held(
+    original: &[u8],
+    plan: &ExportPlan,
+    held: Option<&native::Held>,
+) -> Result<Exported, String> {
     let pkg = OpcPackage::read(original).map_err(|e| e.to_string())?;
     let orig = read_original(&pkg, original)?;
     let mut diagnostics: Vec<LossEntry> = Vec::new();
     let mut not_exported: Vec<LossEntry> = Vec::new();
 
     // The document's model, and what import made of the deck.
-    let model = match document {
-        Some(d) => match native::read(d) {
-            Ok(doc) => Some(doc),
-            Err(e) => {
-                diagnostics.dropped(
-                    "pptx.export.document",
-                    &format!(
-                        "the document could not be read ({e}); slides are written as the deck had them"
-                    ),
-                );
-                None
-            }
-        },
-        None => None,
-    };
+    let model = held.map(|h| &h.document);
     let ir = pptx_import::import_pptx(original).map_err(|e| e.to_string())?;
     let images = |part: &str| pkg.part(part).map(|b| b.to_vec());
     let (deck, base) = match &model {
@@ -797,7 +803,7 @@ pub fn export_with(
             })
             .collect()
     };
-    let shared = model.as_ref().map(|cur| slide::Shared {
+    let shared = model.map(|cur| slide::Shared {
         ir: &ir,
         cur,
         theme: &theme,
@@ -816,7 +822,7 @@ pub fn export_with(
         live_charts: plan.charts.iter().map(|c| c.part.clone()).collect(),
         rasters: &rasters,
         needs: std::cell::RefCell::new(Vec::new()),
-        doc_media: document.map(native::media_parts).unwrap_or_default(),
+        doc_media: held.map(|h| &h.media),
         media_files: std::cell::RefCell::new((
             BTreeMap::new(),
             pkg.file_names()
@@ -1509,7 +1515,7 @@ pub fn export_with(
 
     // The theme the document shows (slide ADR 713), when it is not the
     // deck's: every slide master's theme part.
-    if let (Some(cur), Some(d)) = (&model, &deck) {
+    if let (Some(cur), Some(d)) = (model, &deck) {
         theme::write_themes(
             &pkg,
             &ir,

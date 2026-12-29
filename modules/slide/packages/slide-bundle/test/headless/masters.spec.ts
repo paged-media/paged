@@ -31,7 +31,7 @@ import { covers } from "@paged-media/test-kit";
 import type { BundleHost, ExporterContribution } from "@paged-media/plugin-api";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, keepSource } from "../../src/activate";
+import { activate } from "../../src/activate";
 import { slideEngine } from "../../src/engine";
 import {
   deleteLayoutMutation,
@@ -81,7 +81,6 @@ async function open(bytes: Uint8Array, name: string) {
   const exporter = h.exportersContributed()[0] as ExporterContribution;
   const { paged, report } = (await slideEngine()).importPptx(bytes, name);
   await h.load(paged);
-  await keepSource(host, bytes, report);
   return { h, host, exporter, report };
 }
 

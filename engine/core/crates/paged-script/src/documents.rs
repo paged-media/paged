@@ -28,8 +28,9 @@
 
 use boa_engine::{js_string, Context, JsArgs, JsError, JsResult, JsValue};
 use paged_host_api::{
-    DocHandle, DocumentHost, ExportRequest, HostError, ImageFormat, NewDocument, OpenOptions,
-    PackageOptions, PageRange, PdfExportOptions, PdfSettings, PlaceOptions, RenderOptions, SaveChoice, VPath,
+    DocHandle, DocumentHost, ExportFormat, ExportRequest, HostError, ImageFormat, NewDocument,
+    OpenOptions, PackageOptions, PageRange, PdfExportOptions, PdfSettings, PlaceOptions,
+    RenderOptions, SaveChoice, VPath,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -229,7 +230,8 @@ pub(crate) fn close(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
 
 /// `paged.exportDocument(handle, path, options?)` → the export's report.
 /// The format follows the path: `.pdf` (the options are `PdfExportOptions`),
-/// `.idml`, `.paged`, an image's (`.png`, `.jpg`, `.svg` …: `ImageFormat`,
+/// `.idml`, `.paged`, the Office format it was opened from (`.pptx`:
+/// `ExportFormat`, engine ADR 1535), an image's (`.png`, `.jpg`, `.svg` …: `ImageFormat`,
 /// the options are `RenderOptions`, engine ADRs 1356 and 1534), `.xml` (the
 /// XML structure, the options are `XmlExportOptions`, engine ADR 1358); an
 /// option object's `format` names an image format for a path without an
@@ -246,6 +248,7 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
         .and_then(|f| ImageFormat::parse(&f));
     let ext = to.extension().map(str::to_ascii_lowercase);
     let is_image = image_format.is_some() || ext.as_deref().and_then(ImageFormat::parse).is_some();
+    let file = ext.as_deref().and_then(ExportFormat::parse);
     let report = match ext.as_deref() {
         _ if is_image => {
             let render: RenderOptions = options(opts, "export", ctx)?;
@@ -265,28 +268,24 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
             let request = ExportRequest::Xml { options: xml, to };
             on_host("exporting a document", ctx, |h| h.export(doc, &request))?
         }
-        Some(ext @ ("idml" | "paged")) => {
+        _ if let Some(format) = file => {
             let given: serde_json::Map<String, Value> = options(opts, "export", ctx)?;
             if !given.is_empty() {
                 return Err(throw(
                     "invalidOptions",
-                    format!("an .{ext} export takes no options"),
+                    format!("a .{format} export takes no options"),
                     ctx,
                 ));
             }
-            let request = if ext == "idml" {
-                ExportRequest::Idml { to }
-            } else {
-                ExportRequest::Paged { to }
-            };
+            let request = ExportRequest::File { format, to };
             on_host("exporting a document", ctx, |h| h.export(doc, &request))?
         }
         _ => {
             return Err(throw(
                 "invalidPath",
                 format!(
-                    "cannot tell the format of {to} — name it .pdf, .idml, .paged, .xml or an \
-                     image ({})",
+                    "cannot tell the format of {to} — name it {}, .xml or an image ({})",
+                    ExportFormat::file_names(),
                     ImageFormat::file_names()
                 ),
                 ctx,

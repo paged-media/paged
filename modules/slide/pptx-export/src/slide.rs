@@ -135,7 +135,7 @@ pub struct Shared<'a> {
     /// The document's media parts (`paged/core/media/…`, engine ADR 1027),
     /// by container path: a movie or sound made in the editor is written
     /// from them (slide ADR 718).
-    pub doc_media: BTreeMap<String, Vec<u8>>,
+    pub doc_media: Option<&'a BTreeMap<String, Vec<u8>>>,
     /// Media parts written for them, by container path, and the last
     /// `mediaN` number.
     pub media_files: RefCell<(BTreeMap<String, String>, u32)>,
@@ -2066,7 +2066,7 @@ impl<'a> Writer<'a, '_> {
                 Some(crate::media::nv_pr(m, &rid, None))
             }
             MediaSource::Part { path } => {
-                let Some(bytes) = self.sh.doc_media.get(path) else {
+                let Some(bytes) = self.sh.doc_media.and_then(|m| m.get(path)) else {
                     self.note(
                         "pptx.export.media",
                         LossSeverity::Approximated,

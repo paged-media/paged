@@ -422,6 +422,8 @@ export const DECK = defineMessages("slide.deck", {
   cannotOpen:
     "This host cannot open a native document, so a PowerPoint deck cannot be opened.",
   unreadable: "the file is damaged or is not a PowerPoint presentation",
+  cannotWrite:
+    "This host cannot hand over the document, so the deck cannot be written.",
   notFromDeck:
     "This document was not opened from a PowerPoint deck, so it cannot be exported as one yet.",
   fontsUsed: "Fonts used: {fonts}",

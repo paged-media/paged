@@ -163,14 +163,15 @@ pub fn content_type(name: &str) -> &'static str {
     if let Some(image) = paged_host_api::ImageFormat::parse(&ext) {
         return image.mime();
     }
+    if let Some(file) = paged_host_api::ExportFormat::parse(&ext) {
+        return file.mime();
+    }
     match ext.as_str() {
-        "pdf" => "application/pdf",
         "json" => "application/json",
         "txt" | "log" => "text/plain; charset=utf-8",
         "csv" => "text/csv",
         "xml" => "application/xml",
         "zip" => "application/zip",
-        "idml" => "application/vnd.adobe.indesign-idml-package",
         "indd" | "indt" => "application/x-indesign",
         _ => "application/octet-stream",
     }

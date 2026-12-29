@@ -54,7 +54,7 @@ pub struct Cli {
 pub enum Command {
     /// Draw pages, spreads or an item as pictures: PNG, JPEG, SVG and more.
     Render {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// Page to render: a 1-based number or a page id. Default: 1.
         #[arg(long)]
@@ -76,7 +76,7 @@ pub enum Command {
     },
     /// Report what the engine made of a document.
     Inspect {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// Emit JSON instead of a table.
         #[arg(long)]
@@ -88,16 +88,20 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
-    /// Write the document out as IDML, `.paged`, or PDF.
+    /// Write the document out as PDF, IDML, `.paged` or an Office file.
+    ///
+    /// A document opened from a PowerPoint file (or saved from one as
+    /// `.paged`) is written back as a presentation, a template or a show.
     Export {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
-        /// idml | paged | pdf. Default: what the output's extension names,
-        /// else pdf. One that contradicts the extension is refused.
+        /// pdf | idml | paged | pptx | potx | ppsx. Default: what the
+        /// output's extension names, else pdf. One that contradicts the
+        /// extension is refused.
         #[arg(long)]
         format: Option<String>,
-        /// Output file. The PDF flags below are refused for .idml and
-        /// .paged.
+        /// Output file. The PDF flags below are refused for any other
+        /// format.
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -120,9 +124,9 @@ pub enum Command {
     /// given, is open and active when the script starts.
     #[command(allow_missing_positional = true)]
     Script {
-        /// IDML or `.paged` document to author into: the script's active
-        /// document. Optional: a script can open and create documents
-        /// itself.
+        /// The document (Paged, IDML or PowerPoint) to author into: the
+        /// script's active document. Optional: a script can open and create
+        /// documents itself.
         doc: Option<PathBuf>,
         /// The script.
         script: PathBuf,
@@ -144,7 +148,7 @@ pub enum Command {
     /// `<name> Report.txt` and `<name>.paged`, the whole document with the
     /// module content IDML cannot carry. OUT must not exist or be empty.
     Package {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The package folder.
         #[arg(short, long)]
@@ -193,7 +197,7 @@ pub enum Command {
     /// boxes, fonts, picture resolution and output intent, and where it
     /// breaks the PDF/X level it declares.
     Preflight {
-        /// IDML or `.paged` document, or a finished PDF.
+        /// The document (Paged, IDML or PowerPoint), or a finished PDF.
         doc: PathBuf,
         /// The profile: basic, contract, print or design (default `basic`;
         /// `print` with `--spec`).
@@ -223,7 +227,7 @@ pub enum Command {
     /// asks for a second person, two different names sign the same pages:
     /// the first sign-off leaves it in review. A name is recorded as typed.
     SignOff {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// Who signs.
         #[arg(long, value_name = "NAME")]
@@ -333,7 +337,7 @@ pub enum Command {
     /// native, editable page items fitted proportionally and centred in
     /// the frame's box, which they replace.
     Place {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The graphic frame, as `rectangle:<id>` (also oval:/polygon:).
         frame: String,
@@ -373,7 +377,7 @@ pub enum Command {
     /// otherwise (`3mm`, `CenterAlign`), coerced by the path's schema.
     /// Prints the value read back.
     Set {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// An address: `doc`, `rectangle:<id>`, `swatch:<id>`, `layer:<id>`, …
         target: String,
@@ -392,7 +396,7 @@ pub enum Command {
     /// Read one property of any object, as its wire value JSON
     /// (`RequestGet`, the read twin of `set`).
     Get {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// An address: `doc`, `rectangle:<id>`, `swatch:<id>`, `layer:<id>`, …
         target: String,
@@ -410,7 +414,7 @@ pub enum Command {
     /// JSON file; none means `{}`. Prints `{op, appliedSeq, createdId,
     /// minted}`. `bindCreated` is invoked only inside a `batch`.
     Invoke {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The operation's wire tag (`insertTextFrame`, `linkFrames`, …).
         #[arg(value_parser = crate::invoke::op_parser())]
@@ -459,7 +463,7 @@ pub enum Command {
     /// child, a space for descendant, `,` for union. Example:
     /// `paged query doc.idml 'page:#2 > frame[name^=price]'`.
     Query {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The selector.
         selector: String,
@@ -491,7 +495,7 @@ pub enum Command {
     },
     /// Print the document's verification digests.
     Digest {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// One JSON line instead of an indented block.
         #[arg(long)]
@@ -620,7 +624,7 @@ pub enum Command {
     /// is set in the fallback face (`substituted`) or not at all
     /// (`missing`).
     Fonts {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// Answer JSON.
         #[arg(long)]
@@ -999,7 +1003,7 @@ pub enum DataCommand {
     /// The bindings the document's labels carry, with the object each
     /// writes and the source files the recipe asks for.
     Bindings {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// Answer JSON.
         #[arg(long)]
@@ -1031,7 +1035,7 @@ pub enum DataCommand {
     /// at all (a temporary file renamed over it); `--strict` withholds it
     /// when anything the report lists went wrong.
     Apply {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// A source's file, repeatable: `--source products=products.csv`.
         #[arg(long = "source", value_name = "ID=FILE")]
@@ -1086,7 +1090,7 @@ pub enum DataCommand {
     /// compared with. Nothing is written but the `--png` images: the document
     /// is read, not changed.
     Candidate {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// A source's file, repeatable: `--source products=products.csv`.
         #[arg(long = "source", value_name = "ID=FILE")]
@@ -1135,7 +1139,7 @@ pub enum DataCommand {
     /// repeated group, a catalogue) keeps the text of one `--field` of one
     /// record.
     Override {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The binding whose text is kept; with `--field`, a repeated group
         /// or a catalogue's template page too.
@@ -1200,7 +1204,7 @@ pub enum DataCommand {
     /// `--by`, each copy's template fields filled from its record; a second
     /// run replaces the copies of the first, and the catalogue is kept too.
     Compose {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The template group's id.
         #[arg(long)]
@@ -1290,7 +1294,7 @@ pub enum DataCommand {
     /// withheld, nothing is written, the reasons are printed and the command
     /// exits non-zero.
     Publish {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// A source's file, repeatable: `--source products=products.csv`.
         #[arg(long = "source", value_name = "ID=FILE")]
@@ -1350,7 +1354,7 @@ pub enum DataCommand {
     /// `--keep-template`. The report names the output pages, every
     /// record's frames and the overset ones.
     Merge {
-        /// The template: IDML or `.paged`.
+        /// The template: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The data source (`.csv` comma-, `.txt` tab-delimited).
         #[arg(long)]
@@ -1379,7 +1383,7 @@ pub enum SnippetCommand {
     /// Write page items as an IDML snippet: the items, their stories and
     /// the styles and swatches they name.
     Export {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The page items, by address (`textFrame:u12,rectangle:u20`), all
         /// of one spread.
@@ -1394,7 +1398,7 @@ pub enum SnippetCommand {
     /// Place an IDML snippet into a document (InDesign's or paged's) and
     /// write the result.
     Place {
-        /// IDML or `.paged` document.
+        /// The document: Paged, IDML or PowerPoint.
         doc: PathBuf,
         /// The `.idms`.
         snippet: PathBuf,
@@ -1469,7 +1473,7 @@ pub enum LinksCommand {
     /// Every placed file: its link, where it resolves now, and its status
     /// (normal, missing, outOfDate, embedded).
     List {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// Answer JSON.
         #[arg(long)]
@@ -1480,7 +1484,7 @@ pub enum LinksCommand {
     /// Point one link at another file, keeping its frame and the picture's
     /// size in it, and write the result (.paged, .idml, .pdf).
     Relink {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// The link, by its frame's address (`rectangle:u1f`, as `list`
         /// prints it).
@@ -1498,7 +1502,7 @@ pub enum LinksCommand {
     /// Embed the files of the named links (every link, when none is named)
     /// in the document, and write the result (.paged, .idml, .pdf).
     Embed {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// The links, by their frames' addresses.
         links: Vec<String>,
@@ -1533,7 +1537,7 @@ pub enum XmlCommand {
     /// picture (a relative one against the file's folder). A file that is
     /// not well-formed is refused with its line and column.
     Import {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// The XML file.
         file: PathBuf,
@@ -1565,7 +1569,7 @@ pub enum XmlCommand {
     /// .pdf): in a text frame its text becomes the story; a graphic frame
     /// takes the picture its `href` names (an absolute path or a file: URL).
     Place {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// The element, by its id.
         element: String,
@@ -1581,7 +1585,7 @@ pub enum XmlCommand {
     },
     /// Write the structure as an XML file.
     Export {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// The element exported, by its id. Default: the root.
         #[arg(long, value_name = "ELEMENT")]
@@ -1598,7 +1602,7 @@ pub enum XmlCommand {
     /// Evaluate an XPath expression over the structure (the subset of
     /// engine ADR 1358; anything else is refused).
     Xpath {
-        /// IDML or `.paged` document
+        /// The document: Paged, IDML or PowerPoint
         doc: PathBuf,
         /// The expression.
         expression: String,
@@ -1640,7 +1644,7 @@ impl XmlCommand {
 pub enum LibraryCommand {
     /// Open a file into the library as a new document.
     Import {
-        /// The `.idml` or `.paged` file to open.
+        /// The document to open: Paged, IDML or PowerPoint.
         file: PathBuf,
         /// The document's name. Default: the file's name.
         #[arg(long)]

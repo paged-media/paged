@@ -30,6 +30,9 @@
 /// (`paged-ps` re-exports it and places the art by the same box).
 pub mod dsc;
 
+/// Office and PDF documents, told by their content.
+pub mod office;
+
 /// A raster container.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Format {

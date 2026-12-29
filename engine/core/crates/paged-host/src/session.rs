@@ -61,6 +61,12 @@ pub enum Notice {
     IdmlLoss { message: String },
     /// A line the PDF writer reported.
     PdfDiagnostic { line: String },
+    /// One thing another application's file held that the document does not,
+    /// or the document holds that its file cannot.
+    FileLoss {
+        format: crate::ExportFormat,
+        message: String,
+    },
     /// One thing an SVG export approximated or left out.
     SvgLoss { message: String },
     /// The PDF export's preflight found this many problems.
@@ -94,6 +100,7 @@ impl std::fmt::Display for Notice {
             ),
             Notice::IdmlLoss { message } => write!(f, "lost in translation to IDML: {message}"),
             Notice::PdfDiagnostic { line } => write!(f, "pdf: {line}"),
+            Notice::FileLoss { format, message } => write!(f, "{format}: {message}"),
             Notice::SvgLoss { message } => write!(f, "svg: {message}"),
             Notice::PdfFindings { count } => write!(f, "pdf: {count} preflight finding(s)"),
             Notice::WebFrames { frames } => write!(
@@ -130,6 +137,20 @@ pub struct DocSession {
     kept: Vec<Notice>,
     /// What the session reads links and faces through (engine ADRs 1330, 1331).
     assets: Option<std::sync::Arc<crate::assets::HostAssets>>,
+    pub(crate) made_from: MadeFrom,
+}
+
+/// What the document of a session was opened from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MadeFrom {
+    /// A Paged or IDML package: its own file.
+    #[default]
+    Itself,
+    /// Another application's file (engine ADR 1535): the document has no
+    /// file of its own yet.
+    File,
+    /// Another application's template: a new document.
+    Template,
 }
 
 impl Default for DocSession {
@@ -153,7 +174,13 @@ impl DocSession {
             sink,
             kept: Vec::new(),
             assets: None,
+            made_from: MadeFrom::default(),
         }
+    }
+
+    /// What the loaded document was opened from.
+    pub fn made_from(&self) -> MadeFrom {
+        self.made_from
     }
 
     /// Say `notice`, through the session's sink.

@@ -34,9 +34,7 @@ import type {
   MutationInput,
 } from "@paged-media/plugin-api";
 
-import { bytesToBase64 } from "@paged-media/helpers";
-
-import type { ChartPlan, ChartReport, LiveCharts } from "./engine.js";
+import type { LiveCharts } from "./engine.js";
 import { SLIDE_KEY, type PluginMetadataEntry } from "./slides-model.js";
 
 export const CHARTS_INDEX_PART = "charts/charts.json";
@@ -60,21 +58,6 @@ export interface ChartsIndex {
 export function workbookPart(chartPart: string): string {
   const file = chartPart.split("/").pop() ?? chartPart;
   return `charts/${file.replace(/\.xml$/i, "")}.xlsx`;
-}
-
-/** The index and workbook parts an import writes, from its report. */
-export function importedCharts(
-  charts: readonly ChartReport[],
-  workbooks: Uint8Array,
-): { index: ChartsIndex; parts: [string, Uint8Array][] } {
-  const index: ChartsIndex = { v: 1, charts: {} };
-  const parts: [string, Uint8Array][] = [];
-  for (const c of charts) {
-    const part = workbookPart(c.part);
-    index.charts[c.part] = { workbook: part, origin: c.origin, edited: false };
-    parts.push([part, workbooks.slice(c.offset, c.offset + c.length)]);
-  }
-  return { index, parts };
 }
 
 const enc = new TextEncoder();
@@ -269,29 +252,4 @@ export async function redrawChart(
       : ({ op: "batch", args: { ops } } as MutationInput),
   );
   return r.applied ? frames.length : 0;
-}
-
-/** Keep an import's chart workbooks and their index (container parts). */
-export async function keepCharts(
-  host: BundleHost,
-  charts: readonly ChartReport[] | undefined,
-  workbooks: Uint8Array,
-): Promise<void> {
-  const { index, parts } = importedCharts(charts ?? [], workbooks);
-  for (const [part, bytes] of parts) await host.parts.write(part, bytes);
-  await writeIndex(host, index);
-}
-
-/** The export plans of the charts whose workbooks the document edited. */
-export async function chartPlans(host: BundleHost): Promise<ChartPlan[]> {
-  const index = await readIndex(host);
-  if (!index) return [];
-  const out: ChartPlan[] = [];
-  for (const [part, entry] of Object.entries(index.charts)) {
-    if (!entry.edited) continue;
-    const bytes = await host.parts.read(entry.workbook);
-    if (!bytes) continue;
-    out.push({ part, origin: entry.origin, workbook: bytesToBase64(bytes) });
-  }
-  return out;
 }

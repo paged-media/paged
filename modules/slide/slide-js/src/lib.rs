@@ -19,16 +19,13 @@
 //! The wasm-bindgen surface of paged.slide. One module serves import and
 //! export; the TypeScript bundle never interprets PresentationML itself.
 //!
-//! Import (ADR 700): `importPptx` reads the deck, resolves its inheritance
-//! and builds the native document the host opens (ADR 708), plus a JSON report
-//! of what the bundle stores beside it (per-slide notes, transitions and
-//! hidden flags by page id), the font families the deck uses and every
-//! diagnostic.
+//! Opening a deck and writing one are `slide-file`'s (ADR 728), which every
+//! headless surface calls natively: `importPptx` answers the whole document
+//! and the import report, `exportPptx` writes the deck a document describes.
 
 pub mod anim;
 
-use pptx_core::loss::{LossEntry, LossLog};
-use serde::Serialize;
+use pptx_core::loss::LossEntry;
 use wasm_bindgen::prelude::*;
 
 /// Read a `.pptx` and return the format-level IR as JSON (inspection).
@@ -38,129 +35,52 @@ pub fn read_pptx(bytes: &[u8]) -> Result<String, JsError> {
     serde_json::to_string(&deck).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// The result of [`import_pptx`]: the package, its report and the deck's
-/// embedded faces.
+/// A deck opened as a document ([`slide_file::open`]).
 #[wasm_bindgen]
 pub struct Imported {
     paged: Vec<u8>,
     report: String,
-    fonts: Vec<u8>,
-    workbooks: Vec<u8>,
 }
 
 #[wasm_bindgen]
 impl Imported {
-    /// The `.paged` package for `host.nativeDocument.open`.
+    /// The `.paged` container for `host.nativeDocument.open`, with every
+    /// part the deck keeps.
     #[wasm_bindgen(getter)]
     pub fn paged(&self) -> Vec<u8> {
         self.paged.clone()
     }
 
-    /// [`Report`] as JSON.
+    /// [`slide_file::Report`] as JSON.
     #[wasm_bindgen(getter)]
     pub fn report(&self) -> String {
         self.report.clone()
     }
-
-    /// The decoded embedded faces, one after the other; each
-    /// [`FaceReport`] in the report says where its bytes are.
-    /// The chart workbooks, one after the other (see `ChartReport`).
-    #[wasm_bindgen(getter)]
-    pub fn workbooks(&self) -> Vec<u8> {
-        self.workbooks.clone()
-    }
-
-    #[wasm_bindgen(getter)]
-    pub fn fonts(&self) -> Vec<u8> {
-        self.fonts.clone()
-    }
 }
 
-/// What an import produced beside the package.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Report {
-    /// Slide size in pt.
-    pub width: f64,
-    pub height: f64,
-    pub slides: Vec<SlideReport>,
-    /// Font families the deck's text uses (the host must have them).
-    pub fonts: Vec<String>,
-    /// The faces the deck embeds, and which of them the document may use.
-    pub embedded_fonts: Vec<FaceReport>,
-    /// The deck's charts and their workbooks (ADR 715).
-    pub charts: Vec<ChartReport>,
-    /// What the import could not carry (engine ADR 1097: `paged_loss`
-    /// entries, codes `pptx.*`). A report kept by an older version holds
-    /// plain sentences; the bundle reads both.
-    pub diagnostics: Vec<LossEntry>,
+/// Read a `.pptx` into the `.paged` container of its native slides.
+#[wasm_bindgen(js_name = importPptx)]
+pub fn import_pptx(bytes: &[u8], name: &str) -> Result<Imported, JsError> {
+    let opened = slide_file::open(bytes, name).map_err(|e| JsError::new(&e))?;
+    Ok(Imported {
+        paged: opened.paged,
+        report: serde_json::to_string(&opened.report).map_err(|e| JsError::new(&e.to_string()))?,
+    })
 }
 
-/// One embedded face: a style of a typeface the deck embeds.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FaceReport {
-    /// The typeface the deck's text names.
-    pub family: String,
-    /// `Regular`, `Bold`, `Italic` or `Bold Italic` (a run's `FontStyle`).
-    pub style: String,
-    pub part: String,
-    /// `editable` (the document uses it), or why it is not used:
-    /// `previewAndPrint`, `restricted`, `bitmapOnly`, `sitesOnly`,
-    /// `unreadable`, `missing`.
-    #[serde(rename = "use")]
-    pub use_: &'static str,
-    /// OS/2 `fsType` (the embedding permissions), when the part was read.
-    pub fs_type: Option<u16>,
-    /// The face holds only the glyphs the deck uses.
-    pub subset: bool,
-    /// Where the decoded face sits in the fonts bytes (`length` 0 when it
-    /// is not used).
-    pub offset: usize,
-    pub length: usize,
-}
-
-/// A deck's embedded faces as the report lists them, with their bytes.
-fn face_reports(
-    faces: pptx_import::fonts::EmbeddedFaces,
-) -> (Vec<FaceReport>, Vec<u8>, Vec<LossEntry>) {
-    let mut data = Vec::new();
-    let reports = faces
-        .faces
-        .into_iter()
-        .map(|f| {
-            let offset = data.len();
-            if let Some(sfnt) = &f.sfnt {
-                data.extend_from_slice(sfnt);
-            }
-            FaceReport {
-                family: f.typeface,
-                style: f.style.to_string(),
-                part: f.part,
-                use_: f.use_.name(),
-                fs_type: f.fs_type,
-                subset: f.subset,
-                offset,
-                length: data.len() - offset,
-            }
-        })
-        .collect();
-    (reports, data, faces.diagnostics)
-}
-
-/// A deck's embedded faces: their report as JSON (`{ faces, diagnostics }`)
-/// and their bytes.
+/// A deck's embedded faces a document may use: a JSON list of
+/// `{ family, style, offset, length }` and their bytes, one after the other.
 #[wasm_bindgen]
 pub struct DeckFonts {
-    report: String,
+    faces: String,
     data: Vec<u8>,
 }
 
 #[wasm_bindgen]
 impl DeckFonts {
     #[wasm_bindgen(getter)]
-    pub fn report(&self) -> String {
-        self.report.clone()
+    pub fn faces(&self) -> String {
+        self.faces.clone()
     }
 
     #[wasm_bindgen(getter)]
@@ -169,210 +89,28 @@ impl DeckFonts {
     }
 }
 
-/// Decode the embedded faces of a `.pptx` without importing the deck: for a
-/// document reopened from the source deck it keeps.
+/// The faces of the source deck a document keeps, for one saved before it
+/// carried them itself (engine ADR 1535).
 #[wasm_bindgen(js_name = embeddedFonts)]
-pub fn embedded_fonts(bytes: &[u8]) -> Result<DeckFonts, JsError> {
-    let faces = pptx_import::embedded_faces(bytes).map_err(|e| JsError::new(&e.to_string()))?;
-    let (faces, data, diagnostics) = face_reports(faces);
-    #[derive(Serialize)]
-    struct Out {
-        faces: Vec<FaceReport>,
-        diagnostics: Vec<LossEntry>,
-    }
-    Ok(DeckFonts {
-        report: serde_json::to_string(&Out { faces, diagnostics })
-            .map_err(|e| JsError::new(&e.to_string()))?,
-        data,
-    })
-}
-
-/// One slide, addressed by the page id it opens as.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SlideReport {
-    pub page_id: String,
-    /// The source slide part (`ppt/slides/slide3.xml`).
-    pub part: String,
-    pub hidden: bool,
-    pub notes: Option<String>,
-    pub transition: Option<pptx_core::Transition>,
-    /// The slide's `p:timing` element as written, kept for export.
-    pub timing_xml: Option<String>,
-    /// Its top-level items, bottom to top.
-    pub items: Vec<ItemReport>,
-    /// Its review comments (modern and legacy), for the bundle's comments
-    /// part (slide ADR 711).
-    pub comments: Vec<pptx_core::Comment>,
-}
-
-/// A top-level item: the page element it became and where it sits.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ItemReport {
-    pub name: String,
-    /// Wire element kind (`polygon`, `rectangle`, `textFrame`, `group`).
-    pub kind: String,
-    /// The element's `Self` id.
-    pub id: String,
-    /// Page-space bounds of its outline (l, t, r, b), pt.
-    pub bounds: [f64; 4],
-    /// PowerPoint's `cNvPr id`.
-    pub shape_id: u32,
-    /// Placeholder type and idx, when it fills one.
-    pub placeholder: Option<(String, Option<u32>)>,
-}
-
-/// Read a `.pptx` into the `.paged` package of its native slides.
-#[wasm_bindgen(js_name = importPptx)]
-pub fn import_pptx(bytes: &[u8], name: &str) -> Result<Imported, JsError> {
-    let (paged, report, fonts, workbooks) =
-        import_all(bytes, name).map_err(|e| JsError::new(&e))?;
-    Ok(Imported {
-        paged,
-        workbooks,
-        report: serde_json::to_string(&report).map_err(|e| JsError::new(&e.to_string()))?,
-        fonts,
-    })
-}
-
-/// [`import_pptx`] without the wasm types (native tests use this): the
-/// package, the report and the embedded faces' bytes.
-pub fn import(bytes: &[u8], name: &str) -> Result<(Vec<u8>, Report, Vec<u8>), String> {
-    import_all(bytes, name).map(|(p, r, f, _)| (p, r, f))
-}
-
-/// An import: the package, the report, the embedded faces' bytes and the
-/// chart workbooks' bytes.
-pub type ImportedParts = (Vec<u8>, Report, Vec<u8>, Vec<u8>);
-
-/// [`import`] with the chart workbooks' bytes (`ChartReport` offsets).
-pub fn import_all(bytes: &[u8], name: &str) -> Result<ImportedParts, String> {
-    let deck = pptx_import::import_pptx(bytes).map_err(|e| e.to_string())?;
-    let pkg = paged_ooxml::OpcPackage::read(bytes).map_err(|e| e.to_string())?;
-    // Live charts (ADR 715): every chart's workbook; a chart slide-chart
-    // does not lay out is drawn by paged.sheet from its cells.
-    let (mut charts, chart_diagnostics) = slide_sheet::DeckCharts::open(&pkg, &deck);
-    let resolved = slide_resolve::resolve_with(&deck, &|p, w, h| charts.draw(p, w, h));
-    let mut workbooks = Vec::new();
-    let mut chart_reports = Vec::new();
-    for (part, book) in charts.books.iter_mut() {
-        let embedded = slide_sheet::embedded_part(&pkg, part);
-        let xlsx = match (&embedded, book.origin()) {
-            (Some((_, b)), slide_sheet::Origin::Embedded) => b.clone(),
-            _ => book.save_xlsx()?,
-        };
-        let offset = workbooks.len();
-        workbooks.extend_from_slice(&xlsx);
-        chart_reports.push(ChartReport {
-            part: part.clone(),
-            origin: book.origin(),
-            embedded_part: embedded.map(|(p, _)| p),
-            drawn_by: if charts.slide_drawn.contains(part) {
-                "slide"
-            } else {
-                "sheet"
-            },
-            offset,
-            length: xlsx.len(),
-        });
-    }
-    let (embedded_fonts, fonts, font_diagnostics) =
-        face_reports(pptx_import::fonts::faces(&pkg, &deck.embedded_fonts));
-    let images = |part: &str| pkg.part(part).map(|b| b.to_vec());
-    let written = slide_native::write(&resolved, &images, name)?;
-    let report = Report {
-        width: resolved.width,
-        height: resolved.height,
-        slides: resolved
-            .slides
-            .iter()
-            .map(|s| SlideReport {
-                page_id: s.id.clone(),
-                part: s.part.clone(),
-                hidden: s.hidden,
-                notes: s.notes.clone(),
-                transition: s.transition.clone(),
-                timing_xml: s.timing_xml.clone(),
-                comments: deck
-                    .slides
-                    .iter()
-                    .find(|x| x.part == s.part)
-                    .map(|x| x.comments.clone())
-                    .unwrap_or_default(),
-                items: s
-                    .items
-                    .iter()
-                    .filter_map(|it| {
-                        let (kind, id) = written.elements.get(&it.id)?;
-                        Some(ItemReport {
-                            name: it.name.clone(),
-                            kind: kind.to_string(),
-                            id: id.clone(),
-                            bounds: bounds(it),
-                            shape_id: it.meta.shape_id,
-                            placeholder: it.meta.placeholder.clone(),
-                        })
-                    })
-                    .collect(),
+pub fn embedded_fonts(deck: &[u8]) -> DeckFonts {
+    let mut data = Vec::new();
+    let faces: Vec<serde_json::Value> = slide_file::deck_faces(deck)
+        .into_iter()
+        .map(|f| {
+            let offset = data.len();
+            data.extend_from_slice(&f.bytes);
+            serde_json::json!({
+                "family": f.family,
+                "style": f.style,
+                "offset": offset,
+                "length": f.bytes.len(),
             })
-            .collect(),
-        fonts: resolved.fonts.clone(),
-        embedded_fonts,
-        charts: chart_reports,
-        // The resolved deck's losses hold the import's; `LossLog` counts a
-        // repeat once per code and message.
-        diagnostics: {
-            let mut d = resolved.diagnostics.clone();
-            d.extend_losses(font_diagnostics);
-            d.extend_losses(written.diagnostics);
-            d.extend_losses(chart_diagnostics);
-            d
-        },
-    };
-    Ok((written.paged, report, fonts, workbooks))
-}
-
-/// Page-space bounds of an item's drawn outline (a group: its members').
-fn bounds(it: &slide_resolve::model::Item) -> [f64; 4] {
-    use slide_resolve::model::ItemKind;
-    let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
-    let mut add = |m: &[f64; 6], x: f64, y: f64| {
-        let (px, py) = (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]);
-        b = [b[0].min(px), b[1].min(py), b[2].max(px), b[3].max(py)];
-    };
-    match &it.kind {
-        ItemKind::Group { children } => {
-            for c in children {
-                let cb = bounds(c);
-                add(&[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], cb[0], cb[1]);
-                add(&[1.0, 0.0, 0.0, 1.0, 0.0, 0.0], cb[2], cb[3]);
-            }
-        }
-        // A filled shape's polygon carries its filled subpaths (the writer
-        // puts stroke-only detail paths on a second polygon).
-        ItemKind::Shape { outline, fill, .. } if !outline.is_empty() => {
-            let filled = !matches!(fill, slide_resolve::model::Paint::None);
-            for sp in outline.iter().filter(|s| s.filled || !filled) {
-                for p in &sp.points {
-                    add(&it.transform, p.anchor.0, p.anchor.1);
-                }
-            }
-        }
-        ItemKind::Picture { outline, .. } if !outline.is_empty() => {
-            for sp in outline {
-                for p in &sp.points {
-                    add(&it.transform, p.anchor.0, p.anchor.1);
-                }
-            }
-        }
-        _ => {
-            for (x, y) in [(0.0, 0.0), (it.w, 0.0), (it.w, it.h), (0.0, it.h)] {
-                add(&it.transform, x, y);
-            }
-        }
+        })
+        .collect();
+    DeckFonts {
+        faces: serde_json::Value::from(faces).to_string(),
+        data,
     }
-    b
 }
 
 /// The result of [`export_pptx`]: the deck and what it could not carry.
@@ -419,20 +157,26 @@ impl ExportedDeck {
     }
 }
 
-/// Write a `.pptx` from the deck the document was imported from, the
-/// document's slide plan (`pptx_export::ExportPlan` as JSON) and, when the
-/// host can serialize it, the document itself (`.paged` bytes): what is on
-/// the slides is then written from it (ADR 704, ADR 711).
+/// Write the deck the document's container `paged` describes
+/// ([`slide_file::export`]) as `format` (`pptx`, `potx`, `ppsx`). `rasters`
+/// is a JSON object of PNGs by element id (base64), what a first export
+/// asked for in `rastersNeeded`.
 #[wasm_bindgen(js_name = exportPptx)]
-pub fn export_pptx(
-    original: &[u8],
-    plan: &str,
-    document: Option<Vec<u8>>,
-) -> Result<ExportedDeck, JsError> {
-    let plan: pptx_export::ExportPlan =
-        serde_json::from_str(plan).map_err(|e| JsError::new(&format!("plan: {e}")))?;
-    let out = pptx_export::export_with(original, &plan, document.as_deref())
-        .map_err(|e| JsError::new(&e))?;
+pub fn export_pptx(paged: &[u8], format: &str, rasters: &str) -> Result<ExportedDeck, JsError> {
+    let format = serde_json::from_value(serde_json::Value::from(format))
+        .map_err(|e| JsError::new(&format!("format: {e}")))?;
+    let rasters: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(rasters).map_err(|e| JsError::new(&format!("rasters: {e}")))?;
+    let rasters = rasters
+        .into_iter()
+        .map(|(id, png)| {
+            use base64::Engine as _;
+            let png = base64::engine::general_purpose::STANDARD.decode(png)?;
+            Ok((id, png))
+        })
+        .collect::<Result<_, base64::DecodeError>>()
+        .map_err(|e| JsError::new(&format!("rasters: {e}")))?;
+    let out = slide_file::export(paged, format, &rasters).map_err(|e| JsError::new(&e))?;
     Ok(ExportedDeck {
         bytes: out.bytes,
         diagnostics: out.diagnostics,
@@ -442,23 +186,6 @@ pub fn export_pptx(
 }
 
 // ── live charts (ADR 715) ───────────────────────────────────────────────────
-
-/// One chart part of an imported deck: its workbook, kept by the bundle as
-/// a container part, and the frames that draw it.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChartReport {
-    pub part: String,
-    pub origin: slide_sheet::Origin,
-    /// The embedded workbook's part, when the chart has one.
-    pub embedded_part: Option<String>,
-    /// `slide` (PowerPoint's layout from the values) or `sheet` (paged.sheet's
-    /// chart engine).
-    pub drawn_by: &'static str,
-    /// Where the workbook sits in the workbooks bytes.
-    pub offset: usize,
-    pub length: usize,
-}
 
 /// The live charts of a deck document (ADR 715): its chart workbooks,
 /// opened as the user edits them, and the redrawing of a chart frame from

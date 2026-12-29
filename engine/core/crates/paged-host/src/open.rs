@@ -45,7 +45,7 @@ use paged_color::profiles::{given, GivenProfile};
 
 use crate::error::{Error, IoContext, Result};
 use crate::expect_reply;
-use crate::session::{DocSession, Notice};
+use crate::session::{DocSession, MadeFrom, Notice};
 
 pub use paged_host_api::options::{FontBinding, OpenOptions};
 
@@ -245,12 +245,16 @@ impl DocSession {
     /// shared font registry as it builds (engine ADRs 1330, 1331): beside
     /// `path` (its `Links/` and `Document fonts/` folders), in the folders
     /// the options name, and in the system's font folders.
+    ///
+    /// Another application's file is told by its content and read into a
+    /// document named after it (engine ADR 1535).
     pub fn open(&mut self, path: &Path, opts: &OpenOptions) -> Result<DocumentHandle> {
         self.register_fonts(opts)?;
         let bytes = std::fs::read(path).io_context(|| format!("read {}", path.display()))?;
         let assets = crate::assets::HostAssets::for_document(Some(path), opts)?;
         self.set_assets(Some(std::sync::Arc::new(assets)));
-        self.load_registered(bytes, &path.display().to_string(), opts)
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        self.load_registered(bytes, &path.display().to_string(), &stem, opts)
     }
 
     /// [`Self::open`] for a document already in memory; `name` is what
@@ -265,16 +269,34 @@ impl DocSession {
         self.register_fonts(opts)?;
         let assets = crate::assets::HostAssets::for_document(None, opts)?;
         self.set_assets(Some(std::sync::Arc::new(assets)));
-        self.load_registered(bytes, name, opts)
+        self.load_registered(bytes, name, name, opts)
     }
 
-    /// The load and the colour settlement, once the fonts are in.
+    /// The load and the colour settlement, once the fonts are in. A document
+    /// read from another application's file is called `title`.
     fn load_registered(
         &mut self,
         bytes: Vec<u8>,
         name: &str,
+        title: &str,
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
+        let read = crate::files::read(&bytes, title)?;
+        self.made_from = match &read {
+            None => MadeFrom::Itself,
+            Some(r) if r.template => MadeFrom::Template,
+            Some(_) => MadeFrom::File,
+        };
+        let (bytes, uncarried) = match read {
+            Some(read) => {
+                read.lost.into_iter().for_each(|n| self.notice(n));
+                (read.paged, Vec::new())
+            }
+            None => {
+                let faces = crate::files::uncarried_faces(&bytes);
+                (bytes, faces)
+            }
+        };
         let font = opts.fallback_font()?;
         self.set_for_output(opts.for_output);
 
@@ -295,6 +317,12 @@ impl DocSession {
         })?;
         let handle = expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h,
             format!("load {name}"))?;
+
+        if !uncarried.is_empty() {
+            self.model_mut()?
+                .carry_fonts(&uncarried)
+                .map_err(|e| Error::engine(format!("set {name} in its own faces: {e:?}")))?;
+        }
 
         let color = self.model()?.color_settings_state();
         let (active, missing) = (color.cmyk_profile_name.clone(), color.missing.clone());

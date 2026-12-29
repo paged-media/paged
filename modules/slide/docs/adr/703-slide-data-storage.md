@@ -1,6 +1,7 @@
 # ADR 703 — Where slide-only data lives
 
-- **Status:** Accepted 2026-10-05.
+- **Status:** Accepted 2026-10-05. Amended by [ADR 728](728-a-deck-is-a-whole-document.md): the parts
+  are in the document when it opens, and there are no page fingerprints.
 - **Scope:** `packages/slide-bundle`, the engine's page metadata (protocol 68)
 
 ## Context

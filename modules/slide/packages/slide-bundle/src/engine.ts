@@ -158,13 +158,10 @@ export interface EmbeddedFaceReport {
   fsType: number | null;
   /** The face holds only the glyphs the deck uses. */
   subset: boolean;
-  /** Where the decoded face sits in the fonts bytes (length 0: not used). */
-  offset: number;
-  length: number;
 }
 
-/** What an import produced beside the package (slide-js `Report`). */
-/** A chart part of the deck and its workbook (slide ADR 715). */
+/** A chart part of the deck; its workbook is a part of the document
+ *  (slide ADR 715). */
 export interface ChartReport {
   part: string;
   origin: "embedded" | "synthesized";
@@ -173,11 +170,9 @@ export interface ChartReport {
   /** `slide`: PowerPoint's layout from the values; `sheet`: paged.sheet's
    *  chart engine. */
   drawnBy: "slide" | "sheet";
-  /** Where the workbook sits in `Imported.workbooks`. */
-  offset: number;
-  length: number;
 }
 
+/** What opening a deck found (slide-file `Report`). */
 export interface ImportReport {
   width: number;
   height: number;
@@ -192,28 +187,22 @@ export interface ImportReport {
 }
 
 export interface Imported {
-  /** The `.paged` package of the deck's native document (ADR 708). */
+  /** The deck as a whole `.paged` document, with every part it keeps: the
+   *  source deck, the report, the chart workbooks, the comments and the
+   *  embedded faces the document may use (slide ADR 728). */
   paged: Uint8Array;
   report: ImportReport;
-  /** The decoded embedded faces, one after the other (see
-   *  `EmbeddedFaceReport.offset`). */
-  fonts: Uint8Array;
-  /** The chart workbooks, one after the other (see `ChartReport.offset`). */
-  workbooks: Uint8Array;
 }
 
-/** A deck's embedded faces, decoded without importing it. */
+/** A deck's embedded faces a document may use, and their bytes. */
 export interface DeckFonts {
-  faces: EmbeddedFaceReport[];
-  diagnostics: LossEntry[];
+  faces: { family: string; style: string; offset: number; length: number }[];
   data: Uint8Array;
 }
 
 interface WasmImported {
   readonly paged: Uint8Array;
   readonly report: string;
-  readonly fonts: Uint8Array;
-  readonly workbooks?: Uint8Array;
   free(): void;
 }
 
@@ -245,7 +234,7 @@ export interface LiveCharts {
 }
 
 interface WasmDeckFonts {
-  readonly report: string;
+  readonly faces: string;
   readonly data: Uint8Array;
   free(): void;
 }
@@ -286,34 +275,8 @@ export interface ExportedDeck {
   /** What is on the slides that could not round-trip. */
   notExported: LossEntry[];
   /** Pictures written without the PNG they need; render them and export
-   *  again with them in `DeckPlan.rasters`. */
+   *  again with them. */
   rastersNeeded: RasterNeed[];
-}
-
-/** A chart whose workbook the document edited (pptx-export `ChartPlan`). */
-export interface ChartPlan {
-  part: string;
-  origin: "embedded" | "synthesized";
-  /** The workbook (`.xlsx`), base64. */
-  workbook: string;
-}
-
-/** One page of the document, as export sees it (pptx-export `SlidePlan`). */
-export interface SlidePlan {
-  sourcePart: string;
-  hidden: boolean;
-  notes: string | null;
-  contentEdited: boolean;
-  /** The page's id: its content in the document (ADR 711). */
-  pageId: string;
-  /** The layout (master spread) a slide made in the editor uses. */
-  layout: string | null;
-  /** The slide's comments as the document holds them; absent: write them
-   *  as the deck had them. */
-  comments?: SlideComment[];
-  /** The slide's animations as the document holds them (slide ADR 714);
-   *  absent: as the deck had them. No effects: `{ nodes: [] }`. */
-  timing?: Timing;
 }
 
 /** What one element of a document saved with the earlier live-preset
@@ -350,19 +313,8 @@ interface WasmAnimPlayer {
   free(): void;
 }
 
-/** What a deck export writes beyond its slides (pptx-export `ExportPlan`,
- *  slide ADR 720). Absent fields: as the deck had them. */
-export interface DeckPlan {
-  /** The package kind: `pptx`, `potx` (a template) or `ppsx`. */
-  format?: "pptx" | "potx" | "ppsx";
-  sections?: { id?: string; name: string; firstPage: string }[];
-  customShows?: { id?: number; name: string; pages: string[] }[];
-  /** The charts whose data the document changed (slide ADR 715). */
-  charts?: readonly ChartPlan[];
-  /** PNGs of pictures PowerPoint cannot hold as they are, by element id,
-   *  base64 (what `ExportedDeck.rastersNeeded` asked for). */
-  rasters?: Readonly<Record<string, string>>;
-}
+/** A PowerPoint file's kind: a presentation, a template, a show. */
+export type DeckFormat = "pptx" | "potx" | "ppsx";
 
 /** What a PDF is asked to be (slide-output `pdf::Options`). */
 export interface PdfOptions {
@@ -427,11 +379,11 @@ export interface SlideWasmModule extends WasmBindgenGlue {
   theme(request: string): string;
   anim(request: string): string;
   AnimPlayer: new (input: string) => WasmAnimPlayer;
-  embeddedFonts(bytes: Uint8Array): WasmDeckFonts;
+  embeddedFonts(deck: Uint8Array): WasmDeckFonts;
   exportPptx(
-    original: Uint8Array,
-    plan: string,
-    document: Uint8Array | undefined,
+    document: Uint8Array,
+    format: string,
+    rasters: string,
   ): WasmExported;
 }
 
@@ -462,32 +414,27 @@ export class SlideEngine {
     return this.mod;
   }
 
-  /** Read a `.pptx` into the `.paged` package of its native slides. Throws with
-   *  the engine's message when the file is not a presentation. */
+  /** Read a `.pptx` into a whole `.paged` document. Throws with the
+   *  engine's message when the file is not a presentation. */
   importPptx(bytes: Uint8Array, name: string): Imported {
     const out = this.mod.importPptx(bytes, name);
     try {
       return {
         paged: out.paged,
         report: readImportReport(JSON.parse(out.report)),
-        fonts: out.fonts,
-        workbooks: out.workbooks ?? new Uint8Array(),
       };
     } finally {
       out.free();
     }
   }
 
-  /** Decode a deck's embedded faces without importing it (a document
-   *  reopened from the source deck it keeps). */
-  embeddedFonts(bytes: Uint8Array): DeckFonts {
-    const out = this.mod.embeddedFonts(bytes);
+  /** The embedded faces of the source deck a document keeps, for a
+   *  document saved before it carried them itself (engine ADR 1535). */
+  embeddedFonts(deck: Uint8Array): DeckFonts {
+    const out = this.mod.embeddedFonts(deck);
     try {
-      const { faces, diagnostics } = JSON.parse(out.report) as Omit<
-        DeckFonts,
-        "data"
-      >;
-      return { faces, diagnostics: readLosses(diagnostics), data: out.data };
+      const faces = JSON.parse(out.faces) as DeckFonts["faces"];
+      return { faces, data: out.data };
     } finally {
       out.free();
     }
@@ -592,24 +539,16 @@ export class SlideEngine {
     return this.live({ op: "pictureFormats" });
   }
 
-  /** Write a `.pptx` from the deck the document was imported from and its
-   *  slides in page order. With the document's `.paged` serialization,
-   *  what is on the slides is written from it (edited and new slides
-   *  regenerated, untouched ones kept byte for byte, ADR 711). `deck` is
-   *  what it writes beyond the slides: the package kind, sections and
-   *  custom shows (ADR 720), and the charts whose data the document edited
-   *  (ADR 715). */
+  /** Write the deck the `.paged` document describes (slide ADR 728): its
+   *  slides, comments, sections, custom shows and edited charts, from the
+   *  deck it was opened from. `rasters` are PNGs by element id (base64),
+   *  what a first export asked for in `rastersNeeded`. */
   exportPptx(
-    original: Uint8Array,
-    slides: readonly SlidePlan[],
-    document?: Uint8Array | null,
-    deck: DeckPlan = {},
+    document: Uint8Array,
+    format: DeckFormat = "pptx",
+    rasters: Readonly<Record<string, string>> = {},
   ): ExportedDeck {
-    const out = this.mod.exportPptx(
-      original,
-      JSON.stringify({ ...deck, slides, charts: deck.charts ?? [] }),
-      document ?? undefined,
-    );
+    const out = this.mod.exportPptx(document, format, JSON.stringify(rasters));
     try {
       return {
         bytes: out.bytes,

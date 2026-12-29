@@ -318,6 +318,16 @@ pub fn fonts(session: &DocSession) -> Result<Vec<DocumentFont>> {
                         .map(|p| p.display().to_string()),
                     paged_canvas::font_postscript_name(&entry.bytes),
                 )
+            } else if let Some(entry) =
+                paged_canvas::font_face_lookup(model.carried_fonts(), &family, asked)
+            {
+                // A face the document's own container carries (engine ADR 1535).
+                (
+                    paged_renderer::asset::face_supplies(&entry.bytes, &family, asked),
+                    Some(FontOrigin::Document),
+                    None,
+                    paged_canvas::font_postscript_name(&entry.bytes),
+                )
             } else if let Some(found) = session
                 .assets()
                 // The fallback face serves its own family before the

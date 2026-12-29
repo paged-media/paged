@@ -38,7 +38,7 @@ import type {
 import { bytesToBase64 } from "@paged-media/helpers";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, keepSource } from "../../src/activate";
+import { activate } from "../../src/activate";
 import { pageShapes } from "../../src/anim/shapes";
 import { CONTENT_CMD } from "../../src/content-commands";
 import { slideEngine } from "../../src/engine";
@@ -109,9 +109,8 @@ async function open() {
     },
   });
   const exporter = h.exportersContributed()[0] as ExporterContribution;
-  const { paged, report } = (await slideEngine()).importPptx(FIXTURE, "media");
+  const { paged } = (await slideEngine()).importPptx(FIXTURE, "media");
   await h.load(paged);
-  await keepSource(host, FIXTURE, report);
   const pages = await host.document.collection<{
     selfId: string;
     sizePt?: [number, number];

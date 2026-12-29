@@ -145,6 +145,14 @@ impl CanvasModel {
     ) -> Result<Vec<String>, crate::channel::LoadError> {
         // v68 — scene-layer text naming this family re-resolves too.
         let scene_frames = self.scene_layer_frames_naming(|family| family == entry.family);
+        // The document's copy of this face gives way to the host's.
+        if self
+            .carried_fonts
+            .iter()
+            .any(|c| super::same_face(c, &entry))
+        {
+            self.font_registry.retain(|e| !super::same_face(e, &entry));
+        }
         push_font_entry(&mut self.font_registry, entry);
         self.relayout_for_registry_change(scene_frames)
     }
@@ -201,12 +209,19 @@ impl CanvasModel {
     /// re-lay out what that moves: a document keeps its own faces when the
     /// session's are cleared, and the session's when its own are. Returns
     /// what [`Self::register_font`] does; nothing (and no rebuild) when the
-    /// registry already is `entries`.
+    /// registry already is `entries`. The faces the document carries (engine
+    /// ADR 1535) stay with it.
     pub fn replace_font_registry_scoped(
         &mut self,
         entries: Vec<FontEntry>,
         scope: crate::channel::FontScope,
     ) -> Result<Vec<String>, crate::channel::LoadError> {
+        let entries = match scope {
+            crate::channel::FontScope::Document => {
+                super::with_carried(entries, &self.carried_fonts)
+            }
+            crate::channel::FontScope::SceneLayer => entries,
+        };
         let held = match scope {
             crate::channel::FontScope::Document => &self.font_registry,
             crate::channel::FontScope::SceneLayer => &self.scene_font_registry,
@@ -259,19 +274,30 @@ impl CanvasModel {
     }
 
     /// Drop every registered font from the LIVE model (the worker's
-    /// `ClearFontRegistry`), re-laying out the stories that lose a face.
+    /// `ClearFontRegistry`), re-laying out the stories that lose a face. The
+    /// faces the document carries stay (engine ADR 1535).
     pub fn clear_font_registry(&mut self) -> Result<Vec<String>, crate::channel::LoadError> {
-        if self.font_registry.is_empty() {
-            return Ok(Vec::new());
+        self.replace_font_registry_scoped(Vec::new(), crate::channel::FontScope::Document)
+    }
+
+    /// Engine ADR 1535 — have the document carry `faces`: its text is set in
+    /// each one the registry has none of its own for, and a save writes
+    /// them. No edit: nothing for an undo to take back.
+    pub fn carry_fonts(
+        &mut self,
+        faces: &[paged_store::fonts::CarriedFace],
+    ) -> Result<Vec<String>, crate::channel::LoadError> {
+        for (part, bytes) in paged_store::fonts::parts(faces) {
+            self.paged_parts.insert(part, bytes.into());
         }
-        let registered: std::collections::BTreeSet<String> = self
-            .font_registry
-            .iter()
-            .map(|e| e.family.clone())
-            .collect();
-        let scene_frames = self.scene_layer_frames_naming(|family| registered.contains(family));
-        self.font_registry.clear();
-        self.relayout_for_registry_change(scene_frames)
+        self.carried_fonts = faces.iter().map(FontEntry::from).collect();
+        let registry = self.font_registry.clone();
+        self.replace_font_registry_scoped(registry, crate::channel::FontScope::Document)
+    }
+
+    /// Engine ADR 1535 — the faces the document's own container carries.
+    pub fn carried_fonts(&self) -> &[FontEntry] {
+        &self.carried_fonts
     }
 
     /// Rebuild after a registry change, narrowed to the stories whose

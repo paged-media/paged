@@ -470,7 +470,11 @@ impl LocalHost {
                     return self.export_image(app, args, image);
                 }
                 let Some(kind) = ExportFormat::parse(format) else {
-                    bail!("format is pdf, idml, paged, {}", ImageFormat::names());
+                    bail!(
+                        "format is {}, {}",
+                        ExportFormat::names(),
+                        ImageFormat::names()
+                    );
                 };
                 let mut pdf: PdfExportOptions = options(args, &["format", "file", "pages"])?;
                 if let Some(pages) = args["pages"].as_str() {

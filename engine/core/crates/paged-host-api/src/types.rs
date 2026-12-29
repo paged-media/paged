@@ -241,10 +241,10 @@ pub enum ExportRequest {
         options: Box<crate::options::RenderOptions>,
         to: VPath,
     },
-    Idml {
-        to: VPath,
-    },
-    Paged {
+    /// The document in a format without options: IDML, `.paged`, or the
+    /// Office format it was opened from.
+    File {
+        format: crate::ExportFormat,
         to: VPath,
     },
     /// Engine ADR 1358 — the XML structure, from the root or an element.
@@ -384,7 +384,8 @@ pub enum FontStatus {
 pub enum FontOrigin {
     /// Registered by the open's options (`fonts`, `fontFamily`, `font`).
     Registered,
-    /// The document's own `Document fonts/` folder.
+    /// The document's own: a face its container carries (engine ADR 1535),
+    /// or one of its `Document fonts/` folder.
     Document,
     /// A font folder of the options (`fontFolders`, a configuration
     /// home's `fonts/`).

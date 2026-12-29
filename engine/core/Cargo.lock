@@ -4755,13 +4755,17 @@ dependencies = [
  "paged-renderer",
  "paged-script",
  "paged-sdk",
+ "paged-sniff",
+ "paged-store",
  "paged-svg",
  "paged-template",
  "paged-test-resources",
  "paged-wire",
+ "pptx-import",
  "serde",
  "serde_json",
  "sha2",
+ "slide-file",
  "tempfile",
  "ttf-parser",
  "zip",
@@ -7064,6 +7068,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "slide-file"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "paged-model",
+ "paged-ooxml",
+ "paged-scene",
+ "paged-store",
+ "paged-test-resources",
+ "pptx-core",
+ "pptx-export",
+ "pptx-import",
+ "serde",
+ "serde_json",
+ "slide-native",
+ "slide-resolve",
+ "slide-sheet",
+]
+
+[[package]]
 name = "slide-js"
 version = "0.0.0"
 dependencies = [
@@ -7076,6 +7100,7 @@ dependencies = [
  "serde_json",
  "slide-anim",
  "slide-chart",
+ "slide-file",
  "slide-native",
  "slide-output",
  "slide-resolve",

@@ -23,7 +23,7 @@
 use std::path::Path;
 
 use anyhow::Result;
-use paged_host::{App, AppOptions, ExportFormat, PdfExportOptions};
+use paged_host::{App, AppOptions, ExportFormat, ExportFormatExt, PdfExportOptions};
 use paged_host_api::NewDocument;
 
 /// `letter` / `a4` / … or `WIDTHxHEIGHT` in points.

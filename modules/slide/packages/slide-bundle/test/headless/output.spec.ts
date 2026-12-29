@@ -32,7 +32,7 @@ import { covers } from "@paged-media/test-kit";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, keepSource } from "../../src/activate";
+import { activate } from "../../src/activate";
 import { slideEngine } from "../../src/engine";
 
 const ENGINE_ANCHOR = fileURLToPath(new URL("..", import.meta.url));
@@ -71,7 +71,6 @@ async function open(bytes: Uint8Array, name: string) {
   });
   const { paged, report } = (await slideEngine()).importPptx(bytes, name);
   await h.load(paged);
-  await keepSource(host, bytes, report);
   // The slides store reads the pages after the open.
   await new Promise((r) => setTimeout(r, 50));
   return { h, host, report };

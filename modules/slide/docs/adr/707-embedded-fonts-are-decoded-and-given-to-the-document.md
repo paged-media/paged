@@ -1,6 +1,7 @@
 # ADR 707 — A deck's embedded fonts are decoded here and given to the document within their licences
 
-- **Status:** Accepted 2026-10-14. Amended 2026-10-15: the faces are given once the deck's
+- **Status:** Accepted 2026-10-14. Amended by [ADR 728](728-a-deck-is-a-whole-document.md): the faces are parts
+  of the document (engine ADR 1535); only an older deck document is still handed them. Amended 2026-10-15: the faces are given once the deck's
   document is open, and live as long as that document (plugin-sdk ADR 330); see the amendment
   at the end.
 - **Scope:** `pptx-fonts`, `pptx-import` (`fonts`), `slide-js`, `packages/slide-bundle` (`fonts.ts`)

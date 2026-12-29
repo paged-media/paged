@@ -26,6 +26,11 @@ paged-data-store = { path = "../paged-data-store" }
 paged-data-session = { path = "../paged-data-session" }
 paged-data-bind = { path = "../paged-data-bind" }
 paged-introspect = { path = "../paged-introspect", default-features = false }
+# Other applications' files, read by the modules that own them (engine ADR
+# 1535), told by their content.
+paged-sniff = { path = "../paged-sniff" }
+paged-store = { path = "../paged-store" }
+slide-file.workspace = true
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"
@@ -59,6 +64,8 @@ serde = { workspace = true }
 serde_json = "1"
 
 [dev-dependencies]
+# What a presentation written back holds.
+pptx-import.workspace = true
 # The viewer's load, held to what this host renders.
 paged-sdk = { path = "../paged-sdk" }
 paged-test-resources.workspace = true

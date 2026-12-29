@@ -268,6 +268,34 @@ pub fn push_font_entry(registry: &mut Vec<FontEntry>, entry: FontEntry) -> bool 
     true
 }
 
+impl From<&paged_store::fonts::CarriedFace> for FontEntry {
+    fn from(face: &paged_store::fonts::CarriedFace) -> Self {
+        Self {
+            family: face.family.clone(),
+            style: face.style.clone(),
+            bytes: face.bytes.clone(),
+        }
+    }
+}
+
+/// Whether two entries serve the same family and style; a face registered
+/// for no style is the family's Regular.
+fn same_face(a: &FontEntry, b: &FontEntry) -> bool {
+    let style = |e: &FontEntry| e.style.clone().unwrap_or_else(|| "Regular".into());
+    a.family == b.family && style(a) == style(b)
+}
+
+/// Engine ADR 1535 — `registry` and each face of `carried` it has none of
+/// its own for: a font the host registered goes before the document's copy.
+pub(crate) fn with_carried(mut registry: Vec<FontEntry>, carried: &[FontEntry]) -> Vec<FontEntry> {
+    for face in carried {
+        if !registry.iter().any(|e| same_face(e, face)) {
+            registry.push(face.clone());
+        }
+    }
+    registry
+}
+
 /// [`push_font_entry`]'s rule for colour profiles, by name: the profile
 /// `bytes` is not added under `name` again when the registry already ends
 /// with it there. Returns whether it was added.
@@ -727,6 +755,9 @@ pub struct CanvasModel {
     /// every (re)build. Owned by the model so the assets resolver
     /// borrowed in `PipelineOptions` doesn't need lifetimes leaking out.
     font_registry: Vec<FontEntry>,
+    /// Engine ADR 1535 — the faces the document's own container carries.
+    /// The registry holds each one it has no face of its own for.
+    carried_fonts: Vec<FontEntry>,
     /// v70 — the scene-scoped faces ([`CanvasOptions::scene_font_registry`])
     /// and the resolver built over them (no default font: a miss falls
     /// through to the document registry). Read by scene-layer text ONLY —

@@ -1,6 +1,7 @@
 # ADR 711 — The PowerPoint parity program; export keeps untouched slides byte for byte
 
-- **Status:** Accepted 2026-10-24. Amends [ADR 704](704-pptx-export-regenerates-slides.md)
+- **Status:** Accepted 2026-10-24. Amended by [ADR 728](728-a-deck-is-a-whole-document.md): the export reads
+  the document alone. Amends [ADR 704](704-pptx-export-regenerates-slides.md)
   (identity per slide, not only per deck) and [ADR 703](703-slide-data-storage.md) (item
   metadata). The comment model of its 2026-10-25 amendment is superseded in part (2026-11-01) by
   engine ADR 1055.

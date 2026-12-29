@@ -22,8 +22,9 @@
 // master spread per used layout, a page per slide, every shape, story and
 // picture with PowerPoint's inheritance already resolved. The host opens it
 // as the document. Each slide's notes, hidden flag and transition ride its
-// page as plugin metadata (written by the importer); the source deck and the
-// import report are kept as this plugin's container parts (ADR 703).
+// page as plugin metadata; the source deck, the import report and the chart
+// workbooks are container parts of the document the engine builds (ADR 703,
+// ADR 728).
 //
 // The Slides and Notes panels work on any document's pages: a sorter with
 // engine-rendered thumbnails (reorder, duplicate, delete, hide) and the
@@ -33,13 +34,12 @@
 // placeholders through host.objects; the slide, transition, notes,
 // placeholder and deck fields are host-rendered property rows over it.
 //
-// The fonts the deck embeds are decoded by the engine and given to the
-// deck's document once it is open, within their licences (ADR 707); a
-// document reopened later gets them again from the source deck it keeps.
+// The fonts the deck embeds are in the document, within their licences (ADR
+// 707, engine ADR 1535); a document saved before that gets them from the
+// source deck it keeps.
 //
-// The deck's comments (ADR 711, amendment 2026-10-25) are kept per slide in
-// a container part, shown in the Comments panel and as markers on the
-// slide, and written back by export. A deck holds the `slideDeck` document
+// The deck's comments are the document's comment threads (ADR 711, engine
+// ADR 1055), shown in the Comments panel and written back by export. A deck holds the `slideDeck` document
 // context (editor ADR 307), so PowerPoint's Normal-view keys (Cmd/Ctrl+M,
 // Cmd/Ctrl+D, PageUp/PageDown) apply in it and nowhere else.
 
@@ -58,16 +58,9 @@ import {
   type AnimBinding,
 } from "./anim/contribute.js";
 import { ChartEditing, contributeCharts } from "./charts.js";
-import { chartPlans, keepCharts } from "./charts-model.js";
-import { CommentsStore, fileFromReport } from "./comments-model.js";
+import { CommentsStore } from "./comments-model.js";
 import { contributeSlideCommands, DECK_CONTEXT } from "./commands.js";
-import {
-  deckPlan,
-  documentBytes,
-  exportDiagnostics,
-  exportPlan,
-  pageFingerprints,
-} from "./deck-export.js";
+import { documentBytes, exportDiagnostics } from "./deck-export.js";
 import {
   readImportReport,
   slideEngine,
@@ -160,9 +153,6 @@ export const FONT_DIAGNOSTICS = "media.paged.slide/fonts";
 /** Container parts (this plugin's namespace). */
 export const SOURCE_PART = "source/original.pptx";
 export const REPORT_PART = "import/report.json";
-/** Each imported slide's content fingerprint, by slide part (export
- *  compares a page against it to tell an edited slide). */
-export const FINGERPRINTS_PART = "import/fingerprints.json";
 export const EXPORTER_ID = "media.paged.slide.exporter.pptx";
 export const EXPORT_DIAGNOSTICS = "media.paged.slide/export";
 export const TEMPLATE_EXPORTER_ID = "media.paged.slide.exporter.potx";
@@ -195,45 +185,22 @@ export function reportDiagnostics(report: ImportReport): Diagnostic[] {
   return out;
 }
 
-/**
- * What the importer keeps once the deck is the open document, as container
- * parts (they belong to that document, so they are written after it
- * replaced the previous one): the source deck, the import report and each
- * slide's content fingerprint, which export compares pages against.
- */
-export async function keepSource(
-  host: BundleHost,
-  bytes: Uint8Array,
-  report: ImportReport,
-  comments?: CommentsStore | null,
-  workbooks: Uint8Array = new Uint8Array(),
-): Promise<void> {
-  await host.parts.write(SOURCE_PART, bytes);
-  await host.parts.write(
-    REPORT_PART,
-    new TextEncoder().encode(JSON.stringify(report)),
-  );
-  // Page i is slide i of the deck right after the open.
-  const prints = await pageFingerprints(host);
-  const byPart: Record<string, string> = {};
-  report.slides.forEach((s, i) => {
-    if (prints[i]) byPart[s.part] = prints[i];
-  });
-  await host.parts.write(
-    FINGERPRINTS_PART,
-    new TextEncoder().encode(JSON.stringify(byPart)),
-  );
-  // Each slide's comments, by the page it opened as.
-  await comments?.replace(fileFromReport(report.slides), host);
-  // Each chart's workbook (ADR 715).
-  await keepCharts(host, report.charts, workbooks);
+/** Whether a document's import report is one from before the document
+ *  carried the faces its deck embeds (engine ADR 1535): it says where each
+ *  one lies in the source deck. */
+async function facesOnlyInDeck(here: BundleHost): Promise<boolean> {
+  const bytes = await here.parts.read(REPORT_PART);
+  if (!bytes) return true;
+  const report = JSON.parse(new TextDecoder().decode(bytes)) as {
+    embeddedFonts?: { length?: number }[];
+  };
+  return (report.embeddedFonts ?? []).some((f) => (f.length ?? 0) > 0);
 }
 
 /**
- * Give a reopened deck document its embedded fonts again: a face lives as
- * long as the document it was given to (plugin-sdk ADR 330; for the editing
- * session on an older host), and the source deck kept as a container part
- * still holds them. Does nothing for a document that is not a deck.
+ * A deck saved before a document carried its embedded faces still has them
+ * in the source deck it keeps: give them to it for as long as it is open.
+ * Does nothing for any other document.
  */
 export async function reloadEmbeddedFonts(host: BundleHost): Promise<void> {
   const here = hostHere(host);
@@ -241,19 +208,14 @@ export async function reloadEmbeddedFonts(host: BundleHost): Promise<void> {
   let source: Uint8Array | null;
   try {
     source = await here.parts.read(SOURCE_PART);
+    if (!source || !(await facesOnlyInDeck(here))) return;
   } catch {
     return; // no document open
   }
-  if (!source) return;
-  const engine = await slideEngine();
-  const { faces, diagnostics, data } = engine.embeddedFonts(source);
+  const { faces, data } = (await slideEngine()).embeddedFonts(source);
   if (faces.length === 0) return;
   const refused = await giveDocumentEmbeddedFonts(here, faces, data);
-  if (!stays()) return;
-  host.diagnostics.set(FONT_DIAGNOSTICS, [
-    ...slideLossDiagnostics(diagnostics),
-    ...refused,
-  ]);
+  if (stays()) host.diagnostics.set(FONT_DIAGNOSTICS, refused);
 }
 
 /** Whether the manifest asks for a rendering capability. */
@@ -313,34 +275,18 @@ export function activate(host: BundleHost): BundleHandle {
       // and keeps that behind Details.
       throw new Error(t(DECK.unreadable), { cause: err });
     }
-    const { paged, report, fonts, workbooks } = deck;
+    const { paged, report } = deck;
     importing = true;
-    let fontDiagnostics: Diagnostic[] = [];
     let stays = () => true;
     try {
       await open(paged, docName);
-      // What the deck brings goes into its own document, wherever the user
-      // goes while it is read.
-      const here = hostHere(host);
       stays = documentStays(host);
-      // The faces once the deck's document is open: a face belongs to the
-      // document open when it is given and is dropped when that document
-      // closes (plugin-sdk ADR 330), so one given before the open would go
-      // with the document the deck replaces. Before the source is kept, so
-      // the fingerprints are read from the deck as it is drawn.
-      fontDiagnostics = await giveDocumentEmbeddedFonts(
-        here,
-        report.embeddedFonts,
-        fonts,
-      );
-      await keepSource(here, bytes, report, comments, workbooks);
     } finally {
       importing = false;
     }
-    // The importer wrote every label into the package (each slide's page
-    // label, each placeholder's, and the deck label on the document, ADR
-    // 703), so the open makes no edit: the deck opens clean, with nothing
-    // to undo (UX audit F-08).
+    // The package is the whole document: labels, comments, workbooks, the
+    // source deck and the embedded faces are in it (slide ADR 728), so the
+    // open makes no edit and the deck has nothing to undo (UX audit F-08).
     const diagnostics = [
       ...(template
         ? [
@@ -352,7 +298,6 @@ export function activate(host: BundleHost): BundleHandle {
           ]
         : []),
       ...reportDiagnostics(report),
-      ...fontDiagnostics,
     ];
     if (stays()) host.diagnostics.set(IMPORT_DIAGNOSTICS, diagnostics);
     host.log.info(
@@ -530,37 +475,24 @@ export function activate(host: BundleHost): BundleHandle {
     const here = hostHere(host);
     const stays = documentStays(host);
     const serialized = documentBytes(host);
-    const original = await here.parts.read(SOURCE_PART);
-    if (!original) {
+    const refuse = (message: string) => {
       host.diagnostics.set(EXPORT_DIAGNOSTICS, [
-        {
-          severity: "error",
-          message: t(DECK.notFromDeck),
-        },
+        { severity: "error", message },
       ]);
       return null;
-    }
-    const printsBytes = await here.parts.read(FINGERPRINTS_PART);
-    const prints = printsBytes
-      ? (JSON.parse(new TextDecoder().decode(printsBytes)) as Record<
-          string,
-          string
-        >)
-      : {};
-    const plan = await exportPlan(here, prints, await comments.of(here));
-    const document = await serialized;
-    const engine = await slideEngine();
-    const deck = {
-      ...(await deckPlan(here, format)),
-      charts: await chartPlans(here),
     };
-    let out = engine.exportPptx(original, plan, document, deck);
+    if (!(await here.parts.read(SOURCE_PART)))
+      return refuse(t(DECK.notFromDeck));
+    const document = await serialized;
+    if (!document) return refuse(t(DECK.cannotWrite));
+    const engine = await slideEngine();
+    let out = engine.exportPptx(document, format);
     // Pictures PowerPoint cannot hold as they are (an SVG's fallback, a
     // WebP, …): the host renders them, and the deck is written again.
     if (out.rastersNeeded.length > 0) {
       const rasters = await renderRasters(here, out.rastersNeeded);
       if (Object.keys(rasters).length > 0)
-        out = engine.exportPptx(original, plan, document, { ...deck, rasters });
+        out = engine.exportPptx(document, format, rasters);
     }
     if (stays())
       host.diagnostics.set(EXPORT_DIAGNOSTICS, exportDiagnostics(out));

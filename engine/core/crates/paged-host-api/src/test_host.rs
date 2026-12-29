@@ -25,9 +25,10 @@ use paged_canvas::export::CanvasExportSession;
 use paged_canvas::{CanvasModel, CanvasOptions, PROTOCOL_VERSION};
 
 use crate::{
-    ConsoleChannel, DirFs, DocHandle, DocumentHost, DocumentInfo, ExportProfile, ExportReport,
-    ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo, HostState,
-    NewDocument, OpenOptions, PageRange, PdfSettings, ProfileKind, SandboxFs, SaveChoice, VPath,
+    ConsoleChannel, DirFs, DocHandle, DocumentHost, DocumentInfo, ExportFormat, ExportProfile,
+    ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo,
+    HostState, NewDocument, OpenOptions, PageRange, PdfSettings, ProfileKind, SandboxFs,
+    SaveChoice, VPath,
 };
 
 struct OpenDocument {
@@ -258,7 +259,10 @@ impl DocumentHost for TestHost {
                 let (bytes, diagnostics, count) = TestHost::pdf_bytes(model, settings, *pages)?;
                 (to, bytes, diagnostics, count)
             }
-            ExportRequest::Idml { to } => (
+            ExportRequest::File {
+                format: ExportFormat::Idml,
+                to,
+            } => (
                 to,
                 model.export_idml().map_err(TestHost::engine)?,
                 model
@@ -268,7 +272,10 @@ impl DocumentHost for TestHost {
                     .collect(),
                 model.page_count() as u32,
             ),
-            ExportRequest::Paged { to } => (
+            ExportRequest::File {
+                format: ExportFormat::Paged,
+                to,
+            } => (
                 to,
                 model
                     .export_paged(PROTOCOL_VERSION.0)
@@ -276,6 +283,12 @@ impl DocumentHost for TestHost {
                 Vec::new(),
                 model.page_count() as u32,
             ),
+            ExportRequest::File { format, .. } => {
+                return Err(HostError::new(
+                    HostErrorKind::Unsupported,
+                    format!("the test host exports no .{format}"),
+                ))
+            }
             ExportRequest::Image { .. } => {
                 return Err(HostError::new(
                     HostErrorKind::Unsupported,

@@ -7,15 +7,15 @@ Range 700–749.
 | [700](700-pptx-opens-as-a-generated-idml-package.md) | A PPTX opens as a generated IDML package, with inheritance resolved at import | Accepted 2026-10-05; amended 2026-10-19 (ADR 708), 2026-10-29 (ADR 712) |
 | [701](701-paged-ooxml-is-vendored.md) | `paged-ooxml` is vendored from the Word plugin until it is published | Superseded 2026-10-19 by doc ADR 607 |
 | [702](702-drawingml-is-read-as-an-element-tree.md) | PresentationML and DrawingML are read as an element tree | Accepted 2026-10-05 |
-| [703](703-slide-data-storage.md) | Where slide-only data lives | Accepted 2026-10-05; amended 2026-10-29 (ADR 713) |
+| [703](703-slide-data-storage.md) | Where slide-only data lives | Accepted 2026-10-05; amended 2026-10-29 (ADR 713), 2026-12-29 (ADR 728) |
 | [704](704-pptx-export-regenerates-slides.md) | PPTX export regenerates slides and carries masters, layouts and themes | Accepted 2026-10-05; amended 2026-10-24 (ADR 711), 2026-10-29 (ADR 712), 2026-11-29 (ADR 726) |
 | [705](705-powerpoint-is-the-oracle.md) | PowerPoint is the oracle | Accepted 2026-10-05 |
 | [706](706-transitions-run-on-webgpu-with-gl-transitions.md) | Slide transitions run on WebGPU, using the gl-transitions shader collection | Accepted 2026-10-05; amended 2026-10-25 (ADR 721) |
-| [707](707-embedded-fonts-are-decoded-and-given-to-the-document.md) | A deck's embedded fonts are decoded here and given to the document within their licences | Accepted 2026-10-14 |
+| [707](707-embedded-fonts-are-decoded-and-given-to-the-document.md) | A deck's embedded fonts are decoded here and given to the document within their licences | Accepted 2026-10-14; amended 2026-12-29 (ADR 728) |
 | [708](708-a-deck-is-built-as-a-native-document.md) | A deck is built as a native document with the engine's model crates | Accepted 2026-10-19 |
 | [709](709-one-drawingml-chart-reader.md) | One DrawingML chart reader and model for paged.slide and paged.sheet; the layouts stay per module | Accepted 2026-10-19 |
 | [710](710-chart-labels-are-formatted-by-sheet-format.md) | Chart labels are formatted by sheet-format | Accepted 2026-10-19 |
-| [711](711-powerpoint-parity-program.md) | The PowerPoint parity program; export keeps untouched slides byte for byte | Accepted 2026-10-24; amended 2026-10-25 (ADR 717), 2026-10-29 (ADR 713); comment model superseded in part 2026-11-01 (engine ADR 1055) |
+| [711](711-powerpoint-parity-program.md) | The PowerPoint parity program; export keeps untouched slides byte for byte | Accepted 2026-10-24; amended 2026-10-25 (ADR 717), 2026-10-29 (ADR 713), 2026-12-29 (ADR 728); comment model superseded in part 2026-11-01 (engine ADR 1055) |
 | [712](712-two-level-masters-and-placeholders-as-overrides.md) | Two-level masters, every layout, placeholders as overrides; the Slide Master view; masters and layouts written back | Accepted 2026-10-29; amended 2026-12-18 (picture placeholders stay placeholders) |
 | [713](713-live-theme.md) | Live theme: theme colours as swatches by key, theme fonts on the root styles, one mutation per theme | Accepted 2026-10-29 |
 | [714](714-timeline-model-and-full-effect-set.md) | Timeline model and full effect set: the timing as a tree, a Rust player, layers composited on WebGPU, presets from PowerPoint | Accepted 2026-10-28; amended 2026-10-30 (motion paths on the canvas) |
@@ -32,3 +32,4 @@ Range 700–749.
 | [725](725-a-deck-names-its-slides.md) | A deck names its slides (the deck context's `pageNoun`, extensions ADR 1110), and a slide's actions stay on the slide in view, under the pointer or with the keyboard (F-47) | Accepted 2026-11-14 |
 | [726](726-a-duplicated-slide-owns-its-parts.md) | A duplicated slide owns its parts: its chart with the workbook, its diagram parts and its tags are copied as PowerPoint copies them; a shared one is a fault of a written deck | Accepted 2026-11-29 |
 | [727](727-the-deck-has-a-control-bar.md) | The deck has a control bar: the slide in view, its layout, its transition (one slide's, one step) and a preview of it that starts on the slide before and comes back | Accepted 2026-12-18 |
+| [728](728-a-deck-is-a-whole-document.md) | A PowerPoint file as a whole Paged document, and back: one crate, `slide-file`, for the editor and every other surface | Accepted 2026-12-29 |

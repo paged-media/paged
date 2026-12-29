@@ -782,7 +782,7 @@ fn spread_files(
 
 /// What an `export` writes, as a refusal lists it.
 fn formats() -> String {
-    format!("pdf, idml, paged, {}", ImageFormat::names())
+    format!("{}, {}", ExportFormat::names(), ImageFormat::names())
 }
 
 /// Write the document out as `w` says.
@@ -797,12 +797,7 @@ fn write_out(
     let (format, ext) = match (image, ExportFormat::parse(&format)) {
         (Some(f), _) => (f.name().to_string(), f.extension()),
         (None, Some(f)) => (f.to_string(), f.as_str()),
-        (None, None) => {
-            return Err(invalid(format!(
-                "`format` {format:?} is not {}",
-                formats()
-            )))
-        }
+        (None, None) => return Err(invalid(format!("`format` {format:?} is not {}", formats()))),
     };
     let to = in_out(
         "to",
@@ -861,7 +856,7 @@ fn write_out(
     if w.render.is_some() || w.dpi.is_some() {
         return Err(invalid("`render` and `dpi` are for an image export"));
     }
-    let kind = ExportFormat::parse(&format).expect("pdf, idml or paged");
+    let kind = ExportFormat::parse(&format).expect("a document's format");
     if format != "pdf" {
         if w.pdf.is_some() || w.pages.is_some() || w.separate {
             return Err(invalid(

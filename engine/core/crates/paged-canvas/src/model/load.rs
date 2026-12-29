@@ -126,7 +126,15 @@ impl CanvasModel {
         // up-front so the model is self-contained — no caller-managed
         // lifetimes leaking through.
         let font_bytes = opts.fonts.into_iter().next().map(bytes::Bytes::from);
-        let font_registry = opts.font_registry;
+        // Engine ADR 1535 — the faces the container carries set the
+        // document's text wherever it is opened.
+        let carried_fonts: Vec<FontEntry> = paged_store::fonts::carried_faces(|part| {
+            source_archive.as_ref()?.entries.get(part).cloned()
+        })
+        .iter()
+        .map(FontEntry::from)
+        .collect();
+        let font_registry = super::with_carried(opts.font_registry, &carried_fonts);
         let scene_font_registry = opts.scene_font_registry;
         let asset_source = opts.asset_source;
         let for_output = opts.for_output;
@@ -327,6 +335,7 @@ impl CanvasModel {
             resource_render_scale: 1.0,
             font_bytes,
             font_registry,
+            carried_fonts,
             scene_font_resolver: build_font_resolver(&scene_font_registry, None, None),
             asset_source,
             scene_font_registry,

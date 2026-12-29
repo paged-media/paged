@@ -76,6 +76,7 @@ pub mod assets;
 pub mod data;
 mod error;
 pub mod export;
+mod files;
 pub mod fonts;
 pub mod link;
 pub mod links;
@@ -93,12 +94,12 @@ pub mod xml;
 
 pub use app::{App, AppOptions, ConsoleSink, Mount, MountFs};
 pub use error::{Error, ErrorKind, Result, ResultExt};
-pub use export::{ExportFormat, PdfExportOptions};
+pub use export::{ExportFormat, ExportFormatExt, PdfExportOptions};
 pub use link::{embed_links, place, LinkResolution, PlaceOptions, Placed};
 pub use open::{check_cmyk_icc, FontBinding, OpenOptions, OpenOptionsExt, BUNDLED_FONT};
 pub use package::PackageOptions;
 pub use render::RenderOptions;
-pub use session::{DocSession, Notice, NoticeSink};
+pub use session::{DocSession, MadeFrom, Notice, NoticeSink};
 pub use warm::warm;
 pub use whole::{write_whole, write_whole_with};
 

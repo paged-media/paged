@@ -54,6 +54,7 @@ use anyhow::{bail, Context, Result};
 use paged_host::{App, AppOptions, ConsoleSink, LinkResolution, Mount, NoticeSink, OpenOptions};
 
 use paged_canvas::channel::ScriptBudgetWire;
+use paged_host_api::formats::DOCUMENT_EXTENSIONS;
 
 use crate::export::PdfOptions;
 use crate::options::{DocumentOptions, RoleOption};
@@ -148,9 +149,9 @@ fn budget(opts: &ScriptOptions) -> Result<ScriptBudgetWire> {
 /// A lone positional that names a document: the pre-host spelling of a
 /// command missing its script, refused as before rather than run as one.
 pub fn names_a_document(path: &Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
-        ["idml", "paged", "indd", "indt"].contains(&e.to_ascii_lowercase().as_str())
-    })
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| DOCUMENT_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 pub fn run(
@@ -272,7 +273,7 @@ pub fn run(
         let Some(doc) = target else {
             bail!("-o writes a document: name DOC, or leave one open and active in the script");
         };
-        let format = paged_host::ExportFormat::for_path(out)?;
+        let format = <paged_host::ExportFormat as paged_host::ExportFormatExt>::for_path(out)?;
         let options = match format {
             paged_host::ExportFormat::Pdf => pdf.host()?,
             _ => paged_host::PdfExportOptions::default(),

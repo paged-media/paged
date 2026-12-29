@@ -55,9 +55,8 @@ fn a_zip_bomb_is_refused_within_the_budget_at_every_pptx_entry_point__feat__plug
     assert!(budget_error(&err), "typed budget error, got {err}");
     let err = pptx_import::embedded_faces(&bomb).expect_err("embedded_faces must refuse a bomb");
     assert!(budget_error(&err), "typed budget error, got {err}");
-    // The wasm import's door reports the same, as text.
-    let msg =
-        slide_js::import(&bomb, "bomb.pptx").expect_err("slide_js::import must refuse a bomb");
+    // The door every surface opens decks by reports the same, as text.
+    let msg = slide_file::open(&bomb, "bomb").expect_err("slide_file::open must refuse a bomb");
     assert!(msg.contains("budget"), "budget error, got {msg}");
     let peak = PeakAlloc::largest();
     assert!(
@@ -75,7 +74,7 @@ fn an_entry_claiming_4_gib_is_not_allocated__feat__plugin_slide_pptx_read() {
     PeakAlloc::reset();
     // Ok or a typed error (it is not a presentation); never the claim.
     let _ = pptx_import::import_pptx(&lying);
-    let _ = slide_js::import(&lying, "lying.pptx");
+    let _ = slide_file::open(&lying, "lying");
     let peak = PeakAlloc::largest();
     assert!(
         peak < CEILING,

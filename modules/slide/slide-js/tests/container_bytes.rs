@@ -140,7 +140,9 @@ fn an_edited_deck_is_written_with_fixed_zip_metadata() {
 
 #[test]
 fn the_package_a_deck_opens_as_is_written_with_fixed_zip_metadata() {
-    let (paged, _, _) = slide_js::import(&fixture("placeholders"), "deck").unwrap();
+    let paged = slide_file::open(&fixture("placeholders"), "deck")
+        .unwrap()
+        .paged;
     assert_fixed_metadata(&paged, "paged");
     // The mimetype comes first and stored, as the container requires.
     assert_eq!(&paged[30..38], b"mimetype");

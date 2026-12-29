@@ -31,7 +31,6 @@ import {
   COMMENTS_PART,
   CommentsStore,
   commentMutations,
-  fileFromReport,
   fileFromRows,
   initialsOf,
   makeComment,
@@ -42,8 +41,6 @@ import {
   type EngineCommentRow,
   type SlideComment,
 } from "../src/comments-model";
-import { exportPlan } from "../src/deck-export";
-import type { SlideReport } from "../src/engine";
 
 const ANA = { id: "{A}", name: "Ana Lima", initials: "AL" };
 
@@ -181,18 +178,6 @@ describe("[plugin-slide.comments] the comments model", () => {
     expect(initialsOf("Ana Lima")).toBe("AL");
     expect(initialsOf("  paged ")).toBe("P");
     expect(initialsOf("A B C D")).toBe("ABC");
-  });
-
-  it("keeps the import report's comments per page, an empty list included", () => {
-    const slides = [
-      { pageId: "p1", comments: [comment()] },
-      { pageId: "p2", comments: [] },
-      { pageId: "p3" },
-    ] as unknown as SlideReport[];
-    expect(fileFromReport(slides)).toEqual({
-      v: 1,
-      byPage: { p1: [comment()], p2: [], p3: [] },
-    });
   });
 
   it("names a shape on its page by a module address", () => {
@@ -445,40 +430,5 @@ describe("[plugin-slide.comments] the comments model", () => {
     expect(store.authorName()).toBe("Ana Lima");
     expect(makeComment(ANA, "x").authorId).toBe("{A}");
     store.dispose();
-  });
-
-  it("export hands each page its comments only when the document keeps them", async () => {
-    const host = {
-      supports: () => false,
-      document: {
-        collection: async () => [
-          {
-            selfId: "p1",
-            pluginMetadata: [
-              {
-                key: "x-paged:media.paged.slide",
-                value: JSON.stringify({
-                  v: 1,
-                  data: { part: "ppt/slides/slide1.xml" },
-                }),
-              },
-            ],
-          },
-          { selfId: "p2" },
-        ],
-        tree: async () => [],
-        elementGeometry: async () => [],
-        frameChain: async () => [],
-        storyContent: async () => null,
-      },
-    } as unknown as BundleHost;
-    const without = await exportPlan(host, {});
-    expect(without.every((p) => !("comments" in p))).toBe(true);
-    const withComments = await exportPlan(
-      host,
-      {},
-      { v: 1, byPage: { p1: [comment()] } },
-    );
-    expect(withComments.map((p) => p.comments)).toEqual([[comment()], []]);
   });
 });

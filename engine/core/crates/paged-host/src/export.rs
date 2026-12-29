@@ -16,7 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! IDML, `.paged` and PDF, from the editor's own exporters.
+//! IDML, `.paged` and PDF, from the editor's own exporters, and the Office
+//! files a document was opened from ([`crate::files`]).
 //!
 //! PDF goes through the same begin/page/finish session the editor's
 //! Export dialog drives, so every surface and the dialog produce the same
@@ -29,46 +30,33 @@ use paged_canvas::channel::{
     ExportPdfWireOptions, ExportedLinkWire, MainToWorkerKind, PreflightFinding, WorkerToMainKind,
 };
 pub use paged_host_api::options::{PdfExportOptions, DEFAULT_PDF_STANDARD};
+pub use paged_host_api::ExportFormat;
 use paged_model::report::LossEntry;
-use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::expect_reply;
 use crate::output;
 use crate::session::{DocSession, Notice};
 
-/// A format a document exports to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ExportFormat {
-    Idml,
-    Paged,
-    Pdf,
-}
-
-impl ExportFormat {
-    /// The name every surface spells it with: `idml`, `paged`, `pdf`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ExportFormat::Idml => "idml",
-            ExportFormat::Paged => "paged",
-            ExportFormat::Pdf => "pdf",
-        }
-    }
-
-    /// The format [`Self::as_str`] names.
-    pub fn parse(name: &str) -> Option<Self> {
-        match name {
-            "idml" => Some(ExportFormat::Idml),
-            "paged" => Some(ExportFormat::Paged),
-            "pdf" => Some(ExportFormat::Pdf),
-            _ => None,
-        }
-    }
-
+/// What an output's name says of its format (engine ADR 1526).
+pub trait ExportFormatExt: Sized {
     /// The format a path's extension names, so naming the output file
     /// is enough.
-    pub fn for_path(path: &Path) -> Result<Self> {
+    fn for_path(path: &Path) -> Result<Self>;
+
+    /// The format `out` is written in: the one `asked` for, else the one
+    /// its extension names, else `default` for a name without an extension
+    /// (`book`, `/dev/stdout`). A name another format's files have is
+    /// refused, asked for or not: `c.docx` never receives a PDF.
+    fn for_output(asked: Option<&str>, out: &Path, default: Self) -> Result<Self>;
+
+    /// Refuse to write this format under a name whose extension is another
+    /// format's.
+    fn check_name(self, out: &Path) -> Result<()>;
+}
+
+impl ExportFormatExt for ExportFormat {
+    fn for_path(path: &Path) -> Result<Self> {
         let ext = crate::link::extension(path);
         if let Some(image) = paged_host_api::ImageFormat::parse(&ext) {
             // Pages, resolution and paper are a render's to say.
@@ -76,42 +64,31 @@ impl ExportFormat {
                 ErrorKind::Output,
                 format!(
                     "{} is a picture of a page: render it (`paged render`), or name a document's \
-                     file .pdf, .idml or .paged, not .{}",
+                     file ({}), not .{}",
                     path.display(),
+                    ExportFormat::file_names(),
                     image.extension()
                 ),
             ));
         }
-        Self::parse(&ext).ok_or_else(|| output::not_written(path, ".pdf, .idml or .paged"))
+        Self::parse(&ext).ok_or_else(|| output::not_written(path, &ExportFormat::file_names()))
     }
 
-    /// The format `out` is written in: the one `asked` for, else the one
-    /// its extension names, else `default` for a name without an extension
-    /// (`book`, `/dev/stdout`). A name another format's files have is
-    /// refused, asked for or not: `c.docx` never receives a PDF.
-    pub fn for_output(asked: Option<&str>, out: &Path, default: Self) -> Result<Self> {
+    fn for_output(asked: Option<&str>, out: &Path, default: Self) -> Result<Self> {
         let Some(asked) = asked else {
             return match out.extension() {
                 None => Ok(default),
                 Some(_) => Self::for_path(out),
             };
         };
-        let format =
-            Self::parse(asked).ok_or_else(|| output::unknown_format(asked, "idml|paged|pdf"))?;
+        let format = Self::parse(asked)
+            .ok_or_else(|| output::unknown_format(asked, &ExportFormat::names()))?;
         format.check_name(out)?;
         Ok(format)
     }
 
-    /// Refuse to write this format under a name whose extension is another
-    /// format's.
-    pub fn check_name(self, out: &Path) -> Result<()> {
+    fn check_name(self, out: &Path) -> Result<()> {
         output::check_file(out, self.as_str(), &[self.as_str()])
-    }
-}
-
-impl std::fmt::Display for ExportFormat {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.as_str())
     }
 }
 
@@ -194,6 +171,9 @@ fn export_wire(
             idml.bytes
         }
         ExportFormat::Paged => export_paged(session)?,
+        ExportFormat::Pptx | ExportFormat::Potx | ExportFormat::Ppsx => {
+            crate::files::write(session, format)?
+        }
         ExportFormat::Pdf => {
             session.notice_web_frames();
             let out = export_pdf(session, pdf)?;
@@ -330,7 +310,7 @@ mod tests {
         };
         assert_eq!(
             refused(None, "c.docx"),
-            "c.docx cannot be written: name it .pdf, .idml or .paged, not .docx"
+            "c.docx cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, not .docx"
         );
         assert!(refused(None, "book.v2").ends_with("not .v2"));
         assert_eq!(
@@ -340,7 +320,7 @@ mod tests {
         refused(Some("pdf"), "c.docx");
         assert_eq!(
             refused(Some("docx"), "book"),
-            "unsupported format \"docx\" (idml|paged|pdf)"
+            "unsupported format \"docx\" (pdf, idml, paged, pptx, potx, ppsx)"
         );
     }
 

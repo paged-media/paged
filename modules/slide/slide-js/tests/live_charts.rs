@@ -33,29 +33,6 @@ fn fixture() -> Vec<u8> {
 }
 
 #[test]
-fn the_import_reports_each_chart_with_its_workbook__feat__plugin_slide_charts() {
-    let bytes = fixture();
-    let (_, report, _, workbooks) = slide_js::import_all(&bytes, "charts").unwrap();
-    assert_eq!(report.charts.len(), 5);
-    let pkg = paged_ooxml::OpcPackage::read(&bytes).unwrap();
-    for c in &report.charts {
-        let xlsx = &workbooks[c.offset..c.offset + c.length];
-        assert!(xlsx.starts_with(b"PK"), "{}", c.part);
-        match c.origin {
-            // An embedded workbook is kept as the deck has it.
-            slide_sheet::Origin::Embedded => assert_eq!(
-                Some(xlsx),
-                c.embedded_part.as_deref().and_then(|p| pkg.part(p))
-            ),
-            slide_sheet::Origin::Synthesized => assert_eq!(c.part, "ppt/charts/chart5.xml"),
-        }
-    }
-    let by = |p: &str| report.charts.iter().find(|c| c.part == p).unwrap().drawn_by;
-    assert_eq!(by("ppt/charts/chart2.xml"), "slide");
-    assert_eq!(by("ppt/charts/chart4.xml"), "sheet");
-}
-
-#[test]
 fn a_redrawn_chart_is_a_snippet_of_its_frame__feat__plugin_slide_charts() {
     let bytes = fixture();
     let deck = pptx_import::import_pptx(&bytes).unwrap();

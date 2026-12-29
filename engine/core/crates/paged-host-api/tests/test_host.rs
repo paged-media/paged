@@ -20,8 +20,8 @@
 //! documents through the trait, in a temporary directory.
 
 use paged_host_api::{
-    DocumentHost, ExportRequest, HostErrorKind, NewDocument, OpenOptions, PageRange, PdfSettings,
-    ProfileKind, SaveChoice, TestHost, VPath,
+    DocumentHost, ExportFormat, ExportRequest, HostErrorKind, NewDocument, OpenOptions, PageRange,
+    PdfSettings, ProfileKind, SaveChoice, TestHost, VPath,
 };
 
 fn p(s: &str) -> VPath {
@@ -139,10 +139,12 @@ fn a_document_exports_pdf_idml_and_paged() {
     assert_eq!(unknown.unwrap_err().kind, HostErrorKind::NotFound);
 
     for request in [
-        ExportRequest::Idml {
+        ExportRequest::File {
+            format: ExportFormat::Idml,
             to: p("/out/card.idml"),
         },
-        ExportRequest::Paged {
+        ExportRequest::File {
+            format: ExportFormat::Paged,
             to: p("/out/card2.paged"),
         },
     ] {

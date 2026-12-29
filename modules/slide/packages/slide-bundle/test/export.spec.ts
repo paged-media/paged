@@ -28,8 +28,7 @@ import { covers } from "@paged-media/test-kit";
 import type { BundleHost, ExporterContribution } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, FINGERPRINTS_PART, keepSource } from "../src/activate";
-import { exportPlan } from "../src/deck-export";
+import { activate } from "../src/activate";
 import { slideEngine } from "../src/engine";
 import {
   deleteMutation,
@@ -75,9 +74,8 @@ async function withDeck(name: string) {
   // The importer's own steps: the package as the document (the headless
   // host has no native-open backend, so it is loaded directly), then what
   // the importer keeps beside it.
-  const { paged, report } = (await slideEngine()).importPptx(bytes, name);
+  const { paged } = (await slideEngine()).importPptx(bytes, name);
   await h.load(paged);
-  await keepSource(host, bytes, report);
   return { h, host, bytes, exporter };
 }
 
@@ -157,36 +155,6 @@ describe("PPTX export", () => {
       );
       if (ids.length > 2)
         expect(back.slides.some((s) => s.part === parts[1])).toBe(false);
-    } finally {
-      h.dispose();
-    }
-  }, 60_000);
-
-  it("marks only the slide whose content changed as edited", async () => {
-    covers("exporter:media.paged.slide.exporter.pptx");
-    const { h, host } = await withDeck("geometry");
-    try {
-      const prints = JSON.parse(
-        new TextDecoder().decode((await host.parts.read(FINGERPRINTS_PART))!),
-      ) as Record<string, string>;
-      const clean = await exportPlan(host, prints);
-      expect(clean.every((s) => !s.contentEdited)).toBe(true);
-
-      // Move one item on slide 2.
-      const tree = (await host.document.tree()) as {
-        children?: { children?: { id?: { id: string } | null }[] }[];
-      }[];
-      const item = tree[1].children?.[0]?.children?.find((n) => n.id)?.id;
-      expect(item).toBeTruthy();
-      const moved = await host.document.mutate({
-        op: "moveFrame",
-        args: { frameId: item!.id, transform: [1, 0, 0, 1, 37, 41] },
-      } as never);
-      expect(moved.applied).toBe(true);
-      const plan = await exportPlan(host, prints);
-      expect(plan.map((s) => s.contentEdited)).toEqual(
-        plan.map((_, i) => i === 1),
-      );
     } finally {
       h.dispose();
     }

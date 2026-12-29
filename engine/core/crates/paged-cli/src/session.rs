@@ -54,7 +54,7 @@
 //! - `{"cmd":"describe"}` → `{ok, protocol, catalog}` (capability catalog for a
 //!   consumer/LLM — host fns, id grammar, settable paths, constraints; no doc needed)
 //! - `{"cmd":"render","page":<index|id>,"dpi":96,"out":"<file.png>","backend":"cpu"}`
-//! - `{"cmd":"export","format":"idml|paged|pdf","out":"<file>","options":{…}}`
+//! - `{"cmd":"export","format":"pdf|idml|paged|pptx|potx|ppsx","out":"<file>","options":{…}}`
 //! - `{"cmd":"quit"}`
 //!
 //! ## Verification oracle: digest first, pixels second
@@ -569,8 +569,10 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             out,
             options,
         } => {
-            let kind = paged_host::ExportFormat::parse(&format)
-                .ok_or_else(|| anyhow!("unsupported export format '{format}' (idml|paged|pdf)"))?;
+            let kind = paged_host::ExportFormat::parse(&format).ok_or_else(|| {
+                let names = paged_host::ExportFormat::names();
+                anyhow!("unsupported export format '{format}' ({names})")
+            })?;
             if options.is_some() && kind != paged_host::ExportFormat::Pdf {
                 return Err(anyhow!("`options` are a PDF's: the format is {format}"));
             }

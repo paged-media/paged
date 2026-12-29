@@ -28,7 +28,7 @@
 use std::path::Path;
 
 use anyhow::{bail, Result};
-use paged_host::{ExportFormat, PdfExportOptions};
+use paged_host::{ExportFormat, ExportFormatExt, PdfExportOptions};
 
 use crate::engine::Session;
 use crate::options::DocumentOptions;
@@ -327,11 +327,11 @@ pub fn format_for(path: &Path) -> Result<&'static str> {
 /// made, not what was loaded. The PDF flags are read only for a PDF.
 pub fn export_bytes(session: &mut Session, format: &str, pdf: &PdfOptions) -> Result<Vec<u8>> {
     let Some(format) = ExportFormat::parse(format) else {
-        bail!("unsupported format {format:?} (idml|paged|pdf)");
+        bail!("unsupported format {format:?} ({})", ExportFormat::names());
     };
     let options = match format {
         ExportFormat::Pdf => pdf.host()?,
-        ExportFormat::Idml | ExportFormat::Paged => PdfExportOptions::default(),
+        _ => PdfExportOptions::default(),
     };
     Ok(paged_host::export::export(session, format, &options)?)
 }

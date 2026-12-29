@@ -16,9 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The files a page's image is written as (engine ADR 1534): one table for
-//! the command line, scripts, jobs, `/run`, MCP and, through the host
-//! tables, the editor's Asset Export.
+//! The files a document is written as, and its pages' images (engine ADRs
+//! 1534, 1535): one table each for the command line, scripts, jobs, `/run`,
+//! MCP and, through the host tables, the editor's Asset Export.
 
 use serde::{Deserialize, Serialize};
 
@@ -153,9 +153,112 @@ impl std::fmt::Display for ImageFormat {
     }
 }
 
+/// A format a whole document is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    Pdf,
+    Idml,
+    Paged,
+    /// A PowerPoint presentation, of a document opened from one (slide ADR
+    /// 728).
+    Pptx,
+    /// The same as a template.
+    Potx,
+    /// The same as a show: it opens playing.
+    Ppsx,
+}
+
+impl ExportFormat {
+    /// Every format, the ones every document has first.
+    pub const ALL: [ExportFormat; 6] = [
+        ExportFormat::Pdf,
+        ExportFormat::Idml,
+        ExportFormat::Paged,
+        ExportFormat::Pptx,
+        ExportFormat::Potx,
+        ExportFormat::Ppsx,
+    ];
+
+    /// The name every surface spells it with, and its files' extension.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ExportFormat::Pdf => "pdf",
+            ExportFormat::Idml => "idml",
+            ExportFormat::Paged => "paged",
+            ExportFormat::Pptx => "pptx",
+            ExportFormat::Potx => "potx",
+            ExportFormat::Ppsx => "ppsx",
+        }
+    }
+
+    /// The media type of its files.
+    pub fn mime(self) -> &'static str {
+        match self {
+            ExportFormat::Pdf => "application/pdf",
+            ExportFormat::Idml => "application/vnd.adobe.indesign-idml-package",
+            ExportFormat::Paged => "application/x-paged+zip",
+            ExportFormat::Pptx => {
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            }
+            ExportFormat::Potx => {
+                "application/vnd.openxmlformats-officedocument.presentationml.template"
+            }
+            ExportFormat::Ppsx => {
+                "application/vnd.openxmlformats-officedocument.presentationml.slideshow"
+            }
+        }
+    }
+
+    /// Another application's format, which only a document opened from one of
+    /// its files is written back to.
+    pub fn is_office(self) -> bool {
+        use ExportFormat::*;
+        matches!(self, Pptx | Potx | Ppsx)
+    }
+
+    /// The format [`Self::as_str`] names, letter case aside.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|f| f.as_str().eq_ignore_ascii_case(name))
+    }
+
+    /// Every name, as a refusal lists them.
+    pub fn names() -> String {
+        Self::ALL.map(Self::as_str).join(", ")
+    }
+
+    /// The extension of every format, as a refusal of a file name lists them.
+    pub fn file_names() -> String {
+        Self::ALL.map(|f| format!(".{f}")).join(", ")
+    }
+}
+
+impl std::fmt::Display for ExportFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// The extensions of the files a person means as a document: those the host
+/// opens, and InDesign's own (which it refuses, naming IDML).
+pub const DOCUMENT_EXTENSIONS: [&str; 7] =
+    ["paged", "idml", "pptx", "potx", "ppsx", "indd", "indt"];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_document_format_is_its_files_extension() {
+        for f in ExportFormat::ALL {
+            assert_eq!(ExportFormat::parse(&f.as_str().to_uppercase()), Some(f));
+            assert_eq!(serde_json::json!(f), serde_json::json!(f.as_str()));
+            assert_eq!(ImageFormat::parse(f.as_str()), None);
+        }
+        assert_eq!(ExportFormat::parse("docm"), None);
+    }
 
     #[test]
     fn a_name_and_every_extension_name_the_format() {

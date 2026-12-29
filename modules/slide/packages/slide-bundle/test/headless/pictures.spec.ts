@@ -35,7 +35,7 @@ import type {
 import { bytesToBase64, crc32 } from "@paged-media/helpers";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, keepSource } from "../../src/activate";
+import { activate } from "../../src/activate";
 import { CONTENT_CMD } from "../../src/content-commands";
 import { slideEngine } from "../../src/engine";
 import { slideAddress } from "../../src/object-model";
@@ -81,9 +81,8 @@ async function open(bytes: Uint8Array, name: string) {
     },
   });
   const exporter = h.exportersContributed()[0] as ExporterContribution;
-  const { paged, report } = (await slideEngine()).importPptx(bytes, name);
+  const { paged } = (await slideEngine()).importPptx(bytes, name);
   await h.load(paged);
-  await keepSource(host, bytes, report);
   return { h, host, exporter };
 }
 

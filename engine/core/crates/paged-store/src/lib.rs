@@ -39,6 +39,7 @@ use paged_scene::Document;
 /// document. `paged/core/` is a core-owned namespace.
 pub const DOCUMENT_PGM_PATH: &str = "paged/core/model/document.pgm";
 
+pub mod fonts;
 pub mod package;
 pub mod text_clip;
 

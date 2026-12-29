@@ -36,7 +36,7 @@
 import { documentStays, hostHere } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
-import type { CommentReply, SlideComment, SlideReport } from "./engine.js";
+import type { CommentReply, SlideComment } from "./engine.js";
 
 export type { CommentReply, SlideComment };
 
@@ -76,13 +76,6 @@ export function initialsOf(name: string): string {
     .slice(0, 3)
     .map((w) => w[0]!.toUpperCase())
     .join("");
-}
-
-/** The import report's comments, as the part's content. */
-export function fileFromReport(slides: readonly SlideReport[]): CommentsFile {
-  const byPage: Record<string, SlideComment[]> = {};
-  for (const s of slides) byPage[s.pageId] = [...(s.comments ?? [])];
-  return { v: 1, byPage };
 }
 
 /** The part's bytes as a file, or null when they are not one. */
@@ -392,20 +385,6 @@ export class CommentsStore {
   /** Wait for the read in flight. */
   async ready(): Promise<void> {
     await this.loading;
-  }
-
-  /** The comments of the document `here` is kept on, whichever is on
-   *  screen by now (an export outlasts a switch). */
-  async of(here: BundleHost): Promise<CommentsFile | null> {
-    await this.ready();
-    return rowsOf(here).then(fileFromRows, () => null);
-  }
-
-  /** Put the importer's comments into the document. */
-  async replace(file: CommentsFile, here = this.host): Promise<void> {
-    const ops = commentMutations(file);
-    if (ops.length > 0) await apply(here, { op: "batch", args: { ops } });
-    await this.load();
   }
 
   /** The host kept on the document on screen, once its comments are read;

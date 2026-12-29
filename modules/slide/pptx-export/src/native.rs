@@ -48,6 +48,24 @@ pub fn read(paged: &[u8]) -> Result<Document, String> {
     Ok(doc)
 }
 
+/// A document read for an export: its model and the media its movie and
+/// sound frames name.
+pub struct Held {
+    pub document: Document,
+    /// By container path ([`media_parts`]).
+    pub media: BTreeMap<String, Vec<u8>>,
+}
+
+impl Held {
+    /// Read the container `paged`.
+    pub fn read(paged: &[u8]) -> Result<Held, String> {
+        Ok(Held {
+            document: read(paged)?,
+            media: media_parts(paged),
+        })
+    }
+}
+
 /// A `.paged` container's media parts (`paged/core/media/…`, engine ADR
 /// 1027), by container path. Empty when the container does not read.
 pub fn media_parts(paged: &[u8]) -> BTreeMap<String, Vec<u8>> {

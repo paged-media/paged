@@ -24,9 +24,10 @@
 //! what the engine made of it, so any instance can answer any call.
 //!
 //! `POST /run` with JSON `{file, template?, script?, render?: {page, dpi?},
-//! export?, cmykProfile?, reports?}`: `file` is the `.paged` (or `.idml`) as base64;
-//! the engine loads it, fills the template's fields, runs the script,
-//! renders a page (1-based) and/or exports, and
+//! export?, cmykProfile?, reports?}`: `file` is the document (`.paged`,
+//! IDML or a PowerPoint file) as base64; the engine loads it, fills the
+//! template's fields, runs the script, renders a page (1-based) and/or
+//! exports, and
 //! answers `{output, error, png?, file?, format?, files?, links?, fonts?}` with bytes as
 //! base64; `reports: true` adds the document's link and font reports (engine
 //! ADRs 1330, 1331). `GET /healthz` answers `ok`. Nothing else is served, and nothing
@@ -35,8 +36,8 @@
 //! keeps working.
 //!
 //! `export` is `true` (the `.paged`, as before), a format (`"paged"`,
-//! `"pdf"`, `"idml"`), an object `{format, pdf?}` whose `pdf` is the PDF
-//! options as the session protocol spells them (`standard: "pdfx4"`,
+//! `"pdf"`, `"idml"`, `"pptx"`, `"potx"`, `"ppsx"`), an object
+//! `{format, pdf?}` whose `pdf` is the PDF options as the session protocol spells them (`standard: "pdfx4"`,
 //! `pageFrom`, `outputIntentProfile`, …), or an array of those. One export
 //! answers `file` + `format`; an array answers `files: [{format, file}]` in
 //! order. A PDF/X export needs a CMYK output profile: the server's
@@ -161,9 +162,10 @@ fn export_ask(v: &Value) -> Result<ExportAsk> {
             ))
         }
     };
-    if !matches!(format, "paged" | "pdf" | "idml") {
+    if ExportFormat::parse(format).is_none() {
         return Err(anyhow!(
-            "`export` format \"{format}\" is not paged | pdf | idml"
+            "`export` format \"{format}\" is not {}",
+            ExportFormat::names()
         ));
     }
     if pdf.is_some() && format != "pdf" {
@@ -391,8 +393,7 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             }
             let options: RenderOptions =
                 serde_json::from_value(given).map_err(|e| BadCall(format!("`render`: {e}")))?;
-            let format =
-                paged_host::render::image_format(&options, std::path::Path::new("page"))?;
+            let format = paged_host::render::image_format(&options, std::path::Path::new("page"))?;
             let file = scratch.join(format!("page.{}", format.extension()));
             app.render_file(doc, &file, &options, |_| {})?;
             out[format.name()] = json!(b64().encode(std::fs::read(&file)?));

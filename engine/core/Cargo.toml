@@ -141,6 +141,7 @@ members = [
     "../../modules/doc/docx-skeleton",
     "../../modules/doc/docx-conformance",
     "../../modules/slide/pptx-core",
+    "../../modules/slide/slide-file",
     "../../modules/slide/pptx-import",
     "../../modules/slide/slide-chart",
     "../../modules/slide/slide-sheet",
@@ -328,6 +329,7 @@ slide-native = { path = "../../modules/slide/slide-native" }
 slide-js = { path = "../../modules/slide/slide-js" }
 slide-anim = { path = "../../modules/slide/slide-anim" }
 slide-output = { path = "../../modules/slide/slide-output" }
+slide-file = { path = "../../modules/slide/slide-file" }
 # paged.sheet (modules/sheet)
 compact_str = { version = "0.10", features = ["serde"] }
 smallvec = "1"

@@ -258,15 +258,11 @@ pub fn render_pages(
         })
     };
     let mut draw = |subject: &Subject| match subject {
-        _ if format.is_vector() => {
-            draw_svg(session, handle, subject, opts, bleed).map(Drawn::File)
-        }
+        _ if format.is_vector() => draw_svg(session, handle, subject, opts, bleed).map(Drawn::File),
         Subject::Pages(pages) => {
             draw_pages(session, handle, pages, dpi, opts, bleed).map(Drawn::Pixels)
         }
-        Subject::Item(id, page) => {
-            draw_item(session, handle, id, *page, dpi).map(Drawn::Pixels)
-        }
+        Subject::Item(id, page) => draw_item(session, handle, id, *page, dpi).map(Drawn::Pixels),
     };
     if let [subject] = &subjects[..] {
         let index = subject.first_page();
@@ -446,15 +442,7 @@ fn subjects(
     count: usize,
 ) -> Result<Vec<Subject>> {
     if let Some(item) = &opts.item {
-        let model = session.model()?;
-        let id = find_item(&model.scene_tree(), item)
-            .ok_or_else(|| Error::invalid(format!("no item with id {item:?}")))?;
-        let geometry = model.element_geometry(std::slice::from_ref(&id));
-        let page = geometry
-            .first()
-            .and_then(|g| g.page_id.as_ref())
-            .and_then(|p| handle.page_ids.iter().position(|q| q == p))
-            .ok_or_else(|| Error::invalid(format!("item {item:?} is on no page")))?;
+        let (id, page) = item_on_page(session, handle, item)?;
         return Ok(vec![Subject::Item(id, page)]);
     }
     let pages: Vec<usize> = if opts.all {
@@ -496,6 +484,44 @@ fn subjects(
         }
     }
     Ok(out.into_iter().map(Subject::Pages).collect())
+}
+
+/// The item with the id `item`, and the index of the page it is on.
+fn item_on_page(
+    session: &DocSession,
+    handle: &DocumentHandle,
+    item: &str,
+) -> Result<(ElementId, usize)> {
+    let model = session.model()?;
+    let id = find_item(&model.scene_tree(), item)
+        .ok_or_else(|| Error::invalid(format!("no item with id {item:?}")))?;
+    let geometry = model.element_geometry(std::slice::from_ref(&id));
+    let page = geometry
+        .first()
+        .and_then(|g| g.page_id.as_ref())
+        .and_then(|p| handle.page_ids.iter().position(|q| q == p))
+        .ok_or_else(|| Error::invalid(format!("item {item:?} is on no page")))?;
+    Ok((id, page))
+}
+
+/// The item `item` alone, on nothing, as a PNG: a picture for a file that
+/// cannot hold the item as it is. `None` for one that is on no page or
+/// draws nothing.
+pub(crate) fn item_png(session: &mut DocSession, item: &str, dpi: f32) -> Result<Option<Vec<u8>>> {
+    let handle = session.model()?.handle();
+    let Ok((id, page)) = item_on_page(session, &handle, item) else {
+        return Ok(None);
+    };
+    let pixels = draw_item(session, &handle, &id, page, dpi)?;
+    if pixels.rgba.is_empty() {
+        return Ok(None);
+    }
+    let opts = RenderOptions {
+        dpi,
+        transparent: true,
+        ..RenderOptions::default()
+    };
+    Ok(Some(encode(pixels, ImageFormat::Png, &opts)?.data))
 }
 
 /// The scene-tree item whose id is `self_id`.
@@ -888,7 +914,9 @@ mod tests {
             ..RenderOptions::default()
         };
         assert_eq!(
-            image_format(&unknown, Path::new("a")).unwrap_err().to_string(),
+            image_format(&unknown, Path::new("a"))
+                .unwrap_err()
+                .to_string(),
             "unsupported format \"avif\" (png, jpeg, webp, tiff, gif, bmp, tga, jxl, svg)"
         );
         for (options, out) in [(&jpeg, "a.png"), (&jpeg, "a.pdf"), (&opts, "a.pdf")] {

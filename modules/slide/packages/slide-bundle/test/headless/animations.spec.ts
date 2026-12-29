@@ -33,7 +33,7 @@ import { covers } from "@paged-media/test-kit";
 import type { BundleHost, ExporterContribution } from "@paged-media/plugin-api";
 import { createHeadlessHost, type HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { activate, keepSource } from "../../src/activate";
+import { activate } from "../../src/activate";
 import { ANIM_TYPED } from "../../src/anim/contribute";
 import { pageShapes } from "../../src/anim/shapes";
 import { slideEngine } from "../../src/engine";
@@ -100,12 +100,8 @@ async function open(name: string) {
     },
   });
   const exporter = h.exportersContributed()[0] as ExporterContribution;
-  const { paged, report } = (await slideEngine()).importPptx(
-    bytes,
-    `${name}.pptx`,
-  );
+  const { paged } = (await slideEngine()).importPptx(bytes, `${name}.pptx`);
   await h.load(paged);
-  await keepSource(host, bytes, report);
   const pages = async () =>
     (
       await host.document.collection<{

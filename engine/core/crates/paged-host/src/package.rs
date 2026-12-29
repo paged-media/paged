@@ -266,11 +266,27 @@ fn collection(session: &mut DocSession, name: CollectionName) -> Result<Value> {
 /// a missing one).
 fn used_faces(session: &DocSession, opts: &OpenOptions) -> Result<Vec<PackageFace>> {
     let registry = crate::fonts::shared();
-    let fallback = session.model()?.default_font_bytes();
+    let model = session.model()?;
+    let fallback = model.default_font_bytes();
     let mut faces: Vec<PackageFace> = Vec::new();
     let mut seen = BTreeSet::new();
     let mut names: BTreeMap<String, PathBuf> = BTreeMap::new();
     for row in crate::links::fonts(session)? {
+        // A face the document carries (engine ADR 1535) has no file of its own.
+        if row.path.is_none() && row.origin == Some(FontOrigin::Document) {
+            let style = Some(row.style.as_str());
+            let carried = model.carried_fonts();
+            if let Some(face) = paged_canvas::font_face_lookup(carried, &row.family, style) {
+                faces.push(PackageFace {
+                    file: None,
+                    from: None,
+                    family: row.family,
+                    style: face.style.clone(),
+                    bytes: Vec::from(face.bytes.clone()).into(),
+                });
+            }
+            continue;
+        }
         let path = match &row.path {
             Some(path) => Some(PathBuf::from(path)),
             None if row.origin == Some(FontOrigin::Fallback)

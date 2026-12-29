@@ -34,16 +34,14 @@ import type {
   Diagnostic,
   DocumentFontOutcome,
 } from "@paged-media/plugin-api";
-import { giveEmbeddedFonts, usableFaces } from "@paged-media/helpers";
+import { giveEmbeddedFonts } from "@paged-media/helpers";
 
 import { t } from "@paged-media/strings";
 
-import type { EmbeddedFaceReport } from "./engine.js";
+import type { DeckFonts } from "./engine.js";
 import { DECK } from "./messages.js";
 
 export type { DocumentFontOutcome };
-
-export { usableFaces };
 
 /**
  * Give the document every embedded face it may use. Returns what the host
@@ -53,10 +51,14 @@ export { usableFaces };
  */
 export async function giveDocumentEmbeddedFonts(
   host: BundleHost,
-  faces: readonly EmbeddedFaceReport[],
+  faces: DeckFonts["faces"],
   data: Uint8Array,
 ): Promise<Diagnostic[]> {
-  const refused = await giveEmbeddedFonts(host.assets, faces, data);
+  const refused = await giveEmbeddedFonts(
+    host.assets,
+    faces.map((f) => ({ ...f, use: "editable" })),
+    data,
+  );
   return refused.map((r) => ({
     severity: "warning" as const,
     message: t(DECK.fontRefused, {

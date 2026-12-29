@@ -339,13 +339,15 @@ fn exports_go_through_the_command_line_s_functions() {
     for (to, request) in [
         (
             "/out/a.idml",
-            ExportRequest::Idml {
+            ExportRequest::File {
+                format: ExportFormat::Idml,
                 to: p("/out/a.idml"),
             },
         ),
         (
             "/out/a.paged",
-            ExportRequest::Paged {
+            ExportRequest::File {
+                format: ExportFormat::Paged,
                 to: p("/out/a.paged"),
             },
         ),
