@@ -318,6 +318,12 @@ export function LayersView(props: { query?: string }) {
     selectionRef.current = selectedElements;
   });
 
+  // The current layer, for the New layer command.
+  const currentRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    currentRef.current = current;
+  });
+
   // The provider answering the rows, read by the delete command (built
   // once, like the rest).
   const providerRef = useRef<string | null>(null);
@@ -624,19 +630,25 @@ export function LayersView(props: { query?: string }) {
       {
         id: LAYERS_ADD_COMMAND,
         title: t(M.newLayer),
-        run: () =>
-          run(
+        run: (payload?: unknown) => {
+          // As in InDesign, above the layer chosen (a row's own menu names
+          // its row); with none chosen in front of them all, where a new
+          // object lands (engine ADR 1516). The rows are back to front.
+          const rows = rowsRef.current;
+          const under =
+            typeof payload === "string" ? payload : currentRef.current;
+          const at = rows.findIndex((r) => r.selfId === under);
+          return run(
             {
               op: "layerInsert",
-              // Position 0 is the BACKMOST slot, so a new layer appears
-              // at the BOTTOM of a front-first list. InDesign adds above
-              // the current layer; matching that needs a selection-aware
-              // insert and is a separate change — this keeps the old
-              // panel's behaviour rather than quietly altering it.
-              args: { position: 0, name: t(M.defaultName) },
+              args: {
+                position: at < 0 ? rows.length : at + 1,
+                name: t(M.defaultName),
+              },
             } as Mutation,
             "layerInsert",
-          ),
+          );
+        },
       },
     ];
     // Two views can be mounted at once (dockview holds two across a

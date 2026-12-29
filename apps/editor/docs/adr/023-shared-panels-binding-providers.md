@@ -560,3 +560,11 @@ A bundle places a panel by naming the role of its home (`PanelContribution.home`
 structure, styles, properties, paint, output) and the contexts it serves (`contexts`,
 `priority`), never a host panel's id (extensions ADR 1116). The host maps the role to a group of
 its own arrangement. A module section inside a host panel still waits for this ADR's panel slots.
+
+## Amendment (2026-12-29): a new layer goes in front
+
+New layer made its layer at the back, under everything, and what was drawn next landed on
+another layer. As in InDesign it now goes above the layer chosen (the row, or the row whose menu
+asks); with none chosen, in front of them all, where a new object lands
+([engine ADR 1516](../../../../engine/core/docs/adr/1516-a-new-document-has-one-layer-and-a-new-item-goes-on-a-layer.md)).
+Tests: `apps/canvas/test/panels/layers-panel.dom.test.tsx` ("New layer: …").
