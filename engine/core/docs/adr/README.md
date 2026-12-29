@@ -323,6 +323,7 @@ is not written yet.
 | [1523](1523-mcp-and-the-session-run-on-the-host.md) | `paged mcp` and `paged session` run on `paged-host`; what a script reaches there; the host's operations as MCP tools; one set-up of a data run (applies PM-0026, extends 1323 and 1361) | Accepted 2026-12-29 |
 | [1524](1524-one-client-and-one-set-of-store-tools.md) | `paged_repo::tools` behind every surface's store tools; `paged-sync` in the engine; `paged library push`, `pull` and `clone`; one recorded exchange for both clients (applies PM-0026, extends 180) | Accepted 2026-12-29 |
 | [1526](1526-an-output-is-written-under-the-name-of-its-format.md) | A document or an image is written only under a name of its format, a package only as a folder; the rule is in `paged-host` for every surface, exit 2 on the command line; `paged new` takes its format from the name (amends 1515) | Accepted 2026-12-29 |
+| [1527](1527-a-package-holds-the-faces-the-text-is-set-in.md) | `package` collects the files `paged fonts` reports, from `Document fonts/`, the font folders and the system; a registered face's row names its file (amends 1331) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

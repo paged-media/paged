@@ -407,8 +407,8 @@ pub struct DocumentFont {
     /// Where the face that sets the text comes from; `null` when none does.
     pub origin: Option<FontOrigin>,
     /// The face's file: a file-system path for the command line, a sandbox
-    /// path in a script (`null` outside the sandbox, for a registered face
-    /// and for the bundled fallback).
+    /// path in a script (`null` outside the sandbox). `null` for the
+    /// fallback face, and for a face registered as bytes.
     pub path: Option<String>,
     /// The face's PostScript name, when a face serves.
     pub postscript_name: Option<String>,

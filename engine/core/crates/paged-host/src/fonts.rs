@@ -528,6 +528,17 @@ impl FontRegistry {
         Some((file.family, file.style, bytes))
     }
 
+    /// The file `bytes` were read from, when they are one of the
+    /// registry's buffers.
+    pub fn file_of(&self, bytes: &Bytes) -> Option<PathBuf> {
+        self.faces
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .find(|(_, (_, b))| b.as_ptr() == bytes.as_ptr() && b.len() == bytes.len())
+            .map(|(path, _)| path.clone())
+    }
+
     /// `bytes`, read from `path`, as the registry's one buffer of that
     /// file: the one it holds when the file has not changed, else these.
     pub fn intern(&self, path: &Path, bytes: Bytes) -> Bytes {

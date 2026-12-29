@@ -895,7 +895,15 @@ impl DocumentHost for App {
         options: &PackageOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
         let native = self.writable(to)?;
-        Ok(self.package_folder(doc, &native, options)?.report)
+        let mut report = self.package_folder(doc, &native, options)?.report;
+        // Where a face is outside the sandbox is not a script's to know, as
+        // `document_fonts` has it.
+        let fonts = report["fonts"].as_array_mut().into_iter().flatten();
+        for file in fonts.flat_map(|f| f["files"].as_array_mut().into_iter().flatten()) {
+            let from = file["from"].as_str().and_then(|p| self.sandbox_path(p));
+            file["from"] = from.into();
+        }
+        Ok(report)
     }
 
     fn place(
