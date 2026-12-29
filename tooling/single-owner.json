@@ -760,7 +760,7 @@
         "\\b(function|fn) (replacementFor|replacementText|replacement_text|pattern_source|patternSource)\\b"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": ["apps/editor/apps/canvas/src/find/find-model.ts"]
+      "baseline": []
     },
     {
       "name": "alignment-arithmetic",
@@ -779,9 +779,8 @@
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
       "baseline": [
-        "apps/editor/apps/canvas/src/commands/align-plan.ts",
         "apps/editor/apps/canvas/src/constraints/evaluate.ts",
-        "apps/editor/apps/canvas/src/panels/inspector/anchor-points.ts"
+        "engine/core/crates/paged-canvas/src/model/item_ops.rs"
       ]
     },
     {

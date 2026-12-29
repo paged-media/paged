@@ -78,7 +78,6 @@ import {
 } from "@paged-media/shell";
 
 import {
-  asOneMutation,
   isPageItem,
   moveItems,
   OBJECT_DIAGNOSTIC_SOURCE,
@@ -87,7 +86,6 @@ import {
 import {
   composedBox,
   resizableLeaf,
-  turnedAbout,
   unionBox,
   type PageBox,
   type PlacedLeaf,
@@ -332,14 +330,17 @@ export function usePagePosition(): PagePosition {
     };
   }, [scope, client, selectionKey]);
 
-  /** Send one batch; report a refusal; re-read the selection chrome
+  /** Send one write; report a refusal; re-read the selection chrome
    *  (it caches geometry and refreshes only on clicks and gestures). */
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const send = useCallback(
-    async (refused: string, ops: Mutation[], opts: WriteOptions = {}) => {
-      // No ops: the write went through another door; refresh the chrome.
-      if (ops.length > 0) {
-        const mutation = asOneMutation(ops);
+    async (
+      refused: string,
+      mutation: Mutation | null,
+      opts: WriteOptions = {},
+    ) => {
+      // None: the write went through another door; refresh the chrome.
+      if (mutation) {
         const reply = await client.mutate(
           mutation,
           opts.coalesce ? { coalesce: opts.coalesce } : {},
@@ -388,7 +389,7 @@ export function usePagePosition(): PagePosition {
     async (dx: number, dy: number, opts: WriteOptions = {}) => {
       problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
       if (dx === 0 && dy === 0) return;
-      await send(M.moveRefused, [moveItems(elementSelection, dx, dy)], opts);
+      await send(M.moveRefused, moveItems(elementSelection, dx, dy), opts);
     },
     [problemsSink, elementSelection, send],
   );
@@ -436,21 +437,19 @@ export function usePagePosition(): PagePosition {
         );
         return;
       }
-      await send(M.resizeRefused, []);
+      await send(M.resizeRefused, null);
       return;
     }
     await send(
       M.resizeRefused,
-      [
-        {
-          op: "setElementProperty",
-          args: {
-            elementId: leaf.id,
-            path: "frameBounds",
-            value: { type: "bounds", value: bounds },
-          },
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: leaf.id,
+          path: "frameBounds",
+          value: { type: "bounds", value: bounds },
         },
-      ],
+      },
       opts,
     );
   };
@@ -459,29 +458,17 @@ export function usePagePosition(): PagePosition {
     problemsSink.clear(OBJECT_DIAGNOSTIC_SOURCE);
     const r = footprintReadout(state, origin);
     if (!leaf || leaf.id.kind === "group" || !r) return false;
-    const parts = decomposeTransform(leaf.transform);
-    const turned = turnedAbout(
-      leaf.transform,
-      r.x,
-      r.y,
-      angleDeg - parts.angleDeg,
-    );
-    // The angle through its own path (what a script, the journal and an
-    // action see), then the move that keeps the point: one batch.
-    await send(M.rotateRefused, [
-      {
-        op: "set",
-        args: {
-          address: model?.addressOf(leaf.id) ?? `${leaf.id.kind}:${leaf.id.id}`,
-          path: "frameRotationAngle",
-          value: { type: "length", value: angleDeg },
-        },
-      } as Mutation,
-      {
-        op: "moveFrame",
-        args: { frameId: leaf.id.id, transform: turned },
-      } as Mutation,
-    ]);
+    const from = decomposeTransform(leaf.transform).angleDeg;
+    // The panel's angle turns the way the page's y axis runs, down; the
+    // operation's turns counter-clockwise.
+    await send(M.rotateRefused, {
+      op: "transformItems",
+      args: {
+        items: [leaf.id],
+        change: { rotate: from - angleDeg },
+        about: [r.x, r.y],
+      },
+    });
     return true;
   };
 

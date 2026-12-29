@@ -188,17 +188,12 @@ export function storyRangeIn(
 /**
  * The story range a text selection covers, in story characters (a table
  * cell's own text in that cell's); null when the text cannot be read.
- * `fresh` reads it again, after every write sent before it, where the
- * revision may not have caught up with them yet (typing).
  */
 export async function storyRangeOf(
   client: CanvasClient,
   selection: ContentSelection,
-  { fresh = false }: { fresh?: boolean } = {},
 ): Promise<StoryRangeId | null> {
-  const paras = await (fresh
-    ? readTexts(client, selection)
-    : streamTexts(client, selection));
+  const paras = await streamTexts(client, selection);
   return paras ? storyRangeIn(paras, selection) : null;
 }
 

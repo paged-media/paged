@@ -57,26 +57,10 @@
       "why": "the object model of a draft setup: passes on what its panels write"
     },
     {
-      "file": "apps/editor/apps/canvas/src/commands/align-plan.ts",
-      "in": "runAlign",
-      "kind": "core",
-      "function": "paged.align",
-      "missing": true,
-      "why": "align and distribute: the page, margins, spread and key-object scopes and the spacing arithmetic (paged.distribute with it)"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/commands/appearance-commands.ts",
       "in": "editAppearance",
       "kind": "ui",
       "why": "writes each selected item's edited appearance, one step for the selection"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/barcode-commands.ts",
-      "in": "barcodeBatch",
-      "kind": "core",
-      "function": "paged.insertBarcode",
-      "missing": true,
-      "why": "draws the bars, fills and groups them; paged.barcode only answers their geometry"
     },
     {
       "file": "apps/editor/apps/canvas/src/commands/clipboard-commands.ts",
@@ -105,9 +89,8 @@
     {
       "file": "apps/editor/apps/canvas/src/commands/insert/place-image.ts",
       "in": "placeFile",
-      "kind": "core",
-      "function": "paged.placeFile",
-      "why": "makes the frame and puts the picture in it; the core function takes an existing frame only"
+      "kind": "ui",
+      "why": "two plain operations, a new frame and the picture in it"
     },
     {
       "file": "apps/editor/apps/canvas/src/commands/insert/table.ts",
@@ -120,38 +103,6 @@
       "in": "asOneMutation",
       "kind": "helper",
       "why": "wraps the operations a command planned"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/object/run/arrange.ts",
-      "in": "arrangeSelection",
-      "kind": "core",
-      "function": "paged.arrange",
-      "missing": true,
-      "why": "restacks several items at once and keeps their order; paged.reorderElement moves one"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/object/run/clip.ts",
-      "in": "makeClippingMask",
-      "kind": "core",
-      "function": "paged.makeClippingMask",
-      "missing": true,
-      "why": "restacks the selection under its top item and groups it as a clip group"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/object/run/clip.ts",
-      "in": "releaseClippingMask",
-      "kind": "core",
-      "function": "paged.releaseClippingMask",
-      "missing": true,
-      "why": "dissolves clip groups, and puts pasted-in content back right beneath its frame"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/object/run/delete.ts",
-      "in": "deleteSelection",
-      "kind": "core",
-      "function": "paged.deleteElements",
-      "missing": true,
-      "why": "a group goes with its members and a frame with its pasted-in content; paged.deleteElement deletes one item"
     },
     {
       "file": "apps/editor/apps/canvas/src/commands/object/run/flags.ts",
@@ -172,13 +123,6 @@
       "why": "one dissolveGroup per selected group"
     },
     {
-      "file": "apps/editor/apps/canvas/src/commands/object/run/nudge.ts",
-      "in": "applyNudge",
-      "kind": "core",
-      "function": "paged.transformItem",
-      "why": "translates each item by its own plan of matrices; the core function moves one item in spread coordinates"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/commands/reflect-commands.ts",
       "in": "buildReflectCommands",
       "kind": "door",
@@ -187,10 +131,8 @@
     {
       "file": "apps/editor/apps/canvas/src/commands/reflect-commands.ts",
       "in": "runTransformRecord",
-      "kind": "core",
-      "function": "paged.transformItems",
-      "missing": true,
-      "why": "reflect and transform again, over a selection about one point; paged.transformItem changes one item"
+      "kind": "ui",
+      "why": "the copy and its transformItems, one named step"
     },
     {
       "file": "apps/editor/apps/canvas/src/commands/stroke-dash-commands.ts",
@@ -205,58 +147,16 @@
       "why": "one removal per selected picture"
     },
     {
-      "file": "apps/editor/apps/canvas/src/commands/target-commands/table.ts",
-      "in": "distributeColumns",
-      "kind": "core",
-      "function": "paged.distributeColumns",
-      "missing": true,
-      "why": "gives every column the mean width"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/target-commands/text.ts",
-      "in": "clearLocalOverrides",
-      "kind": "core",
-      "function": "paged.clearOverrides",
-      "missing": true,
-      "why": "reads each value's provenance and clears the local ones; paged.clearProperty clears one"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/text-format-commands.ts",
-      "in": "textDoorOf",
-      "kind": "core",
-      "function": "paged.formatText",
-      "missing": true,
-      "why": "the rule which paragraphs and characters a format write covers; the plugin SDK's host holds a second copy. The engine will own the rule (planned, phase 4)"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/commands/transform-commands.ts",
       "in": "buildTransformCommands",
-      "count": 3,
       "kind": "door",
-      "why": "hands the align, transform-each and transform-selection plans the object model's batch"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/transform-each-plan.ts",
-      "in": "runTransformEach",
-      "kind": "core",
-      "function": "paged.transformEach",
-      "missing": true,
-      "why": "scales, rotates and moves every item about its own reference point"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/commands/transform-selection-plan.ts",
-      "in": "runTransformSelection",
-      "kind": "core",
-      "function": "paged.transformItems",
-      "missing": true,
-      "why": "moves, scales, rotates and resizes a selection as one box; paged.transformItem changes one item"
+      "why": "wraps one operation as one named undo step (the object model's batch)"
     },
     {
       "file": "apps/editor/apps/canvas/src/constraints/fixes.ts",
       "in": "applyMoveFix",
-      "kind": "core",
-      "function": "paged.transformItem",
-      "why": "moves items by the same plan of matrices as the nudge"
+      "kind": "ui",
+      "why": "each member of the plan by its own distance"
     },
     {
       "file": "apps/editor/apps/canvas/src/control-bar/contexts/cell-range.tsx",
@@ -287,20 +187,6 @@
       "in": "historyOrdered",
       "kind": "door",
       "why": "the object model itself: keeps batches in the order of the history"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/find/find-state.ts",
-      "in": "replaceAll",
-      "kind": "core",
-      "function": "paged.findReplace",
-      "why": "replaces the hits when some may not be replaced (locked, hidden); else it already calls the engine"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/find/find-state.ts",
-      "in": "replaceCurrent",
-      "kind": "core",
-      "function": "paged.findReplace",
-      "why": "replaces the hit shown, with the editor's own reading of the pattern and the replacement"
     },
     {
       "file": "apps/editor/apps/canvas/src/ml/generate-image.ts",
@@ -351,22 +237,6 @@
       "why": "one setting on each selected ink"
     },
     {
-      "file": "apps/editor/apps/canvas/src/panels/color/swatch-model.ts",
-      "in": "moveToGroup",
-      "kind": "core",
-      "function": "paged.moveSwatchToGroup",
-      "missing": true,
-      "why": "a colour belongs to one group: takes it out of the old one, puts it in the new one"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/color/swatches-panel.tsx",
-      "in": "SwatchBrowser",
-      "kind": "core",
-      "function": "paged.moveSwatchToGroup",
-      "missing": true,
-      "why": "a new group from the selected swatches takes them out of their old groups"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/panels/color/swatches-panel.tsx",
       "in": "SwatchBrowser",
       "kind": "ui",
@@ -377,22 +247,6 @@
       "in": "clearProvenanceMutation",
       "kind": "ui",
       "why": "takes the generated mark off each item"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/data/template/template-panel.tsx",
-      "in": "AlternatesMaker",
-      "kind": "core",
-      "function": "paged.setTemplateField",
-      "missing": true,
-      "why": "declares alternates of a template field, each an item with its label"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/data/template/template-panel.tsx",
-      "in": "FieldEditor",
-      "kind": "core",
-      "function": "paged.setTemplateField",
-      "missing": true,
-      "why": "declares a template field: the policy label, the item's name and the XML tag; paged.templateFields only reads them"
     },
     {
       "file": "apps/editor/apps/canvas/src/panels/dev/schema-list-demo-panel.tsx",
@@ -419,59 +273,16 @@
       "why": "resets each selected item's scale property"
     },
     {
-      "file": "apps/editor/apps/canvas/src/panels/geometry/page-position.ts",
-      "in": "usePagePosition",
-      "kind": "core",
-      "function": "paged.transformItem",
-      "why": "moves, resizes, rotates and shears each selected item by its own plan of matrices"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/panels/geometry/picture-fit.tsx",
       "in": "PictureFit",
       "kind": "ui",
       "why": "one fitting on each selected picture frame"
     },
     {
-      "file": "apps/editor/apps/canvas/src/panels/inspector/anchor-points-section.tsx",
-      "in": "AnchorPointsSection",
-      "kind": "core",
-      "function": "paged.alignAnchors",
-      "missing": true,
-      "why": "aligns anchors on their average line, and moves, converts and removes them; the engine has only the single anchor writes"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/inspector/anchor-points.ts",
-      "in": "pointBatch",
-      "kind": "helper",
-      "why": "wraps the anchor operations a panel planned"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/inspector/shape-suggestions-section.tsx",
-      "in": "ShapeSuggestionsSection",
-      "kind": "ui",
-      "why": "smooths each corner anchor of the shape, on the user's click"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/pages/create-guides-form.tsx",
-      "in": "CreateGuidesForm",
-      "kind": "core",
-      "function": "paged.createGuides",
-      "missing": true,
-      "why": "rows, columns and gutters fitted to the page or the margins"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/panels/pages/delete-pages-dialog.tsx",
       "in": "DeletePagesDialog",
       "kind": "ui",
       "why": "one deletePage per page the dialog names"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/pages/module/MasterDetails.tsx",
-      "in": "MasterDetails",
-      "kind": "core",
-      "function": "paged.replaceMaster",
-      "missing": true,
-      "why": "puts another master wherever this one is applied, then deletes it; paged.deleteMaster refuses a master in use"
     },
     {
       "file": "apps/editor/apps/canvas/src/panels/pages/module/MastersModule.tsx",
@@ -490,32 +301,6 @@
       "in": "ArticleEdits",
       "kind": "ui",
       "why": "adds each selected item to the article"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
-      "in": "BookmarkDetail",
-      "kind": "core",
-      "function": "paged.setBookmarkDestination",
-      "why": "deletes the bookmark and makes it again on the new page, and so only one with nothing under it; the engine re-aims any bookmark in place"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
-      "in": "BookmarkDetail",
-      "count": 2,
-      "kind": "ui",
-      "why": "one rename or one delete"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
-      "in": "BookmarkThisView",
-      "kind": "ui",
-      "why": "one createBookmark"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
-      "in": "apply",
-      "kind": "helper",
-      "why": "wraps the panel's operations"
     },
     {
       "file": "apps/editor/apps/canvas/src/panels/structure/cross-references-panel.tsx",
@@ -561,14 +346,6 @@
       "why": "one write per layer the gesture covers"
     },
     {
-      "file": "apps/editor/apps/canvas/src/panels/styles/cell-styles-panel.tsx",
-      "in": "CellStylesPanel",
-      "kind": "core",
-      "function": "paged.createStyleFromSelection",
-      "missing": true,
-      "why": "makes a cell style from the cell's look and applies it"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/panels/styles/staged-style-model.tsx",
       "in": "stagedHost",
       "kind": "door",
@@ -579,14 +356,6 @@
       "in": "applyTableStyleOps",
       "kind": "ui",
       "why": "applies the style and clears the overrides the user listed"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/panels/tables/table-merge.tsx",
-      "in": "mergeMutation",
-      "kind": "core",
-      "function": "paged.mergeCells",
-      "missing": true,
-      "why": "joins the cells' texts in the first cell, then sets the span; paged.setCellSpan only sets the span"
     },
     {
       "file": "apps/editor/apps/canvas/src/panels/type/bullets-panel.tsx",
@@ -625,16 +394,10 @@
       "why": "passes on the changes the style review approved"
     },
     {
-      "file": "apps/editor/apps/canvas/src/ui/useTextEditing.ts",
-      "in": "insertAt",
+      "file": "apps/editor/apps/canvas/src/ui/text-editing/text-edits.ts",
+      "in": "replacing",
       "kind": "ui",
-      "why": "typing over a selection: the delete and the insert"
-    },
-    {
-      "file": "apps/editor/apps/canvas/src/ui/useTextEditing.ts",
-      "in": "insertStyled",
-      "kind": "ui",
-      "why": "typing with a style chosen at the caret: the insert and the style"
+      "why": "typing and pasting over a selection: the delete, the insert and its format"
     },
     {
       "file": "apps/editor/apps/canvas/src/variants/variants.ts",
@@ -710,42 +473,10 @@
       "why": "fill and stroke trade places on each selected item"
     },
     {
-      "file": "apps/editor/packages/shell/src/cockpit/canvas-frame/GuideDragController.tsx",
-      "in": "GuideDragController",
-      "kind": "core",
-      "function": "paged.moveGuideToPage",
-      "missing": true,
-      "why": "a guide dragged onto another page is inserted there and deleted here; paged.moveGuide stays on the page"
-    },
-    {
       "file": "apps/editor/packages/shell/src/demo/object-automation.ts",
       "in": "buildObjectAutomation",
       "kind": "door",
       "why": "the automation surface: passes on the batch it is given"
-    },
-    {
-      "file": "apps/editor/packages/shell/src/state/commands/new-document.ts",
-      "in": "setupMutations",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.create",
-      "why": "builds the new document's pages, margins and columns from mutations; the engine has its own builder"
-    },
-    {
-      "file": "apps/editor/packages/tools/src/artboards/model.ts",
-      "in": "rearrangeMutation",
-      "kind": "core",
-      "function": "paged.arrangeArtboards",
-      "missing": true,
-      "why": "lays the artboards out in rows with a gap"
-    },
-    {
-      "file": "apps/editor/packages/tools/src/artboards/model.ts",
-      "in": "resizeArtboardMutation",
-      "kind": "core",
-      "function": "paged.resizeArtboard",
-      "missing": true,
-      "why": "resizes the page and puts it where the dragged edge asks"
     },
     {
       "file": "apps/editor/packages/tools/src/handlers/eyedropper-tool.ts",
@@ -783,14 +514,6 @@
       "in": "createPencilHandler",
       "kind": "ui",
       "why": "the drawn path and its stroke"
-    },
-    {
-      "file": "apps/editor/packages/tools/src/handlers/polygon-tool.ts",
-      "in": "livePolygonInsert",
-      "kind": "core",
-      "function": "paged.insertPolygon",
-      "missing": true,
-      "why": "a live polygon or star: the outline and its parameters"
     },
     {
       "file": "apps/editor/packages/tools/src/handlers/rectangle-tool.ts",
@@ -893,15 +616,6 @@
       "function": "paged.fillMergeFields",
       "missing": true,
       "why": "one value per merge field name on each of its uses"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/word/commands.ts",
-      "in": "runWordCommand",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.redefineStyle",
-      "missing": true,
-      "why": "Update to Match Selection and New Style from Selection: writes the text's format into a style"
     },
     {
       "file": "modules/doc/packages/doc-bundle/src/word/references.ts",
@@ -2071,14 +1785,6 @@
       "why": "the host itself: passes on a plugin's batch"
     },
     {
-      "file": "platform/extensions/packages/plugin-sdk/src/host-impl.ts",
-      "in": "createBundleHost",
-      "kind": "core",
-      "function": "paged.formatText",
-      "missing": true,
-      "why": "the rule which paragraphs and characters a format write covers; the editor's format commands hold a second copy. The engine will own the rule (planned, phase 4)"
-    },
-    {
       "file": "platform/extensions/packages/plugin-sdk/src/object-registry.ts",
       "in": "createObjectRegistry",
       "count": 2,
@@ -2123,14 +1829,6 @@
       "why": "the sampled look on each target"
     },
     {
-      "file": "platform/shared/vector-geometry/src/star.ts",
-      "in": "liveStarMutationFor",
-      "kind": "core",
-      "function": "paged.insertPolygon",
-      "missing": true,
-      "why": "a live star: the outline and its parameters"
-    },
-    {
       "file": "platform/shared/vector-tools/src/direct-select-machine.ts",
       "in": "directSelectMutation",
       "kind": "ui",
@@ -2153,14 +1851,6 @@
       "in": "penPlanMutation",
       "kind": "ui",
       "why": "the pen's click or drag on a path"
-    },
-    {
-      "file": "platform/shared/vector-tools/src/scissors.ts",
-      "in": "scissorsMutation",
-      "kind": "core",
-      "function": "paged.cutPathAt",
-      "missing": true,
-      "why": "a new anchor where the click landed, then the cut; paged.pathOpenAt cuts at an anchor"
     }
   ]
 }

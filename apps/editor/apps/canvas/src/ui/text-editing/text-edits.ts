@@ -25,6 +25,7 @@
 import type {
   CanvasClient,
   ContentSelection,
+  FormatText,
   Mutation,
 } from "@paged-media/client";
 import {
@@ -36,7 +37,6 @@ import {
   type TypingStyle,
 } from "@paged-media/shell";
 
-import { storyRangeOf } from "../../document/story-range";
 import { rawClient } from "../typing-coalescer";
 import type { CaretMove, deletionOf } from "./caret-keys";
 import type { TypingRuns } from "./typing-runs";
@@ -94,63 +94,49 @@ export function insertAt(
   text: string,
   setSel: SetSelection,
   runs?: TypingRuns,
-): void | Promise<void> {
+): void {
   const caret = sel.start + byteLength(text);
   // The undo step it joins; text given whole (a paste) is a step of its own.
   const coalesce = runs?.typed(sel, text, caret);
-  const moveCaret = () => setSel(caretAt(sel, caret));
   // Finding PN-152 (ADR 236): formatting chosen at this caret goes on the
   // text typed there, in the insert's one undo step; in a table cell on the
   // cell's own text (09.21).
   const held = heldTypingStyle(rawClient(client), sel);
-  if (held)
-    return heldFormatOn(client, sel, text, held).then((formats) => {
-      void mutateReported(
-        client,
-        replacing(sel, [insertion(sel, text), ...formats]),
-        { coalesce },
-      );
-      moveCaret();
-    });
-  void mutateReported(client, replacing(sel, [insertion(sel, text)]), {
-    coalesce,
-  });
-  moveCaret();
+  const formats = held ? heldFormatOn(sel, text, held) : [];
+  void mutateReported(
+    client,
+    replacing(sel, [insertion(sel, text), ...formats]),
+    { coalesce },
+  );
+  setSel(caretAt(sel, caret));
 }
 
-/** The writes that put the caret's held formatting on `text`, just inserted
- *  at `sel`. A property's range counts story characters (a content offset
- *  counts bytes and breaks): from the caret's character, one per character
- *  typed, none for a typed break. None without the story's text, or with no
- *  character typed. */
-async function heldFormatOn(
-  client: CanvasClient,
+/** The write that puts the caret's held formatting on `text`, just inserted
+ *  at `sel` (engine ADR 1530); none with no character typed. */
+function heldFormatOn(
   sel: ContentSelection,
   text: string,
   held: TypingStyle,
-): Promise<Mutation[]> {
-  // Read after the inserts already sent (a key typed before this one may
-  // not have its reply yet).
-  const at = await storyRangeOf(client, caretAt(sel, sel.start), {
-    fresh: true,
-  });
-  const typed = [...text].filter((c) => c !== "\n").length;
-  if (!at || typed === 0) return [];
-  const { story_id, start, cell } = at.id;
-  const elementId = {
-    kind: "storyRange" as const,
-    id: { story_id, start, end: start + typed, ...(cell ? { cell } : {}) },
-  };
-  const formats = [...(held.formats ?? [])];
+): Mutation[] {
+  if (!/[^\n]/.test(text)) return [];
+  const writes: FormatText["writes"] = [...(held.formats ?? [])];
   if (held.characterStyle)
-    formats.unshift({
+    writes.unshift({
       path: "appliedCharacterStyle",
       value: { type: "text", value: held.characterStyle },
     });
-  return formats.map(({ path, value }) => ({
-    op: "setElementProperty",
-    args: { elementId, path, value },
-  }));
+  return [
+    {
+      op: "formatText",
+      args: {
+        storyId: sel.storyId,
+        start: sel.start,
+        end: sel.start + byteLength(text),
+        cell: sel.cell ?? undefined,
+        writes,
+      },
+    },
+  ];
 }
 
 /** Insert copied `text` with its `formatting` (engine ADR 1517), as one undo

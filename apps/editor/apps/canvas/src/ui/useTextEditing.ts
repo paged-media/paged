@@ -458,7 +458,7 @@ export function useTextEditing(ctx: TextEditingContext) {
         e.stopPropagation();
         enqueue(async (sel, c) => {
           if (!inCell(sel)) {
-            if (!back) await insertAt(c, sel, "\t", setTypedSel, runs);
+            if (!back) insertAt(c, sel, "\t", setTypedSel, runs);
             return;
           }
           const next = await caretInNextCell(c, sel, back);

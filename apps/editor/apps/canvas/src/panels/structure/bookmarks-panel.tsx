@@ -140,12 +140,8 @@ function usePdfOutline(): PdfOutline {
 
 async function apply(
   client: ReturnType<typeof useCanvasClient>,
-  ops: Mutation[],
+  mutation: Mutation,
 ): Promise<string | null> {
-  const mutation =
-    ops.length === 1
-      ? ops[0]!
-      : ({ op: "batch", args: { ops } } as unknown as Mutation);
   const reply = await client.mutate(mutation);
   return reply.kind === "mutationFailed"
     ? refusalText(reply.payload.error, "Bookmark")
@@ -179,12 +175,10 @@ function BookmarkThisView({
     headingHere?.text.trim() ?? (folio ? strings.t(M.pageName, { folio }) : "");
   const add = async () => {
     if (!pageId) return;
-    const refusal = await apply(client, [
-      {
-        op: "createBookmark",
-        args: { name: name.trim() || suggestion, page: pageId },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "createBookmark",
+      args: { name: name.trim() || suggestion, page: pageId },
+    });
     onOutcome(
       refusal
         ? { ok: false, text: refusal }
@@ -248,32 +242,26 @@ function BookmarkDetail({
   const here = current.pageId ? String(current.pageId) : null;
   const hereFolio = here ? (pages.get(here)?.folio ?? "") : "";
   const rename = async () => {
-    const refusal = await apply(client, [
-      {
-        op: "renameBookmark",
-        args: { bookmarkId: bookmark.selfId, name: name.trim() },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "renameBookmark",
+      args: { bookmarkId: bookmark.selfId, name: name.trim() },
+    });
     report(refusal, strings.t(M.renamed));
   };
   const remove = async () => {
-    const refusal = await apply(client, [
-      {
-        op: "deleteBookmark",
-        args: { bookmarkId: bookmark.selfId },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "deleteBookmark",
+      args: { bookmarkId: bookmark.selfId },
+    });
     report(refusal, strings.t(M.deleted));
     if (!refusal) onDeleted();
   };
   const retarget = async () => {
     if (!here) return;
-    const refusal = await apply(client, [
-      {
-        op: "setBookmarkDestination",
-        args: { bookmarkId: bookmark.selfId, page: here },
-      } as Mutation,
-    ]);
+    const refusal = await apply(client, {
+      op: "setBookmarkDestination",
+      args: { bookmarkId: bookmark.selfId, page: here },
+    });
     report(refusal, strings.t(M.retargeted, { folio: hereFolio }));
   };
   return (
