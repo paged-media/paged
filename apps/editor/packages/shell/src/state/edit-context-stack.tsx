@@ -85,6 +85,7 @@ import { useDocumentScope } from "./document-state";
 import {
   createValueStore,
   documentScoped,
+  type EditorScope,
   type ValueStore,
 } from "./editor-scope";
 import { reportDraftFailure } from "./context-entry-state";
@@ -220,6 +221,14 @@ const CONTEXTS = documentScoped("editContexts", (scope): DocumentContexts => {
   });
   return { store, value };
 });
+
+/** The contexts of `scope`'s document, outside the tree (the recovery
+ *  copy's draft). */
+export function contextStoreOf(
+  scope: EditorScope,
+): Pick<EditContextStore, "getSnapshot" | "subscribe"> {
+  return scope.get(CONTEXTS).store;
+}
 
 export function EditContextStackProvider({ children }: PropsWithChildren) {
   const scope = useDocumentScope();

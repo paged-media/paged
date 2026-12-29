@@ -75,6 +75,7 @@ export {
   webLocksLiveness,
   type CheckpointReason,
   type RecoveryCheckpoint,
+  type RecoveryDraft,
   type RecoveryDocument,
   type RecoveryLiveness,
   type RecoveryOptions,

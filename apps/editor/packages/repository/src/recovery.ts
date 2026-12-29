@@ -41,6 +41,7 @@
 //
 //   <session>/meta.json      the session's checkpoints, newest last
 //   <session>/<seq>.paged    one checkpoint's bytes
+//   <session>/<seq>.draft    the work not in the document yet, if any
 
 import type { RepoFs } from "./fs.ts";
 
@@ -85,6 +86,16 @@ export interface RecoveryCheckpoint {
   /** Accepted operations since the document was last saved (or opened). */
   readonly edits: number;
   readonly pages: number | null;
+  readonly bytes: number;
+  /** Work kept beside the document that is not in it yet: a picture edited
+   *  and not applied. */
+  readonly draft?: RecoveryDraft;
+}
+
+/** Whose work it is: the edit context it was made in, and on what. */
+export interface RecoveryDraft {
+  readonly context: string;
+  readonly element: { readonly kind: string; readonly id: string };
   readonly bytes: number;
 }
 
@@ -203,6 +214,10 @@ const dec = new TextDecoder();
 /** A checkpoint's bytes within its session. */
 const blobPath = (c: { session: string; seq: number }) =>
   `${c.session}/${c.seq}.paged`;
+const draftPath = (c: { session: string; seq: number }) =>
+  `${c.session}/${c.seq}.draft`;
+/** What a checkpoint takes of the storage. */
+const sizeOf = (c: RecoveryCheckpoint) => c.bytes + (c.draft?.bytes ?? 0);
 
 /** One editor's journal session. */
 export interface RecoverySession {
@@ -214,6 +229,8 @@ export interface RecoverySession {
     reason: CheckpointReason;
     edits: number;
     pages: number | null;
+    /** Work beside the document (`RecoveryDraft`), with its bytes. */
+    draft?: Omit<RecoveryDraft, "bytes"> & { bytes: Uint8Array };
   }): Promise<RecoveryCheckpoint | null>;
   /** The newest checkpoint kept, if any. */
   latest(): RecoveryCheckpoint | null;
@@ -281,7 +298,12 @@ export class RecoveryJournal {
       write: (input) =>
         serial(async () => {
           if (ended) return null;
-          if (input.bytes.length > journal.maxCheckpointBytes) return null;
+          const { draft } = input;
+          if (
+            input.bytes.length + (draft?.bytes.length ?? 0) >
+            journal.maxCheckpointBytes
+          )
+            return null;
           const checkpoint: RecoveryCheckpoint = {
             session: id,
             seq: ++seq,
@@ -291,10 +313,14 @@ export class RecoveryJournal {
             edits: input.edits,
             pages: input.pages,
             bytes: input.bytes.length,
+            ...(draft
+              ? { draft: { ...draft, bytes: draft.bytes.length } }
+              : {}),
           };
           // The bytes first, then the list that names them: a crash
           // between the two leaves the older list, which still holds.
           await journal.fs.write(blobPath(checkpoint), input.bytes);
+          if (draft) await journal.fs.write(draftPath(checkpoint), draft.bytes);
           const kept = [...meta.checkpoints, checkpoint];
           const dropped = kept.splice(
             0,
@@ -345,6 +371,13 @@ export class RecoveryJournal {
     return this.fs.read(blobPath(checkpoint));
   }
 
+  /** The bytes of a checkpoint's draft, or null when it has none. */
+  readDraft(checkpoint: RecoveryCheckpoint): Promise<Uint8Array | null> {
+    return checkpoint.draft
+      ? this.fs.read(draftPath(checkpoint))
+      : Promise.resolve(null);
+  }
+
   /** Forget a session's work (the user discarded it, or it was restored
    *  and kept again by the session that restored it). */
   async discard(session: string): Promise<void> {
@@ -377,7 +410,7 @@ export class RecoveryJournal {
     const out: RecoveryCheckpoint[] = [];
     let bytes = 0;
     for (const s of sessions) {
-      const size = s.meta.checkpoints.reduce((n, c) => n + c.bytes, 0);
+      const size = s.meta.checkpoints.reduce((n, c) => n + sizeOf(c), 0);
       const keep =
         now - s.latest.at <= this.maxAgeMs &&
         out.length < this.maxSessions &&
@@ -436,7 +469,8 @@ export class RecoveryJournal {
     );
   }
 
-  private removeBlob(c: RecoveryCheckpoint): Promise<void> {
-    return this.fs.remove(blobPath(c));
+  private async removeBlob(c: RecoveryCheckpoint): Promise<void> {
+    await this.fs.remove(blobPath(c));
+    if (c.draft) await this.fs.remove(draftPath(c));
   }
 }

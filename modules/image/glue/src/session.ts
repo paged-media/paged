@@ -174,6 +174,7 @@ import { createFileOutput } from "./file-output";
 import { adoptInks, framePicture, registerDecoded } from "./output-engine";
 import { createModeVerbs } from "./mode-verbs";
 import { createNewImage, type NewImageOptions } from "./new-image";
+import { createDraftVerbs, type DraftVerbs } from "./draft-copy";
 import { createRevisions, type EditKind, type RevisionMark } from "./revisions";
 import { ERASING_TOOLS, HISTORY_TOOLS } from "./region-engine";
 import type { EditRegion } from "./edit-region";
@@ -727,7 +728,8 @@ export interface ImageSessionState {
 }
 
 /** WP5.8 — the retouching verbs are `RetouchApi` (retouch.ts). */
-export interface ImageSession extends RetouchApi, HistoryOps, PresetOps {
+export interface ImageSession
+  extends RetouchApi, HistoryOps, PresetOps, DraftVerbs {
   /** Selection and masking: Color Range, Grow / Similar, Focus Area,
    *  Select and Mask, Quick Mask, channels, paths, the display view
    *  (image ADR 470). */
@@ -2422,13 +2424,12 @@ export function createImageSession(host: BundleHost): ImageSession {
 
   const recompositeLatest = latestWins(recompositeNow);
 
-  /** Adopt a commit's result. When the engine handed back the SAME
-   *  handle it edited in place (the layer lane) — the pixels changed but
-   *  the handle did not, so freeing it would destroy the live document
-   *  and the tile claim only needs a revision bump. A DIFFERENT handle
+  /** Adopt a commit's result. The SAME handle was edited in place (the
+   *  layer lane): freeing it would destroy the live document, and the
+   *  tile claim only needs a revision bump. A DIFFERENT handle
    *  is the pre-layer destructive commit: release the claim, free the
    *  old pixels, adopt the new. False when the edit's picture was closed
-   *  meanwhile: its result is dropped. */
+   *  meanwhile. */
   const swapSource = (
     src: SourceImage,
     next: { handle: number; width: number; height: number },
@@ -2650,8 +2651,7 @@ export function createImageSession(host: BundleHost): ImageSession {
   };
 
   /** Drop an in-flight stroke engine-side (the base pixels were never
-   *  mutated, so this is a true restore). Shared by the explicit cancel
-   *  and by every path that pulls the source out from under a stroke. */
+   *  mutated): the explicit cancel, and when the source goes under it. */
   /** IMPORT an `.abr` into the preset library: every preset mapped onto
    *  the brush (`abr-preset.ts` — what cannot apply is reported), sampled
    *  tips fetched by their index. */
@@ -4426,6 +4426,19 @@ export function createImageSession(host: BundleHost): ImageSession {
     ...presetOps,
     ...retouch,
     ...output.verbs,
+    ...createDraftVerbs({
+      engine: () => engine,
+      source: () => state.source,
+      isOpen,
+      revision: () => (state.uncommitted ? revisions.document + 1 : 0),
+      nested: () => state.smartNested !== null,
+      settled: () => folding.catch(() => false).then(() => engineIdle()),
+      async replaced() {
+        historyOps.resetAutoSnapshot();
+        await followHistoryMove();
+        await recomposite();
+      },
+    }),
     ...createModeVerbs({
       state,
       emit: () => emit(),
@@ -4552,20 +4565,11 @@ export function createImageSession(host: BundleHost): ImageSession {
       state.busy = true;
       emit();
       try {
-        // BIND THE SELECTED FRAME when there is exactly one, the same way
-        // `ingestSelection` does. Without an `elementId` the session holds
-        // pixels that no page element owns, and every frame-fit tool —
-        // brush, pencil, eraser, crop — is dead on arrival:
-        // `resolveFrameFit` returns null without the id, so the gesture's
-        // `onPointerDown` returns before opening a stroke. That failed
-        // SILENTLY (no error, no dab, an unchanged composite), which is
-        // how it survived: import an image, reach for the brush, and
-        // nothing happens for a reason nothing reports.
-        //
-        // Binding is a strict improvement and never a lie: with no
-        // selection, or an ambiguous multi-selection, the id stays null
-        // and the status line keeps asking for a frame — exactly as
-        // before.
+        // BIND THE SELECTED FRAME when there is exactly one, as
+        // `ingestSelection` does: without an `elementId` every frame-fit
+        // tool (brush, pencil, eraser, crop) does nothing, unsaid. With
+        // none or several selected the id stays null and the status line
+        // keeps asking for a frame.
         const selected = host.selection.get();
         const boundTo =
           !loose && selected.length === 1 ? elementIdOf(selected[0]) : null;
@@ -4580,14 +4584,10 @@ export function createImageSession(host: BundleHost): ImageSession {
           setStatus(t(S.importedUnbound, size));
           return true;
         }
-        // AN EMPTY FRAME RECEIVES THE IMAGE: it is placed there the way a
-        // commit places an edited one — the composite baked into the
-        // frame, the layers stored with it (ADR 462) — so the page shows
-        // it at once, keeps it, and a double-click reopens the layers.
-        // Before, the frame stayed empty: the import could never be
-        // committed (no frame reference), and the preview an Apply put up
-        // vanished with the selection. A frame that already holds an
-        // image keeps it; the file is only previewed there.
+        // AN EMPTY FRAME RECEIVES THE IMAGE, the way a commit places an
+        // edited one: the composite baked into the frame, the layers
+        // stored with it (ADR 462). A frame that already holds an image
+        // keeps it; the file is only previewed there.
         const empty = await frameIsEmpty(home, boundTo);
         if (began !== left) return false;
         // Not placed: it stays a preview, and the status says why.

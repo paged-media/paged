@@ -28,7 +28,8 @@
 // checkpoint writes the whole document out, in the worker, so it is not
 // taken while the user is in the middle of something. Accepted operations
 // are the client's own count (`editMark`: mutations, undo, redo, committed
-// gestures, script results, plugin part writes).
+// gestures, script results, plugin part writes). An edit to work that is not
+// applied to the document yet counts as one (`recovery-draft.ts`).
 
 import { useEffect, useEffectEvent } from "react";
 import { t } from "@paged-media/strings";
@@ -38,8 +39,9 @@ import { HEADER } from "../chrome/messages";
 import { useCanvasClient } from "./canvas-client-context";
 import { useDocument } from "./document-context";
 import { useEditorScope } from "./editor-scope";
-import { resetEditBase, writeCheckpoint } from "./recovery";
-import { setBeforeReplace } from "./replace-guard";
+import { purgeCheckpoints, resetEditBase, writeCheckpoint } from "./recovery";
+import { draftRevision, onDraftChange } from "./recovery-draft";
+import { documentDirty, setBeforeReplace } from "./replace-guard";
 
 export const IDLE_MS = 3_000;
 export const EVERY_OPS = 40;
@@ -89,6 +91,20 @@ export function RecoveryController() {
         write("operations");
       else schedule();
     });
+    let draft = draftRevision(scope);
+    const offDraft = onDraftChange(scope, () => {
+      const now = draftRevision(scope);
+      if (now === draft) return;
+      draft = now;
+      // Given up over a document with nothing to save: its copy goes too.
+      if (now === 0)
+        void documentDirty(scope, client).then((dirty) => {
+          if (!dirty && draftRevision(scope) === 0)
+            void purgeCheckpoints(scope);
+        });
+      pending += 1;
+      schedule();
+    });
     // A save: the work is persisted, the next checkpoint counts from here.
     const offSaved = client.onSaved(() => {
       clear();
@@ -106,6 +122,7 @@ export function RecoveryController() {
     return () => {
       clear();
       off();
+      offDraft();
       offSaved();
       offBefore();
       document.removeEventListener("visibilitychange", onVisibility);
