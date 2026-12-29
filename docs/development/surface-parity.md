@@ -206,10 +206,10 @@ The table is
 generated from `paged-cli/src/parity.rs`
 (`cargo run -p paged-cli --example emit-cli-script-parity`). It holds:
 
-- **every command** of `cli.json` (87 leaves) with its scripting counterpart —
+- **every command** of `cli.json` (90 leaves) with its scripting counterpart —
   a `paged.*` function of the catalog or a member of the object model
   (`docs/reference/object-model.json`) — or the recorded reason it has none:
-  63 pairs, 22 process modes and tools (`script`, `session`, `mcp`, `serve`,
+  63 pairs, 25 process modes and tools (`script`, `session`, `mcp`, `serve`,
   `ids …`, `jobs …`, `library …`, `gen …`, `diff`, `comments`, `describe`,
   `ops`), 2 pending with what closes them (`parts write` and `parts delete`
   are the modules' door);

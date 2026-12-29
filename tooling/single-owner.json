@@ -875,7 +875,6 @@
       "baseline": [
         "apps/editor/apps/canvas/src/panels/output/export-targets.ts",
         "engine/core/crates/paged-export-pdf/src/bin/paged-export.rs",
-        "engine/core/crates/paged-jobs/src/ops.rs",
         "modules/publish/packages/publish-bundle/src/commands.ts"
       ]
     }
