@@ -16,16 +16,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Length units. Points are the document's unit (IDML's native one); a CSS
-// pixel is 1/96 in, so 0.75 pt. (The editor's length inputs treat a canvas
-// pixel as one point instead: that is their own table, built on this one.)
+// Length units. Points are the document's unit (IDML's native one), and a
+// document pixel is one point, as in InDesign, the engine and every length
+// field. A CSS pixel is 1/96 in: `PT_PER_PX`, for web content only.
 
 /** Points per one unit of each length unit a field accepts. `pc` and `p`
  *  are picas. The SDK's public `parseLength` (plugin-sdk object-schema) reads
  *  the same table; a test holds the two equal. */
 export const PT_PER_UNIT: Readonly<Record<string, number>> = Object.freeze({
   pt: 1,
-  px: 0.75,
+  px: 1,
   in: 72,
   mm: 72 / 25.4,
   cm: 72 / 2.54,

@@ -143,7 +143,7 @@ describe("units", () => {
     expect(parseLength(" 2.54 CM ")).toBeCloseTo(72, 10);
     expect(parseLength("1p")).toBe(12);
     expect(parseLength("-.5pc")).toBe(-6);
-    expect(parseLength("4px")).toBe(3);
+    expect(parseLength("4px")).toBe(4);
     expect(parseLength("3 furlongs")).toBeNull();
     expect(parseLength("abc")).toBeNull();
     expect(PX_PER_PT * PT_PER_PX).toBeCloseTo(1, 12);
