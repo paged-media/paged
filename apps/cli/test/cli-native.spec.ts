@@ -207,6 +207,8 @@ describe.skipIf(process.platform === "win32")("over a stand-in binary", () => {
         "#!/bin/sh",
         'printf "%s\\\\0" "$@" >> "$FAKE_LOG"',
         'printf "\\\\001" >> "$FAKE_LOG"',
+        // `paged fonts --json` that finds no file for any face.
+        '[ -n "$FAKE_FACES" ] && [ "$1" = fonts ] && { echo "[]"; echo "remark" >&2; exit 0; }',
         'echo "answer"',
         'echo "remark" >&2',
         '[ -n "$FAKE_ECHO" ] && cat',
@@ -272,6 +274,21 @@ describe.skipIf(process.platform === "win32")("over a stand-in binary", () => {
       // Its folder is gone.
       expect(existsSync(dirname(file!))).toBe(false);
     }
+  }, 60_000);
+
+  it("the question for the document's fonts repeats no remark, only a failure", () => {
+    const get = ["get", fx.paged, fx.story, "characterFontSize"];
+    // --font: the question is asked whatever the text is set in.
+    const args = [...get, "--font", LORA, NOTES];
+    const r = run(args, { FAKE_FACES: "1" });
+    expect(r.calls.map((c) => c[0])).toEqual(["fonts"]);
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).not.toContain("remark");
+    const failed = run(args, { FAKE_EXIT: "1" });
+    expect(failed.status).toBe(0);
+    expect(failed.stderr).toContain(
+      "text is measured in the fallback face, not in the document's fonts: paged fonts: remark",
+    );
   }, 60_000);
 
   it("a binary that is not there is a usage error that names it", () => {

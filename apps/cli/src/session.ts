@@ -467,7 +467,7 @@ export async function openSession(
     );
     if (options.length === 1 && !rows.some((r) => r.isMissing)) return;
     try {
-      h.registerFonts(facesOf(await ask(options), say));
+      h.registerFonts(facesOf(await ask(options)));
     } catch (err) {
       note(
         `text is measured in the fallback face, not in the document's fonts: ${(err as Error).message}`,

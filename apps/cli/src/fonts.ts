@@ -44,12 +44,13 @@ export const fontOptions = (native: readonly string[]): string[] =>
   native.filter((a) => NAMES.has(a.replace(/^--|=.*$/gs, "")));
 
 /** The faces `paged fonts` answered with, read from their files. A family
- *  one file serves is given it for every style, one set later included. */
-export function facesOf(
-  answer: Captured,
-  say: (text: string) => void,
-): HostFace[] {
-  const rows = JSON.parse(must(answer, "fonts", say)) as FontRow[];
+ *  one file serves is given it for every style, one set later included.
+ *
+ *  What an answer says on stderr is dropped: remarks on how the native
+ *  program would convert the document's colours and draw it, which it does
+ *  not do here, and makes again where it does. */
+export function facesOf(answer: Captured): HostFace[] {
+  const rows = JSON.parse(must(answer, "fonts", () => {})) as FontRow[];
   const families = new Map<string, FontRow[]>();
   for (const row of rows)
     families.set(row.family, [...(families.get(row.family) ?? []), row]);
