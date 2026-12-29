@@ -20,34 +20,14 @@
 //! the model paragraphs: an inline one at its character, a display one in a
 //! centred paragraph of its own.
 
-use std::io::Read;
-
-use docx_skeleton::body::{native_body, NativeBlock};
 use paged_model::Justification;
 
 fn story() -> paged_model::Story {
     let bytes = docx_conformance::equations_docx();
     let model = docx_import::import_docx(&bytes).expect("import");
     let ir = docx_lower::lower(&model);
-    let deferred: Vec<_> = native_body(&ir)
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    assert!(deferred.is_empty(), "deferred: {deferred:?}");
-    let sk = docx_skeleton::skeleton_prefilled(&model, &ir, "m.docx", Default::default())
-        .expect("builds")
-        .expect("the whole body is native");
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&sk.paged)).expect("zip");
-    let mut pgm = Vec::new();
-    zip.by_name(paged_store::DOCUMENT_PGM_PATH)
-        .expect("model part")
-        .read_to_end(&mut pgm)
-        .unwrap();
-    let doc: paged_scene::Document = paged_store::from_bytes(&pgm).expect("decodes");
+    let sk = docx_skeleton::document(&model, &ir, "m.docx", Default::default());
+    let doc = sk.document;
     doc.stories
         .into_iter()
         .find(|s| s.self_id == docx_skeleton::section_story_id(0))

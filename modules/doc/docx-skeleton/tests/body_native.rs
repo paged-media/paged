@@ -414,36 +414,18 @@ fn direct_formatting_resolves_the_same_without_synthesized_styles() {
 fn a_hyperlink_run_makes_a_link() {
     let body = native_body(&lowered(&docx_conformance::hyperlink_docx()));
     assert!(!body.links.is_empty(), "the hyperlink run makes a link");
-    assert!(body.built() > 0);
+    assert!(!body.blocks.is_empty());
 }
 
 // Slice 2 — the skeleton with the body built in its stories.
 
 #[test]
 fn a_prefilled_skeleton_holds_the_body_as_model_paragraphs() {
-    use std::io::Read;
     let bytes = docx_conformance::mixed_sizes_docx();
     let model = docx_import::import_docx(&bytes).expect("import");
     let ir = docx_lower::lower(&model);
-    let why: Vec<_> = native_body(&ir)
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            NativeBlock::Paragraph(_) | NativeBlock::Table(_) | NativeBlock::Split(_) => None,
-        })
-        .collect();
-    assert!(why.is_empty(), "deferred: {why:?}");
-    let sk = docx_skeleton::skeleton_prefilled(&model, &ir, "m.docx", Default::default())
-        .expect("builds")
-        .expect("the whole body is native");
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&sk.paged)).expect("zip");
-    let mut pgm = Vec::new();
-    zip.by_name(paged_store::DOCUMENT_PGM_PATH)
-        .expect("model part")
-        .read_to_end(&mut pgm)
-        .unwrap();
-    let doc: paged_scene::Document = paged_store::from_bytes(&pgm).expect("decodes");
+    let sk = docx_skeleton::document(&model, &ir, "m.docx", Default::default());
+    let doc = sk.document;
     let story = doc
         .stories
         .iter()
@@ -475,7 +457,7 @@ fn a_nested_table_stands_in_its_cells_paragraph() {
     let model =
         docx_import::import_docx(&docx_conformance::objects_nested_tables_docx()).expect("import");
     let ir = docx_lower::lower(&model);
-    let stories = docx_skeleton::body::native_stories(&ir).expect("the whole body is native");
+    let stories = docx_skeleton::body::native_stories(&ir);
     let nested: usize = stories.stories[0]
         .iter()
         .filter_map(|p| p.table.as_ref())
@@ -490,17 +472,7 @@ fn a_nested_table_stands_in_its_cells_paragraph() {
 fn a_plain_table_is_prefilled_in_a_paragraph_of_its_own() {
     let model = docx_import::import_docx(&docx_conformance::table_docx()).expect("import");
     let ir = docx_lower::lower(&model);
-    let why: Vec<_> = native_body(&ir)
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    let stories = docx_skeleton::body::native_stories(&ir)
-        .unwrap_or_else(|| panic!("the whole body is native; deferred: {why:?}"))
-        .stories;
+    let stories = docx_skeleton::body::native_stories(&ir).stories;
     let tables = stories[0].iter().filter(|p| p.table.is_some()).count();
     assert_eq!(tables, 1);
     // The paragraphs before and after stand beside it.
@@ -510,35 +482,14 @@ fn a_plain_table_is_prefilled_in_a_paragraph_of_its_own() {
 #[test]
 fn the_bundles_direct_format_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/direct-format.docx");
-    let ir = lowered(bytes);
-    let reasons: Vec<String> = native_body(&ir)
-        .blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, b)| match b {
-            NativeBlock::Deferred { reason } => Some(format!("block {i}: {reason}")),
-            NativeBlock::Paragraph(_) | NativeBlock::Table(_) | NativeBlock::Split(_) => None,
-        })
-        .collect();
-    assert!(reasons.is_empty(), "deferred: {reasons:?}");
-    assert!(docx_skeleton::body::native_stories(&ir).is_some());
+    let (_, direct) = compare("direct-format", &lowered(bytes));
+    assert!(direct > 0);
 }
 
 #[test]
 fn the_bundles_table_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/table-body.docx");
     let ir = lowered(bytes);
-    let reasons: Vec<String> = native_body(&ir)
-        .blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, b)| match b {
-            NativeBlock::Deferred { reason } => Some(format!("block {i}: {reason}")),
-            _ => None,
-        })
-        .collect();
-    assert!(reasons.is_empty(), "deferred: {reasons:?}");
-    assert!(docx_skeleton::body::native_stories(&ir).is_some());
     compare("table-body", &ir);
 }
 
@@ -546,35 +497,14 @@ fn the_bundles_table_fixture_is_built_whole() {
 fn the_bundles_picture_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/picture-body.docx");
     let ir = lowered(bytes);
-    let reasons: Vec<String> = native_body(&ir)
-        .blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, b)| match b {
-            NativeBlock::Deferred { reason } => Some(format!("block {i}: {reason}")),
-            _ => None,
-        })
-        .collect();
-    assert!(reasons.is_empty(), "deferred: {reasons:?}");
     let (built, _) = compare("picture-body", &ir);
     assert!(built >= 3);
-    assert!(docx_skeleton::body::native_stories(&ir).is_some());
 }
 
 #[test]
 fn the_bundles_field_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/field-body.docx");
     let ir = lowered(bytes);
-    let reasons: Vec<String> = native_body(&ir)
-        .blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, b)| match b {
-            NativeBlock::Deferred { reason } => Some(format!("block {i}: {reason}")),
-            _ => None,
-        })
-        .collect();
-    assert!(reasons.is_empty(), "deferred: {reasons:?}");
     compare("field-body", &ir);
     let fields = native_body(&ir)
         .blocks
@@ -591,16 +521,6 @@ fn the_bundles_field_fixture_is_built_whole() {
 fn the_bundles_list_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/list-body.docx");
     let ir = lowered(bytes);
-    let reasons: Vec<String> = native_body(&ir)
-        .blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, b)| match b {
-            NativeBlock::Deferred { reason } => Some(format!("block {i}: {reason}")),
-            _ => None,
-        })
-        .collect();
-    assert!(reasons.is_empty(), "deferred: {reasons:?}");
     compare("list-body", &ir);
     let items = native_body(&ir)
         .blocks
@@ -615,23 +535,12 @@ fn the_bundles_hyperlink_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/hyperlink-body.docx");
     let ir = lowered(bytes);
     let body = native_body(&ir);
-    let reasons: Vec<String> = body
-        .blocks
-        .iter()
-        .enumerate()
-        .filter_map(|(i, b)| match b {
-            NativeBlock::Deferred { reason } => Some(format!("block {i}: {reason}")),
-            _ => None,
-        })
-        .collect();
-    assert!(reasons.is_empty(), "deferred: {reasons:?}");
     assert_eq!(body.links.len(), 2);
     compare("hyperlink-body", &ir);
 }
 
 #[test]
 fn a_prefilled_skeleton_holds_the_styles_without_the_invented_ones() {
-    use std::io::Read;
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/direct-format.docx");
     let model = docx_import::import_docx(bytes).expect("import");
     let ir = docx_lower::lower(&model);
@@ -639,16 +548,8 @@ fn a_prefilled_skeleton_holds_the_styles_without_the_invented_ones() {
         ir.styles.iter().any(|s| is_synthesized(&s.id)),
         "the lowering invents styles for the fixture"
     );
-    let sk = docx_skeleton::skeleton_prefilled(&model, &ir, "d.docx", Default::default())
-        .expect("builds")
-        .expect("the whole body is native and the catalogue applies");
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&sk.paged)).expect("zip");
-    let mut pgm = Vec::new();
-    zip.by_name(paged_store::DOCUMENT_PGM_PATH)
-        .expect("model part")
-        .read_to_end(&mut pgm)
-        .unwrap();
-    let doc: paged_scene::Document = paged_store::from_bytes(&pgm).expect("decodes");
+    let sk = docx_skeleton::document(&model, &ir, "d.docx", Default::default());
+    let doc = sk.document;
     for s in ir.styles.iter().filter(|s| !is_synthesized(&s.id)) {
         let known = match s.collection {
             docx_lower::ir::StyleCollection::Paragraph => {
@@ -713,15 +614,6 @@ fn tracked_changes_and_comments_are_the_runs_own_and_the_stories() {
     ] {
         let ir = lowered(&bytes);
         let body = native_body(&ir);
-        let why: Vec<_> = body
-            .blocks
-            .iter()
-            .filter_map(|b| match b {
-                NativeBlock::Deferred { reason } => Some(reason.clone()),
-                _ => None,
-            })
-            .collect();
-        assert!(why.is_empty(), "{label}: deferred {why:?}");
         let (mut want_changes, mut got_changes) = (0, 0);
         let (mut want_marks, mut got_marks) = (0, 0);
         for (b, old) in body.blocks.iter().zip(&ir.story.blocks) {
@@ -745,7 +637,7 @@ fn tracked_changes_and_comments_are_the_runs_own_and_the_stories() {
         }
         assert_eq!(want_changes, got_changes, "{label}: run changes");
         assert_eq!(want_marks, got_marks, "{label}: paragraph changes");
-        let stories = docx_skeleton::body::native_stories(&ir).expect("whole");
+        let stories = docx_skeleton::body::native_stories(&ir);
         let threads: usize = stories.comments.iter().map(Vec::len).sum();
         assert!(threads <= ir.comments.len());
         if label == "review" {
@@ -761,17 +653,7 @@ fn tracked_changes_and_comments_are_the_runs_own_and_the_stories() {
 fn the_bundles_review_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/review-body.docx");
     let ir = lowered(bytes);
-    let body = native_body(&ir);
-    let why: Vec<_> = body
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    assert!(why.is_empty(), "deferred: {why:?}");
-    let stories = docx_skeleton::body::native_stories(&ir).expect("whole");
+    let stories = docx_skeleton::body::native_stories(&ir);
     assert_eq!(stories.comments.iter().map(Vec::len).sum::<usize>(), 1);
     let runs: Vec<_> = stories.stories[0].iter().flat_map(|p| &p.runs).collect();
     assert!(runs.iter().any(|r| r.revision.is_some()));
@@ -783,17 +665,7 @@ fn the_bundles_review_fixture_is_built_whole() {
 fn bookmarks_and_a_table_of_contents_are_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/toc-body.docx");
     let ir = lowered(bytes);
-    let body = native_body(&ir);
-    let why: Vec<_> = body
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    assert!(why.is_empty(), "deferred: {why:?}");
-    let stories = docx_skeleton::body::native_stories(&ir).expect("whole");
+    let stories = docx_skeleton::body::native_stories(&ir);
     let names: Vec<_> = stories.destinations[0]
         .iter()
         .filter_map(|d| d.name.as_deref())
@@ -813,29 +685,18 @@ fn the_bundles_breaks_fixture_is_built_whole() {
     let bytes = include_bytes!("../../packages/doc-bundle/test/fixtures/breaks-body.docx");
     let ir = lowered(bytes);
     let body = native_body(&ir);
-    let why: Vec<_> = body
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    assert!(why.is_empty(), "deferred: {why:?}");
     let splits = body
         .blocks
         .iter()
         .filter(|b| matches!(b, NativeBlock::Split(_)))
         .count();
     assert_eq!(splits, 2);
-    assert!(docx_skeleton::body::native_stories(&ir).is_some(), "whole");
 }
 
 #[test]
 fn headers_and_footers_fill_the_masters_stories() {
     let ir = lowered(&docx_conformance::structure_docx());
     let body = native_body(&ir);
-    assert!(body.part_errors.is_empty(), "{:?}", body.part_errors);
     let frames: Vec<_> = ir
         .masters
         .iter()
@@ -863,7 +724,6 @@ fn headers_and_footers_fill_the_masters_stories() {
 fn text_boxes_get_their_stories() {
     let ir = lowered(&docx_conformance::objects_text_boxes_docx());
     let body = native_body(&ir);
-    assert!(body.part_errors.is_empty(), "{:?}", body.part_errors);
     let page_boxes = ir
         .page_items
         .iter()
@@ -898,7 +758,7 @@ fn a_comment_on_a_table_cell_text_belongs_to_the_story() {
     let ir = lowered(include_bytes!(
         "../../packages/doc-bundle/test/fixtures/cell-comment.docx"
     ));
-    let stories = docx_skeleton::body::native_stories(&ir).expect("the whole body is native");
+    let stories = docx_skeleton::body::native_stories(&ir);
     assert_eq!(stories.comments.iter().map(Vec::len).sum::<usize>(), 1);
     let cell_runs: Vec<_> = stories.stories[0]
         .iter()
@@ -917,20 +777,9 @@ fn the_bundles_endnote_fixture_builds_the_endnote_story() {
     let model = docx_import::import_docx(bytes).expect("import");
     let ir = docx_lower::lower(&model);
     let body = native_body(&ir);
-    let why: Vec<_> = body
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    assert!(why.is_empty(), "deferred: {why:?}");
     assert_eq!(body.endnotes.len(), 2);
-    let sk = docx_skeleton::skeleton_prefilled(&model, &ir, "e.docx", Default::default())
-        .expect("builds")
-        .expect("native");
-    let doc = open_paged(&sk.paged);
+    let sk = docx_skeleton::document(&model, &ir, "e.docx", Default::default());
+    let doc = sk.document;
     let story = doc
         .stories
         .iter()
@@ -956,17 +805,6 @@ fn the_bundles_endnote_fixture_builds_the_endnote_story() {
         .is_some_and(|s| s.spread.endnote_frames.len() == 1));
 }
 
-fn open_paged(paged: &[u8]) -> paged_scene::Document {
-    use std::io::Read;
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(paged)).expect("zip");
-    let mut pgm = Vec::new();
-    zip.by_name(paged_store::DOCUMENT_PGM_PATH)
-        .expect("model part")
-        .read_to_end(&mut pgm)
-        .unwrap();
-    paged_store::from_bytes(&pgm).expect("decodes")
-}
-
 #[test]
 fn picture_and_text_box_looks_are_painted_on_their_frames() {
     for (label, bytes) in [
@@ -976,15 +814,6 @@ fn picture_and_text_box_looks_are_painted_on_their_frames() {
         let model = docx_import::import_docx(&bytes).expect("import");
         let ir = docx_lower::lower(&model);
         let body = native_body(&ir);
-        let why: Vec<_> = body
-            .blocks
-            .iter()
-            .filter_map(|b| match b {
-                NativeBlock::Deferred { reason } => Some(reason.clone()),
-                _ => None,
-            })
-            .collect();
-        assert!(why.is_empty(), "{label}: deferred {why:?}");
         let frames: Vec<_> = body
             .blocks
             .iter()
@@ -1022,10 +851,8 @@ fn picture_and_text_box_looks_are_painted_on_their_frames() {
             "{label}"
         );
         // The swatches the looks name exist once the skeleton is built.
-        let sk = docx_skeleton::skeleton_prefilled(&model, &ir, "l.docx", Default::default())
-            .expect("builds")
-            .expect("native");
-        let doc = open_paged(&sk.paged);
+        let sk = docx_skeleton::document(&model, &ir, "l.docx", Default::default());
+        let doc = sk.document;
         for f in frames {
             for c in [&f.fill_color, &f.stroke_color].into_iter().flatten() {
                 if c.starts_with("Color/docx-") {
@@ -1043,10 +870,11 @@ fn picture_and_text_box_looks_are_painted_on_their_frames() {
 fn a_language_does_not_refuse_the_catalogue() {
     let model = docx_import::import_docx(&docx_conformance::objects_languages_docx()).unwrap();
     let ir = docx_lower::lower(&model);
-    let sk = docx_skeleton::skeleton_prefilled(&model, &ir, "g.docx", Default::default())
-        .expect("builds")
-        .expect("native despite characterLanguage");
-    assert!(sk.notes.iter().any(|n| n.starts_with("characterLanguage")));
+    let sk = docx_skeleton::document(&model, &ir, "g.docx", Default::default());
+    assert!(sk
+        .losses
+        .iter()
+        .any(|l| l.message.starts_with("characterLanguage")));
 }
 
 /// Doc ADR 627 — a shape without text is an anchored Rectangle frame whose
@@ -1065,7 +893,7 @@ fn shapes_are_anchored_frames_along_their_outline() {
         })
         .sum();
     assert_eq!(drawn, 8);
-    let stories = docx_skeleton::body::native_stories(&ir).expect("the whole body is native");
+    let stories = docx_skeleton::body::native_stories(&ir);
     let frames: Vec<_> = stories.stories[0]
         .iter()
         .flat_map(|p| p.anchored_frames.iter())
@@ -1110,7 +938,7 @@ fn shapes_are_anchored_frames_along_their_outline() {
 fn charts_are_anchored_groups_of_their_pieces() {
     use paged_model::AnchoredFrameKind;
     let ir = lowered(&docx_conformance::charts_docx());
-    let stories = docx_skeleton::body::native_stories(&ir).expect("the whole body is native");
+    let stories = docx_skeleton::body::native_stories(&ir);
     let groups: Vec<_> = stories.stories[0]
         .iter()
         .flat_map(|p| p.anchored_frames.iter())
@@ -1168,7 +996,7 @@ fn charts_are_anchored_groups_of_their_pieces() {
 fn smartart_is_an_anchored_group_of_its_drawing() {
     use paged_model::AnchoredFrameKind;
     let ir = lowered(&docx_conformance::smartart_docx());
-    let stories = docx_skeleton::body::native_stories(&ir).expect("the whole body is native");
+    let stories = docx_skeleton::body::native_stories(&ir);
     let groups: Vec<_> = stories.stories[0]
         .iter()
         .flat_map(|p| p.anchored_frames.iter())
@@ -1229,17 +1057,7 @@ fn smartart_is_an_anchored_group_of_its_drawing() {
 fn cell_paragraphs(docx: &[u8]) -> Vec<paged_model::Paragraph> {
     let model = docx_import::import_docx(docx).expect("import");
     let ir = docx_lower::lower(&model);
-    let why: Vec<_> = native_body(&ir)
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            NativeBlock::Deferred { reason } => Some(reason.clone()),
-            _ => None,
-        })
-        .collect();
-    let stories = docx_skeleton::body::native_stories(&ir)
-        .unwrap_or_else(|| panic!("the whole body is native; deferred: {why:?}"))
-        .stories;
+    let stories = docx_skeleton::body::native_stories(&ir).stories;
     let table = stories[0]
         .iter()
         .find_map(|p| p.table.as_ref())
@@ -1297,10 +1115,10 @@ fn a_chart_or_a_diagram_alone_in_a_cell_is_its_anchored_group() {
     }
 }
 
-// A grid widened by a hostile `w:gridSpan` is deferred, never allocated, and
-// a span past the grid's end is refused without overflowing.
+// A grid widened by a hostile `w:gridSpan` is left out, never allocated, and
+// a span past the grid's end stops there without overflowing.
 #[test]
-fn a_table_grid_past_the_limit_is_deferred_not_allocated() {
+fn a_table_grid_past_the_limit_is_not_allocated() {
     use docx_lower::ir::{LoweredCell, LoweredTable};
     let table = |rows: u32, cols: u32, col_span: u32| {
         LoweredBlock::Table(LoweredTable {
@@ -1326,21 +1144,16 @@ fn a_table_grid_past_the_limit_is_deferred_not_allocated() {
         table(2, 2, u32::MAX),
     ];
     let body = native_body(&doc);
-    let reasons: Vec<&str> = body
+    let tables: Vec<_> = body
         .blocks
         .iter()
-        .map(|b| match b {
-            NativeBlock::Deferred { reason } => reason.as_str(),
-            _ => "built",
-        })
+        .flat_map(|b| b.paragraphs())
+        .map(|p| p.table.as_ref())
         .collect();
-    assert_eq!(
-        reasons,
-        [
-            "table grid too large",
-            "table grid too large",
-            "table grid too large",
-            "table cell span outside the grid",
-        ]
-    );
+    assert!(tables[..3].iter().all(Option::is_none));
+    let cells = &tables[3].expect("the table in the limit").cells;
+    let spanned = cells.iter().find(|c| c.column_span > 1 || c.row_span > 1);
+    assert_eq!(spanned.map(|c| c.row_span), Some(2));
+    let said: Vec<_> = body.losses.iter().map(|l| (&*l.code, l.count)).collect();
+    assert_eq!(said, [("docx.table.size", 1); 3]);
 }

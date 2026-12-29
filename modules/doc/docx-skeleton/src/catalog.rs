@@ -23,13 +23,13 @@
 //! field the engine's `setStyleProperty` sets (`paged-mutate`
 //! `set_paragraph_style_field` / `set_character_style_field`), read the same
 //! way (`""` clears a text slot, a count rounds); a property the model has no
-//! field for refuses the whole catalogue, so the document opens by the old
-//! pour, which says so. `paged-mutate` itself is not linked: it would add
-//! 4.77 MiB to the doc wasm.
+//! field for is left out and noted. `paged-mutate` itself is not linked: it
+//! would add 4.77 MiB to the doc wasm.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
-use docx_lower::ir::{LoweredDoc, PropValue, StyleCollection, StyleProp};
+use docx_lower::ir::{Diagnostic, LoweredDoc, PropValue, StyleCollection, StyleProp};
+use paged_loss::{LossLog, LossSeverity};
 use paged_model::script::{CharacterDirection, FontHint};
 use paged_model::{CharacterStyleDef, ColorEntry, ColorGroupEntry, ColorModel, ColorSpace};
 use paged_model::{
@@ -38,10 +38,6 @@ use paged_model::{
 };
 use paged_model::{ParagraphStyleDef, THEME_SOURCE_OOXML};
 use paged_scene::Document;
-
-/// Why the catalogue could not be applied, for the caller to fall back to
-/// the old path whole.
-pub type CatalogError = String;
 
 fn len(v: &PropValue) -> Option<f32> {
     match v {
@@ -210,28 +206,28 @@ fn paragraph_style_prop(d: &mut ParagraphStyleDef, p: &StyleProp) -> bool {
     }
 }
 
-fn hex(value: &str) -> Result<String, CatalogError> {
+fn hex(value: &str) -> Option<String> {
     let v = value.trim().trim_start_matches('#');
-    if v.len() == 6 && v.bytes().all(|b| b.is_ascii_hexdigit()) {
-        Ok(v.to_ascii_uppercase())
-    } else {
-        Err(format!("{value:?} is not an RRGGBB colour"))
-    }
+    (v.len() == 6 && v.bytes().all(|b| b.is_ascii_hexdigit())).then(|| v.to_ascii_uppercase())
 }
 
 /// The theme (engine ADR 1056): the part's slots, in the engine's order,
 /// both font sets, and the part itself as the unedited source.
-fn theme_of(t: &dml_native::theme::ThemeWire) -> Result<Theme, CatalogError> {
+fn theme_of(t: &dml_native::theme::ThemeWire, losses: &mut Vec<Diagnostic>) -> Theme {
     let mut colors: Vec<ThemeColor> = Vec::new();
     for c in &t.colors {
-        if !THEME_SLOTS.contains(&c.slot.as_str()) || colors.iter().any(|x| x.slot == c.slot) {
-            return Err(format!("theme slot {:?}", c.slot));
+        let known = THEME_SLOTS.contains(&c.slot.as_str());
+        match hex(&c.value).filter(|_| known && !colors.iter().any(|x| x.slot == c.slot)) {
+            Some(value) => colors.push(ThemeColor {
+                slot: c.slot.clone(),
+                value,
+                system: c.system.clone().filter(|s| !s.is_empty()),
+            }),
+            None => losses.dropped(
+                "docx.theme.color",
+                &format!("the theme colour {} does not read", c.slot),
+            ),
         }
-        colors.push(ThemeColor {
-            slot: c.slot.clone(),
-            value: hex(&c.value)?,
-            system: c.system.clone().filter(|s| !s.is_empty()),
-        });
     }
     colors.sort_by_key(|c| {
         THEME_SLOTS
@@ -253,7 +249,7 @@ fn theme_of(t: &dml_native::theme::ThemeWire) -> Result<Theme, CatalogError> {
                 .collect(),
         }
     };
-    Ok(Theme {
+    Theme {
         name: t.name.clone(),
         color_scheme_name: t.color_scheme_name.clone(),
         colors,
@@ -266,34 +262,31 @@ fn theme_of(t: &dml_native::theme::ThemeWire) -> Result<Theme, CatalogError> {
         }),
         // A source given is a file read in: not edited.
         edited: t.source.is_none(),
-    })
+    }
 }
 
 /// The style property the model has no field for: a character style has no
 /// language (`CharacterStyleDef`), and the engine's `setStyleProperty` refuses
-/// it on both kinds of style, which the old pour reported and went on. It is
-/// left out the same way and reported by [`apply_catalog`].
+/// it on both kinds of style.
 const UNMODELLED: &str = "characterLanguage";
 
-/// Apply the theme, swatches, colour groups and styles of `ir` to `document`.
-/// Returns what it left out for want of a model field, one line each
-/// (`characterLanguage on ParagraphStyle/docx-Default`): the old pour's engine
-/// refused those too, and said so.
+/// Apply the theme, swatches, colour groups and styles of `ir` to `document`,
+/// noting in `losses` what it left out for want of a model field.
 pub fn apply_catalog(
     document: &mut Document,
     ir: &LoweredDoc,
     keep: &std::collections::BTreeSet<String>,
-) -> Result<Vec<String>, CatalogError> {
-    let mut skipped = Vec::new();
+    losses: &mut Vec<Diagnostic>,
+) {
     // Engine ADR 1056 — the theme first, so the swatches that follow its
     // slots find it.
     let themed = ir.theme.is_some();
     if let Some(theme) = &ir.theme {
-        document.theme = Some(theme_of(theme)?);
+        document.theme = Some(theme_of(theme, losses));
     }
     for sw in &ir.swatches {
         if document.palette.colors.contains_key(&sw.id) {
-            return Err(format!("swatch {} exists", sw.id));
+            continue;
         }
         let theme_ref = sw
             .theme_ref
@@ -317,7 +310,7 @@ pub fn apply_catalog(
     }
     for g in &ir.color_groups {
         if document.palette.color_groups.contains_key(&g.id) {
-            return Err(format!("colour group {} exists", g.id));
+            continue;
         }
         document.palette.color_groups.insert(
             g.id.clone(),
@@ -331,37 +324,36 @@ pub fn apply_catalog(
     // The styles the lowering invented for direct formatting are named by
     // nothing a prefilled skeleton holds, except the paragraphs that cannot
     // carry their character properties themselves (`keep`).
-    let mut known: BTreeMap<&str, ()> = BTreeMap::new();
+    let mut known: BTreeSet<&str> = BTreeSet::new();
     for style in &ir.styles {
         if crate::body::is_synthesized(&style.id) && !keep.contains(&style.id) {
             continue;
         }
-        if known.insert(style.id.as_str(), ()).is_some() {
-            return Err(format!("style {} twice", style.id));
+        if !known.insert(style.id.as_str()) {
+            continue;
         }
-        if let Some(parent) = &style.based_on {
-            if !known.contains_key(parent.as_str()) {
-                return Err(format!(
-                    "{} is based on {parent}, which is not there",
-                    style.id
-                ));
-            }
-        }
+        let based_on = style
+            .based_on
+            .clone()
+            .filter(|parent| known.contains(parent.as_str()));
+        let mut unmodelled = |path: &str| {
+            losses.note(
+                "docx.property",
+                LossSeverity::Info,
+                &format!("{path} has no counterpart in a style"),
+            );
+        };
         match style.collection {
             StyleCollection::Paragraph => {
                 let mut def = ParagraphStyleDef {
                     self_id: style.id.clone(),
                     name: Some(style.name.clone()),
-                    based_on: style.based_on.clone(),
+                    based_on,
                     ..ParagraphStyleDef::default()
                 };
                 for p in &style.props {
-                    if p.path == UNMODELLED {
-                        skipped.push(format!("{} on {}", p.path, style.id));
-                        continue;
-                    }
-                    if !paragraph_style_prop(&mut def, p) {
-                        return Err(format!("{}: no field for {}", style.id, p.path));
+                    if p.path == UNMODELLED || !paragraph_style_prop(&mut def, p) {
+                        unmodelled(&p.path);
                     }
                 }
                 document
@@ -373,16 +365,12 @@ pub fn apply_catalog(
                 let mut def = CharacterStyleDef {
                     self_id: style.id.clone(),
                     name: Some(style.name.clone()),
-                    based_on: style.based_on.clone(),
+                    based_on,
                     ..CharacterStyleDef::default()
                 };
                 for p in &style.props {
-                    if p.path == UNMODELLED {
-                        skipped.push(format!("{} on {}", p.path, style.id));
-                        continue;
-                    }
-                    if !character_style_prop(&mut def, p) {
-                        return Err(format!("{}: no field for {}", style.id, p.path));
+                    if p.path == UNMODELLED || !character_style_prop(&mut def, p) {
+                        unmodelled(&p.path);
                     }
                 }
                 document
@@ -392,5 +380,4 @@ pub fn apply_catalog(
             }
         }
     }
-    Ok(skipped)
 }

@@ -35,6 +35,8 @@
 use std::collections::BTreeSet;
 
 use dml_native::native::{NativeEffect, NativeFx, NativeGradient};
+use docx_lower::ir::Diagnostic;
+use paged_loss::LossLog;
 use paged_model::effect_stack::{
     defaults, ColorOverlayParams, Effect, EffectEntry, GaussianBlurParams, IndesignEffect,
     ReflectionParams,
@@ -178,19 +180,12 @@ fn nonempty(s: &str) -> Option<String> {
     (!s.is_empty()).then(|| s.to_string())
 }
 
-fn finite(v: Option<f32>) -> Result<Option<f32>, String> {
-    match v {
-        Some(x) if !x.is_finite() => Err("an effect parameter is not a finite number".into()),
-        _ => Ok(v),
-    }
+fn pct(v: Option<f32>) -> Option<f32> {
+    v.filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 100.0))
 }
 
-fn pct(v: Option<f32>) -> Result<Option<f32>, String> {
-    Ok(finite(v)?.map(|x| x.clamp(0.0, 100.0)))
-}
-
-fn length(v: Option<f32>) -> Result<Option<f32>, String> {
-    Ok(finite(v)?.map(|x| x.max(0.0)))
+fn length(v: Option<f32>) -> Option<f32> {
+    v.filter(|x| x.is_finite()).map(|x| x.max(0.0))
 }
 
 /// An InDesign effect by the name the stack serialises.
@@ -202,15 +197,16 @@ fn indesign(kind: &str) -> Option<IndesignEffect> {
 
 /// One entry of the object's effect stack (`EffectEntrySpec::to_model`, for
 /// the kinds the mapper states: a blur, a colour overlay, a reflection, and
-/// InDesign's, whose parameters are the frame's own fields).
-fn stack_entry(e: &NativeEffect, needs: &mut LookNeeds) -> Result<EffectEntry, String> {
+/// InDesign's, whose parameters are the frame's own fields); `None` for one
+/// with no native form.
+fn stack_entry(e: &NativeEffect, needs: &mut LookNeeds) -> Option<EffectEntry> {
     let effect = match indesign(&e.kind) {
         Some(k) => Effect::slot(k),
         None => match e.kind.as_str() {
             "gaussianBlur" => {
                 let d = GaussianBlurParams::default();
                 Effect::GaussianBlur(GaussianBlurParams {
-                    radius_pt: length(e.radius_pt)?.unwrap_or(d.radius_pt),
+                    radius_pt: length(e.radius_pt).unwrap_or(d.radius_pt),
                 })
             }
             "colorOverlay" => Effect::ColorOverlay(ColorOverlayParams {
@@ -223,18 +219,18 @@ fn stack_entry(e: &NativeEffect, needs: &mut LookNeeds) -> Result<EffectEntry, S
             "reflection" => {
                 let d = ReflectionParams::default();
                 Effect::Reflection(ReflectionParams {
-                    distance_pt: length(e.distance_pt)?.unwrap_or(d.distance_pt),
-                    size_pct: pct(e.size_pct)?.unwrap_or(d.size_pct),
-                    start_opacity_pct: pct(e.start_opacity_pct)?.unwrap_or(d.start_opacity_pct),
-                    end_opacity_pct: pct(e.end_opacity_pct)?.unwrap_or(d.end_opacity_pct),
-                    blur_pt: length(e.blur_pt)?.unwrap_or(d.blur_pt),
+                    distance_pt: length(e.distance_pt).unwrap_or(d.distance_pt),
+                    size_pct: pct(e.size_pct).unwrap_or(d.size_pct),
+                    start_opacity_pct: pct(e.start_opacity_pct).unwrap_or(d.start_opacity_pct),
+                    end_opacity_pct: pct(e.end_opacity_pct).unwrap_or(d.end_opacity_pct),
+                    blur_pt: length(e.blur_pt).unwrap_or(d.blur_pt),
                 })
             }
-            _ => return Err("an effect with no native form here".into()),
+            _ => return None,
         },
     };
     let stack_only = effect.indesign().is_none();
-    Ok(EffectEntry {
+    Some(EffectEntry {
         enabled: true,
         blend_mode: if stack_only {
             e.blend_mode.clone().filter(|b| !b.is_empty())
@@ -242,7 +238,7 @@ fn stack_entry(e: &NativeEffect, needs: &mut LookNeeds) -> Result<EffectEntry, S
             None
         },
         opacity_pct: if stack_only {
-            pct(e.opacity_pct)?
+            pct(e.opacity_pct)
         } else {
             None
         },
@@ -263,7 +259,8 @@ pub fn paint_frame(
     f: &mut AnchoredFrame,
     fx: &NativeFx,
     needs: &mut LookNeeds,
-) -> Result<(), String> {
+    losses: &mut Vec<Diagnostic>,
+) {
     // The fill: the gradient swatch behind a transparent picture, else the
     // solid colour.
     if let Some(g) = &fx.gradient {
@@ -369,22 +366,21 @@ pub fn paint_frame(
     // stack only when it holds an effect InDesign has none of, so the stack
     // is never the canonical one `set_stack` would fold away, and each
     // InDesign entry's parameters are the slots written above.
-    if !fx.effect_stack.is_empty() {
-        let mut seen = std::collections::HashSet::new();
-        let mut stack = Vec::with_capacity(fx.effect_stack.len());
-        for e in &fx.effect_stack {
-            let entry = stack_entry(e, needs)?;
-            if let Some(k) = entry.effect.indesign() {
-                if !seen.insert(k) {
-                    return Err("an InDesign effect twice in the stack".into());
-                }
-            }
-            stack.push(entry);
+    let mut stack: Vec<EffectEntry> = Vec::with_capacity(fx.effect_stack.len());
+    for e in &fx.effect_stack {
+        let twice = |entry: &EffectEntry| {
+            let kind = entry.effect.indesign();
+            kind.is_some() && stack.iter().any(|x| x.effect.indesign() == kind)
+        };
+        match stack_entry(e, needs).filter(|entry| !twice(entry)) {
+            Some(entry) => stack.push(entry),
+            None => losses.dropped(
+                "docx.effect",
+                &format!("the effect {} has no counterpart and is not drawn", e.kind),
+            ),
         }
-        if !stack.iter().any(|e| e.effect.indesign().is_none()) {
-            return Err("a stack of InDesign effects alone".into());
-        }
+    }
+    if stack.iter().any(|e| e.effect.indesign().is_none()) {
         f.effect_stack = stack;
     }
-    Ok(())
 }

@@ -28,8 +28,7 @@
 //! (`body`).
 //!
 //! `paged-mutate` is not linked (it adds 4.77 MiB to the doc wasm). The
-//! options (title, separator) are the engine's defaults, as in the old pour,
-//! which set the document's note options after the pour.
+//! options (title, separator) are the engine's defaults.
 
 use paged_model::{CharacterRun, EndnoteRangeDef, ENDNOTE_NUMBER_MARKER};
 use paged_scene::Document;
@@ -60,22 +59,21 @@ pub const ENDNOTE_STORY: &str = "docx_en_s";
 /// Add the endnote story `notes` fill to `document`, as the engine makes it
 /// when the first endnote is inserted (`CreateEndnoteStory`), then one range
 /// per note in `notes` (already in reference order). Nothing for no notes.
-pub fn add_endnote_story(document: &mut Document, notes: &[NativeEndnote]) -> Result<(), String> {
+pub(crate) fn add_endnote_story(document: &mut Document, notes: &[NativeEndnote]) {
     if notes.is_empty() {
-        return Ok(());
-    }
-    if document.stories.iter().any(|s| s.story.is_endnote_story) {
-        return Err("the document has an endnote story".into());
+        return;
     }
     // The page goes after the last one, on its master.
-    let (host, last) = document
+    let Some((host, last)) = document
         .spreads
         .iter()
         .enumerate()
         .flat_map(|(i, p)| p.spread.pages.iter().map(move |pg| (i, pg)))
         .next_back()
         .map(|(i, pg)| (i, pg.clone()))
-        .ok_or("the document has no page")?;
+    else {
+        return;
+    };
     // Stacked below everything on the pasteboard.
     let mut max_bottom: f32 = 0.0;
     for parsed in &document.spreads {
@@ -139,8 +137,7 @@ pub fn add_endnote_story(document: &mut Document, notes: &[NativeEndnote]) -> Re
     document.spreads.insert(host + 1, parsed);
     // The story: the title, then the ranges, each after a break from the one
     // before (`InsertEndnote` appends to the title's paragraph). The note
-    // options are the engine's defaults here: the skeleton sets none, and the
-    // pour sets the document's after it (title "Endnotes", a tab for the
+    // options are the engine's defaults (title "Endnotes", a tab for the
     // separator, no title style).
     let mut text = String::from("Endnotes");
     let mut ranges = Vec::with_capacity(notes.len());
@@ -164,5 +161,4 @@ pub fn add_endnote_story(document: &mut Document, notes: &[NativeEndnote]) -> Re
     title.runs[0].text = text;
     title.endnote_ranges = ranges;
     document.stories.push(story);
-    Ok(())
 }

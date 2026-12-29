@@ -196,13 +196,7 @@ fn frames_by_id(
         }
     }
     for b in &body.blocks {
-        let paras: Vec<&paged_model::Paragraph> = match b {
-            docx_skeleton::body::NativeBlock::Paragraph(p)
-            | docx_skeleton::body::NativeBlock::Table(p) => vec![p],
-            docx_skeleton::body::NativeBlock::Split(ps) => ps.iter().collect(),
-            docx_skeleton::body::NativeBlock::Deferred { .. } => vec![],
-        };
-        for p in paras {
+        for p in b.paragraphs() {
             for f in &p.anchored_frames {
                 add(f, &mut out);
             }

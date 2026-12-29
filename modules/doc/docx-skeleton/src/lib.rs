@@ -16,58 +16,55 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! paged.doc — the page skeleton for DOCX standalone open (ADR 029), built
-//! as a **native document** (ADR 606).
-//!
-//! The skeleton is the engine's own model (`paged_scene::Document`, built in
-//! [`native`]) packaged by core's one `.paged` writer
-//! (`paged_store::package::wrap_document`). The bundle opens the bytes
-//! through the SDK door `host.nativeDocument.open`, which reads the model
-//! part with no IDML parse.
+//! paged.doc — a Word document as the engine's document (ADR 029, 606,
+//! 625), built whole in Rust with the engine's own model crates.
 //!
 //! A Word document is lowered as ONE STORY PER SECTION that starts a page:
 //! each such section gets a page of its size with its margins, its margin
-//! box as the text frame, and a story with
-//! one empty paragraph. The frame's first baseline is `LeadingOffset` with
-//! zero insets: Word fits a line only when its whole line box fits, which is
-//! what that expresses.
+//! box as the text frame, and a story holding its paragraphs, tables,
+//! pictures and notes ([`body`]). The frame's first baseline is
+//! `LeadingOffset` with zero insets: Word fits a line only when its whole
+//! line box fits, which is what that expresses.
 //!
-//! The GROW RULE (the story adding pages while it oversets, after its last
-//! frame, so section 1's pages land before section 2's, where Word puts
-//! them) is the bundle's: it sets it on the wire after opening
-//! (`setFlowGrowRule` with `copyFrameOptions`, protocol 64), then pours each
-//! section's paragraphs into its story.
+//! Each story has a GROW RULE (engine ADR 1022): it adds pages while it
+//! oversets, after its last frame, so section 1's pages land before section
+//! 2's, where Word puts them. Grown pages are derived; the document holds
+//! the rule.
 //!
 //! A `continuous` / `nextColumn` section that Word continues on the same page
 //! JOINS the story before it (no page of its own) when the native model can
 //! say what Word does there; `docx_lower::sections` decides, measured against
 //! Word (`docx-conformance/fixtures/continuous.word.json`), and the lowering
-//! assigns each section the same story index, so the pour and save-back stay
-//! aligned with this skeleton.
+//! assigns each section the same story index, so save-back stays aligned
+//! with the document.
+//!
+//! What the document states differently from Word, or leaves out, is in
+//! [`Built::losses`].
 
 pub mod body;
 pub mod catalog;
-pub mod direct;
 pub mod endnote;
 pub mod items;
 pub mod look;
 pub mod native;
-pub mod place;
 
 use docx_core::{DocxDocument, Section};
+use docx_lower::ir::{Diagnostic, LoweredDoc, LoweredSection};
 use docx_lower::sections::{LowerOptions, StoryColumns};
+use paged_model::{FlowGrowRule, SectionStart};
+use paged_scene::{Document, ParsedStory};
 
-/// The skeleton: `.paged` bytes for `host.nativeDocument.open`, and the
-/// story ids, in story order (the pour's targets; sections that join a
-/// story share its id, see [`story_sections`]).
+/// A Word document as the engine's document.
 #[derive(Debug, Clone)]
-pub struct Skeleton {
-    pub paged: Vec<u8>,
-    pub section_stories: Vec<String>,
-    /// What a prefilled skeleton leaves out for want of a model field (a
-    /// language, say), one line each: the open reports them as the old pour
-    /// reported what the engine refused. Empty for a plain skeleton.
-    pub notes: Vec<String>,
+pub struct Built {
+    pub document: Document,
+    /// The body's stories, in section order (a section that joins the story
+    /// before it has none of its own, see [`story_sections`]).
+    pub stories: Vec<String>,
+    /// The first page's width and height, pt.
+    pub size: (f32, f32),
+    /// What it states differently from Word or leaves out.
+    pub losses: Vec<Diagnostic>,
 }
 
 /// Id of native story `k` (0-based).
@@ -217,128 +214,26 @@ pub fn masters_with(
     docx_lower::structure::plan_masters(doc, &placements)
 }
 
-/// [`skeleton_with`] with the body already in its stories (doc ADR 625,
-/// slice 2): `None` when the document is not one the native builder takes
-/// whole ([`body::native_stories`]), so the caller opens it by the old path.
-/// The styles and swatches the paragraphs name are still created by the
-/// bundle after the open.
-pub fn skeleton_prefilled(
+/// The Word document `doc`, lowered as `lowered` with `options`, as the
+/// engine's document called `name`.
+pub fn document(
     doc: &DocxDocument,
-    lowered: &docx_lower::ir::LoweredDoc,
+    lowered: &LoweredDoc,
     name: &str,
     options: LowerOptions,
-) -> Result<Option<Skeleton>, String> {
-    let Some(native) = body::native_stories(lowered) else {
-        return Ok(None);
-    };
-    let stories = native.stories;
-    let comments = native.comments;
-    let destinations = native.destinations;
-    let parts = native.parts;
-    let extra = native.extra;
-    let pages = skeleton_pages_with(doc, options);
-    if stories.len() != pages.len() {
-        return Ok(None);
-    }
-    let (masters, _) = masters_with(doc, options);
-    let mut document = native::skeleton_document_with(&pages, &masters, name);
-    add_properties(&mut document, doc);
-    let items: Vec<_> = docx_lower::objects::plan_page_items(doc, options)
-        .into_iter()
-        .map(|(_, item)| item)
-        .collect();
-    items::add_page_items(&mut document, &items);
-    // The theme, swatches and styles the paragraphs name: a property the
-    // model has no field for (other than the ones left out and reported)
-    // sends the document to the old path.
-    let mut notes = match catalog::apply_catalog(&mut document, lowered, &native.keep_styles) {
-        Ok(skipped) => skipped,
-        Err(_) => return Ok(None),
-    };
-    notes.extend(native.skipped);
-    // Doc ADR 619 — the swatches the looks of pictures and text boxes paint
-    // with (the colours the lowering did not mint, the gradients).
-    native.looks.make(&mut document);
-    // Doc ADR 611 — each master frame's story holds its part.
-    for (story, paragraphs) in parts {
-        if paragraphs.is_empty() {
-            continue;
-        }
-        let Some(parsed) = document.stories.iter_mut().find(|s| s.self_id == story) else {
-            return Ok(None);
-        };
-        parsed.story.paragraphs = paragraphs;
-    }
-    for (id, paragraphs) in extra {
-        document.stories.push(paged_scene::ParsedStory {
-            // Minted post-parse: the writer emits a fresh part for it.
-            src: String::new(),
-            self_id: id,
-            story: paged_model::Story {
-                paragraphs,
-                ..paged_model::Story::default()
-            },
-        });
-    }
-    for l in &native.links {
-        document
-            .designmap
-            .hyperlink_destinations
-            .push(paged_model::HyperlinkDestination {
-                self_id: l.destination_id.clone(),
-                kind: paged_model::HyperlinkDestinationKind::Url(l.url.clone()),
-            });
-        document.designmap.hyperlinks.push(paged_model::Hyperlink {
-            self_id: l.hyperlink_id.clone(),
-            name: None,
-            source: Some(l.source_id.clone()),
-            destination: Some(l.destination_id.clone()),
-        });
-    }
-    for (k, (page, paragraphs)) in pages.iter().zip(stories).enumerate() {
-        if paragraphs.is_empty() {
-            continue;
-        }
-        let Some(parsed) = document
-            .stories
-            .iter_mut()
-            .find(|s| s.self_id == page.story_id)
-        else {
-            return Ok(None);
-        };
-        parsed.story.paragraphs = paragraphs;
-        parsed.story.comments = comments[k].clone();
-        parsed.story.destinations = destinations[k].clone();
-    }
-    // Doc ADR 625 — the endnote story, a page at the end holding the
-    // endnotes the paragraphs reference.
-    if endnote::add_endnote_story(&mut document, &native.endnotes).is_err() {
-        return Ok(None);
-    }
-    let (w, h) = pages
-        .first()
-        .map(|p| (p.width, p.height))
-        .unwrap_or((612.0, 792.0));
-    let paged = paged_store::package::wrap_document(&document, name, w, h)
-        .map_err(|e| format!("package the skeleton: {e}"))?;
-    Ok(Some(Skeleton {
-        paged,
-        section_stories: pages.into_iter().map(|p| p.story_id).collect(),
-        notes,
-    }))
-}
-
-/// The skeleton packaged as a `.paged` document, named `name`.
-pub fn skeleton(doc: &DocxDocument, name: &str) -> Result<Skeleton, String> {
-    skeleton_with(doc, name, LowerOptions::default())
-}
-
-/// [`skeleton`] for an engine that can lay out what `options` says.
-pub fn skeleton_with(
-    doc: &DocxDocument,
-    name: &str,
-    options: LowerOptions,
-) -> Result<Skeleton, String> {
+) -> Built {
+    let body::NativeStories {
+        stories,
+        links,
+        comments,
+        destinations,
+        parts,
+        extra,
+        keep_styles,
+        endnotes,
+        looks,
+        mut losses,
+    } = body::native_stories(lowered);
     let pages = skeleton_pages_with(doc, options);
     let (masters, _) = masters_with(doc, options);
     let mut document = native::skeleton_document_with(&pages, &masters, name);
@@ -349,24 +244,141 @@ pub fn skeleton_with(
         .map(|(_, item)| item)
         .collect();
     items::add_page_items(&mut document, &items);
-    // The container's fallback page (read only if the model part ever
-    // fails to decode) takes the first story's page size.
-    let (w, h) = pages
+    // The theme, swatches and styles the paragraphs name.
+    catalog::apply_catalog(&mut document, lowered, &keep_styles, &mut losses);
+    // Doc ADR 619 — the swatches the looks of pictures and text boxes paint
+    // with (the colours the lowering did not mint, the gradients).
+    looks.make(&mut document);
+    // Doc ADR 611 — each master frame's story holds its part, and each text
+    // box's its paragraphs. A story made for a frame in the text has no part
+    // of its own yet: the writer gives it one.
+    for (id, paragraphs) in parts.into_iter().chain(extra) {
+        match document.stories.iter_mut().find(|s| s.self_id == id) {
+            // An empty part keeps the story's one empty paragraph.
+            Some(_) if paragraphs.is_empty() => {}
+            Some(parsed) => parsed.story.paragraphs = paragraphs,
+            None => document.stories.push(ParsedStory {
+                src: String::new(),
+                self_id: id,
+                story: paged_model::Story {
+                    paragraphs,
+                    ..paged_model::Story::default()
+                },
+            }),
+        }
+    }
+    for l in links {
+        document
+            .designmap
+            .hyperlink_destinations
+            .push(paged_model::HyperlinkDestination {
+                self_id: l.destination_id.clone(),
+                kind: paged_model::HyperlinkDestinationKind::Url(l.url),
+            });
+        document.designmap.hyperlinks.push(paged_model::Hyperlink {
+            self_id: l.hyperlink_id,
+            name: None,
+            source: Some(l.source_id),
+            destination: Some(l.destination_id),
+        });
+    }
+    let starts = body::story_starts(lowered);
+    for (k, ((paragraphs, comments), destinations)) in
+        stories.into_iter().zip(comments).zip(destinations).enumerate()
+    {
+        let Some(page) = pages.get(k) else {
+            debug_assert!(false, "a story for every page");
+            break;
+        };
+        let Some(parsed) = document
+            .stories
+            .iter_mut()
+            .find(|s| s.self_id == page.story_id)
+        else {
+            continue;
+        };
+        if !paragraphs.is_empty() {
+            parsed.story.paragraphs = paragraphs;
+        }
+        parsed.story.comments = comments;
+        parsed.story.destinations = destinations;
+        let section = lowered
+            .sections
+            .iter()
+            .find(|s| s.first_block == starts[k])
+            .unwrap_or(&lowered.section);
+        parsed.story.grow = Some(grow_rule(section));
+    }
+    // Doc ADR 625 — the endnote story, a page at the end holding the
+    // endnotes the paragraphs reference.
+    endnote::add_endnote_story(&mut document, &endnotes);
+    note_options(&mut document, lowered);
+    // Doc ADR 613 — a document Word tracks changes in keeps tracking them.
+    document.designmap.document_preference.track_changes = lowered.track_changes.then_some(true);
+    let size = pages
         .first()
         .map(|p| (p.width, p.height))
         .unwrap_or((612.0, 792.0));
-    let paged = paged_store::package::wrap_document(&document, name, w, h)
-        .map_err(|e| format!("package the skeleton: {e}"))?;
-    Ok(Skeleton {
-        paged,
-        section_stories: pages.into_iter().map(|p| p.story_id).collect(),
-        notes: Vec::new(),
-    })
+    Built {
+        document,
+        stories: pages.into_iter().map(|p| p.story_id).collect(),
+        size,
+        losses,
+    }
+}
+
+/// The rule a section's story grows pages by (engine ADR 1022): the masters
+/// they take and the page the section starts on (doc ADR 611), with the
+/// section frame's options (`LeadingOffset`, zero insets, columns) on every
+/// page: Word's line-box fit.
+fn grow_rule(section: &LoweredSection) -> FlowGrowRule {
+    let masters = section.masters.clone().unwrap_or_default();
+    FlowGrowRule {
+        max_pages: None,
+        copy_frame_options: true,
+        master: masters.master,
+        first_master: masters.first_master,
+        even_master: masters.even_master,
+        section_start: match section.section_start.as_deref() {
+            Some("oddPage") => SectionStart::OddPage,
+            Some("evenPage") => SectionStart::EvenPage,
+            _ => SectionStart::NewPage,
+        },
+    }
+}
+
+/// Doc ADR 611 — the document's footnote numbering from the first section's
+/// `w:footnotePr` (the engine's options are document-wide; other sections'
+/// differing options are a diagnostic of the lowering).
+fn note_options(document: &mut Document, lowered: &LoweredDoc) {
+    if lowered.notes.iter().all(|n| n.endnote) {
+        return;
+    }
+    let first = lowered.sections.first().unwrap_or(&lowered.section);
+    let Some(n) = &first.footnote_numbering else {
+        return;
+    };
+    let options = &mut document.designmap.footnote_options;
+    options.numbering_style = match n.num_fmt.as_deref() {
+        Some("lowerRoman") => Some("LowerRoman".into()),
+        Some("upperRoman") => Some("UpperRoman".into()),
+        Some("lowerLetter") => Some("LowerLetters".into()),
+        Some("upperLetter") => Some("UpperLetters".into()),
+        Some("chicago") => Some("Asterisks".into()),
+        _ => None,
+    };
+    options.start_at = n.num_start.filter(|n| *n >= 1);
+    options.restart_numbering = match n.num_restart.as_deref() {
+        Some("continuous") => Some("DontRestart".into()),
+        Some("eachSect") => Some("SectionRestart".into()),
+        Some("eachPage") => Some("PageRestart".into()),
+        _ => None,
+    };
 }
 
 /// The imported document properties as the document label
 /// `paged_ooxml::docprops::LABEL_KEY` (nothing when the package had none).
-fn add_properties(document: &mut paged_scene::Document, doc: &DocxDocument) {
+fn add_properties(document: &mut Document, doc: &DocxDocument) {
     if let Some(v) = paged_ooxml::docprops::label_value(&doc.properties) {
         document
             .designmap

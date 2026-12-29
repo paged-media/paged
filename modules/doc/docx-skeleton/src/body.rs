@@ -27,12 +27,11 @@
 //! styles a range only by applying a named style (ADR 600). This module is
 //! the seam that undoes that for the blocks it can build: it reads the IR,
 //! resolves each synthesized style to the Word style it is based on plus the
-//! properties it carries, and sets those properties on the model. A block it
-//! cannot build whole (a field, a picture, a list, a tracked change, a
-//! property it has no model field for) is returned as [`NativeBlock::Deferred`]
-//! with the reason, and the old path pours it. Blocks keep their index in
-//! [`docx_lower::ir::LoweredStory::blocks`], so save-back's ordinal map
-//! (`docx-export` `bindings.rs`) is unchanged.
+//! properties it carries, and sets those properties on the model. Every
+//! block is built: what the model has no place for is left out or stated
+//! nearest to it, and [`NativeBody::losses`] says so. Blocks keep their
+//! index in [`docx_lower::ir::LoweredStory::blocks`], so save-back's ordinal
+//! map (`docx-export` `bindings.rs`) is unchanged.
 //!
 //! Nothing here invents an id: a paragraph's style is the Word style's
 //! token, or `None`.
@@ -40,7 +39,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use docx_lower::ir::{
-    LoweredBlock, LoweredDoc, LoweredGroup, LoweredParagraph, LoweredPiece, LoweredRun,
+    Diagnostic, LoweredBlock, LoweredDoc, LoweredGroup, LoweredParagraph, LoweredPiece,
     LoweredStyle, LoweredTable, PropValue, StyleProp,
 };
 use paged_model::equation::Equation;
@@ -51,6 +50,7 @@ use paged_model::{
     CharacterRun, Justification, Paragraph, PathAnchor, Table, TableCell, TableColumn, TableRow,
     TableWidth, TextWrap, TextWrapMode, TextWrapSide, WordField, WordTableLayout,
 };
+use paged_loss::LossLog;
 use paged_model::{Change, ChangeKind, Comment, FormatChange, ParaPropsChange};
 use paged_model::{
     EndnoteReference, Footnote, StartParagraph, StoryDestination, ENDNOTE_REFERENCE_MARKER,
@@ -72,11 +72,19 @@ pub enum NativeBlock {
     Paragraph(Box<Paragraph>),
     /// A native table, in a paragraph of its own (doc ADR 625, slice 3).
     Table(Box<Paragraph>),
-    /// A paragraph a break inside it splits: its native paragraphs.
+    /// The native paragraphs of a paragraph a break inside it splits, or
+    /// of a table set as text.
     Split(Vec<Paragraph>),
-    /// Left to the old path, with the reason (an honest, countable
-    /// degradation: nothing is dropped).
-    Deferred { reason: String },
+}
+
+impl NativeBlock {
+    /// The block's native paragraphs, in order.
+    pub fn paragraphs(&self) -> &[Paragraph] {
+        match self {
+            NativeBlock::Paragraph(p) | NativeBlock::Table(p) => std::slice::from_ref(p),
+            NativeBlock::Split(ps) => ps,
+        }
+    }
 }
 
 /// The story's blocks, one per [`LoweredBlock`] and at its index.
@@ -90,8 +98,6 @@ pub struct NativeBody {
     /// The paragraphs of each master header and footer frame's story (doc
     /// ADR 611), by story id.
     pub parts: Vec<(String, Vec<Paragraph>)>,
-    /// Why a header or footer could not be built, if one could not.
-    pub part_errors: Vec<String>,
     /// The stories of the text boxes anchored in the body's paragraphs.
     pub extra: Vec<(String, Vec<Paragraph>)>,
     /// The styles the lowering invented that paragraphs keep.
@@ -101,23 +107,13 @@ pub struct NativeBody {
     pub endnotes: Vec<NativeEndnote>,
     /// What the pictures' and text boxes' looks need of the document.
     pub looks: LookNeeds,
-    /// The properties left out because the model has no field for them (the
-    /// old pour's engine refused them the same way).
-    pub skipped: std::collections::BTreeSet<String>,
+    /// What the document states differently from Word or leaves out: the
+    /// Word file keeps it.
+    pub losses: Vec<Diagnostic>,
     /// Engine ADR 1096 — each Word shape's frame (the one carrying its
     /// outline and preset) and its drawing's ordinal in its part: where
     /// save-back writes the geometry the canvas reads back for that frame.
     pub shapes: Vec<(String, u32)>,
-}
-
-impl NativeBody {
-    /// How many blocks were built natively.
-    pub fn built(&self) -> usize {
-        self.blocks
-            .iter()
-            .filter(|b| !matches!(b, NativeBlock::Deferred { .. }))
-            .count()
-    }
 }
 
 /// Whether `id` names a style the lowering synthesized for direct
@@ -166,46 +162,30 @@ struct Direct<'a> {
     props: Vec<&'a StyleProp>,
 }
 
+/// The most synthesized styles one stands on (the lowering makes two).
+const MAX_CHAIN: usize = 16;
+
 fn split_style<'a>(
     styles: &HashMap<&'a str, &'a LoweredStyle>,
     id: Option<&'a str>,
-) -> Result<Direct<'a>, String> {
-    let Some(id) = id else {
-        return Ok(Direct {
-            base: None,
-            props: Vec::new(),
-        });
-    };
-    if !is_synthesized(id) {
-        return Ok(Direct {
-            base: Some(id),
-            props: Vec::new(),
-        });
-    }
+) -> Direct<'a> {
     let mut chain: Vec<&'a LoweredStyle> = Vec::new();
-    let mut at = Some(id);
+    let mut at = id;
     let mut base = None;
     while let Some(i) = at {
         if !is_synthesized(i) {
             base = Some(i);
             break;
         }
-        let Some(s) = styles.get(i) else {
-            return Err(format!("synthesized style {i} is not in the catalogue"));
+        let Some(s) = styles.get(i).filter(|_| chain.len() < MAX_CHAIN) else {
+            break;
         };
-        if chain.len() > 16 {
-            return Err(format!("{id} is based on too long a chain"));
-        }
         chain.push(*s);
         at = s.based_on.as_deref();
     }
     let props = chain.iter().rev().flat_map(|s| s.props.iter()).collect();
-    Ok(Direct { base, props })
+    Direct { base, props }
 }
-
-/// Style properties a text range does not take: the applied language (see
-/// [`set_run_prop`]) and a paragraph style's PDF export tag (a style's).
-const NOT_ON_A_RANGE: [&str; 2] = ["characterLanguage", "paragraphStylePdfExportTag"];
 
 /// Whether a paragraph keeps the synthesized style the lowering made for it
 /// instead of becoming its Word style plus direct properties: that style's
@@ -213,8 +193,7 @@ const NOT_ON_A_RANGE: [&str; 2] = ["characterLanguage", "paragraphStylePdfExport
 /// paragraph with no text (no run to carry them) and one whose run's Word
 /// character style sets one of the same paths (a run's own value would win
 /// where the cascade lets the character style win) keep it. The one rule of
-/// the native body ([`build_whole`]), the placement batch and the pour
-/// ([`paragraph_plan`]).
+/// the native body.
 fn keeps_paragraph_style(
     doc: &LoweredDoc,
     styles: &HashMap<&str, &LoweredStyle>,
@@ -228,139 +207,12 @@ fn keeps_paragraph_style(
     all_empty
         || p.runs.iter().any(|r| {
             split_style(styles, r.char_style_id.as_deref())
-                .ok()
-                .and_then(|d| d.base)
+                .base
                 .is_some_and(|base| {
                     let theirs = resolve_style(doc, base);
                     chars.iter().any(|c| theirs.contains_key(&c.path))
                 })
         })
-}
-
-/// How one paragraph is formatted when it is written through the mutation
-/// door (doc ADR 600 amendments; engine ADR 1098: a story range, a cell's
-/// included, takes direct properties): a synthesized style is its Word style
-/// plus direct properties, a paragraph style's character properties go onto
-/// its runs under their own, and the synthesized paragraph style is kept
-/// where [`keeps_paragraph_style`] says so. The placement batch reads it for
-/// table cells, and the pour reads it through the `direct` looks
-/// [`crate::direct::annotate`] writes into the IR.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct ParagraphPlan<'a> {
-    /// The paragraph style to apply, if any (a Word style, or the
-    /// synthesized one when `kept`).
-    pub style: Option<&'a str>,
-    pub kept: bool,
-    /// Paragraph properties set on the paragraph.
-    pub props: Vec<&'a StyleProp>,
-    /// The paragraph style's character properties the runs carry (empty
-    /// when `kept`).
-    pub chars: Vec<&'a StyleProp>,
-    /// Per run: its character style and direct properties; `None` for a run
-    /// whose style is applied as it is (a synthesized style missing from the
-    /// catalogue).
-    pub runs: Vec<Option<(Option<&'a str>, Vec<&'a StyleProp>)>>,
-}
-
-/// [`ParagraphPlan`] of `p`; `keep` forces the synthesized paragraph style
-/// to be kept (a break's part that could not carry the first part's
-/// character properties, say).
-pub fn paragraph_plan_with<'a>(
-    doc: &'a LoweredDoc,
-    p: &'a LoweredParagraph,
-    keep: bool,
-) -> ParagraphPlan<'a> {
-    let styles = catalogue(doc);
-    let on_range = |x: &&StyleProp| !NOT_ON_A_RANGE.contains(&x.path.as_str());
-    let runs: Vec<Option<Direct>> = p
-        .runs
-        .iter()
-        .map(|r| split_style(&styles, r.char_style_id.as_deref()).ok())
-        .collect();
-    let Ok(direct) = split_style(&styles, p.para_style_id.as_deref()) else {
-        return ParagraphPlan {
-            style: p.para_style_id.as_deref(),
-            kept: true,
-            props: Vec::new(),
-            chars: Vec::new(),
-            runs: runs
-                .into_iter()
-                .map(|d| d.map(|d| (d.base, d.props.into_iter().filter(on_range).collect())))
-                .collect(),
-        };
-    };
-    let chars: Vec<&StyleProp> = direct
-        .props
-        .iter()
-        .copied()
-        .filter(|x| is_char_path(&x.path) && on_range(x))
-        .collect();
-    let kept = (keep && p.para_style_id.as_deref().is_some_and(is_synthesized))
-        || keeps_paragraph_style(doc, &styles, p, &chars);
-    let under: Vec<&StyleProp> = if kept { Vec::new() } else { chars };
-    ParagraphPlan {
-        style: if kept {
-            p.para_style_id.as_deref()
-        } else {
-            direct.base
-        },
-        kept,
-        props: if kept {
-            Vec::new()
-        } else {
-            direct
-                .props
-                .iter()
-                .copied()
-                .filter(|x| !is_char_path(&x.path) && on_range(x))
-                .collect()
-        },
-        runs: runs
-            .into_iter()
-            .map(|d| {
-                d.map(|d| {
-                    let mut props: Vec<&StyleProp> = Vec::new();
-                    for x in under
-                        .iter()
-                        .copied()
-                        .chain(d.props.into_iter().filter(on_range))
-                    {
-                        props.retain(|y| y.path != x.path);
-                        props.push(x);
-                    }
-                    (d.base, props)
-                })
-            })
-            .collect(),
-        chars: under,
-    }
-}
-
-/// [`paragraph_plan_with`], kept only where the rule says so.
-pub fn paragraph_plan<'a>(doc: &'a LoweredDoc, p: &'a LoweredParagraph) -> ParagraphPlan<'a> {
-    paragraph_plan_with(doc, p, false)
-}
-
-/// A look the lowering names by `id` as its Word style and direct
-/// properties (a synthesized chain flattened, the nearest style's value
-/// last; the properties a range does not take left out), or `None` when a
-/// synthesized style in its chain is not in the catalogue.
-pub fn split_look<'a>(
-    doc: &'a LoweredDoc,
-    id: Option<&'a str>,
-) -> Option<(Option<&'a str>, Vec<&'a StyleProp>)> {
-    let styles = catalogue(doc);
-    let d = split_style(&styles, id).ok()?;
-    let mut props: Vec<&StyleProp> = Vec::new();
-    for x in d
-        .props
-        .into_iter()
-        .filter(|x| !NOT_ON_A_RANGE.contains(&x.path.as_str()))
-    {
-        props.retain(|y| y.path != x.path);
-        props.push(x);
-    }
-    Some((d.base, props))
 }
 
 fn len_of(v: &PropValue) -> Option<f32> {
@@ -533,15 +385,17 @@ pub fn set_run_prop(r: &mut CharacterRun, prop: &StyleProp) -> bool {
 const LANGUAGE: &str = "characterLanguage";
 
 /// [`set_run_prop`], noting a property it leaves out.
-fn put_char(
-    r: &mut CharacterRun,
-    prop: &StyleProp,
-    skipped: &mut std::collections::BTreeSet<String>,
-) -> bool {
-    if prop.path == LANGUAGE {
-        skipped.insert(format!("{LANGUAGE} on text"));
+fn put_char(r: &mut CharacterRun, prop: &StyleProp, minted: &mut Minted) {
+    if !set_run_prop(r, prop) || prop.path == LANGUAGE {
+        minted.unmodelled(&prop.path);
     }
-    set_run_prop(r, prop)
+}
+
+/// [`set_paragraph_prop`], noting a property it leaves out.
+fn put_paragraph(p: &mut Paragraph, prop: &StyleProp, minted: &mut Minted) {
+    if is_char_path(&prop.path) || !set_paragraph_prop(p, prop) {
+        minted.unmodelled(&prop.path);
+    }
 }
 
 /// The paragraph properties slice 1 builds, read back off the model in the
@@ -673,34 +527,6 @@ pub fn read_run_props(r: &CharacterRun) -> BTreeMap<String, PropValue> {
     m
 }
 
-/// Why a run is not slice 1's, if it is not: everything beyond text and
-/// formatting waits for its own slice.
-fn run_deferral(r: &LoweredRun) -> Option<&'static str> {
-    if r.hyperlink_url.is_some() && r.field.is_some() {
-        Some("hyperlinked field")
-    } else if r.field.is_some() && r.text.is_empty() {
-        Some("field without a result")
-    } else if r.note.is_some() && r.field.is_some() {
-        Some("note reference in a field")
-    } else if r.field.is_some()
-        && (r.change.is_some() || r.format_change.is_some() || !r.comments.is_empty())
-    {
-        Some("reviewed field")
-    } else if r.note.is_some()
-        && (r.change.is_some() || r.format_change.is_some() || !r.comments.is_empty())
-    {
-        Some("reviewed note reference")
-    } else if r.control.is_some() {
-        Some("content control")
-    } else {
-        None
-    }
-}
-
-fn paragraph_deferral(p: &LoweredParagraph) -> Option<&'static str> {
-    p.runs.iter().find_map(run_deferral)
-}
-
 /// A float's anchored-object settings (`anchoredFloat` in the host model).
 fn anchored_setting(a: &docx_lower::ir::LoweredAnchor) -> AnchoredObjectSetting {
     AnchoredObjectSetting {
@@ -759,6 +585,8 @@ fn change_of(c: &docx_lower::ir::LoweredChange) -> Change {
 /// frame's (the engine mints `u<hex>`; these cannot collide with those).
 #[derive(Default)]
 struct Minted {
+    /// Where the paragraph being built stands.
+    place: Place,
     tables: usize,
     frames: usize,
     notes: usize,
@@ -775,10 +603,43 @@ struct Minted {
     endnotes: Vec<NativeEndnote>,
     /// What the looks of pictures and text boxes need of the document.
     looks: LookNeeds,
-    /// Properties the model has no field for, left out.
-    skipped: std::collections::BTreeSet<String>,
+    /// What is stated differently from Word or left out.
+    losses: Vec<Diagnostic>,
     /// Each shape's outline frame and its drawing's ordinal.
     shape_drawings: Vec<(String, u32)>,
+}
+
+/// Where a paragraph stands: what may stand in it beside its text.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Place {
+    #[default]
+    Body,
+    /// A table cell: no endnote (the engine keeps the endnotes' order by the
+    /// references of the story's own paragraphs) and no page break.
+    Cell,
+    /// A header, a footer or a text box: no note, comment or bookmark.
+    Aside,
+}
+
+impl Minted {
+    /// `build` with its paragraphs standing in `place`.
+    fn within<T>(&mut self, place: Place, build: impl FnOnce(&mut Self) -> T) -> T {
+        // A table in a header is still in the header.
+        let place = if self.place == Place::Aside { Place::Aside } else { place };
+        let before = std::mem::replace(&mut self.place, place);
+        let built = build(self);
+        self.place = before;
+        built
+    }
+
+    /// A Word property the model has no field for.
+    fn unmodelled(&mut self, path: &str) {
+        self.losses.note(
+            "docx.property",
+            paged_loss::LossSeverity::Info,
+            &format!("{path} has no counterpart on the text it stands on"),
+        );
+    }
 }
 
 /// A hyperlink the body makes: its text source on a run, its URL
@@ -792,40 +653,44 @@ pub struct NativeLink {
     pub url: String,
 }
 
-/// The paragraphs of a text box's story: as body paragraphs, with no
-/// bookmark, comment or note (the old pour places none there).
-fn box_paragraphs(
+/// The paragraphs of a story beside the body's: a header's, a footer's or a
+/// text box's.
+fn aside_paragraphs(
     doc: &LoweredDoc,
     styles: &HashMap<&str, &LoweredStyle>,
     from: &[LoweredParagraph],
     minted: &mut Minted,
-) -> Result<Vec<Paragraph>, String> {
-    let mut out = Vec::new();
-    for bp in from {
-        if !bp.bookmarks.is_empty()
-            || bp
-                .runs
-                .iter()
-                .any(|r| r.note.is_some() || !r.comments.is_empty())
-        {
-            return Err("bookmark, note or comment in a text box".into());
+) -> Vec<Paragraph> {
+    minted.within(Place::Aside, |minted| {
+        if from.iter().any(|p| p.bookmarks.iter().any(|n| n != LAST_EDIT)) {
+            minted.losses.dropped(
+                "docx.aside.bookmark",
+                "a bookmark in a header, a footer or a text box is not a destination",
+            );
         }
-        out.extend(build_parts(doc, styles, bp, minted)?);
-    }
-    Ok(out)
+        from.iter()
+            .flat_map(|p| build_parts(doc, styles, p, minted))
+            .collect()
+    })
 }
 
-/// A paragraph that no break splits (a table cell's).
-fn build_paragraph(
+/// Word's hidden bookmark for the last edit place: not a destination.
+const LAST_EDIT: &str = "_GoBack";
+
+/// A table cell's paragraph, which no break splits.
+fn cell_paragraph(
     doc: &LoweredDoc,
     styles: &HashMap<&str, &LoweredStyle>,
     p: &LoweredParagraph,
     minted: &mut Minted,
-) -> Result<Paragraph, String> {
+) -> Paragraph {
     if !p.segments.is_empty() {
-        return Err("break inside a table cell's paragraph".into());
+        minted.losses.approximated(
+            "docx.cell.break",
+            "a page or column break inside a table cell does not break the table",
+        );
     }
-    build_whole(doc, styles, p, minted)
+    minted.within(Place::Cell, |minted| build_whole(doc, styles, p, minted))
 }
 
 /// A body paragraph as the native paragraphs it pours as: one, or one per
@@ -836,23 +701,15 @@ fn build_parts(
     styles: &HashMap<&str, &LoweredStyle>,
     p: &LoweredParagraph,
     minted: &mut Minted,
-) -> Result<Vec<Paragraph>, String> {
-    let whole = build_whole(doc, styles, p, minted)?;
+) -> Vec<Paragraph> {
+    let whole = build_whole(doc, styles, p, minted);
     if p.segments.is_empty() {
-        return Ok(vec![whole]);
-    }
-    if p.mark_change.is_some() || p.props_change.is_some() {
-        return Err("tracked paragraph change on a paragraph a break splits".into());
+        return vec![whole];
     }
     // A paragraph that keeps the style the lowering made for it (it cannot
     // carry that style's character properties itself) is split into parts
     // that keep their breaks' styles the same way: the old pour's.
     let keeps = whole.paragraph_style.as_deref().is_some_and(is_synthesized);
-    let first_chars: Vec<&StyleProp> = split_style(styles, p.para_style_id.as_deref())?
-        .props
-        .into_iter()
-        .filter(|x| is_char_path(&x.path))
-        .collect();
     let total: u32 = whole
         .runs
         .iter()
@@ -867,19 +724,17 @@ fn build_parts(
         .filter(|s| s.at > 0 || total == 0)
         .map(|s| (s.at.min(total), s))
         .collect();
+    // A field is one run: a break inside its result falls after it.
+    let mut at = 0;
+    for r in &whole.runs {
+        let end = at + r.text.chars().count() as u32;
+        for cut in cuts.iter_mut().filter(|c| r.field.is_some() && c.0 > at && c.0 < end) {
+            cut.0 = end;
+        }
+        at = end;
+    }
     cuts.sort_by_key(|c| c.0);
     cuts.dedup_by_key(|c| c.0);
-    // Where a cut falls inside a field the run cannot be split.
-    {
-        let mut at = 0;
-        for r in &whole.runs {
-            let n = r.text.chars().count() as u32;
-            if r.field.is_some() && cuts.iter().any(|(c, _)| *c > at && *c < at + n) {
-                return Err("break inside a field".into());
-            }
-            at += n;
-        }
-    }
     // Where the endnote references stand, by the character of their markers.
     let ref_at: Vec<u32> = {
         let mut out = Vec::new();
@@ -910,6 +765,8 @@ fn build_parts(
                 footnotes: Vec::new(),
                 endnote_references: Vec::new(),
                 equations: Vec::new(),
+                // The paragraph's mark is the last part's.
+                mark_revision: whole.mark_revision.clone().filter(|_| last),
                 ..whole.clone()
             }
         } else if keeps {
@@ -928,27 +785,22 @@ fn build_parts(
                 ..Paragraph::default()
             }
         } else {
-            let seg = split_style(styles, cuts[k - 1].1.para_style_id.as_deref())?;
-            let chars: Vec<&StyleProp> = seg
-                .props
-                .iter()
-                .copied()
-                .filter(|x| is_char_path(&x.path))
-                .collect();
-            if chars != first_chars {
-                return Err("a break's paragraph has other character properties".into());
-            }
+            // Its character properties are the whole paragraph's, which its
+            // runs carry already.
+            let seg = split_style(styles, cuts[k - 1].1.para_style_id.as_deref());
             let mut para = Paragraph {
                 paragraph_style: seg.base.map(str::to_owned),
                 ..Paragraph::default()
             };
             for prop in seg.props.iter().filter(|x| !is_char_path(&x.path)) {
-                if !set_paragraph_prop(&mut para, prop) {
-                    return Err(format!("no model field for {}", prop.path));
-                }
+                put_paragraph(&mut para, prop, minted);
             }
             para
         };
+        if k > 0 {
+            part.props_change = whole.props_change.clone();
+            part.mark_revision = whole.mark_revision.clone().filter(|_| last);
+        }
         // The runs of [from, to).
         let mut at = 0u32;
         for r in &whole.runs {
@@ -999,7 +851,7 @@ fn build_parts(
         }
         parts.push(part);
     }
-    Ok(parts)
+    parts
 }
 
 fn build_whole(
@@ -1007,11 +859,8 @@ fn build_whole(
     styles: &HashMap<&str, &LoweredStyle>,
     p: &LoweredParagraph,
     minted: &mut Minted,
-) -> Result<Paragraph, String> {
-    if let Some(why) = paragraph_deferral(p) {
-        return Err(why.into());
-    }
-    let direct = split_style(styles, p.para_style_id.as_deref())?;
+) -> Paragraph {
+    let direct = split_style(styles, p.para_style_id.as_deref());
     let mut para = Paragraph {
         paragraph_style: direct.base.map(str::to_owned),
         ..Paragraph::default()
@@ -1045,16 +894,31 @@ fn build_whole(
         for prop in &direct.props {
             if is_char_path(&prop.path) {
                 para_chars.push(prop);
-            } else if !set_paragraph_prop(&mut para, prop) {
-                return Err(format!("no model field for {}", prop.path));
+            } else {
+                put_paragraph(&mut para, prop, minted);
             }
         }
+    }
+    // A field is one run of the engine, so one holding a note reference
+    // (a run of its own) is kept as its text.
+    let split_fields: Vec<u32> = p
+        .runs
+        .iter()
+        .filter(|r| r.note.is_some())
+        .filter_map(|r| Some(r.field.as_ref()?.seq))
+        .collect();
+    if !split_fields.is_empty() {
+        minted.losses.approximated(
+            "docx.field.note",
+            "a field whose result holds a note reference is kept as text",
+        );
     }
     // The field the previous run belongs to (its runs are one engine field,
     // with their joined text as its result, in its first run's look).
     let mut open_field: Option<u32> = None;
     for r in p.runs.iter().filter(|r| !r.text.is_empty()) {
-        if let Some(f) = &r.field {
+        let field = r.field.as_ref().filter(|f| !split_fields.contains(&f.seq));
+        if let Some(f) = field {
             if open_field == Some(f.seq) {
                 if let Some(last) = para.runs.last_mut() {
                     last.text.push_str(&r.text);
@@ -1065,11 +929,17 @@ fn build_whole(
         } else {
             open_field = None;
         }
-        let run_direct = split_style(styles, r.char_style_id.as_deref())?;
+        let run_direct = split_style(styles, r.char_style_id.as_deref());
         let mut run = CharacterRun {
             character_style: run_direct.base.map(str::to_owned),
             text: r.text.clone(),
-            field: r.field.as_ref().map(|f| WordField::parse(&f.code)),
+            field: field.map(|f| WordField::parse(&f.code)),
+            // Engine ADR 1052: the lowering's control is the engine's JSON.
+            control: r.control.as_ref().and_then(|c| {
+                serde_json::to_value(c)
+                    .and_then(serde_json::from_value)
+                    .ok()
+            }),
             ..CharacterRun::default()
         };
         if let Some(url) = &r.hyperlink_url {
@@ -1083,32 +953,30 @@ fn build_whole(
             run.hyperlink_source = Some(link.source_id.clone());
             minted.links.push(link);
         }
-        for prop in &para_chars {
-            if !put_char(&mut run, prop, &mut minted.skipped) {
-                return Err(format!("no model field for {}", prop.path));
-            }
-        }
-        for prop in &run_direct.props {
-            if !put_char(&mut run, prop, &mut minted.skipped) {
-                return Err(format!("no model field for {}", prop.path));
-            }
+        for prop in para_chars.iter().chain(&run_direct.props) {
+            put_char(&mut run, prop, minted);
         }
         // Doc ADR 613 — the run's review state.
         run.revision = r.change.as_ref().map(change_of);
-        run.comments = r.comments.clone();
+        if minted.place == Place::Aside && !r.comments.is_empty() {
+            minted.losses.dropped(
+                "docx.aside.comment",
+                "a comment in a header, a footer or a text box is not shown",
+            );
+        } else {
+            run.comments = r.comments.clone();
+        }
         if let Some(f) = &r.format_change {
             // The look before the change: the style it names and what that
             // style's direct formatting was (a style token the lowering
             // invented stands for the properties it carries).
-            let before = split_style(styles, f.before_char_style_id.as_deref())?;
+            let before = split_style(styles, f.before_char_style_id.as_deref());
             let mut b = CharacterRun {
                 character_style: before.base.map(str::to_owned),
                 ..CharacterRun::default()
             };
             for prop in &before.props {
-                if !put_char(&mut b, prop, &mut minted.skipped) {
-                    return Err(format!("no model field for {}", prop.path));
-                }
+                put_char(&mut b, prop, minted);
             }
             run.format_change = Some(FormatChange {
                 change: change_of(&f.change),
@@ -1144,6 +1012,15 @@ fn build_whole(
                         continue;
                     }
                     flush(&mut piece, &mut para);
+                    if minted.place == Place::Aside || (minted.place == Place::Cell && note.endnote)
+                    {
+                        minted.losses.dropped(
+                            "docx.note.place",
+                            "a note referenced in a header, a footer or a text box, \
+                             or an endnote referenced in a table, is not shown",
+                        );
+                        continue;
+                    }
                     let at: u32 = para
                         .runs
                         .iter()
@@ -1151,6 +1028,9 @@ fn build_whole(
                         .sum();
                     para.runs.push(CharacterRun {
                         text: ch.to_string(),
+                        revision: run.revision.clone(),
+                        format_change: run.format_change.clone(),
+                        comments: run.comments.clone(),
                         ..CharacterRun::default()
                     });
                     let body = doc
@@ -1197,15 +1077,13 @@ fn build_whole(
     // formatting).
     para.mark_revision = p.mark_change.as_ref().map(change_of);
     if let Some(pc) = &p.props_change {
-        let before = split_style(styles, pc.before_para_style_id.as_deref())?;
+        let before = split_style(styles, pc.before_para_style_id.as_deref());
         let mut b = Paragraph {
             paragraph_style: before.base.map(str::to_owned),
             ..Paragraph::default()
         };
         for prop in &before.props {
-            if is_char_path(&prop.path) || !set_paragraph_prop(&mut b, prop) {
-                return Err(format!("no model field for {}", prop.path));
-            }
+            put_paragraph(&mut b, prop, minted);
         }
         para.props_change = Some(ParaPropsChange {
             change: change_of(&pc.change),
@@ -1263,7 +1141,7 @@ fn build_whole(
         // Doc ADR 619 — the picture's look on its frame (fill, outline,
         // opacity, effects).
         if let Some(fx) = &img.fx {
-            paint_frame(&mut frame, fx, &mut minted.looks)?;
+            paint_frame(&mut frame, fx, &mut minted.looks, &mut minted.losses);
         }
         para.anchored_frames.push(frame);
         minted.frames += 1;
@@ -1271,7 +1149,7 @@ fn build_whole(
     // Engine ADR 1050, doc ADR 614 — a text box anchored in the paragraph: an
     // anchored text frame with a story of its own.
     for tb in &p.text_boxes {
-        let paragraphs = box_paragraphs(doc, styles, &tb.paragraphs, minted)?;
+        let paragraphs = aside_paragraphs(doc, styles, &tb.paragraphs, minted);
         let story = format!("docx_tb{}", minted.boxes);
         minted.extra.push((story.clone(), paragraphs));
         let mut layout = anchored_layout(&tb.layout);
@@ -1302,7 +1180,7 @@ fn build_whole(
         };
         // The box's look (fill, outline, opacity, effects).
         if let Some(fx) = &tb.fx {
-            paint_frame(&mut frame, fx, &mut minted.looks)?;
+            paint_frame(&mut frame, fx, &mut minted.looks, &mut minted.losses);
         }
         para.anchored_frames.push(frame);
         minted.boxes += 1;
@@ -1346,7 +1224,7 @@ fn build_whole(
         };
         // The shape's look (fill, outline, opacity, effects).
         if let Some(fx) = &sh.fx {
-            paint_frame(&mut frame, fx, &mut minted.looks)?;
+            paint_frame(&mut frame, fx, &mut minted.looks, &mut minted.losses);
         }
         if let Some(d) = sh.drawing {
             minted
@@ -1366,14 +1244,14 @@ fn build_whole(
         .chain(p.diagrams.iter().map(|g| ("docx_diagram", g)))
     {
         let id = format!("{prefix}{}", minted.groups);
-        let frame = group_frame(doc, styles, &id, group, minted)?;
+        let frame = group_frame(doc, styles, &id, group, minted);
         para.anchored_frame_offsets
             .resize(para.anchored_frames.len(), 0);
         para.anchored_frame_offsets.push(group.at.min(chars));
         para.anchored_frames.push(frame);
         minted.groups += 1;
     }
-    Ok(para)
+    para
 }
 
 /// An anchored frame's turn by `deg` degrees clockwise, as its
@@ -1396,7 +1274,7 @@ fn group_frame(
     id: &str,
     group: &LoweredGroup,
     minted: &mut Minted,
-) -> Result<AnchoredFrame, String> {
+) -> AnchoredFrame {
     let bounds = |b: &[f32; 4]| Bounds {
         top: b[1],
         left: b[0],
@@ -1430,7 +1308,7 @@ fn group_frame(
                     ..AnchoredFrame::default()
                 };
                 if let Some(fx) = fx {
-                    paint_frame(&mut frame, fx, &mut minted.looks)?;
+                    paint_frame(&mut frame, fx, &mut minted.looks, &mut minted.losses);
                 }
                 children.push(frame);
             }
@@ -1441,7 +1319,7 @@ fn group_frame(
                 valign,
                 rotation,
             } => {
-                let paragraphs = box_paragraphs(doc, styles, paragraphs, minted)?;
+                let paragraphs = aside_paragraphs(doc, styles, paragraphs, minted);
                 let story = format!("{id}_t{k}");
                 minted.extra.push((story.clone(), paragraphs));
                 children.push(AnchoredFrame {
@@ -1460,7 +1338,7 @@ fn group_frame(
             }
         }
     }
-    Ok(AnchoredFrame {
+    AnchoredFrame {
         frame_kind: AnchoredFrameKind::Group,
         self_id: Some(id.to_string()),
         bounds: Some(Bounds {
@@ -1473,7 +1351,7 @@ fn group_frame(
         layout: anchored_layout(&group.layout),
         children,
         ..AnchoredFrame::default()
-    })
+    }
 }
 
 /// InDesign's new-table edges, which `insertTable` stamps on every cell
@@ -1522,30 +1400,38 @@ fn is_empty_paragraph(p: &Paragraph) -> bool {
 }
 
 /// The most grid slots (rows by columns) a Word table is built with. Word
-/// itself stops at 63 columns; past this the table is deferred.
+/// itself stops at 63 columns; past this the table is not shown.
 const MAX_TABLE_SLOTS: u64 = 1 << 18;
 
+/// The paragraphs of a table the lowering set as text.
+fn table_text(
+    doc: &LoweredDoc,
+    styles: &HashMap<&str, &LoweredStyle>,
+    t: &LoweredTable,
+    minted: &mut Minted,
+) -> Vec<Paragraph> {
+    t.flow
+        .iter()
+        .flat_map(|p| build_parts(doc, styles, p, minted))
+        .collect()
+}
+
 /// A Word table as the model's table in a paragraph of its own (doc ADR 625,
-/// slice 3), as `insertTable` and the cell pour of the bundle make it.
+/// slice 3), as `insertTable` makes it.
 fn build_table(
     doc: &LoweredDoc,
     styles: &HashMap<&str, &LoweredStyle>,
     t: &LoweredTable,
     minted: &mut Minted,
-) -> Result<Paragraph, String> {
-    if !t.flow.is_empty() {
-        return Err("table poured as text".into());
-    }
+) -> Paragraph {
     // The table's own paragraph: its style aligns the table.
-    let direct = split_style(styles, t.para_style_id.as_deref())?;
+    let direct = split_style(styles, t.para_style_id.as_deref());
     let mut host = Paragraph {
         paragraph_style: direct.base.map(str::to_owned),
         ..Paragraph::default()
     };
     for prop in &direct.props {
-        if is_char_path(&prop.path) || !set_paragraph_prop(&mut host, prop) {
-            return Err(format!("no model field for {} on a table", prop.path));
-        }
+        put_paragraph(&mut host, prop, minted);
     }
     let (rows, cols) = (t.rows, t.cols);
     let header = t.header_rows.min(rows);
@@ -1566,11 +1452,15 @@ fn build_table(
         }
     }
     // The grid's size comes from the file (a `w:gridSpan` widens it): one
-    // cell is made per slot, so a grid past the limit is deferred instead of
-    // allocated.
+    // cell is made per slot, so a grid past the limit is left out instead of
+    // allocated; its paragraph stands for it, and the Word file keeps it.
     let slots = u64::from(rows) * u64::from(cols);
     if slots > MAX_TABLE_SLOTS {
-        return Err("table grid too large".into());
+        minted.losses.dropped(
+            "docx.table.size",
+            &format!("a table of {rows} rows and {cols} columns is not shown"),
+        );
+        return host;
     }
     let mut cells: Vec<TableCell> = Vec::with_capacity(slots as usize);
     for c in 0..cols {
@@ -1580,13 +1470,11 @@ fn build_table(
     }
     for lc in &t.cells {
         if lc.row >= rows || lc.col >= cols {
-            return Err("table cell outside the grid".into());
-        }
-        // The engine keeps a span inside the grid.
-        if u64::from(lc.col) + u64::from(lc.col_span.max(1)) > u64::from(cols)
-            || u64::from(lc.row) + u64::from(lc.row_span.max(1)) > u64::from(rows)
-        {
-            return Err("table cell span outside the grid".into());
+            minted.losses.dropped(
+                "docx.table.cell",
+                "a table cell outside the table's grid is not shown",
+            );
+            continue;
         }
         let cell = &mut cells[lc.col as usize * rows as usize + lc.row as usize];
         if let Some([top, left, bottom, right]) = lc.insets_pt {
@@ -1626,24 +1514,22 @@ fn build_table(
         let styled_empty = lc.paragraphs.iter().any(|p| p.para_style_id.is_some());
         if !(text_empty && !styled_empty) {
             for p in &lc.paragraphs {
-                let para = build_paragraph(doc, styles, p, minted)?;
-                if para.runs.iter().any(|r| r.text.contains(['\n', '\r'])) {
-                    return Err("line feed in a table cell".into());
-                }
-                // The engine keeps the endnotes' order by the references of
-                // the story's own paragraphs, not of its cells.
-                if !para.endnote_references.is_empty() {
-                    return Err("endnote in a table cell".into());
-                }
-                cell.paragraphs.push(para);
+                cell.paragraphs.push(cell_paragraph(doc, styles, p, minted));
             }
         }
         // Engine ADR 1050 — a table nested in the cell takes the cell's empty
         // paragraph that stands for it, else a fresh paragraph there.
         for n in &lc.nested {
-            let mut inner = build_table(doc, styles, &n.table, minted)?;
-            let table = inner.table.take().expect("a built table");
             let i = n.paragraph as usize;
+            if !n.table.flow.is_empty() {
+                let text = minted.within(Place::Cell, |m| table_text(doc, styles, &n.table, m));
+                let at = i.min(cell.paragraphs.len());
+                cell.paragraphs.splice(at..at, text);
+                continue;
+            }
+            let Some(table) = build_table(doc, styles, &n.table, minted).table else {
+                continue;
+            };
             match cell.paragraphs.get_mut(i).filter(|p| is_empty_paragraph(p)) {
                 Some(p) => p.table = Some(table),
                 None => {
@@ -1658,8 +1544,9 @@ fn build_table(
                 }
             }
         }
-        cell.row_span = lc.row_span.max(1);
-        cell.column_span = lc.col_span.max(1);
+        // The engine keeps a span inside the grid.
+        cell.row_span = lc.row_span.clamp(1, rows - lc.row);
+        cell.column_span = lc.col_span.clamp(1, cols - lc.col);
     }
     let table = Table {
         word: Some(WordTableLayout {
@@ -1706,10 +1593,10 @@ fn build_table(
     };
     minted.tables += 1;
     host.table = Some(table);
-    Ok(host)
+    host
 }
 
-/// Build the story's blocks that slice 1 can, directly on the model.
+/// Build the story's blocks directly on the model.
 pub fn native_body(doc: &LoweredDoc) -> NativeBody {
     let styles = catalogue(doc);
     let mut minted = Minted::default();
@@ -1718,20 +1605,21 @@ pub fn native_body(doc: &LoweredDoc) -> NativeBody {
         .blocks
         .iter()
         .map(|b| match b {
-            LoweredBlock::Table(t) => match build_table(doc, &styles, t, &mut minted) {
-                Ok(para) => NativeBlock::Table(Box::new(para)),
-                Err(reason) => NativeBlock::Deferred { reason },
-            },
-            LoweredBlock::Paragraph(p) => match build_parts(doc, &styles, p, &mut minted) {
-                Ok(mut parts) if parts.len() == 1 => {
-                    NativeBlock::Paragraph(Box::new(parts.remove(0)))
+            LoweredBlock::Table(t) if !t.flow.is_empty() => {
+                NativeBlock::Split(table_text(doc, &styles, t, &mut minted))
+            }
+            LoweredBlock::Table(t) => {
+                NativeBlock::Table(Box::new(build_table(doc, &styles, t, &mut minted)))
+            }
+            LoweredBlock::Paragraph(p) => {
+                let mut parts = build_parts(doc, &styles, p, &mut minted);
+                match parts.len() {
+                    1 => NativeBlock::Paragraph(Box::new(parts.remove(0))),
+                    _ => NativeBlock::Split(parts),
                 }
-                Ok(parts) => NativeBlock::Split(parts),
-                Err(reason) => NativeBlock::Deferred { reason },
-            },
+            }
         })
         .collect();
-    // Word's hidden bookmark for the last edit place is not a destination.
     let marks = doc
         .story
         .blocks
@@ -1740,46 +1628,20 @@ pub fn native_body(doc: &LoweredDoc) -> NativeBody {
             LoweredBlock::Paragraph(p) => p
                 .bookmarks
                 .iter()
-                .filter(|n| n.as_str() != "_GoBack")
+                .filter(|n| n.as_str() != LAST_EDIT)
                 .cloned()
                 .collect(),
             LoweredBlock::Table(_) => Vec::new(),
         })
         .collect();
-    // Doc ADR 611 — the header and footer of every master, built as body
-    // paragraphs (the old pour strips note references and places no comment
-    // or bookmark there).
+    // Doc ADR 611 — the header and footer of every master.
     let mut parts = Vec::new();
-    let mut part_errors = Vec::new();
     for m in &doc.masters {
         for f in [&m.header, &m.footer].into_iter().flatten() {
-            let Some(part) = doc.header_footer_parts.get(f.part) else {
-                part_errors.push(format!("master {} names no part", m.id));
-                continue;
-            };
-            let mut paras = Vec::new();
-            for lp in &part.paragraphs {
-                let bad = if !lp.bookmarks.is_empty() {
-                    Some("bookmark in a header or footer")
-                } else if lp
-                    .runs
-                    .iter()
-                    .any(|r| r.note.is_some() || !r.comments.is_empty())
-                {
-                    Some("note or comment in a header or footer")
-                } else {
-                    None
-                };
-                if let Some(why) = bad {
-                    part_errors.push(why.into());
-                    continue;
-                }
-                match build_parts(doc, &styles, lp, &mut minted) {
-                    Ok(v) => paras.extend(v),
-                    Err(e) => part_errors.push(e),
-                }
+            if let Some(part) = doc.header_footer_parts.get(f.part) {
+                let paras = aside_paragraphs(doc, &styles, &part.paragraphs, &mut minted);
+                parts.push((f.story_id.clone(), paras));
             }
-            parts.push((f.story_id.clone(), paras));
         }
     }
     // Doc ADR 614 — the stories of the text boxes placed as page items.
@@ -1790,10 +1652,8 @@ pub fn native_body(doc: &LoweredDoc) -> NativeBody {
             ..
         } = &item.item
         {
-            match box_paragraphs(doc, &styles, paragraphs, &mut minted) {
-                Ok(paras) => parts.push((story_id.clone(), paras)),
-                Err(e) => part_errors.push(e),
-            }
+            let paras = aside_paragraphs(doc, &styles, paragraphs, &mut minted);
+            parts.push((story_id.clone(), paras));
         }
     }
     NativeBody {
@@ -1801,12 +1661,11 @@ pub fn native_body(doc: &LoweredDoc) -> NativeBody {
         links: minted.links,
         marks,
         parts,
-        part_errors,
         extra: minted.extra,
         keep_styles: minted.keep,
         endnotes: minted.endnotes,
         looks: minted.looks,
-        skipped: minted.skipped,
+        losses: minted.losses,
         shapes: minted.shape_drawings,
     }
 }
@@ -1830,91 +1689,66 @@ pub struct NativeStories {
     pub endnotes: Vec<NativeEndnote>,
     /// What the looks of pictures and text boxes need of the document.
     pub looks: LookNeeds,
-    /// The properties left out for want of a model field.
-    pub skipped: Vec<String>,
+    /// What is stated differently from Word or left out.
+    pub losses: Vec<Diagnostic>,
 }
 
-/// The body's native stories, one per skeleton story and in its order, when
-/// the WHOLE body can be built natively; `None` otherwise (the document
-/// then opens by the old path, whole: a story half built here and half
-/// poured would split a paragraph range between two mechanisms).
-///
-/// Stories group the blocks as the bundle's `sectionBlocks` does: a section
+/// The index in the story's blocks each native story starts at: a section
 /// that joins the story before it adds its blocks to that story.
-pub fn native_stories(doc: &LoweredDoc) -> Option<NativeStories> {
-    // What the body carries outside its blocks and the old path places.
-    let body = native_body(doc);
-    if !body.part_errors.is_empty() {
-        return None;
-    }
-    let links = body.links;
-    let marks = body.marks;
-    let parts = body.parts;
-    let extra = body.extra;
-    let keep_styles = body.keep_styles;
-    let endnotes = body.endnotes;
-    let looks = body.looks;
-    let skipped: Vec<String> = body.skipped.into_iter().collect();
-    let mut paras = Vec::with_capacity(body.blocks.len());
-    // The index of each block's first native paragraph (a split block makes
-    // several).
-    let mut first = Vec::with_capacity(body.blocks.len() + 1);
-    for b in body.blocks {
-        first.push(paras.len());
-        let mut add = |p: Paragraph| {
-            // The old pour reads a line feed as a paragraph break.
-            if p.runs.iter().any(|r| r.text.contains(['\n', '\r'])) {
-                return false;
-            }
-            paras.push(p);
-            true
-        };
-        match b {
-            NativeBlock::Paragraph(p) | NativeBlock::Table(p) => {
-                if !add(*p) {
-                    return None;
-                }
-            }
-            NativeBlock::Split(parts) => {
-                for p in parts {
-                    if !add(p) {
-                        return None;
-                    }
-                }
-            }
-            NativeBlock::Deferred { .. } => return None,
-        }
-    }
-    first.push(paras.len());
-    let sections: Vec<_> = if doc.sections.is_empty() {
-        vec![&doc.section]
-    } else {
-        doc.sections.iter().collect()
-    };
+pub fn story_starts(doc: &LoweredDoc) -> Vec<usize> {
     let mut starts = Vec::new();
-    for (k, s) in sections.iter().enumerate() {
-        let joins = k > 0 && s.story == sections[k - 1].story;
-        if !joins {
+    for (k, s) in doc.sections.iter().enumerate() {
+        if k == 0 || s.story != doc.sections[k - 1].story {
             starts.push(s.first_block);
         }
     }
+    if starts.is_empty() {
+        starts.push(0);
+    }
+    starts
+}
+
+/// The body's native stories, one per skeleton story and in its order.
+pub fn native_stories(doc: &LoweredDoc) -> NativeStories {
+    let NativeBody {
+        blocks,
+        links,
+        marks,
+        parts,
+        extra,
+        keep_styles,
+        endnotes,
+        looks,
+        losses,
+        shapes: _,
+    } = native_body(doc);
+    let mut paras = Vec::with_capacity(blocks.len());
+    // The index of each block's first native paragraph (a split block makes
+    // several).
+    let mut first = Vec::with_capacity(blocks.len() + 1);
+    for b in blocks {
+        first.push(paras.len());
+        match b {
+            NativeBlock::Paragraph(p) | NativeBlock::Table(p) => paras.push(*p),
+            NativeBlock::Split(parts) => paras.extend(parts),
+        }
+    }
+    first.push(paras.len());
+    let last = first.len() - 1;
+    let starts = story_starts(doc);
     let mut out = Vec::with_capacity(starts.len());
     let mut destinations = Vec::with_capacity(starts.len());
     let mut named = std::collections::BTreeSet::new();
     let mut anchors = 0usize;
     for (k, &start) in starts.iter().enumerate() {
-        let end_block = starts.get(k + 1).copied().unwrap_or(first.len() - 1);
-        let (lo, hi) = (
-            *first.get(start)?,
-            *first.get(end_block.min(first.len() - 1))?,
-        );
-        let slice = paras.get(lo..hi)?;
-        out.push(slice.to_vec());
+        let end_block = starts.get(k + 1).copied().unwrap_or(last).min(last);
+        let start = start.min(end_block);
+        let (lo, hi) = (first[start], first[end_block]);
+        out.push(paras[lo..hi].to_vec());
         // Doc ADR 612 — a bookmark stands at the start of the paragraph it
         // opens in; the engine keeps a name once.
         let mut story_marks = Vec::new();
-        let end = end_block.min(marks.len());
-        for (b, names) in marks[start..end].iter().enumerate() {
+        for (b, names) in marks[start..end_block].iter().enumerate() {
             let j = first[start + b] - lo;
             for name in names {
                 if !named.insert(name.clone()) {
@@ -1980,7 +1814,7 @@ pub fn native_stories(doc: &LoweredDoc) -> Option<NativeStories> {
             list
         })
         .collect();
-    Some(NativeStories {
+    NativeStories {
         stories: out,
         links,
         comments,
@@ -1990,6 +1824,6 @@ pub fn native_stories(doc: &LoweredDoc) -> Option<NativeStories> {
         keep_styles,
         endnotes,
         looks,
-        skipped,
-    })
+        losses,
+    }
 }

@@ -18,12 +18,9 @@
 
 // ADR 029 — the section skeleton of docx_conformance::pagination_docx(), the
 // document Word paginated (docx-conformance/fixtures/pagination.word.json),
-// asserted on the native document this crate builds (ADR 606), read back
-// from its `.paged` package the way the engine reads it.
+// asserted on the native document this crate builds (ADR 606).
 
-use std::io::Read;
-
-use docx_skeleton::{section_frame_id, section_story_id, skeleton, Skeleton};
+use docx_skeleton::{section_frame_id, section_story_id, Built};
 use paged_model::{FirstBaselineOffset, MarginPreference, TextFrame};
 use paged_scene::Document;
 
@@ -31,25 +28,16 @@ fn pagination() -> docx_core::DocxDocument {
     docx_import::import_docx(&docx_conformance::pagination_docx()).expect("import")
 }
 
-/// The package's entry names, in order, and whether the first is stored.
-fn entries(bytes: &[u8]) -> (Vec<String>, bool) {
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("zip");
-    let first_stored = zip.by_index(0).unwrap().compression() == zip::CompressionMethod::Stored;
-    let names = (0..zip.len())
-        .map(|i| zip.by_index(i).unwrap().name().unwrap().into_owned())
-        .collect();
-    (names, first_stored)
+fn built_with(
+    docx: &docx_core::DocxDocument,
+    options: docx_lower::sections::LowerOptions,
+) -> Built {
+    let ir = docx_lower::lower_with(docx, options);
+    docx_skeleton::document(docx, &ir, "pagination.docx", options)
 }
 
-/// The document the engine opens from the package: its model part.
-fn model(sk: &Skeleton) -> Document {
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&sk.paged)).expect("zip");
-    let mut pgm = Vec::new();
-    zip.by_name(paged_store::DOCUMENT_PGM_PATH)
-        .expect("the model part")
-        .read_to_end(&mut pgm)
-        .unwrap();
-    paged_store::from_bytes(&pgm).expect("the model part decodes")
+fn built(docx: &docx_core::DocxDocument) -> Built {
+    built_with(docx, Default::default())
 }
 
 /// What story `k`'s spread holds: page bounds `[top, left, bottom,
@@ -93,15 +81,8 @@ fn frame_box(f: &TextFrame) -> [f32; 4] {
 }
 
 #[test]
-fn the_package_is_a_native_document() {
-    let sk = skeleton(&pagination(), "pagination.docx").expect("skeleton");
-    let (names, first_stored) = entries(&sk.paged);
-    assert_eq!(names[0], "mimetype", "OCF: mimetype first");
-    assert!(first_stored, "OCF: mimetype stored");
-    assert!(names.iter().any(|n| n == paged_store::DOCUMENT_PGM_PATH));
-
-    // The manifest names every spread and story, in story order.
-    let doc = model(&sk);
+fn the_manifest_names_every_spread_and_story_in_order() {
+    let doc = built(&pagination()).document;
     let dm = &doc.designmap;
     assert_eq!(dm.document_name.as_deref(), Some("pagination.docx"));
     let srcs = |v: Vec<&str>| v.into_iter().map(str::to_string).collect::<Vec<_>>();
@@ -148,13 +129,13 @@ fn the_package_is_a_native_document() {
 }
 
 #[test]
-fn one_page_frame_and_empty_story_per_section() {
-    let sk = skeleton(&pagination(), "pagination.docx").expect("skeleton");
+fn one_page_frame_and_story_per_section() {
+    let sk = built(&pagination());
     assert_eq!(
-        sk.section_stories,
+        sk.stories,
         vec![section_story_id(0), section_story_id(1)]
     );
-    let doc = model(&sk);
+    let doc = sk.document;
     assert_eq!(doc.spreads.len(), 2);
 
     // Section 1: Letter, 1 in margins; section 2: A5 landscape, 0.5 in.
@@ -189,28 +170,20 @@ fn one_page_frame_and_empty_story_per_section() {
 
         let story = &doc.stories[k];
         assert_eq!(story.self_id, section_story_id(k));
-        assert_eq!(story.story.paragraphs.len(), 1, "one empty paragraph");
-        assert!(story.story.paragraphs[0].runs.is_empty(), "no text");
+        assert!(story.story.paragraphs.len() > 1, "the section's text");
     }
-}
-
-#[test]
-fn the_package_is_deterministic() {
-    let a = skeleton(&pagination(), "pagination.docx").unwrap().paged;
-    let b = skeleton(&pagination(), "pagination.docx").unwrap().paged;
-    assert_eq!(a, b);
 }
 
 /// ADR 029 — continuous sections that Word keeps on the page they continue
 /// share that page's story (docx_conformance::continuous_docx(), measured in
 /// docx-conformance/fixtures/continuous.word.json): 17 Word sections, 11
-/// stories, and the lowering assigns every section the story it pours into.
+/// stories, and the lowering assigns every section the story its blocks are in.
 #[test]
 fn continuous_sections_share_the_story_of_the_page_they_continue() {
     let docx = docx_import::import_docx(&docx_conformance::continuous_docx()).expect("import");
     assert_eq!(docx.sections.len(), 17);
-    let sk = skeleton(&docx, "continuous.docx").expect("skeleton");
-    let doc = model(&sk);
+    let sk = built(&docx);
+    let doc = sk.document;
     assert_eq!(doc.spreads.len(), 8, "a page per story, not per section");
     assert_eq!(doc.stories.len(), 8);
     for k in 0..8 {
@@ -244,43 +217,43 @@ fn continuous_sections_share_the_story_of_the_page_they_continue() {
     assert_eq!(spread(&doc, 6).page[3], 432.0);
     assert_eq!(spread(&doc, 7).page[3], 360.0);
 
-    // The pour's view agrees: one block group per skeleton story.
+    // The lowering agrees: one block group per story.
     let ir = docx_lower::lower(&docx);
     let story_of: Vec<usize> = ir.sections.iter().map(|s| s.story).collect();
     assert_eq!(
         story_of,
         vec![0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 6, 7]
     );
-    assert_eq!(sk.section_stories, docx_skeleton::story_ids(&docx));
-    assert_eq!(sk.section_stories.len(), story_of.last().unwrap() + 1);
+    assert_eq!(sk.stories, docx_skeleton::story_ids(&docx));
+    assert_eq!(sk.stories.len(), story_of.last().unwrap() + 1);
 
     // An engine without span/split columns: B's four sections are four
     // pages, as before, each frame with its own section's columns.
     let old = docx_lower::sections::LowerOptions {
         mid_page_columns: false,
     };
-    let sk = docx_skeleton::skeleton_with(&docx, "continuous.docx", old).expect("skeleton");
-    let doc = model(&sk);
+    let sk = built_with(&docx, old);
+    let doc = sk.document;
     assert_eq!(doc.spreads.len(), 11);
     assert_eq!(spread(&doc, 1).frame.column_count, None);
     assert_eq!(spread(&doc, 2).frame.column_count, Some(2));
     assert_eq!(
-        sk.section_stories,
+        sk.stories,
         docx_skeleton::story_ids_with(&docx, old)
     );
 }
 
 /// Doc ADR 611: a document with headers and footers gets its section
 /// masters in the skeleton, each a page of its section's size with a
-/// header frame and a footer frame holding an empty story, and every
+/// header frame and a footer frame holding their part, and every
 /// story's page shows its section's first master. A section restarting
 /// its page numbers gets a numbering section on its page.
 #[test]
 #[allow(non_snake_case)]
 fn the_skeleton_writes_the_section_masters_and_numbering__feat__doc_word_headers_footers() {
     let doc = docx_import::import_docx(&docx_conformance::headers_docx()).expect("import");
-    let sk = skeleton(&doc, "headers.docx").unwrap();
-    let m = model(&sk);
+    let sk = built(&doc);
+    let m = sk.document;
     let (masters, per_section) = docx_skeleton::masters_with(&doc, Default::default());
     assert!(masters.len() >= 3, "{masters:?}");
     for lm in &masters {
@@ -299,7 +272,7 @@ fn the_skeleton_writes_the_section_masters_and_numbering__feat__doc_word_headers
                 .iter()
                 .find(|s| s.self_id == f.story_id)
                 .expect("the frame's story");
-            assert_eq!(story.story.paragraphs.len(), 1, "an empty story to pour");
+            assert!(!story.story.paragraphs.is_empty(), "the part's text");
         }
     }
     // Each story page shows its section's first master (S1 and S3 have a

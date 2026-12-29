@@ -315,7 +315,7 @@ fn palette() -> Graphic {
 }
 
 /// The root styles: no paragraph style, no character style, no object
-/// style. The bundle adds the Word document's own on the wire.
+/// style. The Word document's own are the catalogue's.
 fn styles() -> StyleSheet {
     let mut s = StyleSheet::default();
     s.paragraph_styles.insert(

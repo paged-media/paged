@@ -2399,6 +2399,16 @@ fn parse_hyperlink_instr(instr: &str) -> Option<String> {
     (!url.is_empty()).then(|| url.to_string())
 }
 
+/// A text element's characters. A line end written into it is a space, as
+/// Word shows it: its own line break is an element (`w:br`).
+fn push_text(out: &mut String, content: Option<&str>) {
+    let content = content.unwrap_or_default();
+    out.extend(content.chars().map(|c| match c {
+        '\n' | '\r' => ' ',
+        c => c,
+    }));
+}
+
 fn map_run(r: &wml::Run, ctx: &ImportCtx) -> Run {
     let mut props = RunProps::default();
     let mut style_id = None;
@@ -2422,17 +2432,9 @@ fn map_run(r: &wml::Run, ctx: &ImportCtx) -> Run {
     let mut diagrams = Vec::new();
     for c in &r.run_choice {
         match c {
-            wml::RunChoice::Text(t) => {
-                if let Some(s) = &t.0.xml_content {
-                    text.push_str(s);
-                }
-            }
+            wml::RunChoice::Text(t) => push_text(&mut text, t.0.xml_content.as_deref()),
             // Doc ADR 613 — a deleted run's text, shown as the deletion.
-            wml::RunChoice::DeletedText(t) => {
-                if let Some(s) = &t.0.xml_content {
-                    text.push_str(s);
-                }
-            }
+            wml::RunChoice::DeletedText(t) => push_text(&mut text, t.0.xml_content.as_deref()),
             wml::RunChoice::TabChar => text.push('\t'),
             // ADR 028/029 — a page or column break is a pagination
             // instruction, not text: it is recorded at its char offset. A
