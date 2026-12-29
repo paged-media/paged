@@ -27,7 +27,7 @@
 // (when the file changed on disk) writes over the other changes. The
 // failure stays in Activity (the save reports it there) after this closes.
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import type { SaveFailureCode } from "@paged-media/repository";
 import { useStrings } from "@paged-media/strings";
 
@@ -40,12 +40,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { useEditorScope, type EditorScope } from "../../state/editor-scope";
+import type { EditorScope } from "../../state/editor-scope";
 import {
   closeFileConflict,
-  currentFileConflict,
   saveDoorsOf,
-  subscribeSaveDialogs,
   type FileConflict,
 } from "../../state/save-dialogs";
 import { FILE_CONFLICT } from "./messages";
@@ -64,17 +62,7 @@ const LEAD: Partial<Record<SaveFailureCode, keyof typeof FILE_CONFLICT>> = {
   "changed-on-disk": "changedOnDisk",
 };
 
-export function FileConflictDialog() {
-  const scope = useEditorScope();
-  const subscribe = (l: () => void) => subscribeSaveDialogs(scope, l);
-  const read = () => currentFileConflict(scope);
-  const conflict = useSyncExternalStore(subscribe, read, read);
-  return conflict ? (
-    <ConflictQuestion scope={scope} conflict={conflict} />
-  ) : null;
-}
-
-function ConflictQuestion({
+export default function ConflictQuestion({
   scope,
   conflict,
 }: {

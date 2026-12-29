@@ -21,7 +21,6 @@
 // it writes. Keep both loses nothing and starts with focus; Escape and the
 // backdrop save nothing.
 
-import { useEffect, useSyncExternalStore } from "react";
 import { useStrings } from "@paged-media/strings";
 
 import { Button } from "../../components/ui/button";
@@ -33,8 +32,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
-import { useEditorScope } from "../../state/editor-scope";
-import { LIBRARY_MOVED_QUESTION } from "../../state/library-moved";
+import type { LIBRARY_MOVED_QUESTION } from "../../state/library-moved";
 import { LIBRARY_MOVED } from "./messages";
 import { noteStyle } from "./styles";
 
@@ -49,15 +47,12 @@ function whenSaved(at: number, locale: string): string {
   });
 }
 
-export function LibraryMovedDialog() {
+export default function LibraryMovedQuestion({
+  pending,
+}: {
+  pending: NonNullable<ReturnType<typeof LIBRARY_MOVED_QUESTION.current>>;
+}) {
   const strings = useStrings();
-  const scope = useEditorScope();
-  useEffect(() => LIBRARY_MOVED_QUESTION.attach(scope), [scope]);
-  const subscribe = (l: () => void) =>
-    LIBRARY_MOVED_QUESTION.subscribe(scope, l);
-  const read = () => LIBRARY_MOVED_QUESTION.current(scope);
-  const pending = useSyncExternalStore(subscribe, read, read);
-  if (!pending) return null;
   const { name, copyName, savedAt } = pending;
   return (
     <Dialog
