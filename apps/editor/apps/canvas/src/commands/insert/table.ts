@@ -65,11 +65,15 @@ async function storyFrameWidth(
   }
 }
 
-/** Undo the FIRST half of a compound insert after its second half
- *  refused, so a refusal never strands an empty frame (fact 3). */
-export async function rollBackFirstStep(paged: PagedEditor): Promise<void> {
+/** Take back `step`, the FIRST half of a compound insert, after its second
+ *  half refused, so a refusal never strands an empty frame (fact 3) and
+ *  Redo never brings one back. */
+export async function rollBackFirstStep(
+  paged: PagedEditor,
+  step: number,
+): Promise<void> {
   try {
-    await paged.client.undo();
+    await paged.client.withdrawStep(step);
   } catch {
     /* the report already carries the refusal; a failed rollback
        leaves the frame, which the user can undo by hand. */

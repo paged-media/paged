@@ -664,6 +664,44 @@ describe("Place image", () => {
     ]);
   });
 
+  test("a file its importer cannot read leaves no frame, not even in Redo", async () => {
+    covers("command:paged.insert.placeImage");
+    const psd = new Uint8Array(26);
+    psd.set([0x38, 0x42, 0x50, 0x53]);
+    new DataView(psd.buffer).setUint32(14, 50);
+    new DataView(psd.buffer).setUint32(18, 80);
+    stubGlobal("createImageBitmap", async () => {
+      throw new Error("decode");
+    });
+    const minted = appliedWith(id("rectangle", "uNew"));
+    const h = inserts({
+      mutate: () =>
+        ({
+          ...minted,
+          payload: { ...minted.payload, appliedSeq: 9 },
+        }) as typeof minted,
+    });
+    h.paged.registries.importers.register({
+      id: "test.psd",
+      title: "Reader",
+      extensions: [".psd"],
+      import: async () => {
+        throw new Error("damaged file");
+      },
+    } as never);
+    const taken: number[] = [];
+    h.paged.client.withdrawStep = async (step) => {
+      taken.push(step);
+      return minted;
+    };
+    await h.invoke("paged.insert.placeImage", {
+      file: { name: "layers.psd", bytes: psd, mimeType: "image/x-psd" },
+      fillPage: { pageId: "p1", widthPt: 612, heightPt: 792 },
+    });
+    expect(taken).toEqual([9]);
+    expect(h.reports.at(-1)?.[1]).toContain("damaged file");
+  });
+
   test("a PSD with no plugin to read it is reported by name", async () => {
     covers("command:paged.insert.placeImage");
     const psd = new Uint8Array(26);

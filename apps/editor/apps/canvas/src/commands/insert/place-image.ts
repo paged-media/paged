@@ -393,7 +393,8 @@ async function placeFile(
     const frame = outcomeOf(reply);
     if (!frame.applied || !frame.createdId) return REFUSED;
     if (!(await fill(frame.createdId))) {
-      await rollBackFirstStep(paged);
+      if (reply?.kind === "mutationApplied")
+        await rollBackFirstStep(paged, reply.payload.appliedSeq);
       return REFUSED;
     }
     return frame;
