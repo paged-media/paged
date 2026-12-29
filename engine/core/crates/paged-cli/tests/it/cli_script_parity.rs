@@ -20,8 +20,8 @@
 //! 1323), held mechanically: every command has a scripting counterpart or a
 //! recorded reason, every document-lifecycle function a command or a
 //! reason, every counterpart exists, every flag maps onto a field of the
-//! host's option type it fills and back, each conformance pair has its
-//! byte-for-byte test, and `docs/reference/cli-script-parity.json` is
+//! host's option type it fills and back, each pair has its conformance test
+//! or a recorded reason, and `docs/reference/cli-script-parity.json` is
 //! current.
 
 use std::collections::BTreeSet;
@@ -269,20 +269,95 @@ fn every_flag_maps_to_a_field_of_its_host_type_and_back() {
     }
 }
 
-#[test]
-fn every_conformance_pair_has_its_test() {
-    let tests = include_str!("script_conformance.rs");
-    for (command, c) in COMMANDS {
-        if let Counterpart::Script {
-            conformance: Some(test),
-            ..
-        } = c
-        {
-            assert!(
-                tests.contains(&format!("fn {test}()")),
-                "{command}: no conformance test {test} in script_conformance.rs"
-            );
+/// The pairs no conformance test runs through both doors yet, each with the
+/// reason. A missing test is a reason only when the text says it is missing;
+/// writing the test takes the entry out.
+const UNTESTED: &[(&str, &str)] = &[];
+
+/// Where the conformance tests are.
+const CONFORMANCE: [&str; 2] = [
+    include_str!("script_conformance.rs"),
+    include_str!("script_conformance_pairs.rs"),
+];
+
+/// What is wrong with the pairs (a command and the test it names): a pair
+/// with neither a test nor a reason, a test that does not exist, and a
+/// reason for a pair that has a test or is no pair.
+fn unproven(
+    pairs: &[(&str, Option<&str>)],
+    untested: &[(&str, &str)],
+    sources: &[&str],
+) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (command, test) in pairs {
+        let reason = untested.iter().find(|(c, _)| c == command).map(|(_, r)| r);
+        match (test, reason) {
+            (None, None) => wrong.push(format!(
+                "{command}: names no conformance test. Write one in \
+                 tests/it/script_conformance_pairs.rs that runs the command and its scripting \
+                 counterpart on one fixture, and name it in src/parity.rs; or give the reason \
+                 in UNTESTED"
+            )),
+            (None, Some(reason)) if reason.len() <= 30 => {
+                wrong.push(format!("{command}: a reason says why there is no test"))
+            }
+            (Some(test), Some(_)) => wrong.push(format!(
+                "{command}: {test} is its conformance test; take it out of UNTESTED"
+            )),
+            (Some(test), None) if !sources.iter().any(|s| s.contains(&format!("fn {test}()"))) => {
+                wrong.push(format!("{command}: there is no conformance test {test}"))
+            }
+            _ => {}
         }
+    }
+    for (command, _) in untested {
+        if !pairs.iter().any(|(c, _)| c == command) {
+            wrong.push(format!("{command}: in UNTESTED, and no pair"));
+        }
+    }
+    wrong
+}
+
+#[test]
+fn every_pair_has_its_conformance_test_or_a_reason() {
+    let pairs: Vec<(&str, Option<&str>)> = COMMANDS
+        .iter()
+        .filter_map(|(command, c)| match c {
+            Counterpart::Script { conformance, .. } => Some((*command, *conformance)),
+            _ => None,
+        })
+        .collect();
+    assert!(pairs.len() > 50, "the table has {} pairs", pairs.len());
+    let wrong = unproven(&pairs, UNTESTED, &CONFORMANCE);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn a_pair_without_proof_is_refused() {
+    let sources = ["#[test]\nfn known() {}\n"];
+    let reason = "the test is missing: the command needs a server to talk to";
+    let judge = |pairs: &[(&str, Option<&str>)], untested: &[(&str, &str)]| {
+        unproven(pairs, untested, &sources)
+    };
+    assert!(judge(&[("a", Some("known")), ("b", None)], &[("b", reason)]).is_empty());
+    for (pairs, untested, says) in [
+        (vec![("a", None)], vec![], "names no conformance test"),
+        (vec![("a", None)], vec![("a", "later")], "a reason says why"),
+        (
+            vec![("a", Some("gone"))],
+            vec![],
+            "there is no conformance test gone",
+        ),
+        (
+            vec![("a", Some("known"))],
+            vec![("a", reason)],
+            "take it out of UNTESTED",
+        ),
+        (vec![], vec![("a", reason)], "and no pair"),
+    ] {
+        let wrong = judge(&pairs, &untested);
+        assert_eq!(wrong.len(), 1, "{wrong:?}");
+        assert!(wrong[0].contains(says), "{wrong:?}");
     }
 }
 
