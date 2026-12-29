@@ -585,7 +585,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -1463,7 +1463,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -2299,7 +2299,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -3297,7 +3297,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -9506,7 +9506,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -10272,7 +10272,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -11383,7 +11383,32 @@
             "setTargetEffectProperty",
             "setGuideLocked",
             "moveFrameToPage",
-            "applyFieldRemedy"
+            "applyFieldRemedy",
+            "alignItems",
+            "transformItems",
+            "resizeItems",
+            "arrangeItems",
+            "deleteItems",
+            "mergeCells",
+            "distributeColumns",
+            "createCellStyleFrom",
+            "createGuides",
+            "moveSwatchesToGroup",
+            "replaceMaster",
+            "makeClippingMask",
+            "releaseClippingMask",
+            "clearOverrides",
+            "insertPolygon",
+            "editAnchors",
+            "arrangeArtboards",
+            "resizeArtboard",
+            "setTemplateField",
+            "makeAlternates",
+            "cutPathAt",
+            "insertBarcode",
+            "redefineStyle",
+            "createParagraphStyleFrom",
+            "formatText"
           ],
           "repeatable": false,
           "required": true,
@@ -11443,7 +11468,7 @@
         },
         {
           "defaults": [],
-          "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+          "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
           "long": "profile",
           "name": "profile",
           "positional": false,
@@ -12413,7 +12438,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -13441,7 +13466,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -14607,7 +14632,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -15569,7 +15594,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -16433,7 +16458,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -17353,7 +17378,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -19986,7 +20011,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -21084,7 +21109,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -21822,7 +21847,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -22806,7 +22831,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -23558,7 +23583,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "help": "The profile the options start from: standard, print, print-marks, print-coated, print-x1a, print-x3, press, proof, small or screen, or a profile file (`house.json`, as the editor's Export dialog saves one). A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,

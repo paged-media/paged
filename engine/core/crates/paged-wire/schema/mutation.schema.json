@@ -4580,7 +4580,7 @@
           ]
         },
         {
-          "description": "Engine ADR 1021 — find `spec` and replace each hit (the first only\nunless `replaceAll`) with `replace` (Word's `^p` `^t` `^l` `^&` `^^`,\n`$1`… in regex mode, `\\1`… with wildcards), styled with\n`paragraphStyle` / `characterStyle` when given. Replace All is ONE\nundo step. Refused when nothing matches.",
+          "description": "Engine ADR 1021 — find `spec` and replace each hit (the first only\nunless `replaceAll`) with `replace` (Word's `^p` `^t` `^l` `^&` `^^`,\n`$1`… in regex mode, `\\1`… with wildcards), styled when asked. One\nundo step. Refused when nothing matches.",
           "type": "object",
           "properties": {
             "op": {
@@ -4588,37 +4588,7 @@
               "const": "findReplace"
             },
             "args": {
-              "type": "object",
-              "properties": {
-                "spec": {
-                  "$ref": "#/$defs/FindSpec"
-                },
-                "replace": {
-                  "type": "string"
-                },
-                "replaceAll": {
-                  "type": "boolean",
-                  "default": false
-                },
-                "paragraphStyle": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "default": null
-                },
-                "characterStyle": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "default": null
-                }
-              },
-              "required": [
-                "spec",
-                "replace"
-              ]
+              "$ref": "#/$defs/FindReplace"
             }
           },
           "required": [
@@ -5580,7 +5550,7 @@
           ]
         },
         {
-          "description": "W0.5 — move a guide by its `Operation::InsertGuide`-minted id.",
+          "description": "W0.5 — move a guide by its `Operation::InsertGuide`-minted id.\n\nv93 (engine ADR 1529) — with `page`, onto that page, at a position on\nit; the guide is then the page's, under another id.",
           "type": "object",
           "properties": {
             "op": {
@@ -5596,6 +5566,16 @@
                 "position": {
                   "type": "number",
                   "format": "float"
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/PageId"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -8076,6 +8056,495 @@
                 "field",
                 "frameId"
               ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1528) — align or distribute page items, in one undo\nstep. An alignment every item already has changes nothing and leaves\nno undo step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "alignItems"
+            },
+            "args": {
+              "$ref": "#/$defs/AlignItems"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1528) — move, scale, turn, slant or mirror page\nitems, as one or each on its own, in one undo step. An item inside a\ngroup that is named too moves with the group.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "transformItems"
+            },
+            "args": {
+              "$ref": "#/$defs/TransformItems"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1528) — make each item's own box a size.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "resizeItems"
+            },
+            "args": {
+              "$ref": "#/$defs/ResizeItems"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1528) — restack page items, each among its own\nsiblings, keeping their order among themselves. One undo step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "arrangeItems"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                },
+                "to": {
+                  "$ref": "#/$defs/ZOrderTarget"
+                }
+              },
+              "required": [
+                "items",
+                "to"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1528) — remove page items: a group with everything in\nit, a member out of a group that stays, and a group left empty by it\ntoo. One undo step.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "deleteItems"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — merge table cells, with what the covered ones\nsay or without it.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "mergeCells"
+            },
+            "args": {
+              "$ref": "#/$defs/MergeCells"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — every column of a table at their mean width.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "distributeColumns"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "tableId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "tableId"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a cell style from a cell's own formatting.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "createCellStyleFrom"
+            },
+            "args": {
+              "$ref": "#/$defs/CreateCellStyleFrom"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a grid of ruler guides on a page.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "createGuides"
+            },
+            "args": {
+              "$ref": "#/$defs/CreateGuides"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — swatches into one colour group, or out of all.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "moveSwatchesToGroup"
+            },
+            "args": {
+              "$ref": "#/$defs/MoveSwatchesToGroup"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — another master wherever one is used.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "replaceMaster"
+            },
+            "args": {
+              "$ref": "#/$defs/ReplaceMaster"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a clip group of the items, whose top-most one\n(layer first, then stacking order) is the clipping path.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeClippingMask"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — dissolve the clip group each item is or is\nin, and take out what is pasted into it, right behind it.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "releaseClippingMask"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — remove what is set on a text range or an item\nitself, so its styles show.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "clearOverrides"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "address"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a live polygon or star.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertPolygon"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertPolygon"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — move, line up, convert or remove anchors.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "editAnchors"
+            },
+            "args": {
+              "$ref": "#/$defs/EditAnchors"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — every artboard in a grid.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "arrangeArtboards"
+            },
+            "args": {
+              "$ref": "#/$defs/ArrangeArtboards"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — an artboard at a place and size on the canvas.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "resizeArtboard"
+            },
+            "args": {
+              "$ref": "#/$defs/ResizeArtboard"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — an item's template policy, its name and tag.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setTemplateField"
+            },
+            "args": {
+              "$ref": "#/$defs/SetTemplateField"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — the items as one field's alternates.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeAlternates"
+            },
+            "args": {
+              "$ref": "#/$defs/MakeAlternates"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a path cut at a point: a closed one opens\nthere, an open one becomes two.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "cutPathAt"
+            },
+            "args": {
+              "$ref": "#/$defs/CutPathAt"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a barcode as vector shapes.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertBarcode"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertBarcode"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a paragraph style takes a text's formatting.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "redefineStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/RedefineStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1529) — a paragraph style from a text's formatting.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "createParagraphStyleFrom"
+            },
+            "args": {
+              "$ref": "#/$defs/CreateParagraphStyleFrom"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1530) — properties of the text a selection covers.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "formatText"
+            },
+            "args": {
+              "$ref": "#/$defs/FormatText"
             }
           },
           "required": [
@@ -14646,6 +15115,57 @@
         "table"
       ]
     },
+    "FindReplace": {
+      "description": "The payload of `findReplace` (engine ADR 1021): replace the first hit of\n`spec` in document order, or every hit, as one undo step.",
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/FindSpec"
+        },
+        "replace": {
+          "type": "string"
+        },
+        "replaceAll": {
+          "type": "boolean",
+          "default": false
+        },
+        "eligibleOnly": {
+          "description": "Pass by the hits that name a `skip`: locked, hidden, on a parent\npage or overset (engine ADR 1530).",
+          "type": "boolean"
+        },
+        "at": {
+          "description": "Replace this hit and no other (engine ADR 1530).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FoundAt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paragraphStyle": {
+          "description": "Put the replacement's paragraphs in this style.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "characterStyle": {
+          "description": "Put the replacement in this character style.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "spec",
+        "replace"
+      ]
+    },
     "FindSpec": {
       "description": "Engine ADR 1021 — what to find.",
       "type": "object",
@@ -14712,6 +15232,13 @@
           },
           "minItems": 2,
           "maxItems": 2
+        },
+        "replace": {
+          "description": "A replacement to spell out per hit (engine ADR 1530): each hit's\n`replacement` says what `findReplace` would put there.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -14741,6 +15268,26 @@
           "type": "string",
           "const": "pattern"
         }
+      ]
+    },
+    "FoundAt": {
+      "description": "Engine ADR 1530 — one hit of a find, by where it starts.",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string"
+        },
+        "start": {
+          "description": "The hit's `start`, in caret offsets.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "storyId",
+        "start"
       ]
     },
     "CrossReferenceTarget": {
@@ -15616,6 +16163,1416 @@
             "kind",
             "lines"
           ]
+        }
+      ]
+    },
+    "AlignItems": {
+      "description": "The payload of `alignItems`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "align": {
+          "$ref": "#/$defs/AlignKind"
+        },
+        "to": {
+          "$ref": "#/$defs/AlignTo",
+          "default": "selection"
+        },
+        "key": {
+          "description": "`keyObject`: the item that stays; the first when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "spacing": {
+          "description": "A fixed step between the distributed edges, or gap between the items,\nin points, in place of the even one.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "align"
+      ]
+    },
+    "AlignKind": {
+      "description": "How `alignItems` places the items: by an edge or centre (`left` …\n`bottom`), an edge or centre spread evenly (`distribute…`), or equal gaps\nbetween them (`spaceH`, `spaceV`).",
+      "type": "string",
+      "enum": [
+        "left",
+        "centerH",
+        "right",
+        "top",
+        "centerV",
+        "bottom",
+        "distributeLeft",
+        "distributeH",
+        "distributeRight",
+        "distributeTop",
+        "distributeV",
+        "distributeBottom",
+        "spaceH",
+        "spaceV"
+      ]
+    },
+    "AlignTo": {
+      "description": "What `alignItems` aligns against.",
+      "oneOf": [
+        {
+          "description": "The box around the items.",
+          "type": "string",
+          "const": "selection"
+        },
+        {
+          "description": "One of the items, which stays where it is.",
+          "type": "string",
+          "const": "keyObject"
+        },
+        {
+          "description": "Each item's own page, inside its margins.",
+          "type": "string",
+          "const": "margins"
+        },
+        {
+          "description": "Each item's own page (on the pasteboard: its spread's first page).",
+          "type": "string",
+          "const": "page"
+        },
+        {
+          "description": "Each item's own spread.",
+          "type": "string",
+          "const": "spread"
+        }
+      ]
+    },
+    "TransformItems": {
+      "description": "The payload of `transformItems`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "change": {
+          "$ref": "#/$defs/ItemChange"
+        },
+        "about": {
+          "description": "The reference point; the top left of the box when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReferencePoint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "each": {
+          "description": "Each item about its own point; otherwise all of them as one, about a\npoint of the box around them.",
+          "type": "boolean",
+          "default": false
+        },
+        "random": {
+          "description": "With `each`: every item takes its own part of `scale`, `rotate` and\n`translate`, drawn between nothing and the whole from this seed. One\nseed gives one result.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "change"
+      ]
+    },
+    "ItemChange": {
+      "description": "What `transformItems` does, its parts applied in the order they are listed\nhere: the first six about the reference point, then the moves.",
+      "type": "object",
+      "properties": {
+        "matrix": {
+          "description": "`[a, b, c, d, tx, ty]`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "scale": {
+          "description": "`[horizontal, vertical]`, 1 for unchanged.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "size": {
+          "description": "`[width, height]` the box becomes, in points; `null` keeps a side.\nIn place of `scale`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "shear": {
+          "description": "Degrees; a positive angle leans the top to the right.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "rotate": {
+          "description": "Degrees, counter-clockwise.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "reflect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reflection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "translate": {
+          "description": "`[dx, dy]`.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "moveTo": {
+          "description": "`[x, y]`: where the reference point goes.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false
+    },
+    "Reflection": {
+      "description": "The axis `transformItems` mirrors across: `horizontal` swaps left and\nright, `vertical` top and bottom.",
+      "type": "string",
+      "enum": [
+        "horizontal",
+        "vertical",
+        "both"
+      ]
+    },
+    "ReferencePoint": {
+      "description": "The point a transform keeps in place.",
+      "anyOf": [
+        {
+          "description": "A point of the upright box around what is transformed.",
+          "$ref": "#/$defs/BoxAnchor"
+        },
+        {
+          "description": "`[x, y]` in the spread's coordinates.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "description": "A point of the item's own box, turned and slanted with it.",
+          "$ref": "#/$defs/OwnAnchor"
+        }
+      ]
+    },
+    "BoxAnchor": {
+      "description": "One of the nine points of a box, by IDML's names.",
+      "type": "string",
+      "enum": [
+        "TopLeftAnchor",
+        "TopCenterAnchor",
+        "TopRightAnchor",
+        "LeftCenterAnchor",
+        "CenterAnchor",
+        "RightCenterAnchor",
+        "BottomLeftAnchor",
+        "BottomCenterAnchor",
+        "BottomRightAnchor"
+      ]
+    },
+    "OwnAnchor": {
+      "description": "A point of an item's own box: the bounds of its path, grown by the stroke\noutside it with `stroke`.",
+      "type": "object",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/BoxAnchor",
+          "default": "TopLeftAnchor"
+        },
+        "own": {
+          "description": "Always `true`: what tells this from a point of the upright box.",
+          "type": "boolean"
+        },
+        "stroke": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "own"
+      ]
+    },
+    "ResizeItems": {
+      "description": "The payload of `resizeItems`: each item's own box made `width` × `height`\nwith the point `anchor` of it kept; a side left out keeps its size. A\ngroup, which has no box of its own, is scaled.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "width": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "height": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "anchor": {
+          "description": "The centre when absent.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BoxAnchor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ]
+    },
+    "MergeCells": {
+      "description": "The payload of `mergeCells`: the cell at `row`, `col` spans `rows` by\n`columns`.",
+      "type": "object",
+      "properties": {
+        "tableId": {
+          "type": "string"
+        },
+        "row": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "col": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "rows": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "columns": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "keep": {
+          "$ref": "#/$defs/MergedText",
+          "default": "all"
+        }
+      },
+      "required": [
+        "tableId",
+        "row",
+        "col",
+        "rows",
+        "columns"
+      ]
+    },
+    "MergedText": {
+      "description": "What `mergeCells` does with the text of the cells it covers.",
+      "oneOf": [
+        {
+          "description": "It joins the first cell's, a paragraph each, in reading order, and\nthe covered cells are emptied.",
+          "type": "string",
+          "const": "all"
+        },
+        {
+          "description": "It stays in the covered cells, hidden until the cell is split.",
+          "type": "string",
+          "const": "first"
+        }
+      ]
+    },
+    "CreateCellStyleFrom": {
+      "description": "The payload of `createCellStyleFrom`: a cell style with the fill, edges\nand vertical justification of one cell.",
+      "type": "object",
+      "properties": {
+        "cell": {
+          "description": "The cell's address.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "applyTo": {
+          "description": "The addresses of the cells that take the style; none when empty.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": []
+        }
+      },
+      "required": [
+        "cell",
+        "name"
+      ]
+    },
+    "CreateGuides": {
+      "description": "The payload of `createGuides`: ruler guides on the edges between equal\nrows and columns, both edges of every gutter. No `rows`, or none given,\nis one row, and `columns` the same.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "rows": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 0
+        },
+        "rowGutter": {
+          "type": "number",
+          "format": "float",
+          "default": 0.0
+        },
+        "columns": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 0
+        },
+        "columnGutter": {
+          "type": "number",
+          "format": "float",
+          "default": 0.0
+        },
+        "fit": {
+          "$ref": "#/$defs/GuideFit",
+          "default": "margins"
+        }
+      },
+      "required": [
+        "page"
+      ]
+    },
+    "GuideFit": {
+      "description": "What `createGuides` divides.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "page"
+          ]
+        },
+        {
+          "description": "The page inside its margins.",
+          "type": "string",
+          "const": "margins"
+        }
+      ]
+    },
+    "MoveSwatchesToGroup": {
+      "description": "The payload of `moveSwatchesToGroup`: a swatch belongs to one group, so\nthe others give up the ones named. With neither `group` nor `new_group`\nthey are in none.",
+      "type": "object",
+      "properties": {
+        "swatches": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "group": {
+          "description": "The group that takes them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "newGroup": {
+          "description": "The name of a group made for them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "swatches"
+      ]
+    },
+    "ReplaceMaster": {
+      "description": "The payload of `replaceMaster`: every page and master that uses `master`\ntakes `with` (none: no master).",
+      "type": "object",
+      "properties": {
+        "master": {
+          "type": "string"
+        },
+        "with": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "delete": {
+          "description": "Remove `master` afterwards.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "master"
+      ]
+    },
+    "InsertPolygon": {
+      "description": "The payload of `insertPolygon`: a live polygon or star whose outer points\nlie on the ellipse in `bounds` (`[top, left, bottom, right]`), the first\nat the top. It keeps its sides and inset.",
+      "type": "object",
+      "properties": {
+        "pageId": {
+          "$ref": "#/$defs/PageId"
+        },
+        "bounds": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "sides": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "starInset": {
+          "description": "How far in a star's inner points lie, in percent; 0 is no star.",
+          "type": "number",
+          "format": "float",
+          "default": 0.0
+        }
+      },
+      "required": [
+        "pageId",
+        "bounds",
+        "sides"
+      ]
+    },
+    "EditAnchors": {
+      "description": "The payload of `editAnchors`: one edit of several anchors of a path, by\ntheir index in it.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "edit": {
+          "$ref": "#/$defs/AnchorEdit"
+        }
+      },
+      "required": [
+        "item",
+        "anchors",
+        "edit"
+      ]
+    },
+    "AnchorEdit": {
+      "description": "What `editAnchors` does to the anchors it names.",
+      "oneOf": [
+        {
+          "description": "Move them by `[dx, dy]` on the page, their handles with them.",
+          "type": "object",
+          "properties": {
+            "move": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "format": "float"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "move"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Line them up on their average.",
+          "type": "object",
+          "properties": {
+            "lineUp": {
+              "$ref": "#/$defs/LineUp"
+            }
+          },
+          "required": [
+            "lineUp"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Make them smooth points, or corners.",
+          "type": "object",
+          "properties": {
+            "smooth": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "smooth"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "description": "Take them out of the path.",
+          "type": "string",
+          "const": "remove"
+        }
+      ]
+    },
+    "LineUp": {
+      "description": "An axis of the page.",
+      "oneOf": [
+        {
+          "description": "One y for all, their average.",
+          "type": "string",
+          "const": "horizontal"
+        },
+        {
+          "description": "One x for all, their average.",
+          "type": "string",
+          "const": "vertical"
+        }
+      ]
+    },
+    "ArrangeArtboards": {
+      "description": "The payload of `arrangeArtboards`: every artboard in a grid of `columns`,\n`spacing` apart, in page order, from where the first one is.",
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "spacing": {
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "columns",
+        "spacing"
+      ]
+    },
+    "ResizeArtboard": {
+      "description": "The payload of `resizeArtboard`: an artboard at `rect` on the canvas\n(`[x, y, width, height]`); its items stay where they are.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "rect": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        }
+      },
+      "required": [
+        "page",
+        "rect"
+      ]
+    },
+    "SetTemplateField": {
+      "description": "The payload of `setTemplateField`: an item's template policy, its name\nand (a text or picture field) the XML tag that carries the field through\nIDML, written together.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "policy": {
+          "description": "None takes the item's policy and its field's tag away.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ItemPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "item"
+      ]
+    },
+    "ItemPolicy": {
+      "description": "One item's policy.",
+      "type": "object",
+      "properties": {
+        "field": {
+          "description": "The field this item is, if it is one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldDef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allow": {
+          "description": "Permissions granted beyond the document's defaults and the field's.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Permission"
+          }
+        },
+        "deny": {
+          "description": "Permissions taken away, whatever granted them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Permission"
+          }
+        }
+      }
+    },
+    "FieldDef": {
+      "description": "A field: an open part of the template.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The field's name; for an item field, the item's IDML `Name`.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/TemplateFieldKind"
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "help": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "constraints": {
+          "$ref": "#/$defs/Constraints",
+          "default": {}
+        },
+        "module": {
+          "description": "A module field's kind and definition (`kind` is `module`).",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModuleField"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "members": {
+          "description": "An alternates field's members, by item name (`kind` is\n`alternates`): the filler shows one of them and the others are\nhidden.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "targets": {
+          "description": "The further items the value goes to (engine ADR 1399): a text,\npicture or visibility field set in several places, each checked on\nits own. The field's own item is its first target.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FieldTarget"
+          }
+        },
+        "place": {
+          "description": "The author's name for where the field's own item is (`Front`), when\nit has further targets.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ]
+    },
+    "TemplateFieldKind": {
+      "description": "What kind of value a field takes.",
+      "oneOf": [
+        {
+          "description": "A whole text frame's story.",
+          "type": "string",
+          "const": "text"
+        },
+        {
+          "description": "A placeholder run inside a story.",
+          "type": "string",
+          "const": "textRun"
+        },
+        {
+          "description": "A custom text variable, wherever it is inserted.",
+          "type": "string",
+          "const": "variable"
+        },
+        {
+          "description": "A graphic frame's picture.",
+          "type": "string",
+          "const": "image"
+        },
+        {
+          "description": "One of an allowed list of values for a property.",
+          "type": "string",
+          "const": "choice"
+        },
+        {
+          "description": "An item shown or hidden.",
+          "type": "string",
+          "const": "visibility"
+        },
+        {
+          "description": "A `paged.data` binding.",
+          "type": "string",
+          "const": "data"
+        },
+        {
+          "description": "A part of a module's content (a sheet's cell, a doc's block, an\nedited image's picture): the field's `module` names the module's\nfield kind, which reads and writes the value through its own door.",
+          "type": "string",
+          "const": "module"
+        },
+        {
+          "description": "One of several items (alternates): the filler picks one member, the\nothers are hidden. The field's `members` name the items (engine ADR\n1017); the field lives in the document's policy, not on an item.",
+          "type": "string",
+          "const": "alternates"
+        }
+      ]
+    },
+    "Constraints": {
+      "description": "What a field's value must meet.",
+      "type": "object",
+      "properties": {
+        "maxLength": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "maxLines": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "pattern": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "overflow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OverflowRule"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minPpi": {
+          "description": "Minimum effective resolution of a picture at its placed size.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "allowed": {
+          "description": "A choice field's allowed values.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fit": {
+          "description": "The fit applied after a picture is replaced (ADR 257's names).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "allowedStyles": {
+          "description": "The character styles a text field's value may be written in, by\nstyle id (`CharacterStyle/Bold`) or name (`Bold`) (engine ADR 1017).\nEmpty: none, the value takes the frame's own style only.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "breaks": {
+          "description": "The breaks a text field's value may hold; absent, any.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextBreaks"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remedies": {
+          "description": "The remedies the author approves for a text field's value that does\nnot fit a target (engine ADR 1399), in the order to offer them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OverflowRemedy"
+          }
+        },
+        "zoom": {
+          "description": "A picture field's zoom bounds (engine ADR 1399); absent, any zoom.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ZoomBounds"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "OverflowRule": {
+      "description": "What happens when a text field's value does not fit its frame.",
+      "oneOf": [
+        {
+          "description": "The value is refused.",
+          "type": "string",
+          "const": "refuse"
+        },
+        {
+          "description": "The point size steps down, to a minimum, until it fits.",
+          "type": "string",
+          "const": "shrink"
+        },
+        {
+          "description": "The value is taken and preflight reports the overset text.",
+          "type": "string",
+          "const": "allow-and-flag"
+        }
+      ]
+    },
+    "TextBreaks": {
+      "description": "Which breaks a text field's value may hold (engine ADR 1017). Each\ntakes the ones before it: a field that takes paragraph breaks takes\nline breaks too.",
+      "oneOf": [
+        {
+          "description": "One line: no breaks at all.",
+          "type": "string",
+          "const": "none"
+        },
+        {
+          "description": "Forced line breaks (U+2028), inside one paragraph.",
+          "type": "string",
+          "const": "line"
+        },
+        {
+          "description": "Paragraph breaks as well.",
+          "type": "string",
+          "const": "paragraph"
+        }
+      ]
+    },
+    "ZoomBounds": {
+      "description": "How far a filler may zoom a picture field's picture inside its frame\n(engine ADR 1399): its scale against the scale at which it fills the\nframe, in percent (100: the picture just covers the frame).",
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "number",
+          "format": "float"
+        },
+        "max": {
+          "type": "number",
+          "format": "float"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ]
+    },
+    "ModuleField": {
+      "description": "A module field's own part of its definition. The engine lists the field\nand grants its permissions; the module reads and writes its value.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "The module's field kind, `<module id>.<name>`\n(`media.paged.sheet.cell`).",
+          "type": "string"
+        },
+        "grants": {
+          "description": "What filling the field takes beyond selecting the item and writing\nthe module's label on it (`text.edit` for a cell's text). The\ntemplate's own permission is never granted this way.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Permission"
+          }
+        },
+        "def": {
+          "description": "The module's definition: which part of its content is open (a cell\nreference, a block anchor, a layer name).",
+          "default": null
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    "Permission": {
+      "description": "What may be done to an item, the document, or the template itself. Each\nmaps onto a family of engine operations (`paged-mutate`'s\n`apply::permit`).",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "item.move",
+            "item.resize",
+            "item.rotate",
+            "item.flip",
+            "item.delete",
+            "item.duplicate",
+            "appearance.fill",
+            "appearance.stroke",
+            "appearance.effects",
+            "appearance.opacity"
+          ]
+        },
+        {
+          "description": "The item can be selected at all; without it, it is scenery.",
+          "type": "string",
+          "const": "select"
+        },
+        {
+          "description": "Insert and delete text in the story.",
+          "type": "string",
+          "const": "text.edit"
+        },
+        {
+          "description": "Character and paragraph formatting in the story.",
+          "type": "string",
+          "const": "text.style"
+        },
+        {
+          "description": "Replace the placed image.",
+          "type": "string",
+          "const": "image.replace"
+        },
+        {
+          "description": "Move and scale the image inside its frame.",
+          "type": "string",
+          "const": "image.crop"
+        },
+        {
+          "description": "Change z-order, layer or container.",
+          "type": "string",
+          "const": "item.restack"
+        },
+        {
+          "description": "Show or hide the item.",
+          "type": "string",
+          "const": "item.visibility"
+        },
+        {
+          "description": "Every other attribute of the item: corners, text-frame options, …",
+          "type": "string",
+          "const": "appearance.other"
+        },
+        {
+          "description": "Create new items.",
+          "type": "string",
+          "const": "document.add-item"
+        },
+        {
+          "description": "Add, remove, move and set up pages, parents, sections and guides.",
+          "type": "string",
+          "const": "document.pages"
+        },
+        {
+          "description": "Create or change styles, swatches, variables and other document\nresources.",
+          "type": "string",
+          "const": "document.styles"
+        },
+        {
+          "description": "Document metadata other plugins keep (`x-paged:<plugin>` labels).",
+          "type": "string",
+          "const": "document.metadata"
+        },
+        {
+          "description": "Export the document: write it out as a PDF, an IDML package or an\nSVG (engine ADR 1399). Saving it to its host is not exporting it.",
+          "type": "string",
+          "const": "document.export"
+        },
+        {
+          "description": "Write the template policy itself: the `x-paged:template` labels, the\nnames of field items, tags that mark fields.",
+          "type": "string",
+          "const": "template.author"
+        }
+      ]
+    },
+    "FieldTarget": {
+      "description": "A further item a field's value goes to (engine ADR 1399): the same\nvalue, with its own fit check.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "description": "The item, by its IDML `Name` (as an alternates member is named).",
+          "type": "string"
+        },
+        "place": {
+          "description": "The author's name for where it is (`Back`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "item"
+      ]
+    },
+    "MakeAlternates": {
+      "description": "The payload of `makeAlternates`: the items as one field's alternates, the\nfirst of them shown.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "items",
+        "field"
+      ]
+    },
+    "CutPathAt": {
+      "description": "The payload of `cutPathAt`: the path of `item` cut at `point`.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "point": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "page": {
+          "description": "The page `point` is on, of the item's spread; absent: the item's own.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PageId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tolerance": {
+          "description": "How far from the path `point` may be; absent: 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        }
+      },
+      "required": [
+        "item",
+        "point"
+      ]
+    },
+    "InsertBarcode": {
+      "description": "The payload of `insertBarcode`: `data` drawn as a symbol, one group of\nblack shapes on a page.",
+      "type": "object",
+      "properties": {
+        "pageId": {
+          "$ref": "#/$defs/PageId"
+        },
+        "symbology": {
+          "description": "`ean13`, `upca`, `code128` or `qr`.",
+          "type": "string"
+        },
+        "data": {
+          "type": "string"
+        },
+        "quietZone": {
+          "description": "Light modules on each side beyond the symbology's own quiet zone.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "width": {
+          "description": "Its size; absent: 108 square for a `qr`, 72 high for the others and\n150 wide (`code128` 180).",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "height": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float"
+        },
+        "center": {
+          "description": "Its centre on the page; absent: the page's.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "pageId",
+        "symbology",
+        "data"
+      ]
+    },
+    "RedefineStyle": {
+      "description": "The payload of `redefineStyle`: a paragraph style takes the formatting of\nthe text at an address.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "The text's address, a `storyRange:`.",
+          "type": "string"
+        },
+        "style": {
+          "description": "The paragraph style's address; absent: the text's own.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "CreateParagraphStyleFrom": {
+      "description": "The payload of `createParagraphStyleFrom`: a paragraph style with the\nformatting of the text at an address, based on the style that text begins\nwith.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "The text's address, a `storyRange:`.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "apply": {
+          "description": "Put the text's paragraphs in the new style.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "name"
+      ]
+    },
+    "FormatText": {
+      "description": "The payload of `formatText`: properties of the text a selection covers. A\ncharacter property goes on the selected characters, or on the word a caret\ntouches; a paragraph property on every paragraph the selection touches.",
+      "type": "object",
+      "properties": {
+        "storyId": {
+          "type": "string"
+        },
+        "start": {
+          "description": "The selection in caret offsets, `insertText`'s; both ends the same: a\ncaret.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "cell": {
+          "description": "The table cell the selection is in.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextCellAddr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TextWrite"
+          }
+        }
+      },
+      "required": [
+        "storyId",
+        "start",
+        "end",
+        "writes"
+      ]
+    },
+    "TextWrite": {
+      "description": "One property `formatText` writes.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "extent": {
+          "description": "A character property on the whole paragraphs (a leading, say);\nabsent: on the selected characters.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextExtent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "value"
+      ]
+    },
+    "TextExtent": {
+      "description": "What `formatText` writes a character property to.",
+      "oneOf": [
+        {
+          "description": "Every paragraph the selection touches, whole.",
+          "type": "string",
+          "const": "paragraphs"
         }
       ]
     }

@@ -169,6 +169,9 @@ export function generate(schemaText) {
 
   /** → { type: ValueType, nullable } */
   function typeOf(input, depth, at) {
+    // Any JSON at all: a schema that only describes and defaults.
+    if (Object.keys(input).every((k) => k === "description" || k === "default"))
+      return { type: OPAQUE(), nullable: input.default === null };
     const { rest: s, nullable } = stripNull(input);
     if (typeof s.$ref === "string") {
       const name = refName(s, at);

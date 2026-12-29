@@ -744,7 +744,6 @@
         "apps/editor/apps/canvas/src/contract/assess.ts",
         "apps/editor/apps/canvas/src/panels/output/export-center-panel.tsx",
         "apps/editor/packages/shell/src/chrome/export-pdf/options.ts",
-        "apps/editor/packages/shell/src/chrome/export-pdf/presets.ts",
         "modules/publish/packages/publish-bundle/src/commands.ts"
       ]
     },
