@@ -185,6 +185,8 @@ _Status note (2026-10-02): this section predates the implementation. The crates 
 
 #### 4.1.1 Hit-testing (`crates/hit-test`)
 
+Since 2026-12-29 ([ADR 1260](../adr/1260-live-selection-geometry-and-handle-rules.md), engine ADR 1518) an item thinner than 8 screen px is hit 4 px beside its middle (HT-09: a line), an item on the pasteboard is hit from the nearest page, a side shorter than 24 px has its handles outside the box (HT-02), the threading ports stand beside the corner handles at any zoom (HT-07: `packages/shell/test/overlays/threading-ports.dom.test.tsx`), and a guide is taken with the Selection tools only (HT-08).
+
 | ID               | Test                                                                                                      | Assertion                                                                                              |
 | ---------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | HT-01            | Point inside frame body                                                                                   | Returns frame ID, region=Body                                                                          |
@@ -242,6 +244,8 @@ every drag and point tool, and every snap line names its target (`UXI-T12`,
 
 #### 4.1.4 Constraint & transform resolution (`crates/transform`)
 
+TR-08 is decided (engine ADR 1518): past the opposite edge the box continues on the other side, a path and a group's members come out mirrored, and the bounds shown and written always run from top and left to bottom and right (`tests/it/gesture_geometry.rs`).
+
 | ID               | Test                                                                          | Assertion                                                                                                      |
 | ---------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | TR-01            | Shift-constrained move                                                        | Output locked to dominant axis; axis can flip mid-drag when the other delta becomes dominant                   |
@@ -258,6 +262,8 @@ every drag and point tool, and every snap line names its target (`UXI-T12`,
 | TR-12 (property) | Constrained outputs satisfy constraint predicate exactly                      | e.g. `                                                                                                         | w/h − w0/h0 | < ε` under Shift |
 
 #### 4.1.5 Drawing & gridify (`crates/draw`)
+
+Since 2026-12-29 ([ADR 1260](../adr/1260-live-selection-geometry-and-handle-rules.md)) the Rectangle, Ellipse, Polygon and Line tools and the Type tool's frame share one press (`packages/tools/src/handlers/draw-press.ts`): both points snap, the size stands beside the pointer, DR-04 is built, and a press on the pasteboard draws there. Backspace and Delete take back the Pen's last point (`packages/tools/test/draw-press.test.ts`, `pen-pencil-type-tools.test.ts`).
 
 | ID               | Test                                                                              | Assertion                                                                                                                           |
 | ---------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -293,6 +299,8 @@ view's rotation, and a rotation shows its angle (`tests/e2e/uxi-geometry.spec.ts
 
 #### 4.1.7 Text threading, guides, pan/zoom
 
+A guide moves once its press has travelled 4 screen px and keeps its distance to the pointer; a click on it, or a `pointercancel`, leaves it where it is. A port acts on a click. Guides and threads land under the pointer in a turned view too ([ADR 1260](../adr/1260-live-selection-geometry-and-handle-rules.md); `packages/shell/test/chrome/spread-rulers.dom.test.tsx`, `test/cockpit/loaded-thread.dom.test.tsx`). A move, a resize, a marquee and a tool's drag scroll the view within 20 px of the canvas's edge.
+
 | ID    | Test                                                 | Assertion                                                                                                                         |
 | ----- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | TH-01 | Click out-port → click target frame                  | Thread link created; single Operation                                                                                             |
@@ -327,6 +335,8 @@ Run with `@playwright/experimental-ct-react`: each component/controller mounts i
 
 #### Input normalization (`editor/src/input`)
 
+Decided 2026-12-29 ([ADR 1260](../adr/1260-live-selection-geometry-and-handle-rules.md); `apps/canvas/test/tools/press-rules.dom.test.tsx`): another pointer than the press's own is ignored unless two touches make a pinch (IN-02), a modifier acts when its key goes down or up (IN-04), one notch of a mouse wheel zooms by 1.25 and a pinch follows the fingers (IN-07), and the right button opens no menu while a press previews something (IN-09).
+
 | ID    | Test                                                              | Assertion                                                                                                                                              |
 | ----- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | IN-01 | PointerEvent → InputSample mapping                                | Buttons, coalesced events expanded (`getCoalescedEvents`), pressure, device type, `pointerId`                                                          |
@@ -341,6 +351,8 @@ Run with `@playwright/experimental-ct-react`: each component/controller mounts i
 | IN-10 | Tape recorder                                                     | Record → serialize → replay produces identical InputSample stream                                                                                      |
 
 #### GestureController & UI feedback
+
+GC-04 holds since 2026-12-29: the frame, the handles, the ports and the X, Y, W and H fields read the engine's place of the selection after every pointer sample, and keep it until the committed one is there ([ADR 1260](../adr/1260-live-selection-geometry-and-handle-rules.md); `apps/canvas/test/tools/live-geometry.dom.test.tsx`).
 
 | ID    | Test                                                          | Assertion                                                                                               |
 | ----- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |

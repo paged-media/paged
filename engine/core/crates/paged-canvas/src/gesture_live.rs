@@ -81,7 +81,7 @@ impl CanvasModel {
     }
 
     /// The copies an Alt-drag made are the selection it leaves (engine ADR
-    /// 193, amendment 2).
+    /// 193, amendment 3).
     pub(crate) fn select_copies(&mut self, session: &GestureSession, copies: &[(NodeId, NodeId)]) {
         let selected = copies_of(&session.targets, copies);
         if !selected.is_empty() {

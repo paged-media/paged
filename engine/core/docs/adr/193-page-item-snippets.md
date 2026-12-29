@@ -80,3 +80,10 @@ all by the same offset, one undo step); a selection that cannot be copied whole 
 press with Alt held (`GestureFailure::DuplicateRefused { id, reason }`), and Alt pressed during
 the drag keeps it a move whose updates say why (`duplicateRefused`). Copy and Paste still take
 the items of one spread.
+
+## Amendment 3 (2026-12-29): the copies are the selection
+
+[ADR 1518](1518-a-gesture-says-where-its-targets-are.md). The commit of an Alt-drag selects the
+copies it made, one or several and across spreads, so what the user does next is done to the copy
+that was just placed. Before, the originals stayed selected. A host learns the ids by adding nothing
+to the engine's selection (`setElementSelection` with `add`), which answers the selection as it is.
