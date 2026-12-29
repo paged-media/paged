@@ -867,6 +867,7 @@ export {
   confirmDiscard,
   confirmClose,
   confirmReplace,
+  resolveContexts,
   isReplaceDeclined,
   replaceConfirmText,
   replaceDeclinedError,
@@ -1773,6 +1774,15 @@ export {
   type UnpreparedAnswer,
 } from "./state/unprepared";
 export { UnpreparedDialog } from "./chrome/file-dialogs/UnpreparedDialog";
+// Editor ADR 1250, amendment 4 — the library holds a newer version of the
+// document than the one that was opened.
+export {
+  LIBRARY_MOVED_QUESTION,
+  type LibraryMovedAnswer,
+  type LibraryMovedRequest,
+  type PendingLibraryMoved,
+} from "./state/library-moved";
+export { LibraryMovedDialog } from "./chrome/file-dialogs/LibraryMovedDialog";
 export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
 export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
 
@@ -1799,6 +1809,7 @@ export {
   setCurrentLibraryRef,
   setLibrary,
   subscribeLibrary,
+  type LibraryCommit,
 } from "./state/library-document";
 
 export {

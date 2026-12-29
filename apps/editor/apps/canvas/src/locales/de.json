@@ -6551,5 +6551,8 @@
   "app.printCheck.spot": "Die Volltonfarbe {name} erhält eine eigene Druckplatte.",
   "app.printCheck.rgb": "{count, plural, one {# RGB-Bild wird} other {# RGB-Bilder werden}} in die Ausgabebedingung umgewandelt.",
   "app.printCheck.fontEmbedding": "Die Lizenz von {font} ({styles}) verbietet das Einbetten in ein PDF.",
-  "app.printCheck.overprintWhite": "{count, plural, one {# weißes Objekt überdruckt und verschwindet} other {# weiße Objekte überdrucken und verschwinden}} im Druck."
+  "app.printCheck.overprintWhite": "{count, plural, one {# weißes Objekt überdruckt und verschwindet} other {# weiße Objekte überdrucken und verschwinden}} im Druck.",
+  "app.librarySave.moved": "die Bibliothek dieses Browsers hat eine neuere Version des Dokuments, die nach dem Öffnen hier gespeichert wurde",
+  "app.savePaged.newerKept": "die neuere Version in der Bibliothek wurde behalten",
+  "app.variants.promotedOnly": "{name} ist jetzt das Hauptlayout."
 }

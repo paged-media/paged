@@ -46,7 +46,7 @@ import {
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { keepBefore } from "../checkpoints/checkpoints";
+import { mayReplaceOpen } from "../checkpoints/checkpoints";
 import { openSideDocument } from "../compare/side-engine";
 import { layoutFacts, readLayoutFacts } from "./layouts";
 import {
@@ -72,6 +72,7 @@ const M = defineMessages("app.variants", {
   beforePromote: "Before promoting {name}",
   promoted:
     "{name} is the main layout now. What was open is kept as the checkpoint {before}.",
+  promotedOnly: "{name} is the main layout now.",
   apply: "apply shared changes to {name}",
   applied:
     "{count, plural, one {# shared change} other {# shared changes}} applied to {name}, as a new version of it.",
@@ -152,19 +153,24 @@ export async function promoteVariant(
 ): Promise<boolean> {
   const { library, doc } = libraryDoc(paged);
   const before = t(M.beforePromote, { name: variant.name });
-  await keepBefore(paged, before);
+  const action = t(M.promote, { name: variant.name });
+  const may = await mayReplaceOpen(paged, before, action);
+  if (may === "stay") return false;
   await library.promoteVariant(doc.id, variant.slug);
   const opened = await openLibraryDocument(paged, doc, {
-    action: t(M.promote, { name: variant.name }),
+    action,
     confirmed: true,
     replace: true,
   });
   if (opened)
     operationFeedbackOf(paged.scope).report({
-      action: t(M.promote, { name: variant.name }),
+      action,
       outcome: "success",
       prominent: true,
-      title: t(M.promoted, { name: variant.name, before }),
+      title:
+        may === "kept"
+          ? t(M.promoted, { name: variant.name, before })
+          : t(M.promotedOnly, { name: variant.name }),
       key: "paged.variants|promote",
       source: "paged.variants",
     });

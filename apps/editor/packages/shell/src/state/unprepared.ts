@@ -23,7 +23,7 @@
 // instead. The app's `prepareDocument` asks, the shell's
 // `UnpreparedDialog` renders.
 
-import { scoped, type EditorScope } from "./editor-scope";
+import { defineQuestion, type PendingQuestion } from "./question";
 
 /** What the document was being prepared for. */
 export type PreparePurpose =
@@ -46,72 +46,21 @@ export interface UnpreparedRequest {
  *  writes a copy, and the document stays unsaved. */
 export type UnpreparedAnswer = "retry" | "keep" | "proceed";
 
-export interface PendingUnprepared extends UnpreparedRequest {
-  readonly id: number;
-  /** Settle the question; the first answer wins. */
-  answer(answer: UnpreparedAnswer): void;
-}
+export type PendingUnprepared = PendingQuestion<
+  UnpreparedRequest,
+  UnpreparedAnswer
+>;
 
-const UNPREPARED = scoped("unprepared", () => ({
-  seq: 0,
-  surfaces: 0,
-  queue: [] as PendingUnprepared[],
-  listeners: new Set<() => void>(),
-}));
+const UNPREPARED = defineQuestion<UnpreparedRequest, UnpreparedAnswer>(
+  "unprepared",
+  "keep",
+);
 
-export function subscribeUnprepared(
-  scope: EditorScope,
-  listener: () => void,
-): () => void {
-  const { listeners } = scope.get(UNPREPARED);
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
-
-/** The question waiting for its answer, oldest first. */
-export function currentUnprepared(
-  scope: EditorScope,
-): PendingUnprepared | null {
-  return scope.get(UNPREPARED).queue[0] ?? null;
-}
-
-/** The dialog that renders the question. Returns the detach; a surface
- *  going away answers Keep editing. */
-export function attachUnpreparedSurface(scope: EditorScope): () => void {
-  const st = scope.get(UNPREPARED);
-  st.surfaces += 1;
-  let attached = true;
-  return () => {
-    if (!attached) return;
-    attached = false;
-    st.surfaces -= 1;
-    if (st.surfaces === 0) for (const p of [...st.queue]) p.answer("keep");
-  };
-}
-
-/** Ask. Null when no dialog is mounted. */
-export function askUnprepared(
-  scope: EditorScope,
-  request: UnpreparedRequest,
-): Promise<UnpreparedAnswer> | null {
-  const st = scope.get(UNPREPARED);
-  if (st.surfaces === 0) return null;
-  const changed = () => {
-    for (const l of [...st.listeners]) l();
-  };
-  return new Promise((resolve) => {
-    const pending: PendingUnprepared = {
-      ...request,
-      id: ++st.seq,
-      answer(answer) {
-        const at = st.queue.indexOf(pending);
-        if (at === -1) return;
-        st.queue.splice(at, 1);
-        resolve(answer);
-        changed();
-      },
-    };
-    st.queue.push(pending);
-    changed();
-  });
-}
+export const {
+  subscribe: subscribeUnprepared,
+  current: currentUnprepared,
+  /** A surface going away answers Keep editing. */
+  attach: attachUnpreparedSurface,
+  /** Null when no dialog is mounted. */
+  ask: askUnprepared,
+} = UNPREPARED;

@@ -2042,5 +2042,12 @@
   "shell.unprepared.saveCopy": "Kopie ohne diesen Teil speichern",
   "shell.unprepared.switchAnyway": "Ohne diesen Teil wechseln",
   "shell.directLayout.allPanelsWords": "Bedienfeld suchen",
-  "shell.frameContent.embeddedPicture": "Eingebettetes Bild"
+  "shell.frameContent.embeddedPicture": "Eingebettetes Bild",
+  "shell.libraryMoved.title": "Dokument wurde anderswo geändert",
+  "shell.libraryMoved.lead": "{name} hat in der Bibliothek dieses Browsers eine neuere Version ({time}). Sie wurde gespeichert, nachdem Sie das Dokument hier geöffnet haben, zum Beispiel in einem anderen Tab. Sie wurde nicht überschrieben, und noch ist nichts gespeichert.",
+  "shell.libraryMoved.leadUndated": "{name} hat in der Bibliothek dieses Browsers eine neuere Version. Sie wurde gespeichert, nachdem Sie das Dokument hier geöffnet haben, zum Beispiel in einem anderen Tab. Sie wurde nicht überschrieben, und noch ist nichts gespeichert.",
+  "shell.libraryMoved.note": "„Beide behalten“ speichert Ihre Arbeit als eigenes Dokument, {copy}. „Trotzdem speichern“ macht sie zur neuesten Version; die andere bleibt im Verlauf.",
+  "shell.libraryMoved.cancel": "Abbrechen",
+  "shell.libraryMoved.saveAnyway": "Trotzdem speichern",
+  "shell.libraryMoved.keepBoth": "Beide behalten"
 }

@@ -28,7 +28,9 @@
 //   3. an embedding host's `save` action takes them, and that is all;
 //   4. otherwise a commit in the local library (ADR 180) — alongside,
 //      never instead of, the file: a library failure is noted and the file
-//      write goes on;
+//      write goes on. When another tab saved the document since it was
+//      opened here, the person is asked first (`library-save.ts`), and a
+//      cancelled question writes nothing anywhere;
 //   5. a write to the document's file: the one it was opened from (A5) or
 //      the one just chosen (Save a working copy, Direct Layout 13.11);
 //   6. otherwise — no file — a download, named as one, unless the library
@@ -62,7 +64,6 @@ import type { SaveStateStore } from "@paged-media/repository";
 import {
   askWorkingCopy,
   canChooseSaveLocation,
-  commitSave,
   documentScopeOf,
   documentSessionOf,
   documentSessionsOf,
@@ -91,6 +92,7 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { documentRevision } from "../embed/revision";
+import { commitToLibrary, copyBaseName } from "./library-save";
 import { prepareDocument, type Preparer } from "./prepare-document";
 
 const M = defineMessages("app.savePaged", {
@@ -98,6 +100,7 @@ const M = defineMessages("app.savePaged", {
   save: "save",
   saveCopy: "save a copy",
   noLocation: "no location was chosen",
+  newerKept: "the newer version in the library was kept",
   copySaved: "Saved a copy as {name}",
   copyDownload: "Download started: {name}",
   updateFile: "update {name}",
@@ -166,7 +169,7 @@ const pagedName = (baseName: string): string =>
 
 /** The name Save a copy suggests: `Annual-copy.paged`. */
 export const copyName = (fileName: string): string =>
-  `${fileName.replace(/\.paged$/i, "")}-copy.paged`;
+  `${copyBaseName(fileName)}.paged`;
 
 const MIME = "application/x-paged+zip";
 
@@ -280,11 +283,15 @@ function resolveFileConflict(scope: EditorScope): void {
 
 /** A save the person called off: said once, the document unchanged (the
  *  open follow-up of A5: a cancelled question used to report nothing). */
-function reportCancelled(scope: EditorScope, action: string): void {
+function reportCancelled(
+  scope: EditorScope,
+  action: string,
+  reason = t(M.noLocation),
+): void {
   operationFeedbackOf(scope).report({
     action,
     outcome: "canceled",
-    reason: t(M.noLocation),
+    reason,
     document: "unchanged",
     source: "paged.save",
     prominent: true,
@@ -386,7 +393,8 @@ async function writeCopy(ctx: SavePagedContext, whole = false): Promise<void> {
   // document's destination and state as they were.
   const bytes = await ctx.client.exportPaged();
   if (where.kind === "library") {
-    await commitSave(scope, bytes.slice(), suggested);
+    if ((await commitToLibrary(scope, bytes, suggested)) === "canceled")
+      reportCancelled(scope, t(M.saveCopy), t(M.newerKept));
     return;
   }
   const feedback = operationFeedbackOf(scope);
@@ -519,7 +527,14 @@ async function runSave(
   let inLibrary = false;
   try {
     const as = (chosen?.kind === "library" && chosen.name) || baseName;
-    if (await commitSave(scope, bytes.slice(), as)) {
+    const kept = await commitToLibrary(scope, bytes, as);
+    if (kept === "canceled") {
+      // Nothing is written anywhere: the document stays as edited as it was.
+      report.dispatch({ type: "save-canceled" });
+      reportCancelled(scope, t(M.save), t(M.newerKept));
+      return;
+    }
+    if (kept) {
       inLibrary = true;
       report.dispatch({ type: "stored", destination: { kind: "library" } });
     }
