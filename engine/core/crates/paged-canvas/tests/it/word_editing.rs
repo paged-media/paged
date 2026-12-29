@@ -315,7 +315,8 @@ fn a_replace_says_what_it_puts_in_and_takes_the_hits_asked_for__feat__doc_word_f
     {
         frame.locked = true;
     }
-    assert!(m.hits_to_replace(&all).unwrap().is_empty());
+    let left = m.hits_to_replace(&all).unwrap();
+    assert!(left.is_empty(), "{left:?}");
     assert!(m.apply_mutation(&Mutation::FindReplace(all)).is_err());
 }
 

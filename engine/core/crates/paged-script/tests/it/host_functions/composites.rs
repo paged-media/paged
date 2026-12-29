@@ -317,6 +317,7 @@ fn artboards() {
         &mut m,
         "paged.lookup({ kind: 'artboardGrid', columns: 1, spacing: 20 })",
     ));
+    let grid = &grid["answer"];
     assert_eq!(grid.as_array().map(Vec::len), Some(2), "{grid}");
     assert_eq!(grid[1]["originPt"][1].as_f64(), Some(420.0));
     throws(
@@ -389,7 +390,7 @@ fn cut_path_at() {
             shape.trim_start_matches("polygon:")
         ),
     ));
-    assert_eq!(seen, serde_json::json!([150.0, 100.0]));
+    assert_eq!(seen["answer"], serde_json::json!([150.0, 100.0]));
     let cut = |at: &str| format!("paged.cutPathAt({shape:?}, {at})");
     throws(&mut m, &cut("[150, 104]"), "not on its path");
     writes(

@@ -495,7 +495,8 @@ fn a_new_document_is_untitled_and_sized() {
     let info = app.info(doc).unwrap();
     assert_eq!((info.name.as_str(), info.pages), ("Untitled-1", 3));
     let model = app.model(doc).unwrap();
-    assert_eq!(model.pages()[0].size_pt, [595.28, 841.89]);
+    // 210 × 297 mm.
+    assert_eq!(model.pages()[0].size_pt, [595.2756, 841.8898]);
     assert_eq!(
         app.create(&NewDocument {
             size: Some("huge".into()),

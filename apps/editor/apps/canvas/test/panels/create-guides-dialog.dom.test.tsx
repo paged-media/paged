@@ -23,7 +23,7 @@
 // nothing.
 
 import { afterEach, describe, expect, test } from "bun:test";
-import type { PageSummary } from "@paged-media/client";
+import type { PageSummary, PlannedGuide } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
 import {
@@ -75,13 +75,17 @@ describe("Create guides…", () => {
     await h.typeInto(input("Rows Number"), "2");
     await h.typeInto(input("Columns Number"), "3");
     const [p] = (await h.client.collection("pages")) as PageSummary[];
-    const plan = planGuides(p!, {
+    // What the engine says it will make.
+    const grid = {
+      page: p!.selfId,
       rows: 2,
       rowGutter: 12,
       columns: 3,
       columnGutter: 12,
-      fit: "margins",
-    })!;
+      fit: "margins" as const,
+    };
+    const seen = await h.client.lookup({ kind: "guideGrid", grid });
+    const plan = seen.answer as PlannedGuide[];
     expect(plan).toHaveLength(6);
     // The preview draws them; nothing is written yet.
     expect(

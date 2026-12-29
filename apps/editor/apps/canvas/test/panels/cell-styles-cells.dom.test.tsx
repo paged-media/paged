@@ -135,7 +135,7 @@ const rows = (h: H) =>
   ]);
 
 /** The id of the cell style with this name. */
-async function styleNamed(h: PanelHarness, name: string): Promise<string> {
+async function styleNamed(h: H, name: string): Promise<string> {
   const styles = await h.client.collection<{ selfId: string; name: string }>(
     "cellStyles",
   );

@@ -305,6 +305,7 @@ function tableIds(): string[] {
     ...buildReflectCommands({
       objects: { batch: noop as never },
       selectionOf: () => [],
+      elementIdOf: () => null,
       openOptions: noop,
     }),
     ...buildBatchCommands(),

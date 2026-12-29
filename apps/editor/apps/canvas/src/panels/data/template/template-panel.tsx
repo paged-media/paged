@@ -112,7 +112,7 @@ const PREVIEW_WIDTHS: readonly [number, string][] = [
 type Kind = "text" | "image" | "visibility" | "module";
 
 /** What an author may let a filler do to an item beyond its field. */
-const EXTRA: readonly [string, string][] = [
+const EXTRA: readonly [Permission, string][] = [
   ["text.style", PANEL.allowFormat],
   ["image.crop", PANEL.allowCrop],
   ["item.move", PANEL.allowMove],
@@ -276,7 +276,9 @@ function FieldEditor({
   const [maxLength, setMaxLength] = useState(
     field?.constraints?.maxLength?.toString() ?? "",
   );
-  const [allow, setAllow] = useState<readonly string[]>(policy?.allow ?? []);
+  const [allow, setAllow] = useState<readonly Permission[]>(
+    policy?.allow ?? [],
+  );
   const [allowedStyles, setAllowedStyles] = useState<readonly string[]>(
     field?.constraints?.allowedStyles ?? [],
   );

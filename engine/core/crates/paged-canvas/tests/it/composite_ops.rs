@@ -45,12 +45,7 @@ const SPREADS: [&str; 2] = [
       <MarginPreference Top="20" Bottom="40" Left="30" Right="50" ColumnCount="1" ColumnGutter="12"/>
     </Page>
     <TextFrame Self="t" ParentStory="st" GeometricBounds="0 0 300 300" ItemTransform="1 0 0 1 30 20"/>
-    <Rectangle Self="a" ItemTransform="1 0 0 1 30 400"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>
-      <PathPointType Anchor="0 0" LeftDirection="0 0" RightDirection="0 0"/>
-      <PathPointType Anchor="100 0" LeftDirection="100 0" RightDirection="100 0"/>
-      <PathPointType Anchor="100 100" LeftDirection="100 100" RightDirection="100 100"/>
-      <PathPointType Anchor="0 100" LeftDirection="0 100" RightDirection="0 100"/>
-    </PathPointArray></GeometryPathType></PathGeometry></Properties></Rectangle>
+    <Rectangle Self="a" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 30 400"/>
     <Rectangle Self="b" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 60 420"/>
     <Oval Self="o" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 80 430"/>
     <Rectangle Self="k" GeometricBounds="0 0 60 60" ItemTransform="1 0 0 1 300 500">
@@ -59,7 +54,14 @@ const SPREADS: [&str; 2] = [
     </Rectangle>
     <GraphicLine Self="w" GeometricBounds="0 0 10 10" ItemTransform="1 0 0 1 10 10"/>
   </Spread>"#,
-    r#"<Spread Self="s2" PageCount="1"><Page Self="p2" GeometricBounds="0 0 500 300"/></Spread>"#,
+    r#"<Spread Self="s2" PageCount="1"><Page Self="p2" GeometricBounds="0 0 500 300"/>
+    <Polygon Self="q" ItemTransform="1 0 0 1 30 400"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>
+      <PathPointType Anchor="0 0" LeftDirection="0 0" RightDirection="0 0"/>
+      <PathPointType Anchor="100 0" LeftDirection="100 0" RightDirection="100 0"/>
+      <PathPointType Anchor="100 100" LeftDirection="100 100" RightDirection="100 100"/>
+      <PathPointType Anchor="0 100" LeftDirection="0 100" RightDirection="0 100"/>
+    </PathPointArray></GeometryPathType></PathGeometry></Properties></Polygon>
+  </Spread>"#,
 ];
 
 /// A paragraph with a bold run, then a table of two rows and three columns.
@@ -111,6 +113,12 @@ fn as_author(m: &mut CanvasModel) {
 
 fn rect(id: &str) -> ElementId {
     ElementId::Rectangle(id.into())
+}
+
+/// The second spread's polygon: an upright square of 100 pt. A box keeps no
+/// path of its own.
+fn square() -> ElementId {
+    ElementId::Polygon("q".into())
 }
 
 fn get(m: &CanvasModel, address: &str, path: &str) -> Value {
@@ -428,19 +436,19 @@ fn a_live_star_keeps_its_points_and_inset() {
 fn anchors_move_on_the_page_whatever_the_path_is_turned_by() {
     let mut m = load();
     m.apply_mutation(&Mutation::MoveFrame {
-        frame_id: "a".into(),
+        frame_id: "q".into(),
         transform: [0.0, 1.0, -1.0, 0.0, 200.0, 100.0],
     })
     .expect("turns");
     let edit = |anchors: &[u32], edit| {
         Mutation::EditAnchors(EditAnchors {
-            item: rect("a"),
+            item: square(),
             anchors: anchors.to_vec(),
             edit,
         })
     };
     let on_page = |m: &CanvasModel| -> Vec<[f32; 2]> {
-        let path = m.path_anchors(&rect("a")).expect("a path");
+        let path = m.path_anchors(&square()).expect("a path");
         let [a, b, c, d, x, y] = path.item_transform.expect("turned");
         let to = |[px, py]: [f32; 2]| [a * px + c * py + x, b * px + d * py + y];
         path.anchors.iter().map(|p| to(p.anchor)).collect()
@@ -585,9 +593,9 @@ fn a_composite_in_a_batch_sees_what_came_before_it() {
     );
 }
 
-fn cut(item: &str, point: [f32; 2], tolerance: f32) -> Mutation {
+fn cut(point: [f32; 2], tolerance: f32) -> Mutation {
     Mutation::CutPathAt(CutPathAt {
-        item: rect(item),
+        item: square(),
         point,
         page: None,
         tolerance: Some(tolerance),
@@ -621,7 +629,7 @@ fn contours(m: &CanvasModel, item: &ElementId) -> Vec<(Vec<[f32; 2]>, bool)> {
 
 #[test]
 fn a_path_is_cut_where_a_point_lies_on_it() {
-    // The box of `a` runs from (30, 400) to (130, 500).
+    // The square runs from (30, 400) to (130, 500).
     let mut m = load();
     // Beside the top edge, on the edge that closes the path, and an anchor.
     for (point, at) in [
@@ -630,14 +638,14 @@ fn a_path_is_cut_where_a_point_lies_on_it() {
         ([131.0, 401.0], [130.0, 400.0]),
     ] {
         let query = paged_canvas::lookup::LookupQuery::PathCut {
-            cut: match cut("a", point, 2.0) {
+            cut: match cut(point, 2.0) {
                 Mutation::CutPathAt(c) => c,
                 _ => unreachable!(),
             },
         };
         let answer = m.lookup(&query);
-        once(&mut m, cut("a", point, 2.0));
-        let open = contours(&m, &rect("a"));
+        once(&mut m, cut(point, 2.0));
+        let open = contours(&m, &square());
         let [(points, true)] = &open[..] else {
             panic!("one open path: {open:?}");
         };
@@ -653,13 +661,13 @@ fn a_path_is_cut_where_a_point_lies_on_it() {
         m.undo().expect("an undo");
     }
     // An open one becomes two; its end cannot be cut.
-    m.apply_mutation(&cut("a", [70.0, 400.0], 1.0)).unwrap();
-    m.apply_mutation(&cut("a", [130.0, 450.0], 1.0)).unwrap();
-    let two = contours(&m, &rect("a"));
+    m.apply_mutation(&cut([70.0, 400.0], 1.0)).unwrap();
+    m.apply_mutation(&cut([130.0, 450.0], 1.0)).unwrap();
+    let two = contours(&m, &square());
     assert_eq!(two.len(), 2, "{two:?}");
     assert!(two.iter().all(|(_, open)| *open));
-    assert!(refusal(&mut m, cut("a", [70.0, 400.0], 1.0)).contains("an end of the path"));
-    assert!(refusal(&mut m, cut("a", [80.0, 450.0], 5.0)).contains("not on its path"));
+    assert!(refusal(&mut m, cut([70.0, 400.0], 1.0)).contains("an end of the path"));
+    assert!(refusal(&mut m, cut([80.0, 450.0], 5.0)).contains("not on its path"));
     let oval = Mutation::CutPathAt(CutPathAt {
         item: ElementId::Oval("o".into()),
         point: [80.0, 480.0],

@@ -100,7 +100,7 @@ fn text_cases(c: &mut Vec<Case>) {
         );
         Mutation::ClearOverrides { address: text }
     }));
-    c.push(paints("RedefineStyle", "text", |m| {
+    c.push(paints("RedefineStyle", "styles-cascade", |m| {
         let text = first_letter(m);
         set(
             m,

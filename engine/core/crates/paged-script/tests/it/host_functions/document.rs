@@ -492,7 +492,7 @@ fn move_guide() {
     throws(
         &mut m,
         &format!("paged.moveGuide({g:?}, Symbol('p'))"),
-        "position:",
+        SYMBOL_TO_STRING,
     );
     writes(&mut m, &format!("paged.moveGuide({g:?}, 216)"), "true");
     assert!(ok(&mut m, "paged.collection('spreads')").contains("216"));

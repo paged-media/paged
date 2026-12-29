@@ -36,27 +36,30 @@ impl CanvasModel {
             let past_end = overset.contains(&hit.story_id)
                 && crate::geometry::laid_out_end(&self.built, &hit.story_id)
                     .is_none_or(|end| hit.start >= end);
-            let Some(at) = at.filter(|_| !past_end) else {
-                hit.skip = past_end.then_some(FindSkip::Overset);
+            if past_end {
+                hit.skip = Some(FindSkip::Overset);
                 continue;
-            };
-            hit.page_id = Some(at.page_id.0.clone());
-            hit.frame_id = at.frame_id.clone();
-            let Some(frame_id) = at.frame_id.as_deref() else {
-                continue;
+            }
+            hit.page_id = at.as_ref().map(|at| at.page_id.0.clone());
+            hit.frame_id = at.and_then(|at| at.frame_id);
+            // Where nothing is laid out (no font to set it in), its story's
+            // first frame says whether a change takes it.
+            let set_in = |f: &&paged_model::TextFrame| match &hit.frame_id {
+                Some(id) => f.self_id.as_ref() == Some(id),
+                None => f.parent_story.as_ref() == Some(&hit.story_id),
             };
             let on_spread = self
                 .scene
                 .spreads
                 .iter()
                 .flat_map(|s| s.spread.text_frames.iter())
-                .find(|f| f.self_id.as_deref() == Some(frame_id));
+                .find(set_in);
             let frame = on_spread.or_else(|| {
                 self.scene
                     .master_spreads
                     .values()
                     .flat_map(|m| m.spread.text_frames.iter())
-                    .find(|f| f.self_id.as_deref() == Some(frame_id))
+                    .find(set_in)
             });
             let Some(frame) = frame else { continue };
             let layer = frame.item_layer.as_deref();
