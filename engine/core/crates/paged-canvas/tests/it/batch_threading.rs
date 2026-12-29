@@ -299,7 +299,7 @@ fn mint_in_one_batch(model: &mut CanvasModel, n: usize) -> Chain {
         ops.push(bind(&format!("f{i}")));
     }
     let out = model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .expect("mint batch");
     assert_eq!(out.minted.len(), n, "one mint per frame: {:?}", out.minted);
     let frames: Vec<String> = out
@@ -481,6 +481,7 @@ fn four_frames_linked_in_one_batch_thread_for_the_hit_test_and_the_build() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![link(a, b), link(b, c), link(c, d)],
+            label: None,
         })
         .expect("three links in one batch");
     eprintln!(
@@ -497,6 +498,7 @@ fn four_frames_linked_in_one_batch_thread_for_the_hit_test_and_the_build() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![pour(chain.head_story()), style(chain.head_story())],
+            label: None,
         })
         .expect("pour + style in one batch");
     assert_threaded(&model, &chain, "after the pour batch");
@@ -548,6 +550,7 @@ fn link_relayer_and_pour_in_one_mixed_batch_thread_for_the_hit_test_and_the_buil
                 move_to_layer(b, "layer-2"),
                 pour(chain.head_story()),
             ],
+            label: None,
         })
         .expect("link + relayer + pour in one batch");
     eprintln!(
@@ -620,12 +623,14 @@ fn four_frames_on_a_sparse_id_document_linked_in_one_batch_thread_for_the_hit_te
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![link(a, b), link(b, c), link(c, d)],
+            label: None,
         })
         .expect("three links in one batch");
     assert_threaded(&model, &chain, "after the link batch");
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![pour(chain.head_story()), style(chain.head_story())],
+            label: None,
         })
         .expect("pour + style in one batch");
     assert_threaded(&model, &chain, "after the pour batch");

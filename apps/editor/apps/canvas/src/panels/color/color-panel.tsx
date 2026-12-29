@@ -75,7 +75,7 @@ import {
   useBindingProviderHost,
   useCanvasClient,
   useColorDestination,
-  useDocumentMeta,
+  useNewObjectPaint,
   usePaintTarget,
   useProviderProperty,
   writeSelectionProperty,
@@ -407,13 +407,11 @@ function DocumentColourMixer({
 }) {
   const strings = useStrings();
   const client = useCanvasClient();
-  const meta = useDocumentMeta();
+  const newObject = useNewObjectPaint();
   // The readout: the destination's colour, or with no destination the
-  // document's default fill.
+  // fill of the next object.
   const shownRef =
-    destination.target !== null
-      ? destination.value
-      : (meta?.defaultFillColor ?? null);
+    destination.target !== null ? destination.value : (newObject?.fill ?? null);
   // Mixer state — local channel values being authored. Seeds from a
   // neutral default; deliberately NOT slaved to the selection's swatch
   // (the mixer authors a NEW colour; the readout below reflects the

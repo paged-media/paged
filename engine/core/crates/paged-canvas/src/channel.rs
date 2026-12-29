@@ -517,31 +517,31 @@ pub enum MainToWorkerKind {
     /// default. Reply: `StepLabeled` (`labeled: false` when the step is no
     /// longer the top, or the write logged none).
     LabelStep { applied_seq: u64, label: String },
-    /// v77 (engine ADR 1030) — read the named undo timeline: the newest
-    /// `limit` undo steps (oldest first) and redo steps (next redo first);
-    /// absent = all of them. Reply: `UndoLog`.
+    /// v77 (engine ADR 1030) — the newest `limit` (absent: all) undo steps,
+    /// oldest first, and redo steps, next redo first. Reply: `UndoLog`.
     RequestUndoLog {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[tsify(optional)]
         limit: Option<u32>,
     },
-    /// v77 (engine ADR 1030) — undo every step down to and including the
-    /// step `applied_seq` (an `UndoLog.undo` entry), in one round trip.
-    /// Reply: `UndoApplied` (its `undoneSeq` is `applied_seq`, `steps` how
-    /// many were undone, `pageIds` every page they touched), or
+    /// v77 (engine ADR 1030) — undo down to and including the step
+    /// `applied_seq`. Reply: `UndoApplied` (`steps`: how many), or
     /// `MutationFailed` when that step is not on the undo log.
     UndoTo { applied_seq: u64 },
-    /// v77 (engine ADR 1030) — redo every step up to and including the
-    /// step `applied_seq` (an `UndoLog.redo` entry). Reply: `RedoApplied`
-    /// or `MutationFailed`, as for `UndoTo`.
+    /// v77 (engine ADR 1030) — redo up to and including the step
+    /// `applied_seq`. Reply: `RedoApplied`, or `MutationFailed` as above.
     RedoTo { applied_seq: u64 },
+    /// v93 (engine ADR 1030) — undo the caller's own last step and drop it,
+    /// so Redo does not offer it. Reply: `UndoApplied`, or `MutationFailed`
+    /// (`NotAmendable`) when another step, an undo or a redo came after it.
+    WithdrawStep { applied_seq: u64 },
+    /// v93 (engine ADR 1030) — the document as it is now is how it was made:
+    /// drop every undo and redo step. Reply: `UndoLog`, empty.
+    StartHistory,
     /// v77 (engine ADR 1030) — make the document what it was right after
-    /// the step `applied_seq` (`0`: before the oldest step on the undo
-    /// log), as ONE new undo step named `label` (default "Restore"): the
-    /// History panel's snapshot restore. The steps it walked over stay
-    /// recoverable — undoing the restore brings them back. Reply:
-    /// `MutationApplied` (its `appliedSeq` names the new step), or
-    /// `MutationFailed` when the step is on neither log or is current.
+    /// the step `applied_seq` (`0`: before the oldest), as ONE new undo
+    /// step named `label` (default "Restore"). Reply: `MutationApplied`,
+    /// or `MutationFailed` when the step is on neither log or is current.
     RestoreTo {
         applied_seq: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]

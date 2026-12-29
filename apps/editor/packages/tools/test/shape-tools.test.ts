@@ -69,7 +69,9 @@ describe("Rectangle tool", () => {
     // ONE batch: the insert, then its paint (`[Normal Graphics Frame]`:
     // no fill, a 1 pt Color/Black stroke), so the shape is one undo step.
     const commit = expectOneCommit(fake, mark);
-    expect(commit).toMatchObject({ mutation: { op: "batch" } });
+    expect(commit).toMatchObject({
+      mutation: { op: "batch", args: { label: "Draw rectangle" } },
+    });
     expect(ops(fake)).toEqual(["insertFrame", ...STROKE_PAINT]);
     const [insert, stroke, weight] = leaves(fake);
     expect(insert).toEqual({
@@ -119,6 +121,18 @@ describe("Rectangle tool", () => {
       .drag({ from: [72, 72], to: [216, 144] })
       .settle();
     expect(ops(fake)).toEqual(["insertFrame"]);
+  });
+
+  it("a fill chosen for new objects leaves the stroke black (the engine gives the fill) @level:gesture", async () => {
+    const { fake, g } = harness({
+      documentMeta: { defaultFillColor: "Color/Yellow" },
+    });
+    await g
+      .tool(() => createRectangleHandler())
+      .drag({ from: [72, 72], to: [216, 144] })
+      .settle();
+    expect(JSON.stringify(fake.mutations())).toContain("Color/Black");
+    expect(JSON.stringify(fake.mutations())).not.toContain("frameFillColor");
   });
 
   it("a document's own [Normal Graphics Frame] style is the paint @level:gesture", async () => {

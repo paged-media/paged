@@ -28,6 +28,7 @@ import {
   blockedByEditContext,
   refusalOf,
   refused,
+  verbText,
 } from "../report";
 import {
   type PageItemId,
@@ -107,7 +108,9 @@ export async function makeClippingMask(deps: ObjectCommandDeps): Promise<void> {
     deps.report("error", refused("Make clipping mask", plan.reason));
     return;
   }
-  const reply = await deps.client.mutate(asOneMutation(plan.ops));
+  const reply = await deps.client.mutate(asOneMutation(plan.ops), {
+    label: verbText("Make clipping mask"),
+  });
   const refusal = refusalOf(reply);
   if (refusal) {
     deps.report("error", refused("Make clipping mask", refusal));
@@ -197,7 +200,9 @@ export async function releaseClippingMask(
     })),
     ...releasePlan(frames, roots),
   ];
-  const reply = await deps.client.mutate(asOneMutation(ops));
+  const reply = await deps.client.mutate(asOneMutation(ops), {
+    label: verbText("Release clipping mask"),
+  });
   const refusal = refusalOf(reply);
   if (refusal) {
     deps.report("error", refused("Release clipping mask", refusal));

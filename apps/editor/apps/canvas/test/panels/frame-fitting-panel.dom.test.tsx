@@ -36,6 +36,7 @@ import {
   addr,
   allDisabled,
   batch,
+  named,
   bool,
   bounds,
   boundsCell,
@@ -609,7 +610,7 @@ describe("Frame Fitting panel: fitting once and the resize rule (Direct Layout 1
       args: { elementId: String(id.id), fit: "Proportionally" },
     });
     expect(h.mutations(from)).toEqual([
-      batch(fit(ids[0]!) as never, fit(ids[1]!) as never),
+      named("Fit the picture", fit(ids[0]!), fit(ids[1]!)),
     ] as never);
     for (const id of ids) {
       const picture = (await pictureBox(h, id))!;

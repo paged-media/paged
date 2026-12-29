@@ -204,7 +204,8 @@ fn anchored(m: &mut CanvasModel, crop: Option<[f32; 6]>) -> ElementId {
             value: Value::Transform(Some(t)),
         });
     }
-    m.apply_mutation(&Mutation::Batch { ops }).expect("batch");
+    m.apply_mutation(&Mutation::Batch { ops, label: None })
+        .expect("batch");
     let id = m.scene().stories[0].story.paragraphs[0].anchored_frames[0]
         .self_id
         .clone()
@@ -364,6 +365,7 @@ fn a_text_frame_has_no_picture_to_place() {
                 handle: "box".into(),
             },
         ],
+        label: None,
     })
     .expect("batch");
     let r = m.apply_mutation(&Mutation::SetElementProperty {
@@ -436,6 +438,7 @@ fn an_anchored_text_frame_lists_no_image_placement() {
             layout: None,
             cell: None,
         }],
+        label: None,
     })
     .expect("batch");
     let id = ElementId::Rectangle(

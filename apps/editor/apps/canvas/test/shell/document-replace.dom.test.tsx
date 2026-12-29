@@ -231,4 +231,38 @@ describe("SH-10 (UX audit F-01): a drop on an edited document asks first", () =>
     await invoked;
     expect((await s.client.documentMeta()).dirty).toBe(true);
   });
+
+  // Its margins were the document's first undo step: the first Cmd+Z in a
+  // new document took them away.
+  test("a new document's margins, columns and pages are no undo step", async () => {
+    covers("command:paged.file.new");
+    const s = await mountShell();
+    await act(async () => {
+      await s.registries.commands.invoke("paged.file.new", {
+        widthPt: 400,
+        heightPt: 600,
+        pages: 3,
+        columns: 2,
+        margins: { top: 36, bottom: 48, inside: 40, outside: 30 },
+      });
+    });
+    await settle();
+    const pages = async () =>
+      (await s.client.collection("pages")) as { selfId: string }[];
+    const made = await pages();
+    expect(made).toHaveLength(3);
+    const top = () =>
+      s.client.send({
+        kind: "requestGet",
+        payload: { address: `page:${made[0]!.selfId}`, path: "pageMarginTop" },
+      } as never);
+    const before = (await top()).payload;
+    expect(JSON.stringify(before)).toContain("36");
+    const log = await s.client.undoLog();
+    expect([log.undoLen, log.redoLen]).toEqual([0, 0]);
+    expect((await s.client.documentMeta()).dirty).toBe(false);
+    await s.client.undo();
+    expect(await pages()).toHaveLength(3);
+    expect((await top()).payload).toEqual(before);
+  });
 });

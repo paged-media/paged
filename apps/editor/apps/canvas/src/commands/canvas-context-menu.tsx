@@ -80,11 +80,11 @@ import {
   type ElementId,
 } from "@paged-media/client";
 
-import { VERB_MENU_ROWS } from "./verb-commands";
 import { layoutPages } from "../ui/layout";
 import {
   contextMenuFor,
   contextRows,
+  rowsAfterBundle,
   type MenuChoices,
   type MenuTarget,
 } from "./context-menus";
@@ -115,8 +115,8 @@ export const PAGED_EDIT_SELECT_ABOVE = "paged.edit.selectAbove";
 
 export const PAGED_EDIT_CONTEXT_MENU = "paged.edit.contextMenu";
 
-/** The selected objects' rows with no count (a frame surface's verbs
- *  and tests read it); an opening builds its own (`contextMenuFor`). */
+/** One selected object's rows (tests read it); an opening builds its own
+ *  (`contextMenuFor`). */
 export const CANVAS_CONTEXT_MENU: readonly ContextMenuEntry[] = contextRows({
   kind: "objects",
   count: 1,
@@ -563,13 +563,14 @@ export const CANVAS_CONTEXT_MENU_KEYBINDINGS: KeybindingContribution[] = [
   { key: "contextmenu", command: PAGED_EDIT_CONTEXT_MENU },
 ];
 
-/** The right-click rows a frame surface's bundle contributed for the active
- *  edit context: menu items under `Context/…` whose `when` holds
- *  (extensions ADR 334). The label is the path's last segment. A row under
+/** The right-click rows inside a frame surface: the bundle's for the active
+ *  edit context, menu items under `Context/…` whose `when` holds
+ *  (extensions ADR 334), then the host's that apply in there and the bundle
+ *  has not, in the order of an object's menu (ADR 1242 §3 as amended). The label is the path's last segment. A row under
  *  a reserved `Context/<target>/…` (editor ADR 1248) is not the frame's: it
  *  waits for the target-typed menus. */
 export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
-  const menus = (
+  const registries = (
     paged as unknown as {
       registries?: {
         menus?: {
@@ -581,12 +582,15 @@ export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
             when?: unknown;
           }>;
         };
+        commands?: { applicability?(id: string): { state: string } };
       };
     }
-  ).registries?.menus;
+  ).registries;
+  const menus = registries?.menus;
   if (!menus) return [];
-  return menus
-    .list()
+  const all = menus.list();
+  const lastOf = (path: string) => path.split("/").filter(Boolean).at(-1)!;
+  const own = all
     .filter(
       (m) =>
         m.path.startsWith(`${CONTEXT_MENU_ROOT}/`) &&
@@ -597,9 +601,23 @@ export function frameSurfaceRows(paged: PagedEditor): ContextMenuEntry[] {
     .map((m): ContextMenuEntry => ({
       command: m.command,
       group: m.group ?? "default",
-      label: m.path.split("/").filter(Boolean).at(-1),
-    }))
-    .concat(VERB_MENU_ROWS);
+      label: lastOf(m.path),
+    }));
+  // A command is called what its row in the menu bar is.
+  const bar = all.filter((m) => !m.path.startsWith(`${CONTEXT_MENU_ROOT}/`));
+  const nameOf = (command: string) => {
+    const item = bar.find((m) => m.command === command);
+    return item ? lastOf(item.path) : undefined;
+  };
+  return own.concat(
+    rowsAfterBundle(
+      new Set(own.map((r) => r.label!)),
+      nameOf,
+      (command) =>
+        (registries.commands?.applicability?.(command).state ?? "here") ===
+        "here",
+    ),
+  );
 }
 
 /** What one opening of the menu shows. */

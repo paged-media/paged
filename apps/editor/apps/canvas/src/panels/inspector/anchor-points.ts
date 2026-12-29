@@ -36,6 +36,8 @@ import {
   type Affine,
   type AnchorTriple,
 } from "@paged-media/vector-geometry";
+import { t } from "@paged-media/strings";
+import { STEP } from "../../commands/step-names";
 
 /** One anchor as the engine or the view gives it. */
 export interface PointTriple {
@@ -206,11 +208,15 @@ export function toInner(
 export function pointBatch(
   elementId: unknown,
   ops: readonly PointOp[],
-): { op: "batch"; args: { ops: Array<{ op: string; args: unknown }> } } {
+): {
+  op: "batch";
+  args: { ops: Array<{ op: string; args: unknown }>; label: string };
+} {
   return {
     op: "batch",
     args: {
       ops: ops.map(({ op, ...rest }) => ({ op, args: { elementId, ...rest } })),
+      label: t(STEP.editPath),
     },
   };
 }

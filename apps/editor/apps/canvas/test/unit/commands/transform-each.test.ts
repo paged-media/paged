@@ -232,7 +232,7 @@ describe("paged.object.transformEach through the registry [editor-shell.align-tr
     });
     expect(r).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toHaveLength(1);
-    expect(h.batches[0]!.label).toBe("transform each");
+    expect(h.batches[0]!.label).toBe("Transform each");
     expect(h.batches[0]!.ops).toEqual([
       {
         op: "set",

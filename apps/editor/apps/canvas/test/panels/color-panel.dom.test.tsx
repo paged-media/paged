@@ -291,10 +291,10 @@ describe("Color panel: controls", () => {
       args: { storyId: story, offset: 0, text: "Next" },
     } as never);
     // Its text carries no colour of its own, as the untouched headline
-    // carries none: both are the document's default text colour, Black
-    // (IDML's [Black]); the mix was never written anywhere.
+    // carries none: both read the black they are set in (engine ADR 206,
+    // amendment 2026-12-29); the mix was never written anywhere.
     const fill = await h.get(`storyRange:${story}@0..4`, "characterFillColor");
-    expect(fill).toEqual({ type: "colorRef", value: null });
+    expect(fill).toEqual({ type: "colorRef", value: "Color/Black" });
     expect(fill).toEqual(headlineBefore);
   });
 

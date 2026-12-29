@@ -333,6 +333,7 @@ export function SaveStatus() {
 const GAP: Record<RecoveryGap, string> = {
   unavailable: SAVE_STATUS.gapUnavailable,
   "too-large": SAVE_STATUS.gapTooLarge,
+  "draft-too-large": SAVE_STATUS.gapDraftTooLarge,
   refused: SAVE_STATUS.gapRefused,
 };
 

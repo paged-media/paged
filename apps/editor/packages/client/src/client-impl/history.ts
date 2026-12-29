@@ -44,6 +44,18 @@ export async function endUndoGroup(
   };
 }
 
+/** `CanvasClient.abandonUndoGroup`. */
+export async function abandonUndoGroup(core: ClientCore): Promise<void> {
+  const group = await endUndoGroup(core);
+  if (group?.lastSeq != null) await core.client.withdrawStep(group.lastSeq);
+}
+
+/** `CanvasClient.startHistory`. */
+export async function startHistory(client: CanvasClient): Promise<boolean> {
+  const reply = await client.send({ kind: "startHistory" });
+  return reply.kind === "undoLog";
+}
+
 /** `CanvasClient.holdHistory`. */
 export function holdHistory<T>(
   core: ClientCore,
@@ -74,6 +86,14 @@ export async function historyReleased(
   clearTimeout(timer);
 }
 
+/** `mutation` as a group called `label`: a group carries the name of its
+ *  undo step (engine ADR 1030, amendment); without a label, as it is. */
+function named(mutation: Mutation, label?: string): Mutation {
+  if (!label?.trim()) return mutation;
+  const ops = mutation.op === "batch" ? mutation.args.ops : [mutation];
+  return { op: "batch", args: { ops, label } };
+}
+
 /** `CanvasClient.mutate`. */
 export async function mutate(
   core: ClientCore,
@@ -92,7 +112,7 @@ export async function mutate(
 ): Promise<WorkerToMain> {
   const write: MainToWorkerKind =
     options.coalesce === undefined
-      ? { kind: "mutate", payload: mutation }
+      ? { kind: "mutate", payload: named(mutation, options.label) }
       : {
           kind: "mutateCoalesced",
           payload: {

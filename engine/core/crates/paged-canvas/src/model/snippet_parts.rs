@@ -361,7 +361,7 @@ impl CanvasModel {
     /// the container.
     pub(super) fn take_pasted_parts(&mut self, mutation: &Mutation) {
         match mutation {
-            Mutation::Batch { ops } => {
+            Mutation::Batch { ops, .. } => {
                 for op in ops {
                     self.take_pasted_parts(op);
                 }

@@ -1254,7 +1254,7 @@ fn c15_bind_created_rides_the_batch_envelope() {
              "path":"frameFillColor","value":{"type":"colorRef","value":"Color/Black"}}}
         ]}}"#;
     let m: Mutation = serde_json::from_str(json).expect("batch with a handle parses");
-    let Mutation::Batch { ops } = m else {
+    let Mutation::Batch { ops, .. } = m else {
         panic!("expected Batch");
     };
     assert_eq!(ops.len(), 3);

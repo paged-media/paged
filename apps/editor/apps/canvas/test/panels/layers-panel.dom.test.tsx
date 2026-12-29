@@ -192,18 +192,60 @@ describe("Layers panel: states", () => {
 });
 
 describe("Layers panel: every action, through its control", () => {
-  test("New layer: layerInsert at the back, and its row appears at the bottom", async () => {
+  test("New layer: in front of the others", async () => {
     covers("panel:paged.layers", "command:paged.layers.add");
     const h = await mount();
     const from = h.mark();
     await h.click(h.root.querySelector('[data-action="add-layer"]')!);
     expect(h.mutations(from)).toEqual([
-      { op: "layerInsert", args: { position: 0, name: "Layer" } },
+      { op: "layerInsert", args: { position: 1, name: "Layer" } },
     ] as never);
     const all = await layers(h);
-    expect(all.map((l) => l.name)).toEqual(["Layer", "Artwork"]);
-    // Front at top: the new back layer is the last row.
-    expect(rows(h)).toEqual([h.scene.layer, all[0].selfId]);
+    expect(all.map((l) => l.name)).toEqual(["Artwork", "Layer"]);
+    // Front at top: the new layer is the first row.
+    expect(rows(h)).toEqual([all[1]!.selfId, h.scene.layer]);
+  });
+
+  test("New layer: what is drawn next in a new document lands on it", async () => {
+    covers("command:paged.layers.add");
+    const h = await mountPanel(LayersPanel, { id: "paged.layers" });
+    expect(await layers(h)).toHaveLength(1);
+    await h.click(h.root.querySelector('[data-action="add-layer"]')!);
+    const all = await layers(h);
+    const pages = (await h.client.collection("pages")) as { selfId: string }[];
+    const drawn = (await h.mutate({
+      op: "insertFrame",
+      args: {
+        pageId: pages[0]!.selfId,
+        bounds: [10, 10, 60, 60],
+      },
+    } as never)) as unknown as { payload: { createdId: ElementId } };
+    expect(await h.get(addr(drawn.payload.createdId), "itemLayer")).toEqual({
+      type: "text",
+      value: all[1]!.selfId,
+    });
+  });
+
+  test("New layer: above the layer chosen, and a row's menu above its row", async () => {
+    covers("panel:paged.layers", "command:paged.layers.add");
+    const h = await mount();
+    const add = h.root.querySelector('[data-action="add-layer"]')!;
+    await h.click(add);
+    const front = (await layers(h))[1]!.selfId;
+    // The back layer chosen: the new one goes between the two.
+    await h.click(row(h, h.scene.layer));
+    await h.click(add);
+    const second = (await layers(h))[1]!.selfId;
+    expect(rows(h)).toEqual([front, second, h.scene.layer]);
+    // From the front layer's menu, whichever is chosen.
+    await h.click((await labelled(h, front, "New layer"))!);
+    const all = await layers(h);
+    expect(all.slice(0, 3).map((l) => l.selfId)).toEqual([
+      h.scene.layer,
+      second,
+      front,
+    ]);
+    expect(rows(h)[0]).toBe(all[3]!.selfId);
   });
 
   test("Hide / Show: toggles layerVisible, and the action reads the new state", async () => {

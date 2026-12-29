@@ -278,6 +278,7 @@ describe("Type → Lists: Bullets and numbering", () => {
       {
         op: "batch",
         args: {
+          label: "Apply list",
           ops: [
             {
               op: "restartNumbering",

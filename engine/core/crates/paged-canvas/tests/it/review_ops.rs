@@ -340,6 +340,7 @@ fn an_importer_records_changes_with_their_ids__feat__doc_word_track_changes() {
                 change: spec(ChangeSpecKind::ParaProps, "9"),
             },
         ],
+        label: None,
     })
     .expect("record");
     let rows = m.tracked_changes();

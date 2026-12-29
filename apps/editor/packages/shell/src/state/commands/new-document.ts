@@ -25,9 +25,10 @@
 // pages, `set` on `doc` for the bleed and on each `page:#n` for its margins,
 // columns and gutter. A facing-pages setup has the engine make all its
 // pages as spreads (engine ADR 1307), and a left-hand page takes its inside
-// margin on its right. The writes are ONE undo group, and the document is
-// then marked as it was made (`markSaved`, as an importer's build is, UX
-// audit F-08): it opens clean, "Not saved yet", not "Unsaved changes".
+// margin on its right. The document is then marked as it was made: its
+// history starts there (`startHistory`, engine ADR 1030, amendment), with
+// nothing to undo, and it opens clean (`markSaved`, as an importer's build
+// is, UX audit F-08), "Not saved yet", not "Unsaved changes".
 
 import type { DocumentHandle, Mutation, Value } from "@paged-media/client";
 
@@ -141,7 +142,9 @@ export async function applyDocumentSetup(
     sinks.pushWarning(t(M.refused, { reason: refused }));
     return false;
   }
-  // The setup is how the document was made, not an edit of it.
+  // The setup is how the document was made, not an edit of it: Undo does
+  // not take the margins away.
+  await client.startHistory();
   client.markSaved();
   return true;
 }

@@ -284,6 +284,7 @@ fn a_batch_places_and_fits_a_picture_in_one_undo_step() {
                 json!({ "elementId": "pic", "fit": "Proportionally" }),
             ),
         ],
+        label: None,
     })
     .expect("place and fit");
     assert_eq!(m.applied_log_len(), steps + 1, "one undo step");
@@ -406,6 +407,7 @@ fn a_role_that_may_only_resize_resizes_an_auto_fit_frame_and_may_not_crop_it() {
                 },
                 crop,
             ],
+            label: None,
         },
     ] {
         let refused = m.apply_mutation(&asked).expect_err("a crop is refused");

@@ -28,7 +28,7 @@ impl CanvasModel {
     ) -> Option<paged_mutate::Operation> {
         use paged_mutate::Operation;
         match mutation {
-            Mutation::Batch { ops } => {
+            Mutation::Batch { ops, .. } => {
                 // Recursive: every child mutation must translate
                 // through this same dispatch. If any child fails
                 // (text mutation, unimplemented variant) the whole

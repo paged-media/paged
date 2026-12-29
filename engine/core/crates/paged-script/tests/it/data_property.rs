@@ -65,6 +65,7 @@ fn two_frames() -> (CanvasModel, String, String) {
                     },
                     Mutation::BindCreated { handle: "f".into() },
                 ],
+                label: None,
             })
             .expect("a text frame");
         match &out.minted[0].element {

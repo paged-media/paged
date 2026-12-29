@@ -263,6 +263,7 @@ fn an_anchored_text_frame_holds_a_story_of_its_own() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("text box batch");
     let _ = out;

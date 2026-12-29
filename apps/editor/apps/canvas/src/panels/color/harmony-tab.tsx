@@ -99,6 +99,7 @@ import {
   reusesExisting,
   type HarmonySave,
 } from "./harmony-model";
+import { STEP } from "../../commands/step-names";
 
 const M = defineMessages("app.harmonyTab", {
   base: "Base color",
@@ -399,7 +400,9 @@ export function HarmonyTab({
     const members = newHarmonyMembers(points, swatches);
     const mutation = addHarmonyMutation(members);
     if (!mutation) return;
-    const reply = await client.mutate(mutation);
+    const reply = await client.mutate(mutation, {
+      label: strings.t(STEP.addColors),
+    });
     if (reply.kind === "mutationFailed") {
       setFailure(
         strings.t(M.failed, {
@@ -417,7 +420,9 @@ export function HarmonyTab({
     const mutation = harmonyMutation(plan);
     setSave({ stage: "closed" });
     if (mutation) {
-      const reply = await client.mutate(mutation);
+      const reply = await client.mutate(mutation, {
+        label: strings.t(STEP.saveColorGroup),
+      });
       if (reply.kind === "mutationFailed") {
         setFailure(
           strings.t(M.failed, {

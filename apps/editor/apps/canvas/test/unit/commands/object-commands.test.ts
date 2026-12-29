@@ -438,6 +438,12 @@ describe("Group, Ungroup, Select parent group", () => {
 
 // ── Delete ──────────────────────────────────────────────────────────
 
+/** One write whose undo step carries a name of its own. */
+const named = (label: string, op: unknown) => ({
+  op: "batch",
+  args: { ops: [op], label },
+});
+
 describe("Delete", () => {
   test("leaves go in ONE batch; the selection is emptied", async () => {
     covers("command:paged.object.delete");
@@ -447,6 +453,7 @@ describe("Delete", () => {
       {
         op: "batch",
         args: {
+          label: "Delete",
           ops: [
             { op: "deleteFrame", args: { frameId: "uA" } },
             { op: "deleteFrame", args: { frameId: "uC" } },
@@ -474,6 +481,7 @@ describe("Delete", () => {
       {
         op: "batch",
         args: {
+          label: "Delete",
           ops: [
             { op: "dissolveGroup", args: { groupId: "uG" } },
             { op: "deleteFrame", args: { frameId: "uA" } },
@@ -497,6 +505,7 @@ describe("Delete", () => {
       {
         op: "batch",
         args: {
+          label: "Delete",
           ops: [
             { op: "dissolveGroup", args: { groupId: "uG" } },
             { op: "deleteFrame", args: { frameId: "uA" } },
@@ -746,14 +755,14 @@ describe("Make / release clipping mask, edit its contents", () => {
     const h = objects({
       tree: flat(),
       selection: [A, C, B],
-      mutate: (m) => (m.op === "createGroup" ? appliedWith(G) : undefined),
+      mutate: () => appliedWith(G),
     });
     await h.invoke("paged.object.makeClippingMask");
     expect(h.fake.mutations()).toEqual([
-      {
+      named("Make clipping mask", {
         op: "createGroup",
         args: { memberIds: [A, B, C], clip: true },
-      },
+      }),
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([G]);
@@ -769,7 +778,10 @@ describe("Make / release clipping mask, edit its contents", () => {
     });
     await withGroup.invoke("paged.object.makeClippingMask");
     expect(withGroup.fake.mutations()).toEqual([
-      { op: "createGroup", args: { memberIds: [G, C], clip: true } },
+      named("Make clipping mask", {
+        op: "createGroup",
+        args: { memberIds: [G, C], clip: true },
+      }),
     ]);
     const cases: Array<[ElementId[], RegExp, ReturnType<typeof flat>]> = [
       [[A], /needs two or more objects/, flat()],
@@ -813,7 +825,10 @@ describe("Make / release clipping mask, edit its contents", () => {
       const h = objects({ tree: clipped(), selection });
       await h.invoke("paged.object.releaseClippingMask");
       expect(h.fake.mutations()).toEqual([
-        { op: "dissolveGroup", args: { groupId: "uG" } },
+        named("Release clipping mask", {
+          op: "dissolveGroup",
+          args: { groupId: "uG" },
+        }),
       ]);
       expectOneCommit(h.fake);
       expect(h.selection()).toEqual([A, B, C]);
@@ -837,6 +852,7 @@ describe("Make / release clipping mask, edit its contents", () => {
       {
         op: "batch",
         args: {
+          label: "Release clipping mask",
           ops: [
             { op: "releaseFrom", args: { childId: inside } },
             // C sat at index 2 of [A, B, C]: the released item lands at 2,
@@ -928,6 +944,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Lock",
           ops: [
             set(A, "elementLocked", true),
             set(B, "elementLocked", true),
@@ -961,6 +978,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Hide",
           ops: [
             set(A, "elementVisible", false),
             set(B, "elementVisible", false),
@@ -997,7 +1015,9 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
     });
     await h.invoke("paged.object.unlockAllOnSpread");
     // C is locked too, but on another spread.
-    expect(h.fake.mutations()).toEqual([set(B, "elementLocked", false)]);
+    expect(h.fake.mutations()).toEqual([
+      named("Unlock all on spread", set(B, "elementLocked", false)),
+    ]);
     expectOneCommit(h.fake, 0, "Unlock all on spread");
   });
 
@@ -1018,6 +1038,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Show all on spread",
           ops: [set(A, "elementVisible", true), set(C, "elementVisible", true)],
         },
       },

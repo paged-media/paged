@@ -64,6 +64,7 @@ import {
 } from "./insert";
 import { layoutPages } from "../ui/layout";
 import { openBarcodeDialog } from "../panels/geometry/barcode-dialog";
+import { M as INSERT } from "./insert/messages";
 
 const M = defineMessages("app.barcodeCommands", {
   title: "Insert: Barcode…",
@@ -222,7 +223,10 @@ export function barcodeBatch(
   if (members.length > 1) {
     ops.push({ op: "createGroup", args: { memberIds: members } });
   }
-  return { op: "batch", args: { ops } } as unknown as Mutation;
+  return {
+    op: "batch",
+    args: { ops, label: t(INSERT.insertBarcode) },
+  } as unknown as Mutation;
 }
 
 const num = (v: unknown): number | null =>

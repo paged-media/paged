@@ -52,7 +52,10 @@ function relinkOp(elementId: string, file: PickedFile, bytes: number[] = []) {
  *  the engine applied it, else the engine's words for the refusal; a
  *  refusal part-way undoes what the step had already done. */
 export async function relinkPlacements(
-  client: Pick<CanvasClient, "mutateWithBytes" | "amendWithBytes" | "undo">,
+  client: Pick<
+    CanvasClient,
+    "mutateWithBytes" | "amendWithBytes" | "withdrawStep"
+  >,
   ids: readonly string[],
   file: PickedFile,
 ): Promise<string | null> {
@@ -61,7 +64,8 @@ export async function relinkPlacements(
   const reply = await client.mutateWithBytes(relinkOp(first, file), file.bytes);
   const refused = refusedWhy(reply);
   if (refused !== null) return refused;
-  const seq = appliedSeqOf(reply);
+  // An amend renumbers the step: the next one joins it by its new number.
+  let seq = appliedSeqOf(reply);
   for (const id of rest) {
     const amended =
       seq === null
@@ -69,10 +73,12 @@ export async function relinkPlacements(
         : await client.amendWithBytes(seq, relinkOp(id, file), file.bytes);
     const why = amended ? refusedWhy(amended) : t(LINKS.notOneStep);
     if (why !== null) {
-      // The links stay as they were: the step is taken back whole.
-      await client.undo();
+      // The links stay as they were: the step is taken back whole, and
+      // Redo does not offer the half of it.
+      if (seq !== null) await client.withdrawStep(seq);
       return why;
     }
+    seq = appliedSeqOf(amended!);
   }
   return null;
 }

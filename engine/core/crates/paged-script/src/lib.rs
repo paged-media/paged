@@ -5335,8 +5335,7 @@ fn arg_string(args: &[JsValue], i: usize, ctx: &mut Context) -> JsResult<String>
 }
 
 /// `paged.batch([mutations])` — apply an array of `{ op, args }` mutation
-/// objects as ONE undoable step (`Mutation::Batch`). An unparseable array
-/// returns `false`.
+/// objects as ONE undoable step; `false` when it cannot be read.
 fn paged_batch(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     if let Some(ops) = object_ops(args.get_or_undefined(0), ctx) {
         return object_batch(ops, ctx);
@@ -5344,7 +5343,7 @@ fn paged_batch(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult
     let Some(ops) = from_js::<Vec<Mutation>>(args.get_or_undefined(0), ctx) else {
         return Ok(JsValue::from(false));
     };
-    Ok(apply_bool(&Mutation::Batch { ops }))
+    Ok(apply_bool(&Mutation::Batch { ops, label: None }))
 }
 
 /// v71 — an `ObjectOp[]` (ADR 323: `{ op: "set", address, path, value }`,
@@ -5445,7 +5444,8 @@ fn object_batch(ops: Vec<serde_json::Value>, ctx: &mut Context) -> JsResult<JsVa
         }
     }
     if error.is_none() {
-        if let Err(e) = with_model(|m| m.apply_mutation(&Mutation::Batch { ops: mutations })) {
+        let (ops, label) = (mutations, None);
+        if let Err(e) = with_model(|m| m.apply_mutation(&Mutation::Batch { ops, label })) {
             error = Some(HostObjectError {
                 code: "failed".into(),
                 reason: format!("{e:?}"),

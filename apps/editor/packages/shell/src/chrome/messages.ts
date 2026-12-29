@@ -208,6 +208,7 @@ export const SAVE_STATUS = defineMessages("shell.saveStatus", {
   noNewerCheckpoint: "No recovery copy of the changes since: {reason}.",
   gapUnavailable: "this browser does not let Paged keep one",
   gapTooLarge: "the document is too large for one",
+  gapDraftTooLarge: "the edits not applied yet are too large for one",
   gapRefused: "this browser's storage refused it",
   libraryFailed: "This browser's library did not keep a version of this save.",
   permissionDenied: "permission to write it was not granted",

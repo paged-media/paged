@@ -57,7 +57,7 @@
 // every context's rail, the Selection tool is not. Pointer events are taken on the widget itself (they stop
 // propagation), the way the overlay contributions of the bundles do.
 
-import { formatUpTo } from "@paged-media/strings";
+import { formatUpTo, t } from "@paged-media/strings";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactElement } from "react";
 
@@ -107,6 +107,7 @@ import {
   type PolygonShape,
   type Pt,
 } from "@paged-media/tools";
+import { STEP } from "../commands/step-names";
 
 import { useWidgetDrag } from "./widget-drag";
 
@@ -415,7 +416,10 @@ export function cornerRadiusMutation(
       );
     }
   });
-  return { op: "batch", args: { ops } } as Mutation;
+  return {
+    op: "batch",
+    args: { ops, label: t(STEP.corners) },
+  } as Mutation;
 }
 
 /** Alt-click: the corner's next type. */
@@ -443,7 +447,10 @@ export function polygonCornerMutation(
   ) as CornerStyleToken;
   return {
     op: "batch",
-    args: { ops: cornerPresetOps(s.id, style, radius) },
+    args: {
+      ops: cornerPresetOps(s.id, style, radius),
+      label: t(STEP.corners),
+    },
   } as Mutation;
 }
 
@@ -456,6 +463,7 @@ export function polygonCornerCycleMutation(s: LiveShapeState): Mutation {
     op: "batch",
     args: {
       ops: cornerPresetOps(s.id, style, s.polygonCorners?.radius || 12),
+      label: t(STEP.corners),
     },
   } as Mutation;
 }

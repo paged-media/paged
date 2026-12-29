@@ -50,6 +50,7 @@ import {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { objectVerbApplies } from "./object";
+import { STEP } from "./step-names";
 
 const M = defineMessages("app.cornerCommands", {
   rounded: "Corners: Rounded",
@@ -144,6 +145,7 @@ export async function applyCornerPreset(
       ops: targets.flatMap(
         (id) => cornerPresetOps(id, style, radius) as Mutation[],
       ),
+      label: t(STEP.corners),
     },
   });
   if (reply.kind !== "mutationFailed") return null;

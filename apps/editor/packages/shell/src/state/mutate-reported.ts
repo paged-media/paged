@@ -182,7 +182,14 @@ export async function mutateReported(
   mutation: Mutation,
   options: MutateOptions = {},
 ): Promise<WorkerToMain | null> {
-  const { action, ...mutateOptions } = options;
+  const { action, ...rest } = options;
+  // A group of writes is one step, named after what was attempted.
+  const label =
+    rest.label ??
+    (action && mutation.op === "batch" && !mutation.args.label
+      ? action.charAt(0).toLocaleUpperCase() + action.slice(1)
+      : undefined);
+  const mutateOptions = { ...rest, ...(label !== undefined ? { label } : {}) };
   const report = (error: unknown, refused: boolean) => {
     const r = refusedMutationReport(mutation, error, refused, action);
     const sink = SINKS.get(WRAPPED.get(client) ?? client);

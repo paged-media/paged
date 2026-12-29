@@ -451,7 +451,7 @@ describe("paged.align.objects through the registry [editor-shell.align-transform
     expect(result).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toEqual([
       {
-        label: "align left",
+        label: "Align",
         ops: [
           {
             op: "set",

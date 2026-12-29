@@ -1,7 +1,8 @@
 # ADR 232 — The canvas context menu is made of commands
 
 - **Status:** Accepted 2026-10-19. Amended 2026-12-17: target-typed menus, see
-  [ADR 1248](1248-direct-layout-decisions.md).
+  [ADR 1248](1248-direct-layout-decisions.md). Amended 2026-12-29: the order of the rows and
+  where the menu opens, see [ADR 1242](1242-every-object-answers-the-same-verbs.md).
 - **Scope:** `packages/shell/src/chrome/CanvasContextMenu.tsx`, `apps/canvas/src/canvas-context-menu.tsx`,
   `packages/shell/src/registries/keybinding.ts` (Alt chords by physical key).
 

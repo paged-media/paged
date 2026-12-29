@@ -383,6 +383,32 @@ describe("More, Customize and the boundary", () => {
     ).toEqual(["paged.layout.ligatures"]);
   });
 
+  test("a name is on the bar and in More once: no label over the button that says it, no heading over the one field of its name", async () => {
+    const h = await mount();
+    const bleed = bar(h).querySelector(
+      '[data-bar-field="paged.layout.bleed"]',
+    )!;
+    expect(bleed.textContent).toBe("Bleed");
+    // A label that says something else stays.
+    const proof = bar(h).querySelector(
+      '[data-bar-field="paged.layout.preview"]',
+    )!;
+    expect(proof.querySelector(".pg-bar-label-name")!.textContent).toBe(
+      "Preview",
+    );
+    width.set(420);
+    await h.select([h.scene.rect]);
+    await h.settle();
+    await press(h, bar(h).querySelector("[data-bar-more]"));
+    const more = (id: string) =>
+      bar(h).querySelector(`[data-more-entry="${CSS.escape(id)}"]`)!
+        .textContent!;
+    expect(more("paged.layout.fill").match(/Fill/g)).toHaveLength(1);
+    expect(more("paged.layout.rotationOpacity")).toContain(
+      "Rotation and opacity",
+    );
+  });
+
   test("a group the bar shows as its label opens in More with its fields, and More's search finds them", async () => {
     const h = await mount();
     await h.select([h.scene.rect]);

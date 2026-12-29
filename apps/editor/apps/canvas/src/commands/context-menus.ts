@@ -22,7 +22,7 @@
 // or Shift+F10 builds the menu for what it is about, never the one before:
 //
 //   text        a text range or caret: explain, comment, clipboard, type;
-//   picture     a frame holding a placed picture: fit, crop, replace, edit;
+//   picture     a frame holding a placed picture: its fit, crop, file;
 //   objects     the selected objects, with their count in Delete;
 //   cell        a table cell: select it, its row, column or table; insert
 //               and delete rows and columns, styles;
@@ -35,9 +35,11 @@
 // yet is not offered (ADR 249 as amended). The cell's Select › selects the
 // cell, or its row, column or table as a cell range (09.22). The picture
 // menu ends with Remove picture, which keeps the empty frame, and Delete
-// frame (engine ADR 1397). The verbs every object answers (ADR 1242) stay a group of each
-// object menu. A module's own rows join through the reserved
-// `Context/<target>/…` menu routes.
+// frame (engine ADR 1397). An object's menu starts with editing (Cut, Copy,
+// Paste, Duplicate, Delete; Arrange ›, Group, Lock), goes on with the
+// target's own rows, and ends with the actions every object shares, in one
+// submenu (ADR 1242 §3 as amended). A module's own rows join the target's
+// through the reserved `Context/<target>/…` menu routes.
 
 import type {
   ContextMenuEntry,
@@ -70,7 +72,7 @@ import {
   PAGED_LAYOUT_MARGINS_COLUMNS,
 } from "../app/publication-setup/publication-setup-command";
 import { PAGED_EDIT_SELECT_ALL } from "./select-all";
-import { VERB_MENU_ROWS } from "./verb-commands";
+import { verbMenuRows } from "./verb-commands";
 import type { CellStyleChoice, StyleChoice } from "./target-commands";
 import { PAGED_OBJECT_ADD_CONSTRAINT } from "../constraints/add-constraint";
 
@@ -137,16 +139,20 @@ const row = (command: string, group: string, more: Partial<Row> = {}): Row => ({
   ...more,
 });
 
+/** Cut, Copy and Paste of the text, which a text's or a cell's menu starts
+ *  with (ADR 1262). */
+const textEditingRows = (): Row[] => [
+  row(PAGED_EDIT_CUT, "edit"),
+  row(PAGED_EDIT_COPY, "edit"),
+  row(PAGED_EDIT_PASTE, "edit"),
+];
+
 /** 08.13 — a text range or caret. */
 function textRows(styles: readonly StyleChoice[]): Row[] {
   return [
-    row("paged.text.explainFormatting", "explain"),
-    row("paged.text.whyThisBreak", "explain"),
+    ...textEditingRows(),
+    row(PAGED_EDIT_SELECT_ALL, "edit"),
     row("paged.comments.commentOnText", "comment"),
-    row(PAGED_EDIT_CUT, "clipboard"),
-    row(PAGED_EDIT_COPY, "clipboard"),
-    row(PAGED_EDIT_PASTE, "clipboard"),
-    row(PAGED_EDIT_SELECT_ALL, "clipboard"),
     row(PANEL("paged.character"), "type", { label: t(M.character) }),
     row(PANEL("paged.paragraph"), "type", { label: t(M.paragraph) }),
     // Paragraph styles, then character styles, each a group of the submenu.
@@ -169,6 +175,8 @@ function textRows(styles: readonly StyleChoice[]): Row[] {
       "paged.insert.bookmark",
       "paged.core.insertHyperlink",
     ].map((c) => row(c, "insert", { submenu: t(M.insertReference) })),
+    row("paged.text.explainFormatting", "explain"),
+    row("paged.text.whyThisBreak", "explain"),
     row("paged.template.makeTextEditable", "template"),
   ];
 }
@@ -180,31 +188,49 @@ const ARRANGE = [
   PAGED_OBJECT_SEND_TO_BACK,
 ];
 
-/** 08.14 — a frame holding a placed picture: the picture (its fit, crop,
- *  file, pixels), the frame (its path, wrap, adjustments, link), the frame
- *  as an object, and the two ends apart: Remove picture keeps the frame
+/** What every object's menu starts with (ADR 1242 §3 as amended): the
+ *  clipboard, Duplicate and Delete, then the object's place in the stack,
+ *  Group and Lock. `frame`: one picture's frame, which Group does not take
+ *  alone. */
+function editingRows(deleteLabel: string, frame = false): Row[] {
+  return [
+    row(PAGED_EDIT_CUT, "edit"),
+    row(PAGED_EDIT_COPY, "edit"),
+    row(PAGED_EDIT_PASTE, "edit"),
+    row(PAGED_EDIT_DUPLICATE, "edit"),
+    row(PAGED_OBJECT_DELETE, "edit", { label: deleteLabel }),
+    ...ARRANGE.map((c) => row(c, "arrange", { submenu: t(M.arrange) })),
+    ...(frame
+      ? [row(PAGED_OBJECT_LOCK, "arrange", { label: t(M.lockFrame) })]
+      : [
+          row(PAGED_OBJECT_GROUP, "arrange"),
+          row(PAGED_OBJECT_UNGROUP, "arrange"),
+          row(PAGED_OBJECT_LOCK, "arrange"),
+          row(PAGED_OBJECT_HIDE, "arrange"),
+        ]),
+  ];
+}
+
+/** 08.14 — a frame holding a placed picture: the frame as an object, the
+ *  picture (its fit, crop, file, pixels), the frame's path, wrap,
+ *  adjustments and link. Two ends, apart: Remove picture keeps the frame
  *  empty, Delete frame takes it away (target-commands/picture.ts). */
 function pictureRows(): Row[] {
   return [
-    ...VERB_MENU_ROWS,
+    ...editingRows(t(M.deleteFrame), true),
     row("paged.picture.fitImage", "picture"),
     row("paged.picture.fillFrame", "picture"),
     row("paged.picture.crop", "picture"),
     row("paged.picture.replace", "picture"),
     row("paged.picture.editImage", "picture"),
     row("paged.picture.explain", "picture"),
+    row("paged.picture.remove", "picture"),
     row("paged.object.editFramePath", "frame"),
     row(PANEL("paged.text-wrap"), "frame", { label: t(M.textWrap) }),
     row(PANEL("paged.picture-adjustments"), "frame", {
       label: t(M.pictureAdjustments),
     }),
     row("paged.links.showInLinks", "frame"),
-    row(PAGED_EDIT_CUT, "object"),
-    row(PAGED_EDIT_COPY, "object"),
-    ...ARRANGE.map((c) => row(c, "object", { submenu: t(M.arrange) })),
-    row(PAGED_OBJECT_LOCK, "object", { label: t(M.lockFrame) }),
-    row("paged.picture.remove", "delete"),
-    row(PAGED_OBJECT_DELETE, "delete", { label: t(M.deleteFrame) }),
   ];
 }
 
@@ -212,23 +238,11 @@ function pictureRows(): Row[] {
  *  point heads it, CanvasContextMenu's `objects`). */
 function objectRows(count: number): Row[] {
   return [
-    ...VERB_MENU_ROWS,
-    row("paged.object.explainSelection", "explain"),
-    row(PAGED_EDIT_CUT, "clipboard"),
-    row(PAGED_EDIT_COPY, "clipboard"),
-    row(PAGED_EDIT_PASTE, "clipboard"),
-    row(PAGED_EDIT_PASTE_IN_PLACE, "clipboard"),
-    row(PAGED_EDIT_DUPLICATE, "clipboard"),
-    ...ARRANGE.map((c) => row(c, "arrange")),
-    row(PAGED_OBJECT_GROUP, "group"),
-    row(PAGED_OBJECT_UNGROUP, "group"),
-    row(PANEL("paged.align"), "group", { label: t(M.align) }),
-    row(PAGED_OBJECT_ADD_CONSTRAINT, "constraints"),
-    row(PAGED_OBJECT_LOCK, "lock"),
-    row(PAGED_OBJECT_HIDE, "lock"),
-    row(PAGED_OBJECT_DELETE, "delete", {
-      label: t(M.deleteObjects, { count }),
-    }),
+    ...editingRows(t(M.deleteObjects, { count })),
+    row(PAGED_EDIT_PASTE_IN_PLACE, "objects"),
+    row(PANEL("paged.align"), "objects", { label: t(M.align) }),
+    row(PAGED_OBJECT_ADD_CONSTRAINT, "objects"),
+    row("paged.object.explainSelection", "objects"),
   ];
 }
 
@@ -238,7 +252,8 @@ function cellRows(
   cellStyles: readonly CellStyleChoice[],
 ): Row[] {
   return [
-    row("paged.table.editCellText", "edit"),
+    ...textEditingRows(),
+    row("paged.table.editCellText", "cell"),
     ...(
       [
         ["paged.table.selectCell", M.selectCell],
@@ -247,7 +262,7 @@ function cellRows(
         ["paged.table.selectTable", M.selectTable],
       ] as const
     ).map(([c, label]) =>
-      row(c, "edit", { submenu: t(M.select), label: t(label) }),
+      row(c, "cell", { submenu: t(M.select), label: t(label) }),
     ),
     row("paged.table.cellOptions", "options"),
     row("paged.table.formatting", "options"),
@@ -349,11 +364,19 @@ function pasteboardRows(): Row[] {
   ];
 }
 
-/** The host's rows for `target`, before the modules' own. */
+/** The rows that end `target`'s menu: an object's shared actions. */
+const closingRows = (target: MenuTarget): Row[] =>
+  target.kind === "objects" || target.kind === "picture" ? verbMenuRows() : [];
+
+/** The host's rows for `target`, without the modules' own. */
 export function contextRows(
   target: MenuTarget,
   choices: MenuChoices = {},
 ): Row[] {
+  return [...targetRows(target, choices), ...closingRows(target)];
+}
+
+function targetRows(target: MenuTarget, choices: MenuChoices): Row[] {
   switch (target.kind) {
     case "text":
       return textRows(choices.styles ?? []);
@@ -368,6 +391,23 @@ export function contextRows(
     case "pasteboard":
       return pasteboardRows();
   }
+}
+
+/** The host's rows inside a module's frame surface, after the bundle's own
+ *  (`names`: what those are called, in English): the same order, without a
+ *  row the bundle has and without one that does not apply in there. */
+export function rowsAfterBundle(
+  names: ReadonlySet<string>,
+  nameOf: (command: string) => string | undefined,
+  applies: (command: string) => boolean,
+): Row[] {
+  return [
+    ...editingRows(t(M.deleteObjects, { count: 1 })).filter((r) => {
+      const name = nameOf(r.command);
+      return applies(r.command) && !(name !== undefined && names.has(name));
+    }),
+    ...verbMenuRows(),
+  ];
 }
 
 /** A registry's menu routes, as the menu reads them. */
@@ -407,7 +447,8 @@ function checkedOf(
 }
 
 /** The whole menu for `target`: the host's rows with the menu bar's
- *  checked state, then the rows modules route to `Context/<target>/…`.
+ *  checked state, the rows modules route to `Context/<target>/…`, and the
+ *  shared actions last.
  *  A module's row is a shortcut for where its command applies (Direct
  *  Layout 08.11): it is offered only there, while the command's row in
  *  the menu bar stays and says why it does not apply. A row a bundle
@@ -428,12 +469,13 @@ export function contextMenuFor(
   const menus = registries?.menus;
   const applies = (command: string) =>
     (registries?.commands?.applicability?.(command).state ?? "here") === "here";
-  const host = contextRows(target, choices).map((r) =>
+  const host = targetRows(target, choices).map((r) =>
     r.checked === undefined || !menus
       ? r
       : { ...r, checked: checkedOf(menus, r.command, paged) ?? false },
   );
-  if (!menus) return host;
+  const last = closingRows(target);
+  if (!menus) return [...host, ...last];
   const kind: ContextTarget = target.kind;
   const routed = menus
     .routes()
@@ -445,7 +487,8 @@ export function contextMenuFor(
         m.path.split("/")[0] === "Context" &&
         m.path.split("/")[1] === kind &&
         isEnabled(m.when as never, () => paged) &&
-        applies(m.command),
+        applies(m.command) &&
+        !host.some((r) => r.command === m.command),
     )
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100))
     .map((m): ContextMenuEntry => ({
@@ -453,5 +496,5 @@ export function contextMenuFor(
       group: m.group ?? "modules",
       label: m.label,
     }));
-  return [...host, ...routed];
+  return [...host, ...routed, ...last];
 }

@@ -26,6 +26,7 @@ import {
   blockedByEditContext,
   refusalOf,
   refused,
+  verbText,
 } from "../report";
 import { type PageItemId, elementKey, isPageItem } from "../plans/tree";
 
@@ -120,7 +121,9 @@ async function flagSelection(
     verb === "Lock"
       ? setFlag(leaves, "elementLocked", true)
       : setFlag(leaves, "elementVisible", false);
-  const refusal = refusalOf(await deps.client.mutate(asOneMutation(ops)));
+  const refusal = refusalOf(
+    await deps.client.mutate(asOneMutation(ops), { label: verbText(verb) }),
+  );
   if (refusal) {
     deps.report("error", refused(verb, refusal));
     return;
@@ -192,7 +195,9 @@ async function clearFlagOnSpread(
     path === "elementLocked"
       ? setFlag(flagged, "elementLocked", false)
       : setFlag(flagged, "elementVisible", true);
-  const refusal = refusalOf(await deps.client.mutate(asOneMutation(ops)));
+  const refusal = refusalOf(
+    await deps.client.mutate(asOneMutation(ops), { label: verbText(verb) }),
+  );
   if (refusal) deps.report("error", refused(verb, refusal));
 }
 

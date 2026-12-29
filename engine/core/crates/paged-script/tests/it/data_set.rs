@@ -73,6 +73,7 @@ fn fixture() -> (CanvasModel, String, String) {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("a text frame");
     let m = &out.minted[0];

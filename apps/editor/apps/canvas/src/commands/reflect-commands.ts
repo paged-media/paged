@@ -66,6 +66,7 @@ import { objectVerbApplies } from "./object";
 import { readSpreadTargets, type SpreadReadClient } from "./spread-targets";
 import { transformOpFor, type SpreadTarget } from "./transform-targets";
 import type { ElementId } from "@paged-media/client";
+import { STEP } from "./step-names";
 
 const M = defineMessages("app.reflectCommands", {
   reflectH: "Transform: Reflect horizontally",
@@ -205,7 +206,8 @@ export async function runTransformRecord(
   const ops = planTransform(targets, record, pivot);
   if (ops.length === 0) return NOTHING;
   const label =
-    stepLabel ?? (record.kind === "reflect" ? "reflect" : "transform again");
+    stepLabel ??
+    t(record.kind === "reflect" ? STEP.reflect : STEP.transformAgain);
   const result = await deps.batch(ops, { label });
   if (result.applied) deps.memory.remember(record);
   return result;
@@ -344,37 +346,37 @@ export function buildReflectCommands(
           PAGED_TRANSFORM_ROTATE_90_CW,
           M.rotate90Cw,
           rotationRecord(90),
-          "rotate",
+          STEP.rotate,
         ],
         [
           PAGED_TRANSFORM_ROTATE_90_CCW,
           M.rotate90Ccw,
           rotationRecord(-90),
-          "rotate",
+          STEP.rotate,
         ],
         [
           PAGED_TRANSFORM_ROTATE_STEP_CW,
           M.rotateStepCw,
           rotationRecord(ROTATE_STEP_DEG),
-          "rotate",
+          STEP.rotate,
         ],
         [
           PAGED_TRANSFORM_ROTATE_STEP_CCW,
           M.rotateStepCcw,
           rotationRecord(-ROTATE_STEP_DEG),
-          "rotate",
+          STEP.rotate,
         ],
         [
           PAGED_TRANSFORM_SCALE_UP,
           M.scaleUp,
           scaleRecord(1 + SCALE_STEP),
-          "scale",
+          STEP.scale,
         ],
         [
           PAGED_TRANSFORM_SCALE_DOWN,
           M.scaleDown,
           scaleRecord(1 - SCALE_STEP),
-          "scale",
+          STEP.scale,
         ],
       ] as const
     ).map(([id, title, record, label]): CommandContribution => ({
@@ -390,7 +392,7 @@ export function buildReflectCommands(
           deps.selectionOf(paged),
           record,
           undefined,
-          label,
+          t(label),
         ),
     })),
   ];

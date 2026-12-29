@@ -48,6 +48,8 @@ import {
   type Bounds,
   type SpreadTarget,
 } from "./transform-targets";
+import { t } from "@paged-media/strings";
+import { STEP } from "./step-names";
 
 export const TRANSFORM_EACH_COMMAND = "paged.object.transformEach";
 
@@ -237,5 +239,5 @@ export async function runTransformEach(
   const targets = await deps.targets(args.targets);
   const ops = planTransformEach(transformEachParams(args), targets);
   if (ops.length === 0) return { applied: true, undoSteps: 0 as const };
-  return deps.batch(ops, { label: "transform each" });
+  return deps.batch(ops, { label: t(STEP.transformEach) });
 }

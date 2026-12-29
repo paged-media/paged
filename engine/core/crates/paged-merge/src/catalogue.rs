@@ -269,7 +269,7 @@ fn write(model: &mut CanvasModel, page: &str, copies: &[CatalogueCopy]) -> Resul
                 let first = &problems[0];
                 format!("{}, field {}: {}", copy.label, first.name, first.problem)
             })?;
-        if matches!(&batch, Mutation::Batch { ops } if !ops.is_empty()) {
+        if matches!(&batch, Mutation::Batch { ops, .. } if !ops.is_empty()) {
             apply(model, batch, "fill a copy's fields")?;
         }
     }

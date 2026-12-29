@@ -18,10 +18,14 @@
 
 // The control bar with nothing selected: the new objects' defaults (CB-2a,
 // study 09.26). The scope is said first ("New objects"), so a change of a
-// well reads as a default, never as a change on the page. The wells are
-// the document's defaults (`doc` defaultFillColor, defaultStrokeColor,
-// defaultStrokeWeight) written through `host.objects`: each change is one
-// undo step. None, Mixed and a weight of 0 are three different states.
+// well reads as a default, never as a change on the page. They show what
+// the next drawn object wears: the document's defaults (`doc`
+// defaultFillColor, defaultStrokeColor, defaultStrokeWeight), and for one
+// it does not name, the drawing tools' paint (a new document's shapes have
+// a 1 pt black stroke). They are written through `host.objects`: each
+// change is one undo step. None, Mixed and a weight of 0 are three
+// different states, and None as a default is written as the swatch: an
+// unset default would bring the black stroke back.
 // Restore puts back the defaults from before the last change made here, as
 // a step of its own: what was drawn in between keeps its colours, which an
 // undo would not do (it would take the drawing back too).
@@ -29,6 +33,8 @@
 import {
   createValueStore,
   documentScoped,
+  NO_PAINT,
+  useNormalGraphicsFramePaint,
   useObjectModel,
   useObjectProperty,
   useRegistries,
@@ -39,10 +45,11 @@ import {
   type ValueStore,
 } from "@paged-media/shell";
 import { BAR_CONTEXT } from "@paged-media/shell/control-bar-ui";
+import { newObjectPaint } from "@paged-media/helpers";
 import { t, useStrings } from "@paged-media/strings";
 import { useSyncExternalStore } from "react";
 
-import { NumField, readNumber } from "../fields";
+import { NumField } from "../fields";
 import { BarButton, BarReadout, PaintControl } from "./kit";
 import { OB } from "./messages";
 import { barContribution, type BarContribution } from "./types";
@@ -72,7 +79,11 @@ function valueOf(state: { state: string; value?: unknown }): unknown {
   return state.state === "value" ? state.value : null;
 }
 
-/** The three defaults, and a write that remembers what it replaced. */
+/** A colour default as read: one the document does not name reads "". */
+const named = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
+
+/** The three defaults, what the next object wears (`shown`), and a write
+ *  that remembers what it replaced. */
 function useDefaults() {
   const model = useObjectModel();
   const previous = useScoped(PREVIOUS_DEFAULTS);
@@ -90,6 +101,15 @@ function useDefaults() {
     stroke: valueOf(stroke.state),
     weight: valueOf(weight.state),
   };
+  const style = useNormalGraphicsFramePaint();
+  const shown = newObjectPaint(
+    {
+      defaultFillColor: named(now.fill),
+      defaultStrokeColor: named(now.stroke),
+      defaultStrokeWeight: typeof now.weight === "number" ? now.weight : null,
+    },
+    style,
+  );
   /** Write `next` (only what differs) as one step, remembering `now`. */
   const write = (next: Partial<DefaultsTriple>, label?: string) => {
     if (!model) return;
@@ -105,7 +125,7 @@ function useDefaults() {
     previous.set(now);
     void model.objects.batch(ops, label ? { label } : {}).catch(() => {});
   };
-  return { fill, stroke, weight, now, write, previous };
+  return { fill, stroke, weight, now, shown, write, previous };
 }
 
 /** A well: its pick goes through `write`, so Restore can put it back. */
@@ -118,9 +138,13 @@ function DefaultWell({ which }: { which: "fill" | "stroke" }) {
     <PaintControl
       field={{
         ...field,
+        state:
+          field.state.state === "value"
+            ? { ...field.state, value: d.shown[which] }
+            : field.state,
         commit: field.commit
           ? (value: unknown) => {
-              d.write({ [which]: value });
+              d.write({ [which]: value ?? NO_PAINT });
               return Promise.resolve({ ok: true } as never);
             }
           : null,
@@ -157,12 +181,11 @@ function DefaultWeight() {
       bareLabel
       label={strings.t(OB.weight)}
       title={strings.t(OB.weightTitle)}
-      value={readNumber(d.weight)}
+      value={d.weight.state.state === "value" ? d.shown.strokeWeight : null}
       unit="pt"
       digits={2}
       min={0}
       max={800}
-      // A new document names no weight: the field is empty, and typed in.
       placeholder="—"
       onCommit={d.weight.commit ? (n) => d.write({ weight: n }) : null}
       fieldState={d.weight.state.state}
@@ -183,7 +206,12 @@ function Paint() {
         title={strings.t(OB.swapDefaultsTitle)}
         keys="Shift+X"
         disabled={!writable}
-        onClick={() => d.write({ fill: d.now.stroke, stroke: d.now.fill })}
+        onClick={() =>
+          d.write({
+            fill: d.shown.stroke ?? NO_PAINT,
+            stroke: d.shown.fill ?? NO_PAINT,
+          })
+        }
       >
         {strings.t(OB.swapDefaults)}
       </BarButton>
@@ -191,7 +219,7 @@ function Paint() {
         testId="defaults-none"
         title={strings.t(OB.noFillTitle)}
         disabled={!writable}
-        onClick={() => d.write({ fill: "Swatch/None" })}
+        onClick={() => d.write({ fill: NO_PAINT })}
       >
         {strings.t(OB.noFill)}
       </BarButton>

@@ -150,7 +150,7 @@ fn bench_write(c: &mut Criterion) {
                     .collect();
                 let t = std::time::Instant::now();
                 w.model
-                    .apply_mutation(&Mutation::Batch { ops })
+                    .apply_mutation(&Mutation::Batch { ops, label: None })
                     .expect("batch");
                 spent += t.elapsed();
                 undo(&mut w.model, &story, 600, 50);

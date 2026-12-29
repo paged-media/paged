@@ -37,3 +37,26 @@ plugin output (chart bars, barcode bars, web frames) and scripts mint through th
 - No product change. The conformance index records PAR-6 as decided by this ADR.
 - A script or plugin that wants the drawn look applies the stroke itself, as an InDesign script
   sets `strokeColor` and `strokeWeight` on what it adds.
+
+## Amendment 2026-12-29: the default applies part by part, and the wells show it
+
+Seen in the running editor: with nothing selected the control bar said "Stroke: None", and the
+next rectangle had a 1 pt black stroke.
+
+- **Part by part.** "Only while the document has no defaults of its own" meant that one chosen
+  part switched the others off: choosing a fill for new objects took away the stroke. Each part
+  (fill, stroke colour, stroke weight) is now settled for itself: the document's default, else
+  the document's `[Normal Graphics Frame]`, else InDesign's (no fill, `Color/Black`, 1 pt). A
+  tool writes the parts the document has no default for; the engine applies the rest. An
+  InDesign document names all three, so nothing changes there.
+- **None is a choice.** None as the default for new objects is written `Swatch/None`. An unset
+  default means "not chosen" and falls back as above.
+- **What is shown is what is drawn.** With nothing selected, the control bar, the rail's fill and
+  stroke wells, the Swatches panel and the Color panel show these values, through one function
+  (`newObjectPaint`, `platform/shared/helpers`) that shares its rule with the one the tools and
+  the Draw module write through (`resolveGraphicPaint`).
+
+Tests: `platform/shared/helpers/test/graphic-default.test.ts`,
+`packages/tools/test/shared-and-snapper.test.ts`,
+`packages/shell/test/commands/fill-stroke-commands.dom.test.tsx`,
+`apps/canvas/test/control-bar/object-contexts.dom.test.tsx`.

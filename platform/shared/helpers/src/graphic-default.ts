@@ -25,14 +25,16 @@
 // output (chart bars, barcode bars, web frames) and scripts mint through
 // the same inserts and would all gain an outline, which InDesign does not
 // give them either. So the TOOLS paint their own shape, in the same batch
-// as the insert (one undo step), and only while the document has no
-// defaults of its own: once the user has set any, the engine already
-// applies them and they win.
+// as the insert (one undo step), and only what the document has no default
+// of its own for: that much the engine applies already, and it wins. A
+// chosen fill therefore leaves the stroke black, as in InDesign.
 //
 // ONE implementation (PM-0017): the editor's drawing tools and paged.draw's
 // tools both decide and build through this file. Each keeps only its own
 // two reads (the document's defaults, the style's entries), because the
-// editor reads through its client and a bundle through `BundleHost`.
+// editor reads through its client and a bundle through `BundleHost`. What
+// the fill and stroke wells show with nothing selected is the same paint
+// (`newObjectPaint`).
 
 /** A shape's paint: swatch refs (`null` = none) and a stroke weight. */
 export interface GraphicPaint {
@@ -53,8 +55,8 @@ export const INDESIGN_GRAPHIC_PAINT: GraphicPaint = {
   strokeWeight: 1,
 };
 
-/** The document defaults that, once set, make the engine paint a shape
- *  itself. */
+/** The document's own defaults: what it names, the engine gives every new
+ *  object itself. */
 export interface GraphicDocumentDefaults {
   defaultFillColor?: string | null;
   defaultStrokeColor?: string | null;
@@ -89,25 +91,48 @@ export function graphicPaintFromStyle(
   };
 }
 
+/** A swatch reference that paints; None, however it is written, is null. */
+const paints = (ref: string | null | undefined): string | null =>
+  ref && ref !== "Swatch/None" ? ref : null;
+
 /**
- * The paint a drawing tool gives its new shape, or `null` when the
- * document has defaults of its own (the engine paints the shape with
- * them; adding ours would override the user's choice). `style` is the
- * document's own `[Normal Graphics Frame]` when it has one.
+ * What the next drawn shape wears: for each part the document's own
+ * default, else its `[Normal Graphics Frame]`'s, else InDesign's. A weight
+ * nobody names is 1 pt, as it is drawn.
+ */
+export function newObjectPaint(
+  meta: GraphicDocumentDefaults | null,
+  style: GraphicPaint | null,
+): GraphicPaint {
+  const rest = style ?? INDESIGN_GRAPHIC_PAINT;
+  return {
+    fill: paints(meta?.defaultFillColor ?? rest.fill),
+    stroke: paints(meta?.defaultStrokeColor ?? rest.stroke),
+    strokeWeight:
+      meta?.defaultStrokeWeight ??
+      rest.strokeWeight ??
+      INDESIGN_GRAPHIC_PAINT.strokeWeight,
+  };
+}
+
+/**
+ * What a drawing tool writes on its new shape: the parts of its paint the
+ * document has no default of its own for (the engine gives the shape the
+ * others, and writing them would override the user's choice). `null` when
+ * the document names them all. `style` is the document's own
+ * `[Normal Graphics Frame]` when it has one.
  */
 export function resolveGraphicPaint(
   meta: GraphicDocumentDefaults | null,
   style: GraphicPaint | null,
 ): GraphicPaint | null {
-  if (
-    meta &&
-    (meta.defaultFillColor != null ||
-      meta.defaultStrokeColor != null ||
-      meta.defaultStrokeWeight != null)
-  ) {
-    return null;
-  }
-  return style ?? INDESIGN_GRAPHIC_PAINT;
+  const rest = style ?? INDESIGN_GRAPHIC_PAINT;
+  const paint: GraphicPaint = {
+    fill: meta?.defaultFillColor == null ? rest.fill : null,
+    stroke: meta?.defaultStrokeColor == null ? rest.stroke : null,
+    strokeWeight: meta?.defaultStrokeWeight == null ? rest.strokeWeight : null,
+  };
+  return Object.values(paint).every((part) => part === null) ? null : paint;
 }
 
 type ShapeInsertOp = "insertFrame" | "insertOval" | "insertLine" | "insertPath";

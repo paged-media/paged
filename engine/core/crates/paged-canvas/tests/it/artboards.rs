@@ -130,7 +130,8 @@ fn rearranging_every_artboard_is_one_undo_step__feat__layout_model_artboards() {
         .enumerate()
         .map(|(i, p)| place(p, Some((i as f32 * 700.0, 0.0))))
         .collect();
-    m.apply_mutation(&Mutation::Batch { ops }).expect("batch");
+    m.apply_mutation(&Mutation::Batch { ops, label: None })
+        .expect("batch");
     let grid = origins(&m);
     for (i, at) in grid.iter().enumerate() {
         assert_eq!(*at, (i as f32 * 700.0, 0.0));

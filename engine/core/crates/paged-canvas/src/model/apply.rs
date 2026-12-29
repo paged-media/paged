@@ -273,7 +273,7 @@ fn changes_page_list(mutation: &Mutation) -> bool {
         | Mutation::DuplicatePage { .. }
         // Engine ADR 1397 — a whole spread's copy.
         | Mutation::DuplicateSpread { .. } => true,
-        Mutation::Batch { ops } => ops.iter().any(changes_page_list),
+        Mutation::Batch { ops, .. } => ops.iter().any(changes_page_list),
         _ => false,
     }
 }
@@ -290,7 +290,7 @@ fn translated_handle_bindings(
     mutation: &Mutation,
     op: &paged_mutate::Operation,
 ) -> Vec<(crate::element_selection::ElementId, String)> {
-    let (Mutation::Batch { ops: children }, paged_mutate::Operation::Batch { ops: translated }) =
+    let (Mutation::Batch { ops: children, .. }, paged_mutate::Operation::Batch { ops: translated }) =
         (mutation, op)
     else {
         return Vec::new();
@@ -440,7 +440,7 @@ fn refuse_unauthorable(mutation: &Mutation) -> Result<(), crate::channel::Worker
     match mutation {
         Mutation::SetElementProperty { path, value, .. }
         | Mutation::SetStyleProperty { path, value, .. } => refused(*path, value),
-        Mutation::Batch { ops } => ops.iter().try_for_each(refuse_unauthorable),
+        Mutation::Batch { ops, .. } => ops.iter().try_for_each(refuse_unauthorable),
         _ => Ok(()),
     }
 }
@@ -521,7 +521,7 @@ impl CanvasModel {
         {
             if let Some(ops) = crate::review::lower_tracked(&self.scene, mutation) {
                 self.tracked_lowering = true;
-                let outcome = self.apply_mutation_unlabeled(&Mutation::Batch { ops });
+                let outcome = self.apply_mutation_unlabeled(&Mutation::Batch { ops, label: None });
                 self.tracked_lowering = false;
                 return outcome;
             }
@@ -1076,7 +1076,7 @@ impl CanvasModel {
         // pouring text with any styling in the same batch got NOTHING
         // applied and no indication which child was at fault (RFI C-14,
         // hit by paged.doc's first live run: an empty frame, silently).
-        if let Mutation::Batch { ops } = mutation {
+        if let Mutation::Batch { ops, .. } = mutation {
             return self.apply_mixed_batch(ops);
         }
         let text_op: crate::mutate::TextOp = match mutation {
@@ -1480,10 +1480,13 @@ impl CanvasModel {
                     // made the original rejection so hard to diagnose.
                     let rolled_back = self.roll_back_batch(log_base, i, child, format!("{err:?}"));
                     // A typed refusal stays typed (engine ADR 1001): the
-                    // batch is rolled back all the same.
+                    // batch is rolled back all the same. A group of one,
+                    // an op with a name (engine ADR 1030, amendment), is
+                    // refused in that op's own words.
                     return Err(match err {
                         crate::channel::WorkerError::NotPermitted { .. }
                         | crate::channel::WorkerError::Locked { .. } => err,
+                        _ if ops.len() == 1 => err,
                         _ => rolled_back,
                     });
                 }

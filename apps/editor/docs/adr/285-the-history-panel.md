@@ -100,3 +100,23 @@ The row model is `apps/canvas/src/panels/review/history-rows.ts`. The step names
 `history-steps.ts`, so the Edit menu no longer loads the panel module.
 
 Evidence: `apps/canvas/test/panels/history-panel.dom.test.tsx` ("DL-22.07 — …").
+
+## Amendment 2026-12-29: a step says what was done
+
+Drawing a rectangle, hiding an object and swapping fill and stroke all read "Multiple changes",
+and a typed opacity read "frameOpacity".
+
+- A write of several parts carries its name in its own group (engine ADR 1030, amendment): the
+  drawing tools "Draw rectangle", "Draw ellipse", "Draw line", "Draw polygon", "Draw path"; a
+  command its own title ("Hide", "Insert table"); the rest a name from
+  `apps/canvas/src/commands/step-names.ts` ("Place picture", "Align", "Change corners"). The names
+  are the editor's words, in the language the step was made in.
+- `CanvasClient.mutate`'s `label` names any write; before, it was dropped without a `coalesce`
+  key. `mutateReported` names a group after its `action`.
+- A single property write carries no label. The engine names it, and `history-steps.ts` shows that
+  in the editor's language by the property ("Change opacity"), whatever carries it
+  (`frameOpacity`, `opacity`).
+
+Evidence: `apps/canvas/test/unit/panels/history-steps.test.ts`,
+`apps/canvas/test/unit/client/step-label.test.ts`, `packages/tools/test/draw-step.test.ts`,
+`packages/shell/test/state/mutate-reported.test.ts`.

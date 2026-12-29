@@ -127,19 +127,20 @@ const colorRef = (value: string) => ({ type: "colorRef", value });
 const length = (value: number) => ({ type: "length", value });
 
 describe("graphicPaintFor — which paint a tool-made shape wears", () => {
-  it("the document has defaults of its own: no paint (the engine applies them)", async () => {
-    for (const defaults of [
-      { defaultFillColor: "Color/Black" },
-      { defaultStrokeColor: "Color/Black" },
-      { defaultStrokeWeight: 2 },
-    ]) {
-      const { host } = stubHost(defaults, {
-        fill: "Color/Black",
-        stroke: "Color/Black",
-        weight: 4,
-      });
-      expect(await graphicPaintFor(host)).toBeNull();
-    }
+  it("the document's own defaults win: only what it names none for is written", async () => {
+    const style = { fill: "Color/Paper", stroke: "Color/Black", weight: 4 };
+    const { host } = stubHost({ defaultFillColor: "Color/Red" }, style);
+    expect(await graphicPaintFor(host)).toEqual({
+      fill: null,
+      stroke: "Color/Black",
+      strokeWeight: 4,
+    });
+    const all = {
+      defaultFillColor: "Color/Red",
+      defaultStrokeColor: "Color/Red",
+      defaultStrokeWeight: 2,
+    };
+    expect(await graphicPaintFor(stubHost(all, style).host)).toBeNull();
   });
 
   it("no defaults, the document's [Normal Graphics Frame] present: its values", async () => {

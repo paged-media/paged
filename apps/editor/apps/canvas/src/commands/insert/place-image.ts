@@ -49,6 +49,7 @@ import {
 } from "./guards";
 import { rollBackFirstStep } from "./table";
 import { askReplacePicture, type ReplacePictureFacts } from "./replace-picture";
+import { STEP } from "../step-names";
 
 /** Natural pixel size of picked image bytes, via `createImageBitmap`
  *  (the browser's decoder — no format sniffing of our own). */
@@ -185,7 +186,8 @@ export function placeDragBox(
 }
 
 /** The selection when it is exactly one EMPTY graphic frame — where a
- *  Place puts the picture instead of asking for a point (ED-6). */
+ *  Place puts the picture instead of asking for a point (ED-6). A locked
+ *  one is not filled, as a drop on it is not: the pointer says where. */
 async function selectedEmptyFrame(
   paged: PagedEditor,
 ): Promise<ElementId | null> {
@@ -196,7 +198,12 @@ async function selectedEmptyFrame(
     return null;
   }
   try {
-    const [geometry] = await paged.client.elementGeometry([id]);
+    const [geometries, explained] = await Promise.all([
+      paged.client.elementGeometry([id]),
+      paged.client.explain(id, { aspect: "overview" }).catch(() => null),
+    ]);
+    const geometry = geometries[0];
+    if (explained?.lock.locked) return null;
     return geometry && !geometry.hasImage ? id : null;
   } catch {
     // An item whose geometry cannot be read is not taken as an empty frame:
@@ -371,6 +378,7 @@ async function placeFile(
                 args: { elementId: "$h:frame", bytes: Array.from(file.bytes) },
               },
             ],
+            label: t(STEP.placePicture),
           },
         },
         "placeImage",
@@ -387,7 +395,8 @@ async function placeFile(
     const frame = outcomeOf(reply);
     if (!frame.applied || !frame.createdId) return REFUSED;
     if (!(await fill(frame.createdId))) {
-      await rollBackFirstStep(paged);
+      if (reply?.kind === "mutationApplied")
+        await rollBackFirstStep(paged, reply.payload.appliedSeq);
       return REFUSED;
     }
     return frame;

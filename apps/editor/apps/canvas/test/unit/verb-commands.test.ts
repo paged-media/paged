@@ -26,10 +26,10 @@ import { describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
 import {
-  VERB_MENU_ROWS,
   buildVerbCommands,
   resolveVerb,
   verbApplies,
+  verbMenuRows,
 } from "../../src/commands/verb-commands";
 import { CANVAS_CONTEXT_MENU } from "../../src/commands/canvas-context-menu";
 
@@ -63,7 +63,7 @@ function editor(
 }
 
 describe("every object answers the same verbs [editor-shell.context-sensitivity]", () => {
-  test("eight host commands, in one order, first in the context menu", () => {
+  test("eight host commands, in one order; the context menu ends with them, Copy its own", () => {
     covers("command:paged.verb.inspect");
     covers("command:paged.verb.transform");
     covers("command:paged.verb.copy");
@@ -93,7 +93,14 @@ describe("every object answers the same verbs [editor-shell.context-sensitivity]
       "Validate",
       "Export…",
     ]);
-    expect(CANVAS_CONTEXT_MENU.slice(0, 8)).toEqual([...VERB_MENU_ROWS]);
+    const rows = verbMenuRows();
+    expect(rows.map((r) => r.command)).toEqual(
+      commands.map((c) => c.id).filter((id) => id !== "paged.verb.copy"),
+    );
+    expect(CANVAS_CONTEXT_MENU.slice(-rows.length)).toEqual(rows);
+    expect(CANVAS_CONTEXT_MENU.map((r) => r.command)).toContain(
+      "paged.edit.copy",
+    );
   });
 
   test("they apply on a selection, a text selection or inside a context, and say why not", () => {

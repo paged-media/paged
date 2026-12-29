@@ -353,6 +353,7 @@ fn a_duplicate_and_an_insert_in_one_batch_mint_distinct_ids() {
                     bounds: (300.0, 300.0, 360.0, 380.0),
                 },
             ],
+            label: None,
         })
         .expect("batch");
     let minted: Vec<ElementId> = out.minted.iter().map(|e| e.element.clone()).collect();
@@ -390,6 +391,7 @@ fn a_batch_can_duplicate_what_it_just_inserted() {
                     offset: (15.0, 15.0),
                 },
             ],
+            label: None,
         })
         .expect("insert then duplicate, in one batch");
     let minted: Vec<ElementId> = out.minted.iter().map(|e| e.element.clone()).collect();

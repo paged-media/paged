@@ -1,4 +1,9 @@
 {
+  "tools.drawSteps.rectangle": "Rechteck zeichnen",
+  "tools.drawSteps.ellipse": "Ellipse zeichnen",
+  "tools.drawSteps.line": "Linie zeichnen",
+  "tools.drawSteps.polygon": "Polygon zeichnen",
+  "tools.drawSteps.path": "Pfad zeichnen",
   "tools.eyedropper.average": "Durchschnitt {n} × {n}",
   "tools.eyedropper.mode": "Aufnahme",
   "tools.eyedropper.object": "Objektdarstellung",

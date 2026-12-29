@@ -815,7 +815,7 @@ impl CanvasModel {
             }
         }
         if problems.is_empty() {
-            Ok(Mutation::Batch { ops })
+            Ok(Mutation::Batch { ops, label: None })
         } else {
             Err(problems)
         }
@@ -963,6 +963,6 @@ impl CanvasModel {
             value: Some(document.to_label()),
             caller: None,
         });
-        Ok(Mutation::Batch { ops })
+        Ok(Mutation::Batch { ops, label: None })
     }
 }

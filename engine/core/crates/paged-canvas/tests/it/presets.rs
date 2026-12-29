@@ -456,6 +456,7 @@ fn an_anchored_shape_takes_a_preset_and_its_handle_drags() {
                 value: Value::Text(serde_json::to_string(&p).unwrap()),
             },
         ],
+        label: None,
     })
     .expect("insert");
     let f = at(&m);
@@ -534,6 +535,7 @@ fn an_anchored_shape_refits_its_preset_when_resized() {
                 value: Value::Text(serde_json::to_string(&p).unwrap()),
             },
         ],
+        label: None,
     })
     .expect("insert");
     let f = at(&m);

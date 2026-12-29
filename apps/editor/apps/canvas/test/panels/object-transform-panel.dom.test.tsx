@@ -42,6 +42,7 @@ import {
   addr,
   allDisabled,
   batch,
+  named,
   bool,
   bounds,
   len,
@@ -523,7 +524,8 @@ describe("Object/Transform panel: the Shape section", () => {
     const inv = h.mark();
     await h.click(h.root.querySelector("[data-invert-pie]")!);
     expect(h.mutations(inv)).toEqual([
-      batch(
+      named(
+        "Change shape",
         {
           op: "setElementProperty",
           args: {
@@ -582,7 +584,8 @@ describe("Object/Transform panel: the Shape section", () => {
     await h.choose(select(h, "Top-left corner"), "BeveledCorner");
     const suffixes = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"];
     expect(h.mutations(from)).toEqual([
-      batch(
+      named(
+        "Change shape",
         ...suffixes.map((s) => ({
           op: "setElementProperty",
           args: {
@@ -599,14 +602,14 @@ describe("Object/Transform panel: the Shape section", () => {
     const one = h.mark();
     await h.typeInto(byLabel(h, "Bottom-right corner radius"), "20");
     expect(h.mutations(one)).toEqual([
-      {
+      named("Change shape", {
         op: "setElementProperty",
         args: {
           elementId: h.scene.rect,
           path: "frameCornerRadiusBottomRight",
           value: len(20),
         },
-      },
+      }),
     ] as never);
     expect(
       await h.get(addr(h.scene.rect), "frameCornerRadiusBottomRight"),

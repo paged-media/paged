@@ -93,6 +93,11 @@ export function sendInUndoGroup(
           }),
     );
   }
-  if (kind.kind === "undo" || kind.kind === "redo") group.seq = null;
+  if (
+    kind.kind === "undo" ||
+    kind.kind === "redo" ||
+    kind.kind === "withdrawStep"
+  )
+    group.seq = null;
   return null;
 }

@@ -677,7 +677,7 @@ impl CanvasModel {
                 }
             }
         }
-        Ok(Mutation::Batch { ops })
+        Ok(Mutation::Batch { ops, label: None })
     }
 
     pub(super) fn lower_convert_note_to_text(

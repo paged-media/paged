@@ -84,6 +84,7 @@ export const WAITS_FOR_GESTURE: ReadonlySet<MainToWorkerKind["kind"]> = new Set<
   "redo",
   "undoTo",
   "redoTo",
+  "withdrawStep",
   "restoreTo",
   "executeScript",
   "hostObjectsResult",

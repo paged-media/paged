@@ -71,6 +71,7 @@ import {
   type ParagraphTexts,
 } from "../document/story-range";
 import { rawClient } from "../ui/typing-coalescer";
+import { STEP } from "./step-names";
 
 const M = defineMessages("app.textFormatCommands", {
   bold: "Text: Bold",
@@ -339,6 +340,7 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
       if (ops.length === 0) return { applied: true };
       const reply = await deps.client.mutate(
         (ops.length === 1 ? ops[0] : { op: "batch", args: { ops } }) as never,
+        { label: t(STEP.formatText) },
       );
       return reply.kind === "mutationFailed"
         ? { applied: false, error: refusalText(reply.payload.error, "Text") }

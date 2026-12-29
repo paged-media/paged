@@ -56,3 +56,13 @@ inherited `null`.
 - The editor's `null` → schema-default fallback stays for paths that are still unset after the
   cascade.
 - A caller that needs to know whether a range overrides its style uses the snapshot.
+
+## Amendment 2026-12-29: the fill falls back to black
+
+Decision 3 holds for the fill too. Text no level of its cascade paints is set in black (the
+renderer's default, InDesign's `[No paragraph style]` fill, and what `explain` already answered),
+but its read was `ColorRef(None)`, which a colour field shows as the swatch None beside black
+text. A read now answers `Color/Black`; a local black next to inherited black is one colour, not
+mixed. The snapshot (decision 4) still answers `None`: the range sets no fill.
+Test: `crates/paged-canvas/tests/it/caret_reads_effective_attributes.rs`
+(`unstyled_text_reads_the_black_it_is_set_in`).

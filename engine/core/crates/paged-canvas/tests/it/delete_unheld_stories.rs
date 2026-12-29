@@ -226,6 +226,7 @@ fn a_threaded_story_stays_until_its_last_frame_goes() {
     // Both frames in one batch: one step, the story goes once.
     m.apply_mutation(&Mutation::Batch {
         ops: vec![delete(&a), delete(&b)],
+        label: None,
     })
     .expect("delete both");
     assert!(!story_ids(&m).contains(&story));

@@ -30,6 +30,7 @@ import type { ElementId, Mutation } from "@paged-media/client";
 import {
   createCommandRegistry,
   createImporterRegistry,
+  type PagedEditor,
 } from "@paged-media/shell";
 import {
   covers,
@@ -240,6 +241,7 @@ describe("the shape inserts land centred on the page in view, and are selected",
         {
           op: "batch",
           args: {
+            label: kind === "oval" ? "Draw ellipse" : "Draw rectangle",
             ops: [
               { op, args: { pageId: "p1", bounds: [316, 226, 476, 386] } },
               ...paint(kind),
@@ -260,6 +262,7 @@ describe("the shape inserts land centred on the page in view, and are selected",
       {
         op: "batch",
         args: {
+          label: "Draw line",
           ops: [
             {
               op: "insertLine",
@@ -273,7 +276,7 @@ describe("the shape inserts land centred on the page in view, and are selected",
     expectOneCommit(h.fake);
   });
 
-  test("a document with defaults of its own: the engine paints, no paint ops are added", async () => {
+  test("a document that names its defaults: the engine paints, no paint ops are added", async () => {
     covers("command:paged.insert.rectangle");
     const h = inserts({
       reply: (m) =>
@@ -284,8 +287,8 @@ describe("the shape inserts land centred on the page in view, and are selected",
                 meta: {
                   pageCount: 1,
                   defaultFillColor: "Color/Paper",
-                  defaultStrokeColor: null,
-                  defaultStrokeWeight: null,
+                  defaultStrokeColor: "Color/Black",
+                  defaultStrokeWeight: 2,
                 },
               },
             }
@@ -294,8 +297,16 @@ describe("the shape inserts land centred on the page in view, and are selected",
     await h.invoke("paged.insert.rectangle");
     expect(h.fake.mutations()).toEqual([
       {
-        op: "insertFrame",
-        args: { pageId: "p1", bounds: [316, 226, 476, 386] },
+        op: "batch",
+        args: {
+          label: "Draw rectangle",
+          ops: [
+            {
+              op: "insertFrame",
+              args: { pageId: "p1", bounds: [316, 226, 476, 386] },
+            },
+          ],
+        },
       },
     ]);
   });
@@ -381,6 +392,7 @@ describe("Insert table", () => {
       {
         op: "batch",
         args: {
+          label: "Insert table",
           ops: [
             {
               op: "insertTextFrame",
@@ -431,6 +443,7 @@ describe("Place image", () => {
   const placeBatch = (pageId: string, bounds: number[], bytes: Uint8Array) => ({
     op: "batch",
     args: {
+      label: "Place picture",
       ops: [
         { op: "insertFrame", args: { pageId, bounds } },
         { op: "bindCreated", args: { handle: "frame" } },
@@ -662,6 +675,45 @@ describe("Place image", () => {
     expect(h.reports).toEqual([
       ["error", 'Place image: could not decode "broken.png" as an image.'],
     ]);
+  });
+
+  test("a file its importer cannot read leaves no frame, not even in Redo", async () => {
+    covers("command:paged.insert.placeImage");
+    const psd = new Uint8Array(26);
+    psd.set([0x38, 0x42, 0x50, 0x53]);
+    new DataView(psd.buffer).setUint32(14, 50);
+    new DataView(psd.buffer).setUint32(18, 80);
+    stubGlobal("createImageBitmap", async () => {
+      throw new Error("decode");
+    });
+    const minted = appliedWith(id("rectangle", "uNew"));
+    const h = inserts({
+      mutate: () =>
+        ({
+          ...minted,
+          payload: { ...minted.payload, appliedSeq: 9 },
+        }) as typeof minted,
+    });
+    const paged = h.paged as unknown as PagedEditor;
+    paged.registries.importers.register({
+      id: "test.psd",
+      title: "Reader",
+      extensions: [".psd"],
+      import: async () => {
+        throw new Error("damaged file");
+      },
+    } as never);
+    const taken: number[] = [];
+    paged.client.withdrawStep = async (step) => {
+      taken.push(step);
+      return minted;
+    };
+    await h.invoke("paged.insert.placeImage", {
+      file: { name: "layers.psd", bytes: psd, mimeType: "image/x-psd" },
+      fillPage: { pageId: "p1", widthPt: 612, heightPt: 792 },
+    });
+    expect(taken).toEqual([9]);
+    expect(h.reports.at(-1)?.[1]).toContain("damaged file");
   });
 
   test("a PSD with no plugin to read it is reported by name", async () => {

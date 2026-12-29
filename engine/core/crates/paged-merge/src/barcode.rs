@@ -293,7 +293,7 @@ fn write(
         });
     }
     let minted = model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .map_err(|e| format!("the barcode batch was refused: {e}"))?
         .minted;
     report["targets"] = json!(minted

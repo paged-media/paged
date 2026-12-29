@@ -390,12 +390,20 @@ function BarField({
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  // A command's button says its own name; the row above it stays, empty, so
-  // the button stands on the line of the others.
+  // A command's button says its own name, and so may what a control draws
+  // (the Bleed switch): the row above it stays, empty, so the button stands
+  // on the line of the others.
+  const [drawsName, setDrawsName] = useState(false);
+  const readName = (field: HTMLElement | null) => {
+    if (!field) return;
+    const drawn = field.querySelector("[data-bar-control]")?.textContent;
+    setDrawsName(drawn?.trim() === control.label);
+  };
   const saysItself =
-    control.type === "action" && !!control.command && !control.render;
+    drawsName ||
+    (control.type === "action" && !!control.command && !control.render);
   return (
-    <span data-bar-field={control.id} className="pg-bar-field">
+    <span ref={readName} data-bar-field={control.id} className="pg-bar-field">
       <span className="pg-bar-label">
         <span
           className="pg-bar-label-name"
@@ -428,6 +436,12 @@ const groupNamed = (view: BarGroupView, q: string) => {
   const needle = q.trim().toLowerCase();
   return needle !== "" && view.label.toLowerCase().includes(needle);
 };
+
+/** Whether a section of More holds one field of the section's own name: the
+ *  field's label is enough. */
+const namesItsOnlyField = (view: BarGroupView, ids: readonly string[]) =>
+  ids.length === 1 &&
+  view.controls.find((c) => c.id === ids[0])?.label === view.label;
 
 function MorePopover({
   layout,
@@ -517,7 +531,9 @@ function MorePopover({
       ) : (
         items.map(({ view, ids, whole }) => (
           <section key={view.id} data-more-entry={view.id}>
-            <div style={sectionLabel}>{view.label}</div>
+            {namesItsOnlyField(view, ids) ? null : (
+              <div style={sectionLabel}>{view.label}</div>
+            )}
             <BarGroup
               view={view}
               mode="full"
