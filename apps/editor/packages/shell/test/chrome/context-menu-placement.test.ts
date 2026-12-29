@@ -44,3 +44,46 @@ describe("the canvas context menu's placement", () => {
     expect(place).toEqual({ top: 628, height: 12 });
   });
 });
+
+describe("a menu at a point, once its height is known", () => {
+  const at = (y: number, menuHeight: number) =>
+    contextMenuPlacement({ x: 40, y }, 900, menuHeight);
+
+  test("with room below it opens below the point", () => {
+    expect(at(200, 600)).toEqual({
+      top: 200,
+      height: 0,
+      side: "bottom",
+      offset: 0,
+    });
+  });
+
+  test("with no room below it opens upwards", () => {
+    expect(at(700, 600)).toEqual({
+      top: 700,
+      height: 0,
+      side: "top",
+      offset: 0,
+    });
+  });
+
+  test("fitting neither below nor above, it moves up to the window's bottom edge, every row in view", () => {
+    // 8 px from either edge: a 700 px menu ends at 892.
+    expect(at(450, 700)).toEqual({
+      top: 450,
+      height: 0,
+      side: "bottom",
+      offset: 192 - 450,
+    });
+  });
+
+  test("taller than the window it takes the window's height and scrolls", () => {
+    expect(at(450, 1200)).toEqual({
+      top: 450,
+      height: 0,
+      side: "bottom",
+      offset: 8 - 450,
+      maxHeight: 884,
+    });
+  });
+});

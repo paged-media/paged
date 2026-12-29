@@ -358,6 +358,17 @@ const menu = () =>
   document.querySelector<HTMLElement>('[data-testid="canvas-context-menu"]');
 const row = (command: string) =>
   document.querySelector<HTMLElement>(`[data-command="${command}"]`);
+/** Open the menu's submenu `label` (Arrange ›). */
+const openSubmenu = async (label: string) => {
+  const trigger = document.querySelector<HTMLElement>(
+    `[data-context-submenu="${label}"]`,
+  )!;
+  await act(async () => {
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "ArrowRight" });
+  });
+  await settle();
+};
 const picks = () =>
   [...document.querySelectorAll<HTMLElement>("[data-object-pick]")].map(
     (e) => e.textContent,
@@ -507,6 +518,7 @@ describe("the context menus while the document changes", () => {
       sent.push(m);
       return mutate(m);
     }) as typeof s.client.mutate;
+    await openSubmenu("Arrange");
     await act(async () => {
       fireEvent.click(row(PAGED_OBJECT_SEND_BACKWARD)!);
     });
@@ -553,6 +565,7 @@ describe("the context menus while the document changes", () => {
     // Another view replaces the selection while the menu is open, before
     // the menu has heard of a change to the document.
     await select(s, [b]);
+    await openSubmenu("Arrange");
     await act(async () => {
       fireEvent.click(row(PAGED_OBJECT_SEND_BACKWARD)!);
     });

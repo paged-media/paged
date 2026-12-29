@@ -282,9 +282,9 @@ describe("F-27 (UX audit): the canvas context menu", () => {
       "paged.edit.cut",
       "paged.edit.copy",
       "paged.edit.paste",
-      "paged.edit.pasteInPlace",
       "paged.edit.duplicate",
       "paged.object.delete",
+      "paged.edit.pasteInPlace",
     ]);
     expect(row("paged.object.delete")?.textContent).toBe("Delete object");
     expect(
@@ -361,9 +361,9 @@ describe("F-27 (UX audit): the canvas context menu", () => {
       "paged.edit.cut",
       "paged.edit.copy",
       "paged.edit.paste",
-      "paged.edit.pasteInPlace",
       "paged.edit.duplicate",
       "paged.object.delete",
+      "paged.edit.pasteInPlace",
     ];
 
     const shiftF10 = async () => {
@@ -385,9 +385,20 @@ describe("F-27 (UX audit): the canvas context menu", () => {
     expect(shown()).toEqual({ rows: canvasRows, picker: false });
     await closeMenu();
 
-    // A right-click in the frame surface: its rows, and no picker.
+    // A right-click in the frame surface: its rows first, then the editing
+    // rows that apply (ADR 1242 §3 as amended), and no picker.
     await rightClick(surface);
-    expect(shown()).toEqual({ rows: [SURFACE_ROW], picker: false });
+    expect(shown()).toEqual({
+      rows: [
+        SURFACE_ROW,
+        "paged.edit.cut",
+        "paged.edit.copy",
+        "paged.edit.paste",
+        "paged.edit.duplicate",
+        "paged.object.delete",
+      ],
+      picker: false,
+    });
     await closeMenu();
     // Shift+F10 with the focus outside the surface: the canvas's rows for
     // the selection, not the surface's.

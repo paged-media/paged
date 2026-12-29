@@ -3735,6 +3735,7 @@
   "app.verbs.export": "Exportieren …",
   "app.verbs.needsObject": "Wählen Sie zuerst ein Objekt aus",
   "app.verbs.checkpoint": "Version {time}",
+  "app.verbs.moreActions": "Weitere Aktionen",
   "templatePreflight.styleUnknown": "„{field}“ erlaubt ein Zeichenformat, das das Dokument nicht definiert.",
   "templatePreflight.stylesOnNonText": "„{field}“ nennt Zeichenformate, aber nur ein Textfeld wird in Formaten geschrieben.",
   "app.findCommands.find": "Suchen …",
