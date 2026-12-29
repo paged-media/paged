@@ -37,7 +37,15 @@ import { createEllipseHandler } from "../src/handlers/ellipse-tool";
 import { createLineHandler } from "../src/handlers/line-tool";
 import { createPolygonHandler } from "../src/handlers/polygon-tool";
 import { createRectangleHandler } from "../src/handlers/rectangle-tool";
-import { harness, lastPreview, leaves, ops, previews, rb } from "./support";
+import {
+  harness,
+  lastPreview,
+  leaves,
+  onCanvas,
+  ops,
+  previews,
+  rb,
+} from "./support";
 
 const STROKE_PAINT = ["setElementProperty", "setElementProperty"];
 
@@ -322,16 +330,22 @@ describe("Rectangle tool", () => {
     expect(fake.mutations()).toHaveLength(1);
   });
 
-  it("a press on the pasteboard or with the secondary button draws nothing; a drag ending off the page still lands on the start page @level:gesture", async () => {
+  it("a press with the secondary button draws nothing; one on the pasteboard draws for the nearest page; a drag ending off the page still lands on the start page @level:gesture", async () => {
     const { fake, g } = harness();
     await g
-      .tool(() => createRectangleHandler({ frame: true }))
-      .drag({ from: [700, 100], to: [800, 200] })
+      .tool(() => onCanvas(createRectangleHandler({ frame: true })))
       .drag({ from: [72, 72], to: [216, 144], button: 2 })
       .settle();
     expect(fake.mutations()).toEqual([]);
-    await g.drag({ from: [500, 700], to: [700, 900] }).settle();
+    await g
+      .drag({ from: [700, 100], to: [800, 200] })
+      .drag({ from: [500, 700], to: [700, 900] })
+      .settle();
     expect(fake.mutations()).toEqual([
+      {
+        op: "insertFrame",
+        args: { pageId: "page-1", bounds: [100, 700, 200, 800] },
+      },
       {
         op: "insertFrame",
         args: { pageId: "page-1", bounds: [700, 500, 900, 700] },

@@ -37,7 +37,8 @@ import type { Mutation } from "@paged-media/client";
 
 export const CLICK_DRAG_THRESHOLD_PX = 4;
 
-/** A drag anchored to the page under the pointer at pointer-down. */
+/** A drag anchored to the page under the pointer at pointer-down, or on
+ *  the pasteboard to the page nearest to it. */
 export interface PageDrag {
   pageId: string;
   /** Page origin in document pt (docPoint − pagePoint at down). */
@@ -47,15 +48,24 @@ export interface PageDrag {
 }
 
 export function beginPageDrag(e: CanvasPointerEvent): PageDrag | null {
-  if (e.button !== 0 || !e.pageId || !e.pagePoint) return null;
+  const on = pageOf(e);
+  if (e.button !== 0 || !on) return null;
+  const [x, y] = on.pagePoint;
   return {
-    pageId: e.pageId,
-    pageOrigin: [
-      e.docPoint[0] - e.pagePoint[0],
-      e.docPoint[1] - e.pagePoint[1],
-    ],
-    startLocal: e.pagePoint,
+    pageId: on.pageId,
+    pageOrigin: [e.docPoint[0] - x, e.docPoint[1] - y],
+    startLocal: [x, y],
   };
+}
+
+/** The page the pointer is on, or the nearest one from the pasteboard, and
+ *  the pointer in its space. */
+export function pageOf(
+  e: CanvasPointerEvent,
+): { pageId: string; pagePoint: [number, number] } | null {
+  return e.pageId && e.pagePoint
+    ? { pageId: e.pageId, pagePoint: e.pagePoint }
+    : (e.nearPage ?? null);
 }
 
 /** Current pointer position in the START page's local coordinates. */

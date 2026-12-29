@@ -23,11 +23,10 @@
 // polyline, since the tool-preview overlay draws rects and polylines
 // but has no ellipse primitive) → ONE `insertOval { pageId, bounds }`
 // Mutation on pointer-up (the engine creates an Oval inscribed in the
-// bounds). The lifecycle mirrors the Rectangle handler exactly:
-// page-anchored drag (both corners resolved against the START page so
-// the result is correct even when released over the pasteboard or a
-// neighbouring page), single mutation on release, mutateAndSelect,
-// Escape cancels mid-drag, spring-load suspend keeps the gesture.
+// bounds). The press is every drawing tool's (`./draw-press`): both corners
+// in the START page's space, snapped, a single mutation on release,
+// mutateAndSelect, Escape cancels mid-drag, a spring-load suspend keeps
+// the gesture.
 //
 // Modifiers (gestures.md DR-02/DR-03, shared with the Polygon tool):
 //   Shift → constrain bounds to a circle (square bounds, DR-02)
@@ -45,21 +44,17 @@ import type {
 } from "@paged-media/shell";
 
 import {
-  endForRatio,
-  frameFitting,
-  frameRatio,
-  withFrameFitting,
-} from "./frame-options";
+  createDrawPress,
+  drawnBox,
+  sizeOf,
+  type DrawSample,
+} from "./draw-press";
+import { frameFitting, withFrameFitting } from "./frame-options";
 import {
-  beginPageDrag,
-  drawBoundsFor,
-  endLocalFor,
   mutateAndSelect,
   mutateGraphicAndSelect,
-  CLICK_DRAG_THRESHOLD_PX,
   type Bounds,
   type DrawHandlerOptions,
-  type PageDrag,
 } from "./shared";
 
 const MIN_SIZE_PT = 1;
@@ -88,71 +83,43 @@ export function createEllipseHandler(
 ): GestureHandler {
   const commit = options.frame ? mutateAndSelect : mutateGraphicAndSelect;
   let paged: PagedEditor | null = null;
-  let drag: PageDrag | null = null;
 
-  const cancel = () => {
-    paged?.overlaySignals.setToolPreview(null);
-    drag = null;
-  };
-
-  const boundsFor = (e: CanvasPointerEvent): Bounds => {
-    const end = endLocalFor(drag!, e);
-    const ratio =
-      options.frame && paged ? frameRatio(paged.toolSettings) : null;
-    // A frame's ratio, when one is set, takes Shift's place.
-    return ratio
-      ? drawBoundsFor(
-          drag!.startLocal,
-          endForRatio(drag!.startLocal, end, ratio),
-          {
-            shift: false,
-            alt: e.modifiers.alt,
-          },
-        )
-      : drawBoundsFor(drag!.startLocal, end, e.modifiers);
-  };
+  const boxOf = (sample: DrawSample): Bounds =>
+    drawnBox(sample, options.frame ? paged : null);
+  const press = createDrawPress({
+    paged: () => paged,
+    shape: (sample) => ({
+      pageId: sample.pageId,
+      points: ellipsePreviewPoints(boxOf(sample)),
+      close: true,
+    }),
+    size: (sample) => sizeOf(boxOf(sample)),
+  });
 
   return {
     onActivate(p) {
       paged = p;
     },
     onDeactivate(reason) {
-      if (reason === "suspend") return;
-      cancel();
+      if (reason === "suspend") press.hide();
+      else press.cancel();
     },
-    onPointerDown(e: CanvasPointerEvent) {
-      drag = beginPageDrag(e);
-    },
-    onPointerMove(e: CanvasPointerEvent) {
-      if (!paged || !drag) return;
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      paged.overlaySignals.setToolPreview({
-        pageId: drag.pageId,
-        points: ellipsePreviewPoints(boundsFor(e)),
-        close: true,
-      });
-    },
-    onPointerUp(e: CanvasPointerEvent) {
-      if (!paged || !drag) {
-        cancel();
-        return;
-      }
-      const bounds = boundsFor(e);
-      const { pageId } = drag;
-      cancel();
-      // Click versus drag is decided in SCREEN px (INV-6): at 25 % a
-      // 3 px jitter spans 12 pt and must still be a click (GT-1).
-      if (e.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      const [top, left, bottom, right] = bounds;
-      // A click (no real drag) creates nothing — InDesign opens an
-      // options dialog there; that's a follow-up (matches Rectangle).
-      if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
+    onPointerDown: (e: CanvasPointerEvent) => void press.down(e),
+    onPointerMove: (e: CanvasPointerEvent) => press.move(e),
+    async onPointerUp(e: CanvasPointerEvent) {
       const fitting =
         options.frame && paged ? frameFitting(paged.toolSettings) : null;
+      const sample = await press.up(e);
+      // A click (no real drag) creates nothing — InDesign opens an
+      // options dialog there; that's a follow-up (matches Rectangle).
+      if (!sample || !paged) return;
+      const bounds = boxOf(sample);
+      const [top, left, bottom, right] = bounds;
+      if (bottom - top < MIN_SIZE_PT || right - left < MIN_SIZE_PT) return;
       void commit(
         paged,
         withFrameFitting(
-          [{ op: "insertOval", args: { pageId, bounds } }],
+          [{ op: "insertOval", args: { pageId: sample.pageId, bounds } }],
           fitting,
           "oval",
         ),
@@ -160,7 +127,8 @@ export function createEllipseHandler(
       );
     },
     onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") cancel();
+      if (e.key === "Escape") press.cancel();
+      else press.key(e);
     },
   };
 }
