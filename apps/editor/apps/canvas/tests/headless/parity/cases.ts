@@ -859,6 +859,10 @@ export const PARITY_CASES: readonly ParityCase[] = [
         op: "setColumnWidth",
         args: tableArgs(pre, { col: 0, width: 40 }),
       }),
+      (pre) => ({
+        op: "setColumnWidth",
+        args: tableArgs(pre, { col: 1, width: 80 }),
+      }),
     ],
     args: (pre) => ({ tableId: addressId(pre, "table") }),
     boa: (a) => `paged.distributeColumns(${q(a.tableId)})`,
