@@ -25,6 +25,7 @@
 //! approves. Engine tools act in the person's open editor tab (`session`).
 
 use paged_mcp::{tools, Content, Host, Outcome};
+use paged_repo::tools::{self as store_tools, valid_name as valid};
 use serde_json::{json, Value};
 use worker::{Env, Headers, Method, Request, RequestInit, Response, Result};
 
@@ -42,14 +43,6 @@ pub struct WorkerHost<'a> {
     client: String,
     run: String,
     origin: String,
-}
-
-fn valid(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 64
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 /// `repo` or `workspace/repo`.
@@ -487,17 +480,7 @@ impl Host for WorkerHost<'_> {
                 let path = args["path"].as_str().unwrap_or("");
                 let q = format!("ref={}&path={}", enc(&reference(&args, "ref")), enc(path));
                 match self.repo(&args, Method::Get, "part", &q, None).await {
-                    Ok(b) => match String::from_utf8(b) {
-                        Ok(t) if t.len() <= 200_000 => Outcome::ok(t),
-                        Ok(t) => Outcome::ok(format!(
-                            "{path}: {} bytes of text; too long to show whole.\n{}",
-                            t.len(),
-                            &t[..t.char_indices().nth(20_000).map_or(t.len(), |(i, _)| i)]
-                        )),
-                        Err(e) => {
-                            Outcome::ok(format!("{path}: {} bytes, not text", e.as_bytes().len()))
-                        }
-                    },
+                    Ok(b) => Outcome::part(path, b),
                     Err(e) => Outcome::error(e),
                 }
             }
@@ -505,19 +488,20 @@ impl Host for WorkerHost<'_> {
                 let route = format!("log/{}", reference(&args, "ref"));
                 match self.repo(&args, Method::Get, &route, "", None).await {
                     Ok(b) => {
-                        let log: Vec<Value> = serde_json::from_slice(&b).unwrap_or_default();
-                        let versions: Vec<Value> = log
-                            .iter()
-                            .map(|e| {
-                                let c = &e["commit"];
-                                json!({
-                                    "version": e["hash"], "message": c["message"], "author": c["author"]["id"],
-                                    "agent": c["author"]["kind"] == "agent", "ts": c["ts"],
-                                    "for": c["provenance"]["on_behalf_of"],
-                                })
-                            })
+                        #[derive(serde::Deserialize)]
+                        struct Entry {
+                            hash: String,
+                            commit: paged_repo::Commit,
+                        }
+                        let log: Vec<Entry> = match serde_json::from_slice(&b) {
+                            Ok(log) => log,
+                            Err(e) => return Outcome::error(e.to_string()),
+                        };
+                        let log: Vec<_> = log
+                            .into_iter()
+                            .filter_map(|e| Some((paged_repo::Hash::from_hex(&e.hash)?, e.commit)))
                             .collect();
-                        Outcome::json(json!({ "versions": versions }))
+                        Outcome::json(store_tools::history(&log))
                     }
                     Err(e) => Outcome::error(e),
                 }
@@ -532,10 +516,10 @@ impl Host for WorkerHost<'_> {
             }
             "create_branch" => {
                 let name = args["name"].as_str().unwrap_or("");
-                if !valid(name) {
-                    return Outcome::error("a branch name is lowercase letters, digits and '-'");
-                }
-                let to = format!("agent/{}/{name}", self.run);
+                let to = match store_tools::agent_branch(&self.run, name) {
+                    Ok(to) => to,
+                    Err(e) => return Outcome::error(e.to_string()),
+                };
                 let body = json!({ "from": reference(&args, "from"), "to": to });
                 self.repo_json(&args, Method::Post, "branch", "", Some(body))
                     .await

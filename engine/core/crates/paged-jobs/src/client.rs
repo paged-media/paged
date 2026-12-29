@@ -78,18 +78,8 @@ impl Client {
         if !(base.starts_with("http://") || base.starts_with("https://")) {
             return Err(format!("the job server {base:?} is not an http(s) URL"));
         }
-        let tls = crate::fetch::tls_config(&base)?;
-        let config = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .user_agent(format!("paged/{}", env!("CARGO_PKG_VERSION")))
-            .timeout_global(Some(timeout))
-            .tls_config(tls)
-            .build();
-        Ok(Client {
-            base,
-            key,
-            agent: ureq::Agent::new_with_config(config),
-        })
+        let agent = crate::fetch::server_agent(&base, timeout)?;
+        Ok(Client { base, key, agent })
     }
 
     fn url(&self, path: &str) -> String {

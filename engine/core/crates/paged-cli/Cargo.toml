@@ -60,6 +60,7 @@ paged-pdf-annots = { path = "../paged-pdf-annots" }
 clap = { version = "4", features = ["derive"] }
 # `paged mcp` and `paged library`: the repository (ADR 180) and the MCP surface.
 paged-repo = { path = "../paged-repo" }
+paged-sync = { path = "../paged-sync", optional = true }
 paged-mcp = { path = "../paged-mcp" }
 # `paged data`: the bindings a document carries, read and applied without
 # the data module (core ADR 1014; PM-0015).
@@ -84,8 +85,9 @@ paged-compat-ids-cloud = { path = "../paged-compat-ids-cloud" }
 default = ["fetch"]
 # Without it the binary has no network client: a remote image stays
 # `notHeadless` whatever `--allow-origin` lists, a job fetches no URL, and
-# `paged jobs submit|status|...` reaches no server.
-fetch = ["paged-jobs/client"]
+# `paged jobs submit|status|...` and `paged library push|pull|clone` reach
+# no server.
+fetch = ["paged-jobs/client", "dep:paged-sync"]
 
 [dev-dependencies]
 # `engine_serve` reads the CMYK profile the tests export PDF/X with.
@@ -96,6 +98,8 @@ serde_json = "1"
 sha2 = "0.11"
 # `package_folder` reads the packaged IDML back.
 zip = { workspace = true }
+# `library_sync` pushes to and pulls from the server of its tests.
+paged-sync = { path = "../paged-sync", features = ["testing"] }
 # `engine_serve` decodes the PNG a render returns.
 image = { workspace = true }
 # `ids_surfaces` (engine ADR 1327): the InDesign conformance harness of

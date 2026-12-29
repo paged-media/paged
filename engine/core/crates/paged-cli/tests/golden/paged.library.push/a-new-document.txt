@@ -1,0 +1,6 @@
+$ paged library push brochure --server <SERVER>
+--- exit: 0
+--- stdout
+brochure main <HASH> to <SERVER>/brochure: 16 objects, <N> bytes
+--- stderr
+(empty)

@@ -24633,6 +24633,188 @@
           "longAbout": null,
           "name": "list",
           "subcommands": []
+        },
+        {
+          "about": "Send a document's versions to a paged.server: only what the server lacks travels. A server whose version is not one of this document's is not overwritten",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The document's name in the library",
+              "long": null,
+              "name": "document",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOCUMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The paged.server. Default: the one the document last synced with. Its token is `$PAGED_SERVER_TOKEN`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one the document last synced with, else the document's name",
+              "long": "repo",
+              "name": "repo",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REPOSITORY"
+              ]
+            },
+            {
+              "defaults": [
+                "main"
+              ],
+              "help": "The branch or draft to send or bring",
+              "long": "ref",
+              "name": "ref_name",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REF"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "push",
+          "subcommands": []
+        },
+        {
+          "about": "Bring a paged.server's versions of a document here. A server that has moved away from this document's history is refused, not merged",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The document's name in the library",
+              "long": null,
+              "name": "document",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOCUMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The paged.server. Default: the one the document last synced with. Its token is `$PAGED_SERVER_TOKEN`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one the document last synced with, else the document's name",
+              "long": "repo",
+              "name": "repo",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REPOSITORY"
+              ]
+            },
+            {
+              "defaults": [
+                "main"
+              ],
+              "help": "The branch or draft to send or bring",
+              "long": "ref",
+              "name": "ref_name",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REF"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "pull",
+          "subcommands": []
+        },
+        {
+          "about": "Open a paged.server's repository as a new document of the library",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The repository: `NAME`, or `WORKSPACE/NAME`",
+              "long": null,
+              "name": "repo",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "REPO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The paged.server. Its token is `$PAGED_SERVER_TOKEN`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's name. Default: the repository's",
+              "long": "name",
+              "name": "name",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "clone",
+          "subcommands": []
         }
       ]
     },

@@ -1636,6 +1636,50 @@ pub enum LibraryCommand {
     },
     /// The library's documents and their heads.
     List,
+    /// Send a document's versions to a paged.server: only what the server
+    /// lacks travels. A server whose version is not one of this document's
+    /// is not overwritten.
+    Push {
+        /// The document's name in the library.
+        document: String,
+        #[command(flatten)]
+        remote: RemoteArgs,
+    },
+    /// Bring a paged.server's versions of a document here. A server that has
+    /// moved away from this document's history is refused, not merged.
+    Pull {
+        /// The document's name in the library.
+        document: String,
+        #[command(flatten)]
+        remote: RemoteArgs,
+    },
+    /// Open a paged.server's repository as a new document of the library.
+    Clone {
+        /// The repository: `NAME`, or `WORKSPACE/NAME`.
+        repo: String,
+        /// The paged.server. Its token is `$PAGED_SERVER_TOKEN`.
+        #[arg(long, value_name = "URL")]
+        server: String,
+        /// The document's name. Default: the repository's.
+        #[arg(long)]
+        name: Option<String>,
+    },
+}
+
+/// The paged.server repository a document of the library syncs with.
+#[derive(Debug, Clone, clap::Args)]
+pub struct RemoteArgs {
+    /// The paged.server. Default: the one the document last synced with. Its
+    /// token is `$PAGED_SERVER_TOKEN`.
+    #[arg(long, value_name = "URL")]
+    pub server: Option<String>,
+    /// The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one
+    /// the document last synced with, else the document's name.
+    #[arg(long, value_name = "REPOSITORY")]
+    pub repo: Option<String>,
+    /// The branch or draft to send or bring.
+    #[arg(long = "ref", value_name = "REF", default_value = "main")]
+    pub ref_name: String,
 }
 
 #[derive(Debug, clap::Subcommand)]

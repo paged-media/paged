@@ -728,6 +728,15 @@ fn main() -> Result<()> {
                     paged_cli::library::import_cmd(&root, &file, name.as_deref())
                 }
                 paged_cli::cli::LibraryCommand::List => paged_cli::library::list_cmd(&root),
+                paged_cli::cli::LibraryCommand::Push { document, remote } => {
+                    paged_cli::library::push_cmd(&root, &document, &remote)
+                }
+                paged_cli::cli::LibraryCommand::Pull { document, remote } => {
+                    paged_cli::library::pull_cmd(&root, &document, &remote)
+                }
+                paged_cli::cli::LibraryCommand::Clone { repo, server, name } => {
+                    paged_cli::library::clone_cmd(&root, &repo, &server, name.as_deref())
+                }
             }
         }
     }

@@ -25,7 +25,7 @@ use std::sync::{Mutex, OnceLock};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD as B64;
 use base64::Engine;
 use paged_repo::{Ctx, MemoryStore, Policy, Repo};
-use paged_sync::Remote;
+use paged_server_tests::repository;
 use sha2::{Digest, Sha256};
 
 const IDP: &str = "127.0.0.1:8792";
@@ -269,7 +269,7 @@ fn an_mcp_client_signs_in_and_calls_the_api() {
 
     // The access token is an identity the API knows: alice owns what she pushes.
     let name = format!("signin-{}", std::process::id());
-    let remote = Remote::new(&url, &name, &access);
+    let remote = repository(&url, &name, &access);
     let me = Ctx::human("user:alice@127.0.0.1", 1);
     let mut repo = Repo::new(
         MemoryStore::default(),
@@ -294,7 +294,7 @@ fn an_mcp_client_signs_in_and_calls_the_api() {
         .unwrap();
     assert_eq!(log[0]["commit"]["author"]["id"], "user:alice@127.0.0.1");
     // The service-token user did not push this and has no role in it.
-    assert!(Remote::new(&url, &name, "dev-token")
+    assert!(repository(&url, &name, "dev-token")
         .file("main", false)
         .is_err());
 
@@ -314,7 +314,7 @@ fn an_mcp_client_signs_in_and_calls_the_api() {
 
     // A forged token is no identity.
     let forged = format!("{}x", &access[..access.len() - 1]);
-    assert!(Remote::new(&url, &name, &forged).refs().is_err());
+    assert!(repository(&url, &name, &forged).refs().is_err());
 }
 
 #[test]

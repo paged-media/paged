@@ -1,0 +1,18 @@
+$ paged library push --help
+--- exit: 0
+--- stdout
+Send a document's versions to a paged.server: only what the server lacks travels. A server whose version is not one of this document's is not overwritten
+
+Usage: paged library push [OPTIONS] <DOCUMENT>
+
+Arguments:
+  <DOCUMENT>  The document's name in the library
+
+Options:
+      --server <URL>       The paged.server. Default: the one the document last synced with. Its token is `$PAGED_SERVER_TOKEN`
+      --repo <REPOSITORY>  The repository there: `NAME`, or `WORKSPACE/NAME`. Default: the one the document last synced with, else the document's name
+      --ref <REF>          The branch or draft to send or bring [default: main]
+      --library <LIBRARY>  The library directory. Default: `$PAGED_LIBRARY`, else `~/.paged/library`
+  -h, --help               Print help
+--- stderr
+(empty)

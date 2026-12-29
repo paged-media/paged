@@ -1,0 +1,17 @@
+$ paged library clone --help
+--- exit: 0
+--- stdout
+Open a paged.server's repository as a new document of the library
+
+Usage: paged library clone [OPTIONS] --server <URL> <REPO>
+
+Arguments:
+  <REPO>  The repository: `NAME`, or `WORKSPACE/NAME`
+
+Options:
+      --server <URL>       The paged.server. Its token is `$PAGED_SERVER_TOKEN`
+      --name <NAME>        The document's name. Default: the repository's
+      --library <LIBRARY>  The library directory. Default: `$PAGED_LIBRARY`, else `~/.paged/library`
+  -h, --help               Print help
+--- stderr
+(empty)

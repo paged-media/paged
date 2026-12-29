@@ -772,7 +772,7 @@ fn timed_out(limit: Duration) -> FetchError {
 }
 
 #[cfg(feature = "client")]
-pub(crate) use client::tls_config;
+pub use client::server_agent;
 
 #[cfg(feature = "client")]
 mod client {
@@ -863,7 +863,7 @@ mod client {
 
     /// rustls on `ring` with the platform's roots (none for plain http,
     /// which needs no trust store).
-    pub fn tls_config(url: &str) -> Result<TlsConfig, String> {
+    fn tls_config(url: &str) -> Result<TlsConfig, String> {
         let roots = if url
             .get(..8)
             .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
@@ -877,6 +877,18 @@ mod client {
             .root_certs(RootCerts::Specific(Arc::new(roots)))
             .unversioned_rustls_crypto_provider(Arc::new(ring_provider()))
             .build())
+    }
+
+    /// The agent a client command reaches the server `base` with, which the
+    /// person named: no policy, and an error status is an answer to read.
+    pub fn server_agent(base: &str, timeout: Duration) -> Result<ureq::Agent, String> {
+        let config = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .user_agent(format!("paged/{}", env!("CARGO_PKG_VERSION")))
+            .timeout_global(Some(timeout))
+            .tls_config(tls_config(base)?)
+            .build();
+        Ok(ureq::Agent::new_with_config(config))
     }
 
     fn agent(

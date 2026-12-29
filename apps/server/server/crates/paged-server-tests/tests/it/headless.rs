@@ -21,7 +21,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use paged_repo::{Ctx, MemoryStore, Policy, Repo};
-use paged_sync::Remote;
+use paged_server_tests::repository;
 use serde_json::{json, Value};
 
 struct Mcp {
@@ -96,7 +96,7 @@ fn a_model_scripts_renders_and_saves_with_no_tab_open() {
     let mut repo = Repo::new(MemoryStore::default(), Ok(Policy::local("user:dev")));
     repo.import(&std::fs::read(&file).unwrap(), "d.paged", "main", &me)
         .unwrap();
-    let remote = Remote::new(&url, &name, "dev-token");
+    let remote = repository(&url, &name, "dev-token");
     remote.push(&repo, "main").unwrap();
 
     let mcp = Mcp::connect(&url, "dev-token");

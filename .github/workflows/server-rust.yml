@@ -8,13 +8,13 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, github.event_name) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/wip/')) }}
 
-# paged.server's Rust workspace (apps/server/server: the Worker crate and the
-# sync client). It path-depends on the engine's paged-repo and paged-mcp
-# (engine/core/crates/), so an engine change can break it as well as a
+# paged.server's Rust workspace (apps/server/server: the Worker crate and its
+# integration tests). It path-depends on the engine's paged-repo, paged-mcp and
+# paged-sync (engine/core/crates/), so an engine change can break it as well as a
 # server one. The workspace must resolve from the committed Cargo.lock, be
 # formatted, pass clippy and its native unit tests, check for wasm32 (what
 # ships), and must not reach flo_curves (see the guard). The integration tests
-# of paged-sync need a running Worker and stay an opt-in lane
+# (paged-server-tests) need a running Worker and stay an opt-in lane
 # (`#[ignore = "server: …"]`, apps/server/server/.config/nextest.toml).
 on:
   workflow_dispatch:
@@ -87,7 +87,7 @@ jobs:
       # The workspace's own two crates: `--all` would also format the engine
       # crates it path-depends on, which the engine's lane owns.
       - name: fmt
-        run: cargo fmt --check -p paged-server -p paged-sync
+        run: cargo fmt --check -p paged-server -p paged-server-tests
 
       # The engine patches flo_curves (engine/core/Cargo.toml, C-21), and a
       # [patch] applies only in the workspace that declares it. Depending on

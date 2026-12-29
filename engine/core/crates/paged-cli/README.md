@@ -265,6 +265,25 @@ already shows the per-page digests as a column of a human table; this
 prints `{pageDigests, combined, stateHash}`, byte-identical to the
 session's `{"cmd":"digest"}` because both call the same function.
 
+## `paged library`
+
+The library of documents `paged mcp` serves (`--library`, default
+`$PAGED_LIBRARY`, else `~/.paged/library`), each a repository with its
+versions.
+
+```bash
+paged library import brochure.idml
+paged library list
+export PAGED_SERVER_TOKEN=…
+paged library push  brochure --server https://paged.example --repo studio/brochure
+paged library pull  brochure
+paged library clone studio/brochure --server https://paged.example
+```
+
+A document remembers where it last synced. A push does not overwrite a
+version the document does not know, and a pull does not merge (engine
+ADR 1524).
+
 ## `paged session`
 
 The `paged-run` NDJSON protocol, byte for byte — same greeting, same

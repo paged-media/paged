@@ -232,18 +232,14 @@ impl LocalHost {
             Err(e) => return fail(e),
         };
         let ctx = self.ctx();
-        let out = (|| -> anyhow::Result<Value> {
+        let out = (|| -> anyhow::Result<Outcome> {
             match tool {
                 "describe_document" => {
                     let at = Self::version(&repo, &reference(args, "ref"))
                         .ok_or_else(|| anyhow!("no such ref"))?;
                     let t = self.tree(&name, &mut repo, at)?;
-                    let refs: BTreeMap<String, String> = paged_repo::Store::refs(&repo.store)
-                        .into_iter()
-                        .map(|(k, v)| (k, v.to_hex()))
-                        .collect();
-                    Ok(json!({ "version": at.to_hex(), "refs": refs,
-                               "parts": t.entries.iter().map(|e| json!({ "path": e.path, "size": e.size })).collect::<Vec<_>>() }))
+                    let refs = paged_repo::Store::refs(&repo.store);
+                    Ok(Outcome::json(paged_repo::tools::describe(&at, refs, &t)))
                 }
                 "read_part" => {
                     let at = Self::version(&repo, &reference(args, "ref"))
@@ -257,22 +253,13 @@ impl LocalHost {
                     let bytes = self
                         .lib
                         .run(&name, &mut repo, |r| paged_repo::read_part(&r.store, &e))?;
-                    Ok(match String::from_utf8(bytes) {
-                        Ok(t) => Value::String(t),
-                        Err(b) => {
-                            json!({ "path": path, "bytes": b.as_bytes().len(), "text": false })
-                        }
-                    })
+                    Ok(Outcome::part(path, bytes))
                 }
                 "history" => {
                     let log = self
                         .lib
                         .run(&name, &mut repo, |r| r.log(&reference(args, "ref")))?;
-                    Ok(json!({ "versions": log.iter().map(|(h, c)| json!({
-                        "version": h.to_hex(), "message": c.message, "author": c.author.id,
-                        "agent": c.provenance.is_some(), "ts": c.ts,
-                        "for": c.provenance.as_ref().map(|p| p.on_behalf_of.clone()),
-                    })).collect::<Vec<_>>() }))
+                    Ok(Outcome::json(paged_repo::tools::history(&log)))
                 }
                 "diff" => {
                     let a = Self::version(&repo, &reference(args, "from"))
@@ -283,21 +270,18 @@ impl LocalHost {
                         self.tree(&name, &mut repo, a)?,
                         self.tree(&name, &mut repo, b)?,
                     );
-                    Ok(json!(paged_repo::diff_trees(&ta, &tb).iter()
-                        .map(|c| json!({ "path": c.path, "change": format!("{:?}", c.kind).to_lowercase() }))
-                        .collect::<Vec<_>>()))
+                    Ok(Outcome::json(paged_repo::tools::changes(&ta, &tb)))
                 }
                 "create_branch" => {
-                    let short = args["name"].as_str().unwrap_or("");
-                    if !valid_name(short) {
-                        bail!("a branch name is lowercase letters, digits and '-'");
-                    }
-                    let to = format!("agent/{}/{short}", self.run);
+                    let to = paged_repo::tools::agent_branch(
+                        &self.run,
+                        args["name"].as_str().unwrap_or(""),
+                    )?;
                     let at = self.lib.run(&name, &mut repo, |r| {
                         r.branch(&reference(args, "from"), &to, &ctx)
                     })?;
                     self.persist(&lock, &mut repo)?;
-                    Ok(json!({ "ref": to, "at": at.to_hex() }))
+                    Ok(Outcome::json(json!({ "ref": to, "at": at.to_hex() })))
                 }
                 "commit_parts" => {
                     let branch = args["branch"].as_str().unwrap_or("").to_string();
@@ -305,45 +289,14 @@ impl LocalHost {
                         .head(&branch)
                         .ok_or_else(|| anyhow!("no such branch: start one first"))?;
                     let base = self.tree(&name, &mut repo, head)?;
-                    let mut entries: BTreeMap<String, paged_repo::TreeEntry> = base
-                        .entries
-                        .into_iter()
-                        .map(|e| (e.path.clone(), e))
-                        .collect();
-                    let mut objects = BTreeMap::new();
-                    for p in args["parts"].as_array().into_iter().flatten() {
-                        let path = p["path"].as_str().unwrap_or("").to_string();
-                        if p["delete"] == true {
-                            entries.remove(&path);
-                            continue;
-                        }
-                        let bytes = match (p["text"].as_str(), p["base64"].as_str()) {
-                            (Some(t), _) => t.as_bytes().to_vec(),
-                            (None, Some(b)) => base64::Engine::decode(
-                                &base64::engine::general_purpose::STANDARD,
-                                b.trim(),
-                            )?,
-                            _ => bail!("`{path}` needs text, base64 or delete"),
-                        };
-                        entries.insert(
-                            path.clone(),
-                            paged_repo::part_entry(path, bytes, &mut objects),
-                        );
-                    }
-                    let tree = paged_repo::Tree {
-                        v: 1,
-                        entries: entries.into_values().collect(),
-                    };
-                    tree.validate().map_err(|e| anyhow!("{e}"))?;
-                    let tb = paged_repo::encode(&tree);
-                    let th = paged_repo::address(paged_repo::Kind::Tree, &tb);
-                    objects.insert(th, (paged_repo::Kind::Tree, tb));
+                    let parts = serde_json::from_value(args["parts"].clone())?;
+                    let (tree, objects) = paged_repo::tools::edit_parts(base, parts)?;
                     let message = args["message"].as_str().unwrap_or("").to_string();
                     let at = self.lib.run(&name, &mut repo, |r| {
-                        r.commit(objects.clone(), th, &branch, &ctx, &message, None)
+                        r.commit(objects.clone(), tree, &branch, &ctx, &message, None)
                     })?;
                     self.persist(&lock, &mut repo)?;
-                    Ok(json!({ "ref": branch, "at": at.to_hex() }))
+                    Ok(Outcome::json(json!({ "ref": branch, "at": at.to_hex() })))
                 }
                 "propose_change" | "list_changes" => {
                     let path = self
@@ -357,7 +310,7 @@ impl LocalHost {
                         .and_then(|b| serde_json::from_slice(&b).ok())
                         .unwrap_or_default();
                     if tool == "list_changes" {
-                        return Ok(json!(list));
+                        return Ok(Outcome::json(json!(list)));
                     }
                     let source = args["branch"].as_str().unwrap_or("");
                     repo.head(source)
@@ -366,9 +319,9 @@ impl LocalHost {
                                      "title": args["title"], "author": ctx.actor.id, "status": "open", "created": now() });
                     list.push(cr.clone());
                     paged_host::write_whole(&path, serde_json::to_vec_pretty(&list)?)?;
-                    Ok(
+                    Ok(Outcome::json(
                         json!({ "change_request": cr, "next": "The library's owner reviews and merges it; it is not on main yet." }),
-                    )
+                    ))
                 }
                 "download_link" => {
                     let at = Self::version(&repo, &reference(args, "ref"))
@@ -385,15 +338,14 @@ impl LocalHost {
                         .join(format!("{name}-{}.paged", &at.to_hex()[..12]));
                     std::fs::create_dir_all(out.parent().expect("has a parent"))?;
                     paged_host::write_whole(&out, bytes)?;
-                    Ok(json!({ "url": format!("file://{}", out.display()) }))
+                    Ok(Outcome::json(
+                        json!({ "url": format!("file://{}", out.display()) }),
+                    ))
                 }
                 other => bail!("no tool {other}"),
             }
         })();
-        match out {
-            Ok(v) => Outcome::json(v),
-            Err(e) => fail(e),
-        }
+        out.unwrap_or_else(fail)
     }
 
     /// The library document the engine tools act on.

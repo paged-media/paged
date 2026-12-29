@@ -516,6 +516,24 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
             reason: "the local library `paged mcp` serves",
         },
     ),
+    (
+        "library push",
+        Counterpart::Process {
+            reason: "the library's versions, sent to a paged.server with the person's token",
+        },
+    ),
+    (
+        "library pull",
+        Counterpart::Process {
+            reason: "a paged.server's versions, brought into the library",
+        },
+    ),
+    (
+        "library clone",
+        Counterpart::Process {
+            reason: "a paged.server's repository, opened in the library",
+        },
+    ),
 ];
 
 /// Every document-lifecycle function of the catalog (`kind: document`) and
