@@ -24,6 +24,9 @@
       "editor": "The scope of the editor that connected the page's relay (see `connection`); set by `connect`.",
       "listeners": "Subscribers to the page's live relay (see `connection`)."
     },
+    "packages/shell/src/state/selection-ends.ts": {
+      "anchors": "A WeakMap keyed by the selection object itself: which of its two ends stays put. A selection belongs to one editor, so the note does too, and it is dropped with the selection."
+    },
     "packages/shell/src/state/checked-pdf.ts": {
       "kept": "A WeakMap keyed by the editor's engine client: the PDF of that editor's last check, per editor by construction, and dropped with the client."
     },
