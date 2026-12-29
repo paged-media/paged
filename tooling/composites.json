@@ -223,8 +223,10 @@
     {
       "file": "apps/editor/apps/canvas/src/commands/text-format-commands.ts",
       "in": "textDoorOf",
-      "kind": "undecided",
-      "why": "the rule which paragraphs and characters a format write covers; the plugin SDK's host holds a second copy of it. Whether the engine should own the rule is open"
+      "kind": "core",
+      "function": "paged.formatText",
+      "missing": true,
+      "why": "the rule which paragraphs and characters a format write covers; the plugin SDK's host holds a second copy. The engine will own the rule (planned, phase 4)"
     },
     {
       "file": "apps/editor/apps/canvas/src/commands/transform-commands.ts",
@@ -997,8 +999,9 @@
       "file": "modules/draw/packages/draw-bundle/src/commands/appearance-migrate.ts",
       "in": "migrateAppearanceStacks",
       "count": 2,
-      "kind": "undecided",
-      "why": "moves the appearance stacks of older files out of their labels, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+      "kind": "core",
+      "function": "paged.open",
+      "why": "moves the appearance stacks of older files out of their labels when the editor opens them. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/appearance.ts",
@@ -1530,14 +1533,16 @@
       "file": "modules/draw/packages/draw-bundle/src/commands/symbols-migrate.ts",
       "in": "migrateSymbolLibrary",
       "count": 2,
-      "kind": "undecided",
-      "why": "turns the symbols older files keep in the module's part into engine symbols, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+      "kind": "core",
+      "function": "paged.open",
+      "why": "turns the symbols older files keep in the module's part into engine symbols when the editor opens them. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/symbols.ts",
       "in": "symbolFinishBatchFor",
-      "kind": "undecided",
-      "why": "paints the pieces of an older file's symbol; belongs to the migration of the symbol library"
+      "kind": "core",
+      "function": "paged.open",
+      "why": "paints the pieces of an older file's symbol, for the migration of the symbol library. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/text-on-path.ts",
@@ -1886,8 +1891,9 @@
     {
       "file": "modules/slide/packages/slide-bundle/src/comments-model.ts",
       "in": "migrate",
-      "kind": "undecided",
-      "why": "moves an older deck's comments out of the module's part, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+      "kind": "core",
+      "function": "paged.open",
+      "why": "moves an older deck's comments out of the module's part when the editor opens it. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/design.ts",
@@ -1976,8 +1982,9 @@
     {
       "file": "modules/slide/packages/slide-bundle/src/preset-migration.ts",
       "in": "liftMutation",
-      "kind": "undecided",
-      "why": "lifts the shape presets of older decks out of their labels, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lifts the shape presets of older decks out of their labels when the editor opens them. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/sections.ts",
@@ -2066,8 +2073,10 @@
     {
       "file": "platform/extensions/packages/plugin-sdk/src/host-impl.ts",
       "in": "createBundleHost",
-      "kind": "undecided",
-      "why": "the rule which paragraphs and characters a format write covers; the editor's format commands hold a second copy of it. Whether the engine should own the rule is open"
+      "kind": "core",
+      "function": "paged.formatText",
+      "missing": true,
+      "why": "the rule which paragraphs and characters a format write covers; the editor's format commands hold a second copy. The engine will own the rule (planned, phase 4)"
     },
     {
       "file": "platform/extensions/packages/plugin-sdk/src/object-registry.ts",
