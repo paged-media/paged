@@ -68,6 +68,7 @@ function pictureModule(takes = true) {
     {
       type: "rasterImage",
       label: "Image",
+      entry: "doubleClick",
       matches: () => false,
       exitPolicy: "draft",
       isDirty: () => state.revision !== 0,
@@ -112,7 +113,7 @@ async function start(
   s.registries.editContexts.register(module.contribution);
   const journal = new RecoveryJournal(fs, { liveness });
   const session = await journal.begin();
-  const offers = [];
+  const offers: Parameters<typeof attachRecovery>[1]["offers"][number][] = [];
   for (const checkpoint of await journal.orphans()) {
     const release = await journal.claim(checkpoint.session);
     if (release) offers.push({ checkpoint, release });

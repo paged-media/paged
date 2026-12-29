@@ -30,6 +30,7 @@ import type { ElementId, Mutation } from "@paged-media/client";
 import {
   createCommandRegistry,
   createImporterRegistry,
+  type PagedEditor,
 } from "@paged-media/shell";
 import {
   covers,
@@ -693,7 +694,8 @@ describe("Place image", () => {
           payload: { ...minted.payload, appliedSeq: 9 },
         }) as typeof minted,
     });
-    h.paged.registries.importers.register({
+    const paged = h.paged as unknown as PagedEditor;
+    paged.registries.importers.register({
       id: "test.psd",
       title: "Reader",
       extensions: [".psd"],
@@ -702,7 +704,7 @@ describe("Place image", () => {
       },
     } as never);
     const taken: number[] = [];
-    h.paged.client.withdrawStep = async (step) => {
+    paged.client.withdrawStep = async (step) => {
       taken.push(step);
       return minted;
     };
