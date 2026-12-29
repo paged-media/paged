@@ -1416,9 +1416,9 @@ pub enum Mutation {
     /// empty ops vec is a valid no-op (as `Operation::Batch`).
     Batch {
         ops: Vec<Mutation>,
-        /// v93 (engine ADR 1030) — its undo step's name, in the caller's
-        /// words. Absent, the step is named after what the children do.
+        /// v93 (engine ADR 1030) — its undo step's name; absent, the engine's.
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
         label: Option<String>,
     },
     /// C-15 (v57) — name the element the most recent CREATING child of

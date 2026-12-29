@@ -88,7 +88,7 @@ export const CORE_WIRE_OPS: Readonly<Record<string, CoreWireOpRow>> = {
   "setDocumentMetadata": { args: {"kind":"struct","fields":{"key":{"kind":"text"},"value":{"kind":"text","optional":true},"caller":{"kind":"text","optional":true}}}, nullFill: [] },
   "pathPointCurveType": { args: {"kind":"struct","fields":{"elementId":{"kind":"ref","to":"item"},"index":{"kind":"number"},"smooth":{"kind":"bool"}}}, nullFill: [] },
   "pathPointSet": { args: {"kind":"struct","fields":{"elementId":{"kind":"ref","to":"item"},"index":{"kind":"number"},"role":{"kind":"enum","members":["anchor","left","right"]},"position":{"kind":"point"}}}, nullFill: [] },
-  "batch": { args: {"kind":"struct","fields":{"ops":{"kind":"list","of":{"kind":"struct","fields":{},"open":true,"shape":"Mutation"}},"label":{"kind":"text","optional":true}}}, nullFill: ["label"] },
+  "batch": { args: {"kind":"struct","fields":{"ops":{"kind":"list","of":{"kind":"struct","fields":{},"open":true,"shape":"Mutation"}},"label":{"kind":"text","optional":true}}}, nullFill: [] },
   "bindCreated": { args: {"kind":"struct","fields":{"handle":{"kind":"text"}}}, nullFill: [] },
   "layerSetVisible": { args: {"kind":"struct","fields":{"layerId":{"kind":"ref","to":"layer"},"visible":{"kind":"bool"}}}, nullFill: [] },
   "layerSetLocked": { args: {"kind":"struct","fields":{"layerId":{"kind":"ref","to":"layer"},"locked":{"kind":"bool"}}}, nullFill: [] },
