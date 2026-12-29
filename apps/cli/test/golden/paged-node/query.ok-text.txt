@@ -1,4 +1,4 @@
-$ paged-node query <TMP>/fixture.paged 'page:#1 > frame' --format text --no-plugins
+$ paged-node query <TMP>/fixture.paged 'page:#1 > frame' --format text --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 rectangle:urect

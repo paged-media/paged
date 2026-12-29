@@ -1,4 +1,4 @@
-$ paged-node export <TMP>/fixture.paged --no-plugins
+$ paged-node export <TMP>/fixture.paged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

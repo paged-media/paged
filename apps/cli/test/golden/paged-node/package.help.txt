@@ -1,23 +1,19 @@
-$ paged-node package --help
+$ paged-node package --help --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 paged-node package <doc>
 
-InDesign's File ▸ Package: the document as IDML with its linked files in Links/, the fonts it sets in, Instructions.txt, a report and the document as .paged (with the module content IDML cannot carry), into a new folder or a .zip
+collect the document, its linked files and its fonts into one folder (the native `paged package`, with its options)
+
+With --plugins. Without, this is `paged package`.
 
 options:
-  -o, --out <dir|x.zip>              the package: a new (or empty) folder, or a .zip that unpacks into <name>/ beside it (required)
-  --fonts <dir|file>                 font files to collect the document's faces from (an IDML carries no font binaries) (repeatable)
-  --pdf                              also write <name>.pdf (through the typed exporter when installed)
-  --no-paged                         leave out <name>.paged (the whole document, with the module content IDML cannot carry)
-  --instructions <text>              the text of Instructions.txt, instead of the default note
-  --format <json|text>               output style (default json)
+  those of `paged package`
   --plugins <a,b|auto>               load these plugin bundles (package names or paths); `auto` discovers the ones installed in the current directory. A bundle is code that runs with your rights: none loads unless named here or in PAGED_PLUGINS
   --no-plugins                       load no plugin bundles (core objects only; the default, and it overrides PAGED_PLUGINS)
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON

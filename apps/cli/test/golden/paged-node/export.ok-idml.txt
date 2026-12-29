@@ -1,13 +1,8 @@
-$ paged-node export <TMP>/fixture.paged -o <TMP>/out.idml --no-plugins
+$ paged-node export <TMP>/fixture.paged -o <TMP>/out.idml --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
-{
-  "path": "<TMP>/out.idml",
-  "format": "idml",
-  "bytes": <N>,
-  "diagnostics": [],
-  "lost": []
-}
+(projected)
+(what the native paged says)
 # stderr
 (empty)
 # structure

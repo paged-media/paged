@@ -1,4 +1,4 @@
-$ paged-node merge
+$ paged-node merge --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

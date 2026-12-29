@@ -88,7 +88,7 @@ async function writeTemplate(
     })) as { ok: boolean; reason?: string };
     expect(bound.ok, bound.reason).toBe(true);
     const path = join(dir, file);
-    await s.save(path);
+    await s.write(path);
     return path;
   } finally {
     s.dispose();

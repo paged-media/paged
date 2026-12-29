@@ -33,7 +33,14 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
-import { cli, engineOptions, REPO_ROOT, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  REPO_ROOT,
+  silent,
+  tempDir,
+} from "./helpers";
 
 const DOC_BUNDLE = join(
   REPO_ROOT,
@@ -155,7 +162,7 @@ describe.skipIf(!hasWasm)(
       });
     });
 
-    it("fills them as a filler and writes the result", async () => {
+    itNative("fills them as a filler and writes the result", async () => {
       const out = join(tmp.dir, "filled.paged");
       const r = await cli([
         "template",
@@ -189,20 +196,23 @@ describe.skipIf(!hasWasm)(
       expect(check.json?.ok).toBe(true);
     });
 
-    it("refuses a value its module refuses, and writes nothing", async () => {
-      const never = join(tmp.dir, "never.paged");
-      const r = await cli([
-        "template",
-        "fill",
-        templatePath,
-        "--values",
-        JSON.stringify({ intro: "Two\nlines" }),
-        "-o",
-        never,
-        PLUGINS,
-      ]);
-      expect(r.code).toBe(1);
-      expect(r.out + r.err).toContain("cannot hold a line break");
-    });
+    itNative(
+      "refuses a value its module refuses, and writes nothing",
+      async () => {
+        const never = join(tmp.dir, "never.paged");
+        const r = await cli([
+          "template",
+          "fill",
+          templatePath,
+          "--values",
+          JSON.stringify({ intro: "Two\nlines" }),
+          "-o",
+          never,
+          PLUGINS,
+        ]);
+        expect(r.code).toBe(1);
+        expect(r.out + r.err).toContain("cannot hold a line break");
+      },
+    );
   },
 );

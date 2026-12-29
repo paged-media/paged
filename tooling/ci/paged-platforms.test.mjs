@@ -130,6 +130,17 @@ describe("the platform packages of the native paged", () => {
     );
   });
 
+  test("the launcher and paged-node share the lookup", () => {
+    // One file finds the binary; a second table or a second search of
+    // node_modules is a second answer.
+    expect(read("packages/paged/bin/paged.js")).toContain('from "./native.js"');
+    expect(read("apps/cli/src/native.ts")).toContain(
+      'from "../../../packages/paged/bin/native.js"',
+    );
+    for (const f of ["packages/paged/bin/paged.js", "apps/cli/src/native.ts"])
+      expect(read(f)).not.toMatch(/@paged-media\/paged-|PAGED_BINARY_PATH/);
+  });
+
   test("the build matrix builds each for its target", () => {
     const wf = yaml(".github/workflows/paged-binaries.yml");
     const rows = wf.jobs.build.strategy.matrix.include.map((r) => ({

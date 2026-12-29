@@ -100,7 +100,7 @@ export function nativeBinary() {
  *  answer its exit status. A signal a terminal or a supervisor sends this
  *  process reaches the binary; this process waits for it to end and, when a
  *  signal ended it, ends the same way. */
-export function runNative(args) {
+export async function runNative(args) {
   const file = nativeBinary();
   return new Promise((resolve, reject) => {
     const child = spawn(file, args, { stdio: "inherit" });

@@ -30,7 +30,14 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 import type { PagedBundle } from "@paged-media/plugin-api";
 
-import { cli, engineOptions, REPO_ROOT, silent, tempDir } from "./helpers";
+import {
+  cli,
+  engineOptions,
+  itNative,
+  REPO_ROOT,
+  silent,
+  tempDir,
+} from "./helpers";
 
 const SHEET = join(REPO_ROOT, "modules/sheet/packages/sheet-bundle");
 const SHEET_ENTRY = join(SHEET, "src/index.ts");
@@ -173,95 +180,101 @@ describe.skipIf(!BUILT)(
       });
     });
 
-    it("fills a cell and a range as a filler; the result reads back and checks clean", async () => {
-      const out = join(tmp.dir, "filled.paged");
-      const r = await cli([
-        "template",
-        "fill",
-        templatePath,
-        "--values",
-        // In the template's field order (the order `check` refills in): a
-        // sheet's placement labels count the writes that reached them.
-        JSON.stringify([
-          {
-            name: "list",
-            value: {
-              kind: "module",
-              value: [
-                ["Plums", "4"],
-                ["Pears", "9"],
-              ],
+    itNative(
+      "fills a cell and a range as a filler; the result reads back and checks clean",
+      async () => {
+        const out = join(tmp.dir, "filled.paged");
+        const r = await cli([
+          "template",
+          "fill",
+          templatePath,
+          "--values",
+          // In the template's field order (the order `check` refills in): a
+          // sheet's placement labels count the writes that reached them.
+          JSON.stringify([
+            {
+              name: "list",
+              value: {
+                kind: "module",
+                value: [
+                  ["Plums", "4"],
+                  ["Pears", "9"],
+                ],
+              },
             },
+            { name: "pears", value: { kind: "module", value: 9 } },
+          ]),
+          "-o",
+          out,
+          PLUGINS,
+        ]);
+        expect(r.code, r.out + r.err).toBe(0);
+        const got = await cli(["template", "fields", out, PLUGINS]);
+        expect(byName(got.json)).toEqual({
+          pears: { kind: "module", value: 9 },
+          list: {
+            kind: "module",
+            value: [
+              ["Plums", "4"],
+              ["Pears", "9"],
+            ],
           },
-          { name: "pears", value: { kind: "module", value: 9 } },
-        ]),
-        "-o",
-        out,
-        PLUGINS,
-      ]);
-      expect(r.code, r.out + r.err).toBe(0);
-      const got = await cli(["template", "fields", out, PLUGINS]);
-      expect(byName(got.json)).toEqual({
-        pears: { kind: "module", value: 9 },
-        list: {
-          kind: "module",
-          value: [
-            ["Plums", "4"],
-            ["Pears", "9"],
-          ],
-        },
-      });
-      const check = await cli([
-        "template",
-        "check",
-        templatePath,
-        out,
-        PLUGINS,
-      ]);
-      expect(check.json?.differences ?? check.out + check.err).toEqual([]);
-      expect(check.code).toBe(0);
+        });
+        const check = await cli([
+          "template",
+          "check",
+          templatePath,
+          out,
+          PLUGINS,
+        ]);
+        expect(check.json?.differences ?? check.out + check.err).toEqual([]);
+        expect(check.code).toBe(0);
 
-      // Tamper: a cell outside the fields (the header) changes.
-      const tampered = join(tmp.dir, "tampered.paged");
-      const set = await cli([
-        "set",
-        out,
-        `plugin:${K}/cell/book!A1`,
-        "value",
-        "Kiwis",
-        "-o",
-        tampered,
-        PLUGINS,
-      ]);
-      expect(set.code, set.out + set.err).toBe(0);
-      const bad = await cli([
-        "template",
-        "check",
-        templatePath,
-        tampered,
-        PLUGINS,
-      ]);
-      expect(bad.code).toBe(1);
-      expect(bad.json.differences).toContain(`plugin:${K}/cell/book!A1`);
-    });
+        // Tamper: a cell outside the fields (the header) changes.
+        const tampered = join(tmp.dir, "tampered.paged");
+        const set = await cli([
+          "set",
+          out,
+          `plugin:${K}/cell/book!A1`,
+          "value",
+          "Kiwis",
+          "-o",
+          tampered,
+          PLUGINS,
+        ]);
+        expect(set.code, set.out + set.err).toBe(0);
+        const bad = await cli([
+          "template",
+          "check",
+          templatePath,
+          tampered,
+          PLUGINS,
+        ]);
+        expect(bad.code).toBe(1);
+        expect(bad.json.differences).toContain(`plugin:${K}/cell/book!A1`);
+      },
+    );
 
-    it("refuses a value its field does not take, and writes nothing", async () => {
-      const out = join(tmp.dir, "never.paged");
-      const r = await cli([
-        "template",
-        "fill",
-        templatePath,
-        "--values",
-        JSON.stringify([
-          { name: "pears", value: { kind: "module", value: -2 } },
-        ]),
-        "-o",
-        out,
-        PLUGINS,
-      ]);
-      expect(r.code).toBe(1);
-      expect(r.out + r.err).toContain("-2 is less than 0.");
-      expect(existsSync(out)).toBe(false);
-    });
+    itNative(
+      "refuses a value its field does not take, and writes nothing",
+      async () => {
+        const out = join(tmp.dir, "never.paged");
+        const r = await cli([
+          "template",
+          "fill",
+          templatePath,
+          "--values",
+          JSON.stringify([
+            { name: "pears", value: { kind: "module", value: -2 } },
+          ]),
+          "-o",
+          out,
+          PLUGINS,
+        ]);
+        expect(r.code).toBe(1);
+        expect(r.out + r.err).toContain("-2 is less than 0.");
+        expect(existsSync(out)).toBe(false);
+      },
+    );
   },
 );

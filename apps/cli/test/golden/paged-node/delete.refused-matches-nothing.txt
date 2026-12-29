@@ -1,4 +1,4 @@
-$ paged-node delete <TMP>/fixture.paged 'swatch[name=Nope]' --no-save --no-plugins
+$ paged-node delete <TMP>/fixture.paged 'swatch[name=Nope]' --no-plugins
 # exit 1
 # stdout
 {

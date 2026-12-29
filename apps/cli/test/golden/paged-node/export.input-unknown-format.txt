@@ -1,9 +1,9 @@
-$ paged-node export <TMP>/fixture.paged -o <TMP>/x.docx --no-plugins
+$ paged-node export <TMP>/fixture.paged -o <TMP>/x.docx --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {
   "error": {
-    "message": "no exporter for \"docx\" — known: pdf, idml, paged",
+    "message": "no exporter for \".docx\" — known: pdf, idml, paged",
     "exit": 2
   }
 }

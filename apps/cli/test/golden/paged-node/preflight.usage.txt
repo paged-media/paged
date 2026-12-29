@@ -1,4 +1,4 @@
-$ paged-node preflight
+$ paged-node preflight --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

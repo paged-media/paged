@@ -1,12 +1,8 @@
-$ paged-node export <TMP>/fixture.paged -o <TMP>/out.pdf --no-plugins
+$ paged-node export <TMP>/fixture.paged -o <TMP>/out.pdf --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
-{
-  "path": "<TMP>/out.pdf",
-  "format": "pdf",
-  "bytes": <N>,
-  "diagnostics": []
-}
+(projected)
+(what the native paged says)
 # stderr
 (empty)
 # structure

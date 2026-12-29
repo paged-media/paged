@@ -30,20 +30,40 @@ export interface OptionSpec {
   /** May repeat (values collect into an array). */
   repeat?: boolean;
   help: string;
+  /** The native `paged` reads it: kept in `ParsedArgs.native` as given, for
+   *  the command the verb hands its document to (src/native.ts). */
+  native?: true;
 }
 
 export interface ParsedArgs {
   positionals: string[];
   flags: Record<string, string | string[] | boolean>;
+  /** The native `paged`'s options, in the order given. */
+  native: string[];
   /** Everything after `--` (passed to `run` scripts). */
   rest: string[];
 }
+
+/** The options paged-node had before the native `paged` wrote its files, and
+ *  what to use instead. */
+const MOVED: Readonly<Record<string, string>> = {
+  "pdf-standard": "it is --standard, as in `paged export`",
+  "pdf-flattener": "it is --flattener, as in `paged export`",
+  "no-save": "nothing is written without -o, so leave it out",
+  option: "the PDF options are those of `paged export`, by name",
+  via: "`paged export` writes every PDF; a plug-in's exporter is named by --format",
+  core: "`paged export` writes every PDF",
+};
+
+/** What became of an option this program no longer takes: `: …`, or "". */
+export const movedOption = (name: string): string =>
+  MOVED[name] ? `: ${MOVED[name]}` : "";
 
 export function parseArgs(
   argv: readonly string[],
   specs: readonly OptionSpec[],
 ): ParsedArgs {
-  const out: ParsedArgs = { positionals: [], flags: {}, rest: [] };
+  const out: ParsedArgs = { positionals: [], flags: {}, native: [], rest: [] };
   const byLong = new Map(specs.map((s) => [s.name, s]));
   const byShort = new Map(
     specs.filter((s) => s.short).map((s) => [s.short!, s]),
@@ -63,7 +83,11 @@ export function parseArgs(
       ];
       spec = byLong.get(name);
       inline = v;
-      if (!spec) throw new CliError(EXIT.usage, `unknown option --${name}`);
+      if (!spec)
+        throw new CliError(
+          EXIT.usage,
+          `unknown option --${name}${movedOption(name)}`,
+        );
     } else if (a.startsWith("-") && a.length === 2 && !/^-\d$/.test(a)) {
       spec = byShort.get(a.slice(1));
       if (!spec) throw new CliError(EXIT.usage, `unknown option ${a}`);
@@ -75,6 +99,7 @@ export function parseArgs(
       if (inline !== undefined)
         throw new CliError(EXIT.usage, `--${spec.name} takes no value`);
       out.flags[spec.name] = true;
+      if (spec.native) out.native.push(`--${spec.name}`);
       continue;
     }
     const value = inline ?? argv[++i];
@@ -83,6 +108,7 @@ export function parseArgs(
         EXIT.usage,
         `--${spec.name} needs a value (${spec.value})`,
       );
+    if (spec.native) out.native.push(`--${spec.name}=${value}`);
     if (spec.repeat) {
       const prev = out.flags[spec.name];
       out.flags[spec.name] = [...(Array.isArray(prev) ? prev : []), value];

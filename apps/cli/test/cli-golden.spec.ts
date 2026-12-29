@@ -63,8 +63,9 @@ import {
 } from "../../../platform/extensions/packages/plugin-sdk/test/golden-kit";
 import {
   cli,
-  FIXTURES,
+  itNative,
   LONG_RECORD_SET,
+  NOTES,
   REPO_ROOT,
   tempDir,
   writeFixture,
@@ -78,9 +79,7 @@ const GOLDEN = fileURLToPath(new URL("./golden/paged-node/", import.meta.url));
 const CLI_ROOT = packageRoot();
 const BIN_SRC = join(CLI_ROOT, "src", "bin.ts");
 const NP = "--no-plugins";
-const NOTES = `--plugins=${join(FIXTURES, "notes-plugin.ts")}`;
 const DATA = "--plugins=@paged-media/data";
-const PUBLISH = `--plugins=${join(REPO_ROOT, "modules/publish/packages/publish-bundle/src/index.ts")}`;
 const SINGLE_RECORD = join(dirname(LONG_RECORD_SET.idml), "single-record.idml");
 const SINGLE_RECORD_CSV = join(
   dirname(LONG_RECORD_SET.idml),
@@ -217,10 +216,8 @@ interface Case {
   check?: (r: Run) => Promise<void> | void;
   /** Spawn src/bin.ts with this environment instead of running in-process. */
   spawnEnv?: () => Record<string, string>;
-  /** Its standard input, when it is spawned. */
-  input?: () => string;
   /** A resource the case needs; it runs in its own test, skipped honestly. */
-  needs?: "data-engine";
+  needs?: "data-engine" | "paged-cli";
   /** Runs inside the case (an upstream to stand up, env to set). */
   around?: (run: () => Promise<Run>) => Promise<Run>;
 }
@@ -236,7 +233,7 @@ const classOf = (name: string): CaseClass | undefined =>
 
 const json = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
 const readBack = async (file: string, address: string, path: string) =>
-  (await cli(["get", file, address, path, NP])).json;
+  (await cli(["get", file, address, path, NOTES])).json;
 
 /** A fake Messages API: run_script once, then a summary. The `ai` verb's
  *  success path, with no network and no credential. */
@@ -422,6 +419,11 @@ async function withMlHostUrl(
   }
 }
 
+/** The native program's words: its own goldens pin them. */
+const NATIVE = () => "(what the native paged says)\n";
+
+// A verb the native program has runs there without a plug-in
+// (cli-native.spec.ts), so its cases here load one.
 const CASES: Record<string, Case[]> = {
   ml: [
     { name: "help", argv: () => ["ml", "--help"], exit: 0 },
@@ -479,7 +481,11 @@ const CASES: Record<string, Case[]> = {
     { name: "help", argv: () => ["--help"], exit: 0 },
     { name: "usage-no-verb", argv: () => [], exit: 2 },
     { name: "usage-unknown-verb", argv: () => ["nope"], exit: 2 },
-    { name: "input-unknown-option", argv: () => ["get", "--bogus"], exit: 2 },
+    {
+      name: "input-unknown-option",
+      argv: () => ["schema", "--bogus"],
+      exit: 2,
+    },
     {
       name: "ok-version",
       argv: () => ["--version"],
@@ -493,39 +499,46 @@ const CASES: Record<string, Case[]> = {
     },
   ],
   get: [
-    { name: "help", argv: () => ["get", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["get", fx.paged], exit: 2 },
+    { name: "help", argv: () => ["get", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["get", fx.paged, NOTES], exit: 2 },
     {
       name: "input-missing-doc",
-      argv: () => ["get", T("missing.paged"), "swatch:Black", "value", NP],
+      argv: () => ["get", T("missing.paged"), "swatch:Black", "value", NOTES],
       exit: 2,
     },
     {
       name: "ok",
-      argv: () => ["get", fx.paged, "swatch:Black", "value", NP],
+      argv: () => ["get", fx.paged, "swatch:Black", "value", NOTES],
       exit: 0,
     },
     {
       name: "ok-every-property-text",
-      argv: () => ["get", fx.paged, "swatch:Black", "--format", "text", NP],
+      argv: () => ["get", fx.paged, "swatch:Black", "--format", "text", NOTES],
       exit: 0,
     },
     {
       name: "refused",
-      argv: () => ["get", fx.paged, "page:#9", "index", NP],
+      argv: () => ["get", fx.paged, "page:#9", "index", NOTES],
       exit: 1,
     },
   ],
   set: [
-    { name: "help", argv: () => ["set", "--help"], exit: 0 },
+    { name: "help", argv: () => ["set", "--help", NOTES], exit: 0 },
     {
       name: "usage",
-      argv: () => ["set", fx.paged, "swatch:Black", "value"],
+      argv: () => ["set", fx.paged, "swatch:Black", "value", NOTES],
       exit: 2,
     },
     {
       name: "input-not-a-document",
-      argv: () => ["set", T("notes.txt"), "swatch:Black", "value", "[0,0,0,1]"],
+      argv: () => [
+        "set",
+        T("notes.txt"),
+        "swatch:Black",
+        "value",
+        "[0,0,0,1]",
+        NOTES,
+      ],
       exit: 2,
     },
     {
@@ -538,7 +551,7 @@ const CASES: Record<string, Case[]> = {
         "2mm",
         "-o",
         T("set.paged"),
-        NP,
+        NOTES,
       ],
       exit: 0,
       async check() {
@@ -558,8 +571,7 @@ const CASES: Record<string, Case[]> = {
         "rectangle:urect",
         "frameStrokeWeight",
         "thick",
-        "--no-save",
-        NP,
+        NOTES,
       ],
       exit: 1,
     },
@@ -612,30 +624,35 @@ const CASES: Record<string, Case[]> = {
       ],
       exit: 0,
       async check() {
-        const left = await cli(["query", T("delete.paged"), "rectangle", NP]);
+        const left = await cli([
+          "query",
+          T("delete.paged"),
+          "rectangle",
+          NOTES,
+        ]);
         expect(left.json.addresses).toEqual([]);
       },
     },
     {
       name: "refused-matches-nothing",
-      argv: () => ["delete", fx.paged, "swatch[name=Nope]", "--no-save", NP],
+      argv: () => ["delete", fx.paged, "swatch[name=Nope]", NP],
       exit: 1,
     },
   ],
   query: [
-    { name: "help", argv: () => ["query", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["query", fx.paged], exit: 2 },
+    { name: "help", argv: () => ["query", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["query", fx.paged, NOTES], exit: 2 },
     {
       name: "usage-not-a-selector",
-      argv: () => ["query", fx.paged, "[[", NP],
+      argv: () => ["query", fx.paged, "[[", NOTES],
       exit: 2,
     },
     {
       name: "input-missing-doc",
-      argv: () => ["query", T("missing.paged"), "swatch", NP],
+      argv: () => ["query", T("missing.paged"), "swatch", NOTES],
       exit: 2,
     },
-    { name: "ok", argv: () => ["query", fx.paged, "swatch", NP], exit: 0 },
+    { name: "ok", argv: () => ["query", fx.paged, "swatch", NOTES], exit: 0 },
     {
       name: "ok-text",
       argv: () => [
@@ -644,7 +661,7 @@ const CASES: Record<string, Case[]> = {
         "page:#1 > frame",
         "--format",
         "text",
-        NP,
+        NOTES,
       ],
       exit: 0,
     },
@@ -701,7 +718,7 @@ const CASES: Record<string, Case[]> = {
     },
     {
       name: "refused",
-      argv: () => ["batch", fx.paged, T("refused-ops.json"), "--no-save", NP],
+      argv: () => ["batch", fx.paged, T("refused-ops.json"), NP],
       exit: 1,
     },
   ],
@@ -728,8 +745,8 @@ const CASES: Record<string, Case[]> = {
     },
   ],
   invoke: [
-    { name: "help", argv: () => ["invoke", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["invoke", fx.paged], exit: 2 },
+    { name: "help", argv: () => ["invoke", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["invoke", fx.paged, NOTES], exit: 2 },
     {
       name: "input-args-not-an-object",
       argv: () => [
@@ -737,13 +754,13 @@ const CASES: Record<string, Case[]> = {
         fx.paged,
         "core.duplicatePage",
         T("array.json"),
-        NP,
+        NOTES,
       ],
       exit: 2,
     },
     {
       name: "usage-unknown-command",
-      argv: () => ["invoke", fx.paged, "core.nope", "{}", NP],
+      argv: () => ["invoke", fx.paged, "core.nope", "{}", NOTES],
       exit: 2,
     },
     {
@@ -755,11 +772,11 @@ const CASES: Record<string, Case[]> = {
         '{"page":"page:#1"}',
         "-o",
         T("dup.paged"),
-        NP,
+        NOTES,
       ],
       exit: 0,
       async check() {
-        const pages = await cli(["query", T("dup.paged"), "page", NP]);
+        const pages = await cli(["query", T("dup.paged"), "page", NOTES]);
         expect(pages.json.addresses).toHaveLength(2);
       },
     },
@@ -793,12 +810,20 @@ const CASES: Record<string, Case[]> = {
     },
     {
       name: "usage-new-size",
-      argv: () => ["ai", "--new", "huge", "a flyer", "--no-save", NP],
+      argv: () => [
+        "ai",
+        "--new",
+        "huge",
+        "a flyer",
+        "-o",
+        T("ai-never.paged"),
+        NP,
+      ],
       exit: 2,
     },
     {
       name: "usage-empty-brief",
-      argv: () => ["ai", fx.paged, "  ", "--no-save", NP],
+      argv: () => ["ai", fx.paged, "  ", "-o", T("ai-never.paged"), NP],
       exit: 2,
     },
     {
@@ -809,19 +834,27 @@ const CASES: Record<string, Case[]> = {
         "a flyer",
         "--max-turns",
         "many",
-        "--no-save",
+        "-o",
+        T("ai-never.paged"),
         NP,
       ],
       exit: 2,
     },
     {
       name: "input-missing-doc",
-      argv: () => ["ai", T("missing.paged"), "a flyer", NP],
+      argv: () => [
+        "ai",
+        T("missing.paged"),
+        "a flyer",
+        "-o",
+        T("ai-never.paged"),
+        NP,
+      ],
       exit: 2,
     },
     {
       name: "input-no-credential",
-      argv: () => ["ai", fx.paged, "a flyer", "--no-save", NP],
+      argv: () => ["ai", fx.paged, "a flyer", "-o", T("ai-never.paged"), NP],
       exit: 2,
       spawnEnv: noCredentialEnv,
     },
@@ -832,50 +865,56 @@ const CASES: Record<string, Case[]> = {
       around: withFakeAnthropic,
       async check(r) {
         expect(r.json.outcome).toBe("done");
-        const frames = await cli(["query", T("ai.paged"), "textFrame", NP]);
+        const frames = await cli(["query", T("ai.paged"), "textFrame", NOTES]);
         expect(frames.json.addresses).toHaveLength(2);
       },
     },
   ],
   export: [
-    { name: "help", argv: () => ["export", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["export"], exit: 2 },
-    { name: "usage-no-out", argv: () => ["export", fx.paged, NP], exit: 2 },
+    { name: "help", argv: () => ["export", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["export", NOTES], exit: 2 },
+    { name: "usage-no-out", argv: () => ["export", fx.paged, NOTES], exit: 2 },
     {
       name: "input-not-a-document",
-      argv: () => ["export", T("notes.txt"), "-o", T("x.pdf"), NP],
+      argv: () => ["export", T("notes.txt"), "-o", T("x.pdf"), NOTES],
       exit: 2,
     },
     {
       name: "input-unknown-format",
-      argv: () => ["export", fx.paged, "-o", T("x.docx"), NP],
+      argv: () => ["export", fx.paged, "-o", T("x.docx"), NOTES],
       exit: 2,
     },
     {
       name: "ok-pdf",
-      argv: () => ["export", fx.paged, "-o", T("out.pdf"), NP],
+      needs: "paged-cli",
+      argv: () => ["export", fx.paged, "-o", T("out.pdf"), NOTES],
       exit: 0,
+      project: NATIVE,
       structure: () => json(pdfStructure(readFileSync(T("out.pdf")))),
     },
     {
       name: "ok-idml",
-      argv: () => ["export", fx.paged, "-o", T("out.idml"), NP],
+      needs: "paged-cli",
+      argv: () => ["export", fx.paged, "-o", T("out.idml"), NOTES],
       exit: 0,
+      project: NATIVE,
       structure: () => zipEntries(readFileSync(T("out.idml"))).join("\n"),
     },
     {
       name: "ok-paged",
-      argv: () => ["export", fx.idml, "-o", T("out.paged"), NP],
+      needs: "paged-cli",
+      argv: () => ["export", fx.idml, "-o", T("out.paged"), NOTES],
       exit: 0,
+      project: NATIVE,
       structure: () => zipEntries(readFileSync(T("out.paged"))).join("\n"),
     },
   ],
   data: [
-    { name: "help", argv: () => ["data", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["data"], exit: 2 },
+    { name: "help", argv: () => ["data", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["data", NOTES], exit: 2 },
     {
       name: "input-no-data-bundle",
-      argv: () => ["data", fx.paged, "--data", T("records.csv"), NP],
+      argv: () => ["data", fx.paged, "--data", T("records.csv"), NOTES],
       exit: 2,
     },
     {
@@ -898,9 +937,9 @@ const CASES: Record<string, Case[]> = {
     },
   ],
   apply: [
-    { name: "help", argv: () => ["apply", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["apply"], exit: 2 },
-    { name: "usage-no-data", argv: () => ["apply", fx.paged, NP], exit: 2 },
+    { name: "help", argv: () => ["apply", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["apply", NOTES], exit: 2 },
+    { name: "usage-no-data", argv: () => ["apply", fx.paged, NOTES], exit: 2 },
     {
       name: "input-missing-bindings",
       argv: () => [
@@ -910,7 +949,7 @@ const CASES: Record<string, Case[]> = {
         T("records.csv"),
         "--bindings",
         T("missing.json"),
-        NP,
+        NOTES,
       ],
       exit: 2,
     },
@@ -923,7 +962,7 @@ const CASES: Record<string, Case[]> = {
         T("records.csv"),
         "--bindings",
         T("bindings.json"),
-        NP,
+        NOTES,
       ],
       exit: 2,
     },
@@ -950,35 +989,35 @@ const CASES: Record<string, Case[]> = {
           T("applied.paged"),
           "story",
           "content",
-          NP,
+          NOTES,
         ]);
         expect(got.json.results[0].value).toBe("Second");
       },
     },
   ],
   template: [
-    { name: "help", argv: () => ["template", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["template"], exit: 2 },
+    { name: "help", argv: () => ["template", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["template", NOTES], exit: 2 },
     {
       name: "usage-unknown-subcommand",
-      argv: () => ["template", "make", fx.paged, NP],
+      argv: () => ["template", "make", fx.paged, NOTES],
       exit: 2,
     },
     {
       name: "input-not-a-document",
-      argv: () => ["template", "fields", T("notes.txt"), NP],
+      argv: () => ["template", "fields", T("notes.txt"), NOTES],
       exit: 2,
     },
     {
       name: "ok-fields-none",
-      argv: () => ["template", "fields", fx.paged, NP],
+      argv: () => ["template", "fields", fx.paged, NOTES],
       exit: 0,
     },
   ],
   merge: [
-    { name: "help", argv: () => ["merge", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["merge"], exit: 2 },
-    { name: "usage-no-data", argv: () => ["merge", fx.paged, NP], exit: 2 },
+    { name: "help", argv: () => ["merge", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["merge", NOTES], exit: 2 },
+    { name: "usage-no-data", argv: () => ["merge", fx.paged, NOTES], exit: 2 },
     {
       name: "usage-format",
       argv: () => [
@@ -990,7 +1029,7 @@ const CASES: Record<string, Case[]> = {
         T("merged"),
         "--format",
         "docx",
-        NP,
+        NOTES,
       ],
       exit: 2,
     },
@@ -1003,7 +1042,7 @@ const CASES: Record<string, Case[]> = {
         T("records.csv"),
         "--out",
         T("merged"),
-        NP,
+        NOTES,
       ],
       exit: 2,
     },
@@ -1018,7 +1057,7 @@ const CASES: Record<string, Case[]> = {
         "--out",
         T("merged"),
         "--format",
-        "idml",
+        "paged",
         "--records-per-page",
         "multiple",
         "--arrange",
@@ -1031,7 +1070,7 @@ const CASES: Record<string, Case[]> = {
       ],
       exit: 0,
       structure: () =>
-        zipEntries(readFileSync(T("merged/long-record-set-merged.idml")))
+        zipEntries(readFileSync(T("merged/long-record-set-merged.paged")))
           .filter((n) => n.startsWith("Spreads/") || n === "designmap.xml")
           .join("\n"),
     },
@@ -1084,45 +1123,37 @@ const CASES: Record<string, Case[]> = {
     },
   ],
   preflight: [
-    { name: "help", argv: () => ["preflight", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["preflight"], exit: 2 },
-    {
-      name: "usage-no-publish-bundle",
-      argv: () => ["preflight", fx.paged, NP],
-      exit: 2,
-    },
+    { name: "help", argv: () => ["preflight", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["preflight", NOTES], exit: 2 },
     {
       name: "input-missing-doc",
-      argv: () => ["preflight", T("missing.paged"), PUBLISH],
-      exit: 2,
-    },
-    { name: "ok", argv: () => ["preflight", fx.paged, PUBLISH], exit: 0 },
-    {
-      name: "refused-pdfx4-without-profile",
-      argv: () => ["preflight", fx.paged, "--pdf-standard", "pdfx4", PUBLISH],
-      exit: 1,
-    },
-  ],
-  package: [
-    { name: "help", argv: () => ["package", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["package"], exit: 2 },
-    { name: "usage-no-out", argv: () => ["package", fx.paged, NP], exit: 2 },
-    {
-      name: "input-missing-doc",
-      argv: () => ["package", T("missing.paged"), "-o", T("pkg-none"), NP],
+      argv: () => ["preflight", T("missing.paged"), NOTES],
       exit: 2,
     },
     {
       name: "ok",
-      argv: () => ["package", fx.paged, "-o", T("pkg"), NP],
+      needs: "paged-cli",
+      argv: () => ["preflight", fx.paged, NOTES],
       exit: 0,
-      structure: () => readdirSync(T("pkg")).sort().join("\n"),
+      project: NATIVE,
+    },
+  ],
+  package: [
+    { name: "help", argv: () => ["package", "--help", NOTES], exit: 0 },
+    { name: "usage", argv: () => ["package", NOTES], exit: 2 },
+    { name: "usage-no-out", argv: () => ["package", fx.paged, NOTES], exit: 2 },
+    {
+      name: "input-missing-doc",
+      argv: () => ["package", T("missing.paged"), "-o", T("pkg-none"), NOTES],
+      exit: 2,
     },
     {
-      name: "ok-zip",
-      argv: () => ["package", fx.paged, "-o", T("pkg.zip"), NP],
+      name: "ok",
+      needs: "paged-cli",
+      argv: () => ["package", fx.paged, "-o", T("pkg"), NOTES],
       exit: 0,
-      structure: () => zipEntries(readFileSync(T("pkg.zip"))).join("\n"),
+      project: NATIVE,
+      structure: () => readdirSync(T("pkg")).sort().join("\n"),
     },
   ],
   plugins: [
@@ -1145,78 +1176,23 @@ const CASES: Record<string, Case[]> = {
       exit: 0,
     },
   ],
-  mcp: [
-    { name: "help", argv: () => ["mcp", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["mcp", "extra"], exit: 2 },
+  describe: [
+    { name: "help", argv: () => ["describe", "--help", NOTES], exit: 0 },
     {
-      name: "input-library-not-a-directory",
-      argv: () => ["mcp", "--library", T("notes.txt")],
+      name: "usage",
+      argv: () => ["describe", "a.paged", "b.paged", NOTES],
       exit: 2,
     },
-    // A session over stdin: initialize, the tool names, an empty library.
-    {
-      name: "ok",
-      argv: () => ["mcp", "--library", T("mcp-library"), NP],
-      exit: 0,
-      spawnEnv: () => ({ PATH: process.env["PATH"] ?? "" }),
-      input: () =>
-        [
-          {
-            id: 1,
-            method: "initialize",
-            params: { protocolVersion: "2025-06-18" },
-          },
-          { method: "notifications/initialized" },
-          { id: 2, method: "tools/list" },
-          {
-            id: 3,
-            method: "tools/call",
-            params: { name: "list_documents", arguments: {} },
-          },
-        ]
-          .map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }))
-          .join("\n") + "\n",
-      project: (r) =>
-        json(
-          r.out
-            .trim()
-            .split("\n")
-            .map((l) => JSON.parse(l))
-            .map((m) =>
-              m.id === 1
-                ? {
-                    id: 1,
-                    protocolVersion: m.result.protocolVersion,
-                    serverInfo: m.result.serverInfo.name,
-                  }
-                : m.id === 2
-                  ? {
-                      id: 2,
-                      tools: m.result.tools.map(
-                        (t: { name: string }) => t.name,
-                      ),
-                    }
-                  : {
-                      id: m.id,
-                      documents: m.result.structuredContent.documents,
-                    },
-            ),
-        ),
-    },
-  ],
-  describe: [
-    { name: "help", argv: () => ["describe", "--help"], exit: 0 },
-    { name: "usage", argv: () => ["describe", "a.paged", "b.paged"], exit: 2 },
     {
       name: "input-missing-doc",
-      argv: () => ["describe", T("missing.paged"), NP],
+      argv: () => ["describe", T("missing.paged"), NOTES],
       exit: 2,
     },
     // The whole document is every kind's schema; the golden pins its
     // outline (kinds, command count, verbs) and the check its contents.
     {
       name: "ok",
-      argv: () => ["describe", NP],
+      argv: () => ["describe", NOTES],
       exit: 0,
       project: (r) =>
         json({
@@ -1251,7 +1227,6 @@ async function execute(c: Case): Promise<Run> {
       encoding: "utf8",
       cwd: CLI_ROOT,
       env: c.spawnEnv(),
-      ...(c.input ? { input: c.input() } : {}),
     });
     let parsed: unknown = null;
     try {
@@ -1304,11 +1279,11 @@ const theCase = (verb: string, name: string): Case =>
 // ------------------------------------------------------------ the tests
 
 describe("paged-node — the case table is the verb table", () => {
-  it("every verb has a help, a usage error, an input error and a success", () => {
+  it("every verb that runs here has a help, a usage error, an input error and a success", () => {
     covers("cli:paged-node");
     expect(VERBS.map((v) => v.name)).not.toContain("root");
     expect(Object.keys(CASES).sort()).toEqual(
-      ["root", ...VERBS.map((v) => v.name)].sort(),
+      ["root", ...VERBS.filter((v) => v.run).map((v) => v.name)].sort(),
     );
     for (const [verb, cases] of Object.entries(CASES)) {
       for (const cls of REQUIRED)
@@ -1382,13 +1357,9 @@ describe("paged-node golden transcripts", () => {
     covers("cli:paged-node ai");
     await runVerb("ai");
   });
-  it("export (structure: ZIP entries, the PDF header and page count)", async () => {
+  it("export: argument and input errors", async () => {
     covers("cli:paged-node export");
     await runVerb("export");
-  });
-  it("mcp (a stdio session: initialize, the tools, an empty library)", async () => {
-    covers("cli:paged-node mcp");
-    await runVerb("mcp");
   });
   it("data: argument and input errors", async () => {
     covers("cli:paged-node data");
@@ -1422,13 +1393,26 @@ describe("paged-node golden transcripts", () => {
     covers("cli:paged-node generate");
     await runCase("generate", theCase("generate", "ok"));
   });
-  it("preflight (through paged.publish's typed preflight)", async () => {
+  it("preflight: argument and input errors", async () => {
     covers("cli:paged-node preflight");
     await runVerb("preflight");
   });
-  it("package (a folder and a .zip)", async () => {
+  it("package: argument and input errors", async () => {
     covers("cli:paged-node package");
     await runVerb("package");
+  });
+  itNative(
+    "export (structure: ZIP entries, the PDF header and page count)",
+    async () => {
+      covers("cli:paged-node export");
+      for (const name of ["ok-pdf", "ok-idml", "ok-paged"])
+        await runCase("export", theCase("export", name));
+    },
+  );
+  itNative("preflight and package: the native program's", async () => {
+    covers("cli:paged-node preflight", "cli:paged-node package");
+    await runCase("preflight", theCase("preflight", "ok"));
+    await runCase("package", theCase("package", "ok"));
   });
   it("plugins", async () => {
     covers("cli:paged-node plugins");
@@ -1449,13 +1433,6 @@ describe("paged-node golden transcripts", () => {
 // Each fails for its reason until the product is fixed (then it is flipped
 // to a plain test, and its golden is updated).
 describe("paged-node findings", () => {
-  test("NCLI-1: export --help names --option repeatable once, not twice", async () => {
-    covers("cli:paged-node export");
-    const r = await cli(["export", "--help"]);
-    const line = r.out.split("\n").find((l) => l.includes("--option"))!;
-    expect(line.match(/\(repeatable\)/g)).toHaveLength(1);
-  });
-
   test("NCLI-2: schema --format text names an open record's shape, as commands does", async () => {
     covers("cli:paged-node schema");
     const r = await cli(["schema", fx.paged, "swatch", "--format", "text", NP]);

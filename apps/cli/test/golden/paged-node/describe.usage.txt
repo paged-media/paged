@@ -1,4 +1,4 @@
-$ paged-node describe a.paged b.paged
+$ paged-node describe a.paged b.paged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

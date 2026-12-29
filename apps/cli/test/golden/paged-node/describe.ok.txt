@@ -1,11 +1,16 @@
-$ paged-node describe --no-plugins
+$ paged-node describe --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 0
 # stdout
 (projected)
 {
   "engine": "<ENGINE_VERSION>",
   "protocol": <PROTOCOL>,
-  "plugins": [],
+  "plugins": [
+    {
+      "id": "acme.notes",
+      "version": "0.0.0"
+    }
+  ],
   "kinds": [
     "doc",
     "frame",
@@ -25,7 +30,8 @@ $ paged-node describe --no-plugins
     "guide",
     "condition",
     "section",
-    "field"
+    "field",
+    "plugin:acme.notes/note"
   ],
   "verbs": [
     "get <doc> <address|selector> [path]",

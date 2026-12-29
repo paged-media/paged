@@ -41,11 +41,7 @@ import { createRequire } from "node:module";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type {
-  BundleHost,
-  LossEntry,
-  PagedBundle,
-} from "@paged-media/plugin-api";
+import type { BundleHost, PagedBundle } from "@paged-media/plugin-api";
 import {
   API_VERSION,
   createHeadlessHost,
@@ -74,16 +70,22 @@ import {
 import { cliMlBackend, mlHostUrl, nodePngCodec } from "./ml";
 import { installNodeShims } from "./node-shims";
 import { withModuleContentDrawn } from "./module-content";
-import { findingLine, pdfCommand, typedPdf } from "./pdf";
-import { CliError, EXIT } from "./errors";
+import { must, nativeOnly, runOver } from "./native";
+import { BIN, CliError, EXIT } from "./errors";
 
 /** `import`: a file a loaded module's importer opens (.docx, .pptx, .pdf,
  *  .xlsx, .html, …), onto a new blank document. */
 export type DocFormat = "paged" | "idml" | "import";
-export type CoreExportFormat = "paged" | "idml" | "pdf";
+
+/** A format the native `paged` writes: `pdf`, `idml` or `paged`, with or
+ *  without its dot. */
+export const isNativeFormat = (format: string): boolean =>
+  /^\.?(pdf|idml|paged)$/i.test(format);
 
 export interface SessionOptions {
   cwd?: string;
+  /** Read the document from this file, a later state of the one named. */
+  from?: string;
   /** The bundles to load: an explicit list, or `"auto"` for discovery from
    *  the cwd. Absent (and `[]`): none — a bundle loads only when asked for. */
   plugins?: readonly string[] | "auto";
@@ -92,11 +94,12 @@ export interface SessionOptions {
   font?: string;
   /** No fallback face at all: text no font answers for is not set. */
   noDefaultFont?: boolean;
-  /** An ICC CMYK profile file every load uses as its working space (the
-   *  output intent of a PDF/X export). */
-  cmykProfile?: string;
+  /** The options of `paged export` a .pdf or .idml is written with (fonts,
+   *  links, colour profile, PDF options), unread: they are the native
+   *  program's. */
+  native?: readonly string[];
   /** Where the session says what the caller should know (stderr). */
-  warn?: (text: string) => void;
+  say?: (text: string) => void;
   /** Where to resolve the engine from (else this package). */
   engineFrom?: string;
   /** The local image model's host (`--ml-host`; else PAGED_ML_HOST_URL,
@@ -130,40 +133,27 @@ export interface CliSession {
   readonly driver: BundleHost;
   readonly pluginProblems: readonly DiscoveryProblem[];
   plugin(id: string): LoadedPlugin | undefined;
-  /** Serialise the document in `format` (core exporters, or a plugin
-   *  exporter by id / extension). A PDF goes through the typed exporter
-   *  (paged.publish's `exportPdf`) when one is installed, as `export` does,
-   *  unless `options` asks for core's door. */
-  exportBytes(
-    format: string,
-    options?: ExportOptions,
-  ): Promise<{
-    bytes: Uint8Array;
-    format: string;
-    diagnostics: string[];
-    /** What an `.idml` does not carry (engine ADR 1097). */
-    lost?: LossEntry[];
-    /** The typed exporter command that wrote it. */
-    via?: string;
-  }>;
-  /** Write the document to `out` (format from its extension), or back to
-   *  the file it was opened from. */
-  save(out?: string): Promise<{
-    path: string;
-    format: string;
-    bytes: number;
-    lost?: LossEntry[];
-    via?: string;
-  }>;
+  /** The document as a `.paged` file's bytes, the plug-ins' pending state
+   *  settled first, as File ▸ Save does. */
+  paged(): Promise<Uint8Array>;
+  /** Write the document to `out` in `format` (default: its extension).
+   *  `.paged` is this session's own; the native `paged` writes `.pdf` and
+   *  `.idml` from it; any other format is a plug-in exporter's, by its id or
+   *  extension. */
+  write(out: string, format?: string): Promise<Written>;
+  /** The document has changes no file holds yet. */
+  readonly unsaved: boolean;
+  /** A line for stderr, as it is. */
+  readonly say: (text: string) => void;
+  /** A line for stderr, in this program's name. */
+  readonly note: (text: string) => void;
   dispose(): void;
 }
 
-export interface ExportOptions {
-  /** Core's PDF options; given, the PDF is core's (`via: "core"`). */
-  pdf?: Record<string, unknown>;
-  linkBase?: string | null;
-  /** `core`: core's door even when a typed PDF exporter is installed. */
-  via?: "core";
+export interface Written {
+  path: string;
+  format: string;
+  bytes: number;
 }
 
 const silent = { debug() {}, info() {}, warn() {}, error() {} };
@@ -275,25 +265,6 @@ export function bundledFont(roots: readonly string[]): string | null {
   return null;
 }
 
-/** An ICC profile file whose data colour space is CMYK, or a usage error
- *  saying what it is instead. */
-export function readCmykProfile(path: string): Uint8Array {
-  const bytes = readInput(path);
-  const tag = (at: number) =>
-    String.fromCharCode(...bytes.subarray(at, at + 4));
-  if (bytes.byteLength < 128 || tag(36) !== "acsp")
-    throw new CliError(
-      EXIT.usage,
-      `--cmyk-profile: ${path} is not an ICC profile`,
-    );
-  if (tag(16) !== "CMYK")
-    throw new CliError(
-      EXIT.usage,
-      `--cmyk-profile: ${path} is a ${tag(16).trim()} profile, not CMYK`,
-    );
-  return bytes;
-}
-
 function readInput(path: string): Uint8Array {
   try {
     return readFileSync(path);
@@ -388,8 +359,13 @@ export async function openSession(
 ): Promise<CliSession> {
   const cwd = options.cwd ?? process.cwd();
   const log = options.log ?? silent;
+  const say = options.say ?? (() => {});
+  const note = (text: string) => say(`${BIN}: ${text}`);
+  const native = options.native ?? [];
   const format = docPath ? docFormatOf(docPath) : null;
-  const docBytes = docPath ? readInput(resolve(cwd, docPath)) : null;
+  const docBytes = docPath
+    ? readInput(options.from ?? resolve(cwd, docPath))
+    : null;
   installNodeShims();
   const resolveFrom =
     options.engineFrom ?? process.env["PAGED_ENGINE_FROM"] ?? packageRoot();
@@ -399,20 +375,17 @@ export async function openSession(
   let font: Uint8Array | undefined;
   if (options.font) font = readInput(resolve(cwd, options.font));
   else if (options.noDefaultFont)
-    options.warn?.(
-      "--no-default-font: text no registered font answers for is not set (exported pages may be blank)",
+    note(
+      "warning: --no-default-font: text no registered font answers for is not set (exported pages may be blank)",
     );
   else {
     const path = bundledFont([packageRoot(), resolve(cwd, resolveFrom)]);
     if (path) font = readInput(path);
     else
-      options.warn?.(
-        `the bundled ${BUNDLED_FONT} is missing, so text is not set and exported pages may be blank — pass --font <file.ttf>`,
+      note(
+        `warning: the bundled ${BUNDLED_FONT} is missing, so text is not set and exported pages may be blank — pass --font <file.ttf>`,
       );
   }
-  const cmykProfile = options.cmykProfile
-    ? readCmykProfile(resolve(cwd, options.cmykProfile))
-    : undefined;
   // Extensions ADR 1100 — the ML doors answer from the local image model
   // host; scripts and `invoke` reach it as paged.ml.generate / .edit.
   const ml = cliMlBackend(mlHostUrl(options.mlHost));
@@ -425,7 +398,6 @@ export async function openSession(
       expectedProtocol: protocol,
       ml: ml.backend,
       ...(font ? { defaultFont: font, engineShaper: true } : {}),
-      ...(cmykProfile ? { cmykProfile } : {}),
     });
   } catch (err) {
     if (err instanceof CliError) throw err;
@@ -564,6 +536,8 @@ export async function openSession(
     }
   }
 
+  let unsaved = false;
+  driver!.document.onDidChange(() => (unsaved = true));
   const session: CliSession = {
     h,
     docPath: docPath ? resolve(cwd, docPath) : null,
@@ -574,65 +548,53 @@ export async function openSession(
     driver: driver!,
     pluginProblems: problems,
     plugin: (id) => plugins.find((p) => p.id === id),
-    async exportBytes(fmt, exportOptions = {}) {
-      const f = fmt.replace(/^\./, "").toLowerCase();
-      if (
-        f === "pdf" &&
-        exportOptions.via !== "core" &&
-        exportOptions.pdf === undefined
-      ) {
-        const typed = await pdfCommand(session, undefined);
-        if (typed) {
-          const { value: r, notes } = await withModuleContentDrawn(
-            session,
-            () => typedPdf(session, typed),
+    say,
+    note,
+    get unsaved() {
+      return unsaved;
+    },
+    async paged() {
+      await h.willSave.fire();
+      return (await h.exportDocument("paged")).bytes;
+    },
+    async write(out, given) {
+      const path = resolve(cwd, out);
+      const fmt = given ?? extname(path);
+      const format = fmt.replace(/^\./, "").toLowerCase();
+      const wrote = (): Written => {
+        unsaved = false;
+        return { path, format, bytes: statSync(path).size };
+      };
+      if (isNativeFormat(format)) {
+        const write = async () => {
+          const bytes = await session.paged();
+          // The `.paged` is written here as it is, unless an option asks the
+          // native program for something (or for its refusal).
+          if (format === "paged" && !nativeOnly({ native }))
+            return writeOutput(path, bytes);
+          mkdirSync(dirname(path), { recursive: true });
+          must(
+            await runOver(bytes, session.docPath, cwd, "export", [
+              ...native,
+              `--format=${format}`,
+              "-o",
+              path,
+            ]),
+            "export",
+            say,
           );
-          return {
-            bytes: r.bytes,
-            format: "pdf",
-            diagnostics: [...notes, ...r.findings.map(findingLine)],
-            via: typed.id,
-          };
-        }
-      }
-      if (f === "pdf") {
-        // Core's door: web frames baked and pending content reported as
-        // for the typed exporter.
-        try {
-          const { value: out, notes } = await withModuleContentDrawn(
-            session,
-            () => h.exportDocument("pdf", exportOptions),
-          );
-          return {
-            ...out,
-            diagnostics: [...notes, ...out.diagnostics],
-            format: "pdf",
-          };
-        } catch (err) {
-          throw new CliError(
-            EXIT.failed,
-            `export pdf failed: ${(err as Error).message}`,
-          );
-        }
-      }
-      if (f === "paged" || f === "idml" || f === "pdf") {
-        // Plugins settle their pending state first, as File ▸ Save does.
-        if (f !== "pdf") await h.willSave.fire();
-        try {
-          const out = await h.exportDocument(f, exportOptions);
-          return { ...out, format: f };
-        } catch (err) {
-          throw new CliError(
-            EXIT.failed,
-            `export ${f} failed: ${(err as Error).message}`,
-          );
-        }
+        };
+        if (format === "pdf")
+          (await withModuleContentDrawn(session, write)).notes.forEach(note);
+        else await write();
+        return wrote();
       }
       const exporter = h
         .exportersContributed()
         .find(
           (e) =>
-            e.id === fmt || e.extension.replace(/^\./, "").toLowerCase() === f,
+            e.id === fmt ||
+            e.extension.replace(/^\./, "").toLowerCase() === format,
         );
       if (!exporter) {
         const known = [
@@ -649,26 +611,8 @@ export async function openSession(
       const result = await exporter.export();
       if (!result)
         throw new CliError(EXIT.failed, `${exporter.id}: nothing to export`);
-      return {
-        bytes: result.bytes,
-        format: exporter.extension.replace(/^\./, ""),
-        diagnostics: [],
-      };
-    },
-    async save(out) {
-      const target = out ? resolve(cwd, out) : session.docPath;
-      if (!target)
-        throw new CliError(EXIT.usage, "nothing to save to: pass -o <file>");
-      const ext = extname(target).replace(/^\./, "").toLowerCase();
-      const done = await session.exportBytes(ext || (format ?? "paged"));
-      writeOutput(target, done.bytes);
-      return {
-        path: target,
-        format: done.format,
-        bytes: done.bytes.byteLength,
-        ...(done.lost?.length ? { lost: done.lost } : {}),
-        ...(done.via ? { via: done.via } : {}),
-      };
+      writeOutput(path, result.bytes);
+      return { ...wrote(), format: exporter.extension.replace(/^\./, "") };
     },
     dispose() {
       h.dispose();

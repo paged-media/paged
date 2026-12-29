@@ -3,7 +3,7 @@ $ paged-node ai --new a4 'a flyer' --no-plugins
 # stdout
 {
   "error": {
-    "message": "with --new, say where to save with -o",
+    "message": "say where to save with -o",
     "exit": 2
   }
 }

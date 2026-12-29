@@ -19,7 +19,7 @@
 // THE VERB TABLE. `--help`, argument checking and the cli_surface spec are
 // all generated from it: a verb exists iff it has a row here.
 
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -61,27 +61,21 @@ import { cliMlBackend, decodePng, encodePng, mlHostUrl } from "./ml";
 import {
   baseName,
   openSession,
-  writeOutput,
   type CliSession,
   type SessionOptions,
 } from "./session";
-import { withModuleContentDrawn } from "./module-content";
+import { WRITE_OPTIONS } from "./native";
+import { exportVerb, packageVerb, preflight } from "./outputs";
 import { parsePluginSelection } from "./plugins";
-import { exporterArgs, pdfCommand, typedPdf } from "./pdf";
-import { describeType, parseCliValue } from "./values";
-import { defaultLibrary } from "./mcp/library";
-import { LocalHost } from "./mcp/host";
-import { serveStdio } from "./mcp/protocol";
-import { packageVerb, preflight } from "./publish";
 import { template } from "./template";
+import { describeType, parseCliValue } from "./values";
 
 export interface VerbContext {
   args: ParsedArgs;
   cwd: string;
-  session(doc: string | null): Promise<CliSession>;
-  /** A second, independent session (a verb that compares two documents);
-   *  disposed with the run. */
-  freshSession?(doc: string | null): Promise<CliSession>;
+  /** Open `doc` with the bundles asked for; closed when the verb ends.
+   *  `from` is the file to read instead, a later state of `doc`. */
+  session(doc: string | null, from?: string): Promise<CliSession>;
 }
 
 export interface VerbResult {
@@ -91,9 +85,8 @@ export interface VerbResult {
   text?: string;
   /** Exit code (default 0). */
   exit?: number;
-  /** The verb wrote its own output (`mcp` speaks JSON-RPC on stdout):
-   *  print nothing. */
-  silent?: boolean;
+  /** The native program's answer: printed as it is. */
+  said?: string;
 }
 
 export interface Verb {
@@ -106,7 +99,14 @@ export interface Verb {
   options: readonly OptionSpec[];
   /** `host.objects` members this verb reaches (cli_surface spec). */
   reaches: readonly string[];
-  run(ctx: VerbContext): Promise<VerbResult>;
+  /** The native command this verb is when no plug-in is asked for
+   *  (src/native.ts); absent, only this program has the verb. */
+  native?: readonly string[];
+  /** The subcommands of such a verb that only this program has. */
+  nodeOnly?: readonly string[];
+  /** The verb in the JavaScript host. Absent, it is the native program's
+   *  with plug-ins too. */
+  run?(ctx: VerbContext): Promise<VerbResult>;
 }
 
 // ------------------------------------------------------------- options
@@ -115,12 +115,10 @@ const OUT: OptionSpec = {
   name: "out",
   short: "o",
   value: "file",
-  help: "write the result here (format from the extension: .paged, .idml, .pdf)",
+  help: "write the result here; without it nothing is written. The format is the extension's: .paged, or .idml and .pdf, which `paged export` writes with any of its options given here (--standard, --pages, --fonts, --link-folder, …)",
 };
-const NO_SAVE: OptionSpec = {
-  name: "no-save",
-  help: "apply the change but write nothing (a dry run)",
-};
+/** What a verb that writes the document takes. */
+const WRITES: readonly OptionSpec[] = [OUT, ...WRITE_OPTIONS];
 const JSON_VALUE: OptionSpec = {
   name: "json",
   help: "parse <value> as JSON instead of through the path's schema",
@@ -150,15 +148,12 @@ export const GLOBAL_OPTIONS: readonly OptionSpec[] = [
     name: "font",
     value: "file.ttf",
     help: "fallback face for text no registered font answers for (default: the bundled Inter)",
+    native: true,
   },
   {
     name: "no-default-font",
     help: "no fallback face: text no font answers for is not set (to see what a document is missing)",
-  },
-  {
-    name: "cmyk-profile",
-    value: "file.icc",
-    help: "CMYK working space and PDF/X output intent (an ICC file)",
+    native: true,
   },
   {
     name: "engine-from",
@@ -221,13 +216,18 @@ async function targets(
 const writeExit = (r: ObjectWriteResult): number =>
   r.applied ? EXIT.ok : EXIT.failed;
 
+/** Write the document to `-o`; without it nothing is written, and a change
+ *  to the document says so. */
 async function saveIfAsked(
   s: CliSession,
   a: ParsedArgs,
   applied: boolean,
 ): Promise<unknown> {
-  if (!applied || flagBool(a, "no-save")) return null;
-  return s.save(flagStr(a, "out"));
+  if (!applied) return null;
+  const out = flagStr(a, "out");
+  if (out !== undefined) return s.write(out);
+  if (s.unsaved) s.note("nothing saved: pass -o to write the result");
+  return null;
 }
 
 const kv = (rows: Array<[string, unknown]>): string =>
@@ -242,6 +242,7 @@ const kv = (rows: Array<[string, unknown]>): string =>
 
 const get: Verb = {
   name: "get",
+  native: ["get"],
   usage: "<doc> <address|selector> [path]",
   summary:
     "read one property, or every property of an object (all matches of a selector); heavy rows (pixels, story text) only with --content",
@@ -325,12 +326,13 @@ const get: Verb = {
 
 const set: Verb = {
   name: "set",
+  native: ["set"],
   usage: "<doc> <address|selector> <path> <value>",
   summary:
-    "set one property (value parsed through the path's schema); a selector sets every match in ONE undo step; saves in place unless -o / --no-save",
+    "set one property (value parsed through the path's schema); a selector sets every match in ONE undo step",
   min: 4,
   max: 4,
-  options: [OUT, NO_SAVE, JSON_VALUE, LABEL, OUTPUT_FORMAT],
+  options: [...WRITES, JSON_VALUE, LABEL, OUTPUT_FORMAT],
   reaches: ["set", "batch", "schema", "query"],
   async run({ args, session }) {
     const [doc, target, path, raw] = args.positionals as [
@@ -376,6 +378,7 @@ const set: Verb = {
 
 const query: Verb = {
   name: "query",
+  native: ["query"],
   usage: "<doc> <selector>",
   summary:
     'list the addresses a selector matches (kind, [name=…], [label.<key>=…], "page:#1 > frame", plugin kinds)',
@@ -448,10 +451,10 @@ const batch: Verb = {
   name: "batch",
   usage: "<doc> <ops.json>",
   summary:
-    "apply a list of ObjectOps ({op:set|create|delete|invoke, …}; invoke a core.<op> command beside them) as ONE undo step, then save",
+    "apply a list of ObjectOps ({op:set|create|delete|invoke, …}; invoke a core.<op> command beside them) as ONE undo step",
   min: 2,
   max: 2,
-  options: [OUT, NO_SAVE, LABEL, OUTPUT_FORMAT],
+  options: [...WRITES, LABEL, OUTPUT_FORMAT],
   reaches: ["batch"],
   async run({ args, session, cwd }) {
     const [doc, opsPath] = args.positionals as [string, string];
@@ -535,7 +538,7 @@ const create: Verb = {
   name: "create",
   usage: "<doc> <kind> [props.json|{json}]",
   summary:
-    "create an object of a kind (core: swatch, gradient, colorGroup, style:<family>, textVariable, layer, page, textFrame/rectangle/oval — engine protocol >= 71; or a plugin kind) with its props in ONE undo step, then save",
+    "create an object of a kind (core: swatch, gradient, colorGroup, style:<family>, textVariable, layer, page, textFrame/rectangle/oval — engine protocol >= 71; or a plugin kind) with its props in ONE undo step",
   min: 2,
   max: 3,
   options: [
@@ -549,8 +552,7 @@ const create: Verb = {
       value: "name",
       help: "the batch handle of the new object ($h:<name>)",
     },
-    OUT,
-    NO_SAVE,
+    ...WRITES,
     LABEL,
     OUTPUT_FORMAT,
   ],
@@ -594,11 +596,10 @@ const create: Verb = {
 const del: Verb = {
   name: "delete",
   usage: "<doc> <address|selector>",
-  summary:
-    "delete an object (a selector deletes every match) in ONE undo step, then save",
+  summary: "delete an object (a selector deletes every match) in ONE undo step",
   min: 2,
   max: 2,
-  options: [OUT, NO_SAVE, LABEL, OUTPUT_FORMAT],
+  options: [...WRITES, LABEL, OUTPUT_FORMAT],
   reaches: ["batch", "query"],
   async run({ args, session }) {
     const [doc, target] = args.positionals as [string, string];
@@ -626,10 +627,10 @@ const run: Verb = {
   name: "run",
   usage: "<doc> <script.js> [-- args…]",
   summary:
-    "run a JS module with `paged` = host.objects + typed commands, and `paged.model` = paged's object model (global, and the default export's argument); saves when it wrote",
+    "run a JS module with `paged` = host.objects + typed commands, and `paged.model` = paged's object model (global, and the default export's argument)",
   min: 2,
   max: 2,
-  options: [OUT, NO_SAVE, OUTPUT_FORMAT],
+  options: [...WRITES, OUTPUT_FORMAT],
   reaches: [
     "query",
     "get",
@@ -690,11 +691,16 @@ const run: Verb = {
       undo: () => s.driver.document.undo(),
       redo: () => s.driver.document.redo(),
       async export(format: string, out: string) {
-        const done = await s.exportBytes(format);
-        writeOutput(resolve(cwd, out), done.bytes);
-        return { path: resolve(cwd, out), bytes: done.bytes.byteLength };
+        const { path, bytes } = await s.write(out, format);
+        return { path, bytes };
       },
-      save: (out?: string) => s.save(out),
+      /** Write the document: to `out`, else to the file it was read from. */
+      async save(out?: string) {
+        const target = out ?? s.docPath;
+        if (!target)
+          throw new CliError(EXIT.usage, "nothing to save to: name a file");
+        return s.write(target);
+      },
       plugins: s.plugins.map((p) => p.id),
       args: args.rest,
       log: (...parts: unknown[]) =>
@@ -744,155 +750,12 @@ const run: Verb = {
   },
 };
 
-const exportVerb: Verb = {
-  name: "export",
-  usage: "<doc>",
-  summary:
-    "export through core (pdf, idml, paged) or a plugin exporter (its id or extension); pdf goes through a typed exportPdf command (paged.publish) when one is installed, passing only the options given",
-  min: 1,
-  max: 1,
-  options: [
-    {
-      name: "format",
-      value: "pdf|idml|paged|<exporter>",
-      help: "the output format (default: from -o's extension)",
-    },
-    { ...OUT, help: "the output file (required)" },
-    {
-      name: "pdf-standard",
-      value: "pdf17|pdfx4|pdfx1a|pdfx3",
-      help: "PDF standard (default pdf17); every PDF/X level needs a CMYK output profile: --cmyk-profile, or one the document declares",
-    },
-    {
-      name: "pdf-flattener",
-      value: "vector|raster",
-      help: "how a pdfx1a or pdfx3 export flattens transparency (default: none, and a document that holds any is refused)",
-    },
-    {
-      name: "pages",
-      value: "a-b",
-      help: "PDF page range (1-based, inclusive)",
-    },
-    {
-      name: "option",
-      value: "key=value",
-      repeat: true,
-      help: "a PDF option of the typed exporter, typed by its args; the rest take their defaults",
-    },
-    {
-      name: "via",
-      value: "command",
-      help: "the typed PDF exporter command (default: media.paged.publish.exportPdf, else any *.exportPdf)",
-    },
-    {
-      name: "core",
-      help: "use core's PDF door even when a typed exporter is installed",
-    },
-  ],
-  reaches: ["commands", "invoke"],
-  async run({ args, session, cwd }) {
-    const [doc] = args.positionals as [string];
-    const out = flagStr(args, "out");
-    if (!out) throw new CliError(EXIT.usage, "export needs -o <file>");
-    const format = flagStr(args, "format") ?? out.split(".").pop()!;
-    const std = flagStr(args, "pdf-standard");
-    const flattener = flagStr(args, "pdf-flattener");
-    const pages = flagStr(args, "pages");
-    const options = flagList(args, "option");
-    const s = await session(doc);
-    const path = resolve(cwd, out);
-
-    const typed =
-      format.replace(/^\./, "").toLowerCase() === "pdf" &&
-      !flagBool(args, "core")
-        ? await pdfCommand(s, flagStr(args, "via"))
-        : null;
-    if (typed) {
-      const given = exporterArgs(typed, {
-        ...(std !== undefined ? { standard: std } : {}),
-        ...(flattener !== undefined ? { flattener } : {}),
-        ...(pages !== undefined ? { pages } : {}),
-        options,
-      });
-      const { value: r, notes } = await withModuleContentDrawn(s, () =>
-        typedPdf(s, typed, given),
-      );
-      writeOutput(path, r.bytes);
-      return {
-        json: {
-          path,
-          format: "pdf",
-          via: typed.id,
-          options: given,
-          bytes: r.bytes.byteLength,
-          ...(r.pageCount !== undefined ? { pageCount: r.pageCount } : {}),
-          diagnostics: r.findings,
-          ...(notes.length ? { notes } : {}),
-        },
-        text: [
-          `wrote ${path} (pdf via ${typed.id}, ${r.bytes.byteLength} bytes)`,
-          ...notes,
-        ].join("\n"),
-      };
-    }
-
-    if (options.length)
-      throw new CliError(
-        EXIT.usage,
-        "--option needs a typed exporter command (install @paged-media/publish, or pass --via)",
-      );
-    const pdf: Record<string, unknown> = {};
-    if (std) pdf["standard"] = std;
-    if (flattener) pdf["flattener"] = flattener;
-    if (pages) {
-      const m = /^(\d+)(?:-(\d+))?$/.exec(pages);
-      // Pages count from 1; the engine's `pageFrom` / `pageTo` from 0.
-      const [from, to] = [Number(m?.[1]), Number(m?.[2] ?? m?.[1])];
-      if (!m || from < 1 || to < from)
-        throw new CliError(
-          EXIT.usage,
-          `--pages: "${pages}" is not a page or a range (a-b, from 1)`,
-        );
-      pdf["pageFrom"] = from - 1;
-      pdf["pageTo"] = to - 1;
-    }
-    let done: Awaited<ReturnType<typeof s.exportBytes>>;
-    try {
-      done = await s.exportBytes(format, { pdf, via: "core" });
-    } catch (err) {
-      // PDF/X names an output intent; without --cmyk-profile only a profile
-      // the document declares (and the engine knows) can be one.
-      if (
-        err instanceof CliError &&
-        std?.startsWith("pdfx") &&
-        !flagStr(args, "cmyk-profile") &&
-        /output intent/i.test(err.message)
-      )
-        throw new CliError(
-          err.exit,
-          `${err.message} — pass --cmyk-profile <file.icc>`,
-        );
-      throw err;
-    }
-    writeOutput(path, done.bytes);
-    return {
-      json: {
-        path,
-        format: done.format,
-        bytes: done.bytes.byteLength,
-        diagnostics: done.diagnostics,
-        ...(done.lost ? { lost: done.lost } : {}),
-      },
-      text: `wrote ${path} (${done.format}, ${done.bytes.byteLength} bytes)`,
-    };
-  },
-};
-
 const apply: Verb = {
   name: "apply",
+  native: ["data", "apply"],
   usage: "<doc>",
   summary:
-    "apply data bindings (bindings.json) for one record of --data, then save",
+    "apply data bindings (bindings.json) for one record of --data, through the paged.data bundle",
   min: 1,
   max: 1,
   options: [
@@ -907,8 +770,7 @@ const apply: Verb = {
       value: "n",
       help: "the record to apply (0-based, default 0)",
     },
-    OUT,
-    NO_SAVE,
+    ...WRITES,
     OUTPUT_FORMAT,
   ],
   reaches: ["batch", "query", "schema", "invoke", "commands", "get"],
@@ -944,6 +806,7 @@ const apply: Verb = {
  *  (the serving bundle's guard checks it). `--data` imports a source first. */
 const dataVerb: Verb = {
   name: "data",
+  native: ["data"],
   usage: "<doc>",
   summary:
     "the document's data through data@1: its tables, a table's records, or a query",
@@ -1060,15 +923,14 @@ const LAYOUT_OPTIONS: readonly OptionSpec[] = [
   },
 ];
 
-const OUT_DIR: OptionSpec = {
-  name: "out",
-  value: "dir",
-  help: "output directory (required)",
-};
+const OUT_DIR: readonly OptionSpec[] = [
+  { name: "out", value: "dir", help: "output directory (required)" },
+  ...WRITE_OPTIONS,
+];
 const OUT_FORMAT: OptionSpec = {
   name: "format",
   value: "pdf|idml|paged",
-  help: "output format (default paged); pdf through the typed exporter (paged.publish) when installed",
+  help: "output format (default paged); pdf and idml are written by `paged export`, with any of its options given here",
 };
 
 /** The flags `merge` and `generate` share, checked. */
@@ -1139,30 +1001,27 @@ function placedNothing(total: number | null, r: MergeResult): CliError | null {
     : null;
 }
 
-/** Write the merged document; a PDF through the typed exporter. */
+/** Write the merged document. */
 async function writeMerged(
   s: CliSession,
   format: string,
   path: string,
-): Promise<{ bytes: number; via?: string }> {
-  const done = await s.exportBytes(format);
-  writeOutput(path, done.bytes);
-  return {
-    bytes: done.bytes.byteLength,
-    ...(done.via ? { via: done.via } : {}),
-  };
+): Promise<{ bytes: number }> {
+  const { bytes } = await s.write(path, format);
+  return { bytes };
 }
 
 const merge: Verb = {
   name: "merge",
+  native: ["data", "merge"],
   usage: "<template>",
   summary:
-    "Data Merge: template + records → merged document(s) in --out, as pdf | idml | paged (through paged.data's typed commands)",
+    "Data Merge: template + records → merged document(s) in --out, as pdf | idml | paged through the paged.data bundle",
   min: 1,
   max: 1,
   options: [
     ...MERGE_OPTIONS,
-    OUT_DIR,
+    ...OUT_DIR,
     OUT_FORMAT,
     {
       name: "per-record",
@@ -1250,7 +1109,7 @@ const generate: Verb = {
   max: 1,
   options: [
     ...MERGE_OPTIONS,
-    OUT_DIR,
+    ...OUT_DIR,
     OUT_FORMAT,
     {
       name: "per",
@@ -1444,11 +1303,12 @@ const RESULT_OUT: OptionSpec = {
 
 const invoke: Verb = {
   name: "invoke",
+  native: ["invoke"],
   usage: "<doc> <commandId> [args.json|{json}]",
-  summary: `run one typed command (\`${BIN} commands\` lists them; a core command is ONE undo step and answers created[]: what it made), then save`,
+  summary: `run one typed command (\`${BIN} commands\` lists them; a core command is ONE undo step and answers created[]: what it made)`,
   min: 2,
   max: 3,
-  options: [OUT, NO_SAVE, RESULT_OUT, OUTPUT_FORMAT],
+  options: [...WRITES, RESULT_OUT, OUTPUT_FORMAT],
   reaches: ["commands", "invoke"],
   async run({ args, session, cwd }) {
     const [doc, id, argsArg] = args.positionals as [
@@ -1537,10 +1397,10 @@ const ai: Verb = {
   name: "ai",
   usage: "<doc> <brief> | --new <size> <brief>",
   summary:
-    "Claude (claude-haiku-5-5) writes and runs paged.* scripts until the brief is done; saves when it wrote. Needs ANTHROPIC_API_KEY or `ant auth login`",
+    "Claude (claude-haiku-5-5) writes and runs paged.* scripts until the brief is done, and the result is saved to -o. Needs ANTHROPIC_API_KEY or `ant auth login`",
   min: 1,
   max: 2,
-  options: [OUT, NO_SAVE, OUTPUT_FORMAT, ...AI_OPTIONS],
+  options: [...WRITES, OUTPUT_FORMAT, ...AI_OPTIONS],
   reaches: [],
   async run({ args, session }) {
     const size = flagStr(args, "new");
@@ -1551,21 +1411,15 @@ const ai: Verb = {
     if (size !== undefined && args.positionals.length !== 1)
       throw new CliError(EXIT.usage, "with --new, pass only the brief");
     if (!brief?.trim()) throw new CliError(EXIT.usage, "the brief is empty");
-    if (
-      size !== undefined &&
-      !flagBool(args, "no-save") &&
-      flagStr(args, "out") === undefined
-    )
-      throw new CliError(EXIT.usage, "with --new, say where to save with -o");
+    // The model's work is paid for: where it goes is asked before it starts.
+    const out = flagStr(args, "out");
+    if (out === undefined)
+      throw new CliError(EXIT.usage, "say where to save with -o");
     const pageSize = size !== undefined ? parsePageSize(size) : null;
     const s = await session(doc);
     if (pageSize) await s.h.newBlank(pageSize[0], pageSize[1]);
     const done = await runAiVerb(s, brief, args);
-    const saved = await saveIfAsked(
-      s,
-      args,
-      done.scripts > 0 || flagStr(args, "out") !== undefined,
-    );
+    const saved = await s.write(out);
     return { json: { ...(done.json as object), saved }, text: done.text };
   },
 };
@@ -1760,6 +1614,7 @@ const ml: Verb = {
 
 const describe: Verb = {
   name: "describe",
+  native: ["describe"],
   usage: "[doc]",
   summary:
     "kinds × schemas × typed commands × verbs, as one JSON document (for agents and the docs)",
@@ -1793,45 +1648,14 @@ const describe: Verb = {
 
 const mcp: Verb = {
   name: "mcp",
+  native: ["mcp"],
   usage: "",
   summary:
-    "serve the paged MCP tools over stdio, as the engine's Rust `paged mcp` does: a library's documents (store tools), and the engine run here (open_document, run_script, render_page, save_document, create_document, export_document)",
+    "serve the paged MCP tools over stdio: always the native `paged mcp`",
   min: 0,
   max: 0,
-  options: [
-    {
-      name: "library",
-      value: "dir",
-      help: "the library directory (default: $PAGED_LIBRARY, else ~/.paged/library)",
-    },
-  ],
+  options: [],
   reaches: [],
-  async run({ args, cwd }) {
-    const library = resolve(cwd, flagStr(args, "library") ?? defaultLibrary());
-    if (existsSync(library) && !statSync(library).isDirectory())
-      throw new CliError(
-        EXIT.usage,
-        `--library: ${library} is not a directory`,
-      );
-    let host: LocalHost;
-    try {
-      host = await LocalHost.create({
-        library,
-        session: sessionOptions(args, cwd),
-      });
-    } catch (err) {
-      throw new CliError(
-        EXIT.usage,
-        `cannot boot the engine: ${(err as Error).message}`,
-      );
-    }
-    try {
-      await serveStdio(host);
-    } finally {
-      host.dispose();
-    }
-    return { json: null, silent: true };
-  },
 };
 
 export const VERBS: readonly Verb[] = [
@@ -1878,16 +1702,15 @@ export function sessionOptions(
       EXIT.usage,
       "--font and --no-default-font contradict each other",
     );
-  const cmykProfile = flagStr(args, "cmyk-profile");
   const engineFrom = flagStr(args, "engine-from");
   const mlHost = flagStr(args, "ml-host");
   return {
     ...(mlHost ? { mlHost } : {}),
     cwd,
     plugins,
+    native: args.native,
     ...(font ? { font } : {}),
     ...(noDefaultFont ? { noDefaultFont } : {}),
-    ...(cmykProfile ? { cmykProfile } : {}),
     ...(engineFrom ? { engineFrom } : {}),
   };
 }

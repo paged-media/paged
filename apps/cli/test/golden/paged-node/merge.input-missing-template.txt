@@ -1,4 +1,4 @@
-$ paged-node merge <TMP>/missing.idml --data <TMP>/records.csv --out <TMP>/merged --no-plugins
+$ paged-node merge <TMP>/missing.idml --data <TMP>/records.csv --out <TMP>/merged --plugins=<CLI>/test/fixtures/notes-plugin.ts
 # exit 2
 # stdout
 {

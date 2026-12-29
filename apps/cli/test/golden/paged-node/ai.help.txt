@@ -3,11 +3,10 @@ $ paged-node ai --help
 # stdout
 paged-node ai <doc> <brief> | --new <size> <brief>
 
-Claude (claude-haiku-5-5) writes and runs paged.* scripts until the brief is done; saves when it wrote. Needs ANTHROPIC_API_KEY or `ant auth login`
+Claude (claude-haiku-5-5) writes and runs paged.* scripts until the brief is done, and the result is saved to -o. Needs ANTHROPIC_API_KEY or `ant auth login`
 
 options:
-  -o, --out <file>                   write the result here (format from the extension: .paged, .idml, .pdf)
-  --no-save                          apply the change but write nothing (a dry run)
+  -o, --out <file>                   write the result here; without it nothing is written. The format is the extension's: .paged, or .idml and .pdf, which `paged export` writes with any of its options given here (--standard, --pages, --fonts, --link-folder, …)
   --format <json|text>               output style (default json)
   --new <size>                       start from a blank page instead of a file: a4, a5, a3, letter, legal, tabloid, or WxH in points (implies --mode document; save with -o)
   --mode <script|document>           script: change the document (default); document: build a whole document from the brief
@@ -19,7 +18,6 @@ options:
   --debug                            report an unexpected failure with its stack trace (also PAGED_DEBUG=1)
   --font <file.ttf>                  fallback face for text no registered font answers for (default: the bundled Inter)
   --no-default-font                  no fallback face: text no font answers for is not set (to see what a document is missing)
-  --cmyk-profile <file.icc>          CMYK working space and PDF/X output intent (an ICC file)
   --engine-from <dir>                resolve the engine (@paged-media/paged) from this directory
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON
