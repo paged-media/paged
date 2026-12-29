@@ -19,6 +19,10 @@ Tool versions are pinned in [`.prototools`](./.prototools); install
 [proto](https://moonrepo.dev/proto) and run `proto install`. Rust toolchains
 come from each workspace's `rust-toolchain.toml` through rustup.
 
+On a machine without proto's plugins, set `PROTO_BUILTIN_REGISTRY_NAMESPACE=titon` and
+`MOON_BUILTIN_REGISTRY_NAMESPACE=titon` first: the tools' organization was renamed, and the
+pinned versions still ask the registry for the old name ("Not authorized").
+
 All JavaScript packages are one [Bun](https://bun.sh) workspace at the root
 (`package.json` `workspaces`, one `bun.lock`). Install it once, at the root:
 
