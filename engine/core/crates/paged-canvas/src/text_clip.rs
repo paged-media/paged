@@ -24,25 +24,11 @@
 
 use paged_model::{CharacterRun, Paragraph};
 use paged_scene::Document;
-use serde::{Deserialize, Serialize};
+use paged_store::text_clip::TextClip;
 
 use crate::mutate::{locate_para_local, on_char_boundary, paragraphs_byte_len, TextOp};
 use crate::selection::TextCellAddr;
 use crate::text_snapshot::ParagraphSnapshot;
-
-#[derive(Serialize, Deserialize)]
-struct TextClip {
-    paragraphs: Vec<ClipParagraph>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct ClipParagraph {
-    /// The paragraph's own attributes, its runs cut to what was copied.
-    paragraph: Paragraph,
-    /// The copy holds the paragraph's end: the paragraph as a whole goes
-    /// with it, not only its letters.
-    whole: bool,
-}
 
 /// The paragraphs of a story's body, or of one of its cells.
 fn stream<'a>(
@@ -125,6 +111,7 @@ pub(crate) fn copy(
     let mut text = String::new();
     let mut clip = TextClip {
         paragraphs: Vec::new(),
+        whole: Vec::new(),
     };
     for (i, p) in paragraphs.iter().enumerate().take(last + 1).skip(first) {
         let lo = if i == first { from } else { 0 };
@@ -147,13 +134,11 @@ pub(crate) fn copy(
             runs,
             ..Default::default()
         };
-        clip.paragraphs.push(ClipParagraph {
-            paragraph: attributes_onto(p, bare),
-            // The last one's end is copied when all of it is.
-            whole: i < last || (lo == 0 && to == at),
-        });
+        clip.paragraphs.push(attributes_onto(p, bare));
+        // The last one's end is copied when all of it is.
+        clip.whole.push(i < last || (lo == 0 && to == at));
     }
-    let formatting = serde_json::to_string(&clip).ok()?;
+    let formatting = clip.to_json()?;
     Some((text, formatting))
 }
 
@@ -166,7 +151,7 @@ pub(crate) fn format_op(
     offset: u32,
     formatting: &str,
 ) -> Result<TextOp, String> {
-    let clip: TextClip = serde_json::from_str(formatting)
+    let clip = TextClip::from_json(formatting)
         .map_err(|e| format!("the formatting is not a text copy: {e}"))?;
     let paragraphs =
         stream(doc, story_id, cell).ok_or_else(|| "the text is no longer there".to_string())?;
@@ -180,9 +165,10 @@ pub(crate) fn format_op(
     };
     let known = Known(doc);
     let mut out = Vec::with_capacity(count);
-    for (i, (c, p)) in clip.paragraphs.iter().zip(touched).enumerate() {
+    let copies = clip.paragraphs.iter().zip(&clip.whole);
+    for (i, ((c, &ended), p)) in copies.zip(touched).enumerate() {
         let lo = if i == 0 { from } else { 0 };
-        let copied: String = c.paragraph.runs.iter().map(|r| r.text.as_str()).collect();
+        let copied: String = c.runs.iter().map(|r| r.text.as_str()).collect();
         let own: String = p.runs.iter().map(|r| r.text.as_str()).collect();
         if own.get(lo..lo + copied.len()) != Some(copied.as_str()) {
             return Err("the text is not the copied one".to_string());
@@ -190,11 +176,11 @@ pub(crate) fn format_op(
         // Its attributes go with the paragraph's end; into an empty one,
         // with all of its text.
         let alone = lo == 0 && own.len() == copied.len();
-        let whole = c.whole && lo == 0 && (i + 1 < count || alone);
+        let whole = ended && lo == 0 && (i + 1 < count || alone);
         let mut next = p.clone();
-        next.runs = known.runs(&p.runs, lo, &c.paragraph.runs);
+        next.runs = known.runs(&p.runs, lo, &c.runs);
         if whole {
-            next = attributes_onto(&c.paragraph, next);
+            next = attributes_onto(c, next);
             next.paragraph_style = known.paragraph_style(next.paragraph_style, p);
         }
         out.push(next);
