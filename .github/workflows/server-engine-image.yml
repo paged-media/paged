@@ -83,12 +83,8 @@ jobs:
       - name: docker build
         run: docker build --progress=plain -f apps/server/server/engine/Dockerfile -t "$IMAGE" .
 
-      - name: image size
-        run: |
-          set -euo pipefail
-          bytes=$(docker image inspect -f '{{.Size}}' "$IMAGE")
-          docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE"
-          echo "The engine image is $((bytes / 1000000)) MB." | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: what the image holds (layer sizes)
+        run: docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE"
 
       # The image's own entry point, `paged engine-serve` on 8080.
       - name: start the container
@@ -96,7 +92,7 @@ jobs:
           set -euo pipefail
           docker run --detach --name engine --publish 127.0.0.1:8080:8080 "$IMAGE"
           for _ in $(seq 60); do
-            if [ "$(curl -s http://127.0.0.1:8080/healthz || true)" = ok ]; then
+            if curl -fsS -o /dev/null http://127.0.0.1:8080/healthz; then
               echo "the service answers /healthz"
               exit 0
             fi
