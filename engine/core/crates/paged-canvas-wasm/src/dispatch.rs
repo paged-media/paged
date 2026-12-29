@@ -554,8 +554,6 @@ impl WorkerCore {
                     open.unwrap_or_default(),
                 )
             }
-            // Same install and reply as `LoadDocument`; only the source
-            // differs (an engine-minted blank package).
             MainToWorkerKind::NewBlankDocument {
                 width_pt,
                 height_pt,

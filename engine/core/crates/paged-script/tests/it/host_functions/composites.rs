@@ -463,3 +463,61 @@ fn styles_from_a_text() {
         "not a paragraph style",
     );
 }
+
+#[test]
+fn format_text() {
+    covers!("script:paged.formatText");
+    let (mut m, _, _, sid) = with_story("One two\nthree");
+    // The word a caret is in, and its paragraph.
+    writes(
+        &mut m,
+        &format!(
+            "paged.formatText({sid:?}, 5, 5, [{{ path: 'characterFontSize', value: 21 }}, \
+             {{ path: 'paragraphJustification', value: 'CenterAlign' }}])"
+        ),
+        "true",
+    );
+    let mut size = |range: &str| {
+        at(
+            &mut m,
+            &format!("storyRange:{sid}@{range}"),
+            "characterFontSize",
+        )
+    };
+    assert_eq!(size("4..7"), 21.0);
+    assert_ne!(size("0..3"), 21.0);
+    let mut align = |range: &str| {
+        let range = format!("storyRange:{sid}@{range}");
+        at(&mut m, &range, "paragraphJustification")
+    };
+    assert_eq!(align("0..3"), "CenterAlign");
+    assert_ne!(align("8..9"), "CenterAlign");
+    // A leading goes on the whole paragraphs a selection touches.
+    writes(
+        &mut m,
+        &format!(
+            "paged.formatText({sid:?}, 5, 9, [{{ path: 'characterLeading', value: 30, \
+             extent: 'paragraphs' }}])"
+        ),
+        "true",
+    );
+    let whole = format!("storyRange:{sid}@0..12");
+    assert_eq!(at(&mut m, &whole, "characterLeading"), 30.0);
+    for (call, says) in [
+        (
+            "[{ path: 'characterFontSize', value: 'big' }]",
+            "characterFontSize",
+        ),
+        ("[{ path: 'imageUri', value: 'x' }]", "imageUri"),
+        (
+            "[{ path: 'characterFontSize', size: 3 }]",
+            "unknown field `size`",
+        ),
+    ] {
+        throws(
+            &mut m,
+            &format!("paged.formatText({sid:?}, 5, 9, {call})"),
+            says,
+        );
+    }
+}

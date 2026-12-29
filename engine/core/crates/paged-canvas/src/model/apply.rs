@@ -617,22 +617,9 @@ impl CanvasModel {
         // convergence folds both into one shape.
         // Engine ADR 1021 — a find-and-replace is the batch of the edits it
         // makes, so Replace All is one undo step.
-        if let Mutation::FindReplace {
-            spec,
-            replace,
-            replace_all,
-            paragraph_style,
-            character_style,
-        } = mutation
-        {
+        if let Mutation::FindReplace(f) = mutation {
             let batch = self
-                .lower_find_replace(
-                    spec,
-                    replace,
-                    *replace_all,
-                    paragraph_style.as_deref(),
-                    character_style.as_deref(),
-                )
+                .lower_find_replace(f)
                 .map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
             return self.apply_mutation(&batch);
         }

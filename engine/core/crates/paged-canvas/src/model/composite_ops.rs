@@ -19,8 +19,9 @@
 //! The composite operations (engine ADR 1529): merge cells, distribute
 //! columns, a guide grid, a guide to another page, swatches into a group,
 //! another master, clipping masks, clear overrides, a live polygon, edits of
-//! several anchors, a cut path, a barcode, styles from a text, the artboard
-//! grid, and a template field with its tag.
+//! several anchors, a cut path, a barcode, styles from a text, a
+//! selection's formatting, the artboard grid, and a template field with its
+//! tag.
 //!
 //! Each reads the document when it applies and answers the wire operations it
 //! is made of; [`CanvasModel::apply_mutation`] applies those as one batch, so
@@ -48,6 +49,7 @@ use crate::explain::ValueSource;
 mod barcode;
 mod cut;
 mod styles;
+mod text;
 
 type Ops = Result<Vec<Mutation>, String>;
 
@@ -200,6 +202,7 @@ impl CanvasModel {
             Mutation::InsertBarcode(b) => self.insert_barcode(b),
             Mutation::RedefineStyle(r) => self.redefine_style(r),
             Mutation::CreateParagraphStyleFrom(c) => self.create_paragraph_style_from(c),
+            Mutation::FormatText(f) => self.format_text(f),
             _ => return None,
         };
         let Some(master) = master else {

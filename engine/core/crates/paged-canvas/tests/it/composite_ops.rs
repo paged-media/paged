@@ -24,7 +24,7 @@ use paged_canvas::channel::Mutation;
 use paged_canvas::{CanvasModel, ElementId, PageId};
 use paged_mutate::{FieldDef, ItemPolicy, TemplateFieldKind, Value};
 use paged_wire::composite_ops::*;
-use paged_wire::Address;
+use paged_wire::{Address, TextCellAddr};
 
 const PALETTE: &str = r#"
   <Color Self="Color/r" Name="r" Space="RGB" ColorValue="255 0 0"/>
@@ -794,4 +794,97 @@ fn a_style_takes_what_a_text_shows() {
     assert_eq!(based_on, Some("ParagraphStyle/body"));
     assert!(refusal(&mut m, other("textFrame:t", None)).contains("not a text range"));
     assert!(refusal(&mut m, other(text, Some("swatch:r"))).contains("not a paragraph style"));
+}
+
+/// Engine ADR 1530: which characters and which paragraphs a property goes on.
+#[test]
+fn text_takes_formatting_where_a_selection_or_a_caret_is() {
+    let mut m = load();
+    // "Plain " and "big" are two paragraphs now.
+    m.apply_mutation(&Mutation::InsertText {
+        story_id: "st".into(),
+        offset: 6,
+        text: "\n".into(),
+        cell: None,
+    })
+    .unwrap();
+    let write = |path: &str, value: Value, extent| TextWrite {
+        path: path.into(),
+        value,
+        extent,
+    };
+    let size = |pt| write("characterFontSize", Value::Length(Some(pt)), None);
+    let format = |at: [u32; 2], cell: Option<[u32; 2]>, writes: &[TextWrite]| {
+        Mutation::FormatText(FormatText {
+            story_id: "st".into(),
+            start: at[0],
+            end: at[1],
+            cell: cell.map(|[row, col]| TextCellAddr {
+                table_id: "tb".into(),
+                row,
+                col,
+            }),
+            writes: writes.to_vec(),
+        })
+    };
+    let pt = |m: &CanvasModel, at: &str| {
+        let Value::Length(pt) = get(m, &format!("storyRange:st@{at}"), "characterFontSize") else {
+            panic!("no size at {at}");
+        };
+        pt.unwrap_or_default()
+    };
+    let align = |m: &CanvasModel, at: &str| {
+        get(m, &format!("storyRange:st@{at}"), "paragraphJustification")
+    };
+
+    // A caret in "Plain": its word, and its paragraph alone.
+    let right = Value::Text("RightAlign".into());
+    let to_right = write("paragraphJustification", right.clone(), None);
+    once(&mut m, format([3, 3], None, &[size(14.0), to_right]));
+    assert_eq!([pt(&m, "0..5"), pt(&m, "6..9")], [14.0, 20.0]);
+    assert_ne!(pt(&m, "5..6"), 14.0, "the space is not the word");
+    assert_eq!(align(&m, "0..6"), right);
+    assert_ne!(align(&m, "6..9"), right);
+
+    // Behind the space there is no word; a paragraph takes its own still.
+    let between = refusal(&mut m, format([6, 6], None, &[size(9.0)]));
+    assert!(between.contains("between words"), "{between}");
+
+    // From "Plain" into "big": those characters, or both paragraphs whole.
+    let leading = write(
+        "characterLeading",
+        Value::Length(Some(30.0)),
+        Some(TextExtent::Paragraphs),
+    );
+    once(&mut m, format([4, 8], None, &[size(11.0), leading]));
+    assert_eq!([pt(&m, "0..4"), pt(&m, "4..7")], [14.0, 11.0]);
+    assert_eq!(pt(&m, "7..9"), 20.0);
+    let whole = get(&m, "storyRange:st@0..9", "characterLeading");
+    assert_eq!(whole, Value::Length(Some(30.0)));
+
+    // A cell's text counts by itself, letters of two bytes included.
+    once(&mut m, format([2, 2], Some([0, 0]), &[size(17.0)]));
+    assert_eq!(pt(&m, "0..1[tb:0:0]"), 17.0);
+    let none = format([0, 0], Some([7, 7]), &[size(17.0)]);
+    assert!(refusal(&mut m, none).contains("no text st"));
+    unchanged(&mut m, format([0, 3], None, &[]));
+}
+
+/// Engine ADR 1530: a caret shows the character before it, and at a
+/// paragraph's start the one after.
+#[test]
+fn a_caret_at_a_paragraphs_start_reads_its_first_character() {
+    let mut m = load();
+    m.apply_mutation(&Mutation::InsertText {
+        story_id: "st".into(),
+        offset: 6,
+        text: "\n".into(),
+        cell: None,
+    })
+    .unwrap();
+    let size = |at: &str| get(&m, &format!("storyRange:st@{at}"), "characterFontSize");
+    assert_eq!(size("6..6#1"), Value::Length(Some(20.0)));
+    assert_eq!(size("6..6#0"), size("0..6"));
+    assert_eq!(size("0..0"), size("0..6"));
+    assert_eq!(size("8..8"), Value::Length(Some(20.0)));
 }

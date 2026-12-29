@@ -1075,3 +1075,8 @@
 //     `createParagraphStyleFrom`, and `moveGuide.page`. Each reads the document when it applies
 //     and is one undo step, or none when it changes nothing. Additive.
 //   - `NewBlankDocument.setup`: margins, columns, bleed and slug, with no edit. Additive.
+// v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
+//   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
+//     on the word a caret touches. `WordBounds.word`.
+//   - `FindSpec.replace` and `FindHit.replacement`; `findReplace.at` and
+//     `findReplace.eligibleOnly`. Additive.

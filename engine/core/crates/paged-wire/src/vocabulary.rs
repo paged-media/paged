@@ -299,6 +299,7 @@ mutation_vocabulary! {
     InsertBarcode,
     RedefineStyle,
     CreateParagraphStyleFrom,
+    FormatText,
 }
 
 #[cfg(feature = "mutations")]

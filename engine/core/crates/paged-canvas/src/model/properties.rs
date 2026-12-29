@@ -797,33 +797,37 @@ impl CanvasModel {
 
         // A caret (start == end) reads what a write at it would change:
         // the paragraph the mutation layer's caret rule names, and the
-        // character before it (the first one at offset 0), as InDesign
-        // shows the insertion point's attributes.
+        // character before it (the first one at a paragraph's start), as
+        // InDesign shows the insertion point's attributes.
         // A caret that names its paragraph reads that one (engine ADR 1098,
         // amendment).
         let named = paragraph
             .filter(|&p| start == end && (p as usize) < paragraphs.len())
             .map(|p| p as usize);
-        let caret_paras: Option<Vec<usize>> = (start == end).then(|| {
-            if let Some(p) = named {
-                return vec![p];
-            }
-            let mut at = 0u32;
-            let spans: Vec<(u32, u32)> = paragraphs
-                .iter()
-                .map(|p| {
-                    let n: u32 = p.runs.iter().map(|r| r.text.chars().count() as u32).sum();
-                    let span = (at, at + n);
-                    at += n;
-                    span
-                })
-                .collect();
-            paged_mutate::apply::caret_paragraphs(paragraphs, &spans, start)
+        let spans: Vec<(u32, u32)> = paragraphs
+            .iter()
+            .scan(0u32, |at, p| {
+                let start = *at;
+                let count = |r: &paged_model::CharacterRun| r.text.chars().count() as u32;
+                *at += p.runs.iter().map(count).sum::<u32>();
+                Some((start, *at))
+            })
+            .collect();
+        let caret_paras: Option<Vec<usize>> = (start == end).then(|| match named {
+            Some(p) => vec![p],
+            None => paged_mutate::apply::caret_paragraphs(paragraphs, &spans, start),
         });
-        let (char_start, char_end) = match (&caret_paras, start) {
-            (Some(_), 0) => (0, 1),
-            (Some(_), s) => (s - 1, s),
-            (None, _) => (start, end),
+        let (char_start, char_end) = match &caret_paras {
+            None => (start, end),
+            // The first character of a paragraph the caret begins.
+            Some(targets)
+                if targets
+                    .iter()
+                    .any(|&p| spans[p].0 == start && spans[p].1 > start) =>
+            {
+                (start, start + 1)
+            }
+            Some(_) => (start.saturating_sub(1), start.max(1)),
         };
 
         let mut char_offset: u32 = 0;

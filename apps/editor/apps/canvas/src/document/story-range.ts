@@ -163,18 +163,6 @@ function caretParagraph(paras: ParagraphTexts, offset: number): number {
   return Math.max(0, Math.min(paras.length - 1, first + past));
 }
 
-/** The characters `[start, end)` of the paragraph a caret at content `offset`
- *  stands in. */
-export function paragraphSpanAt(
-  paras: ParagraphTexts,
-  offset: number,
-): readonly [number, number] {
-  const at = caretParagraph(paras, offset);
-  const chars = (text: string | undefined) => [...(text ?? "")].length;
-  const start = paras.slice(0, at).reduce((n, text) => n + chars(text), 0);
-  return [start, start + chars(paras[at])];
-}
-
 /** The story range `selection` covers in a story (or, with its cell, a
  *  table cell) of `paras`: its ends in characters, in order, and for a
  *  caret the paragraph it stands in (at a paragraph's end the character

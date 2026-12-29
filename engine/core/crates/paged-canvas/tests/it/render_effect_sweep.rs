@@ -4570,17 +4570,15 @@ fn style_cases(c: &mut Vec<Case>) {
             .find(|w| w.chars().all(char::is_alphanumeric))
             .expect("fixture has a word")
             .to_string();
-        Mutation::FindReplace {
+        Mutation::FindReplace(paged_wire::FindReplace {
             spec: paged_wire::FindSpec {
                 find: word,
                 match_case: true,
                 ..Default::default()
             },
             replace: "WWWWWWWW".into(),
-            replace_all: false,
-            paragraph_style: None,
-            character_style: None,
-        }
+            ..Default::default()
+        })
     }));
     c.push(inert(
         "CreateNumberingList",

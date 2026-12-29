@@ -174,36 +174,6 @@ export function wordAroundCaret(
   return hit ? [base + hit.start, base + hit.end] : null;
 }
 
-/**
- * The character range a READ of a collapsed caret looks at: the character
- * before it, or the one after it at a paragraph's start; in an empty
- * paragraph the empty range at it (the engine reads the paragraph there).
- */
-export function caretReadRange(
-  paras: ParagraphTexts,
-  contentOffset: number,
-): [number, number] {
-  const pi = paragraphAtContent(paras, contentOffset);
-  const [ps, pe] = paragraphSpans(paras)[pi] ?? [0, 0];
-  if (ps === pe) return [ps, ps];
-  const at = contentToChar(paras, contentOffset);
-  return at > ps ? [at - 1, at] : [at, at + 1];
-}
-
-/** The character range of every paragraph the CONTENT range touches,
- *  whole; null when they hold no characters (empty paragraphs). */
-export function paragraphsRange(
-  paras: ParagraphTexts,
-  startContent: number,
-  endContent: number,
-): [number, number] | null {
-  const spans = paragraphSpans(paras);
-  const a = spans[paragraphAtContent(paras, startContent)];
-  const b = spans[paragraphAtContent(paras, endContent)];
-  if (!a || !b || a[0] === b[1]) return null;
-  return [a[0], b[1]];
-}
-
 /** A story range's text, as core's `content` read answers it (engine
  *  `story_text`): characters `[start, end)` of the story, paragraph breaks
  *  counting none, with a "\n" wherever the range crosses into the next

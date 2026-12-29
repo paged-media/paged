@@ -876,19 +876,14 @@ export type MutationOutcome =
        *  `insertPage`'s page and a `duplicatePage`'s copy, alone or inside
        *  a `batch` (a page the batch deleted again is not listed). Absent
        *  when it created none. Read the new page here instead of diffing
-       *  the `pages` collection around the write, which takes two reads
-       *  and yields the new pages in document order rather than per
-       *  insert. */
+       *  the `pages` collection around the write. */
       createdPages?: PageId[];
       /** The engine's sequence number of this write (the wire's
-       *  `mutationApplied.appliedSeq`), when the host knows it. A script
-       *  host bridge reports it back as `HostObjectsResult.committed` so
-       *  the write folds into the script's undo step (protocol 71). */
+       *  `mutationApplied.appliedSeq`), when the host knows it: a script host
+       *  bridge reports it as `HostObjectsResult.committed` (protocol 71). */
       appliedSeq?: number;
-      /** The page items whose own properties the mutation wrote, when the
-       *  engine can name them all (the wire's `mutationApplied.changedIds`).
-       *  An EMPTY list: it changed nothing and left no undo step, as an
-       *  align of objects that are aligned already does. */
+      /** The page items whose own properties it wrote, when all can be named.
+       *  An EMPTY list: it changed nothing and left no undo step. */
       changedIds?: ElementId[];
     }
   | { applied: false; error: unknown };

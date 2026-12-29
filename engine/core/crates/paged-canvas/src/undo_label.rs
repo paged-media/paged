@@ -211,6 +211,7 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "SetTemplateField" => "Set template field",
         "CutPathAt" => "Cut path",
         "CreateParagraphStyleFrom" => "Create paragraph style",
+        "FormatText" => "Format text",
         _ => return None,
     })
 }

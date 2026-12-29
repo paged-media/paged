@@ -18,17 +18,17 @@
  */
 
 // Editor ADR 303 — Find & Replace, the pure half: the options a user sets
-// as the engine's `FindSpec` (engine ADR 1021), where Find Next goes from
-// the selection, a replacement's text for ONE hit (Word's `^p` `^t` `^l`
-// `^&` `^^` and the groups), and a hit's context split around the match
-// for the results list. No React, no client: the dialog, the results
-// panel and the commands share it, and the unit tests read it directly.
+// as the engine's `FindSpec` (engine ADR 1021) and `findReplace` (ADR 1530),
+// where Find Next goes from the selection, and a hit's context split around
+// the match for the results list. What a replacement says, and which hits a
+// change takes, is the engine's. No React, no client: the dialog, the
+// results panel and the commands share it, and the unit tests read it.
 
 import type {
   FindHit,
   FindMode,
+  FindReplace,
   FindSpec,
-  Mutation,
 } from "@paged-media/client";
 
 /** What the user set in the dialog or the results panel. */
@@ -108,7 +108,8 @@ export function findSpecOf(
   options: FindOptions,
   storyId: string | null = null,
 ): FindSpec | null {
-  const spec: FindSpec = { find: options.find };
+  // With the replacement, each hit says what it would become.
+  const spec: FindSpec = { find: options.find, replace: options.replace };
   if (options.mode !== "literal") spec.mode = options.mode;
   if (options.matchCase) spec.matchCase = true;
   if (options.wholeWord) spec.wholeWord = true;
@@ -124,6 +125,27 @@ export function findSpecOf(
     spec.range = [r.start, r.end];
   }
   return spec;
+}
+
+/** The `findReplace` of `options` over `spec`: every hit a change takes, or
+ *  with `at` that one. */
+export function findReplaceOf(
+  options: FindOptions,
+  spec: FindSpec,
+  at?: Pick<FindHit, "storyId" | "start">,
+): { op: "findReplace"; args: FindReplace } {
+  return {
+    op: "findReplace",
+    args: {
+      spec,
+      replace: options.replace,
+      ...(at
+        ? { replaceAll: false, at: { storyId: at.storyId, start: at.start } }
+        : { replaceAll: true, eligibleOnly: true }),
+      paragraphStyle: options.replaceParagraphStyle,
+      characterStyle: options.replaceCharacterStyle,
+    },
+  };
 }
 
 /** A selection-like range (content offsets). */
@@ -182,50 +204,6 @@ export function nextHitIndex(
     }
   }
   return hits.length - 1;
-}
-
-/**
- * The text one hit is replaced with, as the engine's replace-all spells
- * it (engine ADR 1021): `^p` paragraph, `^t` tab, `^l` line break, `^&`
- * the found text, `^^` a caret; `$1`… (regex) or `\1`… (wildcards) a
- * group of the hit. `null` for `^m`, which a replace cannot put in.
- */
-export function replacementFor(
-  replace: string,
-  hit: Pick<FindHit, "text" | "groups">,
-  mode: FindMode,
-): string | null {
-  let out = "";
-  for (let i = 0; i < replace.length; i++) {
-    const c = replace[i]!;
-    const next = replace[i + 1];
-    if (c === "^" && next !== undefined) {
-      i++;
-      if (next === "p") out += "\n";
-      else if (next === "t") out += "\t";
-      else if (next === "l") out += "\u2028";
-      else if (next === "&") out += hit.text;
-      else if (next === "^") out += "^";
-      else if (next === "m") return null;
-      else out += c + next;
-      continue;
-    }
-    const groupLead =
-      mode === "regex" ? "$" : mode === "wildcards" ? "\\" : null;
-    if (
-      groupLead &&
-      c === groupLead &&
-      next !== undefined &&
-      /[0-9]/.test(next)
-    ) {
-      i++;
-      const g = hit.groups?.[Number(next) - 1];
-      out += g ?? "";
-      continue;
-    }
-    out += c;
-  }
-  return out;
 }
 
 const utf8 = new TextEncoder();
@@ -292,77 +270,6 @@ export function eligibility(
     else out.editable += 1;
   }
   return out;
-}
-
-/** The ops that replace ONE hit: delete it, put the replacement in, and the
- *  replace-with styles over it. `text` is the replacement as it resolves
- *  (`replacementFor`). */
-export function replaceOps(
-  hit: FindHit,
-  text: string,
-  options: Pick<FindOptions, "replaceParagraphStyle" | "replaceCharacterStyle">,
-): Mutation[] {
-  const ops: Mutation[] = [
-    {
-      op: "deleteRange",
-      args: { storyId: hit.storyId, start: hit.start, end: hit.end },
-    },
-  ];
-  if (text) {
-    ops.push({
-      op: "insertText",
-      args: { storyId: hit.storyId, offset: hit.start, text },
-    });
-  }
-  for (const [style, scope] of [
-    [options.replaceParagraphStyle, "paragraph"],
-    [options.replaceCharacterStyle, "character"],
-  ] as const) {
-    if (style && text) {
-      ops.push({
-        op: "applyStyle",
-        args: {
-          storyId: hit.storyId,
-          start: hit.charStart,
-          end: hit.charStart + [...text].length,
-          style,
-          scope,
-        },
-      });
-    }
-  }
-  return ops;
-}
-
-/**
- * Replace every eligible hit and none other, as one batch (one undo step):
- * each story's hits from its end backwards, so a replacement never moves
- * the offsets of a hit still to come. Null when a replacement cannot be
- * put into text (`^m`) or nothing is eligible.
- */
-export function replaceEligibleOps(
-  hits: readonly FindHit[],
-  options: Pick<
-    FindOptions,
-    "replace" | "mode" | "replaceParagraphStyle" | "replaceCharacterStyle"
-  >,
-): Mutation[] | null {
-  const take = hits
-    .filter(isEligible)
-    .slice()
-    .sort((a, b) =>
-      a.storyId === b.storyId
-        ? b.start - a.start
-        : a.storyId.localeCompare(b.storyId),
-    );
-  if (take.length === 0) return null;
-  const ops: Mutation[] = [];
-  for (const hit of take) {
-    const text = replacementFor(options.replace, hit, options.mode);
-    if (text === null) return null;
-    ops.push(...replaceOps(hit, text, options));
-  }
-  return ops;
 }
 
 /** One page's hits, for the results list. */

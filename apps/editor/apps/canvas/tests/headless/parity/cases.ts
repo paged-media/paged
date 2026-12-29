@@ -902,6 +902,19 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) =>
       `paged.createParagraphStyleFrom(${q(a.text)}, ${q(a.name)}, { apply: true })`,
   },
+  {
+    op: "formatText",
+    args: {
+      storyId: P.story,
+      start: 1,
+      end: 1,
+      writes: [
+        { path: "characterFontSize", value: { type: "length", value: 17 } },
+      ],
+    },
+    boa: (a) =>
+      `paged.formatText(${q(a.storyId)}, 1, 1, [{ path: "characterFontSize", value: 17 }])`,
+  },
   // ----------------------------------------------------------- groups
   {
     op: "createGroup",

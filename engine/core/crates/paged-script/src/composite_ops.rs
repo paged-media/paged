@@ -25,16 +25,16 @@ use super::*;
 use paged_canvas::element_selection::ElementId;
 use paged_wire::composite_ops::{
     AnchorEdit, ArrangeArtboards, CreateCellStyleFrom, CreateGuides, CreateParagraphStyleFrom,
-    CutPathAt, EditAnchors, GuideFit, InsertBarcode, InsertPolygon, MakeAlternates, MergeCells,
-    MergedText, MoveSwatchesToGroup, RedefineStyle, ReplaceMaster, ResizeArtboard,
-    SetTemplateField,
+    CutPathAt, EditAnchors, FormatText, GuideFit, InsertBarcode, InsertPolygon, MakeAlternates,
+    MergeCells, MergedText, MoveSwatchesToGroup, RedefineStyle, ReplaceMaster, ResizeArtboard,
+    SetTemplateField, TextExtent, TextWrite,
 };
-use paged_wire::PageId;
+use paged_wire::{Address, PageId, TextCellAddr};
 
 /// The functions here, by their name in the `paged` namespace.
 pub(crate) fn functions(
     on_document: fn(Native) -> boa_engine::NativeFunction,
-) -> [(&'static str, boa_engine::NativeFunction, usize); 20] {
+) -> [(&'static str, boa_engine::NativeFunction, usize); 21] {
     [
         ("mergeCells", on_document(merge_cells), 6),
         ("distributeColumns", on_document(distribute_columns), 1),
@@ -68,6 +68,7 @@ pub(crate) fn functions(
             on_document(create_paragraph_style_from),
             3,
         ),
+        ("formatText", on_document(format_text), 5),
     ]
 }
 
@@ -340,4 +341,53 @@ fn create_paragraph_style_from(
             apply: options.apply,
         },
     ))
+}
+
+/// `paged.formatText(storyId, start, end, writes, { cell? }?)`; a write is
+/// `{ path, value, extent? }`, its value as `paged.set` takes one.
+fn format_text(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Write {
+        path: String,
+        value: serde_json::Value,
+        extent: Option<TextExtent>,
+    }
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default, deny_unknown_fields)]
+    struct Options {
+        cell: Option<TextCellAddr>,
+    }
+    let story_id: String = read(args, 0, "storyId", ctx)?;
+    let writes: Vec<Write> = read(args, 3, "writes", ctx)?;
+    let options = read::<Option<Options>>(args, 4, "options", ctx)?.unwrap_or_default();
+    // Any range of the story says what kind of value a path takes.
+    let text = Address::StoryRange {
+        story_id: story_id.clone(),
+        start: 0,
+        end: 0,
+        cell: None,
+        paragraph: None,
+    };
+    let typed = |w: Write| {
+        let value = plan::SetValue::Json(w.value);
+        let planned = with_model(|m| plan::set_value(m, &text, &w.path, value));
+        let value = match planned {
+            Ok(Mutation::Set { value, .. } | Mutation::SetElementProperty { value, .. }) => value,
+            Err(SetRefusal::Value(why)) => return Err(refuse(format!("{}: {why}", w.path))),
+            _ => return Err(refuse(format!("{}: not a property of text", w.path))),
+        };
+        Ok(TextWrite {
+            path: w.path,
+            value,
+            extent: w.extent,
+        })
+    };
+    apply_items(&Mutation::FormatText(FormatText {
+        story_id,
+        start: read(args, 1, "start", ctx)?,
+        end: read(args, 2, "end", ctx)?,
+        cell: options.cell,
+        writes: writes.into_iter().map(typed).collect::<JsResult<_>>()?,
+    }))
 }

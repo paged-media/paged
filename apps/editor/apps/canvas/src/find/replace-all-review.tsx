@@ -49,12 +49,7 @@ import { color, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { passedByLine } from "./eligibility-words";
-import {
-  contextParts,
-  isEligible,
-  replacementFor,
-  type FindScope,
-} from "./find-model";
+import { contextParts, isEligible, type FindScope } from "./find-model";
 import {
   replaceAll,
   runSearch,
@@ -160,7 +155,6 @@ export async function reviewOf(
     else rows.push({ page, style, matches: 1 });
   }
   rows.sort((a, b) => (a.page ?? Infinity) - (b.page ?? Infinity));
-  const { options } = store.get();
   const first = taken[0] ?? hits[0];
   return {
     hits,
@@ -174,9 +168,7 @@ export async function reviewOf(
         return at < 0 ? [] : [at + 1];
       }),
     ]).size,
-    replacement: first
-      ? replacementFor(options.replace, first, options.mode)
-      : null,
+    replacement: first?.replacement ?? null,
   };
 }
 

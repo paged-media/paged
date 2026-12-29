@@ -227,6 +227,8 @@ export type {
   BreakKind,
   CreateParagraphStyleFrom,
   CutPathAt,
+  FindReplace,
+  FormatText,
   InsertBarcode,
   PageSetup,
   RedefineStyle,

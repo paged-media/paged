@@ -1663,7 +1663,11 @@ fn word_bounds_reply_round_trips_through_json() {
         protocol: PROTOCOL_VERSION,
         doc: None,
         kind: WorkerToMainKind::WordBoundsResult {
-            bounds: Some(crate::geometry::WordBounds { start: 4, end: 9 }),
+            bounds: Some(crate::geometry::WordBounds {
+                start: 4,
+                end: 9,
+                word: true,
+            }),
         },
     };
     let json = serde_json::to_string(&r).unwrap();

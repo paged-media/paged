@@ -28,7 +28,9 @@
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
-use crate::{ElementId, PageId};
+use paged_mutate::Value;
+
+use crate::{ElementId, PageId, TextCellAddr};
 
 /// What `mergeCells` does with the text of the cells it covers.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
@@ -319,6 +321,51 @@ pub struct CreateParagraphStyleFrom {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[tsify(optional)]
     pub apply: bool,
+}
+
+/// What `formatText` writes a character property to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub enum TextExtent {
+    /// Every paragraph the selection touches, whole.
+    Paragraphs,
+}
+
+/// One property `formatText` writes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TextWrite {
+    pub path: String,
+    pub value: Value,
+    /// A character property on the whole paragraphs (a leading, say);
+    /// absent: on the selected characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub extent: Option<TextExtent>,
+}
+
+/// The payload of `formatText`: properties of the text a selection covers. A
+/// character property goes on the selected characters, or on the word a caret
+/// touches; a paragraph property on every paragraph the selection touches.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct FormatText {
+    pub story_id: String,
+    /// The selection in caret offsets, `insertText`'s; both ends the same: a
+    /// caret.
+    pub start: u32,
+    pub end: u32,
+    /// The table cell the selection is in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub cell: Option<TextCellAddr>,
+    pub writes: Vec<TextWrite>,
 }
 
 /// The payload of `arrangeArtboards`: every artboard in a grid of `columns`,

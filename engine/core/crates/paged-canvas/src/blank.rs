@@ -511,11 +511,8 @@ mod tests {
         let verso = [10.0, 36.0, 20.0, 54.0, 2.0, 12.0];
         assert_eq!(margins, [recto, verso, recto]);
         let p = &doc.designmap.document_preference;
-        assert_eq!(
-            (p.bleed_top, p.slug_top, p.slug_bottom),
-            (Some(9.0), Some(1.0), Some(3.0))
-        );
-        assert_eq!(p.slug_right_or_outside, Some(4.0));
+        assert_eq!((p.bleed_top, p.slug_top, p.slug_bottom), (9.0, 1.0, 3.0));
+        assert_eq!(p.slug_right_or_outside, 4.0);
         let none = PageSetup {
             columns: Some(0),
             ..PageSetup::default()

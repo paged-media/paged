@@ -438,7 +438,7 @@ impl WorkerCore {
     ) -> WorkerToMainKind {
         if let Some(message) = setup.problem() {
             return WorkerToMainKind::LoadFailed {
-                error: LoadError::Parse(message),
+                error: paged_canvas::channel::LoadError::Parse(message),
             };
         }
         let opts = self.load_options(font, None);
