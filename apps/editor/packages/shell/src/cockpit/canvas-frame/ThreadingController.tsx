@@ -77,8 +77,9 @@ import {
   type ThreadDestination,
   type ThreadRefusal,
 } from "../../state/threading-context";
+import { clientToDoc } from "./client-to-doc";
 import { layoutPageRects, type ShellPageRect } from "./page-layout";
-import { queryEditor, useEditorRoot } from "../../state/editor-root";
+import { useEditorRoot } from "../../state/editor-root";
 import { pressOnCanvas } from "../../state/editor-dom";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useInteractionCoordinator } from "../../interaction/coordinator";
@@ -344,21 +345,8 @@ export function ThreadingController() {
     pageIds: handle?.pageIds ?? [],
   }));
 
-  /** Convert a client (viewport) pointer position to a document-space
-   *  point through the live camera + the viewport wrapper rect — the
-   *  same inversion the GuideDragController uses (`data-paged-viewport`
-   *  tags the wrapper). */
-  const clientToDoc = useEffectEvent(
-    (clientX: number, clientY: number): [number, number] | null => {
-      const wrap = queryEditor(root, "[data-paged-viewport]");
-      if (!wrap) return null;
-      const r = wrap.getBoundingClientRect();
-      if (camera.scale <= 0) return null;
-      return [
-        (clientX - r.left - camera.tx) / camera.scale,
-        (clientY - r.top - camera.ty) / camera.scale,
-      ];
-    },
+  const docAt = useEffectEvent((clientX: number, clientY: number) =>
+    clientToDoc(root, camera, clientX, clientY),
   );
 
   /** Hit-test the worker at a page-local point. Returns the hit's
@@ -392,7 +380,7 @@ export function ThreadingController() {
       clientY: number,
       end: { clientX: number; clientY: number } | null = null,
     ) => {
-      const doc = clientToDoc(clientX, clientY);
+      const doc = docAt(clientX, clientY);
       if (!doc) return;
       const { rects, pageIds } = pageLayout();
       const hit = pageForDoc(rects, pageIds, doc[0], doc[1]);
@@ -415,7 +403,7 @@ export function ThreadingController() {
         });
       };
 
-      const endDoc = end ? clientToDoc(end.clientX, end.clientY) : null;
+      const endDoc = end ? docAt(end.clientX, end.clientY) : null;
       if (endDoc && landingRect) {
         // Page-local [top, left, bottom, right] of the dragged box, on the
         // page the drag began over.
@@ -540,8 +528,8 @@ export function ThreadingController() {
             Math.hypot(m.clientX - start.clientX, m.clientY - start.clientY) >
             DRAG_THRESHOLD_PX;
         if (!dragged) return;
-        const a = clientToDoc(start.clientX, start.clientY);
-        const b = clientToDoc(m.clientX, m.clientY);
+        const a = docAt(start.clientX, start.clientY);
+        const b = docAt(m.clientX, m.clientY);
         const { rects, pageIds } = pageLayout();
         if (!a || !b) return;
         const page =
@@ -598,7 +586,7 @@ export function ThreadingController() {
   // frame). One hit test per frame of the animation, the newest wins.
   const hover = useEffectEvent(async (clientX: number, clientY: number) => {
     const src = currentLoaded();
-    const doc = clientToDoc(clientX, clientY);
+    const doc = docAt(clientX, clientY);
     if (!src || !doc) return null;
     const { rects, pageIds } = pageLayout();
     const page = pageForDoc(rects, pageIds, doc[0], doc[1]);
