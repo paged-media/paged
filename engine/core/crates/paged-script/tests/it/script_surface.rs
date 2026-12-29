@@ -214,10 +214,10 @@ fn the_script_surface_reaches_all_operations_but_two() {
     // (engine ADR 1398), applyFieldRemedy (engine ADR 1399),
     // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506);
     // the five operations on a set of items (engine ADR 1528) and the twenty
-    // composites (engine ADR 1529); formatInsertedText (engine ADR 1517) has
-    // no fn.
-    assert_eq!(ops_the_bridge_names().len(), 245);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 247);
+    // composites (engine ADR 1529); repairConstraint (engine ADR 1533);
+    // formatInsertedText (engine ADR 1517) has no fn.
+    assert_eq!(ops_the_bridge_names().len(), 246);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 248);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

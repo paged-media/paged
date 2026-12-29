@@ -103,7 +103,10 @@ struct Placed {
     outer: Rect,
 }
 
-fn frame_of(spread: &Spread, r: FrameRef) -> Option<(Option<&str>, Bounds, Option<[f32; 6]>)> {
+/// An item's id, its bounds before its transform, and that transform.
+type FrameParts<'a> = (Option<&'a str>, Bounds, Option<[f32; 6]>);
+
+fn frame_of(spread: &Spread, r: FrameRef) -> Option<FrameParts<'_>> {
     macro_rules! at {
         ($list:ident, $i:expr) => {
             spread

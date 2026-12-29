@@ -144,7 +144,9 @@ fn an_svg_is_a_page_or_an_item_and_refuses_what_pixels_have() {
     };
     let page = svg(RenderOptions::default()).unwrap();
     assert!(!page.contains("<text"), "the text is outlines");
+    // The third page is the first with text on it.
     let text = svg(RenderOptions {
+        page: Some("3".into()),
         svg_text: Some("text".into()),
         ..RenderOptions::default()
     })

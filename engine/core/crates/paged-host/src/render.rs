@@ -258,15 +258,11 @@ pub fn render_pages(
         })
     };
     let mut draw = |subject: &Subject| match subject {
-        _ if format.is_vector() => {
-            draw_svg(session, handle, subject, opts, bleed).map(Drawn::File)
-        }
+        _ if format.is_vector() => draw_svg(session, handle, subject, opts, bleed).map(Drawn::File),
         Subject::Pages(pages) => {
             draw_pages(session, handle, pages, dpi, opts, bleed).map(Drawn::Pixels)
         }
-        Subject::Item(id, page) => {
-            draw_item(session, handle, id, *page, dpi).map(Drawn::Pixels)
-        }
+        Subject::Item(id, page) => draw_item(session, handle, id, *page, dpi).map(Drawn::Pixels),
     };
     if let [subject] = &subjects[..] {
         let index = subject.first_page();
@@ -888,7 +884,9 @@ mod tests {
             ..RenderOptions::default()
         };
         assert_eq!(
-            image_format(&unknown, Path::new("a")).unwrap_err().to_string(),
+            image_format(&unknown, Path::new("a"))
+                .unwrap_err()
+                .to_string(),
             "unsupported format \"avif\" (png, jpeg, webp, tiff, gif, bmp, tga, jxl, svg)"
         );
         for (options, out) in [(&jpeg, "a.png"), (&jpeg, "a.pdf"), (&opts, "a.pdf")] {

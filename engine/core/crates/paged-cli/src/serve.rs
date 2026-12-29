@@ -391,8 +391,7 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             }
             let options: RenderOptions =
                 serde_json::from_value(given).map_err(|e| BadCall(format!("`render`: {e}")))?;
-            let format =
-                paged_host::render::image_format(&options, std::path::Path::new("page"))?;
+            let format = paged_host::render::image_format(&options, std::path::Path::new("page"))?;
             let file = scratch.join(format!("page.{}", format.extension()));
             app.render_file(doc, &file, &options, |_| {})?;
             out[format.name()] = json!(b64().encode(std::fs::read(&file)?));

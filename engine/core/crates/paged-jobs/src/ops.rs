@@ -797,12 +797,7 @@ fn write_out(
     let (format, ext) = match (image, ExportFormat::parse(&format)) {
         (Some(f), _) => (f.name().to_string(), f.extension()),
         (None, Some(f)) => (f.to_string(), f.as_str()),
-        (None, None) => {
-            return Err(invalid(format!(
-                "`format` {format:?} is not {}",
-                formats()
-            )))
-        }
+        (None, None) => return Err(invalid(format!("`format` {format:?} is not {}", formats()))),
     };
     let to = in_out(
         "to",

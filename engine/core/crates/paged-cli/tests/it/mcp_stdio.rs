@@ -555,6 +555,7 @@ fn a_link_is_changed_by_a_path_in_the_library() {
 fn a_schema_lists_the_host_s_own_options() {
     use paged_host_api::{
         DataApplyOptions, NewDocument, PackageOptions, PdfExportOptions, PreflightOptions,
+        RenderOptions,
     };
     use serde::de::DeserializeOwned;
     fn takes<T: DeserializeOwned>(option: &str) -> bool {
@@ -570,7 +571,8 @@ fn a_schema_lists_the_host_s_own_options() {
         (
             "export_document",
             &["format", "file", "pages"],
-            takes::<PdfExportOptions>,
+            // A picture takes a render's options, a PDF an export's.
+            |option| takes::<PdfExportOptions>(option) || takes::<RenderOptions>(option),
         ),
         ("package_document", &["file"], takes::<PackageOptions>),
         ("preflight_document", &[], takes::<PreflightOptions>),

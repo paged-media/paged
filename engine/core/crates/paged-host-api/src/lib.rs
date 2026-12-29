@@ -60,9 +60,9 @@ pub mod xml_read;
 #[cfg(feature = "xml")]
 pub mod xpath;
 
+pub use formats::ImageFormat;
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;
-pub use formats::ImageFormat;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
     DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, DesignSpec,

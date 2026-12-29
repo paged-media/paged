@@ -29,7 +29,8 @@
 use boa_engine::{js_string, Context, JsArgs, JsError, JsResult, JsValue};
 use paged_host_api::{
     DocHandle, DocumentHost, ExportRequest, HostError, ImageFormat, NewDocument, OpenOptions,
-    PackageOptions, PageRange, PdfExportOptions, PdfSettings, PlaceOptions, RenderOptions, SaveChoice, VPath,
+    PackageOptions, PageRange, PdfExportOptions, PdfSettings, PlaceOptions, RenderOptions,
+    SaveChoice, VPath,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;

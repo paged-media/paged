@@ -1163,9 +1163,7 @@ export async function createHeadlessEditor(
   const barcodeCommands = buildBarcodeCommands(insertReport, () =>
     problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE),
   );
-  const alignCommands = buildTransformCommands(
-    objectRegistry,
-  );
+  const alignCommands = buildTransformCommands(objectRegistry);
   const reflectCommands = buildReflectCommands({
     objects: objectRegistry,
     selectionOf: (paged) =>

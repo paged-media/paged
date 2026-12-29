@@ -6434,6 +6434,14 @@
         },
         {
           "access": "readWrite",
+          "name": "itemAltText",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
           "name": "imageUri",
           "nullable": false,
           "type": {

@@ -1069,10 +1069,15 @@ fn null_clears_every_nullable_text_enum_and_ref_row() {
                 });
                 let set: Mutation = serde_json::from_value(json)
                     .map_err(|e| format!("the wire refused it: {e}"))?;
+                // A value the row already has leaves no undo step (engine
+                // ADR 1520): undo what this write made, nothing before it.
+                let steps = m.applied_log_len();
                 m.apply_mutation(&set)
                     .map_err(|e| format!("apply: {e:?}"))?;
                 let read = m.get_property(&target, &path);
-                m.undo();
+                if m.applied_log_len() > steps {
+                    m.undo();
+                }
                 read.map(|v| format!("{v:?}"))
                     .map_err(|e| format!("read: {e}"))
             };

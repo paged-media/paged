@@ -543,7 +543,7 @@ impl CanvasModel {
         columns: u32,
         spacing: f32,
     ) -> Result<Vec<PlacedPage>, String> {
-        if columns == 0 || !(spacing >= 0.0) {
+        if columns == 0 || spacing.is_nan() || spacing < 0.0 {
             return Err("arrangeArtboards: at least one column, and a spacing of 0 or more".into());
         }
         let origins = self.page_origins_pt();

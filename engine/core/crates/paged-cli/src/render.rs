@@ -58,8 +58,23 @@ pub fn render_pages(
     Ok(())
 }
 
-/// The line a rendered page prints.
+/// The line a rendered page prints. An SVG has no resolution: its size is
+/// its page's, in points.
 pub fn say_rendered(page: &paged_host::render::RenderedPage, dpi: f32) {
+    let extension = page.path.extension().and_then(|e| e.to_str());
+    let vector = extension
+        .and_then(paged_host::render::ImageFormat::parse)
+        .is_some_and(paged_host::render::ImageFormat::is_vector);
+    if vector {
+        println!(
+            "{} — page {}, {}×{} pt",
+            page.path.display(),
+            page.index + 1,
+            page.width_px,
+            page.height_px
+        );
+        return;
+    }
     println!(
         "{} — page {} at {} dpi, {}×{} px",
         page.path.display(),
