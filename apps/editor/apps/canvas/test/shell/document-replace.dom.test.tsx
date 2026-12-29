@@ -40,6 +40,8 @@ import { covers, gestureFixture } from "@paged-media/test-kit";
 
 import { EngineWorker, headlessEngine } from "../panels/engine-worker";
 import { TestShell } from "../support/test-shell";
+import { documentSteps, nothingTo } from "../../src/commands/app/undo-steps";
+import { historyStoreOf } from "../../src/panels/review/history-store";
 
 const MODES: ModeContribution[] = [
   {
@@ -237,6 +239,10 @@ describe("SH-10 (UX audit F-01): a drop on an edited document asks first", () =>
   test("a new document's margins, columns and pages are no undo step", async () => {
     covers("command:paged.file.new");
     const s = await mountShell();
+    // The Edit menu and the History panel read the steps all along.
+    const history = historyStoreOf(s.client);
+    history.subscribe(() => undefined);
+    documentSteps(s.client);
     await act(async () => {
       await s.registries.commands.invoke("paged.file.new", {
         widthPt: 400,
@@ -260,6 +266,8 @@ describe("SH-10 (UX audit F-01): a drop on an edited document asks first", () =>
     expect(JSON.stringify(before)).toContain("36");
     const log = await s.client.undoLog();
     expect([log.undoLen, log.redoLen]).toEqual([0, 0]);
+    expect(nothingTo(s.client, "undo")).toBe(true);
+    expect(history.getSnapshot().log?.undo).toEqual([]);
     expect((await s.client.documentMeta()).dirty).toBe(false);
     await s.client.undo();
     expect(await pages()).toHaveLength(3);
