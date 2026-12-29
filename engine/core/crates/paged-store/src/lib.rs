@@ -40,6 +40,7 @@ use paged_scene::Document;
 pub const DOCUMENT_PGM_PATH: &str = "paged/core/model/document.pgm";
 
 pub mod package;
+pub mod text_clip;
 
 /// The native `.paged` model format version. **Bump on any change to the
 /// model's serde shape** (e.g. the type renames during the `paged-model`
