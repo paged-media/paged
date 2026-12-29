@@ -477,6 +477,52 @@ fn the_document_tools_are_the_commands() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A link is pointed at another file of the library's folder, by a path from
+/// its root or a relative one, as a script's `relinkLink` takes both; one
+/// outside the folder is refused.
+#[test]
+fn a_link_is_changed_by_a_path_in_the_library() {
+    let (dir, lib, mut mcp) = opened("links");
+    let seed = dir.join("brochure.paged");
+    for name in ["first.png", "second.png"] {
+        let out = lib.join(name);
+        paged(&[
+            "render",
+            seed.to_str().unwrap(),
+            "--dpi",
+            "18",
+            "-o",
+            out.to_str().unwrap(),
+        ]);
+    }
+    std::fs::copy(lib.join("first.png"), dir.join("outside.png")).unwrap();
+    mcp.tool(
+        "run_script",
+        json!({ "source": r#"
+            const page = JSON.parse(paged.pages())[0].selfId;
+            const frame = paged.insertFrame(page, [10, 10, 100, 100]);
+            paged.activeDocument().object(frame).place("/first.png");
+        "# }),
+    )
+    .unwrap();
+    let links = |mcp: &mut Mcp| mcp.tool("list_links", json!({})).unwrap()["links"].clone();
+    let rows = links(&mut mcp);
+    assert_eq!(rows[0]["path"], "/first.png", "{rows}");
+    let id = rows[0]["id"].clone();
+    let mut relink = |file: &str| {
+        mcp.tool(
+            "change_link",
+            json!({ "link": id, "action": "relink", "file": file }),
+        )
+    };
+    assert_eq!(relink("second.png").unwrap()["path"], "/second.png");
+    assert_eq!(relink("/first.png").unwrap()["path"], "/first.png");
+    assert!(relink("../outside.png").is_err());
+    assert_eq!(links(&mut mcp)[0]["path"], "/first.png");
+    drop(mcp);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Every option a tool's schema lists is one its host option type takes, so
 /// a schema cannot promise what the host refuses.
 #[test]
