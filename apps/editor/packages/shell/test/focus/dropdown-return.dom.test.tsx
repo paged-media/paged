@@ -32,12 +32,27 @@ const by = <E extends HTMLElement>(id: string) =>
 beforeEach(() => {
   root = document.createElement("div");
   root.innerHTML = `
-    <div id="view" tabindex="0" data-canvas-surface="viewport">
-      <textarea id="text" data-canvas-surface="text" data-caret-active="true"></textarea>
-    </div>
+    <div id="view" tabindex="0" data-canvas-surface="viewport"></div>
     <input id="field" />
-    <select id="pick"><option>a</option><option>b</option></select>
-    <div role="dialog"><select id="inner"><option>a</option><option>b</option></select></div>`;
+    <div role="dialog"></div>`;
+  // The browser's own controls, which the listener under test hears.
+  const text = document.createElement("textarea");
+  text.id = "text";
+  text.setAttribute("data-canvas-surface", "text");
+  text.setAttribute("data-caret-active", "true");
+  root.querySelector("#view")!.append(text);
+  const dropdown = (id: string, into: Element) => {
+    const select = document.createElement("select");
+    select.id = id;
+    for (const word of ["a", "b"]) {
+      const option = document.createElement("option");
+      option.textContent = word;
+      select.append(option);
+    }
+    into.append(select);
+  };
+  dropdown("pick", root);
+  dropdown("inner", root.querySelector('[role="dialog"]')!);
   document.body.append(root);
   release = handDropdownsBack(root);
 });

@@ -325,15 +325,16 @@ describe("one way out of a context (ADR 1214)", () => {
         bubbles: true,
         cancelable: true,
       });
+      // What travels on past the page's body, where the app listens.
+      const { documentElement: page } = document;
       let reached = false;
-      const app = () => {
+      page.onkeydown = () => {
         reached = true;
       };
-      document.addEventListener("keydown", app);
       act(() => {
         document.body.dispatchEvent(e);
       });
-      document.removeEventListener("keydown", app);
+      page.onkeydown = null;
       return reached;
     };
     expect(["s", "k"].map(press)).toEqual([true, true]);
