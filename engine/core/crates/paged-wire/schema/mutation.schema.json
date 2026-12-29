@@ -2939,7 +2939,7 @@
           ]
         },
         {
-          "description": "Track J — toggle the curve type of an anchor between corner\n(handles equal to anchor) and smooth (handles derived from\nneighbour tangents). UI dispatches from a double-click on\nthe anchor.",
+          "description": "Track J — toggle an anchor between corner (handles equal to the\nanchor) and smooth (handles derived from its neighbours' tangents).",
           "type": "object",
           "properties": {
             "op": {
@@ -3019,7 +3019,7 @@
           ]
         },
         {
-          "description": "Track J — atomic group of mutations recorded as one undo\nentry. Children translate recursively; an empty ops vec is a\nvalid no-op (as `Operation::Batch`).",
+          "description": "Track J — atomic group of mutations recorded as one undo entry; an\nempty ops vec is a valid no-op (as `Operation::Batch`).",
           "type": "object",
           "properties": {
             "op": {
@@ -3034,6 +3034,13 @@
                   "items": {
                     "$ref": "#/$defs/Mutation"
                   }
+                },
+                "label": {
+                  "description": "v93 (engine ADR 1030) — its undo step's name, in the caller's\nwords. Absent, the step is named after what the children do.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -3047,7 +3054,7 @@
           ]
         },
         {
-          "description": "C-15 (v57) — name the element the most recent CREATING child of\nthis batch minted, so LATER children can address it as\n`$h:<handle>` (anywhere an id is expected: an `elementId` /\n`frameId` / `memberIds` entry, or a `storyId` when the handle\nnames a text frame — the frame's minted `ParentStory`). Any\nnumber of handles may be live at once, which is what the v34\n`$created` sentinel could not do: it named only the LAST\ncreation, and only two mutation kinds understood it.\n\nLegal ONLY as a direct child of a `Batch` — standalone it\naddresses nothing and is rejected. It contributes no operation\nand no undo entry of its own; a batch that uses handles is still\nexactly ONE undo step. Binding before any creating child fails\nthe batch (nothing to name). Scope is the batch that declares it:\nvisible to its own later children INCLUDING nested batches,\nnever outward.\n\nSee `batch_handles` for the resolution rules — notably that a\n`$h:` in a text payload is content and is never rewritten.\n\nv69 (paged.data D-22) — a PAGE is named too: after an\n`insertPage` / `duplicatePage` child, `bindCreated` binds the page\nit minted, and `$h:<handle>` resolves in a page position\n(`pageId`, `afterPageId`, `page`, `atPage`) — and only there; an\nelement handle in a page position, or a page handle anywhere\nelse, fails the batch. Pages and their content are then ONE undo\nstep. A page is not an element, so it is not listed in `minted`.",
+          "description": "C-15 (v57) — name the element the most recent CREATING child of\nthis batch minted, so LATER children can address it as\n`$h:<handle>` (anywhere an id is expected: an `elementId` /\n`frameId` / `memberIds` entry, or a `storyId` when the handle\nnames a text frame — the frame's minted `ParentStory`). Any\nnumber of handles may be live at once; the v34 `$created`\nsentinel names only the LAST creation, for two mutation kinds.\n\nLegal ONLY as a direct child of a `Batch` — standalone it\naddresses nothing and is rejected. It contributes no operation\nand no undo entry of its own; a batch that uses handles is still\nexactly ONE undo step. Binding before any creating child fails\nthe batch (nothing to name). Scope is the batch that declares it:\nvisible to its own later children INCLUDING nested batches,\nnever outward.\n\nSee `batch_handles` for the resolution rules — notably that a\n`$h:` in a text payload is content and is never rewritten.\n\nv69 (paged.data D-22) — a PAGE is named too: after an\n`insertPage` / `duplicatePage` child, `bindCreated` binds the page\nit minted, and `$h:<handle>` resolves in a page position\n(`pageId`, `afterPageId`, `page`, `atPage`) — and only there; an\nelement handle in a page position, or a page handle anywhere\nelse, fails the batch. Pages and their content are then ONE undo\nstep. A page is not an element, so it is not listed in `minted`.",
           "type": "object",
           "properties": {
             "op": {
