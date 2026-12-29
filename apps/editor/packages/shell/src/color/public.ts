@@ -44,3 +44,9 @@ export {
   type ColorTarget,
 } from "./destination";
 export { COLOR as COLOR_MESSAGES } from "./messages";
+export {
+  NO_PAINT,
+  normalGraphicsFramePaint,
+  useNewObjectPaint,
+  useNormalGraphicsFramePaint,
+} from "./new-object-paint";

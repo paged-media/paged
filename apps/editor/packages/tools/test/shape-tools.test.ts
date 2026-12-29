@@ -113,6 +113,18 @@ describe("Rectangle tool", () => {
     expect(ops(fake)).toEqual(["insertFrame"]);
   });
 
+  it("a fill chosen for new objects leaves the stroke black (the engine gives the fill) @level:gesture", async () => {
+    const { fake, g } = harness({
+      documentMeta: { defaultFillColor: "Color/Yellow" },
+    });
+    await g
+      .tool(() => createRectangleHandler())
+      .drag({ from: [72, 72], to: [216, 144] })
+      .settle();
+    expect(JSON.stringify(fake.mutations())).toContain("Color/Black");
+    expect(JSON.stringify(fake.mutations())).not.toContain("frameFillColor");
+  });
+
   it("a document's own [Normal Graphics Frame] style is the paint @level:gesture", async () => {
     const { fake, g } = harness({
       reply: (m) =>

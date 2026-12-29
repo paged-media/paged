@@ -36,6 +36,7 @@ import type {
   Value,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import { newObjectPaint } from "@paged-media/helpers";
 
 import { Icon } from "../icons";
 import { useCanvasClient } from "../state/canvas-client-context";
@@ -60,6 +61,10 @@ import { useCollectionRead } from "../catalog/use-collection";
 import { useEscapeHandler } from "../interaction/escape-arbiter";
 import { SwatchChooser } from "../color/swatch-chooser";
 import { COLOR } from "../color/messages";
+import {
+  NO_PAINT,
+  useNormalGraphicsFramePaint,
+} from "../color/new-object-paint";
 
 // Concept 1 (T3) — the fill/stroke/apply foot cluster. NOT a tool: a
 // small composition over Concept 2's colour model. The wells read +
@@ -69,9 +74,11 @@ import { COLOR } from "../color/messages";
 //
 // Editor-ops (protocol v24) — the two formerly blocked-on-core seams
 // are live:
-//   - with NOTHING selected the wells show the DOCUMENT defaults
-//     (`setDocumentDefaults`, whole-triple, not undoable); new shapes
-//     pick them up engine-side. They are written only once New object
+//   - with NOTHING selected the wells show what the next drawn shape
+//     wears (`color/new-object-paint.ts`): the DOCUMENT defaults
+//     (`setDocumentDefaults`, whole-triple, not undoable; new shapes
+//     pick them up engine-side), and for one the document does not name,
+//     the drawing tools' paint. They are written only once New object
 //     default is chosen (Direct Layout ch32 "No target": creating
 //     defaults is an explicit scope, as in the Swatches' destination
 //     line); until then nothing is written and the cluster says why. The
@@ -213,10 +220,23 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
     };
   }, [client]);
 
+  // What the next drawn shape wears: the wells' face without a target.
+  const framePaint = useNormalGraphicsFramePaint();
+  const nextPaint =
+    docDefaults &&
+    newObjectPaint(
+      {
+        defaultFillColor: docDefaults.fill,
+        defaultStrokeColor: docDefaults.stroke,
+        defaultStrokeWeight: docDefaults.weight,
+      },
+      framePaint,
+    );
+
   const writeDefault = (well: FillStrokeWell, ref: string | null) => {
     if (!editDefaults) return;
     const d = docDefaults ?? { fill: null, stroke: null, weight: null };
-    const next: DocDefaults = { ...d, [well]: ref };
+    const next: DocDefaults = { ...d, [well]: ref ?? NO_PAINT };
     setDocDefaults(next); // optimistic; the subscriber re-loads
     void client
       .mutate({
@@ -230,14 +250,14 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
       .catch(() => {});
   };
 
-  // Selection-backed value when a commit path exists; the document
-  // default otherwise (the wells are never inert).
+  // Selection-backed value when a commit path exists; the next object's
+  // paint otherwise (the wells are never inert).
   const fillRef = fill.onCommit
     ? unwrapColorRef(fill.value)
-    : (docDefaults?.fill ?? null);
+    : (nextPaint?.fill ?? null);
   const strokeRef = stroke.onCommit
     ? unwrapColorRef(stroke.value)
-    : (docDefaults?.stroke ?? null);
+    : (nextPaint?.stroke ?? null);
   const fillHex = useColorHex(fillRef);
   const strokeHex = useColorHex(strokeRef);
 
@@ -345,11 +365,11 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
     }
     // No selection — swap the document defaults (single write), once
     // they are the chosen target.
-    if (noTarget && editDefaults && docDefaults) {
+    if (noTarget && editDefaults && docDefaults && nextPaint) {
       const next: DocDefaults = {
         ...docDefaults,
-        fill: docDefaults.stroke,
-        stroke: docDefaults.fill,
+        fill: nextPaint.stroke ?? NO_PAINT,
+        stroke: nextPaint.fill ?? NO_PAINT,
       };
       setDocDefaults(next);
       void client
@@ -402,7 +422,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
       const d = docDefaults ?? { fill: null, stroke: null, weight: null };
       const next: DocDefaults = {
         ...d,
-        fill: null,
+        fill: NO_PAINT,
         stroke: black ?? d.stroke,
       };
       setDocDefaults(next);

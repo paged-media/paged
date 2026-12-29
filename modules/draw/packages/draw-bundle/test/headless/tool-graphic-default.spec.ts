@@ -199,14 +199,14 @@ describe("draw conformance — the drawing tools paint their shape with the grap
     expect(curve.undoSteps).toBe(1);
   });
 
-  it("defaults the user set win: the tool adds nothing, the engine paints with them", async () => {
+  it("defaults the user set win, part by part: the engine paints with them, the style gives the rest", async () => {
     const [page] = await h.load(withNormalGraphicsFrame(HEAVY_STYLE));
     const setDefaults = await h.host.document.mutate({
       op: "setDocumentDefaults",
       args: { fillColor: null, strokeColor: "Color/Black", strokeWeight: 2 },
     });
     expect(setDefaults.applied).toBe(true);
-    const expected: Paint = { fill: null, stroke: "Color/Black", weight: 2 };
+    const expected: Paint = { ...HEAVY, stroke: "Color/Black", weight: 2 };
     expect(
       (await drawn(h, createCurvatureHandler, curvature(page!))).paint,
     ).toEqual(expected);

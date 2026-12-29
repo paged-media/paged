@@ -133,6 +133,7 @@ export {
   NORMAL_GRAPHICS_FRAME_STYLE,
   graphicPaintFromStyle,
   graphicPaintOps,
+  newObjectPaint,
   resolveGraphicPaint,
   withGraphicPaint,
   type GraphicDocumentDefaults,

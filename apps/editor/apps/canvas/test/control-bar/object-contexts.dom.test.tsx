@@ -797,6 +797,26 @@ describe("DL-09.26 — New object defaults: labelled as defaults, None and 0 dis
     });
   });
 
+  test("a new document's bar says what a drawn shape gets: no fill, a black stroke, 1 pt; None is written as a choice", async () => {
+    const h = await mount();
+    await h.select([]);
+    await h.settle();
+    const paint = (id: string) => field(h, id)!.getAttribute("data-paint-ref");
+    expect(field(h, "default-fill")!.getAttribute("data-paint")).toBe("none");
+    expect(paint("default-stroke")).toBe("Color/Black");
+    expect(input(h, "default-weight").value).toMatch(/^1( |$)/);
+    // A fill chosen here leaves the black stroke.
+    await press(h, field(h, "defaults-swap"));
+    await h.settle();
+    expect(paint("default-fill")).toBe("Color/Black");
+    expect(field(h, "default-stroke")!.getAttribute("data-paint")).toBe("none");
+    // None is a default of its own, not an unset one.
+    expect(await h.get("doc", "defaultStrokeColor")).toEqual({
+      type: "text",
+      value: "Swatch/None",
+    });
+  });
+
   test("in an inch document the weight reads and commits in points", async () => {
     const h = await mount();
     await h.act(() => documentUnitStore(h.scope).set("in"));

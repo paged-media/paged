@@ -249,6 +249,16 @@ describe("Swatches browser: the destination", () => {
     });
   });
 
+  test("New object default shows what a new document's shapes get: no fill, a black stroke", async () => {
+    covers("panel:paged.swatches");
+    const h = await mount();
+    await h.click(q(h, '[data-color-destination="default"]')!);
+    const current = () => q(h, "[data-swatch-current]")?.textContent;
+    expect(current()).toContain("None");
+    await h.click(q(h, '[data-color-destination="stroke"]')!);
+    expect(current()).toContain("Black");
+  });
+
   test("a frame selected: a press sets its fill colour, read back and shown on the current line", async () => {
     covers("panel:paged.swatches");
     const h = await mount();

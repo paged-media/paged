@@ -282,6 +282,38 @@ describe("Swap fill and stroke (paged.fillStroke.swap)", () => {
   });
 });
 
+describe("the wells with nothing selected show what the next shape wears", () => {
+  const isNone = (h: Awaited<ReturnType<typeof mount>>, well: string) =>
+    h.view.container.querySelector(`[data-well="${well}"] svg`) !== null;
+
+  test("a new document names no defaults: no fill and a black stroke, as a drawn shape gets", async () => {
+    const h = await mount({});
+    expect(isNone(h, "fill")).toBe(true);
+    expect(isNone(h, "stroke")).toBe(false);
+  });
+
+  test("None chosen for the stroke is a choice: it is written, and stays None", async () => {
+    const h = await mount({
+      defaults: { fill: null, stroke: "Swatch/None", weight: null },
+    });
+    expect(isNone(h, "stroke")).toBe(true);
+    await h.chooseDefaults();
+    const none = h.view.container.querySelector<HTMLElement>(
+      "[data-fs-apply-none]",
+    )!;
+    await act(async () => none.click());
+    await h.settle();
+    expect(h.fake.mutations().at(-1)).toEqual({
+      op: "setDocumentDefaults",
+      args: {
+        fillColor: "Swatch/None",
+        strokeColor: "Swatch/None",
+        strokeWeight: null,
+      },
+    });
+  });
+});
+
 describe("Default fill and stroke (paged.fillStroke.default)", () => {
   test("with a frame selected: no fill, the Black swatch as stroke", async () => {
     covers("command:paged.fillStroke.default");
@@ -329,7 +361,11 @@ describe("Default fill and stroke (paged.fillStroke.default)", () => {
     await expectOneUndoStep(h.fake, () => h.invoke("paged.fillStroke.default"));
     expect(h.fake.mutations().at(-1)).toEqual({
       op: "setDocumentDefaults",
-      args: { fillColor: null, strokeColor: "Color/Black", strokeWeight: 1 },
+      args: {
+        fillColor: "Swatch/None",
+        strokeColor: "Color/Black",
+        strokeWeight: 1,
+      },
     });
   });
 });

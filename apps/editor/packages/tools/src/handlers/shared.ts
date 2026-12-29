@@ -27,12 +27,15 @@
 import {
   INDESIGN_GRAPHIC_PAINT,
   NORMAL_GRAPHICS_FRAME_STYLE,
-  graphicPaintFromStyle,
   resolveGraphicPaint,
   withGraphicPaint,
   type GraphicPaint,
 } from "@paged-media/helpers";
-import type { CanvasPointerEvent, PagedEditor } from "@paged-media/shell";
+import {
+  normalGraphicsFramePaint,
+  type CanvasPointerEvent,
+  type PagedEditor,
+} from "@paged-media/shell";
 import type { Mutation } from "@paged-media/client";
 
 export const CLICK_DRAG_THRESHOLD_PX = 4;
@@ -174,8 +177,9 @@ export function gridCellsFor(
 //
 // The decision and the batch builders are the shared ones
 // (`@paged-media/helpers`, PM-0017: paged.draw's tools use the same code);
-// see there for why the DRAWING TOOLS paint their own shape. This file
-// keeps the two reads through the editor's client.
+// see there for why the DRAWING TOOLS paint their own shape. The two reads
+// go through the editor's client; the fill and stroke wells show the same
+// paint (the shell's `useNewObjectPaint`).
 
 export {
   INDESIGN_GRAPHIC_PAINT,
@@ -186,22 +190,10 @@ export {
 
 type Client = PagedEditor["client"];
 
-/** The document's own `[Normal Graphics Frame]`, when it has one. */
-async function normalGraphicsFramePaint(
-  client: Client,
-): Promise<GraphicPaint | null> {
-  const reply = await client.send({
-    kind: "requestStyleProperties",
-    payload: { collection: "object", styleId: NORMAL_GRAPHICS_FRAME_STYLE },
-  });
-  if (reply.kind !== "styleProperties" || !reply.payload.result) return null;
-  return graphicPaintFromStyle(reply.payload.result);
-}
-
 /**
- * The paint a drawing tool gives its new shape, or `null` when the
- * document has defaults of its own (the engine paints the shape with
- * them; adding ours would override the user's choice).
+ * What a drawing tool writes on its new shape: the parts of its paint the
+ * document has no default of its own for (the engine gives the shape the
+ * others). `null` when the document names them all.
  */
 export async function graphicPaintFor(
   client: Client,

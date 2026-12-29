@@ -273,7 +273,7 @@ describe("the shape inserts land centred on the page in view, and are selected",
     expectOneCommit(h.fake);
   });
 
-  test("a document with defaults of its own: the engine paints, no paint ops are added", async () => {
+  test("a document that names its defaults: the engine paints, no paint ops are added", async () => {
     covers("command:paged.insert.rectangle");
     const h = inserts({
       reply: (m) =>
@@ -284,8 +284,8 @@ describe("the shape inserts land centred on the page in view, and are selected",
                 meta: {
                   pageCount: 1,
                   defaultFillColor: "Color/Paper",
-                  defaultStrokeColor: null,
-                  defaultStrokeWeight: null,
+                  defaultStrokeColor: "Color/Black",
+                  defaultStrokeWeight: 2,
                 },
               },
             }
