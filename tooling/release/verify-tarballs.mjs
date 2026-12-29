@@ -25,7 +25,8 @@
 //   - @paged-media/paged: its two bins, `paged` (the launcher of the native
 //     binary, bin/paged.js) and `paged-node` (the Node CLI,
 //     dist/paged-node.js), start with a node shebang and import nothing but
-//     node: builtins (React only dynamically); its optionalDependencies are
+//     node: builtins and files beside them that do the same (React only
+//     dynamically); its optionalDependencies are
 //     exactly the five platform packages; and the notices are there: of the
 //     code bundled into paged-node (dist/THIRD-PARTY-NOTICES.md) and of the
 //     Rust crates in the engine wasm (THIRD-PARTY-NOTICES.md);
@@ -65,6 +66,7 @@ import {
   dirname,
   join,
   normalize,
+  posix,
   relative,
   resolve,
 } from "node:path";
@@ -96,19 +98,36 @@ const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
  *  builtins only (React by a dynamic import). */
 function binProblems(has, root, file, name) {
   if (!file || !has(file)) return [`the ${name} bin (${file}) is missing`];
+  const shebang = readFileSync(join(root, file), "utf8").startsWith(
+    "#!/usr/bin/env node\n",
+  );
+  return [
+    ...(shebang ? [] : [`the ${name} bin has no node shebang`]),
+    ...importProblems(has, root, file, name),
+  ];
+}
+
+function importProblems(has, root, file, name) {
+  if (!has(file)) return [`the ${name} bin imports ${file}, which is missing`];
   const code = readFileSync(join(root, file), "utf8");
   const problems = [];
-  if (!code.startsWith("#!/usr/bin/env node\n"))
-    problems.push(`the ${name} bin has no node shebang`);
   const imports = [
     ...code.matchAll(
       /(?:^|[\s;])(?:import|export)\s[^'"`;]*?from\s*["']([^"']+)["']/gm,
     ),
     ...code.matchAll(/(?:^|[\s;])import\s*["']([^"']+)["']/gm),
   ].map((m) => m[1]);
-  const bad = imports.filter((x) => !x.startsWith("node:"));
+  // A file beside it is the package's own, held to the same rule.
+  const beside = imports.filter((x) => /^\.\.?\//.test(x));
+  const bad = imports.filter(
+    (x) => !x.startsWith("node:") && !beside.includes(x),
+  );
   if (bad.length)
     problems.push(`the ${name} bin imports ${[...new Set(bad)].join(", ")}`);
+  for (const x of beside)
+    problems.push(
+      ...importProblems(has, root, posix.join(posix.dirname(file), x), name),
+    );
   return problems;
 }
 const DEP_FIELDS = [

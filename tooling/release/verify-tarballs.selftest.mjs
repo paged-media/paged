@@ -178,6 +178,7 @@ function content(p, file, binary) {
   if (file === "wasm/paged_sdk_bg.wasm") return SESSION_WASM;
   if (p.platform && file === p.platform.binary)
     return binary ?? HEADER[p.platform.format]();
+  if (file === "bin/paged.js") return `${SHEBANG}import "./native.js";\n`;
   if (/\.(js|mjs)$/.test(file) && file.startsWith("bin/")) return SHEBANG;
   if (file === "dist/paged-node.js") return SHEBANG;
   return "";
@@ -186,8 +187,13 @@ const SHEBANG = "#!/usr/bin/env node\n";
 
 /** A tarball of the package's stand-in. `notices` is "generated", "empty" or
  *  "absent"; `binary` replaces a platform package's binary, `mode` its file
- *  mode. */
-function pack(scratch, p, notices, { binary, mode = 0o755, tag = "" } = {}) {
+ *  mode; `without` is a file left out. */
+function pack(
+  scratch,
+  p,
+  notices,
+  { binary, mode = 0o755, without, tag = "" } = {},
+) {
   const manifest = JSON.parse(
     readFileSync(join(REPO, p.dir, "package.json"), "utf8"),
   );
@@ -217,6 +223,7 @@ function pack(scratch, p, notices, { binary, mode = 0o755, tag = "" } = {}) {
   files.delete(undefined);
   files.delete("./package.json");
   if (notices === "absent") files.delete(NOTICES);
+  files.delete(without);
   const stem = `${p.name.split("/")[1]}-${notices}${tag}`;
   const root = join(scratch, stem, "package");
   mkdirSync(root, { recursive: true });
@@ -282,6 +289,17 @@ try {
         `${p.name}: a tarball with ${NOTICES} ${notices}`,
         pack(scratch, p, notices),
         message,
+      );
+
+    if (p.name === "@paged-media/paged")
+      refused(
+        failures,
+        `${p.name}: a launcher without the file it imports`,
+        pack(scratch, p, "generated", {
+          without: "bin/native.js",
+          tag: "-lookup",
+        }),
+        "the paged bin imports bin/native.js, which is missing",
       );
 
     if (!p.platform) continue;

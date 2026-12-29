@@ -1,7 +1,7 @@
 # CLAUDE.md — packages/paged (@paged-media/paged)
 
 The published engine package (PM-0008, amendment 3; PM-0021). This directory holds its
-`package.json`, README, licence files, `bin/paged.js` and `scripts/`; everything else here is
+`package.json`, README, licence files, `bin/` and `scripts/`; everything else here is
 build output (`.gitignore`), assembled by `bun run build` (`scripts/assemble.mjs`) from two
 private workspace packages:
 
@@ -16,7 +16,8 @@ private workspace packages:
 The `paged` bin is `bin/paged.js`, committed: a launcher that runs the native `paged`
 (`engine/core/crates/paged-cli`) of the platform package npm installed,
 `@paged-media/paged-<platform>` in `packages/paged-<platform>`, one of this package's
-`optionalDependencies`. The release builds those binaries per platform
+`optionalDependencies`. `bin/native.js` beside it finds and starts that binary; `paged-node`
+uses the same file (`apps/cli/src/native.ts`). The release builds those binaries per platform
 (`.github/workflows/paged-binaries.yml`) and `scripts/assemble-platforms.mjs` puts each in its
 package with its notices.
 
@@ -29,11 +30,14 @@ package with its notices.
   (`tooling/release/stage.mjs`).
 - It depends on no private package.
 - The platforms are `scripts/platforms.mjs`. Adding or dropping one changes, in one commit,
-  the table, `packages/paged-<platform>/`, `optionalDependencies`, the launcher's table, the
+  the table, `packages/paged-<platform>/`, `optionalDependencies`, the table in `bin/native.js`, the
   matrix of `paged-binaries.yml`, release.yml's `PACKAGES` and
   `engine/core/scripts/check-wasm-package-versions.mjs`; `tooling/ci/paged-platforms.test.mjs`
   fails until they agree.
-- `bin/paged.js` imports only `node:` builtins and does nothing but find and run the binary.
+- `bin/native.js` is the one lookup of the native binary (`PAGED_BINARY_PATH`, else the platform
+  package). It and `bin/paged.js` are plain Node: `node:` builtins only, no build step. The
+  launcher does nothing but run the binary. `bin/native.d.ts` types it for `apps/cli` and is
+  not shipped.
 
 ## Commands
 
