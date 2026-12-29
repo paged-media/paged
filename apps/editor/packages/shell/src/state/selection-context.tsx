@@ -42,6 +42,7 @@ import {
 } from "./document-state";
 import type { EditorScope } from "./editor-scope";
 import { followScriptSelection } from "./script-selection";
+import { createLiveGeometry, LiveGeometryContext } from "./live-geometry";
 import {
   learnSpreadPages,
   mergeSpreadPages,
@@ -229,7 +230,15 @@ export function SelectionProvider({ children }: PropsWithChildren) {
       setElementGeometry,
     });
   }, [client, setElementSelection, setElementGeometry]);
-  const placedGeometry = usePlacedGeometry(client, elementGeometry);
+  const { placed: placedGeometry, place } = usePlacedGeometry(
+    client,
+    elementGeometry,
+  );
+  // Where a running gesture has the selection (live-geometry.ts).
+  const [live] = useState(createLiveGeometry);
+  useEffect(() => (client ? live.follow(client) : undefined), [client, live]);
+  useLayoutEffect(() => live.landed(elementGeometry), [live, elementGeometry]);
+  const liveDoor = { store: live, place };
   // `activeTool` derives from the ToolContext when present. The
   // fallback `useState` keeps `SelectionProvider` usable standalone
   // (e.g. focused unit tests that don't mount `ToolProvider`).
@@ -366,7 +375,13 @@ export function SelectionProvider({ children }: PropsWithChildren) {
     ],
   );
 
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={value}>
+      <LiveGeometryContext.Provider value={liveDoor}>
+        {children}
+      </LiveGeometryContext.Provider>
+    </Context.Provider>
+  );
 }
 
 /** The selection's geometry with its pasteboard items placed on pages.
@@ -376,7 +391,11 @@ export function SelectionProvider({ children }: PropsWithChildren) {
 function usePlacedGeometry(
   client: ReturnType<typeof useOptionalCanvasClient>,
   geometry: ElementGeometryItem[],
-): ElementGeometryItem[] {
+): {
+  placed: ElementGeometryItem[];
+  /** The same placing for other items of the document. */
+  place: (items: ElementGeometryItem[]) => ElementGeometryItem[];
+} {
   const handle = useOptionalDocument()?.handle ?? null;
   const pagesKey = handle
     ? `${handle.docId}|${handle.pageIds.join(",")}|${handle.pageSizesPt.flat().join(",")}`
@@ -423,14 +442,13 @@ function usePlacedGeometry(
     }
   }, [client, geometry, known, pagesKey]);
 
-  // eslint-disable-next-line no-restricted-syntax -- not a plain binding (ADR 229)
-  return useMemo(() => {
-    const sizeOf = (pageId: string): readonly [number, number] | null => {
-      const i = handle ? handle.pageIds.indexOf(pageId) : -1;
-      return i >= 0 ? (handle!.pageSizesPt[i] ?? null) : null;
-    };
-    return placeOnPages(geometry, known, sizeOf);
-  }, [geometry, known, handle]);
+  const sizeOf = (pageId: string): readonly [number, number] | null => {
+    const i = handle ? handle.pageIds.indexOf(pageId) : -1;
+    return i >= 0 ? (handle!.pageSizesPt[i] ?? null) : null;
+  };
+  const place = (items: ElementGeometryItem[]) =>
+    placeOnPages(items, known, sizeOf);
+  return { placed: place(geometry), place };
 }
 
 /** The selection, or null outside a SelectionProvider (a chrome piece

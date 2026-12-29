@@ -20,7 +20,7 @@
 import type { ElementGeometryItem } from "@paged-media/client";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
-import { useSelection } from "../state/selection-context";
+import { useLiveGeometry } from "../state/use-live-geometry";
 
 import { applyAffine } from "./affine";
 import { useFrameHandlesShown } from "./frame-handles";
@@ -41,7 +41,7 @@ const ROTATE_R = 5;
  * routes that dataset to a Rotate gesture.
  */
 function RotateHandleRender(props: OverlayProps) {
-  const { placedGeometry: elementGeometry } = useSelection();
+  const elementGeometry = useLiveGeometry();
   const shown = useFrameHandlesShown();
   if (!shown) return null;
   if (elementGeometry.length === 0) return null;

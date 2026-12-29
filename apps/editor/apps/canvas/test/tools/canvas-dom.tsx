@@ -54,6 +54,7 @@ import {
   useSelection,
   type EditorScope,
   type ModeContribution,
+  type OverlayContribution,
   type PagedEditor,
   type ResolvedProfile,
   type ShellRegistries,
@@ -171,6 +172,9 @@ export interface MountedCanvas {
   settle(): Promise<void>;
   dump(): Promise<ModelDump>;
   invoke(id: string, payload?: unknown): Promise<unknown>;
+  /** The next press lands on what `selector` finds (a handle an overlay
+   *  draws: happy-dom has no layout to hit it by). */
+  pressOn(selector: string): void;
   /** Page-local bounds `[top, left, bottom, right]` of an element. */
   bounds(id: ElementId): Promise<[number, number, number, number]>;
   dispose(): void;
@@ -186,13 +190,15 @@ export interface MountCanvasOptions {
   /** More of the app's canvas integration, mounted inside the shell: a
    *  test of typing mounts the text entry (`useTextEditing`) here. */
   integration?: ComponentType;
+  /** The overlays the app draws on the canvas (none by default). */
+  overlays?: OverlayContribution[];
 }
 
 export async function mountCanvas(
   idml: Uint8Array,
   options: MountCanvasOptions = {},
 ): Promise<MountedCanvas> {
-  const { profile, scope, integration: More } = options;
+  const { profile, scope, integration: More, overlays } = options;
   stubDom();
   // The tools' handlers load on demand (Direct Layout BUD-2); a test drives
   // them in hand. A press made before one has loaded is the unit tests'
@@ -219,6 +225,7 @@ export async function mountCanvas(
         modes={MODES}
         canvasComponent={CanvasPanel}
         storyRanges={storyRanges}
+        {...(overlays ? { overlays } : {})}
         {...(profile
           ? {
               regions: profile.regions,
@@ -281,6 +288,15 @@ export async function mountCanvas(
     metaKey: mods.includes("cmd"),
     ctrlKey: mods.includes("ctrl"),
   });
+  let pressTarget: string | null = null;
+  const pressed = (): Element => {
+    const selector = pressTarget;
+    pressTarget = null;
+    if (selector === null) return host();
+    const el = host().querySelector(selector);
+    if (!el) throw new Error(`canvas harness: nothing at ${selector}`);
+    return el;
+  };
   const fire = async (event: Event, target: EventTarget = host()) => {
     await act(async () => {
       target.dispatchEvent(event);
@@ -347,6 +363,7 @@ export async function mountCanvas(
           pressure: s.pressure,
           ...modifierInit(s.mods),
         }),
+        s.type === "pointerdown" ? pressed() : host(),
       );
     },
     async key(s: KeyTapeSample) {
@@ -409,6 +426,9 @@ export async function mountCanvas(
       });
       await settle();
       return result;
+    },
+    pressOn(selector) {
+      pressTarget = selector;
     },
     async bounds(id) {
       const [item] = await client.elementGeometry([id]);

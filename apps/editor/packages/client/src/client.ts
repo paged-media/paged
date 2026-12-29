@@ -1647,11 +1647,9 @@ export class CanvasClient {
    * Step 5d — `mode: "sab"` routes the delta through the gesture
    * SAB instead of postMessage. Fire-and-forget (no reply): the
    * worker drains the SAB on its next tick and applies the latest
-   * delta via `updateGestureRaw`. Returns an empty result —
-   * callers that need snap-lines per update must stay on JSON.
-   * SAB-mode requires `supportsGestureSab()` (crossOriginIsolated +
-   * SharedArrayBuffer); the client silently falls back to JSON
-   * otherwise so legacy environments stay correct.
+   * delta via `updateGestureRaw`. Returns an empty result: the snap
+   * lines arrive as a `gestureSnapLines` notice, the targets' places
+   * through {@link onGestureGeometry}; without shared memory too.
    */
   async updateGesture(
     handle: GestureHandle,
@@ -1659,7 +1657,19 @@ export class CanvasClient {
     modifiers: GestureModifiers,
     mode: "json" | "sab" = "json",
   ): Promise<{ pageIds: PageId[]; snapLines: SnapLine[] }> {
-    return gesturesImpl.updateGesture(this, handle, delta, modifiers, mode);
+    const { core } = this;
+    return gesturesImpl.updateGesture(core, handle, delta, modifiers, mode);
+  }
+
+  /**
+   * Hear where a running gesture's targets lie after every pointer sample:
+   * one item per target, as {@link elementGeometry} answers for it (an
+   * Alt-drag's with its copy's place). Returns what stops it.
+   */
+  onGestureGeometry(
+    listener: (items: readonly ElementGeometryItem[]) => void,
+  ): () => void {
+    return gesturesImpl.onGestureGeometry(this.core, listener);
   }
 
   /**

@@ -61,7 +61,7 @@ import type {
   SelectionMode,
   TextCellAddr,
 } from "@paged-media/client";
-import { onDocumentChange } from "@paged-media/client";
+import { onDocumentChange, type CanvasClient } from "@paged-media/client";
 import { ViewportCanvas } from "../../ui/ViewportCanvas";
 import { EmptyCanvas } from "./empty-canvas";
 import { useGestureSpine } from "../../ui/useGestureSpine";
@@ -540,13 +540,24 @@ export function CanvasPanel(_props: PanelProps) {
   );
 
   // eslint-disable-next-line no-restricted-syntax -- handed to a component that compares it (ADR 229)
-  const onGestureCommitted = useCallback(() => {
-    if (elementSelection.length === 0) return;
-    void client
-      .elementGeometry(elementSelection)
-      .then(setElementGeometry)
-      .catch(() => {});
-  }, [client, elementSelection, setElementGeometry]);
+  const adoptingCopies = useRef(false);
+  const onDuplicated = () => {
+    adoptingCopies.current = true;
+    void copiesMade(client)
+      .then(({ copies, places }) => {
+        // They lie at the top level: a group a member was copied out of is
+        // left. (None were made when the drag could only move.)
+        const made =
+          JSON.stringify(copies) !== JSON.stringify(elementSelection);
+        if (made) setActiveGroup(null);
+        setElementSelection(copies);
+        setElementGeometry(places);
+      })
+      .catch(() => {})
+      .then(() => {
+        adoptingCopies.current = false;
+      });
+  };
 
   // The geometry mirror follows the DOCUMENT, not only the pointer. It
   // was refreshed on clicks, marquees and gestures, so an edit from
@@ -555,24 +566,37 @@ export function CanvasPanel(_props: PanelProps) {
   // just received a photo still said `hasImage: false`, and the
   // Properties panel kept calling it a Frame.
   const currentSelection = useEffectEvent(() => elementSelection);
-  useEffect(
-    () =>
-      onDocumentChange(client, () => {
-        const ids = currentSelection();
-        if (ids.length === 0) return;
-        const asked = JSON.stringify(ids);
-        void client
-          .elementGeometry(ids)
-          .then((items) => {
-            // A reply for a selection the user has since left is stale.
-            if (JSON.stringify(currentSelection()) === asked) {
-              setElementGeometry(items);
-            }
-          })
-          .catch(() => {});
-      }),
-    [client, setElementGeometry],
-  );
+  useEffect(() => {
+    const refresh = () => {
+      const ids = currentSelection();
+      if (ids.length === 0) return;
+      const asked = JSON.stringify(ids);
+      void client
+        .elementGeometry(ids)
+        .then((items) => {
+          // A reply for a selection the user has since left is stale, and
+          // so is the originals' while the copies of an Alt-drag come.
+          if (
+            !adoptingCopies.current &&
+            JSON.stringify(currentSelection()) === asked
+          ) {
+            setElementGeometry(items);
+          }
+        })
+        .catch(() => {});
+    };
+    const offChange = onDocumentChange(client, refresh);
+    // A gesture that ends without a commit changes no document, but what
+    // was read while it ran is of its preview.
+    const offReplies = client.subscribe((msg) => {
+      if (msg.kind === "gestureCancelled" || msg.kind === "gestureFailed")
+        refresh();
+    });
+    return () => {
+      offChange();
+      offReplies();
+    };
+  }, [client, setElementGeometry]);
 
   // K-1 — refresh the ACTIVE edit context's frame geometry on entry. The
   // cached `elementGeometry` only updates on the click/marquee/gesture
@@ -669,7 +693,7 @@ export function CanvasPanel(_props: PanelProps) {
             : null
         }
         onMarquee={onMarquee}
-        onGestureCommitted={onGestureCommitted}
+        onDuplicated={onDuplicated}
         onDoubleClickGroup={onDoubleClickGroup}
         selection={hitSelection}
         fps={fps}
@@ -680,6 +704,14 @@ export function CanvasPanel(_props: PanelProps) {
       <ModifierHints toolId={effectiveTool} hints={modifierHints} />
     </div>
   );
+}
+
+/** The copies an Alt-drag's commit made, with their places. Adding nothing
+ *  to the engine's selection answers it as it is: the copies (engine ADR
+ *  1518). */
+async function copiesMade(client: CanvasClient) {
+  const copies = await client.setElementSelection([], "add");
+  return { copies, places: await client.elementGeometry(copies) };
 }
 
 /** The empty surface a first open's stages are shown over. */

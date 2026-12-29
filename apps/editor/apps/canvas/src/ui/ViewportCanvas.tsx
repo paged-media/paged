@@ -102,11 +102,7 @@ import {
   unionHandleBox,
   type HandleBox,
 } from "./viewport-canvas/press-helpers";
-import {
-  canvasStyle,
-  rotateReadoutStyle,
-  wrapperStyle,
-} from "./viewport-canvas/styles";
+import { canvasStyle, wrapperStyle } from "./viewport-canvas/styles";
 import type {
   DragState,
   GestureState,
@@ -119,6 +115,7 @@ import type {
   ToolGestureProp,
   ViewportCanvasProps,
 } from "./viewport-canvas/types";
+import { readoutOf } from "./viewport-canvas/pointer-readout";
 import { usePasteboardTone } from "./viewport-canvas/usePasteboardTone";
 import { usePressSessions } from "./viewport-canvas/usePressSessions";
 import { ViewportHud } from "./viewport-canvas/ViewportHud";
@@ -489,9 +486,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     currentDrag,
     dropDrag,
     openSession,
-    readoutRef,
-    showRotateReadout,
-    hideRotateReadout,
+    readout,
     showSessionCursor,
     sessionTo,
     closeSession,
@@ -1373,7 +1368,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       const gs = drag.gestureState;
       if (!gs) return;
       if (gs.pivot) {
-        showRotateReadout(
+        readout.showAngle(
           gs.pivot,
           drag.startDoc,
           [docX, docY],
@@ -1381,6 +1376,9 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
           cx,
           cy,
         );
+      } else {
+        const shown = readoutOf(gs.spec.kind);
+        if (shown) readout.showLive(shown, cx, cy);
       }
       // IC8 — the one snapping bypass: the platform's primary modifier
       // (Cmd on macOS, Ctrl elsewhere), as for the point-placing tools.
@@ -1448,7 +1446,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    hideRotateReadout();
+    readout.hide();
     if (pinchUp(e)) return;
     const held = pointerRef.current;
     // K-1 — end a content gesture: deliver the up to the active context
@@ -1698,11 +1696,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         const session = gs.session;
         void props.client
           .commitGesture(handle)
-          .then(() => {
-            setSnapLines([]);
-            props.onGestureCommitted?.();
-            finishCommitted(gs, session);
-          })
+          .then(() => finishCommitted(gs, session))
           .catch(() => finishSession(session, "abort", "commit failed"));
       }
     } else {
@@ -1946,15 +1940,9 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         hostSize={hostSize}
         passThrough={props.toolSharedAcrossContexts}
       />
+      {readout.element}
       {/* F-36 — where typed and composed text arrives while a caret is
           in a story (ADR 234). */}
-      <div
-        ref={readoutRef}
-        hidden
-        data-rotate-readout=""
-        aria-live="polite"
-        style={rotateReadoutStyle}
-      />
       <TextInputSurface
         camera={props.camera}
         pageIds={props.pageIds}

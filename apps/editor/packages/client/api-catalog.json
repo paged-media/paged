@@ -3,9 +3,9 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 134,
+    "clientMembers": 135,
     "wireKinds": 85,
-    "exports": 115
+    "exports": 117
   },
   "wireKinds": [
     "activateDocument",
@@ -744,6 +744,12 @@
           "summary": "Phase B — push a pointer delta into the active gesture."
         },
         {
+          "name": "CanvasClient.onGestureGeometry",
+          "kind": "method",
+          "signature": "onGestureGeometry(listener: (items: readonly ElementGeometryItem[])",
+          "summary": "Hear where a running gesture's targets lie after every pointer sample: one item per target, as {@link elementGeometry} answers for it (an Alt-drag's with its copy's place)."
+        },
+        {
           "name": "CanvasClient.commitGesture",
           "kind": "method",
           "signature": "async commitGesture(handle: GestureHandle): Promise<{ appliedSeq: number; pageIds: PageId[] }>",
@@ -1071,6 +1077,18 @@
           "name": "PackageReport",
           "kind": "type",
           "signature": "PackageReport",
+          "summary": null
+        },
+        {
+          "name": "GestureGeometryNotice",
+          "kind": "type",
+          "signature": "GestureGeometryNotice",
+          "summary": null
+        },
+        {
+          "name": "GesturePush",
+          "kind": "type",
+          "signature": "GesturePush",
           "summary": null
         }
       ]

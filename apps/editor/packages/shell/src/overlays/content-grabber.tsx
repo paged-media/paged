@@ -19,7 +19,7 @@
 
 import { useModifierState } from "../hooks/useModifierState";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
-import { useSelection } from "../state/selection-context";
+import { useLiveGeometry } from "../state/use-live-geometry";
 
 import { applyAffine } from "./affine";
 
@@ -34,7 +34,7 @@ import { applyAffine } from "./affine";
  * permanent; users learned to ignore it, defeating the affordance.
  */
 function ContentGrabberRender(props: OverlayProps) {
-  const { placedGeometry: elementGeometry } = useSelection();
+  const elementGeometry = useLiveGeometry();
   const modifiers = useModifierState();
   if (!modifiers.cmd) return null;
   if (elementGeometry.length !== 1) return null;
