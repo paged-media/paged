@@ -45,7 +45,7 @@ import type { NativeCommand } from "./native-options";
 import { readNativeOptions } from "./native-options" with { type: "macro" };
 import type { Verb } from "./verbs";
 
-/** The options of `paged export`, `package` and `preflight`. */
+/** The options of `paged export`, `package`, `preflight` and `fonts`. */
 export const NATIVE_OPTIONS: Readonly<
   Record<NativeCommand, readonly OptionSpec[]>
 > = readNativeOptions();
@@ -253,8 +253,7 @@ export function nativeCommand(
 }
 
 /** One line for who typed what this program used to take: where the thing
- *  went, after the native program refused `args` or did something else with
- *  them. Null: nothing to add. */
+ *  went, after the native program refused `args`. Null: nothing to add. */
 export function nativeHint(
   verb: Verb,
   args: readonly string[],
@@ -267,21 +266,6 @@ export function nativeHint(
       .map((a) => a.slice(2).replace(/=.*$/s, "")),
   );
   const words = args.filter((a) => !a.startsWith("-"));
-  if (code === EXIT.ok) {
-    const at = args.findIndex((a) => a === "-o" || a === "--out");
-    const out = at >= 0 ? (args[at + 1] ?? "") : "";
-    const ext = extname(out).slice(1).toLowerCase();
-    if (verb.name === "package" && ext === "zip")
-      return `${out} is a folder: ${command} writes no archive`;
-    if (
-      verb.name === "export" &&
-      ext !== "" &&
-      !["pdf", "idml", "paged"].includes(ext) &&
-      !names.has("format")
-    )
-      return `${out} is a PDF: ${command} writes .pdf, .idml and .paged; a plug-in's own format needs --plugins`;
-    return null;
-  }
   if (code !== EXIT.usage) return null;
   if (names.has("plugins")) return `${command} hosts no JavaScript plug-ins`;
   if (names.has("data") && verb.native?.[0] === "data")

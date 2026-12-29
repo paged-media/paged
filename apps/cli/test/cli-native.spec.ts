@@ -41,6 +41,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { zipEntries } from "../../../platform/extensions/packages/plugin-sdk/test/golden-kit";
 import { nativeCommand, nativeHint } from "../src/native";
+import { openSession, type SessionOptions } from "../src/session";
 import { VERBS } from "../src/verbs";
 import {
   cli,
@@ -172,15 +173,6 @@ describe("which verbs are the native program's", () => {
     expect(nativeHint(verb(name), args, 2)).not.toContain("\n");
     expect(nativeHint(verb(name), args, 1)).toBeNull();
   });
-
-  it("so is what the native program does differently without refusing it", () => {
-    const said = (name: string, args: string[]) =>
-      nativeHint(verb(name), args, 0);
-    expect(said("package", ["a", "-o", "p.zip"])).toContain("is a folder");
-    expect(said("export", ["a", "-o", "p.docx"])).toContain("is a PDF");
-    expect(said("export", ["a", "-o", "p.pdf"])).toBeNull();
-    expect(said("package", ["a", "-o", "p"])).toBeNull();
-  });
 });
 
 // POSIX only: the stand-in is a shell script.
@@ -256,8 +248,16 @@ describe.skipIf(process.platform === "win32")("over a stand-in binary", () => {
       const options = ["--profile=p.json", "--link-folder=else", "-o", "x.pdf"];
       const given = command === "preflight" ? options.slice(0, 2) : options;
       const r = run([command, fx.paged, ...given, NOTES], { FAKE_EXIT: "1" });
-      expect(r.calls, r.stderr).toHaveLength(1);
-      const [name, file, folder, ...rest] = r.calls[0]!;
+      // Asked first which files its fonts are, with the options that say
+      // where fonts and links are.
+      expect(r.calls, r.stderr).toHaveLength(2);
+      expect(r.calls[0]).toEqual([
+        "fonts",
+        fx.paged,
+        "--json",
+        "--link-folder=else",
+      ]);
+      const [name, file, folder, ...rest] = r.calls[1]!;
       expect(name).toBe(command);
       expect(basename(file!)).toBe("fixture.paged");
       expect(file).not.toBe(fx.paged);
@@ -324,6 +324,7 @@ describeNative("over the native paged", () => {
   const native = (...args: string[]) => {
     const r = spawnSync(process.env["PAGED_BINARY_PATH"]!, args, {
       encoding: "utf8",
+      maxBuffer: 2 ** 26,
     });
     return r;
   };
@@ -363,6 +364,80 @@ describeNative("over the native paged", () => {
       expect(readFileSync(ours).equals(readFileSync(theirs))).toBe(true);
       expect(images(ours)).toBeGreaterThan(0);
       expect(readFileSync(ours, "latin1")).toContain("Lora");
+    }
+  });
+
+  it("a name it writes nothing under is refused on both routes", async () => {
+    for (const plugin of [[], [NOTES]]) {
+      for (const [verb, name, words] of [
+        // With plug-ins the list is of the exporters it has.
+        [
+          "export",
+          "c.docx",
+          /\.pdf, \.idml or \.paged|known: pdf, idml, paged/,
+        ],
+        ["package", "x.zip", /a package is a folder/],
+      ] as const) {
+        const out = join(tmp.dir, name);
+        const r = await cli([verb, doc, "-o", out, ...plugin]);
+        expect([verb, r.code]).toEqual([verb, 2]);
+        expect(r.out + r.err).toMatch(words);
+        expect(existsSync(out)).toBe(false);
+      }
+    }
+  });
+
+  it("a plug-in reads the line breaks the native program makes", async () => {
+    // Text over several lines, in the face of the document's own folder.
+    const long = join(dirname(doc), "long.paged");
+    const set = await cli([
+      "set",
+      doc,
+      fx.story,
+      "content",
+      "The quick brown fox jumps over the lazy dog, and over it again. ".repeat(
+        3,
+      ),
+      "-o",
+      long,
+      NOTES,
+    ]);
+    expect(set.code, set.out + set.err).toBe(0);
+    const frame = fx.frame.replace(/^.*:/, "");
+    const theirs = native("read", "text-outlines", long, `textFrame:${frame}`);
+    expect(theirs.status, theirs.stderr).toBe(0);
+    const ours = async (options: Partial<SessionOptions> = {}) => {
+      const said: string[] = [];
+      const s = await openSession(long, {
+        plugins: [],
+        say: (t) => said.push(t),
+        ...options,
+      });
+      try {
+        const reply = await s.driver.editor.client.send({
+          kind: "requestTextOutlines",
+          payload: { id: { kind: "textFrame", id: frame } },
+        });
+        return { reply, said };
+      } finally {
+        s.dispose();
+      }
+    };
+    const { reply, said } = await ours();
+    expect(said).toEqual([]);
+    expect(reply.kind).toBe("textOutlines");
+    expect(reply.payload).toEqual(JSON.parse(theirs.stdout).payload);
+
+    // Without the native program the text is in the fallback face, and that
+    // is said.
+    const binary = process.env["PAGED_BINARY_PATH"];
+    process.env["PAGED_BINARY_PATH"] = join(tmp.dir, "none");
+    try {
+      const without = await ours();
+      expect(without.said.join("\n")).toContain("fallback face");
+      expect(without.reply.payload).not.toEqual(reply.payload);
+    } finally {
+      process.env["PAGED_BINARY_PATH"] = binary;
     }
   });
 

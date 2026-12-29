@@ -7,7 +7,7 @@
   [PM-0021](../../../../docs/adr/PM-0021-the-native-paged-on-npm.md) §4 and §5.
 - **Carries out:** [PM-0026](../../../../docs/adr/PM-0026-one-host-for-every-surface.md) for
   `paged-node`.
-- **Scope:** `apps/cli`, `packages/paged/bin/native.js`.
+- **Scope:** `apps/cli`, `packages/paged/bin/native.js`, plugin-sdk (`HeadlessHost.registerFonts`).
 
 ## Context
 
@@ -38,7 +38,12 @@ are Node modules.
    `PAGED_PLUGINS` is named on stderr as not used.
 5. **A verb writes a file only with `-o`,** as the native commands do. A change that is not
    written says so on stderr.
-6. **The binary has one lookup,** `packages/paged/bin/native.js`, which the `paged` launcher and
+6. **The JavaScript host sets text in the faces the native program finds.** Where the fallback face
+   does not serve the document's text, or an option says where fonts are, `paged fonts` is asked
+   which file serves each family and style, and those files are registered with the engine
+   (`HeadlessHost.registerFonts`). A plug-in that measures text reads the line breaks the native
+   program writes. A document an importer opened is asked about after its import.
+7. **The binary has one lookup,** `packages/paged/bin/native.js`, which the `paged` launcher and
    `paged-node` import. Without a binary a verb that needs one fails with exit 2 and the reason.
 
 | Verb | Without plug-ins | With plug-ins |
@@ -58,8 +63,8 @@ per record or group; `paged data batch` takes a job that is already planned.
 
 ## Consequences
 
-- Removed: `src/mcp/`, `src/pdf.ts`, `src/publish.ts`, `src/fonts.ts`, and the parity spec that
-  held the second MCP server to the first.
+- Removed: `src/mcp/`, `src/pdf.ts`, `src/publish.ts`, the search for fonts in `src/fonts.ts`, and
+  the parity spec that held the second MCP server to the first.
 - What a user of `paged-node` notices: a write without `-o` no longer changes the file it read;
   the shared verbs answer the native program's text; `--pdf-standard` is `--standard` and
   `--pdf-flattener` is `--flattener`; `package` writes a folder, not a `.zip`; `ai` needs `-o`.
@@ -67,8 +72,8 @@ per record or group; `paged data batch` takes a job that is already planned.
   plug-ins from the next build: the table is read from `cli.json`.
 - On a platform with no native binary, `paged-node` runs the verbs of the table's last row and
   the shared ones with plug-ins, and writes no `.pdf`, `.idml` or package.
-- The JavaScript host sets text in the faces it is given and its fallback face, not in installed
-  ones. A plug-in that measures text while it runs there can measure another line break than the
-  native program's.
+- The faces are those of the document as it was opened. A family a plug-in or a script sets later
+  is in the fallback face until the native program writes the file; so is all of the document's
+  text without a native binary, which is said on stderr.
 - The tests that need the binary report `unavailable` without one and fail in CI
   (`PAGED_REQUIRE_PAGED_CLI`).

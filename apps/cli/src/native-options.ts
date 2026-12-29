@@ -25,10 +25,16 @@ import surface from "../../../engine/core/crates/paged-cli/cli.json";
 
 import type { OptionSpec } from "./args";
 
-/** The native commands that write or check a document this program made. */
-export type NativeCommand = "export" | "package" | "preflight";
+/** The native commands that write, check or report on a document this
+ *  program made. */
+export type NativeCommand = "export" | "package" | "preflight" | "fonts";
 
-const COMMANDS: readonly NativeCommand[] = ["export", "package", "preflight"];
+const COMMANDS: readonly NativeCommand[] = [
+  "export",
+  "package",
+  "preflight",
+  "fonts",
+];
 
 /** Each command's options, as paged-node's parser takes them: passed on
  *  unread (`native`). */

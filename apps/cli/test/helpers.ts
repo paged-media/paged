@@ -74,12 +74,12 @@ const nativePath =
     join(TARGET, "release", "paged"),
     join(TARGET, "debug", "paged"),
   ].find(existsSync);
-const available = nativePath !== undefined && existsSync(nativePath);
-if (available) process.env["PAGED_BINARY_PATH"] = nativePath;
+export const hasNative = nativePath !== undefined && existsSync(nativePath);
+if (hasNative) process.env["PAGED_BINARY_PATH"] = nativePath;
 
 /** `it` for what reaches the native `paged`. */
 export const itNative = needs(
-  available,
+  hasNative,
   "paged-cli",
   "PAGED_CLI",
   nativePath === undefined
@@ -89,7 +89,7 @@ export const itNative = needs(
 /** `describe` for the same; without the binary one test stands for it, skipped
  *  or failed as `itNative` says. */
 export const describeNative = (name: string, body: () => void): void =>
-  available ? describe(name, body) : itNative(name, () => {});
+  hasNative ? describe(name, body) : itNative(name, () => {});
 
 /** Run the CLI in-process; stdout parsed as JSON when it is JSON. A verb the
  *  native program answers runs it, its output captured the same way. */

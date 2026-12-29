@@ -63,6 +63,7 @@ import {
 } from "../../../platform/extensions/packages/plugin-sdk/test/golden-kit";
 import {
   cli,
+  hasNative,
   itNative,
   LONG_RECORD_SET,
   NOTES,
@@ -112,6 +113,8 @@ const withDataEngine = needs(
   "DATA_ENGINE",
   "the paged.data bundle's wasm is not built (modules/data: scripts/build-wasm.sh, or `moon run data:wasm`)",
 );
+/** The same for a case that sets text in fonts the native program finds. */
+const withDataAndNative = hasNative ? withDataEngine : itNative;
 
 // ------------------------------------------------------------ the fixture
 
@@ -1381,7 +1384,7 @@ describe("paged-node golden transcripts", () => {
     covers("cli:paged-node merge");
     await runVerb("merge");
   });
-  withDataEngine("merge: 57 records into one document", async () => {
+  withDataAndNative("merge: 57 records into one document", async () => {
     covers("cli:paged-node merge");
     await runCase("merge", theCase("merge", "ok"));
   });
@@ -1389,7 +1392,7 @@ describe("paged-node golden transcripts", () => {
     covers("cli:paged-node generate");
     await runVerb("generate");
   });
-  withDataEngine("generate: one document per record", async () => {
+  withDataAndNative("generate: one document per record", async () => {
     covers("cli:paged-node generate");
     await runCase("generate", theCase("generate", "ok"));
   });

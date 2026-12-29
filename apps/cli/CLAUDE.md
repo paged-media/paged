@@ -16,6 +16,8 @@ amendments and ADR 1119, in `platform/extensions/docs/adr`.
   search, colour profile or MCP server.
 - An option of the native program is passed on unread. The table of them is read from
   `engine/core/crates/paged-cli/cli.json` at build time (`src/native-options.ts`, a Bun macro).
+- The JavaScript host sets text in the files `paged fonts` names for the document
+  (`src/fonts.ts`), so a plug-in reads the native program's line breaks.
 - The binary has one lookup, `packages/paged/bin/native.js`, shared with the `paged` launcher.
 - What runs here and nowhere else: the plug-ins' objects, typed commands, exporters and template
   fields; the object-model verbs (`create`, `delete`, `batch`, `schema`, `commands`); `run`,

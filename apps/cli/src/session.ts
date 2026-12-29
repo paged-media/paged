@@ -70,7 +70,15 @@ import {
 import { cliMlBackend, mlHostUrl, nodePngCodec } from "./ml";
 import { installNodeShims } from "./node-shims";
 import { withModuleContentDrawn } from "./module-content";
-import { must, nativeOnly, runOver } from "./native";
+import { facesOf, fontOptions } from "./fonts";
+import {
+  type Captured,
+  captureNative,
+  must,
+  nativeOnly,
+  runOver,
+  standIn,
+} from "./native";
 import { BIN, CliError, EXIT } from "./errors";
 
 /** `import`: a file a loaded module's importer opens (.docx, .pptx, .pdf,
@@ -449,6 +457,30 @@ export async function openSession(
     },
   });
 
+  // The document's own faces (src/fonts.ts), asked for when the fallback face
+  // does not serve its text, or when an option says where faces are.
+  const ownPath = docPath ? resolve(cwd, docPath) : null;
+  const serveFonts = async (ask: (options: string[]) => Promise<Captured>) => {
+    const options = ["--json", ...fontOptions(native)];
+    const rows = await driver!.document.collection<{ isMissing: boolean }>(
+      "fonts",
+    );
+    if (options.length === 1 && !rows.some((r) => r.isMissing)) return;
+    try {
+      h.registerFonts(facesOf(await ask(options), say));
+    } catch (err) {
+      note(
+        `text is measured in the fallback face, not in the document's fonts: ${(err as Error).message}`,
+      );
+    }
+  };
+  if (ownPath && format !== "import") {
+    const file = options.from ? standIn(options.from, ownPath) : [ownPath];
+    await serveFonts((asked) =>
+      captureNative(["fonts", ...file, ...asked], cwd),
+    );
+  }
+
   // ---- bundles
   const plugins: LoadedPlugin[] = [];
   const problems: DiscoveryProblem[] = [];
@@ -526,6 +558,8 @@ export async function openSession(
         mimeType: "",
         newDocument: true,
       });
+      const { bytes } = await h.exportDocument("paged");
+      await serveFonts((asked) => runOver(bytes, ownPath, cwd, "fonts", asked));
     } catch (err) {
       fail(
         new CliError(
@@ -540,7 +574,7 @@ export async function openSession(
   driver!.document.onDidChange(() => (unsaved = true));
   const session: CliSession = {
     h,
-    docPath: docPath ? resolve(cwd, docPath) : null,
+    docPath: ownPath,
     docFormat: format,
     engineVersion: h.engineVersion,
     protocol: h.protocolVersion,
