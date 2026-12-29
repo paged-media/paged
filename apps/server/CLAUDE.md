@@ -25,4 +25,4 @@ moon run server:rust-check && moon run server:rust-lint && moon run server:rust-
 (cd server && cargo deny check)
 ```
 
-CI: `.github/workflows/server-rust.yml`.
+CI: `.github/workflows/server-rust.yml`, and `server-engine-image.yml` (the engine's container image).

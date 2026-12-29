@@ -1,6 +1,7 @@
 # ADR 953 — The headless engine lane
 
-- **Status:** Accepted 2026-10-18. The container image is not yet built or deployed.
+- **Status:** Accepted 2026-10-18. CI builds the container image and calls it
+  (`.github/workflows/server-engine-image.yml`); it is not yet deployed.
 - **Scope:** `server/crates/paged-server/src/engine_object.rs`, the `commit-file` repository
   route, the MCP host's engine branch; `server/engine/Dockerfile`; core's `paged engine-serve`.
 
