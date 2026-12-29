@@ -114,7 +114,9 @@ pub struct Difference {
 /// blends in the sixteen modes a GPU layer knows, and draws a group without
 /// its backdrop. One entry per kind, with its pages.
 pub fn differences(built: &BuiltDocument) -> Vec<Difference> {
-    let kinds: [(&'static str, &str, fn(&[DisplayCommand]) -> bool); 6] = [
+    /// Whether a page's commands draw something of a kind.
+    type Found = fn(&[DisplayCommand]) -> bool;
+    let kinds: [(&'static str, &str, Found); 6] = [
         ("effect_unsupported", "Add Noise effect", |commands| {
             has_layer(commands, |e| matches!(e, LayerEffect::Noise { .. }))
         }),
