@@ -59,6 +59,15 @@ export interface EngineCanvasWorker {
     doc: string | undefined,
   ): string;
   runResolveJson(): string | undefined;
+  /** Tells the engine the scale on screen; draws nothing without a
+   *  presenter, and says so with false. */
+  presentFrame?(
+    scale: number,
+    tx: number,
+    ty: number,
+    dpr: number,
+    rotation: number,
+  ): boolean;
   measureText?(
     family: string,
     style: string | null | undefined,

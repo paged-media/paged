@@ -22,6 +22,8 @@
 // gesture a press begins, and what takes the pointer from it or ends it
 // from outside: a pinch, Escape, a lost capture, a cancelled pointer.
 
+import { useRef } from "react";
+
 import type { GestureAnchor, GestureHandle } from "@paged-media/client";
 import type {
   EndResult,
@@ -43,7 +45,12 @@ import {
 import { pinchCamera, startPinch } from "../pinch";
 import type { PressRouteKind } from "../press-route";
 import { usePointerReadout } from "./pointer-readout";
-import { gestureFailureReason } from "./press-helpers";
+import {
+  CLICK_DRAG_THRESHOLD_PX,
+  gestureFailureReason,
+  refusedAsLocked,
+} from "./press-helpers";
+import type { PointerSample } from "./pointer-sample";
 import type {
   DragState,
   GestureState,
@@ -79,6 +86,8 @@ export function usePressSessions(
   },
 ) {
   const readout = usePointerReadout();
+  /** Where a press on something locked went down, until it is let go. */
+  const lockedRef = useRef<[number, number] | null>(null);
   /** The legacy path's drag of the press that holds the pointer. */
   const currentDrag = (): DragState | null => pointerRef.current?.drag ?? null;
   /** The press's drag is over; the record (and its session) may go on. */
@@ -87,20 +96,35 @@ export function usePressSessions(
     if (p) p.drag = null;
   };
 
+  /** Another press takes the pointer from one whose release never came: that
+   *  one is rolled back, as from a lost capture. */
+  const supersede = () => {
+    const prev = pointerRef.current;
+    if (!prev) return;
+    pointerRef.current = null;
+    if (prev.session) {
+      rollBacksRef.current.delete(prev.session.id);
+      interactions.end(prev.session, "abort", "superseded");
+    }
+    rollBackRecord(prev);
+  };
+
+  /** Does `e` come from another pointer than the one the press holds? A pen
+   *  beside a mouse neither drives its drag nor ends it. */
+  const isOther = (e: { pointerId: number }): boolean => {
+    const id = pointerRef.current?.session?.pointerId;
+    return id !== undefined && id !== e.pointerId;
+  };
+
   /** Open the session of the press that just began (`UXI-INV-001`: one
    *  owner per pointer sequence) and its record. Ended from outside, the
    *  session rolls the record back (`rollBackRecord`). */
   const openSession = (
-    e: React.PointerEvent<HTMLDivElement>,
+    e: PointerSample,
     route: PressRouteKind,
     spec: Omit<SessionSpec, "pointerId" | "pointerType" | "onAbort">,
   ): PointerRecord => {
-    const prev = pointerRef.current;
-    if (prev?.session) {
-      rollBacksRef.current.delete(prev.session.id);
-      interactions.end(prev.session, "abort", "superseded");
-    }
-    pointerRef.current = null;
+    supersede();
     const target = e.currentTarget;
     const pointerId = e.pointerId;
     const record: PointerRecord = {
@@ -383,11 +407,31 @@ export function usePressSessions(
     // let go.
     const reason = gestureFailureReason(err);
     if (holding) {
+      if (refusedAsLocked(err)) lockedRef.current = drag.startPointer;
       dropDrag();
       setSnapLines([]);
       closeSession("abort", reason);
     }
     finishSession(gs.session, "abort", reason);
+  };
+
+  /** The rest of a press on something locked: a drag of it says so beside
+   *  the pointer (`UXI-TRN-006`). True while there is one. */
+  const followLocked = (e: PointerSample): boolean => {
+    const from = lockedRef.current;
+    if (!from || pointerRef.current) return false;
+    const far =
+      Math.hypot(e.clientX - from[0], e.clientY - from[1]) >
+      CLICK_DRAG_THRESHOLD_PX;
+    if (far) {
+      const box = e.currentTarget.getBoundingClientRect();
+      readout.showLocked(e.clientX - box.left, e.clientY - box.top);
+    }
+    return true;
+  };
+  const endLocked = () => {
+    lockedRef.current = null;
+    readout.hide();
   };
 
   const touchPoint = (
@@ -482,7 +526,7 @@ export function usePressSessions(
     const held = pointerRef.current;
     const s = held?.session;
     if (!held || !s) return;
-    if (s.kind === "tool") {
+    if (s.kind === "tool" || s.kind === "type") {
       // The tool's handler cancels its drag (its Escape), and the canvas
       // lets go of the pointer.
       const dispatch = held.tool?.dispatch ?? props.toolGesture;
@@ -532,6 +576,10 @@ export function usePressSessions(
   };
 
   return {
+    supersede,
+    isOther,
+    followLocked,
+    endLocked,
     currentDrag,
     dropDrag,
     openSession,

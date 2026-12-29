@@ -31,6 +31,8 @@ import type {
   TextCellAddr,
 } from "@paged-media/client";
 
+import { snapBypassHeld } from "@paged-media/shell";
+
 import type { PageRect } from "../layout";
 import type { Affine, HandleScale, Pt } from "./types";
 
@@ -113,6 +115,9 @@ export function unionHandleBox(
   if (!Number.isFinite(minX)) return null;
   return handleBox([minY, minX, maxY, maxX], null);
 }
+
+/** How far a press travels before it is a drag and no click, screen px. */
+export const CLICK_DRAG_THRESHOLD_PX = 4;
 
 const MULTI_CLICK_MS = 500;
 const MULTI_CLICK_SLOP_PX = 4;
@@ -219,6 +224,18 @@ export async function applyTextGranularity(
 // Pure helpers of the pointer path (module scope: the component reads
 // them before their place in its body, ADR 229).
 
+/** Was a gesture's begin refused because an item is locked? */
+export const refusedAsLocked = (err: unknown): boolean =>
+  err instanceof Error &&
+  (err.cause as { kind?: unknown } | undefined)?.kind === "locked";
+
+/** A primary press with Control on macOS is the system's right-click: the
+ *  context menu opens, and it is no press of the tool in hand. */
+export const isContextClick = (e: {
+  button: number;
+  ctrlKey: boolean;
+}): boolean => e.button === 0 && e.ctrlKey && !snapBypassHeld({ ctrl: true });
+
 /** A refused gesture begin, as a fixed diagnostic (the trace records no
  *  free text, `UXI-OBS-002`). */
 export function gestureFailureReason(err: unknown): string {
@@ -256,38 +273,19 @@ export function marqueeMode(
   return toX >= fromX ? "contain" : "intersect";
 }
 
-/** The page nearest a document point (a press on the pasteboard). */
-export function nearestPage(
-  rects: ReadonlyArray<PageRect>,
-  ids: ReadonlyArray<PageId>,
-  docX: number,
-  docY: number,
-): [PageId, PageRect] | null {
-  let best: [PageId, PageRect] | null = null;
-  let bestD = Infinity;
-  for (let i = 0; i < rects.length; i++) {
-    const r = rects[i]!;
-    const dx = Math.max(r.x - docX, 0, docX - (r.x + r.w));
-    const dy = Math.max(r.y - docY, 0, docY - (r.y + r.h));
-    const d = dx * dx + dy * dy;
-    if (d < bestD) {
-      bestD = d;
-      best = [ids[i]!, r];
-    }
-  }
-  return best;
-}
-
 /** The first selected element whose ORIENTED box (its bounds through its
  *  item transform) holds the pointer, with the page it was hit on
  *  (`UXI-TRN-005`, IC7): the pointer is taken back into the item's own
  *  space and tested against its bounds, so the empty corners of a turned
- *  item's axis-aligned box are not its body. `pointerOn` gives the pointer
- *  in a page's local space. */
+ *  item's axis-aligned box are not its body. A side thinner than the
+ *  engine's reach takes the pointer that far beside it, as the engine's hit
+ *  test does (engine ADR 1518). `pointerOn` gives the pointer in a page's
+ *  local space, `scale` is the camera's. */
 export function findSelectedElementUnderPointer(
   selection: ReadonlyArray<ElementId>,
   geometry: ReadonlyArray<ElementGeometryItem>,
   pointerOn: (pageId: PageId) => [number, number] | null,
+  scale: number,
 ): { id: ElementId; pageId: PageId } | null {
   const inSel = new Set(selection.map((e) => `${e.kind}:${e.id}`));
   for (const g of geometry) {
@@ -298,19 +296,28 @@ export function findSelectedElementUnderPointer(
     const local = invertAffinePoint(g.itemTransform, pageLocal);
     if (!local) continue;
     const [top, left, bottom, right] = g.bounds;
-    // Half a point of slack for the edge itself.
-    const e = 0.5;
+    const [a, b, c, d] = g.itemTransform ?? [1, 0, 0, 1];
+    const x = Math.abs(local[0] - (left + right) / 2);
+    const y = Math.abs(local[1] - (top + bottom) / 2);
     if (
-      local[0] >= Math.min(left, right) - e &&
-      local[0] <= Math.max(left, right) + e &&
-      local[1] >= Math.min(top, bottom) - e &&
-      local[1] <= Math.max(top, bottom) + e
+      x <= reachOf(Math.abs(right - left) / 2, Math.hypot(a, b), scale) &&
+      y <= reachOf(Math.abs(bottom - top) / 2, Math.hypot(c, d), scale)
     ) {
       return { id: g.id, pageId: g.pageId };
     }
   }
   return null;
 }
+
+/** Screen px beside a thin item that still take it (the engine's
+ *  `hit_reach`). */
+const REACH_PX = 4;
+
+/** How far from its middle an item takes the pointer along an axis of its
+ *  own: half its side and half a point for the edge itself, and never less
+ *  than the reach. `stretch` is what its transform makes of a point there. */
+const reachOf = (half: number, stretch: number, scale: number): number =>
+  Math.max(half + 0.5, REACH_PX / ((scale > 0 ? scale : 1) * (stretch || 1)));
 
 /** `p` taken back through the affine `m` (null for a singular one). */
 function invertAffinePoint(
@@ -378,3 +385,13 @@ export function findContainingPage(
   }
   return null;
 }
+
+/** A document point in the space of the page a lookup found. */
+export const pointOn = (
+  [pageId, r]: readonly [PageId, PageRect],
+  docX: number,
+  docY: number,
+) => ({ pageId, pagePoint: [docX - r.x, docY - r.y] as [number, number] });
+
+/** Off every page. */
+export const NO_PAGE = { pageId: null, pagePoint: null };

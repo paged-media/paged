@@ -216,6 +216,9 @@ export interface DragState {
   } | null;
   /** Gesture-mode bookkeeping. */
   gestureState?: GestureState;
+  /** The press took a resize or rotate handle: let go without a drag, it is
+   *  no click on what lies behind it. */
+  onHandle?: boolean;
   /** `press` mode: a Selection-tool press off the selection, waiting for
    *  its hit test to say whether the drag moves an item or draws a
    *  marquee. */

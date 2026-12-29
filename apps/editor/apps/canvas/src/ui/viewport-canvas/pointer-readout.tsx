@@ -23,7 +23,12 @@
 // reference point, in the document's unit), so the two never disagree.
 
 import { useReferencePoint } from "@paged-media/shell";
-import { formatFixed, useStrings } from "@paged-media/strings";
+import {
+  defineMessages,
+  formatFixed,
+  t,
+  useStrings,
+} from "@paged-media/strings";
 import { formatLength, useDocumentUnit } from "@paged-media/ui";
 import { useRef, useState } from "react";
 
@@ -34,6 +39,10 @@ import {
 } from "../../control-bar/geometry";
 import { usePagePosition } from "../../panels/geometry/page-position";
 import { pointerReadoutStyle } from "./styles";
+
+const M = defineMessages("app.pointerReadout", {
+  locked: "Locked",
+});
 
 /** What a press on the selection changes: where it is, or how large. */
 export type LiveReadoutKind = "place" | "size";
@@ -107,6 +116,13 @@ export function usePointerReadout() {
       deg = ((((deg + 180) % 360) + 360) % 360) - 180;
       if (shift) deg = Math.round(deg / 15) * 15;
       el.textContent = `${formatFixed(deg, 1)}°`;
+      place(x, y);
+    },
+    /** That the drag moves nothing: what it took is locked. */
+    showLocked(x: number, y: number) {
+      const el = angleRef.current;
+      if (!el) return;
+      el.textContent = t(M.locked);
       place(x, y);
     },
     hide() {

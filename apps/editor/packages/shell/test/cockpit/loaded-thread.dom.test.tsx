@@ -104,6 +104,7 @@ function fakeClient(
           }
         : { kind: "ack" };
     },
+    onGestureGeometry: () => () => {},
     explain: async () => ({ flow: opts.flow ?? null }),
     async mutate(mutation: Mutation) {
       mutations.push(mutation);

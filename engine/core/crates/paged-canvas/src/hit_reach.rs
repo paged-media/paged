@@ -34,7 +34,7 @@ const REACH_PX: f32 = 4.0;
 
 impl CanvasModel {
     /// The scale (CSS px per pt) the document is on screen at. A press tells
-    /// it, and so does every frame drawn on the GPU.
+    /// it, and so does every frame the canvas draws.
     pub fn set_view_scale(&mut self, scale: f32) {
         if scale.is_finite() && scale > 0.0 {
             self.view_scale = Some(scale);

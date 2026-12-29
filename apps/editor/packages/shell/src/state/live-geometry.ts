@@ -127,13 +127,14 @@ export function createLiveGeometry(): LiveGeometry {
     },
     get: () => shown,
     follow(client) {
-      const offGeometry = client.onGestureGeometry(publish);
+      // A stand-in client (a test's, an embedder's) may run no gestures.
+      const offGeometry = client.onGestureGeometry?.(publish);
       const offReplies = client.subscribe((msg) => {
         if (ENDS.has(msg.kind)) end();
         else if (msg.kind === "documentLoaded") reset();
       });
       return () => {
-        offGeometry();
+        offGeometry?.();
         offReplies();
         reset();
       };
@@ -151,6 +152,8 @@ export interface LiveGeometryDoor {
   store: LiveGeometry;
   /** Pasteboard items placed on a page, as `placedGeometry` does it. */
   place: (items: ElementGeometryItem[]) => ElementGeometryItem[];
+  /** Have the pages asked for that `place` needs for `items`. */
+  ask: (items: readonly ElementGeometryItem[]) => void;
 }
 
 export const LiveGeometryContext: Context<LiveGeometryDoor | null> =

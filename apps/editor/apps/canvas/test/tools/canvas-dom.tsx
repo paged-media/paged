@@ -39,6 +39,7 @@ import { useEffect, useLayoutEffect, type ComponentType } from "react";
 
 import {
   CanvasClient,
+  CameraBuffer,
   GestureBuffer,
   type Camera,
   type DocumentHandle,
@@ -207,6 +208,7 @@ export async function mountCanvas(
   const engines = await headlessEngineModule();
   const worker = createEngineWorker(engines.create(), {
     gestureReader: (buffer) => new GestureBuffer(buffer),
+    cameraReader: (buffer) => new CameraBuffer(buffer),
   });
   const client = new CanvasClient({
     workerFactory: () => worker as unknown as Worker,

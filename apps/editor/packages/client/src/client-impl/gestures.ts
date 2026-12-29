@@ -140,9 +140,10 @@ export async function beginGesture(
   }
   if (reply.kind === "gestureBegun") return reply.payload.handle;
   if (reply.kind === "gestureFailed") {
-    throw new Error(
-      `beginGesture failed: ${describeGestureFailure(reply.payload.error)}`,
-    );
+    const { error } = reply.payload;
+    throw new Error(`beginGesture failed: ${describeGestureFailure(error)}`, {
+      cause: error,
+    });
   }
   throw new Error(`unexpected reply: ${reply.kind}`);
 }

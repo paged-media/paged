@@ -4882,6 +4882,7 @@
   "app.builtInPanels.variants": "Layoutvarianten",
   "app.controlBarGeometry.x": "X",
   "app.controlBarGeometry.y": "Y",
+  "app.pointerReadout.locked": "Gesperrt",
   "app.controlBarGeometry.w": "B",
   "app.controlBarGeometry.h": "H",
   "app.controlBarGeometry.xTitle": "X des Referenzpunkts (pt)",

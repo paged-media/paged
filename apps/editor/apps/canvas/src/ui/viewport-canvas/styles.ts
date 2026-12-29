@@ -27,6 +27,7 @@ export const wrapperStyle: React.CSSProperties = {
   overflow: "hidden",
   background: "var(--canvas-surround)",
   touchAction: "none",
+  overscrollBehavior: "none",
   userSelect: "none",
 };
 

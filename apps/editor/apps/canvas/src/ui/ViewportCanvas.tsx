@@ -38,6 +38,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import {
   CANVAS_POINTER,
+  nearestPage,
   OverlayHost,
   pageToContentPoint,
   resolveCursorCss,
@@ -87,15 +88,18 @@ import { TextInputSurface } from "./TextInputSurface";
 import {
   applyTextGranularity,
   bumpClickRun,
+  CLICK_DRAG_THRESHOLD_PX,
   cursorOfElement,
   findContainingPage,
   findSelectedElementUnderPointer,
   gestureFailureReason,
   growDelta,
+  isContextClick,
   itemHandleBox,
   marqueeMode,
-  nearestPage,
+  NO_PAGE,
   OPPOSITE_HANDLE,
+  pointOn,
   readHandleAttr,
   readHandlePage,
   scaleAnchor,
@@ -116,9 +120,20 @@ import type {
   ViewportCanvasProps,
 } from "./viewport-canvas/types";
 import { readoutOf } from "./viewport-canvas/pointer-readout";
+import type { PointerSample } from "./viewport-canvas/pointer-sample";
+import {
+  useHeldEffects,
+  useHeldPointer,
+} from "./viewport-canvas/useHeldPointer";
 import { usePasteboardTone } from "./viewport-canvas/usePasteboardTone";
 import { usePressSessions } from "./viewport-canvas/usePressSessions";
 import { ViewportHud } from "./viewport-canvas/ViewportHud";
+import {
+  useWheelOwned,
+  wheelUnit,
+  wheelZoom,
+  ZOOM_STEP,
+} from "./viewport-canvas/wheel";
 
 // Re-export the (now shell-owned) overlay state types so existing
 // imports from this module continue to work.
@@ -128,8 +143,6 @@ export type {
   PointerModifiers,
   ViewportCanvasProps,
 } from "./viewport-canvas/types";
-
-const CLICK_DRAG_THRESHOLD_PX = 4;
 
 /** A tool drag begun by `e`, its press taken by `dispatch`. */
 function newToolDrag(
@@ -146,10 +159,6 @@ function newToolDrag(
     pan: null,
   };
 }
-
-/** One wheel "line" (DOM_DELTA_LINE) in CSS pixels — Firefox's mouse
- *  wheel reports lines; the others report pixels. */
-const WHEEL_LINE_PX = 16;
 
 export function ViewportCanvas(props: ViewportCanvasProps) {
   const scope = useEditorScope();
@@ -323,6 +332,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   }, [props.client]);
 
   usePasteboardTone(wrapperRef, props.client);
+  useWheelOwned(wrapperRef);
+  const heldPointer = useHeldPointer(wrapperRef);
 
   // Re-fit the camera when the DOCUMENT changes, not when its page list
   // does. Keyed on the page-id signature, every inserted or deleted page
@@ -338,22 +349,27 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     props.onCameraChange(fitCamera(width, height, openingView(rects)));
   }, [scope, rects, props]);
 
-  // Resolve a DOM pointer event to the document-coordinate
-  // CanvasPointerEvent a GestureHandler expects.
-  const buildToolPointer = (
-    e: React.PointerEvent<HTMLDivElement>,
-    maxDelta: number,
-  ): CanvasPointerEvent => {
+  /** Where a mouse or pointer event is in the document, pt. */
+  const docAt = (
+    e: Pick<PointerSample, "currentTarget" | "clientX" | "clientY">,
+  ): [number, number] => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const [docX, docY] = viewportToDoc(
+    return viewportToDoc(
       props.camera,
       e.clientX - rect.left,
       e.clientY - rect.top,
     );
+  };
+
+  // Resolve a DOM pointer event to the document-coordinate
+  // CanvasPointerEvent a GestureHandler expects.
+  const buildToolPointer = (
+    e: PointerSample,
+    maxDelta: number,
+  ): CanvasPointerEvent => {
+    const [docX, docY] = docAt(e);
     const containing = findContainingPage(rects, props.pageIds, docX, docY);
-    const pagePoint: [number, number] | null = containing
-      ? [docX - containing[1].x, docY - containing[1].y]
-      : null;
+    const near = nearestPage(rects, props.pageIds, docX, docY);
     // B-08 — carry Pointer-Events pressure/tilt/pointerType straight
     // off the DOM event onto the tool pointer so stylus input reaches
     // draw tools (variable-width strokes, §13.12 Tier B). We read the
@@ -368,8 +384,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         ? e.pointerType
         : "mouse";
     const built: CanvasPointerEvent = {
-      pageId: containing ? containing[0] : null,
-      pagePoint,
+      ...(containing ? pointOn(containing, docX, docY) : NO_PAGE),
+      ...(near && !containing ? { nearPage: pointOn(near, docX, docY) } : {}),
       docPoint: [docX, docY],
       modifiers: pointerModifiersOf(e),
       maxDelta,
@@ -393,19 +409,12 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // pt on the page the PATH sits on — not the page under the pointer,
   // which a drag is free to leave — plus the zoom its pixel tolerances
   // are measured at. Null when the session has no path on a page yet.
-  const buildPathEditPointer = (
-    e: React.PointerEvent<HTMLDivElement>,
-  ): PathEditPointer | null => {
+  const buildPathEditPointer = (e: PointerSample): PathEditPointer | null => {
     const view = props.pathEdit?.getView();
     if (!view) return null;
     const pageRect = rects[props.pageIds.indexOf(view.pageId)];
     if (!pageRect) return null;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const [docX, docY] = viewportToDoc(
-      props.camera,
-      e.clientX - rect.left,
-      e.clientY - rect.top,
-    );
+    const [docX, docY] = docAt(e);
     const scale = props.camera.scale;
     return {
       point: [docX - pageRect.x, docY - pageRect.y],
@@ -460,7 +469,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   };
 
   const dispatchContentPointer = (
-    e: React.PointerEvent<HTMLDivElement>,
+    e: PointerSample,
     phase: "down" | "move" | "up",
   ): boolean => {
     const contribution = editContextStack?.activeContribution;
@@ -483,6 +492,10 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // roll-back, the worker gesture it begins, and what takes the pointer
   // from it or ends it from outside (a pinch, Escape, a lost capture).
   const {
+    supersede,
+    isOther,
+    followLocked,
+    endLocked,
     currentDrag,
     dropDrag,
     openSession,
@@ -515,7 +528,10 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.button !== 1) return;
-    if (pinchDown(e)) return;
+    if (pinchDown(e) || isOther(e) || isContextClick(e)) return;
+    supersede();
+    endLocked();
+    heldPointer.began(e);
     const primary = e.button === 0;
     const tool = props.activeTool ?? "select";
     // K-1 — an edit context that OPTS INTO content pointers (has
@@ -635,18 +651,17 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       };
       return;
     }
-    if (route.kind === "type" && props.toolGesture) {
-      props.toolGesture.onDown(buildToolPointer(e, 0));
-    }
     const modifiers: PointerModifiers = {
       shift: e.shiftKey,
       cmd: e.metaKey || e.ctrlKey,
     };
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const [docX, docY] = viewportToDoc(props.camera, cx, cy);
+    const [docX, docY] = docAt(e);
     const containing = findContainingPage(rects, props.pageIds, docX, docY);
+    // A press on the pasteboard is measured from the nearest page: items lie
+    // there too, and a marquee may start there and leave its page (D-01,
+    // engine ADR 1011, amendment 1).
+    const anchorPage =
+      containing ?? nearestPage(rects, props.pageIds, docX, docY);
     // Phase B — middle-button always pans (the convention every
     // creative tool follows). With the select tool: if the pointer
     // landed inside a currently-selected element, start a Translate
@@ -655,6 +670,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     let mode: DragState["mode"] = "pan";
     let press: PressState | undefined;
     let rotatePivot: [number, number] | null = null;
+    let onHandle = false;
     let gestureState: GestureState | undefined;
     // Path-edit mode — a primary press is the path's. The session
     // takes it whatever it landed on (an empty press starts its
@@ -679,6 +695,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       // route to matrix Scale because per-element bounds resize
       // can't compose into a coherent union resize.
       const handleAttr = readHandleAttr(e.target);
+      onHandle = handleAttr !== null;
       const selection = props.elementSelection ?? [];
       const geometry = props.elementGeometry ?? [];
       const selectedGeom = geometry.length === 1 ? geometry[0] : null;
@@ -687,10 +704,15 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       // press on the part of it past the page's edge — on the
       // pasteboard, or over the next page down — still lands on it.
       const bodyHit = !handleAttr
-        ? findSelectedElementUnderPointer(selection, geometry, (pageId) => {
-            const r = rects[props.pageIds.indexOf(pageId)];
-            return r ? [docX - r.x, docY - r.y] : null;
-          })
+        ? findSelectedElementUnderPointer(
+            selection,
+            geometry,
+            (pageId) => {
+              const r = rects[props.pageIds.indexOf(pageId)];
+              return r ? [docX - r.x, docY - r.y] : null;
+            },
+            props.camera.scale,
+          )
         : null;
       const bodyHitElement = bodyHit?.id ?? null;
       // The page a gesture's anchor speaks in: the one the selection's
@@ -837,15 +859,15 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
             : {}),
         };
         beginWorkerGesture(gestureState, scale ? scaleAnchor(scale) : anchor);
-      } else if (containing && props.onHit && !modifiers.cmd) {
+      } else if (anchorPage && props.onHit && !modifiers.cmd) {
         // F-26 — a press OFF the selection: what is under it decides
         // the drag. On an item the drag selects it and moves it in one
         // gesture (InDesign, Illustrator, Figma); on empty space it
         // draws the marquee. Cmd keeps the marquee (a toggle-select).
         mode = "press";
         press = {
-          pageId: containing[0],
-          pagePoint: [docX - containing[1].x, docY - containing[1].y],
+          pageId: anchorPage[0],
+          pagePoint: [docX - anchorPage[1].x, docY - anchorPage[1].y],
           hit: undefined,
           releaseDoc: null,
           alt: e.altKey,
@@ -855,11 +877,6 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         mode = "marquee";
       }
     }
-    // D-01 — a marquee may start on the pasteboard: it is measured from
-    // the nearest page, and its rectangle may leave that page (engine ADR
-    // 1011, amendment 1).
-    const anchorPage =
-      containing ?? nearestPage(rects, props.pageIds, docX, docY);
     const marqueeAnchor =
       (mode === "marquee" || mode === "press") && anchorPage
         ? {
@@ -886,7 +903,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
                   ? "canvas-text"
                   : "canvas-camera"
                 : "canvas-select",
-        kind: pathEditing ? "path-edit" : mode,
+        kind: pathEditing ? "path-edit" : route.kind === "type" ? "type" : mode,
         mutating: mode === "gesture" || pathEditing || legacyAlso,
         phase: mode === "press" ? "pending-hit" : "pressed",
         ...(props.toolGesture?.toolId
@@ -896,6 +913,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     );
     if (route.kind === "type") {
       record.tool = newToolDrag(e, props.toolGesture ?? null, null);
+      props.toolGesture?.onDown(buildToolPointer(e, 0));
     }
     record.path = pathEditing;
     const drag: DragState = {
@@ -908,6 +926,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       marqueeAnchor,
       gestureState,
       press,
+      onHandle,
     };
     record.drag = drag;
     // IC9 — the session's cursor: a handle's for the whole of its drag
@@ -929,7 +948,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // from the press point. Moves that come before the answer are kept; the
   // move starts where the pointer went down, never from where it was when
   // the answer came. A click only selects (the move is cancelled); a press
-  // on nothing is a marquee; a refused press (a lock) is inert.
+  // on nothing, or on something locked, is a marquee; another refused
+  // press is inert.
   const beginPressAt = (drag: DragState) => {
     const press = drag.press;
     const pressAt = props.pressAt;
@@ -978,9 +998,12 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         const live = currentDrag() === drag;
         if (result.handle === null) {
           // Nothing moves: on nothing the drag is a marquee; a press the
-          // engine took but would not move (a lock) is inert.
-          press.hit = result.marquee ? null : result.hit;
-          if (!result.marquee) {
+          // engine took but would not move is inert.
+          // What was not selected before and is locked (a picture behind
+          // the page) is selected by a click; a drag from it is a marquee.
+          const marquee = result.marquee || result.refused?.kind === "locked";
+          press.hit = marquee ? null : result.hit;
+          if (!marquee) {
             if (live) {
               dropDrag();
               closeSession("abort", "begin refused");
@@ -1113,6 +1136,30 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     });
   };
 
+  /** The marquee of `drag` to a document point, measured from its anchor's
+   *  page; it may leave the page, across the spread's pages and the
+   *  pasteboard (D-01). */
+  const marqueeTo = (
+    { marqueeAnchor: anchor }: DragState,
+    [docX, docY]: readonly [number, number],
+  ): MarqueeRectPageLocal | null => {
+    const page = anchor && rects[props.pageIds.indexOf(anchor.pageId)];
+    if (!page) return null;
+    const { pageId, pageX, pageY } = anchor;
+    const x = docX - page.x;
+    const y = docY - page.y;
+    return {
+      pageId,
+      rect: [
+        Math.min(pageY, y),
+        Math.min(pageX, x),
+        Math.max(pageY, y),
+        Math.max(pageX, x),
+      ],
+      mode: marqueeMode(pageX, x),
+    };
+  };
+
   /** A press released past the threshold before its hit test answered:
    *  do now what the drag would have done. */
   const finishPress = (drag: DragState) => {
@@ -1129,41 +1176,17 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     }
     // Nothing under the press: the released drag was a marquee.
     finishSession(drag.pressSession, "commit");
-    const anchor = drag.marqueeAnchor;
-    const pageRect = anchor
-      ? rects[props.pageIds.indexOf(anchor.pageId)]
-      : null;
-    if (!anchor || !pageRect || !props.onMarquee) return;
-    const x = end[0] - pageRect.x;
-    const y = end[1] - pageRect.y;
-    props.onMarquee(
-      anchor.pageId,
-      [
-        Math.min(anchor.pageY, y),
-        Math.min(anchor.pageX, x),
-        Math.max(anchor.pageY, y),
-        Math.max(anchor.pageX, x),
-      ],
-      drag.modifiers,
-      marqueeMode(anchor.pageX, x),
-    );
+    const to = marqueeTo(drag, end);
+    if (to) props.onMarquee?.(to.pageId, to.rect, drag.modifiers, to.mode);
   };
 
   // WP4.5 — publish where the pointer is (the Info panel's cursor X/Y and
   // colour sample). Every move, whatever owns the drag.
   const publishPointer = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const [docX, docY] = viewportToDoc(
-      props.camera,
-      e.clientX - rect.left,
-      e.clientY - rect.top,
-    );
+    const [docX, docY] = docAt(e);
     const containing = findContainingPage(rects, props.pageIds, docX, docY);
     pointerStore.set({
-      pageId: containing ? containing[0] : null,
-      pagePoint: containing
-        ? [docX - containing[1].x, docY - containing[1].y]
-        : null,
+      ...(containing ? pointOn(containing, docX, docY) : NO_PAGE),
       docPoint: [docX, docY],
     });
   };
@@ -1187,7 +1210,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   const panSuspended = (
     held: PointerRecord,
     drag: ToolDrag,
-    e: React.PointerEvent<HTMLDivElement>,
+    e: PointerSample,
   ) => {
     if (!drag.pan) {
       drag.pan = { startCam: props.camera, startPointer: drag.lastClient };
@@ -1212,8 +1235,28 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchMove(e) || isOther(e)) return;
     publishPointer(e);
-    if (pinchMove(e)) return;
+    if (followLocked(e)) return;
+    onMove(e);
+    if (pointerRef.current) heldPointer.moved(e, scrollsAtEdge());
+  };
+
+  /** Does the press's drag scroll the view at the viewport's edge? */
+  const scrollsAtEdge = (): boolean => {
+    const held = pointerRef.current;
+    const tool = held?.tool ?? null;
+    if (tool)
+      return tool.maxDelta > CLICK_DRAG_THRESHOLD_PX && !suspendedDrag(tool);
+    const drag = held?.drag ?? null;
+    return (
+      (drag?.mode === "gesture" || drag?.mode === "marquee") &&
+      drag.maxDelta > CLICK_DRAG_THRESHOLD_PX
+    );
+  };
+
+  /** A move of the press that holds the pointer, or a hover. */
+  const onMove = (e: PointerSample) => {
     // The route the press took owns its moves (IC4): a content gesture
     // (content coords), a tool's drag, a bundle's handle, path edit, then
     // the legacy drag.
@@ -1300,12 +1343,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     if (drag.mode === "press" && drag.press) {
       drag.press.alt = e.altKey;
       // The press's answer may be out: keep where the pointer is.
-      const rect = e.currentTarget.getBoundingClientRect();
-      drag.press.lastDoc = viewportToDoc(
-        props.camera,
-        e.clientX - rect.left,
-        e.clientY - rect.top,
-      );
+      drag.press.lastDoc = docAt(e);
     }
     if (
       drag.mode === "press" &&
@@ -1313,12 +1351,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       drag.press?.hit !== undefined
     ) {
       // The hit test has answered: become the move or the marquee.
-      const rect = e.currentTarget.getBoundingClientRect();
-      const [docX, docY] = viewportToDoc(
-        props.camera,
-        e.clientX - rect.left,
-        e.clientY - rect.top,
-      );
+      const [docX, docY] = docAt(e);
       startPressDrag(drag, [docX - drag.startDoc[0], docY - drag.startDoc[1]]);
     }
     // CameraNavigationAdapter (IC4) — a spring-loaded Hand taken while a
@@ -1360,7 +1393,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       const rect = e.currentTarget.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
-      const [docX, docY] = viewportToDoc(props.camera, cx, cy);
+      const [docX, docY] = docAt(e);
       const docDelta: [number, number] = [
         docX - drag.startDoc[0],
         docY - drag.startDoc[1],
@@ -1420,34 +1453,14 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       }
     } else if (drag.mode === "marquee") {
       if (drag.maxDelta <= CLICK_DRAG_THRESHOLD_PX) return;
-      const anchor = drag.marqueeAnchor;
-      if (!anchor) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-      const [docX, docY] = viewportToDoc(props.camera, cx, cy);
-      // Measured from the anchor's page; it may leave the page, across the
-      // spread's pages and the pasteboard (D-01).
-      const pageRect = rects[props.pageIds.indexOf(anchor.pageId)];
-      if (!pageRect) return;
-      const currentX = docX - pageRect.x;
-      const currentY = docY - pageRect.y;
-      setMarqueeRect({
-        pageId: anchor.pageId,
-        rect: [
-          Math.min(anchor.pageY, currentY),
-          Math.min(anchor.pageX, currentX),
-          Math.max(anchor.pageY, currentY),
-          Math.max(anchor.pageX, currentX),
-        ],
-        mode: marqueeMode(anchor.pageX, currentX),
-      });
+      const to = marqueeTo(drag, docAt(e));
+      if (to) setMarqueeRect(to);
     }
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    readout.hide();
-    if (pinchUp(e)) return;
+    if (pinchUp(e) || isOther(e)) return;
+    endLocked();
     const held = pointerRef.current;
     // K-1 — end a content gesture: deliver the up to the active context
     // and stop (don't run the tool/click path that would re-select).
@@ -1556,7 +1569,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
         const rect = e.currentTarget.getBoundingClientRect();
         const cx = e.clientX - rect.left;
         const cy = e.clientY - rect.top;
-        const factor = e.altKey ? 1 / 1.25 : 1.25;
+        const factor = e.altKey ? 1 / ZOOM_STEP : ZOOM_STEP;
         // About the clicked point; the same formula at any view rotation.
         // One zoom range for every input (ADR 1211): the camera context's.
         props.onCameraChange(zoomAt(props.camera, cx, cy, factor));
@@ -1564,8 +1577,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       }
       // GT-5 — the Hand (and its Space spring-load) only pans: a click
       // with it selects nothing, as in InDesign.
-      if (props.forcePan) return;
-      if (!props.onHit) return;
+      // A click on a handle keeps the selection it belongs to.
+      if (props.forcePan || drag.onHandle || !props.onHit) return;
       const rect = e.currentTarget.getBoundingClientRect();
       const cx = e.clientX - rect.left;
       const cy = e.clientY - rect.top;
@@ -1575,10 +1588,11 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       // unreliable for the 3rd click, so we count ourselves.
       const clickCount = bumpClickRun(clickRunRef.current, cx, cy, e.timeStamp);
       const isText = (props.activeTool ?? "select") === "text";
-      const [docX, docY] = viewportToDoc(props.camera, cx, cy);
-      const containing = findContainingPage(rects, props.pageIds, docX, docY);
-      if (containing) {
-        const [pageId, pageRect] = containing;
+      const [docX, docY] = docAt(e);
+      const on = findContainingPage(rects, props.pageIds, docX, docY);
+      const nearest = on ?? nearestPage(rects, props.pageIds, docX, docY);
+      if (nearest) {
+        const [pageId, pageRect] = nearest;
         const docPoint: [number, number] = [
           docX - pageRect.x,
           docY - pageRect.y,
@@ -1635,7 +1649,9 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
             return;
           }
           if (!stillCurrent(token)) return;
-          props.onHit?.({ pageId, docPoint, hit }, modifiers);
+          // The empty pasteboard is no page's.
+          const empty = !on && !hit.element && !hit.storyId;
+          props.onHit?.(empty ? null : { pageId, docPoint, hit }, modifiers);
         };
         void resolveHit().catch((err: unknown) => {
           console.warn("hitTest failed:", err);
@@ -1649,13 +1665,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     // final rect to the caller; gesture commits via the worker.
     if (drag.mode === "press" && drag.press) {
       // Released before the press's hit test answered: finish it then.
-      const rect = e.currentTarget.getBoundingClientRect();
       drag.press.alt = e.altKey;
-      drag.press.releaseDoc = viewportToDoc(
-        props.camera,
-        e.clientX - rect.left,
-        e.clientY - rect.top,
-      );
+      drag.press.releaseDoc = docAt(e);
       drag.pressSession = releaseSession(() => {
         drag.press = undefined;
         const gs = drag.gestureState;
@@ -1715,12 +1726,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     if (onContentWheel && !e.ctrlKey && !e.metaKey) {
       const at = activeContentPointAt(e.currentTarget, e.clientX, e.clientY);
       if (at) {
-        const toPx =
-          e.deltaMode === 1
-            ? WHEEL_LINE_PX
-            : e.deltaMode === 2
-              ? rect.height
-              : 1;
+        const toPx = wheelUnit(e.deltaMode, rect.height);
         const scale = props.camera.scale > 0 ? props.camera.scale : 1;
         const taken = onContentWheel({
           contentPoint: at.content,
@@ -1737,7 +1743,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       }
     }
     if (e.ctrlKey || e.metaKey) {
-      const factor = Math.exp(-e.deltaY * 0.005);
+      const factor = wheelZoom(e.deltaY * wheelUnit(e.deltaMode, rect.height));
       props.onCameraChange(zoomAt(props.camera, cx, cy, factor));
     } else {
       // Shift+wheel is the horizontal scroll (F-33): a mouse wheel reports
@@ -1760,13 +1766,12 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     // took (on an anchor it converts corner ↔ smooth) is not ALSO a
     // request to enter whatever lies under that anchor.
     if (props.pathEdit && pathEditConsumedRef.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const cx = e.clientX - rect.left;
-    const cy = e.clientY - rect.top;
-    const [docX, docY] = viewportToDoc(props.camera, cx, cy);
-    const containing = findContainingPage(rects, props.pageIds, docX, docY);
-    if (!containing) return;
-    const [pageId, pageRect] = containing;
+    // Nor is one on a handle.
+    if (readHandleAttr(e.target)) return;
+    const [docX, docY] = docAt(e);
+    const nearest = nearestPage(rects, props.pageIds, docX, docY);
+    if (!nearest) return;
+    const [pageId, pageRect] = nearest;
     const pagePoint: [number, number] = [docX - pageRect.x, docY - pageRect.y];
     // W2.11 — with the Type tool, double-/triple-click is text
     // granularity (handled in onPointerUp's click branch); skip the
@@ -1794,6 +1799,14 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
 
   // The effects that read the press record come after every handler
   // that changes it (the React Compiler reads the component in order).
+  useHeldEffects(heldPointer, {
+    camera: props.camera,
+    onCameraChange: props.onCameraChange,
+    held: () => pointerRef.current !== null,
+    scrolls: scrollsAtEdge,
+    move: onMove,
+  });
+
   /** Does the press holding the pointer drive a worker gesture? */
   const holdsGesture = useEffectEvent(() =>
     Boolean(pointerRef.current?.drag?.gestureState),
@@ -1841,6 +1854,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     const kind = pointerRef.current?.session?.kind;
     return (
       kind === "tool" ||
+      kind === "type" ||
       kind === "press" ||
       kind === "marquee" ||
       kind === "gesture" ||

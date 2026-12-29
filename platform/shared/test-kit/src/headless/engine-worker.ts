@@ -81,6 +81,14 @@ export interface EngineWorkerOptions {
    * ignored (the typed `updateGesture` channel message still works).
    */
   gestureReader?: (buffer: SharedArrayBuffer | ArrayBuffer) => GestureReader;
+  /**
+   * Reads the camera SAB (the client's `CameraBuffer`): the engine is told
+   * the scale on screen before each message, as the editor's worker tells
+   * it with each frame. Without it the engine has no view.
+   */
+  cameraReader?: (buffer: SharedArrayBuffer | ArrayBuffer) => {
+    read(): { scale: number };
+  };
   /** Post the resolver's `resolutionDone` (default true). */
   resolution?: boolean;
 }
@@ -140,6 +148,7 @@ export function createEngineWorker(
       err instanceof WebAssembly.RuntimeError) ||
     /unreachable|recursive use of an object/.test(String(err));
   let gesture: GestureReader | null = null;
+  let camera: { read(): { scale: number } } | null = null;
   const wantResolution = options.resolution ?? true;
 
   const emit = (type: string, data: unknown) => {
@@ -374,6 +383,10 @@ export function createEngineWorker(
   const dispatch = (m: Incoming) => {
     switch (m.kind) {
       case "cameraSab":
+        camera =
+          options.cameraReader?.(
+            m["buffer"] as SharedArrayBuffer | ArrayBuffer,
+          ) ?? null;
         return;
       case "gestureSab":
         gesture = options.gestureReader
@@ -447,6 +460,7 @@ export function createEngineWorker(
       payload?: Record<string, unknown>;
     };
     drainGesture();
+    if (camera) engine.presentFrame?.(camera.read().scale, 0, 0, 1, 0);
     if (msg.kind === "requestMeasureText") {
       const p = msg.payload as {
         family: string;

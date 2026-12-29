@@ -767,6 +767,11 @@ mod wasm {
             rotation: f32,
         ) -> Result<bool, JsValue> {
             use crate::scene_cache::SceneView;
+            // Engine ADR 1518 — first: a worker that draws on the CPU gets
+            // `false` below, and has told the hit test its scale.
+            if let Some(model) = self.core.model.as_mut() {
+                model.set_view_scale(scale);
+            }
             let mut presenter = self.presenter.borrow_mut();
             let Some(presenter) = presenter.as_mut() else {
                 return Ok(false);
@@ -775,9 +780,6 @@ mod wasm {
             // frame (`gpuLostReason` carries the why).
             if presenter.lost_reason().is_some() {
                 return Ok(false);
-            }
-            if let Some(model) = self.core.model.as_mut() {
-                model.set_view_scale(scale);
             }
             let Some(model) = self.core.model.as_ref() else {
                 return Ok(false);
