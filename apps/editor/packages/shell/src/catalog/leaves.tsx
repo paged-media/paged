@@ -67,7 +67,6 @@ import {
   isLengthUnit,
   KitSelect,
   LengthInput,
-  ColorPicker,
   NumberInput,
   SliderField,
   type NumberInputProps,
@@ -85,6 +84,7 @@ import {
 } from "./property-search";
 import { useFieldDraft } from "./field-draft";
 import { usePreviewCommitter } from "./scrub-preview";
+import { SwatchField } from "../color/swatch-field";
 import { useCollection } from "./use-collection";
 import { FIELD, LIST } from "./messages";
 import { ReadoutValue, type ReadoutState } from "./readout";
@@ -471,8 +471,9 @@ export function ColorSwatchLeaf({ value, onCommit, props }: LeafProps) {
   }
   return (
     <LeafRow {...rowProps(props)}>
-      <ColorPicker
+      <SwatchField
         value={ref}
+        disabled={onCommit == null}
         onCommit={(next) => {
           onCommit?.({ type: "colorRef", value: next } as Value);
         }}
@@ -1025,7 +1026,7 @@ export function SelectLeaf({ value, onCommit, props }: LeafProps) {
             rather than snapping the select to the first option. */}
         {unknown ? (
           <option value={id} data-unknown-option="">
-            {id}
+            {id === "" ? (strFromProps(props, "placeholder") ?? "—") : id}
           </option>
         ) : null}
       </KitSelect>

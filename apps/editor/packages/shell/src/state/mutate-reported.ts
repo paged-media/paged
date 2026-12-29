@@ -38,7 +38,7 @@ import type {
   Mutation,
   WorkerToMain,
 } from "@paged-media/client";
-import { refusalText } from "@paged-media/panel-kit";
+import { refusalReason } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { FeedbackAction, OperationReport } from "./operation-feedback";
@@ -163,7 +163,7 @@ export function refusedMutationReport(
     action,
     // A refusal is the engine's answer; anything else is a failure.
     outcome: refused ? "blocked" : "recoverable-failure",
-    reason: refusalText(error, action),
+    reason: refusalReason(error, action),
     document: "unchanged",
     detail: `${mutation.op}: ${detail}`,
     source: "paged.mutation",

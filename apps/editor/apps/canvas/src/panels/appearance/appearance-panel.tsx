@@ -59,13 +59,14 @@ import {
 import {
   Icon,
   ObjectFieldFrame,
+  SwatchField,
   useObjectBinding,
   useRegistries,
   useRegistryView,
   useSelection,
   type ObjectField,
 } from "@paged-media/shell";
-import { ColorPicker, KitSelect, NumberInput } from "@paged-media/ui";
+import { KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 import { EffectStackSection, type BlendOption } from "./effect-stack-section";
@@ -368,7 +369,7 @@ function PaintSection({
     >
       <ObjectFieldFrame field={color} className="relative">
         <Row label={strings.t(M.color)}>
-          <ColorPicker
+          <SwatchField
             value={typeof current === "string" && current ? current : null}
             disabled={color.commit == null}
             onCommit={(v) => void color.commit?.(v)}
@@ -490,7 +491,7 @@ function LayerSection({
       }
     >
       <Row label={strings.t(M.color)}>
-        <ColorPicker
+        <SwatchField
           value={typeof layer.color === "string" ? layer.color : null}
           disabled={a.disabled}
           onCommit={(v) => set("color", v)}

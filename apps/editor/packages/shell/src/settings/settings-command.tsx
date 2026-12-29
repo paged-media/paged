@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Edit ▸ Settings… without the window: its command, menu row and keys,
+// Edit ▸ Settings ▸ All settings… without the window: its command, menu row and keys,
 // and the shell's own settings bindings, all in the first load. The window
 // (SettingsDialog.tsx) and its pages load when Settings first opens; every
 // shell body mounts `DeferredSettingsDirectory` (layout/ShellServices.tsx).
@@ -53,13 +53,13 @@ export const SETTINGS = defineMessages("settings", {
 
 // The Edit menu row's own words (its translation is the menu's).
 defineMessages("menu", {
-  "Settings…": "Settings…",
+  "All settings…": "All settings…",
 });
 
 /** The command that opens the window. */
 export const SETTINGS_COMMAND = "paged.settings.open";
 
-/** Register Edit ▸ Settings… for the lifetime of the calling component. */
+/** Register Edit ▸ Settings ▸ All settings… for the lifetime of the calling component. */
 export function useSettingsCommand(): void {
   const registries = useRegistries();
   useEffect(() => {

@@ -183,6 +183,8 @@ const M = defineMessages("draw.properties", {
   specifiedDistance: "Specified distance",
   countEvenly: "Count (evenly)",
   graphicStyle: "Graphic style",
+  fills: "Fills",
+  strokes: "Strokes",
   linked: "Linked to symbol",
   subpathStarts: "Contour starts",
   clipRect: "Clip rectangle",
@@ -295,6 +297,8 @@ const rowOptions = (): Readonly<
 
 const labels = (): Readonly<Record<string, string>> => ({
   graphicStyle: t(M.graphicStyle),
+  fills: t(M.fills),
+  strokes: t(M.strokes),
   linked: t(M.linked),
   subpathStarts: t(M.subpathStarts),
   clipRect: t(M.clipRect),

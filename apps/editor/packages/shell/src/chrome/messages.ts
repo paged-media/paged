@@ -321,6 +321,9 @@ export const MODIFIER_HINTS = defineMessages("shell.modifierHints", {
   noSnap: "Ignore snapping",
   pan: "Pan",
   square: "Square or circle",
+  axis: "Keep to an axis",
+  proportions: "Keep the proportions",
+  steps: "Steps of 15°",
   fromCentre: "From the center",
   keepVisible: "Keep modifier hints visible",
 });

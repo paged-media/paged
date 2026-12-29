@@ -98,6 +98,7 @@ export const STORIES_WORDS = defineMessages("app.cockpitStoriesPanel", {
   none: "No story here",
   page: "p. {page}",
   pages: "pp. {range}",
+  count: "{count, plural, one {# story} other {# stories}}",
   frames: "{count, plural, one {# frame} other {# frames}}",
   fits: "Fits",
   oversetWords: "{count, plural, one {# word overset} other {# words overset}}",
@@ -330,7 +331,11 @@ export function StoriesView(props: {
       {hosted ? null : (
         <CockpitPanelHeader
           title={strings.t(M.stories)}
-          action={<span className="pg-mono-meta">{stories.length}</span>}
+          action={
+            <span className="text-note text-muted-foreground">
+              {strings.t(M.count, { count: stories.length })}
+            </span>
+          }
         />
       )}
       {stories.length === 0 ? (

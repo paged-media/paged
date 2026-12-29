@@ -76,6 +76,7 @@ import {
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
+import { kindWord } from "../../ui/object-tree-model";
 import { Kicker, Row } from "../concept-kit";
 import { pageDoorsOf } from "../../plugins/plugin-pages";
 import {
@@ -114,7 +115,7 @@ const M = defineMessages("app.conceptAnchoredPanel", {
   optBottom: "Bottom",
   reading: "Reading selection…",
   selectOne: "Select a single object.",
-  anchoredKind: "Anchored {kind}",
+  anchoredKind: "{kind} is anchored",
   anchoredObject: "Anchored object",
   kindNotAnchored: "{kind} is not anchored",
   objectNotAnchored: "Object is not anchored",
@@ -783,7 +784,8 @@ const optionLabel = (
 
 export function AnchoredPanel() {
   const strings = useStrings();
-  const { anchored, values, id, kind, loading } = useAnchored();
+  const { anchored, values, id, kind: type, loading } = useAnchored();
+  const kind = type ? kindWord(type, strings) : null;
   const [pending, setPending] = useState<Pending | null>(null);
   const fields = {
     anchoredPosition: useObjectBinding(FIELDS.anchoredPosition),

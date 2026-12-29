@@ -128,10 +128,9 @@ import {
   HISTORY_WAIT_MS,
   MOVES_THE_HISTORY,
   WAITS_FOR_GESTURE,
-  SVG_IMPORT_MAX_BYTES,
-  svgTooLarge,
 } from "./client-impl/support";
 import { UndoGroupState, sendInUndoGroup } from "./client-impl/undo-group";
+import { postNow } from "./client-impl/post";
 import * as historyImpl from "./client-impl/history";
 import * as gesturesImpl from "./client-impl/gestures";
 import * as documentsImpl from "./client-impl/documents";
@@ -232,22 +231,7 @@ export class CanvasClient {
     // In an open undo group a write joins the group's step.
     const grouped = sendInUndoGroup(this.core, kind);
     if (grouped) return grouped;
-    if (kind.kind === "loadDocument" || kind.kind === "newBlankDocument") {
-      return this.core.replacingDocument(
-        () => this.core.post(kind),
-        (reply) => reply.kind === "documentLoaded",
-      );
-    }
-    if (
-      kind.kind === "requestSvgImport" &&
-      kind.payload.bytes.length > SVG_IMPORT_MAX_BYTES
-    ) {
-      return svgTooLarge(kind.payload.bytes.length);
-    }
-    const face = this.core.noteFontRegistry(kind);
-    const reply = await this.core.post(kind);
-    if (face && reply.kind !== "fontRegistered") this.core.forgetFace(face);
-    return reply;
+    return postNow(this.core, kind);
   }
 
   /**

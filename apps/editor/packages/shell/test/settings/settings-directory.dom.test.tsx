@@ -18,7 +18,7 @@
  */
 
 // The Settings directory (Direct Layout ST; the brief's 12.01 – 12.03,
-// 12.30, 12.31 and the reset contract of ch34): Edit ▸ Settings… and ⌘,
+// 12.30, 12.31 and the reset contract of ch34): Edit ▸ Settings ▸ All settings… and ⌘,
 // open one window generated from the settings inventory; a change
 // previews on the real editor, Escape puts the session's values back and
 // a press outside keeps them;
@@ -68,7 +68,7 @@ describe("the Settings directory", () => {
     mount();
     const opener = need("[data-opener]");
     act(() => opener.focus());
-    // ⌘, — the keybinding opens the window (Edit ▸ Settings… is the same
+    // ⌘, — the keybinding opens the window (Edit ▸ Settings ▸ All settings… is the same
     // command, and the menu row stays).
     key(opener, ",", { metaKey: true, code: "Comma" });
     if (!q("[data-settings-dialog]"))
@@ -78,7 +78,7 @@ describe("the Settings directory", () => {
     // The navigation lists the pages by group; the first is Appearance.
     const tab = need('[data-settings-page-tab="appearance"]');
     expect(tab.getAttribute("aria-selected")).toBe("true");
-    expect(tab.textContent).toBe("Oberflächendarstellung");
+    expect(tab.textContent).toBe("Erscheinungsbild");
     // Tab to the page's first control: the theme's choices.
     const system = need(
       '[data-setting-row="paged.theme"] [data-choice="system"]',
@@ -123,11 +123,11 @@ describe("the Settings directory", () => {
     expect(localStorage.getItem("paged.density")).toBe("compact");
   });
 
-  test("Edit ▸ Settings… is a menu row, and Done keeps a change", async () => {
-    covers("menu:Edit/Settings…", "command:paged.settings.open");
+  test("Edit ▸ Settings ▸ All settings… is a menu row, and Done keeps a change", async () => {
+    covers("menu:Edit/Settings/All settings…", "command:paged.settings.open");
     const scope = mount();
     const row = H.registries!.menus.list().find(
-      (m) => m.path === "Edit/Settings…",
+      (m) => m.path === "Edit/Settings/All settings…",
     );
     expect(row?.command).toBe(SETTINGS_COMMAND);
     await open(scope, { page: "density" });

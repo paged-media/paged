@@ -431,11 +431,12 @@ export function makeSlidesPanel(
                   style={{
                     display: "block",
                     width: "100%",
-                    padding: 0,
+                    // A page as white as the panel still has an edge.
+                    padding: slide.pageId === active ? 0 : 1,
                     border:
                       slide.pageId === active
                         ? "2px solid var(--pg-primary, #2149d8)"
-                        : "2px solid transparent",
+                        : "1px solid var(--dock-rule, var(--pg-border))",
                     background: "none",
                     cursor: "pointer",
                   }}

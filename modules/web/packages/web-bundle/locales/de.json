@@ -17,7 +17,7 @@
   "web.source.insertWebFrame": "Webrahmen einfügen",
   "web.source.notMade": "Kein Webrahmen erstellt: {reason}",
   "web.source.documentRefused": "das Dokument hat die Änderung abgelehnt",
-  "web.source.notWebFrameYet": "Das ausgewählte Objekt ({kind}) ist noch kein Webrahmen.",
+  "web.source.notWebFrameYet": "Der ausgewählte Rahmen ist noch kein Webrahmen.",
   "web.source.makeWebFrame": "In Webrahmen umwandeln",
   "web.source.boundNotSaved": "nicht gespeichert: {reason}",
   "web.source.refused": "abgelehnt",
@@ -264,5 +264,14 @@
   "web.source.reviewDraftVersion": "Die Fassung des Entwurfs",
   "web.source.reviewFrameVersion": "Die Fassung des Rahmens",
   "web.source.reviewCancel": "Abbrechen",
-  "web.source.reviewChoose": "Wählen Sie für jede Einstellung eine Fassung, um zu speichern."
+  "web.source.reviewChoose": "Wählen Sie für jede Einstellung eine Fassung, um zu speichern.",
+  "web.properties.value": "Wert",
+  "web.source.templateEmpty": "Leer",
+  "web.source.templateEmptyAbout": "Ein leerer Rahmen: Beginnen Sie von vorn.",
+  "web.source.templateTitle": "Titelblock",
+  "web.source.templateTitleAbout": "Eine Überschrift und ein Untertitel, zum Einstieg in einen Abschnitt.",
+  "web.source.templateCard": "Karte",
+  "web.source.templateCardAbout": "Eine Karte mit Rahmen, Überschrift und Text.",
+  "web.source.templateColumns": "Zwei Spalten",
+  "web.source.templateColumnsAbout": "Zwei Spalten nebeneinander."
 }

@@ -113,7 +113,7 @@ export function ShellServices({ sinks }: { sinks: ShellSinks }) {
           <ExportPdfDialog />
         </PerDocument>
       </DialogErrorBoundary>
-      {/* Direct Layout ST — Edit ▸ Settings…, the settings directory. */}
+      {/* Direct Layout ST — Edit ▸ Settings ▸ All settings…, the settings directory. */}
       <DialogErrorBoundary
         id="settings"
         name={strings.t(DIALOG_NAMES.settingsDialog)}

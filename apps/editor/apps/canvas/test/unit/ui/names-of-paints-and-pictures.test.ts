@@ -22,7 +22,7 @@
 import { describe, expect, test } from "bun:test";
 import { createStrings } from "@paged-media/strings";
 
-import { paintName } from "../../../src/control-bar/paint-name";
+import { paintName } from "../../../../../packages/shell/src/color/paint-name";
 import {
   fileNameOf,
   itemWords,

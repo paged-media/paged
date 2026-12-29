@@ -18,7 +18,7 @@
  */
 
 // THE SETTINGS DIRECTORY'S WINDOW (Direct Layout ST, the brief's 12.01–
-// 12.03). Edit ▸ Settings… and the command search open the same window;
+// 12.03). Edit ▸ Settings ▸ All settings… and the command search open the same window;
 // the rows under Edit ▸ Settings ▸ stay, as shortcuts to the same values.
 // Search and the actions stay at the top and the bottom; the pages come
 // from the directory (directory.ts), generated from the settings

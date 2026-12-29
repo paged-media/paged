@@ -3617,7 +3617,7 @@ The first ten are permanent roots. Draw and Image are contextual. The final six 
 
 **Acceptance test** — Toggle frame edges from the keyboard. The canvas updates immediately, focus remains on the switch, and the publication’s undo history and output stay unchanged.
 
-**Components** — `TogglePill`, `ToggleSwitchLeaf`
+**Components** — `SwitchRow`, `ToggleSwitchLeaf`
 
 <details><summary>Visible labels and values</summary>
 

@@ -78,6 +78,7 @@ export const M = defineMessages("app.objectTree", {
   kindGraphicLine: "Line",
   kindGroup: "Group",
   kindInstance: "Symbol instance",
+  kindText: "Text",
   kindOther: "Object",
   embeddedPicture: "Embedded picture",
   hint: "Alt+Shift+O moves between the canvas and this tree.",
@@ -134,9 +135,10 @@ export function factsOf(
   return { locked, hidden, name, layerId };
 }
 
-/** The type of an item, in the reader's words. */
+/** The type of an item, in the reader's words: by the tree's name of it
+ *  (`TextFrame`) or an element id's (`textFrame`). */
 export function kindWord(kind: string, strings: Pick<Strings, "t">): string {
-  switch (kind) {
+  switch (kind.charAt(0).toUpperCase() + kind.slice(1)) {
     case "TextFrame":
       return strings.t(M.kindTextFrame);
     case "Rectangle":
@@ -151,6 +153,8 @@ export function kindWord(kind: string, strings: Pick<Strings, "t">): string {
       return strings.t(M.kindGroup);
     case "Instance":
       return strings.t(M.kindInstance);
+    case "StoryRange":
+      return strings.t(M.kindText);
     default:
       return strings.t(M.kindOther);
   }

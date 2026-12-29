@@ -32,8 +32,12 @@
 import { Switch, SwitchRow } from "@paged-media/panel-kit";
 import { useState, type ReactNode } from "react";
 
-import { ObjectFieldFrame, useObjectBinding } from "@paged-media/shell";
-import { ColorPicker, KitSelect, NumberInput } from "@paged-media/ui";
+import {
+  ObjectFieldFrame,
+  SwatchField,
+  useObjectBinding,
+} from "@paged-media/shell";
+import { KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 import type { EffectParamDescriptor } from "@paged-media/plugin-api";
 
@@ -214,7 +218,7 @@ function ParamControl({
     case "color":
     case "swatch":
       control = (
-        <ColorPicker
+        <SwatchField
           value={typeof current === "string" ? current : null}
           disabled={disabled}
           onCommit={(v) => onSet(param.field, v)}

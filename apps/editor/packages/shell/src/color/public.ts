@@ -37,6 +37,8 @@ export {
   type ChooserSelect,
   type SwatchChooserProps,
 } from "./swatch-chooser";
+export { isNonePaint, paintName } from "./paint-name";
+export { SwatchField, type SwatchFieldProps } from "./swatch-field";
 export {
   ColorDestinationBar,
   useColorDestination,

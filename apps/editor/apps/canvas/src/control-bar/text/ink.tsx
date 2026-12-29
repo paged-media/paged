@@ -24,6 +24,7 @@
 
 import type { GradientSummary, SwatchSummary } from "@paged-media/client";
 import {
+  paintName,
   useChipPaint,
   useCollection,
   useContentSelection,
@@ -31,7 +32,6 @@ import {
 } from "@paged-media/shell";
 import { useStrings } from "@paged-media/strings";
 
-import { paintName } from "../paint-name";
 import { TEXT } from "./messages";
 import { readingOf, TextSelect } from "./select";
 

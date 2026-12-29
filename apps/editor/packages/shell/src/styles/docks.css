@@ -246,6 +246,7 @@
 }
 .pg-panel-foot-end {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   margin-inline-start: auto;
 }
@@ -734,7 +735,7 @@
   width: 100%;
 }
 /* The field and the button beside it share the row. */
-.pg-field > .contents > .inline-flex {
+.pg-field > :is(.contents, .grid) > .inline-flex {
   display: flex;
 }
 /* What a tab shows, laid out as the panel it stands in. */
@@ -1368,6 +1369,9 @@
   font-size: var(--dock-text-2);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 /* The page list's verbs: one row, and on a tall dock the study's form. */

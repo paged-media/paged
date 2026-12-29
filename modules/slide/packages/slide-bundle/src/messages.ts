@@ -335,7 +335,7 @@ export const ANIM = defineMessages("slide.anim", {
   paragraph: "paragraph {n}",
   previewAnimations: "Preview animations",
   animationPainter: "Animation Painter",
-  animationPane: "Animation Pane",
+  animationPane: "Animation pane",
   // Direct Layout 28.10: the sequence by keyboard, the selected effect's
   // times in words.
   whenClick: "Starts {start} s after click {click} and ends at {end} s.",

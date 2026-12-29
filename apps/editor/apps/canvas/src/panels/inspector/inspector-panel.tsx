@@ -49,14 +49,10 @@
 import { Tab, TabList } from "@paged-media/panel-kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import {
-  BoundsInput,
-  ColorPicker,
-  LengthInput,
-  NumberInput,
-} from "@paged-media/ui";
+import { BoundsInput, LengthInput, NumberInput } from "@paged-media/ui";
 import {
   PropertyField,
+  SwatchField,
   useCanvasClient,
   useContentSelection,
   useObjectModel,
@@ -73,7 +69,7 @@ import type {
   Value,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
-import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
+import { defineMessages, useStrings } from "@paged-media/strings";
 
 import {
   columnOf,
@@ -81,6 +77,8 @@ import {
   useSelectionBindings,
   type BindingsRead,
 } from "./inspector-detail";
+import { kindWord } from "../../ui/object-tree-model";
+import { propertyWord } from "../property-words";
 
 const M = defineMessages("app.inspectorPanel", {
   empty: "Select an element or text to inspect.",
@@ -100,13 +98,6 @@ const M = defineMessages("app.inspectorPanel", {
   bindingsLoading: "Reading the bindings…",
   bindingRow: "{path} ← {query} · {column}",
   unsupported: "cannot be edited here",
-  bounds: "Bounds",
-  transform: "Transform",
-  fill: "Fill",
-  stroke: "Stroke",
-  weight: "Weight",
-  opacity: "Opacity",
-  fillRule: "Fill rule",
 });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -239,7 +230,7 @@ export function InspectorPanel(_: PanelProps) {
     !q || path.toLowerCase().includes(q) || label.toLowerCase().includes(q);
   const entries = props
     ? props.entries.filter((e) =>
-        matches(e.path, labelForPath(strings, e.path)),
+        matches(e.path, propertyWord(strings, e.path)),
       )
     : [];
   const textRows = text
@@ -279,7 +270,9 @@ export function InspectorPanel(_: PanelProps) {
         serial={request?.serial ?? null}
         onLanded={(serial) => reveal.done(serial)}
       />
-      {target && props && <Header kind={props.kind} id={idText} />}
+      {target && props && (
+        <Header kind={kindWord(props.kind, strings)} id={idText} />
+      )}
       <TabList label={strings.t(M.views)} data-inspector-tabs="">
         {(["properties", "bindings"] as const).map((t) => (
           <Tab
@@ -334,7 +327,7 @@ export function InspectorPanel(_: PanelProps) {
                     "element",
                     <PropertyField
                       path={entry.path}
-                      label={labelForPath(strings, entry.path)}
+                      label={propertyWord(strings, entry.path)}
                       provenance
                     />,
                   )
@@ -468,7 +461,7 @@ function PropertyRow(props: {
       data-schema="none"
     >
       <label className="text-note text-muted-foreground">
-        {labelForPath(strings, entry.path)}
+        {propertyWord(strings, entry.path)}
       </label>
       {entry.value === null || entry.value === undefined ? (
         // SDK Phase 3 — `PropertyEntry.value: Option<Value>` lands a
@@ -501,7 +494,7 @@ function ValueEditor(props: { value: Value; onCommit: (v: Value) => void }) {
       );
     case "colorRef":
       return (
-        <ColorPicker
+        <SwatchField
           value={value.value}
           onCommit={(next) =>
             onCommit({ type: "colorRef", value: next } as Value)
@@ -560,27 +553,6 @@ function TransformEditor(props: {
       ))}
     </div>
   );
-}
-
-function labelForPath(strings: Strings, path: PropertyPath): string {
-  switch (path) {
-    case "frameBounds":
-      return strings.t(M.bounds);
-    case "frameTransform":
-      return strings.t(M.transform);
-    case "frameFillColor":
-      return strings.t(M.fill);
-    case "frameStrokeColor":
-      return strings.t(M.stroke);
-    case "frameStrokeWeight":
-      return strings.t(M.weight);
-    case "frameOpacity":
-      return strings.t(M.opacity);
-    case "frameFillRule":
-      return strings.t(M.fillRule);
-    default:
-      return path;
-  }
 }
 
 async function commit(

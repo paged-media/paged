@@ -79,19 +79,24 @@ const M = defineMessages("draw.repeatPanel", {
   buildHint: "Build a {kind} repeat from the selection",
   selectArtwork: "Select artwork first",
   kinds: "Repeat kind",
-  totalPositions: "Total positions (the original is one)",
+  totalPositions: "Positions",
+  radialNote:
+    "The original is one of the positions. An arc of 360° makes a full ring.",
+  gridNote: "A negative gap lets the copies overlap.",
+  mirrorNote:
+    "90° is a vertical axis. Without an offset the axis is the artwork's edge.",
   radius: "Radius",
   startAngle: "Start angle",
-  arc: "Arc (360° = full ring)",
+  arc: "Arc",
   rotate: "Rotate copies with the arc",
   columns: "Columns",
   rows: "Rows",
-  hSpacing: "Horizontal gap (negative overlaps)",
-  vSpacing: "Vertical gap (negative overlaps)",
+  hSpacing: "Horizontal gap",
+  vSpacing: "Vertical gap",
   flipColumns: "Flip odd columns",
   flipRows: "Flip odd rows",
-  axisAngle: "Axis angle (90° = vertical)",
-  axisOffset: "Axis offset (blank = the edge)",
+  axisAngle: "Axis angle",
+  axisOffset: "Axis offset",
   frame: "Frame",
   clip: "Clip copies to frame",
   keepOnPage: "Keep copies on the page",
@@ -380,6 +385,7 @@ export function makeRepeatPanel(host: BundleHost): {
               (b) => setDraft({ ...draft, rotateInstances: b }),
               "rotateInstances",
             )}
+            <div className="pg-panel-note">{s.t(M.radialNote)}</div>
           </>
         )}
 
@@ -425,6 +431,7 @@ export function makeRepeatPanel(host: BundleHost): {
               (b) => setDraft({ ...draft, flipRows: b }),
               "flipRows",
             )}
+            <div className="pg-panel-note">{s.t(M.gridNote)}</div>
           </>
         )}
 
@@ -444,6 +451,7 @@ export function makeRepeatPanel(host: BundleHost): {
               "offsetPt",
               { length: true },
             )}
+            <div className="pg-panel-note">{s.t(M.mirrorNote)}</div>
           </>
         )}
 

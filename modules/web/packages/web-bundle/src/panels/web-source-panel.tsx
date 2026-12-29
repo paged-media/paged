@@ -263,6 +263,22 @@ export function previewFontBadge(
 
 // ----------------------------------------------------------- templates
 
+/** The starter templates in words (web-model keeps them in English). */
+const TEMPLATES: Readonly<Record<string, { name: string; about: string }>> = {
+  empty: { name: S.templateEmpty, about: S.templateEmptyAbout },
+  "title-block": { name: S.templateTitle, about: S.templateTitleAbout },
+  card: { name: S.templateCard, about: S.templateCardAbout },
+  "two-column": { name: S.templateColumns, about: S.templateColumnsAbout },
+};
+const templateWord = (
+  t: (key: string) => string,
+  id: string,
+  part: "name" | "about",
+): string | undefined => {
+  const words = TEMPLATES[id];
+  return words && t(words[part]);
+};
+
 /** The starter-template picker — a vetted, offline, dependency-free seed
  *  set (web-model's `WEB_TEMPLATES`). An empty frame is a poor first
  *  run; the picker seeds the source HTML/CSS from a chosen template. */
@@ -287,11 +303,11 @@ function TemplatePicker({
             key={tpl.id}
             type="button"
             data-web-template={tpl.id}
-            title={tpl.description}
+            title={templateWord(t, tpl.id, "about") ?? tpl.description}
             onClick={() => onSeed(tpl.id)}
             className="pg-outline-button"
           >
-            {tpl.label}
+            {templateWord(t, tpl.id, "name") ?? tpl.label}
           </button>
         ))}
       </div>
@@ -690,7 +706,7 @@ export function makeWebSourcePanel(
               color: "var(--pg-muted-fg)",
             }}
           >
-            {t(S.notWebFrameYet, { kind: target.kind })}
+            {t(S.notWebFrameYet)}
           </p>
           <button
             type="button"

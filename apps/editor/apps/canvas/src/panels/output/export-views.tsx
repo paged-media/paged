@@ -91,7 +91,7 @@ const TARGET_EXTENSIONS: Record<string, readonly string[]> = {
 
 const M = defineMessages("app.cockpitExportViews", {
   outputs: "Outputs",
-  find: "Find a format or file extension",
+  find: "Find a format",
   allFormats: "All formats",
   pluginExports: "Plugin exports",
   rangeNamesNoPage: `"{range}" names no page in this {count}-page document.`,

@@ -94,7 +94,7 @@ const entries = (h: H) =>
   );
 
 describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or proof action", () => {
-  test("New document, Open, Open recent and Help; cancelling Open leaves the focus on Open", async () => {
+  test("Open, Open recent and Help beside the empty page's New document; cancelling Open leaves the focus on Open", async () => {
     const h = await mount("none");
     const opened = h.spyCommand("paged.file.openIdml");
     expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.empty);
@@ -103,7 +103,6 @@ describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or
       ...bar(h).querySelectorAll("[data-bar-entry] button[data-command]"),
     ].map((b) => b.getAttribute("data-command"));
     expect(labels).toEqual([
-      "paged.file.newDialog",
       "paged.file.openIdml",
       "paged.file.openRecent",
       "paged.help.topic.shortcuts",
@@ -128,7 +127,8 @@ describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or
     );
     // Each name once: the button says it, no caption repeats it.
     expect(bar(h).textContent!.match(/No document/g)).toHaveLength(1);
-    expect(bar(h).textContent!.match(/New document/g)).toHaveLength(1);
+    // New document stands on the empty canvas, and only there.
+    expect(bar(h).textContent).not.toContain("New document");
   });
 });
 

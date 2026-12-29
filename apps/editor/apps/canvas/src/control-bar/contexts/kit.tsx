@@ -27,6 +27,8 @@ import { keepFieldKeys } from "@paged-media/panel-kit";
 import type { GradientSummary, SwatchSummary } from "@paged-media/client";
 import {
   BarSelect,
+  isNonePaint,
+  paintName,
   SwatchChooser,
   useChipPaint,
   useCollection,
@@ -36,7 +38,6 @@ import {
 import { useStrings } from "@paged-media/strings";
 import { useState, type CSSProperties, type ReactNode } from "react";
 
-import { paintName } from "../paint-name";
 import { OB } from "./messages";
 
 type Prop = ReturnType<typeof useObjectProperty>;
@@ -155,15 +156,13 @@ export type PaintState =
   | { kind: "mixed" }
   | { kind: "unread" };
 
-const NONE_REFS = new Set(["Swatch/None", "None", ""]);
-
 /** The paint a colour field holds. None and Mixed are distinct states. */
 export function paintOf(field: Pick<Prop, "state">): PaintState {
   const s = field.state;
   if (s.state === "mixed") return { kind: "mixed" };
   if (s.state !== "value") return { kind: "unread" };
   const v = s.value;
-  if (v === null || (typeof v === "string" && NONE_REFS.has(v)))
+  if (v === null || (typeof v === "string" && isNonePaint(v)))
     return { kind: "none" };
   return typeof v === "string"
     ? { kind: "swatch", ref: v }

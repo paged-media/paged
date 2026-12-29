@@ -93,9 +93,12 @@ describe("resolveDropIntent", () => {
   });
 
   test("a locked frame is not filled: the picture is placed on top", () => {
-    expect(
-      resolveDropIntent(input([png], { ...EMPTY_FRAME, locked: true })).intent,
-    ).toBe("place");
+    const drop = resolveDropIntent(
+      input([png], { ...EMPTY_FRAME, locked: true }),
+    );
+    expect(drop.intent).toBe("place");
+    // The ghost says why it does not go into the frame.
+    expect(drop.reason).toContain("locked");
   });
 
   test("a picture on the pasteboard is placed there", () => {

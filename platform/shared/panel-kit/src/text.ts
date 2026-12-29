@@ -95,10 +95,33 @@ function known(
 
 const nothing = () => t(M.nothing);
 
+const COLLECTIONS =
+  "Story|Color|Swatch|Gradient|ColorGroup|StrokeStyle|ParagraphStyle|" +
+  "CharacterStyle|ObjectStyle|TableStyle|CellStyle|Layer|Spread|Page|" +
+  "MasterSpread|TextFrame|Rectangle|Oval|Polygon|GraphicLine|Group|Table";
+/** What only the engine's own language has: an id (`Story/u0`, `u1f3`), a
+ *  printed value (`TextFrame("u3")`, `Some(4)`), a path of its code. */
+const INTERNAL = new RegExp(
+  [
+    `\\b(?:${COLLECTIONS})/`,
+    "\\bu(?=[0-9a-f]*\\d)[0-9a-f]+\\b",
+    '\\b[A-Z]\\w*\\((?:"|\\w)',
+    "\\w::\\w",
+    "\\bx-paged:",
+  ].join("|"),
+);
+
+/** Whether `text` is the engine speaking to its developers: a message
+ *  shows a plain sentence instead, and keeps this for its details. */
+export function isInternalText(text: string): boolean {
+  return INTERNAL.test(text);
+}
+
 /** One plain sentence: capitalised, with a full stop. */
 function sentence(text: string): string {
   const trimmed = text.trim();
   if (trimmed.length === 0) return nothing();
+  if (isInternalText(trimmed)) return t(CODES.failed);
   const s = trimmed[0]!.toUpperCase() + trimmed.slice(1);
   return /[.!?)]$/.test(s) ? s : `${s}.`;
 }
@@ -196,4 +219,14 @@ export function refusalText(raw: unknown, subject?: string): string {
   if (/^\w+(?:::\w+)+$|frame mutation failed|not supported on \w+/i.test(text))
     return engineWhat(text, subject);
   return sentence(text);
+}
+
+/** Why something was refused, where a message already says that it was:
+ *  undefined when the refusal says no more than that. */
+export function refusalReason(
+  raw: unknown,
+  subject?: string,
+): string | undefined {
+  const said = refusalText(raw, subject);
+  return said === t(CODES.failed) || said === nothing() ? undefined : said;
 }

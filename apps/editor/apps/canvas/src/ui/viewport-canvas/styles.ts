@@ -41,7 +41,7 @@ export const pointerReadoutStyle: React.CSSProperties = {
   color: "var(--fg)",
   border: "1px solid var(--border)",
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-3, 12px)",
   whiteSpace: "pre",
   pointerEvents: "none",
 };

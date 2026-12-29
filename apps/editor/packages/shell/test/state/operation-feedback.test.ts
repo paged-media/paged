@@ -74,6 +74,20 @@ describe("an error says what, why, whether anything changed, and what next (UXI-
       "Could not move 2 objects: their layer is locked. Nothing changed. Unlock layer.",
     );
   });
+  test("a reason in the engine's own language stands behind Details, not in the sentence", () => {
+    const report = {
+      action: "move the text",
+      outcome: "blocked",
+      document: "unchanged",
+      reason: "Offset 20 in story Story/u0 is past its end",
+    } as const;
+    expect(wordFeedback(report).sentence).toBe(
+      "Could not move the text. Nothing changed.",
+    );
+    const feedback = createOperationFeedback();
+    feedback.report(report);
+    expect(feedback.snapshot().toasts[0]!.report.detail).toBe(report.reason);
+  });
   test("a changed document says so; an unknown one says nothing", () => {
     expect(
       wordFeedback({

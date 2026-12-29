@@ -80,7 +80,7 @@ const M = defineMessages("app.scriptEditor", {
   askLabel: "Ask Claude to write a script",
   stop: "Stop",
   ask: "Ask",
-  engine: "JS — embedded Boa",
+  engine: "JavaScript",
   running: "running…",
   run: "Run ▶",
   source: "Script source",

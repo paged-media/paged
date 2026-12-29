@@ -92,7 +92,6 @@ export {
 export { NumberInput, type NumberInputProps } from "./inputs/NumberInput";
 export { LengthInput, type LengthInputProps } from "./inputs/LengthInput";
 export { BoundsInput, type BoundsInputProps } from "./inputs/BoundsInput";
-export { ColorPicker, type ColorPickerProps } from "./inputs/ColorPicker";
 export { KitSelect, type KitSelectProps } from "./inputs/KitSelect";
 export {
   ChoiceSelect,

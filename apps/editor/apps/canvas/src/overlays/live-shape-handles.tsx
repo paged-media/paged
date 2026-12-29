@@ -72,6 +72,7 @@ import { onDocumentChange } from "@paged-media/client";
 import { cornerPresetOps, type CornerStyleToken } from "@paged-media/helpers";
 import {
   useCanvasClient,
+  useHeldPress,
   useSelection,
   useTool,
   type OverlayContribution,
@@ -500,6 +501,9 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
     p: Preview;
   } | null>(null);
   const startDrag = useWidgetDrag();
+  // The dots stand where the object was committed: while it is moved,
+  // resized or turned they would stay behind.
+  const press = useHeldPress();
   const only = elementSelection.length === 1 ? elementSelection[0]! : null;
   const key = only ? `${only.kind}:${only.id}` : "";
 
@@ -514,7 +518,7 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
   // 311), so a context that holds no Selection tool still reaches them.
   // The side, star, pie and preset widgets stay the Selection tool's.
   const cornersOnly = pathEditMode;
-  if (!s || !only || !selecting || key !== `${s.id.kind}:${s.id.id}`) {
+  if (!s || !only || !selecting || press || key !== `${s.id.kind}:${s.id.id}`) {
     return <g data-live-shape-handles="" data-count={0} />;
   }
   const pr = props.pageRects.get(s.pageId);

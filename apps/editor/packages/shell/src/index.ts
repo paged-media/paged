@@ -211,6 +211,7 @@ export {
   modifierHintsAlways,
   setModifierHintsAlways,
 } from "./overlays/modifier-hints";
+export { heldPressOf, useHeldPress, type HeldPress } from "./state/held-press";
 export {
   nextAbove,
   nextBelow,

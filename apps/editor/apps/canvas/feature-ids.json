@@ -7316,6 +7316,11 @@
       "owner": "editor"
     },
     {
+      "id": "menu:Edit/Settings/All settings…",
+      "kind": "menu",
+      "owner": "editor"
+    },
+    {
       "id": "menu:Edit/Settings/Appearance/As the system",
       "kind": "menu",
       "owner": "editor"
@@ -7392,11 +7397,6 @@
     },
     {
       "id": "menu:Edit/Settings/Tab hides panels (InDesign)",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
-      "id": "menu:Edit/Settings…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -11881,6 +11881,12 @@
     {
       "id": "menu:Edit/Settings/Direct Layout workspace (preview)",
       "replacement": null,
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
+    },
+    {
+      "id": "menu:Edit/Settings…",
+      "replacement": "menu:Edit/Settings/All settings…",
       "deprecatedIn": "0.93.0",
       "removeIn": "0.95.0"
     },

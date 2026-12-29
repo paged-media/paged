@@ -220,7 +220,10 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
           : named
             ? t(DROP.place, { name })
             : t(DROP.placeUnnamed),
-      reason: null,
+      reason:
+        target.kind === "frame" && target.graphic && target.locked
+          ? t(DROP.lockedFrame)
+          : null,
       provisional: !named,
     };
   }

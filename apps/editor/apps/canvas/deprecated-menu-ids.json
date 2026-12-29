@@ -2994,6 +2994,12 @@
       "replacement": null,
       "deprecatedIn": "0.93.0",
       "removeIn": "0.95.0"
+    },
+    {
+      "id": "menu:Edit/Settings…",
+      "replacement": "menu:Edit/Settings/All settings…",
+      "deprecatedIn": "0.93.0",
+      "removeIn": "0.95.0"
     }
   ]
 }

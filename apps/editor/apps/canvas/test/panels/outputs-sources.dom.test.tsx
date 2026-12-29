@@ -258,9 +258,7 @@ describe("Outputs (paged.outputs)", () => {
     const search = h.root.querySelector<HTMLInputElement>(
       "[data-outputs-search]",
     )!;
-    expect(search.getAttribute("aria-label")).toBe(
-      "Find a format or file extension",
-    );
+    expect(search.getAttribute("aria-label")).toBe("Find a format");
     const shown = () =>
       [...h.root.querySelectorAll("[data-output-nav]")].map((r) =>
         r.getAttribute("data-output-nav"),

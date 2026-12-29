@@ -41,6 +41,7 @@
 // and the Problems panel lists `problems`. Extensions reach it through the
 // contract's `host.notify` (extensions ADR "host.notify").
 
+import { isInternalText } from "@paged-media/panel-kit";
 import { useSyncExternalStore } from "react";
 import type { ElementId } from "@paged-media/client";
 import type { Notification } from "@paged-media/plugin-api";
@@ -245,6 +246,20 @@ const capital = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
  *  template adds one). */
 const fragment = (s: string) => s.trim().replace(/[.\s]+$/, "");
 
+/** `report` with a reason a user can read: the engine's own language goes
+ *  behind "Details", and the headline says only what did not happen. */
+function readable(report: OperationReport): OperationReport {
+  const { reason, detail } = report;
+  if (!reason || !isInternalText(reason)) return report;
+  return {
+    ...report,
+    reason: undefined,
+    detail: detail?.includes(reason)
+      ? detail
+      : [detail, reason].filter(Boolean).join("\n"),
+  };
+}
+
 /** Word a report (UXI-FBK-002). `t` is the editor's translator. */
 export function wordFeedback(
   report: OperationReport,
@@ -254,7 +269,8 @@ export function wordFeedback(
   ) => string = translate,
 ): WordedFeedback {
   const action = report.action;
-  const reason = report.reason ? fragment(report.reason) : "";
+  const why = readable(report).reason;
+  const reason = why ? fragment(why) : "";
   const p = { action, reason };
   let headline: string;
   if (report.title) headline = report.title;
@@ -407,7 +423,8 @@ export function createOperationFeedback(
   };
 
   return {
-    report(report) {
+    report(given) {
+      const report = readable(given);
       const text = wordFeedback(report, t);
       const key = keyOf(report);
       const at = now();

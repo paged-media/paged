@@ -98,7 +98,7 @@ const M = defineMessages("draw.imageTracePanel", {
   maxColors: "Colors (0 = automatic)",
   grayscale: "Grays only",
   threshold: "Threshold",
-  speckle: "Ignore areas smaller than (px)",
+  speckle: "Smallest area (px)",
   ignoreWhite: "Ignore white",
   live: "Re-trace on link change",
   liveOn:

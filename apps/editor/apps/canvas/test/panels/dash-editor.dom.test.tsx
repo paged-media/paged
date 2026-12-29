@@ -22,19 +22,41 @@
 // back that follows the selection. Each write is read back from the model.
 
 import { afterEach, describe, expect, test } from "bun:test";
+import type { Mutation } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 import { fireEvent } from "@testing-library/react";
 
 import { StrokePanel } from "../../src/panels/appearance/stroke-panel";
-import { richScene, type RichScene } from "./fixtures";
+import {
+  apply,
+  richScene,
+  type RichScene,
+  type SceneBuilder,
+} from "./fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "./harness";
 
 afterEach(unmountAll);
 
 type H = PanelHarness<RichScene>;
 
-const mount = () =>
-  mountPanel(StrokePanel, { id: "paged.stroke", scene: richScene });
+/** The rich scene, and a swatch called Paper. */
+const scene: SceneBuilder<RichScene> = async (ctx) => {
+  const s = await richScene(ctx);
+  await apply(ctx.client, {
+    op: "createSwatch",
+    args: {
+      spec: {
+        name: "Paper",
+        space: "CMYK",
+        value: [0, 0, 0, 0],
+        model: "Process",
+      },
+    },
+  } as unknown as Mutation);
+  return s;
+};
+
+const mount = () => mountPanel(StrokePanel, { id: "paged.stroke", scene });
 
 const addr = (id: { kind: string; id: unknown }) => `${id.kind}:${id.id}`;
 
@@ -157,19 +179,21 @@ describe("DL-18.22 — Stroke: the pattern and its gap colour survive solid and 
     expect(await dashOf(h)).toEqual({ type: "lengths", value: [6, 3] });
     // The gap is there to colour now: Paper.
     expect(h.hasField("frameStrokeGapColor")).toBe(true);
+    // The document's Paper, chosen by its name.
+    const swatches = () =>
+      h.field("frameStrokeGapColor").querySelectorAll("[data-swatch-id]");
     await h.click(
       h
         .field("frameStrokeGapColor")
-        .querySelector<HTMLElement>("[data-color-picker-face]")!,
+        .querySelector<HTMLElement>("[data-swatch-field-face]")!,
     );
-    await h.typeInto(
-      h
-        .field("frameStrokeGapColor")
-        .querySelector<HTMLInputElement>("[data-color-picker-editor] input")!,
-      "Color/Paper",
-    );
+    const paper = [...swatches()].find(
+      (o) => o.querySelector("[data-swatch-name]")?.textContent === "Paper",
+    )!;
+    await h.click(paper);
+    const paperId = paper.getAttribute("data-swatch-id")!;
     const gap = await h.get(addr(h.scene.rect), "frameStrokeGapColor");
-    expect(JSON.stringify(gap)).toContain("Paper");
+    expect(gap).toEqual({ type: "colorRef", value: paperId } as never);
     expect(arrows()).toBe(false);
 
     // Solid, then dashed again.
@@ -189,9 +213,9 @@ describe("DL-18.22 — Stroke: the pattern and its gap colour survive solid and 
     expect(
       h
         .field("frameStrokeGapColor")
-        .querySelector("[data-color-picker]")
+        .querySelector("[data-swatch-field]")
         ?.getAttribute("data-value"),
-    ).toBe("Color/Paper");
+    ).toBe(paperId);
     expect(badge()?.getAttribute("data-stroke-path")).toBe("closed");
     expect(arrows()).toBe(false);
   });

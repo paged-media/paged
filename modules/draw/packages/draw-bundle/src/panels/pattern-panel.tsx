@@ -95,9 +95,9 @@ const M = defineMessages("draw.patternPanel", {
   layoutGrid: "Grid",
   layoutBrick: "Brick by row",
   layoutHex: "Hex",
-  hSpacing: "Horizontal gap (negative overlaps)",
-  vSpacing: "Vertical gap (negative overlaps)",
-  rowShift: "Row shift (brick and hex)",
+  hSpacing: "Horizontal gap",
+  vSpacing: "Vertical gap",
+  rowShift: "Row shift",
   copies: "Copies",
   columns: "Columns",
   rows: "Rows",
@@ -106,7 +106,9 @@ const M = defineMessages("draw.patternPanel", {
   dimPreviewOnlyHint:
     "The copies are dimmed while you edit; the swatch and kept copies are saved at full opacity",
   showTile: "Show tile bounds",
-  overlap: "Overlap (which copy is in front)",
+  overlap: "Overlap",
+  tileNote:
+    "A tile of 0 pt is as large as the artwork. A negative gap lets the copies overlap. Row shift applies to brick and hex.",
   rightInFront: "Right in front",
   leftInFront: "Left in front",
   bottomInFront: "Bottom in front",
@@ -126,8 +128,8 @@ const M = defineMessages("draw.patternPanel", {
   legacy:
     "{count} copies come from an older version that saved no settings. They can be released or deleted, but not re-planned.",
   title: "Pattern options",
-  tileWidth: "Tile width (pt, 0 = artwork)",
-  tileHeight: "Tile height (pt, 0 = artwork)",
+  tileWidth: "Tile width",
+  tileHeight: "Tile height",
   saveSwatchHint:
     "Save this pattern as a pattern swatch with the settings above (an earlier save is updated)",
   saveRemove: "Save swatch and remove copies",
@@ -408,6 +410,8 @@ export function makePatternPanel(host: BundleHost): {
           "offset",
           { step: 5, suffix: "%", min: 0, max: 100 },
         )}
+
+        <div className="pg-panel-note">{s.t(M.tileNote)}</div>
 
         <div className="pg-panel-heading">{s.t(M.copies)}</div>
         {numberRow(

@@ -55,10 +55,11 @@ export const sectionOrder: CSSProperties = {
   fontWeight: 600,
 };
 
+/** A long name takes a second line. */
 export const sectionWords: CSSProperties = {
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  textAlign: "start",
 };
 
 export const sectionName: CSSProperties = { minWidth: 0 };

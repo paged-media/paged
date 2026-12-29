@@ -75,6 +75,8 @@ import {
   openStyleOptions,
   type StyleFamily,
 } from "../styles/style-options-target";
+import { kindWord } from "../../ui/object-tree-model";
+import { propertyWord } from "../property-words";
 import { xrayReturnOf, type XRayReturn } from "./xray-return";
 
 const M = defineMessages("app.xrayPanel", {
@@ -444,7 +446,7 @@ function ItemSection({ x }: { x: Explanation }) {
     <Section id="item" title={t(M.item)}>
       <div data-xray-kind={x.kind}>
         {x.name ? `${x.name} · ` : ""}
-        {x.kind}
+        {kindWord(x.kind, strings)}
       </div>
       <div data-xray-page={x.page ? x.page.index : "none"} style={muted}>
         {x.page ? t(M.page, { n: x.page.name }) : t(M.pasteboard)}
@@ -686,7 +688,9 @@ function PropertyRow({
       style={{ display: "flex", flexDirection: "column", padding: "2px 0" }}
     >
       <div className="pg-row">
-        <span style={{ ...muted, minWidth: 120 }}>{p.property}</span>
+        <span style={{ ...muted, minWidth: 120 }}>
+          {propertyWord(strings, p.property)}
+        </span>
         <span style={{ fontFamily: font.mono, flex: 1 }}>
           {formatValue(p.value, p.unit)}
         </span>

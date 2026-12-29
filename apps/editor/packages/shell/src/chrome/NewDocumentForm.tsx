@@ -203,7 +203,7 @@ export default function NewDocumentForm({ onClose }: { onClose(): void }) {
     testId: string,
     min = 0,
   ) => (
-    <span data-new-document-field={testId} style={{ minWidth: 0 }}>
+    <span data-new-document-field={testId} className="grid min-w-0">
       <LengthInput
         aria-label={label}
         valuePt={valuePt}
@@ -227,7 +227,7 @@ export default function NewDocumentForm({ onClose }: { onClose(): void }) {
         </DialogHeader>
         <div style={bodyStyle}>
           {/* Purpose: the categories and their presets. */}
-          <div style={{ minWidth: 0 }}>
+          <div className="flex min-w-0 flex-col gap-2">
             <TabList label={strings.t(M.purpose)}>
               {PRESET_CATEGORIES.map((c) => (
                 <Tab
@@ -565,11 +565,12 @@ const presetStyle = (on: boolean): React.CSSProperties => ({
   gap: 2,
   padding: "8px 10px",
   borderRadius: "var(--radius-md)",
-  border: `1px solid ${on ? "var(--pg-primary)" : "var(--chrome-border)"}`,
-  background: on
-    ? "color-mix(in srgb, var(--pg-primary) 12%, transparent)"
-    : "transparent",
-  color: "var(--pg-fg)",
+  // The chosen preset wears the colours of a chosen thing, and a ring of
+  // its own beside the hue.
+  border: `1px solid ${on ? "var(--pg-selected-ref-fg)" : "var(--pg-field-outline)"}`,
+  boxShadow: on ? "inset 0 0 0 1px var(--pg-selected-ref-fg)" : "none",
+  background: on ? "var(--pg-selected-ref)" : "transparent",
+  color: on ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
   fontSize: "var(--dock-text)",
   fontFamily: "var(--font-sans)",
   textAlign: "left",
@@ -580,7 +581,7 @@ const presetSizeStyle: React.CSSProperties = {
   fontFamily: "var(--font-value)",
   fontSize: "var(--dock-text-2)",
   fontVariantNumeric: "tabular-nums",
-  color: "var(--pg-muted-fg)",
+  opacity: 0.85,
 };
 
 const hintStyle: React.CSSProperties = {
@@ -608,7 +609,7 @@ const summaryStyle: React.CSSProperties = {
 const pairStyle: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "1fr 1fr",
-  columnGap: 12,
+  gap: "0 12px",
 };
 
 const groupLabelStyle: React.CSSProperties = {

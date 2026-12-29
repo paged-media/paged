@@ -85,7 +85,7 @@ const M = defineMessages("app.crossReferencesPanel", {
   empty: "No cross-references in this document.",
   update: "Update cross-references",
   referTo: "Refer to…",
-  search: "Search headings and destinations",
+  search: "Find a heading",
   noTargets: "No headings or named destinations match.",
   headingTarget: "Heading · page {folio}",
   anchorTarget: "Destination",

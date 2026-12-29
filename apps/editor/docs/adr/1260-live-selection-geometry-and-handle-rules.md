@@ -88,6 +88,12 @@ drawing press off the page and a drag at the edge of the window did nothing and 
 19. **Backspace and Delete take back the Pen's last point** while it draws. The path drawn before is
     left alone.
 
+### The hint strip
+
+- While the selection is moved, resized or turned, the strip names the keys of that drag (Keep the
+  proportions, From the center, Steps of 15°), then the tool's again. The canvas says which drag
+  runs (`state/held-press.ts`). The strip stands below the names of the pages.
+
 ### Wheel and pages
 
 20. **One notch of a mouse wheel zooms by 1.25**, the step of the Zoom tool's click; it was about

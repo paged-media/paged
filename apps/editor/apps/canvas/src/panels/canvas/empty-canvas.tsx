@@ -28,9 +28,10 @@
 // every format the editor opens, the importers' included. And where the
 // files go (the privacy line, below).
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { DocumentEntry } from "@paged-media/repository";
 import {
+  Icon,
   PAGED_FILE_NEW_DIALOG,
   PAGED_FILE_OPEN_IDML,
   getLibrary,
@@ -69,6 +70,7 @@ const M = defineMessages("app.emptyCanvas", {
   allFormats: "All file types",
   samples: "Sample documents",
   samplePages: "{count} pages",
+  moreSamples: "More samples",
   sampleOpening: "Downloading {name}…",
   privacy:
     "Files you open are read in this browser and are not uploaded. Before a request goes to Claude, the editor lists what leaves this device and waits for you to agree.",
@@ -237,7 +239,7 @@ export function EmptyCanvas() {
           </button>
         </div>
         {recent.length > 0 && paged && (
-          <div style={{ marginTop: 18, textAlign: "left" }}>
+          <div style={{ marginTop: 18 }}>
             <p style={headingStyle}>{strings.t(M.recent)}</p>
             <ul style={listStyle} data-empty-recent>
               {recent.map((d) => (
@@ -260,7 +262,7 @@ export function EmptyCanvas() {
           </div>
         )}
         {samples.length > 0 && paged && (
-          <div style={{ marginTop: 18, textAlign: "left" }}>
+          <div style={{ marginTop: 18 }}>
             <div style={{ display: "flex", gap: 12 }}>
               <p style={headingStyle}>{strings.t(M.samples)}</p>
               <p role="status" data-empty-sample-opening style={openingStyle}>
@@ -269,7 +271,7 @@ export function EmptyCanvas() {
                   : ""}
               </p>
             </div>
-            <ul style={samplesStyle} data-empty-samples>
+            <SampleRow label={strings.t(M.moreSamples)}>
               {samples.map((s) => (
                 <li key={s.id}>
                   <button
@@ -304,7 +306,7 @@ export function EmptyCanvas() {
                   </button>
                 </li>
               ))}
-            </ul>
+            </SampleRow>
             <SampleNotice style={formatsStyle} />
           </div>
         )}
@@ -326,21 +328,95 @@ export function EmptyCanvas() {
   );
 }
 
+/** The covers in one row. Where it goes on past the edge, it fades there
+ *  and a button moves it on; at its end both are gone. */
+function SampleRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  const list = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const look = () =>
+      setMore(Math.abs(el.scrollLeft) + el.clientWidth < el.scrollWidth - 4);
+    look();
+    const size =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(look);
+    size?.observe(el);
+    el.addEventListener("scroll", look, { passive: true });
+    return () => {
+      size?.disconnect();
+      el.removeEventListener("scroll", look);
+    };
+  }, [children]);
+  const onward = () => {
+    const el = list.current;
+    if (!el) return;
+    const away = getComputedStyle(el).direction === "rtl" ? -1 : 1;
+    el.scrollBy({ left: away * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  return (
+    <div style={{ position: "relative" }}>
+      <ul
+        ref={list}
+        style={{ ...samplesStyle, ...(more ? fadingStyle : null) }}
+        data-empty-samples
+        data-more={more ? "" : undefined}
+      >
+        {children}
+      </ul>
+      {more && (
+        <button
+          type="button"
+          data-empty-samples-more
+          aria-label={label}
+          title={label}
+          className="pg-outline-button"
+          style={moreStyle}
+          onClick={onward}
+        >
+          <Icon name="ui-chevron-right" size={16} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+const fadingStyle: React.CSSProperties = {
+  maskImage: "linear-gradient(to right, #000 78%, transparent)",
+};
+
+const moreStyle: React.CSSProperties = {
+  position: "absolute",
+  insetInlineEnd: 0,
+  top: 58,
+  width: 32,
+  padding: 0,
+  background: "var(--pg-panel, var(--pg-bg))",
+};
+
 const emptyStyle: React.CSSProperties = {
   width: "100%",
   height: "100%",
   display: "flex",
   padding: 16,
   overflow: "auto",
+  fontSize: "var(--dock-text)",
   background: "var(--canvas-surround)",
 };
 
 // `minWidth: 0`: the row of covers would otherwise hold the column at its
 // widest, past the edges of a phone's canvas.
 const bodyStyle: React.CSSProperties = {
-  maxWidth: 440,
+  width: 520,
+  maxWidth: "100%",
   minWidth: 0,
-  textAlign: "center",
+  textAlign: "start",
   margin: "auto",
 };
 
@@ -348,11 +424,11 @@ const actionsStyle: React.CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
   gap: 8,
-  justifyContent: "center",
 };
 
 const titleStyle: React.CSSProperties = {
   fontSize: "var(--dock-text)",
+  fontWeight: 600,
   color: "var(--pg-fg)",
   margin: "0 0 12px",
 };
@@ -392,9 +468,9 @@ const sampleStyle: React.CSSProperties = {
   padding: 0,
   color: "var(--pg-fg)",
   fontSize: "var(--dock-text)",
-  textAlign: "left",
+  textAlign: "start",
   cursor: "pointer",
-  width: 96,
+  width: 112,
   flex: "none",
 };
 

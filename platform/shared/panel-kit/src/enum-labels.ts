@@ -26,7 +26,9 @@
 // table does not know falls back to `humaniseIdentifier`, so no field
 // can show a camel-cased id again.
 
-const ENUM_MEMBER_LABELS: Readonly<Record<string, string>> = {
+import { defineMessages, t } from "@paged-media/strings";
+
+const M = defineMessages("option", {
   // Paragraph alignment, as Paragraph Style Options ▸ Indents and
   // Spacing words it (the same members serve tab and vertical alignment)
   LeftAlign: "Left",
@@ -203,7 +205,55 @@ const ENUM_MEMBER_LABELS: Readonly<Record<string, string>> = {
   RelativeColorimetric: "Relative colorimetric",
   AbsoluteColorimetric: "Absolute colorimetric",
   LAB: "Lab",
-};
+  // Words that read as they are written, listed for their translation
+  Across: "Across",
+  Along: "Along",
+  Within: "Within",
+  NonZero: "Non zero",
+  EvenOdd: "Even odd",
+  None: "None",
+  Normal: "Normal",
+  Off: "Off",
+  Color: "Color",
+  Hue: "Hue",
+  Saturation: "Saturation",
+  Luminosity: "Luminosity",
+  Multiply: "Multiply",
+  Screen: "Screen",
+  Overlay: "Overlay",
+  Darken: "Darken",
+  Lighten: "Lighten",
+  Difference: "Difference",
+  Exclusion: "Exclusion",
+  Dissolve: "Dissolve",
+  Linear: "Linear",
+  Radial: "Radial",
+  BothSides: "Both sides",
+  LeftSide: "Left side",
+  RightSide: "Right side",
+  LargestArea: "Largest area",
+  SideTowardsSpine: "Side towards spine",
+  SideAwayFromSpine: "Side away from spine",
+  Anywhere: "Anywhere",
+  Anchored: "Anchored",
+  Superscript: "Superscript",
+  Subscript: "Subscript",
+  Metrics: "Metrics",
+  Optical: "Optical",
+  Emboss: "Emboss",
+  Up: "Up",
+  Down: "Down",
+  Corner: "Corner",
+  Rounded: "Rounded",
+  Diffusion: "Diffusion",
+  Sharp: "Sharp",
+  Smooth: "Smooth",
+  Process: "Process",
+  Spot: "Spot",
+  SpineOrigin: "Spine origin",
+  PageOrigin: "Page origin",
+  SpreadOrigin: "Spread origin",
+});
 
 /**
  * Words for an identifier the engine uses as a value: an IDML reference
@@ -234,5 +284,7 @@ export function humaniseIdentifier(id: string): string {
 
 /** The words a select shows for one enum member (see the header). */
 export function enumMemberLabel(member: string): string {
-  return ENUM_MEMBER_LABELS[member] ?? humaniseIdentifier(member);
+  return Object.hasOwn(M, member)
+    ? t(M[member as keyof typeof M])
+    : humaniseIdentifier(member);
 }

@@ -115,7 +115,8 @@ const M = defineMessages("draw.pathOptionsPanel", {
     "Replaces each selected open path with its outline, its width running from the start through the middle to the end. The outline is a filled shape and cannot be edited as a stroke again; closed and compound paths are left as they are.",
   ownStroke: "{width} pt · {cap} cap · {join} join · miter limit {miterLimit}",
   fromPath: "From the path",
-  offsetDelta: "Offset (pt, negative shrinks)",
+  offsetDelta: "Offset (pt)",
+  offsetNote: "A negative offset shrinks the path.",
   joins: "Joins",
   miterLimit: "Miter limit",
   tolerance: "Tolerance (pt)",
@@ -586,6 +587,7 @@ export function makePathOptionsPanel(host: BundleHost): {
               {numberRow("offset", "delta", s.t(M.offsetDelta), {
                 step: 0.5,
               })}
+              <div className="pg-panel-note">{s.t(M.offsetNote)}</div>
               {selectRow("offset", "join", s.t(M.joins), tokens(STROKE_JOINS))}
               {numberRow("offset", "miterLimit", s.t(M.miterLimit), {
                 step: 0.5,

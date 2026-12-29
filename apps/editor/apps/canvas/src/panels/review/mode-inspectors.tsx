@@ -475,6 +475,9 @@ export function OutputReadinessPanel(_props: PanelProps) {
 }
 
 function ReadinessRow({ check }: { check: ReadinessCheck }) {
+  // A check the job does not need is no failure: a dot, as one that has not
+  // run.
+  const idle = check.pass === false && !check.required;
   const seam = check.pass == null;
   const unknown = check.pass === "unknown";
   return (
@@ -491,7 +494,7 @@ function ReadinessRow({ check }: { check: ReadinessCheck }) {
         opacity: seam ? 0.55 : 1,
       }}
     >
-      {seam ? (
+      {seam || idle ? (
         <span
           style={{
             width: 7,

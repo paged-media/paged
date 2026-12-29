@@ -85,6 +85,7 @@ const M = defineMessages("app.attributesPanel", {
   noLabels: "No labels on this object.",
   onlyPagedLabels: "Only x-paged: labels are written here",
   addLabel: "Add label",
+  labelName: "Label name",
   path: "Path",
   layer: "Layer",
 });
@@ -262,7 +263,8 @@ function LabelsSection() {
       <div className="flex items-center gap-[5px] pb-1">
         <input
           data-label-new-key=""
-          placeholder="x-paged:plugin.id"
+          placeholder={strings.t(M.labelName)}
+          aria-label={strings.t(M.labelName)}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           className="pg-input min-w-0 flex-1"

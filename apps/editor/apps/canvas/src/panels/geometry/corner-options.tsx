@@ -60,6 +60,7 @@ const M = defineMessages("app.cornerOptions", {
   editCorner: "Edit corner",
   type: "Type",
   radius: "Radius",
+  allCorners: "All corners",
   linkCorners: "Link corners",
   linkNote: "Linking will copy {radius} to the other three corners.",
   linkNoteType:
@@ -264,7 +265,7 @@ export function CornerOptions() {
             {strings.t(M.editCorner)}
           </span>
           <span data-corner-edited={edit} style={{ color: "var(--pg-fg)" }}>
-            {linked ? strings.t(M.linkCorners) : strings.t(CORNER_NAMES[edit])}
+            {linked ? strings.t(M.allCorners) : strings.t(CORNER_NAMES[edit])}
           </span>
         </div>
       </div>

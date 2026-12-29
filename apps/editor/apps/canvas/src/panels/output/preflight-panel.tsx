@@ -66,6 +66,7 @@ import { PrintCheck } from "./print-check";
 const M = defineMessages("app.cockpitPreflightPanel", {
   title: "Preflight",
   embeddedPicture: "Embedded picture",
+  placedTimes: "{count} placed",
   outputCheck: "Output check",
   validateHint:
     "Exports the job's PDF through the real pipeline and reports its " +
@@ -373,30 +374,20 @@ export function PreflightPanel() {
           />
         ) : links && links.length > 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {links.map((l, i) => (
+            {linkRows(links).map((r) => (
               <div
-                key={`${l.hostSelfId}-${i}`}
-                data-preflight-link
-                className="pg-ui-xs"
-                style={{
-                  display: "flex",
-                  gap: 6,
-                  alignItems: "baseline",
-                  minWidth: 0,
-                }}
+                key={r.key}
+                data-preflight-link={r.count}
+                className="pg-ui-xs flex min-w-0 items-baseline gap-2"
               >
-                <span className="pg-mono-meta" style={{ flexShrink: 0 }}>
-                  {l.hostKind}
+                <span className="min-w-0 flex-1 truncate">
+                  {r.name ?? strings.t(M.embeddedPicture)}
                 </span>
-                <span
-                  style={{
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {fileNameOf(l.uri) ?? strings.t(M.embeddedPicture)}
-                </span>
+                {r.count > 1 && (
+                  <span className="shrink-0">
+                    {strings.t(M.placedTimes, { count: r.count })}
+                  </span>
+                )}
               </div>
             ))}
           </div>
@@ -418,6 +409,25 @@ export function PreflightPanel() {
       </CockpitSection>
     </div>
   );
+}
+
+/** The links by their file: a file placed twice, or the pictures without a
+ *  file, make one row with a count. */
+function linkRows(
+  links: readonly LinkSummary[],
+): Array<{ key: string; name: string | null; count: number }> {
+  const rows = new Map<
+    string,
+    { key: string; name: string | null; count: number }
+  >();
+  for (const l of links) {
+    const name = fileNameOf(l.uri);
+    const key = name === null ? "" : l.uri;
+    const row = rows.get(key);
+    if (row) row.count++;
+    else rows.set(key, { key, name, count: 1 });
+  }
+  return [...rows.values()];
 }
 
 /** The effective-PPI check, from the links collection, which carries each

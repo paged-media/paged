@@ -322,8 +322,9 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
         data-export-dialog
         data-export-status={statusAttr}
         data-export-ready={canExport ? "" : undefined}
-        className="max-w-xl"
-        style={{ maxHeight: "88vh", overflowY: "auto" }}
+        // The title, the sections' names and the buttons stay; what is
+        // between them scrolls.
+        className="flex max-h-[88vh] max-w-xl flex-col"
       >
         <DialogHeader>
           <DialogTitle>{strings.t(EXPORT_PDF.title)}</DialogTitle>
@@ -333,25 +334,30 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
         </DialogHeader>
 
         <SectionNav strings={strings} />
-        <ReviewSection
-          strings={strings}
-          form={form}
-          job={jobName}
-          span={span}
-          fileName={fileName}
-          destination={destination}
-          canChoose={canChoose}
-          onDestination={setDestination}
-          blockers={blockers}
-          warnings={warnings}
-          exporting={exporting}
-        />
-        <PdfJobSettings
-          strings={strings}
-          job={job}
-          exporting={exporting}
-          onFix={openFix}
-        />
+        <div
+          data-export-sections=""
+          className="-mx-6 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6"
+        >
+          <ReviewSection
+            strings={strings}
+            form={form}
+            job={jobName}
+            span={span}
+            fileName={fileName}
+            destination={destination}
+            canChoose={canChoose}
+            onDestination={setDestination}
+            blockers={blockers}
+            warnings={warnings}
+            exporting={exporting}
+          />
+          <PdfJobSettings
+            strings={strings}
+            job={job}
+            exporting={exporting}
+            onFix={openFix}
+          />
+        </div>
         <RunStatus phase={phase} stageText={stageText} />
 
         <DialogFooter>

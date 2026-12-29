@@ -21,38 +21,60 @@
 // Review, Options, Checks. Every section stays in the dialog, read top to
 // bottom; a name scrolls its section into view.
 
+import { Segment, Segments } from "@paged-media/panel-kit";
 import type { Strings } from "@paged-media/strings";
+import { useEffect, useRef, useState } from "react";
 import { EXPORT_PDF } from "../messages";
-import { linkStyle } from "./styles";
 
 const SECTIONS = [
   ["review", EXPORT_PDF.tabReview],
   ["output", EXPORT_PDF.tabOptions],
   ["readiness", EXPORT_PDF.tabChecks],
 ] as const;
+type Step = (typeof SECTIONS)[number][0];
+
+const sectionOf = (root: Element | null | undefined, step: Step) =>
+  root?.querySelector<HTMLElement>(`[data-export-step="${step}"]`) ?? null;
 
 export function SectionNav({ strings }: { strings: Strings }) {
+  const nav = useRef<HTMLElement>(null);
+  const [at, setAt] = useState<Step>("review");
+  // The name of the section at the top of what is scrolled is the one on.
+  useEffect(() => {
+    const dialog = nav.current?.closest("[data-export-dialog]");
+    const pane = dialog?.querySelector<HTMLElement>("[data-export-sections]");
+    if (!pane) return;
+    const follow = () => {
+      const top = pane.getBoundingClientRect().top + 24;
+      const end = pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 1;
+      const passed = SECTIONS.map(([step]) => step).filter((step) => {
+        const section = sectionOf(pane, step);
+        return section && section.getBoundingClientRect().top <= top;
+      });
+      setAt((end ? "readiness" : passed.at(-1)) ?? "review");
+    };
+    pane.addEventListener("scroll", follow, { passive: true });
+    return () => pane.removeEventListener("scroll", follow);
+  }, []);
   return (
-    <nav
-      aria-label={strings.t(EXPORT_PDF.sections)}
-      style={{ display: "flex", gap: 16 }}
-    >
-      {SECTIONS.map(([step, label]) => (
-        <button
-          key={step}
-          type="button"
-          data-export-section={step}
-          onClick={(e) => {
-            const section = e.currentTarget
-              .closest("[data-export-dialog]")
-              ?.querySelector<HTMLElement>(`[data-export-step="${step}"]`);
-            section?.scrollIntoView?.({ block: "start", behavior: "smooth" });
-          }}
-          style={linkStyle}
-        >
-          {strings.t(label)}
-        </button>
-      ))}
+    <nav ref={nav}>
+      <Segments look="views" label={strings.t(EXPORT_PDF.sections)}>
+        {SECTIONS.map(([step, label]) => (
+          <Segment
+            key={step}
+            pressed={at === step}
+            data-export-section={step}
+            onClick={(e) =>
+              sectionOf(
+                e.currentTarget.closest("[data-export-dialog]"),
+                step,
+              )?.scrollIntoView?.({ block: "start", behavior: "smooth" })
+            }
+          >
+            {strings.t(label)}
+          </Segment>
+        ))}
+      </Segments>
     </nav>
   );
 }

@@ -54,6 +54,7 @@
 import { useMemo } from "react";
 
 import {
+  categoryLabel,
   CockpitPanelHeader,
   CockpitSection,
   nativeKey,
@@ -279,7 +280,7 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
         {sections.map(([category, list]) => (
           <CockpitSection
             key={category}
-            title={`${category === "General" ? strings.t(M.general) : category} (${list.length})`}
+            title={`${category === "General" ? strings.t(M.general) : categoryLabel(strings, category)} (${list.length})`}
           >
             <div data-shortcut-group={category}>
               {list.map((r) => (

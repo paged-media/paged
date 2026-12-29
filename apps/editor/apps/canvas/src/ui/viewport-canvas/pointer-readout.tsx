@@ -22,7 +22,11 @@
 // lengths are the control bar's own (`usePagePosition`, about the same
 // reference point, in the document's unit), so the two never disagree.
 
-import { useReferencePoint } from "@paged-media/shell";
+import {
+  heldPressOf,
+  useEditorScope,
+  useReferencePoint,
+} from "@paged-media/shell";
 import {
   defineMessages,
   formatFixed,
@@ -77,6 +81,7 @@ export function usePointerReadout() {
   const ref = useRef<HTMLDivElement | null>(null);
   const angleRef = useRef<HTMLSpanElement | null>(null);
   const [kind, setKind] = useState<LiveReadoutKind | null>(null);
+  const held = heldPressOf(useEditorScope());
 
   const place = (x: number, y: number) => {
     const el = ref.current;
@@ -95,6 +100,7 @@ export function usePointerReadout() {
      *  of the viewport. */
     showLive(next: LiveReadoutKind, x: number, y: number) {
       setKind(next);
+      held.set(next === "place" ? "move" : "resize");
       place(x, y);
     },
     /** The angle a rotation about `pivot` has turned by. */
@@ -106,6 +112,7 @@ export function usePointerReadout() {
       x: number,
       y: number,
     ) {
+      held.set("rotate");
       const el = angleRef.current;
       if (!el) return;
       let deg =
@@ -129,6 +136,7 @@ export function usePointerReadout() {
       if (ref.current) ref.current.hidden = true;
       if (angleRef.current) angleRef.current.textContent = "";
       setKind(null);
+      held.set(null);
     },
     element: (
       <div
