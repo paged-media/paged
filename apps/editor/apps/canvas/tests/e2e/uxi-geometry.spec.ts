@@ -74,7 +74,8 @@ async function undo(page: Page): Promise<void> {
 }
 
 async function setZoom(page: Page, scale: number): Promise<void> {
-  for (let i = 0; i < 6; i++) {
+  // One event zooms by a wheel notch at most (editor ADR 1260).
+  for (let i = 0; i < 40; i++) {
     const s = await cameraScale(page);
     if (Math.abs(s - scale) / scale < 0.002) return;
     const host = (await page
