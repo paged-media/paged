@@ -64,8 +64,9 @@
 //! lookup` and `paged read page-delete-consequences`, and `RequestInkAt`
 //! (engine ADR 1391), `paged read ink-at`; 51 of 107 with v93's
 //! documents of one worker (engine ADR 1396): close, activate and list,
-//! which the CLI's `DocumentHost` does with a session per document; what
-//! remains is almost entirely the first kind.
+//! which the CLI's `DocumentHost` does with a session per document; 51 of
+//! 108 with v93's `ExportText` (engine ADR 1517), the copy of what a caret
+//! selected; what remains is almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
@@ -223,7 +224,7 @@ const UNREACHED: &[(&str, &str)] = &[
 ];
 
 /// Pinned so the list cannot grow quietly.
-const UNREACHED_COUNT: usize = 56;
+const UNREACHED_COUNT: usize = 57;
 
 /// Every `kind` the wire accepts, read out of serde's own error rather
 /// than kept as a list here — the same trick `wire_vocabulary.rs` uses
@@ -361,9 +362,9 @@ fn every_reason_is_a_reason() {
 
 /// The headline in the module doc, pinned against the code.
 #[test]
-fn the_cli_reaches_51_of_107() {
+fn the_cli_reaches_51_of_108() {
     assert_eq!(kinds_the_cli_sends().len(), 51);
-    assert_eq!(every_kind().len(), 107);
+    assert_eq!(every_kind().len(), 108);
 }
 
 /// The second axis, started (ADR 132): the CLI's own source names
