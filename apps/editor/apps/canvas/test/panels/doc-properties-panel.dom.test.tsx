@@ -173,16 +173,19 @@ describe.skipIf(!built)("paged.doc's Properties panel in the editor", () => {
     expect(field.value).toBe("twice");
 
     // The edit: paragraph 18 changes, 17 does not.
+    // The module writes it, between requests of its own: wait for the text.
+    const text18 = async () =>
+      (await paragraphs())[17]!.runs.map((r) => r.text).join("");
     await h.typeInto(field, "three times");
-    await h.settle();
-    expect((await paragraphs())[17]!.runs.map((r) => r.text).join("")).toBe(
-      "Fold the sheet three times before trimming.",
-    );
+    for (let i = 0; i < 50 && (await text18()).includes("twice"); i++)
+      await h.settle();
+    expect(await text18()).toBe("Fold the sheet three times before trimming.");
     expect(await p17()).toBe(before17);
 
     // The undo: 18 as it was, 17 still as it was.
     await h.act(() => h.bundleHost.document.undo());
-    await h.settle();
+    for (let i = 0; i < 50 && !(await text18()).includes("twice"); i++)
+      await h.settle();
     expect(JSON.stringify((await paragraphs())[17])).toBe(before18);
     expect(await p17()).toBe(before17);
   });

@@ -64,10 +64,10 @@
 //! lookup` and `paged read page-delete-consequences`, and `RequestInkAt`
 //! (engine ADR 1391), `paged read ink-at`; 51 of 107 with v93's
 //! documents of one worker (engine ADR 1396): close, activate and list,
-//! which the CLI's `DocumentHost` does with a session per document, and
-//! 51 of 110 with its text copy (engine ADR 1517) and the step withdrawn and
-//! the history started of engine ADR 1030; what remains is almost entirely
-//! the first kind.
+//! which the CLI's `DocumentHost` does with a session per document; 51 of
+//! 110 with v93's `ExportText` (engine ADR 1517), the copy of what a caret
+//! selected, and the step withdrawn and the history started of engine ADR
+//! 1030; what remains is almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in

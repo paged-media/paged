@@ -10913,6 +10913,7 @@
           "possibleValues": [
             "insertText",
             "deleteRange",
+            "formatInsertedText",
             "applyStyle",
             "insertField",
             "insertAnchoredFrame",

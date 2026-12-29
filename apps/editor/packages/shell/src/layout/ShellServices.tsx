@@ -35,8 +35,10 @@ import { EditContextBreadcrumb } from "../chrome/EditContextBreadcrumb";
 import { EngineFailureNotice } from "../chrome/EngineFailureNotice";
 import { ExportPdfDialog } from "../chrome/export-pdf/ExportPdfDialog";
 import { FeedbackToasts } from "../chrome/FeedbackToasts";
-import { FileConflictDialog } from "../chrome/file-dialogs/FileConflictDialog";
-import { LibraryMovedDialog } from "../chrome/file-dialogs/LibraryMovedDialog";
+import {
+  FileConflictDialog,
+  LibraryMovedDialog,
+} from "../chrome/file-dialogs/conflict-dialogs";
 import { SaveWorkingCopyDialog } from "../chrome/file-dialogs/SaveWorkingCopyDialog";
 import { UnpreparedDialog } from "../chrome/file-dialogs/UnpreparedDialog";
 import { NewDocumentDialog } from "../chrome/NewDocumentDialog";

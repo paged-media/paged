@@ -96,6 +96,31 @@ const PLACED_BY_DOCUMENT: Readonly<
   },
 };
 
+/** Keys a bundle registers on one platform only. The static reader counts
+ *  both sets; an activation registers its own. Each entry must still be one
+ *  the reader finds, and one of the two sets must be the one registered. */
+const BY_PLATFORM: Readonly<
+  Record<
+    string,
+    { mac: readonly string[]; pc: readonly string[]; reason: string }
+  >
+> = {
+  "media.paged.doc": {
+    mac: [
+      "ctrl+shift+m→media.paged.doc.command.word.increaseIndent",
+      "cmd+shift+m→media.paged.doc.command.word.decreaseIndent",
+    ],
+    pc: [
+      "ctrl+m→media.paged.doc.command.word.increaseIndent",
+      "ctrl+shift+m→media.paged.doc.command.word.decreaseIndent",
+    ],
+    reason:
+      "Ctrl+Shift+M indents in Word for Mac and takes the indent back in Word " +
+      "for Windows; modules/doc/packages/doc-bundle/test/word-commands.spec.ts " +
+      "holds both sets",
+  },
+};
+
 interface Recorded {
   menus: string[];
   keybindings: string[];
@@ -183,11 +208,25 @@ describe("the surface gate enumerates exactly what each bundle registers", () =>
         expect([...byDocument].filter((m) => !staticMenus.includes(m))).toEqual(
           [],
         );
+        const staticKeys = mine
+          .filter((i) => i.kind === "keybinding")
+          .map((i) => i.id);
+        const sets = BY_PLATFORM[entry.id];
+        const absent = sets
+          ? [sets.mac, sets.pc].filter(
+              (keys) => !keys.every((k) => seen.keybindings.includes(k)),
+            )
+          : [];
+        if (sets) {
+          expect(
+            [...sets.mac, ...sets.pc].filter((k) => !staticKeys.includes(k)),
+          ).toEqual([]);
+          expect(absent).toHaveLength(1);
+        }
+        const otherPlatform = new Set(absent.flat());
         const statically: Recorded = {
           menus: staticMenus.filter((m) => !byDocument.has(m)),
-          keybindings: mine
-            .filter((i) => i.kind === "keybinding")
-            .map((i) => i.id),
+          keybindings: staticKeys.filter((k) => !otherPlatform.has(k)),
           toolOptions: mine
             .filter((i) => i.kind === "setting")
             .map((i) => i.id),
