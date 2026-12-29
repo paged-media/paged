@@ -1,0 +1,112 @@
+name: paged command line
+description: >-
+  Puts the native `paged` (engine/core/crates/paged-cli) built from this
+  revision at engine/core/target/cli-dist/paged. Restores it from the cache
+  when nothing it is built from has changed, builds it otherwise, and uploads
+  it as the `paged-cli` artifact for the jobs that test through it.
+
+# The binary the tests drive the command line and MCP surfaces with
+# (PAGED_CLI_BIN; docs/development/surface-parity.md). Built once per run, in
+# a job of its own; the jobs that need it download the artifact, which loses
+# the executable bit (`chmod +x` after the download).
+#
+# The `cli-dist` profile is what npm ships (docs/adr/PM-0021), on the runner's
+# own target: .github/workflows/paged-binaries.yml builds the shipped musl,
+# macOS and Windows binaries, fresh, and never from this cache.
+#
+# The key hashes everything the build reads: the engine's crates, vendored
+# crates and in-tree corpus (its bundled face and sample art are compiled
+# in), the manifests, lockfile and toolchain pin, the Cargo config and its
+# scripts, and the crates outside engine/core that `paged` links, with the
+# registry their build scripts read. tooling/ci/engine-workspace-paths.test.mjs
+# derives that last list from the manifests and fails when a crate is missing
+# here, which would hand out a stale binary.
+#
+# Prerequisite: the repository checked out at the workspace root.
+
+inputs:
+  artifact:
+    description: >-
+      Upload the binary as the `paged-cli` artifact. An artifact name is
+      unique within a workflow run, so when several jobs of one workflow use
+      this action, all but one pass "false".
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: paged — restore
+      id: restore
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: engine/core/target/cli-dist/paged
+        key: >-
+          paged-cli-v1-${{ runner.os }}-${{ runner.arch }}-${{
+          hashFiles('engine/core/crates/**', 'engine/core/vendor/**', 'engine/core/corpus/**',
+          'engine/core/Cargo.toml', 'engine/core/Cargo.lock', 'engine/core/rust-toolchain.toml',
+          'modules/sheet/sheet-*/**', 'modules/sheet/registry/functions/**',
+          'platform/shared/dml-*/**', 'platform/shared/ooxml/**',
+          '.cargo/config.toml', 'tooling/rust/**') }}
+
+    - name: paged — read the toolchain pin
+      id: pin
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: echo "channel=$(bash engine/core/scripts/rust-channel.sh)" >> "$GITHUB_OUTPUT"
+
+    - name: paged — Rust toolchain (rust-toolchain.toml pin)
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
+      with:
+        toolchain: ${{ steps.pin.outputs.channel }}
+
+    - name: paged — mold (the Rust linker on Linux, .cargo/config.toml)
+      if: steps.restore.outputs.cache-hit != 'true' && runner.os == 'Linux'
+      uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+
+    # The dependencies, so an engine change rebuilds the engine's crates only.
+    - name: paged — Rust dependency cache
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: engine/core -> target
+        prefix-key: v0-rust-core-cli
+        shared-key: paged-cli
+        # Only main writes the cache; pull requests restore main's (A10).
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+
+    # The same flags in every job: the cache entry is shared, and a
+    # workflow-level RUSTFLAGS would otherwise make the build depend on which
+    # job ran it.
+    - name: paged — build (cli-dist)
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: engine/core
+      env:
+        RUSTFLAGS: ""
+        CARGO_INCREMENTAL: "0"
+      run: cargo build --locked --profile cli-dist -p paged-cli --bin paged
+
+    - name: paged — save
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: engine/core/target/cli-dist/paged
+        key: ${{ steps.restore.outputs.cache-primary-key }}
+
+    - name: paged — it runs
+      shell: bash
+      run: |
+        set -euo pipefail
+        ls -l engine/core/target/cli-dist/paged
+        engine/core/target/cli-dist/paged --version
+
+    - name: paged — upload the paged-cli artifact
+      if: inputs.artifact == 'true'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: paged-cli
+        path: engine/core/target/cli-dist/paged
+        if-no-files-found: error
+        retention-days: 7
