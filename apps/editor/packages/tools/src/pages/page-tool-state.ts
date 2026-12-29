@@ -103,23 +103,24 @@ export function insertPageAfterMutation(pageId: string) {
   };
 }
 
-/** The `resizePage` that makes `page` `w` × `h` pt, its top-left kept (a
- *  page's bounds need not start at 0, 0). */
+/** The `resizePage` that makes `page` `w` × `h` pt, its top-left kept, or
+ *  moved by `by` (a page's bounds need not start at 0, 0). */
 export function resizePageMutation(
   page: PageToolSummary,
   w: number,
   h: number,
+  by: readonly [number, number] = [0, 0],
 ) {
   const b = page.boundsPt;
-  const top = b ? Number(b[0]) : 0;
-  const left = b ? Number(b[1]) : 0;
   // Edges to 1/100 pt: a preset's size (A4's 595.28) survives as typed.
   const r2 = (v: number) => Math.round(v * 100) / 100;
+  const top = (b ? Number(b[0]) : 0) + by[1];
+  const left = (b ? Number(b[1]) : 0) + by[0];
   return {
     op: "resizePage" as const,
     args: {
       pageId: page.selfId,
-      bounds: [top, left, r2(top + h), r2(left + w)] as [
+      bounds: [r2(top), r2(left), r2(top + h), r2(left + w)] as [
         number,
         number,
         number,

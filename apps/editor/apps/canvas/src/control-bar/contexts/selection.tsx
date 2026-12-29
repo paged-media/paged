@@ -159,23 +159,27 @@ export function selectionContribution(): BarContribution {
       detail: { panel: TRANSFORM_PANEL },
       compact: { hides: ["paged.layout.link"] },
     }),
+    // The sizes of a turned object are read, not worked with: they go to
+    // their label before a control leaves the bar.
     g("size", t(OB.size), ROTATED, 11, {
-      priority: 80,
+      priority: 50,
       collapse: "label",
       detail: { panel: TRANSFORM_PANEL },
     }),
+    // Ahead of rotation, opacity and arranging; behind what a workspace, a
+    // picture or a text frame brings (60 and up).
     g("fill", t(OB.fill), OBJECT, 12, {
-      priority: 54,
+      priority: 59,
       detail: { panel: "paged.swatches" },
     }),
     // The weight on the bar; the rest of the stroke (type, dash, the gap's
     // colour, arrowheads) in the Stroke panel its ↗ opens.
     g("stroke", t(HC.stroke), OBJECT, 14, {
-      priority: 55,
+      priority: 58,
       detail: { panel: "paged.stroke" },
     }),
     g("rotationOpacity", t(HC.rotationOpacity), OBJECT, 20, {
-      priority: 60,
+      priority: 56,
       detail: { panel: TRANSFORM_PANEL },
     }),
     g("arrange", t(HC.arrange), OBJECT, 40, { priority: 45 }),

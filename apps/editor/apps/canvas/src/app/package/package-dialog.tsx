@@ -313,7 +313,7 @@ export function Package({ onClose }: { onClose: () => void }) {
                 type="button"
                 data-package-relink={l.fileName}
                 onClick={() => void relinkOne(l.sourceUri)}
-                style={linkButtonStyle}
+                className="pg-outline-button"
               >
                 {strings.t(M.relink)}
               </button>
@@ -324,7 +324,7 @@ export function Package({ onClose }: { onClose: () => void }) {
               type="button"
               data-package-find=""
               onClick={() => void findInFolder()}
-              style={secondaryStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.findInFolder)}
             </button>
@@ -366,7 +366,7 @@ export function Package({ onClose }: { onClose: () => void }) {
           data-package-close=""
           onClick={onClose}
           disabled={phase.kind === "writing"}
-          style={secondaryStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.close)}
         </button>
@@ -375,7 +375,7 @@ export function Package({ onClose }: { onClose: () => void }) {
           data-package-create=""
           disabled={!ready}
           onClick={() => void create()}
-          style={primaryStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.create)}
         </button>
@@ -385,7 +385,7 @@ export function Package({ onClose }: { onClose: () => void }) {
 }
 
 const dialogStyle: CSSProperties = {
-  font: "13px/1.5 var(--font-sans)",
+  font: "var(--dock-text)/1.5 var(--font-sans)",
   width: "min(480px, 92vw)",
   maxHeight: "86vh",
   overflow: "auto",
@@ -395,10 +395,13 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
 };
-const titleStyle: CSSProperties = { margin: "0 0 6px", fontSize: 15 };
+const titleStyle: CSSProperties = {
+  margin: "0 0 6px",
+  fontSize: "var(--dock-text)",
+};
 const headStyle: CSSProperties = {
   margin: "10px 0 4px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 const mutedStyle: CSSProperties = { margin: "0 0 8px", color: color.mutedFg };
@@ -411,30 +414,11 @@ const listStyle: CSSProperties = {
 const fileListStyle: CSSProperties = {
   margin: "4px 0 0",
   paddingLeft: 18,
-  font: "12px/1.5 var(--font-mono)",
+  font: "var(--dock-text)/1.5 var(--font-mono)",
 };
 const footerStyle: CSSProperties = {
   display: "flex",
   justifyContent: "flex-end",
   gap: 8,
   marginTop: 14,
-};
-const secondaryStyle: CSSProperties = {
-  padding: "6px 12px",
-  borderRadius: radius.md,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  font: "inherit",
-  cursor: "pointer",
-};
-const primaryStyle: CSSProperties = {
-  ...secondaryStyle,
-  border: "none",
-  background: color.primary,
-  color: color.primaryFg,
-};
-const linkButtonStyle: CSSProperties = {
-  ...secondaryStyle,
-  padding: "2px 8px",
 };

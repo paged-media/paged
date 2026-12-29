@@ -29,14 +29,15 @@
 // Effects panel's disclosures (their per-field paths). Every gesture is
 // one write of the whole stack, so one undo step.
 
+import { Switch, SwitchRow } from "@paged-media/panel-kit";
 import { useState, type ReactNode } from "react";
 
 import {
   ObjectFieldFrame,
-  TogglePill,
+  SwatchField,
   useObjectBinding,
 } from "@paged-media/shell";
-import { ColorPicker, KitSelect, NumberInput } from "@paged-media/ui";
+import { KitSelect, NumberInput } from "@paged-media/ui";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 import type { EffectParamDescriptor } from "@paged-media/plugin-api";
 
@@ -175,13 +176,8 @@ function ParamRow({
   children: ReactNode;
 }) {
   return (
-    <div
-      className="grid grid-cols-[84px_1fr] items-center gap-2"
-      data-effect-param={field}
-    >
-      <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
+    <div className="pg-field" data-effect-param={field}>
+      <span className="pg-field-name">{label}</span>
       {children}
     </div>
   );
@@ -222,7 +218,7 @@ function ParamControl({
     case "color":
     case "swatch":
       control = (
-        <ColorPicker
+        <SwatchField
           value={typeof current === "string" ? current : null}
           disabled={disabled}
           onCommit={(v) => onSet(param.field, v)}
@@ -249,15 +245,16 @@ function ParamControl({
       break;
     }
     case "bool":
-      control = (
-        <TogglePill
-          checked={current === true}
-          disabled={disabled}
-          onToggle={(next) => onSet(param.field, next)}
-          label={label}
-        />
+      return (
+        <div data-effect-param={param.field}>
+          <SwitchRow
+            label={label}
+            checked={current === true}
+            disabled={disabled}
+            onChange={(next) => onSet(param.field, next)}
+          />
+        </div>
       );
-      break;
   }
   return (
     <ParamRow label={label} field={param.field}>
@@ -287,8 +284,7 @@ function RowButton({
       data-effect-stack-action={hook}
       disabled={disabled}
       onClick={onClick}
-      className="h-[20px] w-[20px] rounded text-xs disabled:opacity-40"
-      style={{ color: "var(--pg-muted-fg)" }}
+      className="pg-icon-button"
     >
       {glyph}
     </button>
@@ -389,16 +385,16 @@ function StackRow({
       data-enabled={entry.enabled ? "true" : "false"}
     >
       <div className="flex items-center gap-[6px] py-[4px]">
-        <TogglePill
+        <Switch
           checked={entry.enabled}
           disabled={disabled}
-          onToggle={(on) => write((e) => setEnabled(e, index, on))}
-          testId={`stack:${entry.kind}`}
+          onChange={(on) => write((e) => setEnabled(e, index, on))}
+          data-toggle-switch={`stack:${entry.kind}`}
           label={name}
         />
         <button
           type="button"
-          className="flex-1 text-left text-xs"
+          className="flex-1 text-left text-ui"
           aria-expanded={open}
           data-effect-stack-open=""
           onClick={() => setOpen(!open)}
@@ -437,7 +433,7 @@ function StackRow({
           style={{ borderLeft: "2px solid var(--pg-primary-soft)" }}
         >
           {isIndesign(entry.kind) ? (
-            <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+            <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
               {strings.t(M.indesignParams)}
             </span>
           ) : (
@@ -538,14 +534,14 @@ export function EffectStackSection({
         data-effect-stack={target}
         data-effect-stack-count={entries?.length ?? 0}
       >
-        <div className="pg-label mb-1">{strings.t(M.stack)}</div>
+        <div className="sr-only">{strings.t(M.stack)}</div>
         {mixed && (
-          <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+          <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
             {strings.t(M.mixed)}
           </span>
         )}
         {entries && entries.length === 0 && (
-          <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+          <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
             {strings.t(M.empty)}
           </span>
         )}

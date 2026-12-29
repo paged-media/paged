@@ -80,18 +80,13 @@ const M = defineMessages("app.dataPanel.assets", {
   failed: "Not saved: {reason}",
 });
 
-const small: CSSProperties = { font: `11px ${font.sans}`, color: color.fg };
-const muted: CSSProperties = {
-  font: `11px ${font.sans}`,
-  color: color.mutedFg,
+const small: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.fg,
 };
-const control: CSSProperties = {
-  ...small,
-  height: 22,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  padding: "0 4px",
+const muted: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.mutedFg,
 };
 const button: CSSProperties = {
   ...small,
@@ -255,8 +250,8 @@ function ParamField({
     );
   if (typeof fallback === "number")
     return (
-      <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-        {label}
+      <label className="pg-field">
+        <span className="pg-field-name">{label}</span>
         <NumberInput
           value={typeof v === "number" ? v : Number(v)}
           precision={4}
@@ -267,11 +262,12 @@ function ParamField({
       </label>
     );
   return (
-    <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-      {label}
+    <label className="pg-field">
+      <span className="pg-field-name">{label}</span>
       <input
         data-asset-param={name}
-        style={{ ...control, flex: 1 }}
+        className="pg-input"
+        style={{ flex: 1 }}
         value={typeof v === "string" ? v : JSON.stringify(v)}
         onChange={(e) => {
           if (typeof fallback === "string") return onChange(e.target.value);
@@ -385,13 +381,11 @@ export function AssetColumnEditor({
     >
       <div style={{ display: "flex", gap: space[2], alignItems: "center" }}>
         <span style={{ ...small, fontWeight: 600 }}>{t(M.title)}</span>
-        <label
-          style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
-        >
-          {t(M.field)}
+        <label className="pg-field">
+          <span className="pg-field-name">{t(M.field)}</span>
           <FieldSelect
             data-asset-field=""
-            style={control}
+            className="pg-select"
             value={field}
             onChange={(e) => onField(e.target.value)}
           >
@@ -405,28 +399,28 @@ export function AssetColumnEditor({
         <span style={{ flex: 1 }} />
         <button
           type="button"
-          style={button}
+          className="pg-outline-button"
           aria-label={t(M.close)}
           onClick={onClose}
         >
           ×
         </button>
       </div>
-      <label
-        style={{ ...muted, display: "flex", gap: 4, alignItems: "center" }}
-        title={t(M.baseHint)}
-      >
-        {t(M.base)}
+      <label className="pg-field" title={t(M.baseHint)}>
+        <span className="pg-field-name">{t(M.base)}</span>
         <input
           data-asset-base=""
-          style={{ ...control, flex: 1 }}
+          className="pg-input"
+          style={{ flex: 1 }}
           placeholder={t(M.basePlaceholder)}
           value={base}
           onChange={(e) => setBase(e.target.value)}
         />
       </label>
-      <span style={muted}>{t(M.chain)}</span>
-      {steps.length === 0 && <span style={muted}>{t(M.noSteps)}</span>}
+      <span className="pg-panel-note">{t(M.chain)}</span>
+      {steps.length === 0 && (
+        <span className="pg-panel-note">{t(M.noSteps)}</span>
+      )}
       <ol
         style={{ margin: 0, paddingLeft: 18, display: "grid", gap: space[1] }}
       >
@@ -447,7 +441,7 @@ export function AssetColumnEditor({
                 </span>
                 <button
                   type="button"
-                  style={button}
+                  className="pg-outline-button"
                   aria-label={t(M.up)}
                   disabled={i === 0}
                   onClick={() => move(i, -1)}
@@ -456,7 +450,7 @@ export function AssetColumnEditor({
                 </button>
                 <button
                   type="button"
-                  style={button}
+                  className="pg-outline-button"
                   aria-label={t(M.down)}
                   disabled={i === steps.length - 1}
                   onClick={() => move(i, 1)}
@@ -465,7 +459,7 @@ export function AssetColumnEditor({
                 </button>
                 <button
                   type="button"
-                  style={button}
+                  className="pg-outline-button"
                   aria-label={t(M.remove)}
                   onClick={() => setSteps(steps.filter((x) => x.key !== s.key))}
                 >
@@ -491,7 +485,8 @@ export function AssetColumnEditor({
                   data-asset-json=""
                   aria-label={t(M.params)}
                   placeholder={t(M.params)}
-                  style={{ ...control, width: "100%", marginTop: 2 }}
+                  className="pg-input"
+                  style={{ width: "100%", marginTop: 2 }}
                   value={s.json}
                   onChange={(e) => patch(s.key, { json: e.target.value })}
                 />
@@ -501,12 +496,13 @@ export function AssetColumnEditor({
         })}
       </ol>
       {usable.length === 0 ? (
-        <span style={muted}>{t(M.noActions)}</span>
+        <span className="pg-panel-note">{t(M.noActions)}</span>
       ) : (
         <div style={{ display: "flex", gap: 4 }}>
           <FieldSelect
             data-asset-pick=""
-            style={{ ...control, flex: 1 }}
+            className="pg-select"
+            style={{ flex: 1 }}
             value={pick}
             onChange={(e) => setPick(e.target.value)}
           >
@@ -519,7 +515,7 @@ export function AssetColumnEditor({
           </FieldSelect>
           <button
             type="button"
-            style={button}
+            className="pg-outline-button"
             data-asset-add=""
             disabled={!pick}
             onClick={add}
@@ -539,7 +535,7 @@ export function AssetColumnEditor({
       <div style={{ display: "flex", gap: 4 }}>
         <button
           type="button"
-          style={{ ...button, fontWeight: 600 }}
+          className="pg-outline-button"
           data-asset-save=""
           disabled={busy}
           onClick={save}
@@ -549,7 +545,7 @@ export function AssetColumnEditor({
         {column && (
           <button
             type="button"
-            style={button}
+            className="pg-outline-button"
             data-asset-clear=""
             disabled={busy}
             onClick={() =>

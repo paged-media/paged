@@ -22,12 +22,13 @@
 import { describe, expect, test } from "bun:test";
 import { createStrings } from "@paged-media/strings";
 
-import { paintName } from "../../../src/control-bar/paint-name";
+import { paintName } from "../../../../../packages/shell/src/color/paint-name";
 import {
-  fileNameOf,
+  linkedFileOf,
   itemWords,
   type RowContext,
 } from "../../../src/ui/object-tree-model";
+import { excerptOf } from "../../../src/ui/story-text";
 
 describe("paintName", () => {
   const named = [
@@ -44,12 +45,19 @@ describe("paintName", () => {
   });
 });
 
+describe("a story's opening words", () => {
+  test("a page number or a note's marker is no word", () => {
+    expect(excerptOf("\ue018")).toBe("");
+    expect(excerptOf("Page \ue018 of the\nissue")).toBe("Page of the issue");
+  });
+});
+
 describe("the object rows' pictures", () => {
   const strings = createStrings();
   const row = (uri: string, name: string | null = null) => {
     const ctx: RowContext = {
       layers: new Map(),
-      files: new Map([["u1", fileNameOf(uri)]]),
+      files: new Map([["u1", linkedFileOf(uri)]]),
       folios: new Map(),
       excerpts: new Map(),
     };

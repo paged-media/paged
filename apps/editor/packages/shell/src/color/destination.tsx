@@ -46,6 +46,7 @@ import { useFormattingAffects } from "../state/formatting-affects-context";
 import { useSelection } from "../state/selection-context";
 import { Icon } from "../icons";
 import { COLOR } from "./messages";
+import { NO_PAINT, useNewObjectPaint } from "./new-object-paint";
 
 export type ColorTarget =
   | "textFill"
@@ -150,14 +151,25 @@ export function useColorDestination(): ColorDestination {
   const blocked = target === null ? strings.t(COLOR.defaultsHint) : null;
   const raw = (field.value as { value?: unknown } | null)?.value;
   const commit = field.onCommit;
+  // A default shows what the next object wears, which an unset one does
+  // not say; None there is a choice, and is written as one.
+  const newObject = useNewObjectPaint();
+  const isDefault = target === "defaultFill" || target === "defaultStroke";
+  const shown = isDefault
+    ? newObject?.[target === "defaultFill" ? "fill" : "stroke"]
+    : raw;
   return {
     target,
     blocked,
-    value: typeof raw === "string" ? raw : null,
+    value: typeof shown === "string" ? shown : null,
     mixed: field.bindingState === "mixed",
     apply:
       blocked === null && commit
-        ? (ref) => commit({ type: "colorRef", value: ref } as Value)
+        ? (ref) =>
+            commit({
+              type: "colorRef",
+              value: isDefault ? (ref ?? NO_PAINT) : ref,
+            } as Value)
         : null,
     context,
     inText,
@@ -303,7 +315,7 @@ const segmentStyle: CSSProperties = {
   height: 26,
   padding: "0 10px",
   border: "none",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   whiteSpace: "nowrap",
 };

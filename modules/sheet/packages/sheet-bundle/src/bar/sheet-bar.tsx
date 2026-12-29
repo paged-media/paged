@@ -210,7 +210,7 @@ export function makeSheetBar(
         type="button"
         data-sheet-bar-back
         title={tr(BAR.backTitle)}
-        style={button}
+        className="pg-outline-button"
         disabled={!host.supports("shell.exitEditContext@1")}
         onClick={() => {
           // Done is no cancel: a cell still being typed is entered first.
@@ -277,11 +277,8 @@ export function makeSheetBar(
         value={shown}
         onChange={(e) => void session.setCellEditText(e.currentTarget.value)}
         onKeyDown={onKeyDown}
-        style={{
-          ...field,
-          width: 200,
-          fontFamily: "var(--font-mono, monospace)",
-        }}
+        className="pg-input font-mono"
+        style={{ width: 200 }}
       />
     );
   }
@@ -333,7 +330,7 @@ export function makeSheetBar(
           disabled={!edit}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => void session.commitCellEdit()}
-          style={iconButton}
+          className="pg-outline-button pg-square-button"
         >
           ✓
         </button>
@@ -345,7 +342,7 @@ export function makeSheetBar(
           disabled={!edit}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => session.cancelCellEdit()}
-          style={iconButton}
+          className="pg-outline-button pg-square-button"
         >
           ✕
         </button>
@@ -401,7 +398,7 @@ export function makeSheetBar(
           // the Grid panel opens, its own Expand a click away.
           if (!requestExpand(session)) host.shell.openPanel(gridPanelId);
         }}
-        style={button}
+        className="pg-outline-button"
       >
         {tr(BAR.expand)}
       </button>
@@ -450,7 +447,7 @@ export function makeSheetBar(
         disabled={!target}
         onChange={(e) => set({ kind: e.currentTarget.value as FormatKind })}
         onKeyDown={keepFieldKeys}
-        style={field}
+        className="pg-select"
       >
         {FORMAT_KINDS.map((k) => (
           <option key={k} value={k}>
@@ -474,7 +471,7 @@ export function makeSheetBar(
           set({ currency: e.currentTarget.value as CurrencyCode })
         }
         onKeyDown={keepFieldKeys}
-        style={field}
+        className="pg-select"
       >
         {CURRENCIES.map((c) => (
           <option key={c.code} value={c.code}>
@@ -540,7 +537,7 @@ export function makeSheetBar(
                 : { text: out.message, ok: false },
             });
           }}
-          style={button}
+          className="pg-outline-button"
         >
           {tr(BAR.formatRange)}
         </button>
@@ -658,32 +655,8 @@ const row: CSSProperties = {
 };
 
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",
 };
-
-const field: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  padding: "0 6px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 14,
-};
-
-const button: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 14,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const iconButton: CSSProperties = { ...button, width: 26, padding: 0 };

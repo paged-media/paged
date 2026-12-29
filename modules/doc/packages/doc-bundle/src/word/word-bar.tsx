@@ -32,7 +32,6 @@ import type {
 } from "@paged-media/plugin-api";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
-import type { CSSProperties } from "react";
 
 import { WORD_BAR } from "../messages.js";
 
@@ -109,7 +108,8 @@ export function wordBarContributions(
         disabled={!canExport()}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void exportWord()}
-        style={button}
+        className="pg-outline-button"
+        style={{ minWidth: "var(--bar-control-h, 32px)" }}
       >
         {strings.t(WORD_BAR.exportWord)}
       </button>
@@ -127,7 +127,8 @@ export function wordBarContributions(
         title={strings.t(open ? WORD_BAR.returnOpen : WORD_BAR.returnTitle)}
         disabled={!can}
         onClick={() => void host.shell.exitEditContext({ commit: true })}
-        style={button}
+        className="pg-outline-button"
+        style={{ minWidth: "var(--bar-control-h, 32px)" }}
       >
         {strings.t(WORD_BAR.layout)}
       </button>
@@ -205,17 +206,3 @@ export function contributeWordBar(
     },
   };
 }
-
-const button: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  minWidth: "var(--bar-control-h, 32px)",
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  font: "inherit",
-  fontSize: 14,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};

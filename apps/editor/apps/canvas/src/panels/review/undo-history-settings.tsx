@@ -141,23 +141,6 @@ export async function shortenIfUnchanged(
     : { kind: "refused", reason: outcome.reason };
 }
 
-const rowStyle = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: 8,
-  fontSize: 12,
-  color: color.mutedFg,
-} as const;
-
-const buttonStyle = {
-  fontSize: 12,
-  padding: "3px 10px",
-  borderRadius: 4,
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-} as const;
-
 /** The page's body. */
 export function UndoHistorySettings() {
   const strings = useStrings();
@@ -239,16 +222,8 @@ export function UndoHistorySettings() {
       data-undo-history
       style={{ display: "flex", flexDirection: "column", gap: 8 }}
     >
-      <label
-        style={{
-          display: "flex",
-          gap: 8,
-          alignItems: "center",
-          fontSize: 12,
-          color: color.mutedFg,
-        }}
-      >
-        {strings.t(M.depth)}
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.depth)}</span>
         <FieldSelect
           data-history-depth
           aria-label={strings.t(M.depth)}
@@ -263,23 +238,26 @@ export function UndoHistorySettings() {
           ))}
         </FieldSelect>
       </label>
-      <div style={rowStyle} data-history-limit={inForce}>
+      <div className="pg-row pg-row-apart" data-history-limit={inForce}>
         <span>{strings.t(H.currentLimit)}</span>
         <span>{strings.t(M.depthValue, { count: inForce })}</span>
       </div>
       {log !== null ? (
-        <div style={rowStyle} data-history-kept={kept}>
+        <div className="pg-row pg-row-apart" data-history-kept={kept}>
           <span>{strings.t(H.kept, { document })}</span>
           <span>{strings.t(M.depthValue, { count: kept })}</span>
         </div>
       ) : (
-        <div style={rowStyle}>{strings.t(H.noDocument)}</div>
+        <div className="pg-row pg-row-apart">{strings.t(H.noDocument)}</div>
       )}
       {pending === null &&
       depth !== null &&
       log !== null &&
       depth !== inForce ? (
-        <div data-history-next style={{ fontSize: 11, color: color.mutedFg }}>
+        <div
+          data-history-next
+          style={{ fontSize: "var(--dock-text-2)", color: color.mutedFg }}
+        >
           {strings.t(H.nextDocuments, {
             count: depth,
             document,
@@ -304,7 +282,7 @@ export function UndoHistorySettings() {
           />
           <div
             role="note"
-            style={{ fontSize: 11, color: status.warn }}
+            style={{ fontSize: "var(--dock-text-2)", color: status.warn }}
             data-history-discarded
           >
             {strings.t(H.discarded)}
@@ -312,7 +290,7 @@ export function UndoHistorySettings() {
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <button
               type="button"
-              style={buttonStyle}
+              className="pg-outline-button"
               data-history-when-cancel
               onClick={close}
             >
@@ -320,7 +298,7 @@ export function UndoHistorySettings() {
             </button>
             <button
               type="button"
-              style={buttonStyle}
+              className="pg-outline-button"
               data-history-when-apply={when}
               onClick={() =>
                 when === "future"
@@ -352,7 +330,11 @@ export function UndoHistorySettings() {
         <div
           data-history-depth-error
           role="status"
-          style={{ padding: "4px 0", color: status.error, fontSize: 11 }}
+          style={{
+            padding: "4px 0",
+            color: status.error,
+            fontSize: "var(--dock-text-2)",
+          }}
         >
           {strings.t(M.depthRefused, { reason: error })}
         </div>
@@ -368,7 +350,7 @@ export function UndoHistorySettings() {
           border: "none",
           background: "transparent",
           padding: 0,
-          fontSize: 12,
+          fontSize: "var(--dock-text)",
           color: "var(--pg-link)",
           cursor: "pointer",
         }}
@@ -418,11 +400,13 @@ function ShortenConfirmation({
     >
       <div
         id="undo-history-confirm-title"
-        style={{ fontSize: 13, fontWeight: 600 }}
+        style={{ fontSize: "var(--dock-text)", fontWeight: 600 }}
       >
         {strings.t(H.confirmTitle, { count: depth })}
       </div>
-      <table style={{ fontSize: 12, borderCollapse: "collapse" }}>
+      <table
+        style={{ fontSize: "var(--dock-text)", borderCollapse: "collapse" }}
+      >
         <thead>
           <tr>
             <th style={{ ...cell, textAlign: "left" }}>
@@ -452,29 +436,29 @@ function ShortenConfirmation({
       <div
         role="note"
         data-history-confirm-warn
-        style={{ fontSize: 12, color: status.warn }}
+        style={{ fontSize: "var(--dock-text)", color: status.warn }}
       >
         {strings.t(H.confirmWarn, { count: removed, document })}
       </div>
-      <div style={{ fontSize: 12 }}>
+      <div style={{ fontSize: "var(--dock-text)" }}>
         {strings.t(H.newLimit, { count: depth })}
       </div>
       {notice ? (
         <div
           role="alert"
           data-history-moved
-          style={{ fontSize: 12, color: status.warn }}
+          style={{ fontSize: "var(--dock-text)", color: status.warn }}
         >
           {strings.t(H.changed)}
         </div>
       ) : null}
-      <div style={{ fontSize: 11, color: color.mutedFg }}>
+      <div style={{ fontSize: "var(--dock-text-2)", color: color.mutedFg }}>
         {strings.t(H.cancelKeeps)}
       </div>
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         <button
           type="button"
-          style={buttonStyle}
+          className="pg-outline-button"
           data-history-confirm-cancel
           // Cancel, the safe answer, takes focus (the brief's 12.28).
           autoFocus
@@ -484,7 +468,7 @@ function ShortenConfirmation({
         </button>
         <button
           type="button"
-          style={buttonStyle}
+          className="pg-outline-button"
           data-history-confirm-apply
           disabled={busy}
           onClick={onConfirm}

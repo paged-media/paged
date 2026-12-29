@@ -311,11 +311,14 @@ function PreflightState() {
       className={`pg-value ${quiet ? "pg-shelf-quiet" : ""}`}
       style={
         quiet
-          ? { fontSize: 13, color: "var(--pg-text-secondary)" }
+          ? {
+              fontSize: "var(--dock-text-2)",
+              color: "var(--pg-text-secondary)",
+            }
           : {
               padding: "1px 6px",
               borderRadius: "var(--density-field-radius)",
-              fontSize: 12,
+              fontSize: "var(--dock-text)",
               background: "var(--pg-warning-bed)",
               color: "var(--pg-warning-fg)",
             }
@@ -594,7 +597,7 @@ const shelfStyle: CSSProperties = {
   background: "var(--pg-frame)",
   color: "var(--pg-text-primary)",
   borderTop: "1px solid var(--pg-group-perimeter)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 // The controls' row, apart from the drawer.
@@ -676,7 +679,7 @@ function shelfButtonStyle(on: boolean): CSSProperties {
     background: "transparent",
     color: "var(--pg-text-primary)",
     fontFamily: "var(--font-sans)",
-    fontSize: 13,
+    fontSize: "var(--dock-text)",
     fontWeight: on ? 600 : 500,
     cursor: "pointer",
   };

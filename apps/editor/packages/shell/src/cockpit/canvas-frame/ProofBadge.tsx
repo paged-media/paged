@@ -122,7 +122,7 @@ const badgeStyle: CSSProperties = {
   background: "var(--elevated, var(--pg-bg))",
   color: "var(--pg-fg)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   boxShadow: "0 4px 16px rgba(0,0,0,0.25)",
@@ -136,5 +136,5 @@ const buttonStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-fg)",
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };

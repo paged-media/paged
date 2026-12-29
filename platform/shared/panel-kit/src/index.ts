@@ -130,13 +130,16 @@ export {
   IconButton,
   Segment,
   SEGMENT_PRESSED_MARK,
+  Segments,
   Tab,
   type ChoiceGroupProps,
   type ChoiceRowProps,
   type IconButtonProps,
   type SegmentProps,
+  type SegmentsProps,
   type TabProps,
 } from "./controls";
+export { Switch, SwitchRow, type SwitchProps } from "./switch";
 export { BarButton, BarReadout, BarSegments, BarStepper } from "./bar-parts";
 export {
   TabList,
@@ -158,7 +161,13 @@ export {
   useRowLabelId,
   type FieldName,
 } from "./labels";
-export { humanize, refusalText } from "./text";
+export {
+  fileNameOf,
+  humanize,
+  isInternalText,
+  refusalReason,
+  refusalText,
+} from "./text";
 export { enumMemberLabel, humaniseIdentifier } from "./enum-labels";
 export {
   ColorInput,

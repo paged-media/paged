@@ -47,6 +47,7 @@ import {
   EditorScopeProvider,
   type EditorScope,
 } from "../../src/state/editor-scope";
+import { heldPressOf, type HeldPress } from "../../src/state/held-press";
 import { setEditorStorage, type StorageAdapter } from "../../src/state/storage";
 
 afterEach(() => cleanup());
@@ -110,6 +111,29 @@ describe("modifier hints", () => {
     expect(JSON.parse(storage.data.get(MODIFIER_HINTS_USES_KEY)!)).toEqual({
       "paged.tool.select": 1,
     });
+  });
+
+  it("names the keys of the drag that is under way, then the tool's again", () => {
+    const scope = createEditorScope();
+    setEditorStorage(scope, memoryStorage());
+    const view = mount(scope, { toolId: "paged.tool.select" });
+    const said = () =>
+      [...view.container.querySelectorAll("[data-modifier-hint]")].map(
+        (h) => h.lastChild!.textContent,
+      );
+    const tools = said();
+    const hold = (press: HeldPress | null) =>
+      act(() => heldPressOf(scope).set(press));
+    hold("resize");
+    expect(said()).toEqual([
+      "Keep the proportions",
+      "From the center",
+      "Ignore snapping",
+    ]);
+    hold("rotate");
+    expect(said()).toEqual(["Steps of 15°"]);
+    hold(null);
+    expect(said()).toEqual(tools);
   });
 
   it("shows a handler's own hints, and nothing for a tool that names none", () => {

@@ -182,7 +182,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     const r = await h.registry.invoke(PAGED_TRANSFORM_REFLECT_HORIZONTAL);
     expect(r).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toHaveLength(1);
-    expect(h.batches[0]!.label).toBe("reflect");
+    expect(h.batches[0]!.label).toBe("Reflect");
     near(matrixOf(h.batches[0]!.ops[0]), [-1, 0, 0, 1, 0, 0]);
     expect(h.memory.last()).toEqual({
       kind: "reflect",
@@ -254,7 +254,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     h.memory.remember({ kind: "linear", linear: [2, 0, 0, 2], copy: false });
     await h.registry.invoke(PAGED_TRANSFORM_AGAIN);
     near(matrixOf(h.batches[0]!.ops[0]), [2, 0, 0, 2, 0, 0]);
-    expect(h.batches[0]!.label).toBe("transform again");
+    expect(h.batches[0]!.label).toBe("Transform again");
   });
 
   test("Transform again with nothing remembered is a no-op", async () => {
@@ -321,7 +321,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     const r = await h.registry.invoke(PAGED_TRANSFORM_ROTATE_90_CW);
     expect(r).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toHaveLength(1);
-    expect(h.batches[0]!.label).toBe("rotate");
+    expect(h.batches[0]!.label).toBe("Rotate");
     // +x turns toward +y (clockwise on screen).
     near(matrixOf(h.batches[0]!.ops[0]), [0, 1, -1, 0, 0, 0]);
     expect(sent(h.batches[0]!.ops[0]).about).toBe("CenterAnchor");
@@ -350,7 +350,7 @@ describe("the commands through the registry [editor-shell.transform-reflect]", (
     near(ccw.slice(0, 4), [cw[0]!, -cw[1]!, -cw[2]!, cw[3]!]);
     await h.registry.invoke(PAGED_TRANSFORM_SCALE_UP);
     near(matrixOf(h.batches[3]!.ops[0]), [1.1, 0, 0, 1.1, 0, 0]);
-    expect(h.batches[3]!.label).toBe("scale");
+    expect(h.batches[3]!.label).toBe("Scale");
     await h.registry.invoke(PAGED_TRANSFORM_SCALE_DOWN);
     near(matrixOf(h.batches[4]!.ops[0]), [0.9, 0, 0, 0.9, 0, 0]);
     // Nothing selected: nothing written.

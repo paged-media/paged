@@ -6,7 +6,7 @@ import type { ImageSession } from "../../session";
 import type { WandOptions } from "../../selection-machine";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { mono, note, row, sectionTitle } from "./styles";
+import { mono, note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.selectModify", {
   title: "Selection",
@@ -46,7 +46,7 @@ export function SelectModifySection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-modify-radius">{t(M.modifyBy)}</label>
         <Slider
           id="pg-image-modify-radius"
@@ -58,7 +58,7 @@ export function SelectModifySection({
         />
         <span style={mono}>{radius} px</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         {OPS.map(([op, label]) => (
           <button
             key={op}
@@ -71,7 +71,7 @@ export function SelectModifySection({
           </button>
         ))}
       </div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-wand-tolerance">{t(M.tolerance)}</label>
         <Slider
           id="pg-image-wand-tolerance"
@@ -83,7 +83,7 @@ export function SelectModifySection({
         />
         <span style={mono}>{wand.tolerance}</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-wand-contiguous">{t(M.contiguous)}</label>
         <Checkbox
           label={null}

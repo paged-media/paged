@@ -94,7 +94,8 @@ export function deckBar(
           title={strings.t(M.previous)}
           disabled={at === null || at <= 1}
           onClick={() => go(-1)}
-          style={iconButton}
+          className="pg-outline-button"
+          style={{ width: "var(--bar-control-h, 32px)" }}
         >
           ‹
         </button>
@@ -107,7 +108,8 @@ export function deckBar(
           title={strings.t(M.next)}
           disabled={at === null || at >= slides.length}
           onClick={() => go(1)}
-          style={iconButton}
+          className="pg-outline-button"
+          style={{ width: "var(--bar-control-h, 32px)" }}
         >
           ›
         </button>
@@ -216,7 +218,7 @@ export function deckBar(
         aria-label={title}
         disabled={first}
         onClick={() => void deps.previewTransition()}
-        style={button}
+        className="pg-outline-button"
       >
         {strings.t(M.preview)}
       </button>
@@ -234,7 +236,7 @@ export function deckBar(
         onClick={() => {
           if (panel) host.shell.openPanel(panel);
         }}
-        style={button}
+        className="pg-outline-button"
       >
         {strings.t(M.openNotes)}
       </button>
@@ -252,7 +254,7 @@ export function deckBar(
         title={strings.t(M.showTitle)}
         disabled={!active}
         onClick={() => void deps.showFromCurrent()}
-        style={button}
+        className="pg-outline-button"
       >
         {active
           ? strings.t(M.fromSlide, { at: active.number })
@@ -398,26 +400,8 @@ const row: CSSProperties = {
 };
 
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   fontVariantNumeric: "tabular-nums",
   whiteSpace: "nowrap",
   color: "var(--pg-text-primary)",
-};
-
-const button: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 14,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const iconButton: CSSProperties = {
-  ...button,
-  width: "var(--bar-control-h, 32px)",
-  padding: 0,
 };

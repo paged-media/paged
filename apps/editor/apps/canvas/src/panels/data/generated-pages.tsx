@@ -143,7 +143,7 @@ function useGenerated(
 }
 
 const line = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   lineHeight: 1.45,
   fontFamily: "var(--font-sans)",
 } as const;
@@ -264,7 +264,6 @@ export function GeneratedPagesPanel(_props: PanelProps) {
               ))}
             </KitSelect>
             <CockpitBtn
-              sm
               testId="generated-previous"
               disabled={index <= 0}
               onClick={() => goTo(index - 1)}
@@ -333,7 +332,6 @@ export function GeneratedPagesPanel(_props: PanelProps) {
         )}
         <span title={t(M.clearHint)}>
           <CockpitBtn
-            sm
             testId="generated-clear"
             disabled={prov.items.length === 0}
             onClick={clear}

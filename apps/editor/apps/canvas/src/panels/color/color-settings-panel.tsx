@@ -277,7 +277,7 @@ export function ColorSettingsPanel() {
     <div data-color-settings="ready" data-staged={staged.length}>
       <CockpitPanelHeader title={strings.t(M.title)} />
       <div
-        className="flex items-center gap-2 px-3.5 pb-2.5 text-[12px]"
+        className="flex items-center gap-2 px-3 pb-2.5 text-ui"
         style={MUTED}
         data-color-settings-publication=""
       >
@@ -287,14 +287,10 @@ export function ColorSettingsPanel() {
         })}
       </div>
       <div
-        className="px-3.5 py-2.5"
+        className="px-3 py-2.5"
         style={{ borderTop: "1px solid var(--pg-border)" }}
       >
-        <TabList
-          label={strings.t(M.views)}
-          className="flex rounded-[8px] border border-input p-[2px]"
-          style={{ background: "var(--pg-muted)" }}
-        >
+        <TabList label={strings.t(M.views)}>
           {VIEWS.map((id) => (
             <Tab
               key={id}
@@ -302,13 +298,6 @@ export function ColorSettingsPanel() {
               aria-controls={`color-settings-${id}`}
               data-color-settings-view={id}
               onClick={() => setView(id)}
-              className="h-[26px] flex-1 cursor-pointer rounded-[6px] border-0 px-2 text-[12px]"
-              style={{
-                background: view === id ? "var(--pg-bg)" : "transparent",
-                color: "var(--pg-fg)",
-                fontWeight: view === id ? 600 : 400,
-                boxShadow: view === id ? "0 0 0 1px var(--pg-border)" : "none",
-              }}
             >
               {strings.t(VIEW_LABEL[id])}
             </Tab>
@@ -341,7 +330,7 @@ export function ColorSettingsPanel() {
           <Field label={strings.t(M.cmyk)}>
             {(id) => (
               <FieldSelect
-                className={FIELD}
+                className="pg-select w-full"
                 aria-labelledby={id}
                 data-setting="cmyk-profile"
                 value={cmyk === null || cmyk === declared ? "" : cmyk}
@@ -378,7 +367,7 @@ export function ColorSettingsPanel() {
               </FieldSelect>
             )}
           </Field>
-          <div className="flex items-center gap-2 text-[12px]">
+          <div className="flex items-center gap-2 text-ui">
             <span style={MUTED}>
               <Icon name="ui-doc" size={14} />
             </span>
@@ -416,7 +405,7 @@ export function ColorSettingsPanel() {
             )}
           </Field>
           <KitCheckbox
-            className="flex items-center gap-2 text-[12px]"
+            className="flex items-center gap-2 text-ui"
             data-setting="bpc"
             checked={value(
               "blackPointCompensation",
@@ -433,7 +422,7 @@ export function ColorSettingsPanel() {
         "proof",
         <>
           <KitCheckbox
-            className="flex items-center gap-2 text-[12px]"
+            className="flex items-center gap-2 text-ui"
             data-setting="proof-on"
             checked={proofOn}
             disabled={!proofDevice}
@@ -447,7 +436,7 @@ export function ColorSettingsPanel() {
           <Field label={strings.t(M.device)}>
             {(id) => (
               <FieldSelect
-                className={FIELD}
+                className="pg-select w-full"
                 aria-labelledby={id}
                 data-setting="proof-profile"
                 value={proofDevice}
@@ -485,7 +474,7 @@ export function ColorSettingsPanel() {
             )}
           </Field>
           <KitCheckbox
-            className="flex items-center gap-2 text-[12px]"
+            className="flex items-center gap-2 text-ui"
             data-setting="paper-white"
             checked={meta?.proofSimulatePaperWhite ?? false}
             disabled={!proofOn}
@@ -512,7 +501,7 @@ export function ColorSettingsPanel() {
           {(id) => (
             <>
               <FieldSelect
-                className={FIELD}
+                className="pg-select w-full"
                 aria-labelledby={id}
                 data-setting="output-intent"
                 value={outputIntent ?? ""}
@@ -537,9 +526,9 @@ export function ColorSettingsPanel() {
           )}
         </Field>,
       )}
-      <div className="px-3.5 pb-3">
+      <div className="px-3 pb-3">
         <div
-          className="flex items-start gap-2 rounded-[6px] px-2 py-1.5 text-[11.5px]"
+          className="flex items-start gap-2 rounded-[6px] px-2 py-1.5 text-note"
           style={{ ...MUTED, background: "var(--pg-muted)" }}
           data-color-settings-note=""
         >
@@ -552,14 +541,14 @@ export function ColorSettingsPanel() {
 
       <Refusal text={error} attr="data-profile-error" />
       <div
-        className="flex items-center justify-end gap-2 px-3.5 py-2.5"
+        className="flex items-center justify-end gap-2 px-3 py-2.5"
         style={{ borderTop: "1px solid var(--pg-border)" }}
       >
         {staged.length > 0 && (
           <button
             type="button"
             data-action="cancel-staged"
-            className="mr-auto text-[12px]"
+            className="pg-text-button mr-auto"
             onClick={() => {
               setError(null);
               draft?.clear();
@@ -568,11 +557,10 @@ export function ColorSettingsPanel() {
             {strings.t(M.cancel)}
           </button>
         )}
-        <CockpitBtn sm testId="add-profile" onClick={addProfile}>
+        <CockpitBtn testId="add-profile" onClick={addProfile}>
           {strings.t(M.addProfile)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="apply-color-settings"
           disabled={staged.length === 0}
@@ -587,8 +575,7 @@ export function ColorSettingsPanel() {
 
 const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 } as const;
 
-const FIELD =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
+const FIELD = "pg-input w-full";
 
 /** One of the three choices: its name and value, unfolded when its tab is
  *  the one shown. */
@@ -618,14 +605,14 @@ function Section({
         aria-expanded={open}
         aria-controls={region}
         onClick={onOpen}
-        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3.5 py-2.5 text-left text-[12.5px]"
+        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-3 py-2.5 text-left text-ui"
         style={{ color: "var(--pg-fg)" }}
       >
         <Icon name={open ? "ui-chevron-down" : "ui-chevron-right"} size={13} />
         <span className="flex-1 font-semibold">{title}</span>
         {!open && (
           <span
-            className="truncate text-[12px]"
+            className="truncate text-ui"
             style={MUTED}
             data-color-settings-value=""
           >
@@ -638,7 +625,7 @@ function Section({
         role="tabpanel"
         aria-label={title}
         hidden={!open}
-        className={open ? "flex flex-col gap-2.5 px-3.5 pb-3" : undefined}
+        className={open ? "flex flex-col gap-2.5 px-3 pb-3" : undefined}
       >
         {children}
       </div>
@@ -657,7 +644,7 @@ function Field({
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
-      <span id={id} className="text-[11.5px]" style={MUTED}>
+      <span id={id} className="text-note" style={MUTED}>
         {label}
       </span>
       {children(id)}
@@ -667,7 +654,7 @@ function Field({
 
 function Hint({ children }: { children: ReactNode }) {
   return (
-    <p className="m-0 text-[11.5px]" style={MUTED}>
+    <p className="m-0 text-note" style={MUTED}>
       {children}
     </p>
   );
@@ -691,7 +678,7 @@ function IntentSelect({
   const strings = useStrings();
   return (
     <FieldSelect
-      className={FIELD}
+      className="pg-select w-full"
       aria-labelledby={labelledBy}
       data-setting={setting}
       value={value}

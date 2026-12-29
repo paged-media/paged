@@ -87,6 +87,8 @@ describe("Template panel", () => {
     await h.select([id]);
     await until(h, "[data-template-editor]");
     const name = q<HTMLInputElement>(h, '[data-template-edit="name"]')!;
+    // An item without a name suggests its kind, never the engine's id.
+    expect(name.value).toBe("Text 1");
     await h.act(async () => {
       await h.user.clear(name);
       await h.user.type(name, "headline");

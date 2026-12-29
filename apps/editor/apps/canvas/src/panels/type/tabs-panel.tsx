@@ -304,7 +304,7 @@ export function TabsPanel() {
         <CompositionRenderer composition={tabsComposition(strings)} />
         {!disabled ? (
           <div
-            className="flex items-center justify-between text-[11.5px]"
+            className="flex items-center justify-between text-note"
             data-tabs-origin={col ? `${col.index}/${col.count}` : "unknown"}
           >
             <span className="text-muted-foreground">{strings.t(M.origin)}</span>
@@ -339,7 +339,7 @@ export function TabsPanel() {
           />
         ) : null}
         {draft.length === 0 && !caret.error && (
-          <div className="text-xs italic text-muted-foreground" data-tabs-empty>
+          <div className="text-note text-muted-foreground" data-tabs-empty>
             {disabled ? strings.t(M.placeCaret) : strings.t(M.empty)}
           </div>
         )}
@@ -387,7 +387,7 @@ export function TabsPanel() {
                       title={strings.t(M.moveUp)}
                       aria-label={strings.t(M.moveStopUp, { index: i })}
                       onClick={() => moveStop(i, -1)}
-                      className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
+                      className="pg-outline-button pg-square-button"
                     >
                       {/* No up-chevron in the registry — rotate the down. */}
                       <Icon
@@ -402,7 +402,7 @@ export function TabsPanel() {
                       title={strings.t(M.moveDown)}
                       aria-label={strings.t(M.moveStopDown, { index: i })}
                       onClick={() => moveStop(i, 1)}
-                      className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
+                      className="pg-outline-button pg-square-button"
                     >
                       <Icon name="ui-chevron-down" size={13} />
                     </button>
@@ -413,7 +413,7 @@ export function TabsPanel() {
                       aria-label={strings.t(M.deleteStopLabel, { index: i })}
                       data-tab-remove={i}
                       onClick={() => removeStop(i)}
-                      className="flex h-[28px] w-[28px] items-center justify-center rounded-[6px] border border-input bg-background text-muted-foreground disabled:opacity-40"
+                      className="pg-outline-button pg-square-button"
                     >
                       <Icon name="ui-x" size={13} />
                     </button>
@@ -423,7 +423,6 @@ export function TabsPanel() {
                     <LengthInput
                       valuePt={stop.position}
                       min={0}
-                      icon="ui-size"
                       disabled={disabled}
                       aria-label={strings.t(M.stopPosition, { index: i })}
                       onChangePt={() => {}}
@@ -443,8 +442,7 @@ export function TabsPanel() {
                       onBlur={(e) =>
                         patch(i, { leader: e.target.value || null })
                       }
-                      className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
-                      style={{ fontFamily: "var(--font-mono)" }}
+                      className="pg-input w-full font-mono"
                     />
                   </div>
 
@@ -463,8 +461,7 @@ export function TabsPanel() {
                       onBlur={(e) =>
                         patch(i, { alignmentCharacter: e.target.value || null })
                       }
-                      className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
-                      style={{ fontFamily: "var(--font-mono)" }}
+                      className="pg-input w-full font-mono"
                     />
                   )}
                 </div>
@@ -473,10 +470,7 @@ export function TabsPanel() {
           </div>
         ) : null}
         {draft.length > 0 && !disabled ? (
-          <div
-            className="text-[11px] text-muted-foreground"
-            data-tabs-keys-note
-          >
+          <div className="text-note text-muted-foreground" data-tabs-keys-note>
             {strings.t(M.keys)}
           </div>
         ) : null}
@@ -486,7 +480,7 @@ export function TabsPanel() {
           disabled={disabled}
           data-tab-add
           onClick={addStop}
-          className="h-[28px] self-start rounded-[6px] border border-input bg-background px-3 text-xs text-foreground disabled:opacity-55"
+          className="pg-outline-button self-start"
         >
           {strings.t(M.add)}
         </button>

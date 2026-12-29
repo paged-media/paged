@@ -110,7 +110,7 @@ export function frameBar(
         disabled={!can}
         title={can ? strings.t(M.saveTitle) : strings.t(M.nothingToSave)}
         onClick={() => void model.save()}
-        style={button}
+        className="pg-outline-button"
       >
         {strings.t(M.save)}
       </button>
@@ -154,7 +154,7 @@ export function frameBar(
           disabled={!canLeave}
           title={keeps ? strings.t(M.backTitleDraft) : strings.t(M.backTitle)}
           onClick={() => void host.shell.exitEditContext({ commit: true })}
-          style={button}
+          className="pg-outline-button"
         >
           {strings.t(M.back)}
         </button>
@@ -255,7 +255,7 @@ const row: CSSProperties = {
 };
 
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   whiteSpace: "nowrap",
   color: "var(--pg-text-primary)",
 };
@@ -265,19 +265,7 @@ const unsaved: CSSProperties = { fontWeight: 600 };
 const warning: CSSProperties = { color: "var(--pg-warning-fg)" };
 
 const quiet: CSSProperties = {
-  fontSize: 13,
+  fontSize: "var(--dock-text-2, 13px)",
   whiteSpace: "nowrap",
   color: "var(--pg-text-secondary)",
-};
-
-const button: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 14,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
 };

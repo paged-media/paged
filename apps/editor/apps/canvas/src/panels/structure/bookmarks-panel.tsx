@@ -59,8 +59,6 @@ import { FamilyTabs } from "../panel-family";
 import { headingsOf } from "../pages/page-headings";
 import { REFERENCE_PANELS, REFERENCES_FAMILY } from "./references/family";
 import {
-  button,
-  field,
   line,
   Outcome,
   pageIndex,
@@ -187,10 +185,10 @@ function BookmarkThisView({
     if (!refusal) setName("");
   };
   return (
-    <div className="px-3 pt-2 pb-1 flex gap-2" data-bookmark-this-view>
+    <div className="pg-row px-3 pt-2 pb-1" data-bookmark-this-view>
       <input
-        className={field}
-        style={line}
+        className="pg-input w-full"
+
         aria-label={strings.t(M.name)}
         placeholder={suggestion}
         value={name}
@@ -199,8 +197,7 @@ function BookmarkThisView({
       />
       <button
         type="button"
-        className={`${button} whitespace-nowrap`}
-        style={line}
+        className="pg-outline-button"
         disabled={!pageId}
         title={pageId ? undefined : strings.t(M.noPage)}
         onClick={() => void add()}
@@ -272,8 +269,8 @@ function BookmarkDetail({
     >
       <div className="flex gap-2">
         <input
-          className={field}
-          style={line}
+          className="pg-input w-full"
+
           aria-label={strings.t(M.name)}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -281,8 +278,8 @@ function BookmarkDetail({
         />
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           disabled={name.trim() === "" || name.trim() === bookmark.name}
           onClick={() => void rename()}
           data-rename-bookmark
@@ -294,8 +291,8 @@ function BookmarkDetail({
         {place.state === "page" && (
           <button
             type="button"
-            className={button}
-            style={line}
+            className="pg-outline-button"
+
             onClick={() =>
               void pageDoorsOf(scope).pages.goToPage(place.pageId, "page")
             }
@@ -307,8 +304,8 @@ function BookmarkDetail({
         {place.state === "missing" && here && (
           <button
             type="button"
-            className={button}
-            style={line}
+            className="pg-outline-button"
+
             onClick={() => void retarget()}
             data-retarget-bookmark
           >
@@ -317,8 +314,8 @@ function BookmarkDetail({
         )}
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           onClick={() => void remove()}
           data-delete-bookmark
         >
@@ -352,7 +349,7 @@ function PdfLine({ anyMissing }: { anyMissing: boolean }) {
   const outline = usePdfOutline();
   return (
     <div className={section} style={line} data-bookmarks-pdf={outline}>
-      <div className="text-xs">
+      <div className="text-ui">
         {strings.t(
           outline === "bookmarks"
             ? M.pdfIncluded
@@ -368,8 +365,7 @@ function PdfLine({ anyMissing }: { anyMissing: boolean }) {
       )}
       <button
         type="button"
-        className={`${button} self-start`}
-        style={line}
+        className="pg-outline-button self-start"
         onClick={() => void registries.commands.invoke(PAGED_FILE_EXPORT_PDF)}
         data-pdf-options
       >
@@ -420,7 +416,7 @@ export function BookmarksPanel() {
               <BookmarkThisView pages={pages} onOutcome={setOutcome} />
               {items.length === 0 ? (
                 <div
-                  className="p-3 text-xs text-muted-foreground"
+                  className="p-3 text-note text-muted-foreground"
                   data-empty-bookmarks
                 >
                   {strings.t(M.empty)}

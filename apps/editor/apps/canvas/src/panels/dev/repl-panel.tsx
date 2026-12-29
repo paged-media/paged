@@ -121,11 +121,11 @@ export function ReplPanel(_: PanelProps) {
 
   return (
     <div
-      className="flex flex-col h-full text-sm font-mono"
+      className="flex flex-col h-full text-ui font-mono"
       data-repl="ready"
       data-repl-read-only={readOnly ? "true" : "false"}
     >
-      <div className="flex items-center gap-2 px-2 py-1 border-b border-input font-sans text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 px-2 py-1 pg-rule-bottom font-sans text-note text-muted-foreground">
         <Checkbox
           checked={readOnly}
           onChange={setReadOnly}
@@ -146,7 +146,7 @@ export function ReplPanel(_: PanelProps) {
         data-repl-log
       >
         {log.length === 0 && (
-          <div className="text-muted-foreground text-xs">
+          <div className="text-muted-foreground text-note">
             {strings.t(M.try)}{" "}
             <code className="bg-muted px-1 rounded">
               inspect textFrame:ua365e1
@@ -165,7 +165,7 @@ export function ReplPanel(_: PanelProps) {
               {entry.prompt}
             </div>
             <pre
-              className="text-muted-foreground whitespace-pre-wrap break-words text-xs"
+              className="text-muted-foreground whitespace-pre-wrap break-words text-note"
               data-repl-result
             >
               {entry.result}
@@ -173,7 +173,7 @@ export function ReplPanel(_: PanelProps) {
           </div>
         ))}
       </div>
-      <div className="border-t border-input p-1 flex gap-1">
+      <div className="pg-rule-top p-1 flex gap-1">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -184,13 +184,13 @@ export function ReplPanel(_: PanelProps) {
             }
           }}
           placeholder={strings.t(M.placeholder)}
-          className="flex-1 px-2 py-1 bg-background outline-none focus:ring-1 focus:ring-ring"
+          className="pg-input flex-1"
           data-repl-input
         />
         <button
           type="button"
           onClick={submit}
-          className="px-2 py-1 rounded hover:bg-muted/60"
+          className="pg-text-button"
           data-repl-submit
         >
           {strings.t(M.run)}

@@ -31,7 +31,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import { Checkbox, color, font, radius, space } from "@paged-media/panel-kit";
+import { Checkbox, font, radius, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { BundleHost } from "@paged-media/plugin-api";
@@ -50,7 +50,7 @@ const card: CSSProperties = {
   border: "1px solid var(--pg-border)",
   borderRadius: radius.sm,
   background: "var(--pg-bg)",
-  font: `12px/1.45 ${font.sans}`,
+  font: `var(--dock-text, 14px)/1.45 ${font.sans}`,
   color: "var(--pg-fg)",
 };
 
@@ -60,23 +60,6 @@ const warn: CSSProperties = {
   borderRadius: radius.sm,
   background: "var(--pg-warning-bg, var(--pg-muted))",
   color: "var(--pg-warning-fg, var(--pg-fg))",
-};
-
-const button: CSSProperties = {
-  font: `500 12px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.md,
-  padding: "4px 10px",
-  cursor: "pointer",
-};
-
-const primary: CSSProperties = {
-  ...button,
-  color: color.primaryFg,
-  background: "var(--pg-primary)",
-  border: "none",
 };
 
 const cellStyle: CSSProperties = {
@@ -229,7 +212,7 @@ export function SnapshotCard(props: {
                   type="button"
                   data-snapshot-cancel
                   onClick={() => setConfirmingKey(null)}
-                  style={button}
+                  className="pg-outline-button"
                 >
                   {t(S.cancel)}
                 </button>
@@ -237,7 +220,7 @@ export function SnapshotCard(props: {
                   type="button"
                   data-snapshot-update
                   onClick={() => void update()}
-                  style={primary}
+                  className="pg-outline-button pg-primary-button"
                 >
                   {t(S.update)}
                 </button>
@@ -253,7 +236,7 @@ export function SnapshotCard(props: {
                   setMessage(null);
                   setConfirmingKey(key);
                 }}
-                style={primary}
+                className="pg-outline-button pg-primary-button"
               >
                 {t(S.review)}
               </button>
@@ -261,7 +244,7 @@ export function SnapshotCard(props: {
                 type="button"
                 data-snapshot-open-grid
                 onClick={() => host.shell.openPanel(GRID_PANEL_ID)}
-                style={button}
+                className="pg-outline-button"
               >
                 {t(S.openGrid)}
               </button>

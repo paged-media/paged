@@ -120,12 +120,16 @@ describe("Ready (ch32)", () => {
     expect(barInput(h, "leading").getAttribute("aria-label")).toMatch(
       /^Leading/,
     );
-    expect(panelInput(h).getAttribute("aria-label")).toMatch(/leading/i);
+    // The panel's field is named by the label that stands above it.
+    const name = panelInput(h).getAttribute("aria-labelledby")!;
+    expect(document.getElementById(name)?.textContent).toMatch(/leading/i);
 
-    // By its label: a click on the panel's label (the scrub handle) puts
-    // the focus in the field with the value selected, and changes nothing.
+    // By its label: a click on the label above the panel's field puts the
+    // focus in the field with the value selected, and changes nothing.
     await h.user.click(
-      panelField(h).querySelector<HTMLElement>("[data-scrub-handle]")!,
+      h.root.querySelector<HTMLElement>(
+        '[data-test-view="panel"] [data-property-field="characterLeading"] .pg-field-name',
+      )!,
     );
     await h.settle();
     expect(document.activeElement).toBe(panelInput(h));

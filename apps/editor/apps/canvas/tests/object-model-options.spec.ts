@@ -560,6 +560,8 @@ test.describe("ADR 323 — core options panels over host.objects", () => {
     await openPanel(page, "paged.object-options");
     const panel = page.locator('[data-object-options-panel="ready"]');
     const address = `textFrame:${frame.id}`;
+    // Each corner on its own starts closed, below the linked corners.
+    await panel.getByRole("button", { name: "Corner options" }).click();
     const corner = fieldOf(panel, "frameCornerOptionTopLeft");
     await expect(corner).toHaveAttribute("data-value-type", "enum");
     const was = await objGet(page, address, "frameCornerOptionTopLeft");

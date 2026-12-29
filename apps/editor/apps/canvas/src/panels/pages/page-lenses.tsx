@@ -46,6 +46,7 @@
 // Each lens reads only while it is shown. Pure helpers are exported for
 // the tests.
 
+import { Tab, TabList } from "@paged-media/panel-kit";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
@@ -181,62 +182,23 @@ export function LensTabs({
   const strings = useStrings();
   const noun = useDeclaredPageNoun();
   return (
-    <div
-      role="tablist"
-      aria-label={strings.t(M.lenses)}
+    <TabList
+      label={strings.t(M.lenses)}
+      className="mx-3 my-2"
       data-page-lenses=""
-      style={{ display: "flex", gap: 2, padding: "0 12px 8px" }}
     >
       {lenses.map((id) => (
-        <button
+        <Tab
+          selected={lens === id}
           key={id}
-          type="button"
-          role="tab"
-          aria-selected={lens === id}
           data-page-lens={id}
           title={lensLabel(id, strings, noun)}
           onClick={() => onLens(id)}
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-            e.preventDefault();
-            const i = lenses.indexOf(id);
-            const next =
-              lenses[
-                (i + (e.key === "ArrowRight" ? 1 : -1) + lenses.length) %
-                  lenses.length
-              ]!;
-            onLens(next);
-            (
-              e.currentTarget.parentElement?.querySelector(
-                `[data-page-lens="${next}"]`,
-              ) as HTMLElement | null
-            )?.focus();
-          }}
-          tabIndex={lens === id ? 0 : -1}
-          style={{
-            // As wide as its word, not a fifth each: in a narrow dock the
-            // short names leave their room to "Structure".
-            flex: "1 1 auto",
-            minWidth: 0,
-            height: 24,
-            padding: "0 4px",
-            border: "none",
-            borderRadius: "var(--radius-md)",
-            background: lens === id ? "var(--pg-muted)" : "transparent",
-            color: lens === id ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-            fontWeight: lens === id ? 600 : 400,
-            fontSize: 11.5,
-            fontFamily: "var(--font-sans)",
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
         >
           {lensLabel(id, strings, noun)}
-        </button>
+        </Tab>
       ))}
-    </div>
+    </TabList>
   );
 }
 
@@ -254,7 +216,7 @@ export function lensLabel(
 
 function Heading({ children }: { children: ReactNode }) {
   return (
-    <div className="pg-label" style={{ padding: "8px 8px 4px" }}>
+    <div className="pg-panel-heading" style={{ padding: "8px 8px 4px" }}>
       {children}
     </div>
   );
@@ -298,7 +260,7 @@ function Row(props: {
         textAlign: "left",
         cursor: props.onClick && !props.disabled ? "pointer" : "default",
         fontFamily: "var(--font-sans)",
-        fontSize: 12.5,
+        fontSize: "var(--dock-text)",
       }}
     >
       {props.tone && (
@@ -792,7 +754,7 @@ const toggleStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-muted-fg)",
   cursor: "pointer",
-  fontSize: 10,
+  fontSize: "var(--dock-text-2)",
   padding: 0,
 };
 

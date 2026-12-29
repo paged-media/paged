@@ -175,15 +175,19 @@ const dialogStyle: CSSProperties = {
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-floating)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
-const titleStyle: CSSProperties = { margin: 0, fontSize: 14, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 
 const textStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const labelStyle: CSSProperties = {
@@ -200,7 +204,7 @@ const fieldStyle: CSSProperties = {
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const refusalStyle: CSSProperties = {
@@ -209,7 +213,7 @@ const refusalStyle: CSSProperties = {
   borderRadius: "var(--density-field-radius)",
   background: "var(--pg-warning-bed)",
   color: "var(--pg-warning-fg)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const buttonsStyle: CSSProperties = {
@@ -226,7 +230,7 @@ const secondaryStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

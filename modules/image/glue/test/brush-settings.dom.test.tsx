@@ -510,7 +510,7 @@ describe("Brush Settings", () => {
     });
     const text = v.r.container.textContent!;
     expect(text).toContain("Formeigenschaften");
-    expect(text).not.toContain("Shape Dynamics");
+    expect(text).not.toContain("Shape dynamics");
   });
 
   it("the connected panel follows the session and routes every change", () => {

@@ -62,7 +62,6 @@ import { useMemo, useState } from "react";
 import {
   ObjectFieldFrame,
   PropertyField,
-  TogglePill,
   useObjectBinding,
   useObjectField,
   useObjectModel,
@@ -71,7 +70,7 @@ import {
 import type { Value } from "@paged-media/client";
 
 import { useAddressOfElement } from "../../document/object-model";
-import { refusalText, status } from "@paged-media/panel-kit";
+import { refusalText, status, SwitchRow } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { OutputSection, PathsSection, unwrapBool } from "./output-section";
@@ -86,6 +85,7 @@ const M = defineMessages("app.attributesPanel", {
   noLabels: "No labels on this object.",
   onlyPagedLabels: "Only x-paged: labels are written here",
   addLabel: "Add label",
+  labelName: "Label name",
   path: "Path",
   layer: "Layer",
 });
@@ -113,22 +113,17 @@ function ItemStateRow({
   const on = unwrapBool(field.value);
   return (
     <ObjectFieldFrame field={field}>
-      <label
-        className="flex items-center justify-between py-[6px]"
-        data-check-row={row}
-      >
-        <span className="text-xs" style={{ color: "var(--pg-fg)" }}>
-          {label}
-        </span>
-        <TogglePill
+      <div data-check-row={row}>
+        <SwitchRow
+          label={label}
           checked={on === true}
           mixed={on === null}
           disabled={field.onCommit == null}
-          onToggle={(next) => {
+          onChange={(next) => {
             field.onCommit?.({ type: "bool", value: next } as Value);
           }}
         />
-      </label>
+      </div>
     </ObjectFieldFrame>
   );
 }
@@ -149,18 +144,12 @@ export function AttributesPanel() {
           scope="element"
         />
       </div>
-      <div
-        className="-mx-3 mt-2 border-t border-input px-3 pt-2"
-        data-section="Path"
-      >
-        <div className="pg-label mb-1">{strings.t(M.path)}</div>
+      <div className="-mx-3 mt-2 pg-rule-top px-3 pt-2" data-section="Path">
+        <div className="pg-panel-heading mb-1">{strings.t(M.path)}</div>
         <PathsSection />
       </div>
-      <div
-        className="-mx-3 mt-2 border-t border-input px-3 pt-2"
-        data-section="Layer"
-      >
-        <div className="pg-label mb-1">{strings.t(M.layer)}</div>
+      <div className="-mx-3 mt-2 pg-rule-top px-3 pt-2" data-section="Layer">
+        <div className="pg-panel-heading mb-1">{strings.t(M.layer)}</div>
         {/* W2.5 — element-level Visible / Locked. Default visible=true,
             so the unset state shows checked; mixed selections read null
             → the em-dash sentinel. */}
@@ -233,14 +222,14 @@ function LabelsSection() {
   };
   return (
     <div
-      className="-mx-3 mt-2 border-t border-input px-3 pt-2"
+      className="-mx-3 mt-2 pg-rule-top px-3 pt-2"
       data-section="Labels"
       data-labels-target={address}
     >
-      <div className="pg-label mb-1">{strings.t(M.labels)}</div>
+      <div className="pg-panel-heading mb-1">{strings.t(M.labels)}</div>
       {labels.length === 0 ? (
         <div
-          className="pb-1 text-xs"
+          className="pb-1 text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-labels-empty=""
         >
@@ -261,11 +250,11 @@ function LabelsSection() {
             ) : (
               <div
                 key={key}
-                className="text-xs"
+                className="text-ui"
                 data-label-readonly={key}
                 title={strings.t(M.onlyPagedLabels)}
               >
-                <span className="font-mono">{key}</span>
+                <span>{key}</span>
               </div>
             ),
           )}
@@ -274,17 +263,18 @@ function LabelsSection() {
       <div className="flex items-center gap-[5px] pb-1">
         <input
           data-label-new-key=""
-          placeholder="x-paged:plugin.id"
+          placeholder={strings.t(M.labelName)}
+          aria-label={strings.t(M.labelName)}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="h-[26px] flex-1 rounded-[6px] border border-input bg-background px-2 font-mono text-[11px]"
+          className="pg-input min-w-0 flex-1"
         />
         <button
           type="button"
           data-label-add=""
           disabled={draft.trim() === ""}
           onClick={() => void add()}
-          className="h-[26px] rounded-[6px] border border-input px-2 text-[11px]"
+          className="pg-outline-button"
         >
           {strings.t(M.addLabel)}
         </button>
@@ -292,7 +282,7 @@ function LabelsSection() {
       {error && (
         <div
           data-label-error=""
-          className="text-[10.5px]"
+          className="text-note"
           style={{ color: status.error }}
         >
           {error}

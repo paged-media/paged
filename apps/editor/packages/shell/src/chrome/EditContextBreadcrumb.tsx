@@ -50,7 +50,7 @@ import {
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
 import { EDIT_CONTEXT } from "./messages";
-import { chrome, font, radius, space } from "@paged-media/panel-kit";
+import { chrome, radius, space } from "@paged-media/panel-kit";
 
 /** The trail, over the work area, taking no layout (F-48). */
 export function EditContextBreadcrumb() {
@@ -286,13 +286,11 @@ const barStyle: React.CSSProperties = {
   borderRadius: radius.md,
   background: "var(--chrome-panel-bg, var(--pg-bg))",
   boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   whiteSpace: "nowrap",
 };
 
 const kickerStyle: React.CSSProperties = {
-  textTransform: "uppercase",
-  letterSpacing: font.trackingWide,
   color: "var(--pg-muted-fg)",
   marginRight: 2,
 };
@@ -322,7 +320,7 @@ const exitStyle: React.CSSProperties = {
   border: `1px solid ${chrome.border}`,
   borderRadius: radius.sm,
   padding: "1px 6px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
   cursor: "pointer",
 };

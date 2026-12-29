@@ -49,6 +49,7 @@ import type {
   SceneTreeNode,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import { defineMessages, type Strings } from "@paged-media/strings";
 
 import { excerptOf, plainText, readStoryText } from "./story-text";
@@ -78,6 +79,7 @@ export const M = defineMessages("app.objectTree", {
   kindGraphicLine: "Line",
   kindGroup: "Group",
   kindInstance: "Symbol instance",
+  kindText: "Text",
   kindOther: "Object",
   embeddedPicture: "Embedded picture",
   hint: "Alt+Shift+O moves between the canvas and this tree.",
@@ -134,9 +136,10 @@ export function factsOf(
   return { locked, hidden, name, layerId };
 }
 
-/** The type of an item, in the reader's words. */
+/** The type of an item, in the reader's words: by the tree's name of it
+ *  (`TextFrame`) or an element id's (`textFrame`). */
 export function kindWord(kind: string, strings: Pick<Strings, "t">): string {
-  switch (kind) {
+  switch (kind.charAt(0).toUpperCase() + kind.slice(1)) {
     case "TextFrame":
       return strings.t(M.kindTextFrame);
     case "Rectangle":
@@ -151,6 +154,8 @@ export function kindWord(kind: string, strings: Pick<Strings, "t">): string {
       return strings.t(M.kindGroup);
     case "Instance":
       return strings.t(M.kindInstance);
+    case "StoryRange":
+      return strings.t(M.kindText);
     default:
       return strings.t(M.kindOther);
   }
@@ -193,16 +198,10 @@ export interface RowContext {
   excerpts: ReadonlyMap<string, string>;
 }
 
-/** The file a link's URI names: its last path segment, decoded. Null for a
- *  picture stored in the document: its `inline:` address is the engine's. */
-export function fileNameOf(uri: string): string | null {
-  if (uri.startsWith("inline:")) return null;
-  const tail = uri.split(/[\\/]/).pop() ?? uri;
-  try {
-    return decodeURIComponent(tail);
-  } catch {
-    return tail;
-  }
+/** The file of a link. Null for a picture stored in the document: its
+ *  `inline:` address is the engine's. */
+export function linkedFileOf(uri: string): string | null {
+  return uri.startsWith("inline:") ? null : fileNameOf(uri);
 }
 
 /** The words a row shows for an item: its name (the user's, else what it
@@ -279,7 +278,7 @@ export function useRowContext(
   const pages = useCollection<PageSummary>("pages") ?? [];
   return {
     layers: new Map(layers.map((l) => [l.selfId, l])),
-    files: new Map(links.map((l) => [l.hostSelfId, fileNameOf(l.uri)])),
+    files: new Map(links.map((l) => [l.hostSelfId, linkedFileOf(l.uri)])),
     folios: new Map(
       pages.filter((p) => p.name).map((p) => [p.index, p.name as string]),
     ),

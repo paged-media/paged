@@ -130,7 +130,7 @@ export function SwatchLibraries({
               borderRadius: 6,
               boxShadow: "var(--shadow-pop)",
               padding: 8,
-              fontSize: 12,
+              fontSize: "var(--dock-text)",
             }}
           >
             {registries.commands.get(PAGED_LIBRARY_IMPORT_ASE) && (
@@ -151,7 +151,7 @@ export function SwatchLibraries({
               placeholder={strings.t(M.filter)}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="w-full border border-input rounded px-1.5 py-0.5 mb-1 text-xs"
+              className="pg-input w-full mb-1"
               data-libraries-filter
             />
             {list.slice(0, 50).map((lib) => (
@@ -174,7 +174,7 @@ export function SwatchLibraries({
               </div>
             )}
             <div
-              className="border-t border-input mt-1 pt-1 text-[10px] text-muted-foreground"
+              className="pg-rule-top mt-1 pt-1 text-note text-muted-foreground"
               data-hlc-attribution
             >
               {strings.t(M.attribution)}

@@ -42,7 +42,6 @@ import type {
 import {
   About,
   Checkbox,
-  color,
   FieldSelect,
   font,
   Refusal,
@@ -99,7 +98,7 @@ const M = defineMessages("draw.imageTracePanel", {
   maxColors: "Colors (0 = automatic)",
   grayscale: "Grays only",
   threshold: "Threshold",
-  speckle: "Ignore areas smaller than (px)",
+  speckle: "Smallest area (px)",
   ignoreWhite: "Ignore white",
   live: "Re-trace on link change",
   liveOn:
@@ -149,22 +148,8 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
-const buttonStyle: React.CSSProperties = {
-  font: `12px ${font.sans}`,
-  padding: "2px 10px",
-  color: color.fg,
-};
-const tabStyle = (on: boolean): React.CSSProperties => ({
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 4px",
-  font: `12px ${font.sans}`,
-  fontWeight: on ? 600 : 400,
-  color: color.fg,
-});
 
 export function makeImageTracePanel(host: BundleHost): {
   title: string;
@@ -296,8 +281,8 @@ export function makeImageTracePanel(host: BundleHost): {
 
     const optionsView = (
       <>
-        <label style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.preset)}</span>
+        <label className="pg-field">
+          <span className="pg-field-name">{s.t(M.preset)}</span>
           <FieldSelect
             aria-label={s.t(M.preset)}
             data-draw-image-trace-preset-select
@@ -316,8 +301,8 @@ export function makeImageTracePanel(host: BundleHost): {
             ))}
           </FieldSelect>
         </label>
-        <label style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.mode)}</span>
+        <label className="pg-field">
+          <span className="pg-field-name">{s.t(M.mode)}</span>
           <FieldSelect
             aria-label={s.t(M.mode)}
             data-draw-image-trace-mode
@@ -331,8 +316,8 @@ export function makeImageTracePanel(host: BundleHost): {
             <option value="centerline">{s.t(M.modeCenterline)}</option>
           </FieldSelect>
         </label>
-        <label style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.paths)}</span>
+        <label className="pg-field">
+          <span className="pg-field-name">{s.t(M.paths)}</span>
           <FieldSelect
             aria-label={s.t(M.paths)}
             data-draw-image-trace-paths
@@ -421,7 +406,7 @@ export function makeImageTracePanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-image-trace-panel
         data-draw-image-trace-preset={preset ?? "custom"}
         data-draw-image-trace-traced={traced === null ? "" : "true"}
@@ -431,11 +416,11 @@ export function makeImageTracePanel(host: BundleHost): {
           attr="data-draw-image-trace-intro"
         />
         {sourceName !== null && (
-          <div style={rowStyle} data-draw-image-trace-source>
+          <div className="pg-row" data-draw-image-trace-source>
             {s.t(M.source, { name: sourceName })}
           </div>
         )}
-        <div style={{ ...rowStyle, opacity: 0.7 }} data-draw-image-trace-status>
+        <div className="pg-row pg-panel-note" data-draw-image-trace-status>
           {traced === null
             ? s.t(M.notTraced)
             : s.t(M.traced, {
@@ -445,10 +430,7 @@ export function makeImageTracePanel(host: BundleHost): {
               })}
         </div>
         {made.record?.count !== undefined && (
-          <div
-            style={{ ...rowStyle, opacity: 0.7 }}
-            data-draw-image-trace-sampled
-          >
+          <div className="pg-row pg-panel-note" data-draw-image-trace-sampled>
             {s.t(M.sampled, {
               width: made.record.traced[0],
               height: made.record.traced[1],
@@ -458,14 +440,14 @@ export function makeImageTracePanel(host: BundleHost): {
           </div>
         )}
         {made.outdated && (
-          <div style={rowStyle} data-draw-image-trace-outdated>
+          <div className="pg-row" data-draw-image-trace-outdated>
             {s.t(M.outdated)}
           </div>
         )}
-        <TabList label={s.t(M.views)} style={{ ...rowStyle, paddingTop: 6 }}>
+        <TabList label={s.t(M.views)}>
           <Tab
             selected={view === "trace"}
-            style={tabStyle(view === "trace")}
+
             data-draw-image-trace-tab="trace"
             onClick={() => setView("trace")}
           >
@@ -473,7 +455,7 @@ export function makeImageTracePanel(host: BundleHost): {
           </Tab>
           <Tab
             selected={view === "compare"}
-            style={tabStyle(view === "compare")}
+
             data-draw-image-trace-tab="compare"
             disabled={source === null}
             onClick={openCompare}
@@ -490,25 +472,19 @@ export function makeImageTracePanel(host: BundleHost): {
           onChange={setLive}
           inputProps={{ "data-draw-image-trace-live": "" } as object}
         />
-        <div
-          style={{ ...rowStyle, opacity: 0.7, paddingLeft: 20 }}
-          data-draw-image-trace-live-effect
-        >
+        <div className="pg-panel-note" data-draw-image-trace-live-effect>
           {s.t(live ? M.liveOn : M.liveOff)}
         </div>
         {edits && (
-          <div
-            style={{ ...rowStyle, opacity: 0.8 }}
-            data-draw-image-trace-edits
-          >
+          <div className="pg-row pg-panel-note" data-draw-image-trace-edits>
             {editsLine(edits)}
           </div>
         )}
-        <div style={{ ...rowStyle, paddingTop: 8 }}>
+        <div className="pg-row">
           {traced === null ? (
             <button
               type="button"
-              style={buttonStyle}
+
               title={s.t(M.traceHint)}
               data-draw-image-trace-run
               onClick={() => void run(() => applyImageTrace(host, payload()))}
@@ -519,7 +495,7 @@ export function makeImageTracePanel(host: BundleHost): {
             <>
               <button
                 type="button"
-                style={buttonStyle}
+
                 title={s.t(M.retraceHint)}
                 data-draw-image-trace-retrace
                 onClick={(e) => void askReplace(e.currentTarget)}
@@ -528,7 +504,7 @@ export function makeImageTracePanel(host: BundleHost): {
               </button>
               <button
                 type="button"
-                style={buttonStyle}
+
                 title={s.t(M.copyHint)}
                 data-draw-image-trace-copy
                 onClick={traceAsCopy}
@@ -538,7 +514,7 @@ export function makeImageTracePanel(host: BundleHost): {
               {made.outdated && live && source !== null && (
                 <button
                   type="button"
-                  style={buttonStyle}
+
                   title={s.t(M.keepHint)}
                   data-draw-image-trace-keep
                   onClick={() =>

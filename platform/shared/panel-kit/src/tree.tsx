@@ -649,7 +649,12 @@ export function VirtualTree<N extends TreeNode>(
         position: "relative",
         ...(fill ? { minHeight: 0, maxHeight: "100%" } : { height }),
         overflowY: "auto",
-        ...(dock ? null : { font: `12px/1.4 ${font.sans}`, color: color.fg }),
+        ...(dock
+          ? null
+          : {
+              font: `var(--dock-text, 14px)/1.4 ${font.sans}`,
+              color: color.fg,
+            }),
       }}
     >
       <div

@@ -230,10 +230,14 @@ const dialogStyle: CSSProperties = {
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-floating)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
-const titleStyle: CSSProperties = { margin: 0, fontSize: 15, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 
 const fieldsetStyle: CSSProperties = {
   display: "grid",
@@ -246,7 +250,7 @@ const fieldsetStyle: CSSProperties = {
 const legendStyle: CSSProperties = {
   marginBottom: 6,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const optionStyle: CSSProperties = {
@@ -269,13 +273,13 @@ const selectStyle: CSSProperties = {
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const hintStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const buttonsStyle: CSSProperties = {
@@ -292,7 +296,7 @@ const secondaryStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

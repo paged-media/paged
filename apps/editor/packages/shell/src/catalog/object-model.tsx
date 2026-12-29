@@ -436,12 +436,10 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
       options?: { coalesce?: string },
     ): Promise<ShellObjectWriteResult> => {
       const ops = setOps(addresses, req.path, value);
-      const write = {
-        label: req.path,
-        ...(options?.coalesce !== undefined
-          ? { coalesce: options.coalesce }
-          : {}),
-      };
+      // No label: the engine names a property write ("Change opacity"),
+      // and the path would be no name.
+      const write =
+        options?.coalesce !== undefined ? { coalesce: options.coalesce } : {};
       const r =
         ops.length === 1
           ? await model.objects.set(addresses[0], req.path, value, write)
@@ -479,7 +477,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
               ops.push(...setOps([address], req.path, out));
           });
           if (ops.length === 0) return { applied: true, undoSteps: 0 };
-          const r = await model.objects.batch(ops, { label: req.path });
+          const r = await model.objects.batch(ops);
           setError(
             r.applied
               ? null
@@ -495,9 +493,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
     const type = row.type;
     return async (e: ShellValueEdit): Promise<ShellObjectWriteResult> => {
       if (!claimed && model?.editValue) {
-        const r = await model.editValue(addresses, req.path, e, {
-          label: req.path,
-        });
+        const r = await model.editValue(addresses, req.path, e);
         setError(
           r.applied ? null : `${r.code ?? "failed"}: ${r.reason ?? "refused"}`,
         );

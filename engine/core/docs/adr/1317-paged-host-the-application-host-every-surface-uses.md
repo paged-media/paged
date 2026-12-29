@@ -68,7 +68,7 @@ command line's words (`--bleed wants four lengths in points`, `--cmyk-profile â€
 installed profile`), the flags being the options' documented spelling. `PdfExportOptions` also
 carries the bleed, the downsampling resolution and the colour policy, which no flag sets yet.
 
-The NDJSON session's `export` took `ExportPdfWireOptions` until ADR 1518; it takes the options above.
+The NDJSON session's `export` took `ExportPdfWireOptions` until ADR 1536; it takes the options above.
 
 ### 3. One error type
 

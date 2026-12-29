@@ -42,12 +42,8 @@
 //
 // The style panels open it on their applied style ("Style Options…").
 
-import {
-  useMemo,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-} from "react";
+import { KitSelect } from "@paged-media/ui";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import {
   CockpitPanelHeader,
@@ -62,7 +58,7 @@ import {
   useCanvasClient,
   useCollection,
 } from "@paged-media/shell";
-import { FieldSelect, Tab } from "@paged-media/panel-kit";
+import { FieldSelect, Tab, TabList } from "@paged-media/panel-kit";
 
 import { useStrings } from "@paged-media/strings";
 
@@ -84,27 +80,6 @@ import {
   STYLE_OPTION_WORDS as M,
   STYLE_SECTIONS,
 } from "./style-sections";
-
-/** A family tab: the shell kit's small button look (primary when it is
- *  the selected one), on a real tab (the panel kit's Tab). */
-function familyTab(selected: boolean): CSSProperties {
-  return {
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    height: 28,
-    padding: "0 11px",
-    borderRadius: "var(--radius-md)",
-    border: selected ? "none" : "1px solid var(--pg-border)",
-    background: selected ? "var(--pg-primary)" : "transparent",
-    color: selected ? "var(--pg-primary-fg)" : "var(--pg-fg)",
-    cursor: "pointer",
-    fontFamily: "var(--font-sans)",
-    fontSize: 12,
-    fontWeight: 600,
-    whiteSpace: "nowrap",
-  };
-}
 
 /** A family's empty state, by family. */
 const EMPTY: Readonly<Record<StyleFamily, string>> = {
@@ -203,17 +178,13 @@ export function StyleOptionsPanel() {
       data-style-target={address ?? ""}
     >
       <CockpitPanelHeader title={strings.t(M.panelTitle)} />
-      <div
-        className="flex gap-1 overflow-x-auto px-3.5 pb-2"
-        role="tablist"
-        style={{ scrollbarWidth: "none" }}
-      >
+      <TabList label={strings.t(M.panelTitle)} className="mx-3 mb-2">
         {STYLE_OPTION_FAMILIES.map((f) => (
           <Tab
             key={f.family}
             selected={f.family === family}
             data-cockpit-action={`style-family-${f.family}`}
-            style={familyTab(f.family === family)}
+
             onClick={() => {
               setQuery("");
               setStyleOptionsTarget(scope, f.family, null);
@@ -222,12 +193,12 @@ export function StyleOptionsPanel() {
             {strings.t(f.title)}
           </Tab>
         ))}
-      </div>
-      <div className="flex flex-col gap-1.5 px-3.5 pb-2">
+      </TabList>
+      <div className="flex flex-col gap-1.5 px-3 pb-2">
         <CockpitRow label={strings.t(M.style)}>
           <FieldSelect
             data-style-options-select=""
-            className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+            className="pg-select w-full"
             value={selfId ?? ""}
             onChange={(e) => {
               setQuery("");
@@ -257,7 +228,7 @@ export function StyleOptionsPanel() {
                   parent that would make the style inherit from itself. */}
               <FieldSelect
                 data-style-based-on={row?.basedOn ?? ""}
-                className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+                className="pg-select w-full"
                 value={basedOn ? basedOn.selfId : ""}
                 onChange={(e) => {
                   if (!selfId) return;
@@ -284,7 +255,7 @@ export function StyleOptionsPanel() {
           </>
         ) : (
           <div
-            className="text-xs"
+            className="text-note"
             style={{ color: "var(--pg-muted-fg)" }}
             data-style-options-empty=""
           >
@@ -307,7 +278,7 @@ export function StyleOptionsPanel() {
       )}
       {address && !draftOpen && (
         <div
-          className="px-3.5 pb-2 text-[11px]"
+          className="px-3 pb-2 text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-style-options-staged=""
         >
@@ -315,7 +286,7 @@ export function StyleOptionsPanel() {
         </div>
       )}
       {address && (
-        <div className="flex flex-col gap-1.5 px-3.5 pb-2">
+        <div className="flex flex-col gap-1.5 px-3 pb-2">
           <input
             type="search"
             value={query}
@@ -329,41 +300,35 @@ export function StyleOptionsPanel() {
                 setQuery("");
               }
             }}
-            className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+            className="pg-input w-full"
           />
-          <div
-            className="flex flex-wrap gap-1"
-            role="group"
+          <KitSelect
             aria-label={strings.t(M.categories)}
             data-style-options-categories=""
+            value={
+              allSections.find(
+                (section) =>
+                  normalizeSearch(query) === normalizeSearch(section.title),
+              )?.title ?? ""
+            }
+            onChange={(e) => setQuery(e.target.value)}
           >
-            {allSections.map((section) => {
-              const on =
-                normalizeSearch(query) === normalizeSearch(section.title);
-              return (
-                <button
-                  key={section.title}
-                  type="button"
-                  aria-pressed={on}
-                  data-style-options-category={section.title}
-                  onClick={() => setQuery(on ? "" : section.title)}
-                  className="rounded-[4px] border px-1.5 py-0.5 text-[11px]"
-                  style={{
-                    borderColor: on ? "var(--pg-focus)" : "var(--pg-border)",
-                    color: on ? "var(--pg-link)" : "var(--pg-fg)",
-                    background: "transparent",
-                  }}
-                >
-                  {section.title}
-                </button>
-              );
-            })}
-          </div>
+            <option value="">{strings.t(M.allCategories)}</option>
+            {allSections.map((section) => (
+              <option
+                key={section.title}
+                value={section.title}
+                data-style-options-category={section.title}
+              >
+                {section.title}
+              </option>
+            ))}
+          </KitSelect>
         </div>
       )}
       {address && shown.length === 0 && (
         <div
-          className="px-3.5 pb-2 text-xs"
+          className="px-3 pb-2 text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-style-options-no-match=""
         >

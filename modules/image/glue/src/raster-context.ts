@@ -36,9 +36,11 @@ import type {
   EditContextPendingWork,
   ElementId,
 } from "@paged-media/plugin-api";
+import { withDraftCopy } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { contextHistory } from "./context-history";
+import { draftCopyFor } from "./draft-copy";
 import type { ImageSession } from "./session";
 
 const M = defineMessages("image.draft", {
@@ -87,6 +89,8 @@ export function rasterImageContext(options: RasterContextOptions): {
   };
   settle();
   const subscription = session.onDidChange(settle);
+  /** The picture being taken in on entry. */
+  let entering: Promise<unknown> = Promise.resolve();
 
   const pendingWork = (): readonly EditContextPendingWork[] => {
     const s = session.state();
@@ -169,7 +173,7 @@ export function rasterImageContext(options: RasterContextOptions): {
       const entered = ctx.id as unknown as { id?: unknown };
       if (stale || source?.id !== entered.id) {
         stale = false;
-        void session.ingestSelection();
+        entering = session.ingestSelection();
       }
       options.entered(ctx.id);
     },
@@ -220,7 +224,15 @@ export function rasterImageContext(options: RasterContextOptions): {
       return true;
     },
   };
-  return { contribution, subscription };
+  return {
+    contribution: drafts
+      ? withDraftCopy(
+          contribution,
+          draftCopyFor(session, () => entering),
+        )
+      : contribution,
+    subscription,
+  };
 }
 
 /** A journal step as a pending adjustment: "Exposure · +0.3 EV" reads as

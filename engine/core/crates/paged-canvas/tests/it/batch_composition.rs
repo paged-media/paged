@@ -195,6 +195,7 @@ fn a_handle_addresses_an_id_minted_earlier_in_the_same_batch() {
                 fill("first", "Color/Black"),
                 fill("second", "Color/Paper"),
             ],
+            label: None,
         })
         .expect("handle batch applies");
     assert!(outcome.applied_seq > 0);
@@ -239,6 +240,7 @@ fn a_translatable_handle_batch_stays_one_operation() {
     let outcome = model
         .apply_mutation(&Mutation::Batch {
             ops: vec![insert_path(0.0), bind("a"), fill("a", "Color/Black")],
+            label: None,
         })
         .expect("applies");
     // The one-operation lane still reports the handle each mint was bound
@@ -277,6 +279,7 @@ fn handles_group_several_creations_in_one_batch() {
                     clip: false,
                 },
             ],
+            label: None,
         })
         .expect("group batch applies");
     let groups = &model.scene().spreads[0].spread.groups;
@@ -313,6 +316,7 @@ fn a_text_frame_handle_addresses_the_story_it_minted() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("frame + pour applies as one batch");
 
@@ -411,6 +415,7 @@ fn two_text_frames_in_one_batch_get_distinct_stories() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("two frames + two pours in one batch");
 
@@ -459,6 +464,7 @@ fn an_unresolvable_handle_fails_the_whole_batch() {
                 insert_path(100.0),
                 fill("typo", "Color/Black"),
             ],
+            label: None,
         })
         .expect_err("an unknown handle must fail the batch");
 
@@ -484,6 +490,7 @@ fn binding_before_any_creation_fails_the_batch() {
     let err = model
         .apply_mutation(&Mutation::Batch {
             ops: vec![bind("a"), insert_path(0.0), fill("a", "Color/Black")],
+            label: None,
         })
         .expect_err("bind with nothing to name must fail");
 
@@ -515,6 +522,7 @@ fn a_failing_child_after_a_bind_rolls_the_batch_back() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect_err("the batch must fail");
 
@@ -553,6 +561,7 @@ fn a_batch_without_handles_is_unchanged() {
                     value: paged_mutate::Value::ColorRef(Some("Color/Black".into())),
                 },
             ],
+            label: None,
         })
         .expect("the v34 sentinel still resolves");
     let ids = polygon_ids(&model);
@@ -588,6 +597,7 @@ fn document_defaults_inside_a_batch_undo_as_one_step() {
                     bounds: (10.0, 10.0, 60.0, 60.0),
                 },
             ],
+            label: None,
         })
         .expect("defaults compose inside a batch");
 
@@ -646,6 +656,7 @@ fn document_defaults_roll_back_with_a_failing_batch() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect_err("the batch must fail");
     assert!(format!("{err:?}").contains("child 1"), "{err:?}");
@@ -705,6 +716,7 @@ fn defaults_and_handles_compose_in_one_batch() {
                 },
                 fill("shape", "Color/Black"),
             ],
+            label: None,
         })
         .expect("defaults + handles compose");
 
@@ -765,6 +777,7 @@ fn bind_after_create_group_names_the_group_not_the_previous_insert() {
                     group_id: "$h:g".into(),
                 },
             ],
+            label: None,
         })
         .expect("the group must be nameable by the bind that follows it");
 
@@ -795,6 +808,7 @@ fn bind_after_create_group_works_with_no_earlier_handle() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![insert_path(0.0), insert_path(50.0)],
+            label: None,
         })
         .expect("two plain inserts");
     let ids = polygon_ids(&model);
@@ -815,6 +829,7 @@ fn bind_after_create_group_works_with_no_earlier_handle() {
                     group_id: "$h:g".into(),
                 },
             ],
+            label: None,
         })
         .expect("the group is nameable as the batch's first creation too");
 
@@ -833,6 +848,7 @@ fn a_group_id_minted_at_translation_matches_the_applier() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![insert_path(0.0), insert_path(50.0)],
+            label: None,
         })
         .expect("two inserts");
     let ids = polygon_ids(&model);
@@ -905,6 +921,7 @@ fn a_mixed_batch_rebuilds_once() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: authoring_gesture(),
+            label: None,
         })
         .expect("the authoring gesture applies");
 
@@ -926,6 +943,7 @@ fn the_deferred_build_lands_where_the_per_op_builds_do() {
     batched
         .apply_mutation(&Mutation::Batch {
             ops: authoring_gesture(),
+            label: None,
         })
         .expect("batched gesture");
     let batched_builds = batched.last_rebuild_stats().rebuilds - batched_before;
@@ -1009,6 +1027,7 @@ fn a_rolled_back_batch_rebuilds_from_the_restored_scene() {
                 // Nothing bound this one — the batch fails here.
                 fill("never-bound", "Color/Black"),
             ],
+            label: None,
         })
         .expect_err("the unresolvable handle fails the batch");
     assert!(
@@ -1054,6 +1073,7 @@ fn a_mixed_batch_reports_every_id_it_minted() {
                 insert_path(400.0),
                 bind("mark"),
             ],
+            label: None,
         })
         .expect("gesture applies");
 
@@ -1097,6 +1117,7 @@ fn a_translatable_batch_reports_its_mints_in_order() {
     let outcome = model
         .apply_mutation(&Mutation::Batch {
             ops: vec![insert_path(10.0), bind("a"), insert_path(80.0), bind("b")],
+            label: None,
         })
         .expect("two paths apply");
 
@@ -1203,6 +1224,7 @@ fn chained_link_frames_with_real_ids_compose_inside_one_batch() {
                     to: minted[2].clone(),
                 },
             ],
+            label: None,
         })
         .expect("two links in one batch");
 
@@ -1257,6 +1279,7 @@ fn chained_link_frames_compose_inside_one_batch() {
                     to: "$h:c".into(),
                 },
             ],
+            label: None,
         })
         .expect("three frames threaded in one batch");
 
@@ -1330,6 +1353,7 @@ fn frames_minted_in_one_batch_thread_in_the_next() {
                 },
                 bind("c"),
             ],
+            label: None,
         })
         .expect("three frames in one batch");
     let minted: Vec<String> = out
@@ -1354,6 +1378,7 @@ fn frames_minted_in_one_batch_thread_in_the_next() {
                     to: minted[2].clone(),
                 },
             ],
+            label: None,
         })
         .expect("two links in one batch");
 
@@ -1395,6 +1420,7 @@ fn links_thread_in_a_batch_that_also_pours_text() {
                 },
                 bind("b"),
             ],
+            label: None,
         })
         .expect("two frames");
     let minted: Vec<String> = out
@@ -1421,6 +1447,7 @@ fn links_thread_in_a_batch_that_also_pours_text() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("link + pour in one batch");
 
@@ -1450,6 +1477,7 @@ fn a_failed_batch_keeps_the_redo_steps() {
                 cell: None,
             },
         ],
+        label: None,
     })
     .expect_err("the second child fails");
     assert_eq!((m.applied_log_len(), m.redo_log_len()), (0, 1));

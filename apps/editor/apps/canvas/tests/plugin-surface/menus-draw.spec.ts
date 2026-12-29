@@ -133,18 +133,15 @@ test.describe.serial("plugin menus — paged.draw", () => {
   test.beforeAll(async ({ browser }, info) => {
     ({ bare, live, close } = await openMenuPages(browser, info.project.use));
     const designer = new Designer(live);
-    const back = await designer.drawRectangle({
-      x0: 120,
-      y0: 120,
-      x1: 300,
-      y1: 240,
-    });
-    const front = await designer.drawRectangle({
-      x0: 220,
-      y0: 160,
-      x1: 400,
-      y1: 280,
-    });
+    // Exact: "Select same ▸ Geometry" compares their sizes.
+    const back = await designer.drawRectangle(
+      { x0: 120, y0: 120, x1: 300, y1: 240 },
+      { exact: true },
+    );
+    const front = await designer.drawRectangle(
+      { x0: 220, y0: 160, x1: 400, y1: 280 },
+      { exact: true },
+    );
     await designer.applyFill("rectangle", back);
     await designer.applyFill("rectangle", front, "Color/Paper");
     pair = [

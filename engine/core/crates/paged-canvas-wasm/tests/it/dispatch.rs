@@ -2422,6 +2422,93 @@ fn undo_to_and_redo_to_step_in_one_round_trip__feat__plugin_platform_undo_log_la
     assert!(reply["payload"].get("steps").is_none(), "{reply}");
 }
 
+/// v93 (engine ADR 1030, amendment) — the caller's own last step, taken back
+/// for good: an undo that leaves no redo.
+#[test]
+fn a_withdrawn_step_leaves_no_redo() {
+    let mut core = loaded_core();
+    let s1 = type_at(&mut core, 1, "a", None);
+    let s2 = type_at(&mut core, 2, "b", None);
+    let mut withdraw = |seq: u64, step: u64| {
+        roundtrip(
+            &mut core,
+            &serde_json::json!({
+                "seq": seq, "protocol": protocol(), "kind": "withdrawStep",
+                "payload": { "appliedSeq": step }
+            }),
+        )
+    };
+    let older = withdraw(3, s1);
+    assert_eq!(older["payload"]["error"]["kind"], "notAmendable", "{older}");
+    let reply = withdraw(4, s2);
+    assert_eq!(reply["kind"], "undoApplied", "{reply}");
+    assert_eq!(reply["payload"]["undoneSeq"], s2);
+    let log = undo_log(&mut core, None);
+    assert_eq!((&log["undoLen"], &log["redoLen"]), (&1.into(), &0.into()));
+}
+
+/// A write that joined the step since (a plugin's rebuild) goes with it: the
+/// step is known by every number it had.
+#[test]
+fn a_withdrawn_step_takes_what_joined_it() {
+    let mut core = loaded_core();
+    let step = type_at(&mut core, 1, "a", None);
+    let joined = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 2, "protocol": protocol(), "kind": "amendMutation",
+            "payload": {
+                "appliedSeq": step,
+                "mutation": {
+                    "op": "insertText",
+                    "args": { "storyId": "story1", "offset": 0, "text": "b" }
+                }
+            }
+        }),
+    );
+    assert_eq!(joined["kind"], "mutationApplied", "{joined}");
+    let reply = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 3, "protocol": protocol(), "kind": "withdrawStep",
+            "payload": { "appliedSeq": step }
+        }),
+    );
+    assert_eq!(reply["kind"], "undoApplied", "{reply}");
+    let log = undo_log(&mut core, None);
+    assert_eq!((&log["undoLen"], &log["redoLen"]), (&0.into(), &0.into()));
+}
+
+/// v93 (engine ADR 1030, amendment) — how a document was made is no step:
+/// what is there when its history starts stays through every undo.
+#[test]
+fn a_history_started_has_no_steps_and_changes_nothing() {
+    let mut core = loaded_core();
+    type_at(&mut core, 1, "a", None);
+    let made = type_at(&mut core, 2, "b", None);
+    let started = roundtrip(
+        &mut core,
+        &serde_json::json!({ "seq": 3, "protocol": protocol(), "kind": "startHistory" }),
+    );
+    assert_eq!(started["kind"], "undoLog", "{started}");
+    assert_eq!(started["payload"]["undoLen"], 0);
+    let undo = serde_json::json!({ "seq": 4, "protocol": protocol(), "kind": "undo" });
+    assert_eq!(roundtrip(&mut core, &undo)["kind"], "mutationFailed");
+    // The step is gone: nothing joins it, nothing takes it back.
+    let withdraw = roundtrip(
+        &mut core,
+        &serde_json::json!({
+            "seq": 5, "protocol": protocol(), "kind": "withdrawStep",
+            "payload": { "appliedSeq": made }
+        }),
+    );
+    assert_eq!(withdraw["kind"], "mutationFailed");
+    // An edit from here on is the first step.
+    type_at(&mut core, 6, "c", None);
+    let log = undo_log(&mut core, None);
+    assert_eq!((&log["undoLen"], &log["evicted"]), (&1.into(), &0.into()));
+}
+
 #[test]
 #[allow(non_snake_case)] // `__feat__` links the cockpit feature
 fn the_history_depth_survives_a_load__feat__plugin_platform_undo_log_labels() {

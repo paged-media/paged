@@ -60,7 +60,6 @@ import { registerSettingsPage } from "../pages";
 import { useHostSettingsPolicy } from "../host-policy";
 import { closeSettings } from "../session";
 import {
-  buttonStyle,
   Choices,
   keepsSettings,
   OWNER,
@@ -318,7 +317,8 @@ function DensityPage() {
             <input
               data-density-sample-field=""
               defaultValue="0 mm"
-              style={sampleFieldStyle}
+              className="pg-input"
+              style={{ minWidth: 0 }}
             />
           </label>
           <label style={sampleLabelStyle}>
@@ -326,7 +326,8 @@ function DensityPage() {
             <input
               data-density-sample-field=""
               defaultValue="12 pt"
-              style={sampleFieldStyle}
+              className="pg-input"
+              style={{ minWidth: 0 }}
             />
           </label>
         </div>
@@ -337,7 +338,8 @@ function DensityPage() {
             readOnly
             aria-readonly="true"
             value={t(PAGE.sampleReadOnly)}
-            style={sampleFieldStyle}
+            className="pg-input"
+            style={{ minWidth: 0 }}
           />
         </label>
         <button
@@ -355,7 +357,7 @@ function DensityPage() {
           type="button"
           data-density-sample-field=""
           aria-disabled="true"
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           <span data-density-label="">{t(PAGE.sampleUnavailable)}</span>
         </button>
@@ -562,7 +564,7 @@ function HintsPage() {
                       delete next[tool];
                       setUses(next);
                     }}
-                    style={buttonStyle}
+                    className="pg-outline-button"
                   >
                     {t(PAGE.resetTool, { tool: toolTitle(tool) })}
                   </button>
@@ -575,7 +577,8 @@ function HintsPage() {
               onClick={() =>
                 settingBinding("paged.modifierHints.uses")?.reset(scope)
               }
-              style={{ ...buttonStyle, marginTop: 6 }}
+              className="pg-outline-button"
+              style={{ marginTop: 6 }}
             >
               {t(PAGE.resetAllTools)}
             </button>
@@ -682,7 +685,7 @@ function InspectPage() {
           type="button"
           data-inspect-hide-all=""
           onClick={() => hideInspectOverlays(scope)}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(PAGE.hideAll)}
         </button>
@@ -763,7 +766,7 @@ function StoredRow({ entry }: { entry: DirectoryEntry }) {
         data-setting-control={entry.id}
         data-reset-choice={entry.id}
         onClick={() => binding.reset(scope)}
-        style={buttonStyle}
+        className="pg-outline-button"
       >
         {recents ? t(PAGE.clearRecents) : t(PAGE.resetChoice, { name })}
       </button>
@@ -849,7 +852,7 @@ function CollaborationPage() {
             data-collab-route="paged.file.exportPdf"
             data-setting-control="page.collaboration"
             onClick={() => run("paged.file.exportPdf")}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(PAGE.exportPdf)}
           </button>
@@ -862,7 +865,7 @@ function CollaborationPage() {
               offered("paged.file.exportPdf") ? undefined : "page.collaboration"
             }
             onClick={() => run("paged.file.savePaged")}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(PAGE.saveCopy)}
           </button>
@@ -901,7 +904,10 @@ function DocumentPage({ page }: { page: "publication" | "proof" }) {
             <span>{t(r.title)}</span>
             <span
               data-document-row-scope={r.id}
-              style={{ fontSize: 11, color: "var(--pg-text-secondary)" }}
+              style={{
+                fontSize: "var(--dock-text-2)",
+                color: "var(--pg-text-secondary)",
+              }}
             >
               {r.pageScoped && viewed
                 ? t(PAGE.scopePage, viewed)
@@ -917,7 +923,7 @@ function DocumentPage({ page }: { page: "publication" | "proof" }) {
               closeSettings(scope, "keep");
               void registries.commands.invoke(r.command, r.args);
             }}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(PAGE.openRow, { name: t(r.title) })}
           </button>
@@ -1012,16 +1018,6 @@ const sampleFoldStyle: CSSProperties = {
   color: "inherit",
   font: "inherit",
   textAlign: "left",
-};
-
-const sampleFieldStyle: CSSProperties = {
-  minHeight: "var(--density-row-h)",
-  minWidth: 0,
-  boxSizing: "border-box",
-  padding: "0 6px",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
 };
 
 const documentRowStyle: CSSProperties = {

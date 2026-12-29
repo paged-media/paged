@@ -497,33 +497,11 @@ export function DocumentMapPanel(_props: PanelProps) {
         fontFamily: "var(--font-sans)",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "12px 12px 8px",
-        }}
-      >
-        <span style={{ fontSize: 14, fontWeight: 600, whiteSpace: "nowrap" }}>
-          {strings.t(M.title)}
-        </span>
-      </div>
+      <h2 className="sr-only">{strings.t(M.title)}</h2>
       <LensTabs lens={lens} lenses={lenses} onLens={setLens} />
       <div style={{ padding: "0 12px 8px" }}>
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            height: 32,
-            padding: "0 10px",
-            borderRadius: "var(--radius-md)",
-            background: "var(--pg-muted)",
-            color: "var(--pg-muted-fg)",
-          }}
-        >
-          <Icon name="ui-search" size={15} />
+        <label className="pg-panel-search-box">
+          <Icon name="ui-search" size={14} />
           <input
             data-document-map-search
             aria-label={strings.t(LENS.search)}
@@ -536,16 +514,7 @@ export function DocumentMapPanel(_props: PanelProps) {
             }
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              border: "none",
-              background: "transparent",
-              outline: "none",
-              fontSize: 12.5,
-              fontFamily: "var(--font-sans)",
-              color: "var(--pg-fg)",
-            }}
+            className="pg-input pg-panel-search"
           />
         </label>
       </div>
@@ -608,7 +577,7 @@ export function DocumentMapPanel(_props: PanelProps) {
           <>
             {sections && sections.length > 0 && (
               <div data-section-chips style={{ padding: "2px 4px 6px" }}>
-                <div className="pg-label" style={{ marginBottom: 5 }}>
+                <div className="pg-panel-heading" style={{ marginBottom: 5 }}>
                   {strings.t(M.sections)}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
@@ -635,20 +604,7 @@ export function DocumentMapPanel(_props: PanelProps) {
                           if (s.startPageIndex != null)
                             jumpToIndices([s.startPageIndex]);
                         }}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                          height: 24,
-                          padding: "0 8px",
-                          borderRadius: 999,
-                          border: "1px solid var(--pg-border)",
-                          background: "var(--pg-muted)",
-                          color: "var(--pg-fg)",
-                          cursor: "pointer",
-                          fontSize: 11.5,
-                          fontFamily: "var(--font-sans)",
-                        }}
+                        className="pg-outline-button"
                       >
                         <span style={{ fontWeight: 600 }}>
                           {s.prefix || "§"}
@@ -712,7 +668,7 @@ export function DocumentMapPanel(_props: PanelProps) {
               color: "var(--pg-fg)",
               cursor: adding ? "default" : "pointer",
               opacity: adding ? 0.6 : 1,
-              fontSize: 12.5,
+              fontSize: "var(--dock-text)",
               fontFamily: "var(--font-sans)",
             }}
           >
@@ -871,7 +827,7 @@ function SpreadRow({
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{
-            fontSize: 12.5,
+            fontSize: "var(--dock-text)",
             fontWeight: 600,
             whiteSpace: "nowrap",
             overflow: "hidden",
@@ -962,14 +918,14 @@ function chipStyle(color: string): CSSProperties {
   return {
     display: "inline-flex",
     alignItems: "center",
-    height: 18,
-    padding: "0 7px",
+    minHeight: 24,
+    padding: "0 8px",
     borderRadius: 999,
     border: `1px solid ${color}`,
     background: "transparent",
     color,
     cursor: "pointer",
-    fontSize: 10,
+    fontSize: "var(--dock-text-2)",
     fontFamily: "var(--font-sans)",
     whiteSpace: "nowrap",
   };
@@ -1029,7 +985,7 @@ function PublicationSummary({ unplacedOverset }: { unplacedOverset: number }) {
       data-open={open || undefined}
       style={{
         borderTop: "1px solid var(--pg-border)",
-        padding: "6px 14px",
+        padding: "6px 12px",
         background: "var(--chrome-panel-bg)",
       }}
     >
@@ -1052,10 +1008,12 @@ function PublicationSummary({ unplacedOverset }: { unplacedOverset: number }) {
           textAlign: "left",
         }}
       >
-        <span aria-hidden style={{ fontSize: 10, width: 10 }}>
+        <span aria-hidden style={{ fontSize: "var(--dock-text-2)", width: 10 }}>
           {open ? "▾" : "▸"}
         </span>
-        <span className="pg-label">{strings.t(M.publicationSummary)}</span>
+        <span className="pg-panel-heading">
+          {strings.t(M.publicationSummary)}
+        </span>
         {loaded && (
           <span
             className="pg-mono-meta"
@@ -1083,7 +1041,11 @@ function PublicationSummary({ unplacedOverset }: { unplacedOverset: number }) {
             >
               <span
                 className="pg-value"
-                style={{ fontSize: 11, minWidth: 16, textAlign: "right" }}
+                style={{
+                  fontSize: "var(--dock-text-2)",
+                  minWidth: 16,
+                  textAlign: "right",
+                }}
               >
                 {n}
               </span>
@@ -1137,7 +1099,7 @@ function PublicationSummary({ unplacedOverset }: { unplacedOverset: number }) {
               <span
                 className="pg-value"
                 style={{
-                  fontSize: 11,
+                  fontSize: "var(--dock-text-2)",
                   minWidth: 16,
                   textAlign: "right",
                   color: (count ?? 0) > 0 ? "var(--status-error)" : undefined,

@@ -264,6 +264,7 @@ describe("Text Fields (paged.text-fields)", () => {
       {
         op: "batch",
         args: {
+          label: "Set all",
           ops: [
             {
               op: "setFieldValue",

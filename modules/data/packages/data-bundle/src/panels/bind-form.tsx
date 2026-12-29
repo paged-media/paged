@@ -140,9 +140,9 @@ export function BindForm({
   return (
     <div style={col} data-data-bind-form={mode}>
       {!expressionOnly && (
-        <div role="radiogroup" aria-label={t(M.bindWith)} style={row}>
+        <div role="radiogroup" aria-label={t(M.bindWith)} className="pg-row">
           {(["field", "rules", "map", "expression"] as const).map((m) => (
-            <label key={m} style={row}>
+            <label key={m} className="pg-row">
               <input
                 type="radio"
                 name={name}
@@ -167,7 +167,7 @@ export function BindForm({
       {mode === "rules" && (
         <>
           {rules.map((r, i) => (
-            <div key={i} style={row} data-data-bind-rule={i}>
+            <div key={i} className="pg-row" data-data-bind-rule={i}>
               {t(M.when)}
               {fieldSelect(
                 r.field,
@@ -194,7 +194,8 @@ export function BindForm({
                   aria-label={t(M.ruleValue)}
                   value={r.value}
                   onChange={(e) => setRule(i, { value: e.target.value })}
-                  style={short}
+                  className="pg-input"
+                  style={{ width: 80, minWidth: 0 }}
                 />
               )}
               {t(M.then)}
@@ -202,7 +203,8 @@ export function BindForm({
                 aria-label={t(M.ruleResult)}
                 value={r.result}
                 onChange={(e) => setRule(i, { result: e.target.value })}
-                style={short}
+                className="pg-input"
+                style={{ width: 80, minWidth: 0 }}
               />
             </div>
           ))}
@@ -223,19 +225,21 @@ export function BindForm({
         <>
           {fieldSelect(field, setField, t(M.field))}
           {entries.map((e, i) => (
-            <div key={i} style={row} data-data-bind-entry={i}>
+            <div key={i} className="pg-row" data-data-bind-entry={i}>
               <input
                 aria-label={t(M.mapKey)}
                 value={e.key}
                 onChange={(ev) => setEntry(i, { key: ev.target.value })}
-                style={short}
+                className="pg-input"
+                style={{ width: 80, minWidth: 0 }}
               />
               →
               <input
                 aria-label={t(M.mapValue)}
                 value={e.value}
                 onChange={(ev) => setEntry(i, { value: ev.target.value })}
-                style={short}
+                className="pg-input"
+                style={{ width: 80, minWidth: 0 }}
               />
             </div>
           ))}
@@ -248,13 +252,14 @@ export function BindForm({
         </>
       )}
       {(mode === "rules" || mode === "map") && (
-        <label style={row}>
-          {t(M.otherwise)}
+        <label className="pg-field">
+          <span className="pg-field-name">{t(M.otherwise)}</span>
           <input
             data-data-bind-otherwise
             value={otherwise}
             onChange={(e) => setOtherwise(e.target.value)}
-            style={short}
+            className="pg-input"
+            style={{ width: 80, minWidth: 0 }}
           />
         </label>
       )}
@@ -265,18 +270,28 @@ export function BindForm({
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          style={{ minWidth: 0, fontFamily: "monospace" }}
+          className="pg-input font-mono"
+          style={{ minWidth: 0 }}
         />
       )}
-      <div style={row}>
+      <div className="pg-row">
         <code
-          style={{ fontSize: 11, wordBreak: "break-all" }}
+          style={{
+            fontSize: "var(--dock-text-2, 13px)",
+            wordBreak: "break-all",
+          }}
           data-data-bind-compiled
         >
           {"expr" in out ? out.expr : ""}
         </code>
         {"error" in out && out.error !== "empty" && (
-          <span style={{ fontSize: 12, color: statusColor.error }} role="alert">
+          <span
+            style={{
+              fontSize: "var(--dock-text, 14px)",
+              color: statusColor.error,
+            }}
+            role="alert"
+          >
             {out.error}
           </span>
         )}
@@ -298,10 +313,3 @@ const col: CSSProperties = {
   flexDirection: "column",
   gap: space[1],
 };
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[1],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
-const short: CSSProperties = { width: 80, minWidth: 0 };

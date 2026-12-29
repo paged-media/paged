@@ -90,7 +90,7 @@ describe("paged.align.objects [editor-shell.align-transform-each]", () => {
       await h.registry.invoke(ALIGN_COMMAND, { kind: "left", targets }),
     ).toEqual({ applied: true, undoSteps: 1 });
     expect(h.batches).toEqual([
-      { label: "align left", ops: alignOps({ kind: "left", targets }) },
+      { label: "Align", ops: alignOps({ kind: "left", targets }) },
     ]);
   });
 

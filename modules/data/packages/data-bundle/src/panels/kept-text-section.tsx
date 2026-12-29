@@ -31,7 +31,7 @@ import {
   type ReactElement,
 } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
-import { space, status as statusColor } from "@paged-media/panel-kit";
+import { status as statusColor } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { ShownRecord } from "../engine";
@@ -59,8 +59,8 @@ function FieldRow({
   const [text, setText] = useState(kept ?? field.data ?? "");
   const conflict = field.kept?.state === "conflict" ? field.kept : null;
   return (
-    <div style={wrap} data-data-kept-field={field.field}>
-      <div style={row}>
+    <div className="pg-fields" data-data-kept-field={field.field}>
+      <div className="pg-row">
         <code>{field.field}</code>
         <input
           aria-label={t(M.textOf, { field: field.field })}
@@ -99,7 +99,7 @@ function FieldRow({
           })}
         </span>
       ) : kept !== null ? (
-        <span style={note} data-data-kept-data>
+        <span className="pg-panel-note" data-data-kept-data>
           {t(M.data, { text: field.data ?? "" })}
         </span>
       ) : null}
@@ -161,15 +161,15 @@ export function KeptTextSection({
     setWrites((n) => n + 1);
   }
   return (
-    <section style={wrap} data-data-kept aria-label={t(M.section)}>
-      <strong>{t(M.section)}</strong>
+    <section className="pg-fields" data-data-kept aria-label={t(M.section)}>
+      <div className="pg-panel-heading">{t(M.section)}</div>
       {!shown ? (
-        <p style={note} data-data-kept-empty>
+        <p className="pg-panel-note" data-data-kept-empty>
           {t(M.hint)}
         </p>
       ) : (
         <>
-          <div style={row}>
+          <div className="pg-row">
             <code data-data-kept-name>{shown.name}</code>
             <label>
               {t(M.recordNumber)}{" "}
@@ -185,7 +185,7 @@ export function KeptTextSection({
               />
             </label>
             {shown.key && (
-              <span style={note} data-data-kept-key>
+              <span className="pg-panel-note" data-data-kept-key>
                 {shown.named}
               </span>
             )}
@@ -199,14 +199,14 @@ export function KeptTextSection({
               />
             ))
           ) : (
-            <p style={note} data-data-kept-no-key>
+            <p className="pg-panel-note" data-data-kept-no-key>
               {t(M.noKey, { query: shown.query })}
             </p>
           )}
         </>
       )}
       {message && (
-        <p style={note} role="status" data-data-kept-msg>
+        <p className="pg-panel-note" role="status" data-data-kept-msg>
           {message}
         </p>
       )}
@@ -214,19 +214,8 @@ export function KeptTextSection({
   );
 }
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[1],
-};
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
 const note: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2, 13px)",
   color: "var(--pg-muted-fg)",
 };

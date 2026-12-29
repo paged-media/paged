@@ -68,7 +68,7 @@ export function ReadStates<T>({
   if (read.items === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         {...{ [panel]: "loading" }}
       >
         {loading}
@@ -88,7 +88,7 @@ export function Reason({
 }) {
   return (
     <div
-      className="text-[11px] leading-snug text-muted-foreground"
+      className="text-note leading-snug text-muted-foreground"
       {...{ [attr]: "" }}
     >
       {children}
@@ -106,10 +106,8 @@ export function Outcome({ text, ok }: { text: string | null; ok: boolean }) {
   );
 }
 
-export const field =
-  "w-full text-xs h-[26px] rounded-[6px] border bg-transparent px-2";
-export const button =
-  "text-xs h-[28px] px-2.5 rounded-[7px] border disabled:opacity-55";
+export const field = "pg-input w-full";
+export const button = "pg-outline-button";
 export const line = { borderColor: "var(--chrome-divider)" } as const;
 export const section = "px-3 py-2 flex flex-col gap-2 border-t";
-export const heading = "text-[11px] font-semibold text-muted-foreground";
+export const heading = "pg-panel-heading";

@@ -231,13 +231,13 @@ export function TableStyleApply({
   if (!styleId || tables.length === 0) return null;
   return (
     <section className="mb-2 flex flex-col gap-1" data-table-style-apply="">
-      <label className="flex items-center gap-2">
-        <span className="pg-panel-heading">{strings.t(M.style)}</span>
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.style)}</span>
         <FieldSelect
           data-table-style-pick=""
           value={styleId}
           onChange={(e) => setStylePick(e.target.value)}
-          className="h-8 min-w-0 flex-1 rounded-[4px] border border-input px-1"
+          className="pg-select min-w-0 flex-1"
         >
           {styles.map((s) => (
             <option key={s.selfId} value={s.selfId}>
@@ -246,7 +246,7 @@ export function TableStyleApply({
           ))}
         </FieldSelect>
       </label>
-      <div data-table-style-regions="">
+      <div className="flex flex-col gap-1 pt-2" data-table-style-regions="">
         <div className="pg-panel-heading">{strings.t(M.regions)}</div>
         {REGION_PATHS.map(([region]) => (
           <div
@@ -263,7 +263,7 @@ export function TableStyleApply({
           </div>
         ))}
       </div>
-      <div className="pg-panel-heading pt-1">{strings.t(M.tables)}</div>
+      <div className="pg-panel-heading pt-2">{strings.t(M.tables)}</div>
       {tables.map((t, i) => {
         const f = t.facts;
         return (

@@ -111,25 +111,19 @@ import {
 
 // ---------------------------------------------------------------- styles
 
-const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: `0 0 ${space[2]}`,
-};
-
 const note: CSSProperties = {
   margin: `${space[3]} 0 0`,
-  font: `10px/1.5 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.5 ${font.sans}`,
   color: "var(--pg-muted-fg)",
 };
 
-// The cell editor sits on the paper, over its cell.
+// The cell editor sits on the paper, over its cell: the paper's colours in
+// every theme, and the cell's own box.
 const editorInput: CSSProperties = {
   position: "absolute",
   boxSizing: "border-box",
-  font: `12px ${font.mono}`,
+  minHeight: 0,
+  font: `var(--dock-text-2, 13px) ${font.mono}`,
   color: paper.ink,
   background: paper.surface,
   border: `1px solid ${paper.selection}`,
@@ -152,23 +146,11 @@ const cellRefBadge: CSSProperties = {
   justifyContent: "center",
   minWidth: 44,
   padding: "0 6px",
-  font: `11px ${font.mono}`,
+  font: `var(--dock-text-2, 13px) ${font.mono}`,
   color: "var(--pg-muted-fg)",
   background: color.muted,
   border: "1px solid var(--pg-border)",
   borderRadius: radius.sm,
-};
-
-const formulaInput: CSSProperties = {
-  flex: 1,
-  boxSizing: "border-box",
-  font: `12px ${font.mono}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "4px 6px",
-  outline: "none",
 };
 
 const completionList: CSSProperties = {
@@ -695,12 +677,8 @@ function makeGridView(
     // No engine / sheet yet — the honest empty state (import in Workbook).
     if (st.activeSheet === null || !scene) {
       return (
-        <div
-          ref={rootRef}
-          data-sheet-panel="grid"
-          style={{ padding: space[3] }}
-        >
-          <div style={kicker}>{t(M.kicker)}</div>
+        <div ref={rootRef} data-sheet-panel="grid" className="pg-panel-body">
+          <div className="pg-panel-heading">{t(M.kicker)}</div>
           <p data-grid-empty style={{ ...note, marginTop: 0 }}>
             {st.bootError
               ? t(M.bootError, { error: st.bootError })
@@ -711,7 +689,8 @@ function makeGridView(
               type="button"
               data-grid-new
               onClick={() => void session.newWorkbook()}
-              style={{ ...scrollBtn, marginTop: space[2] }}
+              className="pg-outline-button"
+              style={{ marginTop: space[2] }}
             >
               {t(M.newWorkbook)}
             </button>
@@ -762,15 +741,10 @@ function makeGridView(
         ref={rootRef}
         data-sheet-panel="grid"
         data-grid-expanded={expanded ? "" : undefined}
-        style={{
-          padding: space[3],
-          display: "flex",
-          flexDirection: "column",
-          gap: space[2],
-          ...(expanded ? EXPANDED : {}),
-        }}
+        style={expanded ? EXPANDED : undefined}
+        className="pg-panel-body"
       >
-        {!embedded && <div style={kicker}>{t(M.kicker)}</div>}
+        {!embedded && <div className="pg-panel-heading">{t(M.kicker)}</div>}
         {!embedded && <SourceLine state={st} />}
         {readOnly && (
           <p data-grid-read-only role="note" style={{ ...note, marginTop: 0 }}>
@@ -802,10 +776,8 @@ function makeGridView(
             onSelect={(e) =>
               setFbCaret(e.currentTarget.selectionStart ?? fbValue.length)
             }
-            style={{
-              ...formulaInput,
-              opacity: barCell === null || readOnly ? 0.6 : 1,
-            }}
+            className="pg-input font-mono"
+            style={{ flex: 1 }}
           />
           {completions.length > 0 && (
             <ul data-formula-completions style={completionList}>
@@ -826,7 +798,7 @@ function makeGridView(
                       gap: space[2],
                       width: "100%",
                       textAlign: "left",
-                      font: `12px ${font.mono}`,
+                      font: `var(--dock-text, 14px) ${font.mono}`,
                       color: "var(--pg-fg)",
                       background: i === activeIdx ? color.primarySoft : "none",
                       border: "none",
@@ -886,7 +858,8 @@ function makeGridView(
                     surfaceRef.current?.focus();
                   }
                 }}
-                style={{ ...formulaInput, flex: "1 1 120px", minWidth: 0 }}
+                className="pg-input font-mono"
+                style={{ flex: "1 1 120px", minWidth: 0 }}
               />
               <button
                 type="button"
@@ -894,7 +867,7 @@ function makeGridView(
                 disabled={!findText}
                 title={findText ? t(M.prevTitle) : t(M.typeFirst)}
                 onClick={() => runFind(true)}
-                style={scrollBtn}
+                className="pg-outline-button"
               >
                 {t(M.prev)}
               </button>
@@ -904,7 +877,7 @@ function makeGridView(
                 disabled={!findText}
                 title={findText ? t(M.nextTitle) : t(M.typeFirst)}
                 onClick={() => runFind(false)}
-                style={scrollBtn}
+                className="pg-outline-button"
               >
                 {t(M.next)}
               </button>
@@ -914,7 +887,7 @@ function makeGridView(
                 disabled={!findText}
                 title={findText ? t(M.findAllTitle) : t(M.typeFirst)}
                 onClick={onFindAll}
-                style={scrollBtn}
+                className="pg-outline-button"
               >
                 {t(M.findAll)}
               </button>
@@ -923,7 +896,7 @@ function makeGridView(
                   data-find-status
                   style={{
                     alignSelf: "center",
-                    font: `11px ${font.sans}`,
+                    font: `var(--dock-text-2, 13px) ${font.sans}`,
                     color: "var(--pg-muted-fg)",
                   }}
                 >
@@ -934,7 +907,7 @@ function makeGridView(
             <Disclosure
               summary={t(M.replaceOptions)}
               data-sheet-replace-section
-              style={{ font: `12px ${font.sans}` }}
+              style={{ font: `var(--dock-text, 14px) ${font.sans}` }}
               summaryStyle={{ color: color.mutedFg }}
             >
               <div
@@ -952,7 +925,8 @@ function makeGridView(
                   onChange={(e) => setReplacement(e.target.value)}
                   placeholder={t(M.replaceWith)}
                   aria-label={t(M.replaceWith)}
-                  style={{ ...formulaInput, flex: "1 1 120px", minWidth: 0 }}
+                  className="pg-input font-mono"
+                  style={{ flex: "1 1 120px", minWidth: 0 }}
                 />
                 <button
                   type="button"
@@ -960,7 +934,7 @@ function makeGridView(
                   disabled={!findText}
                   title={findText ? t(M.replaceAllTitle) : t(M.typeFirst)}
                   onClick={onReplaceAll}
-                  style={scrollBtn}
+                  className="pg-outline-button"
                 >
                   {t(M.replaceAll)}
                 </button>
@@ -1021,7 +995,7 @@ function makeGridView(
                   ...note,
                   marginTop: 0,
                   color: "var(--pg-fg)",
-                  fontSize: 12,
+                  fontSize: "var(--dock-text, 14px)",
                 }}
               >
                 {findMsg}
@@ -1050,7 +1024,7 @@ function makeGridView(
                         display: "block",
                         width: "100%",
                         textAlign: "left",
-                        font: `12px ${font.sans}`,
+                        font: `var(--dock-text, 14px) ${font.sans}`,
                         color: "var(--pg-fg)",
                         background: "none",
                         border: "none",
@@ -1061,7 +1035,7 @@ function makeGridView(
                       <span
                         style={{
                           fontFamily: font.mono,
-                          fontSize: 11,
+                          fontSize: "var(--dock-text-2, 13px)",
                         }}
                       >
                         {columnLabel(h.col)}
@@ -1090,7 +1064,7 @@ function makeGridView(
             aria-label={t(M.scrollUp)}
             title={t(M.scrollUp)}
             onClick={() => setFirstRow((r) => Math.max(0, r - 1))}
-            style={scrollBtn}
+            className="pg-outline-button"
           >
             ↑
           </button>
@@ -1100,7 +1074,7 @@ function makeGridView(
             aria-label={t(M.scrollDown)}
             title={t(M.scrollDown)}
             onClick={() => setFirstRow((r) => r + 1)}
-            style={scrollBtn}
+            className="pg-outline-button"
           >
             ↓
           </button>
@@ -1110,7 +1084,7 @@ function makeGridView(
             aria-label={t(M.scrollLeft)}
             title={t(M.scrollLeft)}
             onClick={() => setFirstCol((c) => Math.max(0, c - 1))}
-            style={scrollBtn}
+            className="pg-outline-button"
           >
             ←
           </button>
@@ -1120,7 +1094,7 @@ function makeGridView(
             aria-label={t(M.scrollRight)}
             title={t(M.scrollRight)}
             onClick={() => setFirstCol((c) => c + 1)}
-            style={scrollBtn}
+            className="pg-outline-button"
           >
             →
           </button>
@@ -1128,7 +1102,7 @@ function makeGridView(
             data-grid-origin
             style={{
               alignSelf: "center",
-              font: `11px ${font.mono}`,
+              font: `var(--dock-text-2, 13px) ${font.mono}`,
               color: "var(--pg-muted-fg)",
             }}
           >
@@ -1143,7 +1117,8 @@ function makeGridView(
             disabled={!sel}
             title={sel ? t(M.copyTitle) : t(M.copyFirst)}
             onClick={() => void session.copySelection()}
-            style={{ ...scrollBtn, marginLeft: space[2] }}
+            className="pg-outline-button"
+            style={{ marginLeft: space[2] }}
           >
             {t(M.copy)}
           </button>
@@ -1153,7 +1128,7 @@ function makeGridView(
             disabled={!sel}
             title={sel ? t(M.pasteTitle) : t(M.pasteFirst)}
             onClick={() => void session.pasteAtSelection()}
-            style={scrollBtn}
+            className="pg-outline-button"
           >
             {t(M.paste)}
           </button>
@@ -1178,7 +1153,7 @@ function makeGridView(
             role={notice.tone === "error" ? "alert" : "status"}
             style={{
               margin: 0,
-              font: `12px ${font.sans}`,
+              font: `var(--dock-text-2, 13px) ${font.sans}`,
               color:
                 notice.tone === "error"
                   ? "var(--status-error)"
@@ -1326,7 +1301,7 @@ function svgPoint(e: React.MouseEvent<SVGSVGElement>): [number, number] {
 }
 
 const scrollBtn: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
   background: "var(--pg-bg)",
   border: "1px solid var(--pg-border)",

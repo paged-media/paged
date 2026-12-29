@@ -248,7 +248,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
   const group = (title: string, list: RecentDocument[], attr: string) =>
     list.length === 0 ? null : (
       <div role="group" aria-label={title} data-open-recent-group={attr}>
-        <div style={groupStyle}>{title}</div>
+        <div className="pg-panel-heading">{title}</div>
         {list.map((row) => {
           const on = current?.id === row.id;
           return (
@@ -276,7 +276,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
               <span style={nameStyle} title={row.name}>
                 {row.name}
               </span>
-              <span style={mutedStyle} data-open-recent-detail="">
+              <span className="pg-panel-note" data-open-recent-detail="">
                 {detailOf(row, strings, row.at >= dayStart)}
               </span>
             </div>
@@ -302,7 +302,8 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
         placeholder={strings.t(M.search)}
         value={query}
         onChange={(e) => setQuery(e.currentTarget.value)}
-        style={searchStyle}
+        className="pg-input"
+        style={{ width: "100%" }}
       />
       <div
         role="radiogroup"
@@ -326,13 +327,13 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
         ))}
       </div>
       {rows === null ? (
-        <p style={mutedStyle}>{strings.t(M.loading)}</p>
+        <p className="pg-panel-note">{strings.t(M.loading)}</p>
       ) : rows.length === 0 ? (
-        <p data-open-recent-empty="" style={mutedStyle}>
+        <p data-open-recent-empty="" className="pg-panel-note">
           {strings.t(M.empty)}
         </p>
       ) : shown.length === 0 ? (
-        <p data-open-recent-no-match="" style={mutedStyle}>
+        <p data-open-recent-no-match="" className="pg-panel-note">
           {strings.t(M.noMatch, { query })}
         </p>
       ) : (
@@ -358,7 +359,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
           type="button"
           data-open-recent-browse=""
           onClick={browse}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.browse)}
         </button>
@@ -367,7 +368,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
           type="button"
           data-open-recent-cancel=""
           onClick={onClose}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -384,7 +385,7 @@ export function OpenRecentList({ onClose }: { onClose: () => void }) {
           onClick={() => {
             if (current) choose(current);
           }}
-          style={{ ...buttonStyle, ...primaryStyle }}
+          className="pg-outline-button"
         >
           {primary}
         </button>
@@ -401,26 +402,18 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const titleStyle: CSSProperties = {
   margin: "0 0 12px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
-const mutedStyle: CSSProperties = { color: color.mutedFg, fontSize: 11 };
-
-const searchStyle: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "4px 8px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  font: "inherit",
+const mutedStyle: CSSProperties = {
+  color: color.mutedFg,
+  fontSize: "var(--dock-text-2)",
 };
 
 const chipStyle: CSSProperties = {
@@ -429,7 +422,7 @@ const chipStyle: CSSProperties = {
   border: `1px solid ${color.border}`,
   background: "transparent",
   color: color.fg,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   cursor: "pointer",
 };
 
@@ -439,12 +432,6 @@ const listStyle: CSSProperties = {
   margin: "0 0 8px",
   maxHeight: 320,
   overflowY: "auto",
-};
-
-const groupStyle: CSSProperties = {
-  ...mutedStyle,
-  margin: "8px 0 2px",
-  fontWeight: 600,
 };
 
 const rowStyle: CSSProperties = {
@@ -465,15 +452,3 @@ const nameStyle: CSSProperties = {
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
-
-const buttonStyle: CSSProperties = {
-  padding: "4px 12px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const primaryStyle: CSSProperties = { fontWeight: 600 };

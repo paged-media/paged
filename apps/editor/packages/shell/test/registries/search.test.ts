@@ -123,6 +123,17 @@ describe("the settings search finds", () => {
       path: "View",
       label: "Not a setting",
     });
+    // The settings directory is the command, not one of its settings.
+    commands.register({
+      id: "paged.settings.open",
+      title: "Settings…",
+      handler: () => {},
+    });
+    menus.register({
+      path: "Edit/Settings",
+      command: "paged.settings.open",
+      label: "All settings…",
+    });
     features.disable("menu:Edit/Settings/Appearance/Light");
     const provider = settingsSearchProvider({ menus, commands, features });
     const strings = createStrings("en");

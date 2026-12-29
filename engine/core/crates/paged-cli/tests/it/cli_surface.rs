@@ -65,9 +65,10 @@
 //! (engine ADR 1391), `paged read ink-at`; 51 of 107 with v93's
 //! documents of one worker (engine ADR 1396): close, activate and list,
 //! which the CLI's `DocumentHost` does with a session per document; 51 of
-//! 108 with v93's `ExportText` (engine ADR 1517), the copy of what a caret
-//! selected; 52 of 108 with `ExportSvg` sent by a render to an `.svg`
-//! (engine ADR 1534); what remains is almost entirely the first kind.
+//! 110 with v93's `ExportText` (engine ADR 1517), the copy of what a caret
+//! selected, and the step withdrawn and the history started of engine ADR
+//! 1030; 52 of 110 with `ExportSvg` sent by a render to an `.svg` (engine
+//! ADR 1534); what remains is almost entirely the first kind.
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
@@ -188,6 +189,10 @@ const UNREACHED: &[(&str, &str)] = &[
      "the History panel's timeline (engine ADR 1030): it names, reads and moves through a live session's undo steps; a subcommand is one write and exits, so it has no timeline to read or move"),
     ("RedoTo",
      "the History panel's timeline (engine ADR 1030): it names, reads and moves through a live session's undo steps; a subcommand is one write and exits, so it has no timeline to read or move"),
+    ("WithdrawStep",
+     "taking back the half of an action that was refused part way (engine ADR 1030) needs a live session with a step to take back; a subcommand is one write, refused whole, and exits"),
+    ("StartHistory",
+     "the maker of a document empties its undo list (engine ADR 1030): the application API's `create_document` does; a document a subcommand makes is a file, which holds no undo list"),
     ("RestoreTo",
      "the History panel's timeline (engine ADR 1030): it names, reads and moves through a live session's undo steps; a subcommand is one write and exits, so it has no timeline to read or move"),
     ("SetHistoryDepth",
@@ -223,7 +228,7 @@ const UNREACHED: &[(&str, &str)] = &[
 ];
 
 /// Pinned so the list cannot grow quietly.
-const UNREACHED_COUNT: usize = 56;
+const UNREACHED_COUNT: usize = 58;
 
 /// Every `kind` the wire accepts, read out of serde's own error rather
 /// than kept as a list here — the same trick `wire_vocabulary.rs` uses
@@ -361,9 +366,9 @@ fn every_reason_is_a_reason() {
 
 /// The headline in the module doc, pinned against the code.
 #[test]
-fn the_cli_reaches_52_of_108() {
+fn the_cli_reaches_52_of_110() {
     assert_eq!(kinds_the_cli_sends().len(), 52);
-    assert_eq!(every_kind().len(), 108);
+    assert_eq!(every_kind().len(), 110);
 }
 
 /// The second axis, started (ADR 132): the CLI's own source names

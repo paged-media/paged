@@ -89,7 +89,7 @@ export const GROUP_TITLES = defineMessages("settings.group", {
 });
 
 export const PAGE_TITLES = defineMessages("settings.page", {
-  appearance: "Interface appearance",
+  appearance: "Appearance",
   density: "Density and contrast",
   language: "Interface language",
   "workspace-behavior": "Workspace behavior",
@@ -98,7 +98,7 @@ export const PAGE_TITLES = defineMessages("settings.page", {
   keyboard: "Keyboard navigation",
   shortcuts: "Shortcut lookup",
   hints: "Hints and learning",
-  units: "Units and measurement",
+  units: "Units",
   numeric: "Numeric entry",
   "view-scale": "View scale",
   calibration: "Display calibration",

@@ -20,7 +20,6 @@
 // One labelled row of the Export PDF dialog.
 
 import type { ReactNode } from "react";
-import { labelStyle, rowBodyStyle, rowStyle } from "./styles";
 
 export function Row({
   label,
@@ -30,9 +29,9 @@ export function Row({
   children: ReactNode;
 }) {
   return (
-    <div style={rowStyle}>
-      <span style={labelStyle}>{label}</span>
-      <div style={rowBodyStyle}>{children}</div>
+    <div className="pg-field">
+      {label ? <span className="pg-field-name">{label}</span> : null}
+      {children}
     </div>
   );
 }

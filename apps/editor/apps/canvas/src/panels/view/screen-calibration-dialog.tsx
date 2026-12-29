@@ -255,13 +255,13 @@ export function CalibrationForm({ apply }: { apply: boolean }) {
             type="button"
             data-calibration-shorter={SHORTER[unit]}
             onClick={() => switchUnit(SHORTER[unit])}
-            style={secondaryStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.shorter, { length: LENGTHS[SHORTER[unit]].label })}
           </button>
         </p>
       )}
-      <div style={footerStyle}>
+      <div className="pg-row">
         {stored !== null && (
           <button
             type="button"
@@ -270,13 +270,13 @@ export function CalibrationForm({ apply }: { apply: boolean }) {
               setScreenCalibration(scope, null);
               close();
             }}
-            style={secondaryStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.forget)}
           </button>
         )}
         <span style={{ flex: 1 }} />
-        <button type="button" onClick={close} style={secondaryStyle}>
+        <button type="button" onClick={close} className="pg-outline-button">
           {strings.t(M.cancel)}
         </button>
         <button
@@ -284,7 +284,7 @@ export function CalibrationForm({ apply }: { apply: boolean }) {
           data-calibration-save=""
           disabled={density === null}
           onClick={save}
-          style={primaryStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.save)}
         </button>
@@ -301,12 +301,12 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const titleStyle: CSSProperties = {
   margin: "0 0 8px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -329,7 +329,7 @@ const segmentStyle: CSSProperties = {
   borderRadius: 6,
   border: `1px solid ${color.border}`,
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const barTrackStyle: CSSProperties = {
@@ -343,27 +343,4 @@ const barStyle: CSSProperties = {
   background: color.primary,
   borderLeft: `2px solid ${color.fg}`,
   borderRight: `2px solid ${color.fg}`,
-};
-
-const footerStyle: CSSProperties = {
-  display: "flex",
-  gap: 6,
-  alignItems: "center",
-  marginTop: 14,
-};
-
-const secondaryStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-};
-
-const primaryStyle: CSSProperties = {
-  ...secondaryStyle,
-  background: color.primary,
-  color: color.primaryFg,
 };

@@ -220,7 +220,7 @@ fn write(
     }
 
     let minted = model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .map_err(|e| format!("the variable batch was refused: {e}"))?
         .minted;
     let placed: Vec<Value> = rows
@@ -368,7 +368,7 @@ pub fn replace_spans(model: &mut CanvasModel, spans: &[Span<'_>]) -> Result<Valu
         }));
     }
     let made = model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .map_err(|e| format!("the fields were not placed: {e}"))?
         .minted;
     for row in &mut rows {
@@ -485,7 +485,10 @@ pub fn write_values(model: &mut CanvasModel, writes: &[ValueWrite<'_>]) -> Value
         let out = if ops.len() == 1 {
             model.apply_mutation(&ops[0])
         } else {
-            model.apply_mutation(&Mutation::Batch { ops: ops.clone() })
+            model.apply_mutation(&Mutation::Batch {
+                ops: ops.clone(),
+                label: None,
+            })
         };
         let error = match out {
             Ok(_) => break,

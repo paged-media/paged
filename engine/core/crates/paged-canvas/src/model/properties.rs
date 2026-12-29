@@ -27,6 +27,13 @@ fn default_point_size() -> f32 {
     PipelineOptions::default().default_point_size
 }
 
+/// The fill of text nothing in its cascade paints: the renderer sets it in
+/// black, InDesign's `[No paragraph style]` fill (as `explain` says), so a
+/// read reports the colour the text has (ADR 206, amendment).
+fn default_text_fill() -> String {
+    "Color/Black".to_string()
+}
+
 /// SDK Phase 3 — uniform-collapse helper for the StoryRange
 /// snapshot. Returns `Some(common)` when all values match (every
 /// run agrees, including the "all agree on None" case);
@@ -685,10 +692,10 @@ impl CanvasModel {
     /// (`resolved_run_attrs`), the paragraph's own over its style chain
     /// (`resolved_paragraph_attrs`) — so mixed means "set two ways"; a
     /// path the cascade still leaves unset keeps its unset spelling (an
-    /// Auto leading is `Length(None)`, an unset string `""`) and the type
-    /// size falls back to the renderer's default. Not `effective` (the
-    /// `RequestElementProperties` snapshot) collects what the range
-    /// itself sets: `None` / `""` where it inherits.
+    /// Auto leading is `Length(None)`, an unset string `""`); the type size
+    /// and the fill fall back to the renderer's defaults (12 pt, black).
+    /// Not `effective` (the `RequestElementProperties` snapshot) collects
+    /// what the range itself sets: `None` / `""` where it inherits.
     pub(super) fn story_range_properties(
         &self,
         story_id: &str,
@@ -930,7 +937,11 @@ impl CanvasModel {
                 });
                 leadings.push(rr.leading);
                 trackings.push(rr.tracking);
-                fill_colors.push(rr.fill_color.clone());
+                fill_colors.push(if effective {
+                    Some(rr.fill_color.clone().unwrap_or_else(default_text_fill))
+                } else {
+                    rr.fill_color.clone()
+                });
                 fill_tints.push(rr.fill_tint);
                 stroke_colors.push(rr.stroke_color.clone());
                 stroke_weights.push(rr.stroke_weight);

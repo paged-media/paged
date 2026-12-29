@@ -110,7 +110,9 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
     // show "—".)
     // Keep with next is a line COUNT (a number field), not a switch.
     await expect(
-      keep.locator('div.mb-px:has(> div:text-is("Keep with next")) input'),
+      keep.locator(
+        '.pg-field:has(> .pg-field-name:text-is("Keep with next")) input',
+      ),
     ).toBeVisible();
     await expect(
       keep.locator('[data-check-row="Keep lines together"]'),
@@ -120,21 +122,23 @@ test.describe("Phase 3 — Paragraph panel (declarative composition)", () => {
     ).toBeVisible();
     await expect(
       keep.locator(
-        'div.mb-px:has(> div:text-is("Start paragraph")) select option:not([value="__mixed__"])',
+        '.pg-field:has(> .pg-field-name:text-is("Start paragraph")) select option:not([value="__mixed__"])',
       ),
     ).toHaveCount(7);
     const span = root.locator('[data-section="Span columns"]');
     await expect(
       span.locator(
-        'div.mb-px:has(> div:text-is("Paragraph layout")) select option:not([value="__mixed__"])',
+        '.pg-field:has(> .pg-field-name:text-is("Paragraph layout")) select option:not([value="__mixed__"])',
       ),
     ).toHaveCount(4);
     await expect(
-      span.locator('div.mb-px:has(> div:text-is("Columns")) select'),
+      span.locator('.pg-field:has(> .pg-field-name:text-is("Columns")) select'),
     ).toBeVisible();
     // No caret yet: every v64 control is inert (no commit target).
     await expect(
-      span.locator('div.mb-px:has(> div:text-is("Paragraph layout")) select'),
+      span.locator(
+        '.pg-field:has(> .pg-field-name:text-is("Paragraph layout")) select',
+      ),
     ).toBeDisabled();
   });
 });

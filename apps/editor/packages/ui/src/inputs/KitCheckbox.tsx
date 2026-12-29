@@ -51,7 +51,7 @@ export interface KitCheckboxProps extends Omit<
   /** The words beside the box (its accessible name). */
   children?: ReactNode;
   /** Extra classes on the label: where they say the same as the kit's
-   *  (`flex`, `text-xs`), theirs win. */
+   *  (`flex`, `text-ui`), theirs win. */
   className?: string;
   /** Attributes of the label: its style joins the kit's (and wins). */
   labelProps?: KitCheckboxLabelProps;
@@ -115,10 +115,7 @@ export function KitCheckbox({
   return (
     <label
       {...labelProps}
-      className={twMerge(
-        "inline-flex items-center gap-1.5 text-[12.5px]",
-        className,
-      )}
+      className={twMerge("inline-flex items-center gap-1.5 text-ui", className)}
       style={labelStyle}
     >
       {boxAfter ? children : box}

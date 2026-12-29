@@ -20,7 +20,7 @@
 // File ▸ New document… (editor ADR 1220, UX audit F-04): the dialog's
 // Create makes the document it describes — its size, its pages, the bleed,
 // every page's margins, columns and gutter — through the engine's own
-// writes, as ONE undo step, and the new document opens clean. Asserted on
+// writes, with nothing to undo, and the new document opens clean. Asserted on
 // the model (the object model's reads) and the history, not the chrome.
 
 import { expect, test, type Page } from "@playwright/test";

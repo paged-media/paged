@@ -57,7 +57,7 @@ export const ISSUES_PANEL = "paged.preflight";
 
 const muted: CSSProperties = { color: "var(--pg-muted-fg)" };
 const tag: CSSProperties = {
-  fontSize: 10.5,
+  fontSize: "var(--dock-text-2)",
   padding: "0 6px",
   borderRadius: "var(--radius-sm)",
   border: "1px solid var(--pg-border)",
@@ -155,7 +155,6 @@ export function LocalChecks() {
         </span>
         {issues.length > 0 ? (
           <Btn
-            sm
             onClick={() => cockpit.openPanel?.(ISSUES_PANEL)}
             testId="ai-show-issues"
           >
@@ -164,7 +163,7 @@ export function LocalChecks() {
         ) : null}
       </div>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <Btn sm disabled={checking} onClick={run} testId="ai-check-fit">
+        <Btn disabled={checking} onClick={run} testId="ai-check-fit">
           {strings.t(LOCAL.checkFit)}
         </Btn>
         <span style={tag}>{strings.t(LOCAL.offline)}</span>

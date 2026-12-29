@@ -110,7 +110,9 @@ describe("The No target state", () => {
     const written = h.mutations(from);
     expect(written).toHaveLength(1);
     expect(written[0]!.op).toBe("setDocumentDefaults");
-    expect((await meta()).defaultFillColor ?? null).toBeNull();
+    // None, chosen: not "no default", which falls back to the stroke or
+    // fill a new object gets (editor ADR 261, amendment).
+    expect((await meta()).defaultFillColor).toBe("Swatch/None");
     expect(await h.get(addr(rect), "frameFillColor")).toEqual(
       colorRef(h.scene.red),
     );

@@ -12,13 +12,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import {
-  Checkbox,
-  FieldSelect,
-  font,
-  radius,
-  space,
-} from "@paged-media/panel-kit";
+import { Checkbox, FieldSelect, font, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { DocumentStyleLists, MissingReference } from "../doc-styles";
@@ -39,34 +33,13 @@ export type DocStylesSession = Pick<
 
 const note: CSSProperties = {
   margin: `${space[1]} 0 0`,
-  font: `11px/1.5 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.5 ${font.sans}`,
   color: "var(--pg-muted-fg)",
 };
 
 const body: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
-};
-
-const select: CSSProperties = {
-  font: `11px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "2px 4px",
-  minWidth: 0,
-  width: "100%",
-};
-
-const button: CSSProperties = {
-  font: `12px ${font.sans}`,
-  padding: "3px 8px",
-  color: "var(--pg-fg)",
-  background: "var(--pg-muted)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  cursor: "pointer",
 };
 
 const linkButton: CSSProperties = {
@@ -108,7 +81,8 @@ function StyleSelect(props: {
       aria-label={props.label}
       value={props.value ?? ""}
       onChange={(e) => props.onChange(e.target.value || undefined)}
-      style={select}
+      className="pg-select"
+      style={{ minWidth: 0, width: "100%" }}
     >
       <option value="">{props.none}</option>
       {props.value && !known && (
@@ -155,7 +129,7 @@ export function DocStylesSection(props: {
 
   if (!info) {
     return (
-      <p data-sheet-docstyles-empty style={note}>
+      <p data-sheet-docstyles-empty className="pg-panel-note">
         {t(M.noWorkbook)}
       </p>
     );
@@ -194,7 +168,7 @@ export function DocStylesSection(props: {
         inputProps={{ "data-sheet-docstyles-enabled": true }}
       />
       {!info.enabled && (
-        <p data-sheet-docstyles-offer style={note}>
+        <p data-sheet-docstyles-offer className="pg-panel-note">
           {t(M.offer)}
         </p>
       )}
@@ -270,7 +244,7 @@ export function DocStylesSection(props: {
         <button
           type="button"
           data-sheet-docstyles-create
-          style={button}
+          className="pg-outline-button"
           onClick={() =>
             void session
               .createDocStylesFromWorkbook()
@@ -323,7 +297,9 @@ export function DocStylesSection(props: {
                   marginTop: space[1],
                 }}
               >
-                <span style={note}>{t(M.remapTo, { id: m.id })}</span>
+                <span className="pg-panel-note">
+                  {t(M.remapTo, { id: m.id })}
+                </span>
                 <StyleSelect
                   data={`remap:${m.id}`}
                   value={remapTo[m.id]}
@@ -337,7 +313,7 @@ export function DocStylesSection(props: {
                 <button
                   type="button"
                   data-sheet-docstyles-remap-apply={m.id}
-                  style={button}
+                  className="pg-outline-button"
                   disabled={!remapTo[m.id]}
                   onClick={() =>
                     void session
@@ -353,7 +329,7 @@ export function DocStylesSection(props: {
         </div>
       )}
       {unread && (
-        <p data-sheet-docstyles-unread style={note}>
+        <p data-sheet-docstyles-unread className="pg-panel-note">
           {t(M.unread)}
         </p>
       )}
@@ -365,7 +341,7 @@ export function DocStylesSection(props: {
           {msg}
         </p>
       )}
-      <p style={note}>{t(M.note)}</p>
+      <p className="pg-panel-note">{t(M.note)}</p>
     </div>
   );
 }

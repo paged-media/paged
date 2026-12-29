@@ -25,6 +25,7 @@
   "ui.color.mixedSelection": "Gemischte Auswahl",
   "ui.color.naiveCmyk": "CMYK einer RGB-Farbe durch eine einfache Umrechnung, nicht durch die Farbeinstellungen des Dokuments",
   "ui.color.noFill": "keine Fläche",
+  "ui.color.model": "Farbmodell",
   "ui.color.outOfGamut": "Außerhalb des Farbumfangs des CMYK-Arbeitsfarbraums des Dokuments",
   "ui.color.red": "Rot",
   "ui.color.saturation": "Sättigung",

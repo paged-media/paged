@@ -129,10 +129,9 @@ import {
   HISTORY_WAIT_MS,
   MOVES_THE_HISTORY,
   WAITS_FOR_GESTURE,
-  SVG_IMPORT_MAX_BYTES,
-  svgTooLarge,
 } from "./client-impl/support";
 import { UndoGroupState, sendInUndoGroup } from "./client-impl/undo-group";
+import { postNow } from "./client-impl/post";
 import * as historyImpl from "./client-impl/history";
 import * as gesturesImpl from "./client-impl/gestures";
 import * as documentsImpl from "./client-impl/documents";
@@ -233,22 +232,7 @@ export class CanvasClient {
     // In an open undo group a write joins the group's step.
     const grouped = sendInUndoGroup(this.core, kind);
     if (grouped) return grouped;
-    if (kind.kind === "loadDocument" || kind.kind === "newBlankDocument") {
-      return this.core.replacingDocument(
-        () => this.core.post(kind),
-        (reply) => reply.kind === "documentLoaded",
-      );
-    }
-    if (
-      kind.kind === "requestSvgImport" &&
-      kind.payload.bytes.length > SVG_IMPORT_MAX_BYTES
-    ) {
-      return svgTooLarge(kind.payload.bytes.length);
-    }
-    const face = this.core.noteFontRegistry(kind);
-    const reply = await this.core.post(kind);
-    if (face && reply.kind !== "fontRegistered") this.core.forgetFace(face);
-    return reply;
+    return postNow(this.core, kind);
   }
 
   /**
@@ -285,10 +269,15 @@ export class CanvasClient {
     this.core.undoGroup = new UndoGroupState(options.continueSeq ?? null);
   }
 
-  /** Close the group {@link beginUndoGroup} opened, once its writes have
-   *  settled, and say what it became. `null` when none was open. */
+  /** Close the group once its writes have settled: what it became, or null. */
   async endUndoGroup(): Promise<UndoGroupResult | null> {
     return historyImpl.endUndoGroup(this.core);
+  }
+
+  /** Close the group {@link beginUndoGroup} opened and take back what it
+   *  wrote, if anything: its action failed part-way ({@link withdrawStep}). */
+  async abandonUndoGroup(): Promise<void> {
+    return historyImpl.abandonUndoGroup(this.core);
   }
 
   /** Is an undo group open? */
@@ -311,11 +300,9 @@ export class CanvasClient {
     return historyImpl.holdHistory(this.core, work);
   }
 
-  /**
-   * Protocol 79 (engine ADR 1300) — whether a gesture this client began
-   * may still hold the document: its begin is in flight, or it has begun
-   * and its commit or cancel has not answered.
-   */
+  /** Protocol 79 (engine ADR 1300) — whether a gesture this client began
+   *  may still hold the document: its begin is in flight, or it has begun
+   *  and its commit or cancel has not answered. */
   get gestureActive(): boolean {
     return (
       this.core.pendingGestureBegins > 0 || this.core.liveGestures.size > 0
@@ -508,7 +495,8 @@ export class CanvasClient {
    * run ends at a write with another key or none, a gesture, an undo or a
    * redo, or {@link endCoalesce}. An inspector scrub sends each preview
    * with one key per scrub and ends the run on release. `label` names the
-   * step (engine ADR 1030). Outside an undo group's amend chain.
+   * step ("Draw rectangle"; engine ADR 1030), with or without a key; the
+   * engine names a write without one. Outside an undo group's amend chain.
    */
   async mutate(
     mutation: Mutation,
@@ -1650,11 +1638,9 @@ export class CanvasClient {
    * Step 5d — `mode: "sab"` routes the delta through the gesture
    * SAB instead of postMessage. Fire-and-forget (no reply): the
    * worker drains the SAB on its next tick and applies the latest
-   * delta via `updateGestureRaw`. Returns an empty result —
-   * callers that need snap-lines per update must stay on JSON.
-   * SAB-mode requires `supportsGestureSab()` (crossOriginIsolated +
-   * SharedArrayBuffer); the client silently falls back to JSON
-   * otherwise so legacy environments stay correct.
+   * delta via `updateGestureRaw`. Returns an empty result: the snap
+   * lines arrive as a `gestureSnapLines` notice, the targets' places
+   * through {@link onGestureGeometry}; without shared memory too.
    */
   async updateGesture(
     handle: GestureHandle,
@@ -1662,7 +1648,19 @@ export class CanvasClient {
     modifiers: GestureModifiers,
     mode: "json" | "sab" = "json",
   ): Promise<{ pageIds: PageId[]; snapLines: SnapLine[] }> {
-    return gesturesImpl.updateGesture(this, handle, delta, modifiers, mode);
+    const { core } = this;
+    return gesturesImpl.updateGesture(core, handle, delta, modifiers, mode);
+  }
+
+  /**
+   * Hear where a running gesture's targets lie after every pointer sample:
+   * one item per target, as {@link elementGeometry} answers for it (an
+   * Alt-drag's with its copy's place). Returns what stops it.
+   */
+  onGestureGeometry(
+    listener: (items: readonly ElementGeometryItem[]) => void,
+  ): () => void {
+    return gesturesImpl.onGestureGeometry(this.core, listener);
   }
 
   /**
@@ -1878,12 +1876,9 @@ export class CanvasClient {
     this.core.worker.postMessage({ kind: "setSnapshotBackend", backend });
   }
 
-  /**
-   * The snapshot backend the worker was asked for, whether it has a
-   * WebGPU device, and which rasterizer drew the last snapshot (`null`
-   * before the first). Resolves to null if the worker does not answer
-   * within `timeoutMs`.
-   */
+  /** The snapshot backend the worker was asked for, whether it has a
+   *  WebGPU device, and which rasterizer drew the last snapshot (`null`
+   *  before the first). Null if the worker does not answer in `timeoutMs`. */
   async snapshotBackendInfo(
     timeoutMs = 2000,
   ): Promise<SnapshotBackendInfo | null> {
@@ -1895,27 +1890,36 @@ export class CanvasClient {
     return this.send({ kind: "redo" });
   }
 
-  /**
-   * Engine ADR 1030 — the named undo timeline: the newest `limit` undo
-   * steps oldest first and the redo steps next-redo first (all of them
-   * without a limit), with the logs' lengths and the history depth.
-   */
+  /** Engine ADR 1030 — the named undo timeline: the newest `limit` undo
+   *  steps oldest first and the redo steps next-redo first (all of them
+   *  without a limit), with the logs' lengths and the history depth. */
   async undoLog(limit?: number): Promise<UndoLog> {
     return historyImpl.undoLog(this, limit);
   }
 
-  /** Engine ADR 1030 — name the undo step `appliedSeq` (the step a write
-   *  just made) `label`. Resolves whether it took the name: a step that is
-   *  no longer the top of the undo log keeps its own. */
+  /** Engine ADR 1030 — name the undo step a write just made. Resolves whether
+   *  it took the name: one no longer on top of the undo log keeps its own. */
   async labelStep(appliedSeq: number, label: string): Promise<boolean> {
     return historyImpl.labelStep(this, appliedSeq, label);
   }
 
-  /** Engine ADR 1030 — undo down to and including the step `appliedSeq`,
-   *  in one round trip. Resolves with the reply (`undoApplied`, or
-   *  `mutationFailed` when the step is not on the undo log). */
+  /** Engine ADR 1030 — undo down to and including the step `appliedSeq`, in
+   *  one round trip (`mutationFailed`: the step is not on the undo log). */
   async undoTo(appliedSeq: number): Promise<WorkerToMain> {
     return this.send({ kind: "undoTo", payload: { appliedSeq } });
+  }
+
+  /** Engine ADR 1030 — take back the caller's own last step, which could not
+   *  be finished: undone, and not offered to Redo. Refused (`mutationFailed`)
+   *  once a newer step, an undo or a redo came after it. */
+  async withdrawStep(appliedSeq: number): Promise<WorkerToMain> {
+    return this.send({ kind: "withdrawStep", payload: { appliedSeq } });
+  }
+
+  /** Engine ADR 1030 — the document as it is now is how it was made: drop
+   *  every undo and redo step. Resolves whether the engine did. */
+  async startHistory(): Promise<boolean> {
+    return historyImpl.startHistory(this);
   }
 
   /** Engine ADR 1030 — redo up to and including the step `appliedSeq`. */

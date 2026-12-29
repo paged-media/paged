@@ -167,7 +167,7 @@ function TableControl(props: {
   return (
     <table
       data-field-table={props.name}
-      style={{ borderCollapse: "collapse", fontSize: 11.5 }}
+      style={{ borderCollapse: "collapse", fontSize: "var(--dock-text-2)" }}
     >
       <thead>
         <tr>

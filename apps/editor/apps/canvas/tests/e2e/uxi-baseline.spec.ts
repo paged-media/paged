@@ -280,10 +280,15 @@ test.describe("UXI baseline — A. pointer, selection, gesture and history", () 
   }) => {
     covers("tool:paged.tool.select", "panel:paged.attributes");
     const model = await modelSnapshot(page);
+    // Not selected, the drag is a marquee (editor ADR 1260), which takes no
+    // locked item.
     await expectHistoryUnchanged(page, () => dragBy(page, A.locked.id, 60, 40));
     expect(await modelSnapshot(page)).toBe(model);
-    // The press selects it (locked items are selectable), and the
-    // inspector says why it stayed: its Locked switch is on.
+    expect((await selectionSnapshot(page)).elements).toEqual([]);
+    // A click selects it (locked items are selectable), and the inspector
+    // says why it stays: its Locked switch is on.
+    const on = await clientPointOf(page, { at: A.locked.at });
+    await page.mouse.click(on.x, on.y);
     await expect
       .poll(async () => (await selectionSnapshot(page)).elements)
       .toEqual([A.locked.id]);
@@ -293,8 +298,7 @@ test.describe("UXI baseline — A. pointer, selection, gesture and history", () 
         .locator('[data-panel-host="paged.attributes"]')
         .getByRole("switch", { name: "Locked" }),
     ).toHaveAttribute("aria-checked", "true");
-    // Selected or not.
-    await selectElements(page, [A.locked.id]);
+    // Selected, it does not move either.
     await expectHistoryUnchanged(page, () => dragBy(page, A.locked.id, 60, 40));
     expect(await modelSnapshot(page)).toBe(model);
     expect(await engineGestureOpen(page)).toBe(false);
@@ -310,7 +314,12 @@ test.describe("UXI baseline — A. pointer, selection, gesture and history", () 
       const [, , b, r] = A.free.box;
       // The SE corner, on screen; panned into view when it is not.
       const se = await ensureOnScreen(page, [r, b]);
-      // Its hit box is 12 × 12 CSS px about the corner at every zoom.
+      // On a side shorter than 24 px it stands 6 px outside the box, so the
+      // handles leave the object room (editor ADR 1260).
+      const box0 = A.free.box;
+      if ((box0[3] - box0[1]) * zoom < 24) se.x += 6;
+      if ((box0[2] - box0[0]) * zoom < 24) se.y += 6;
+      // Its hit box is 12 × 12 CSS px about its place at every zoom.
       const hit = page
         .locator(
           '[data-selection-handle="southEast"] > rect[data-handle="southEast"]',
@@ -321,7 +330,7 @@ test.describe("UXI baseline — A. pointer, selection, gesture and history", () 
       expect(box.height, `${zoom}: hit height`).toBeCloseTo(12, 0);
       expect(box.x + box.width / 2, `${zoom}: centred`).toBeCloseTo(se.x, 0);
       expect(box.y + box.height / 2, `${zoom}: centred`).toBeCloseTo(se.y, 0);
-      // 5 px inside the corner — past the visible square — is the handle.
+      // 5 px inside its place — past the visible square — is the handle.
       const at = { x: se.x - 5, y: se.y - 5 };
       expect(
         await page.evaluate(
@@ -435,7 +444,8 @@ test.describe("UXI baseline — D. camera", () => {
 /** Zoom to `scale` with ctrl + wheel about the viewport centre, the
  *  editor's own zoom path, and wait for the camera to land there. */
 async function setZoom(page: Page, scale: number): Promise<void> {
-  for (let i = 0; i < 6; i++) {
+  // One event zooms by a wheel notch at most (editor ADR 1260).
+  for (let i = 0; i < 40; i++) {
     const s = await cameraScale(page);
     if (Math.abs(s - scale) / scale < 0.002) return;
     const host = (await page

@@ -27,6 +27,12 @@
     "apps/canvas/src/ui/text-editing/text-edits.ts": {
       "pastes": "A counter that gives each paste and cut an undo-step key of its own. Two editors may draw from it: a key only has to differ from the others."
     },
+    "packages/shell/src/state/live-geometry.ts": {
+      "answers": "A WeakMap keyed by the snapshot of one editor's running gesture: the answer computed for it once, dropped with the snapshot."
+    },
+    "packages/tools/src/handlers/transform-tools.ts": {
+      "lastRun": "A WeakMap keyed by the editor's engine client: the gesture the next one waits for, one per editor by construction, and dropped with the client."
+    },
     "packages/shell/src/state/selection-ends.ts": {
       "anchors": "A WeakMap keyed by the selection object itself: which of its two ends stays put. A selection belongs to one editor, so the note does too, and it is dropped with the selection."
     },

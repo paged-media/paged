@@ -211,6 +211,7 @@ export {
   modifierHintsAlways,
   setModifierHintsAlways,
 } from "./overlays/modifier-hints";
+export { heldPressOf, useHeldPress, type HeldPress } from "./state/held-press";
 export {
   nextAbove,
   nextBelow,
@@ -386,6 +387,7 @@ export {
   useSelection,
   type ActiveTool,
 } from "./state/selection-context";
+export { useLiveGeometry, useLiveItems } from "./state/use-live-geometry";
 export { CANVAS_POINTER, type CanvasPointer } from "./state/canvas-pointer";
 export { PLATE_VIEW, type PlateView } from "./state/plate-view";
 // Editor ADRs 291, 292 — the document's data (data@1) for the editor's own
@@ -515,6 +517,7 @@ export { GestureSpine } from "./tools/gesture-spine";
 export * from "./tools/lazy-gesture";
 export {
   layoutPageRects,
+  nearestPage,
   pagesRect,
   type ShellPageRect,
 } from "./cockpit/canvas-frame/page-layout";
@@ -1480,7 +1483,7 @@ export {
 // Editor-side BindingsSurface for host-owned schema panels (demo /
 // consumer-proof panels, specs).
 export { createLocalBindingsSurface } from "./catalog/local-bindings";
-export { TogglePill, displayName } from "./catalog/leaves";
+export { displayName } from "./catalog/leaves";
 export type {
   ListLeafAction,
   ListLeafTree,

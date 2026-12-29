@@ -23,7 +23,7 @@
 // and the arrangement's controls: the Changed / All switch and the panel
 // search. They stay above the sections while those scroll.
 
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, Segments } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Input } from "../components/ui/input";
@@ -67,16 +67,12 @@ export function SchemaPanelTop({
   const views = schema.arrange?.views;
   const search = schema.arrange?.search;
   return (
-    <div
-      className="sticky top-0 z-[2] -mx-3 -mt-3 flex flex-col gap-[6px] border-b border-input px-3 pt-3 pb-2"
-      style={{ background: "var(--pg-bg)" }}
-      data-schema-top=""
-    >
+    <div className="pg-panel-top" data-schema-top="">
       {showHeader && (
         <div className="flex min-w-0 flex-col" data-schema-header="">
           <div className="flex min-w-0 items-baseline gap-2">
             <span
-              className="min-w-0 truncate text-[13px] font-semibold"
+              className="min-w-0 truncate text-ui font-semibold"
               style={{ color: "var(--pg-fg)", fontFamily: "var(--font-sans)" }}
               data-schema-header-title=""
             >
@@ -84,7 +80,7 @@ export function SchemaPanelTop({
             </span>
             {scope ? (
               <span
-                className="ml-auto shrink-0 rounded-[5px] border px-[5px] text-[10.5px]"
+                className="ml-auto shrink-0 rounded-[5px] border px-[5px] text-badge"
                 style={{
                   borderColor: "var(--pg-border)",
                   color: "var(--pg-muted-fg)",
@@ -98,7 +94,7 @@ export function SchemaPanelTop({
           </div>
           {detail ? (
             <span
-              className="min-w-0 truncate text-[11px]"
+              className="min-w-0 truncate text-note"
               style={{
                 color: "var(--pg-muted-fg)",
                 fontFamily: "var(--font-sans)",
@@ -111,10 +107,9 @@ export function SchemaPanelTop({
         </div>
       )}
       {views && (
-        <div
-          role="group"
-          aria-label={strings.t(SCHEMA.views)}
-          className="flex gap-[4px]"
+        <Segments
+          look="views"
+          label={strings.t(SCHEMA.views)}
           data-schema-views=""
         >
           {(["changed", "all"] as const).map((v) => (
@@ -122,19 +117,12 @@ export function SchemaPanelTop({
               key={v}
               pressed={view === v}
               data-schema-view={v}
-              className="cursor-pointer rounded-[6px] border px-[8px] text-[11px] leading-[22px]"
-              style={{
-                fontFamily: "var(--font-sans)",
-                borderColor: "var(--pg-border)",
-                background: view === v ? "var(--selected-bg)" : "var(--pg-bg)",
-                color: "var(--pg-fg)",
-              }}
               onClick={() => onView(v)}
             >
               {v === "changed" ? views.changed : views.all}
             </Segment>
           ))}
-        </div>
+        </Segments>
       )}
       {search && (
         <Input
@@ -143,7 +131,7 @@ export function SchemaPanelTop({
           placeholder={search.placeholder}
           aria-label={search.placeholder}
           data-schema-search=""
-          className="h-[26px] text-[12px]"
+          className="pg-input"
           onChange={(e) => onQuery(e.target.value)}
         />
       )}

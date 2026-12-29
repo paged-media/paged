@@ -355,28 +355,24 @@ export function RowColumnView({
         </div>
         <div className="flex flex-wrap gap-[5px] px-3 pb-1 pt-1">
           <CockpitBtn
-            sm
             testId="insert-row"
             onClick={() => lineOp("insertTableRow", cell.row)}
           >
             {strings.t(M.addRow)}
           </CockpitBtn>
           <CockpitBtn
-            sm
             testId="delete-row"
             onClick={() => lineOp("deleteTableRow", cell.row)}
           >
             {strings.t(M.removeRow)}
           </CockpitBtn>
           <CockpitBtn
-            sm
             testId="insert-column"
             onClick={() => lineOp("insertTableColumn", cell.col)}
           >
             {strings.t(M.addColumn)}
           </CockpitBtn>
           <CockpitBtn
-            sm
             testId="delete-column"
             onClick={() => lineOp("deleteTableColumn", cell.col)}
           >
@@ -486,7 +482,6 @@ export function TableView({
         <CockpitRow label={strings.t(M.headerRows)}>
           <div className="flex items-center gap-[5px]">
             <CockpitBtn
-              sm
               testId="insert-header-row"
               disabled={!counted}
               onClick={() => bandOp("insertHeaderRow")}
@@ -494,7 +489,6 @@ export function TableView({
               {strings.t(M.addHeader)}
             </CockpitBtn>
             <CockpitBtn
-              sm
               testId="remove-header-row"
               disabled={!counted || read.headerRows === 0}
               onClick={() => bandOp("removeHeaderRow")}
@@ -509,7 +503,6 @@ export function TableView({
         <CockpitRow label={strings.t(M.footerRows)}>
           <div className="flex items-center gap-[5px]">
             <CockpitBtn
-              sm
               testId="insert-footer-row"
               disabled={!counted}
               onClick={() => bandOp("insertFooterRow")}
@@ -517,7 +510,6 @@ export function TableView({
               {strings.t(M.addFooter)}
             </CockpitBtn>
             <CockpitBtn
-              sm
               testId="remove-footer-row"
               disabled={!counted || read.footerRows === 0}
               onClick={() => bandOp("removeFooterRow")}
@@ -536,7 +528,7 @@ export function TableView({
         </CockpitRow>
         {counted ? null : (
           <div
-            className="pg-ui-xs px-3.5 pb-2"
+            className="pg-ui-xs pb-2"
             data-table-bands-unknown=""
             style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
           >
@@ -602,7 +594,7 @@ export function TextView({
         className="pg-ui-xs"
         data-table-text-note
         style={{
-          padding: "4px 14px 14px",
+          padding: "4px 12px 12px",
           lineHeight: 1.45,
           color: "var(--pg-muted-fg)",
         }}

@@ -267,8 +267,7 @@ function TextField({
       }}
       onBlur={(e) => commit(e.target.value)}
       aria-label={testId}
-      className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[11.5px] text-foreground disabled:opacity-55"
-      style={{ fontFamily: mono ? "var(--font-mono)" : "var(--font-sans)" }}
+      className={`pg-input w-full ${mono ? "font-mono" : ""}`}
     />
   );
 }
@@ -455,14 +454,14 @@ function NumberPreview({
   const strings = useStrings();
   if (draft.state === "checking")
     return (
-      <div className="pg-ui-xs px-3.5 pb-1" data-bullets-preview="checking">
+      <div className="pg-ui-xs pb-1" data-bullets-preview="checking">
         {strings.t(M.checking)}
       </div>
     );
   if (draft.state === "unavailable" || draft.state === "failed")
     return (
       <div
-        className="pg-ui-xs px-3.5 pb-1"
+        className="pg-ui-xs pb-1"
         data-bullets-preview={draft.state}
         style={{ color: "var(--pg-muted-fg)", lineHeight: 1.45 }}
       >
@@ -486,10 +485,10 @@ function NumberPreview({
   const next = nextAt >= 0 ? shownLabel(numbering[nextAt]!.label) : null;
   return (
     <div
-      className="px-3.5 pb-1"
+      className="pb-1"
       data-bullets-preview={draft.state === "ready" ? "draft" : "read"}
     >
-      <table className="w-full text-[11.5px]" data-bullets-preview-table="">
+      <table className="w-full text-note" data-bullets-preview-table="">
         <thead>
           <tr style={{ color: "var(--pg-muted-fg)" }}>
             <th className="w-[44px] text-left font-normal">
@@ -562,7 +561,7 @@ function ProposedAssignment({
     <CockpitSection title={strings.t(M.proposed)}>
       <TabList
         label={strings.t(M.listKind)}
-        className="flex gap-[4px] px-3 pb-2"
+        className="mb-2"
         data-bullets-kinds=""
       >
         {KINDS.map((k) => (
@@ -572,13 +571,6 @@ function ProposedAssignment({
             data-bullets-kind={k.id}
             disabled={off}
             onClick={() => patch({ kind: k.id })}
-            className="rounded-[5px] border-0 px-2 py-1 text-[12px] disabled:opacity-45"
-            style={{
-              color:
-                draft.kind === k.id ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-              background:
-                draft.kind === k.id ? "var(--pg-muted)" : "transparent",
-            }}
           >
             {strings.t(k.label)}
           </Tab>
@@ -586,7 +578,7 @@ function ProposedAssignment({
       </TabList>
       {draft.kind === "none" ? (
         <div
-          className="pg-ui-xs px-3.5 pb-1"
+          className="pg-ui-xs pb-1"
           data-bullets-none-note=""
           style={{ color: "var(--pg-muted-fg)" }}
         >
@@ -686,9 +678,8 @@ function ProposedAssignment({
           ) : null}
         </>
       ) : null}
-      <div className="flex justify-end gap-[5px] px-3 pb-1 pt-1">
+      <div className="flex justify-end gap-[5px] pb-1 pt-1">
         <CockpitBtn
-          sm
           testId="bullets-cancel"
           disabled={mutation === null}
           onClick={state.reset}
@@ -696,7 +687,6 @@ function ProposedAssignment({
           {strings.t(M.cancel)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="bullets-apply"
           disabled={mutation === null}
@@ -724,10 +714,7 @@ function Marker({
   if (kind === "none") return null;
   return (
     <CockpitSection title={strings.t(M.marker)}>
-      <div
-        className="pg-ui-xs px-3.5 pb-1"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
+      <div className="pg-ui-xs pb-1" style={{ color: "var(--pg-muted-fg)" }}>
         {strings.t(M.markerNote)}
       </div>
       {kind === "numbers" ? (
@@ -782,7 +769,7 @@ function Marker({
           </CockpitRow>
         </>
       )}
-      <div className="flex flex-col gap-1.5 px-3.5 pb-1 pt-1">
+      <div className="flex flex-col gap-1.5 pb-1 pt-1">
         <PropertyField path="paragraphLeftIndent" scope="content" />
         <PropertyField path="paragraphFirstLineIndent" scope="content" />
       </div>
@@ -933,7 +920,7 @@ export function BulletsPanel() {
       >
         <CockpitPanelHeader title={strings.t(M.title)} />
         <div className="px-3 pb-1" data-current-list-block="">
-          <div className="pb-1 text-[11.5px] font-semibold">
+          <div className="pg-panel-heading pb-1">
             {strings.t(M.currentList)}
           </div>
           {inCell ? (

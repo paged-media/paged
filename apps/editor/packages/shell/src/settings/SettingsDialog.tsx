@@ -18,7 +18,7 @@
  */
 
 // THE SETTINGS DIRECTORY'S WINDOW (Direct Layout ST, the brief's 12.01–
-// 12.03). Edit ▸ Settings… and the command search open the same window;
+// 12.03). Edit ▸ Settings ▸ All settings… and the command search open the same window;
 // the rows under Edit ▸ Settings ▸ stay, as shortcuts to the same values.
 // Search and the actions stay at the top and the bottom; the pages come
 // from the directory (directory.ts), generated from the settings
@@ -49,13 +49,7 @@ import { useHostSettingsPolicy } from "./host-policy";
 import { settingsPageElement } from "./pages";
 import "./pages/built-in";
 import { SETTINGS, useSettingsCommand } from "./settings-command";
-import {
-  buttonStyle,
-  keepsSettings,
-  OWNER,
-  primaryButtonStyle,
-  SettingRow,
-} from "./rows";
+import { buttonStyle, keepsSettings, OWNER, SettingRow } from "./rows";
 import { searchSettings, type SettingsResult } from "./search";
 import {
   closeSettings,
@@ -197,14 +191,15 @@ export function SettingsWindow() {
               choose(results[0]);
             }
           }}
-          style={searchStyle}
+          className="pg-input"
+          style={{ flex: 1, minWidth: 120 }}
         />
         {view.query !== "" && (
           <button
             type="button"
             data-settings-clear-search=""
             onClick={clearSearch}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(SETTINGS.clearSearch)}
           </button>
@@ -293,7 +288,8 @@ export function SettingsWindow() {
                   type="button"
                   data-settings-back-to-results=""
                   onClick={() => updateSettingsView(scope, { chosen: null })}
-                  style={{ ...buttonStyle, marginBottom: 8 }}
+                  className="pg-outline-button"
+                  style={{ marginBottom: 8 }}
                 >
                   {strings.t(SETTINGS.backToResults)}
                 </button>
@@ -314,7 +310,7 @@ export function SettingsWindow() {
           type="button"
           data-settings-revert=""
           onClick={() => revertSettings(scope)}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(SETTINGS.revert)}
         </button>
@@ -322,7 +318,7 @@ export function SettingsWindow() {
           type="button"
           data-settings-done=""
           onClick={() => closeSettings(scope, "keep")}
-          style={primaryButtonStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(SETTINGS.done)}
         </button>
@@ -435,7 +431,7 @@ const dialogStyle: CSSProperties = {
   background: "var(--pg-panel)",
   color: "var(--pg-text-primary)",
   boxShadow: "var(--shadow-floating)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const headerStyle: CSSProperties = {
@@ -448,20 +444,9 @@ const headerStyle: CSSProperties = {
 
 const titleStyle: CSSProperties = {
   margin: 0,
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
   marginRight: 8,
-};
-
-const searchStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 120,
-  height: "var(--density-control-h)",
-  padding: "0 8px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
 };
 
 const bodyStyle: CSSProperties = {
@@ -480,7 +465,7 @@ const navStyle: CSSProperties = {
 
 const groupStyle: CSSProperties = {
   padding: "8px 16px 2px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   color: "var(--pg-text-secondary)",
 };
@@ -493,7 +478,7 @@ const tabStyle = (on: boolean): CSSProperties => ({
   border: 0,
   background: on ? "var(--pg-selected-ref)" : "transparent",
   color: on ? "var(--pg-selected-ref-fg)" : "var(--pg-text-primary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 });
 
@@ -506,7 +491,7 @@ const mainStyle: CSSProperties = {
 
 const pageTitleStyle: CSSProperties = {
   margin: "0 0 8px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -520,7 +505,7 @@ const footerStyle: CSSProperties = {
 
 const noteStyle: CSSProperties = {
   margin: 0,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 

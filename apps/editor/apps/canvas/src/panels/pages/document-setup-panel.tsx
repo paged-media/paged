@@ -280,9 +280,9 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
               testId="doc"
             />
           </ObjectModelProvider>
-          <div className="px-3.5 pb-2">
+          <div className="px-3 pb-2">
             <CockpitRow label={strings.t(M.colorSettings)}>
-              <span className="flex min-w-0 items-center gap-2 text-[12px]">
+              <span className="flex min-w-0 items-center gap-2 text-ui">
                 <span className="truncate" data-color-settings-profile="">
                   {typeof profile === "string" && profile !== ""
                     ? profile
@@ -303,11 +303,11 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
             </CockpitRow>
           </div>
           <div data-your-preferences="">
-            <div className="px-3.5 pt-2 text-[11px] font-medium">
+            <div className="pg-panel-heading px-3 pt-2">
               {strings.t(M.yourPreferences)}
             </div>
             <UnitsRow />
-            <p className="px-3.5 pb-2 text-[11px] text-muted-foreground">
+            <p className="px-3 pb-2 text-note text-muted-foreground">
               {strings.t(M.unitsNote)}
             </p>
           </div>
@@ -315,11 +315,11 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
       )}
       <Refusal text={refusal} attr="data-document-setup-refused" unchanged />
       <div
-        className="flex items-center justify-end gap-2 px-3.5 py-2"
+        className="flex items-center justify-end gap-2 px-3 py-2"
         data-staged-footer=""
       >
         {staged.length > 0 && (
-          <span className="mr-auto text-[11px] text-muted-foreground">
+          <span className="mr-auto text-note text-muted-foreground">
             {strings.t(M.allPagesNote, { count: pages?.length ?? 0 })}
           </span>
         )}
@@ -328,7 +328,7 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
             <button
               type="button"
               data-action="review-back"
-              className="text-[12px]"
+              className="pg-text-button"
               onClick={() => setReviewing(false)}
             >
               {strings.t(M.back)}
@@ -336,7 +336,7 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
             <button
               type="button"
               data-action="apply-staged"
-              className="rounded-[6px] border border-input px-2 py-0.5 text-[12px]"
+              className="pg-outline-button"
               onClick={() => void apply()}
             >
               {strings.t(M.applyChanges)}
@@ -347,7 +347,7 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
             <button
               type="button"
               data-action="cancel-staged"
-              className="text-[12px]"
+              className="pg-text-button"
               disabled={staged.length === 0}
               onClick={cancel}
             >
@@ -356,7 +356,7 @@ export function DocumentSetupPanel({ onColor }: { onColor?: () => void }) {
             <button
               type="button"
               data-action="review-staged"
-              className="rounded-[6px] border border-input px-2 py-0.5 text-[12px]"
+              className="pg-outline-button"
               disabled={staged.length === 0}
               onClick={() => setReviewing(true)}
             >
@@ -432,9 +432,9 @@ function DocumentReview({
           ];
         });
   return (
-    <div className="flex flex-col gap-2 px-3.5 pb-2" data-document-review="">
-      <div className="text-[12px] font-medium">{strings.t(M.reviewTitle)}</div>
-      <ul className="flex flex-col gap-1 text-[12px]">
+    <div className="flex flex-col gap-2 px-3 pb-2" data-document-review="">
+      <div className="text-ui font-medium">{strings.t(M.reviewTitle)}</div>
+      <ul className="flex flex-col gap-1 text-ui">
         {staged
           .filter((s) => s.path !== "facingPages")
           .map((s) => (
@@ -450,13 +450,13 @@ function DocumentReview({
       </ul>
       {facingStaged && (
         <div data-review-remapped={remapped.length}>
-          <div className="text-[12px]">
+          <div className="text-ui">
             {remapped.length > 0
               ? strings.t(M.remapped, { count: remapped.length })
               : strings.t(M.remappedNone)}
           </div>
           {remapped.length > 0 && (
-            <ul className="flex flex-col gap-0.5 pl-3 text-[11px]">
+            <ul className="flex flex-col gap-0.5 pl-3 text-note">
               {remapped.map((r) => (
                 <li key={r.p.selfId} data-remapped-page={r.p.index}>
                   {strings.t(M.remappedPage, {
@@ -471,13 +471,13 @@ function DocumentReview({
             </ul>
           )}
           {facingStaged.value === true && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-note text-muted-foreground">
               {strings.t(M.bindingNote)}
             </p>
           )}
         </div>
       )}
-      <p className="text-[11px]" data-review-color-unchanged="">
+      <p className="text-note" data-review-color-unchanged="">
         {strings.t(M.colorUnchanged, {
           profile:
             typeof profile === "string" && profile !== ""
@@ -497,11 +497,11 @@ export function UnitsRow() {
   const unit = useDocumentUnit();
   const units = useDocumentUnitStore();
   return (
-    <div className="px-3.5 pb-2">
+    <div className="px-3 pb-2">
       <CockpitRow label={strings.t(M.units)}>
         <FieldSelect
           data-units-select=""
-          className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+          className="pg-select w-full"
           value={unit}
           onChange={(e) => units.set(e.target.value)}
         >
@@ -593,11 +593,11 @@ export function MarginsColumns() {
       data-staged={staged.length}
     >
       <CockpitPanelHeader title={strings.t(M.marginsAndColumns)} />
-      <div className="px-3.5 pb-2">
+      <div className="px-3 pb-2">
         <CockpitRow label={strings.t(M.pages)}>
           <FieldSelect
             data-page-select=""
-            className="h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px]"
+            className="pg-select w-full"
             value={gone ? "" : chosen}
             disabled={held && !gone}
             title={held && !gone ? strings.t(M.held) : undefined}
@@ -645,7 +645,7 @@ export function MarginsColumns() {
         )}
         {!gone && targets.length > 0 && (
           <p
-            className="text-[11px] text-muted-foreground"
+            className="text-note text-muted-foreground"
             data-margins-affected={targets.length}
           >
             {strings.t(M.affected, { count: targets.length })}
@@ -655,7 +655,7 @@ export function MarginsColumns() {
           <p
             role="alert"
             data-margins-target-gone=""
-            className="text-[12px] text-muted-foreground"
+            className="text-note text-muted-foreground"
           >
             {strings.t(M.targetGone)}
           </p>
@@ -677,13 +677,13 @@ export function MarginsColumns() {
       )}
       <Refusal text={refusal} attr="data-margins-refused" unchanged />
       <div
-        className="flex items-center justify-end gap-2 px-3.5 py-2"
+        className="flex items-center justify-end gap-2 px-3 py-2"
         data-staged-footer=""
       >
         <button
           type="button"
           data-action="cancel-staged"
-          className="text-[12px]"
+          className="pg-text-button"
           disabled={!held}
           onClick={cancel}
         >
@@ -692,7 +692,7 @@ export function MarginsColumns() {
         <button
           type="button"
           data-action="apply-staged"
-          className="rounded-[6px] border border-input px-2 py-0.5 text-[12px]"
+          className="pg-outline-button"
           disabled={!held || gone || targets.length === 0}
           title={gone ? strings.t(M.targetGone) : undefined}
           onClick={() => void apply()}

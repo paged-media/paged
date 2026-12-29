@@ -53,6 +53,8 @@ import type {
 import { onDocumentChange } from "@paged-media/client";
 
 import { factsOf } from "../../ui/object-tree-model";
+import { t } from "@paged-media/strings";
+import { STEP } from "../../commands/step-names";
 
 /** InDesign's layer colour sequence (Light Blue, Red, Green, Blue,
  *  Yellow, Magenta, Cyan, Gray, Black, Orange, Dark Green, Teal, Tan,
@@ -342,7 +344,10 @@ export function dropMutation(
   if (ops.length === 0) return null;
   return ops.length === 1
     ? ops[0]!
-    : ({ op: "batch", args: { ops } } as Mutation);
+    : ({
+        op: "batch",
+        args: { ops, label: t(STEP.moveToLayer) },
+      } as Mutation);
 }
 
 /** Whether an item is locked or hidden by itself: a group when each of its

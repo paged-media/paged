@@ -37,7 +37,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { pageSize } from "@paged-media/helpers";
 import { useEditorObjects, type EditorObjects } from "../document/object-model";
-import { chrome, refusalText, status } from "@paged-media/panel-kit";
+import { refusalText, status } from "@paged-media/panel-kit";
 import {
   createValueStore,
   documentScoped,
@@ -207,14 +207,8 @@ export function CoreCommandButton({
       title={error ?? title ?? `${CORE_COMMAND_PREFIX}${op}`}
       disabled={disabled || busy}
       onClick={() => void click()}
-      className="inline-flex h-[28px] items-center justify-center rounded-[7px] border px-[10px] text-[12px]"
-      style={{
-        borderColor: error ? status.error : chrome.divider,
-        background: "transparent",
-        color: "var(--pg-fg)",
-        opacity: disabled ? 0.5 : 1,
-        cursor: disabled ? "not-allowed" : "pointer",
-      }}
+      className="pg-outline-button"
+      style={error ? { borderColor: status.error } : undefined}
     >
       {label}
     </button>

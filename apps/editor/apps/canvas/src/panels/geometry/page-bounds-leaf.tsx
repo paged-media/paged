@@ -121,13 +121,11 @@ function PageBoundsLeaf({ props }: LeafProps) {
       data-page-bounds={position.resizable ? "edges" : "readout"}
       data-reference-point-anchor={reference.origin}
     >
-      {label ? (
-        <div className="text-[11.5px]" style={{ color: "var(--pg-muted-fg)" }}>
-          {label}
-        </div>
-      ) : null}
-      <div className="flex items-start gap-2">
+      <div className="pg-row">
         <SharedReferencePointGrid disabled={!readout} />
+        {label ? <span className="pg-field-name">{label}</span> : null}
+      </div>
+      <div className="flex items-end gap-2">
         {/* DL-11.01: X / Y and W / H stack when a value would clip in a
             narrow dock; Tab still goes X, Y, W, H. */}
         <FieldGrid

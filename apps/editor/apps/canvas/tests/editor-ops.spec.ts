@@ -498,7 +498,8 @@ test.describe("Editor-ops — protocol v24 engine operations", () => {
           return `${m.defaultFillColor ?? "null"}|${m.defaultStrokeColor ?? "null"}`;
         }),
       )
-      .toMatch(/^null\|Color\//);
+      // None is written as a choice (editor ADR 261, amendment).
+      .toMatch(/^Swatch\/None\|Color\//);
     // A fresh frame picks the pair up engine-side.
     const pageId = await firstPageId(page);
     const reply = await mutate(page, {
@@ -510,7 +511,7 @@ test.describe("Editor-ops — protocol v24 engine operations", () => {
       reply.payload.createdId!,
       "frameFillColor",
     )) as { value: string | null };
-    expect(fill.value).toBeNull();
+    expect(fill.value).toBe("Swatch/None");
     const strokeColor = (await propertyValue(
       page,
       reply.payload.createdId!,

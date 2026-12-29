@@ -34,7 +34,13 @@ import type {
   StatusItemProps,
 } from "@paged-media/plugin-api";
 import { documentStays } from "@paged-media/helpers";
-import { Checkbox, FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
+import {
+  Checkbox,
+  FieldSelect,
+  FieldTextarea,
+  Tab,
+  TabList,
+} from "@paged-media/panel-kit";
 import { paragraphTexts, wordAroundCaret } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
@@ -481,8 +487,11 @@ const row: React.CSSProperties = {
   alignItems: "center",
   flexWrap: "wrap",
 };
-const small: React.CSSProperties = { fontSize: 11 };
-const meta: React.CSSProperties = { fontSize: 10, color: "var(--pg-muted-fg)" };
+const small: React.CSSProperties = { fontSize: "var(--dock-text-2, 13px)" };
+const meta: React.CSSProperties = {
+  fontSize: "var(--dock-text-2, 13px)",
+  color: "var(--pg-muted-fg)",
+};
 
 function shortDate(date: string | null | undefined): string {
   return date ? date.replace("T", " ").slice(0, 16) : "";
@@ -522,7 +531,7 @@ function ChangeView(props: {
         {change.author ?? ""} {shortDate(change.date)}
       </div>
       <div style={small}>{changeLabel(strings, change)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-review-accept={change.key}
@@ -592,17 +601,25 @@ function ThreadView(props: {
                   void commands.editComment(c.id, draft);
                 }
               }}
-              style={{ width: "100%", boxSizing: "border-box", fontSize: 12 }}
+              className="pg-input"
+              style={{ width: "100%" }}
             />
           ) : (
-            <div style={{ fontSize: 12, whiteSpace: "pre-wrap" }}>{c.text}</div>
+            <div
+              style={{
+                fontSize: "var(--dock-text, 14px)",
+                whiteSpace: "pre-wrap",
+              }}
+            >
+              {c.text}
+            </div>
           )}
         </div>
       ))}
       {thread.resolved ? (
-        <div style={meta}>{strings.t(REVIEW.resolved)}</div>
+        <div className="pg-panel-note">{strings.t(REVIEW.resolved)}</div>
       ) : null}
-      <div style={row}>
+      <div className="pg-row">
         {!thread.resolved ? (
           <input
             data-review-reply-input={thread.id}
@@ -617,7 +634,8 @@ function ThreadView(props: {
                   .then(() => setReply(""));
               }
             }}
-            style={{ flex: 1, minWidth: 60, fontSize: 11 }}
+            className="pg-input"
+            style={{ flex: 1, minWidth: 60 }}
           />
         ) : null}
         <button
@@ -722,14 +740,7 @@ export function makeTrackStatus(store: ReviewStore, commands: Commands) {
         data-word-status="trackChanges"
         data-tracking={on ? "on" : "off"}
         onClick={() => void commands.run("toggleTrackChanges")}
-        style={{
-          font: "inherit",
-          color: "inherit",
-          background: "none",
-          border: "none",
-          padding: 0,
-          cursor: "pointer",
-        }}
+        className="pg-text-button"
       >
         {strings.t(on ? REVIEW.trackOn : REVIEW.trackOff)}
       </button>
@@ -853,8 +864,8 @@ export function makeReviewPanel(
     };
     const count = shown.length;
     return (
-      <div data-review-panel style={panel}>
-        <div style={row}>
+      <div data-review-panel className="pg-panel-body">
+        <div className="pg-row">
           <Checkbox
             label={strings.t(REVIEW.trackChanges)}
             checked={s.tracking}
@@ -862,8 +873,10 @@ export function makeReviewPanel(
             labelProps={{ style: row }}
             inputProps={{ "data-review-track": true }}
           />
-          <label style={row}>
-            {strings.t(REVIEW.showMarkup)}
+          <label className="pg-field">
+            <span className="pg-field-name">
+              {strings.t(REVIEW.showMarkup)}
+            </span>
             <FieldSelect
               data-review-view
               value={s.view}
@@ -881,8 +894,8 @@ export function makeReviewPanel(
             </FieldSelect>
           </label>
         </div>
-        <label style={row}>
-          {strings.t(REVIEW.yourName)}
+        <label className="pg-field">
+          <span className="pg-field-name">{strings.t(REVIEW.yourName)}</span>
           <input
             data-review-author
             value={name}
@@ -894,25 +907,22 @@ export function makeReviewPanel(
             }}
           />
         </label>
-        <div role="tablist" style={row}>
+        <TabList label={strings.t(REVIEW.views)}>
           {(["changes", "comments"] as const).map((id) => (
-            <button
+            <Tab
+              selected={tab === id}
               key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
               data-review-tab={id}
               onClick={() => setTab(id)}
-              style={tab === id ? { ...tabButton, ...tabOn } : tabButton}
             >
               {strings.t(id === "changes" ? REVIEW.changes : REVIEW.comments)}
-            </button>
+            </Tab>
           ))}
-        </div>
+        </TabList>
         {tab === "changes" ? (
           <div role="tabpanel" style={panelBody}>
-            <label style={row}>
-              {strings.t(REVIEW.author)}
+            <label className="pg-field">
+              <span className="pg-field-name">{strings.t(REVIEW.author)}</span>
               <FieldSelect
                 data-review-filter
                 value={filter}
@@ -932,7 +942,7 @@ export function makeReviewPanel(
                 ))}
               </FieldSelect>
             </label>
-            <div style={row}>
+            <div className="pg-row">
               <button
                 type="button"
                 data-review-prev
@@ -949,7 +959,7 @@ export function makeReviewPanel(
               </button>
             </div>
             {shown.length === 0 ? (
-              <div style={meta}>{strings.t(REVIEW.noChanges)}</div>
+              <div className="pg-panel-note">{strings.t(REVIEW.noChanges)}</div>
             ) : (
               <ul
                 ref={listRef}
@@ -980,12 +990,12 @@ export function makeReviewPanel(
               data-review-decision
               style={decision}
             >
-              <div data-review-applies style={meta}>
+              <div data-review-applies className="pg-panel-note">
                 {current
                   ? `${strings.t(REVIEW.appliesTo, { count: 1 })} · ${rowLabel(strings, current)}`
                   : strings.t(REVIEW.focusToDecide)}
               </div>
-              <div style={row}>
+              <div className="pg-row">
                 <button
                   type="button"
                   data-review-decide="reject"
@@ -1012,7 +1022,7 @@ export function makeReviewPanel(
                     { count },
                   )}
                 </summary>
-                <div style={{ ...row, marginTop: 4 }}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-review-bulk-action="reject"
@@ -1043,7 +1053,7 @@ export function makeReviewPanel(
           </div>
         ) : (
           <div role="tabpanel" style={panelBody}>
-            <div style={row}>
+            <div className="pg-row">
               <button
                 type="button"
                 data-review-new-comment
@@ -1053,7 +1063,9 @@ export function makeReviewPanel(
               </button>
             </div>
             {s.threads.length === 0 ? (
-              <div style={meta}>{strings.t(REVIEW.noComments)}</div>
+              <div className="pg-panel-note">
+                {strings.t(REVIEW.noComments)}
+              </div>
             ) : (
               s.threads.map((th) => (
                 <ThreadView
@@ -1073,12 +1085,6 @@ export function makeReviewPanel(
   return ReviewPanel;
 }
 
-const panel: React.CSSProperties = {
-  display: "grid",
-  gap: 8,
-  padding: 8,
-  fontSize: 12,
-};
 const panelBody: React.CSSProperties = { display: "grid", gap: 8 };
 const list: React.CSSProperties = {
   listStyle: "none",
@@ -1103,24 +1109,10 @@ const linkButton: React.CSSProperties = {
   background: "transparent",
   color: "var(--pg-link, var(--pg-primary, #2b6cb0))",
   font: "inherit",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2, 13px)",
   cursor: "pointer",
   minHeight: 24,
   padding: 0,
-};
-const tabButton: React.CSSProperties = {
-  minHeight: 24,
-  padding: "0 8px",
-  borderRadius: 4,
-  border: "1px solid var(--pg-field-outline, var(--chrome-border, #c9c9c4))",
-  background: "transparent",
-  color: "inherit",
-  font: "inherit",
-  cursor: "pointer",
-};
-const tabOn: React.CSSProperties = {
-  background: "var(--pg-selected-ref, #e8eefc)",
-  color: "var(--pg-selected-ref-fg, inherit)",
 };
 const decision: React.CSSProperties = {
   display: "grid",

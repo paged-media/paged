@@ -375,6 +375,7 @@ fn two_hyperlinks_and_a_table_in_one_batch_mint_distinct_fresh_ids() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![hyperlink(0, 5), hyperlink(6, 11), table()],
+            label: None,
         })
         .expect("batch");
     assert_distinct_and_fresh(&before, &model, (2, 1, 0));
@@ -390,6 +391,7 @@ fn two_hyperlinks_and_a_table_in_one_mixed_batch_mint_distinct_fresh_ids() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![append_text(), hyperlink(0, 5), hyperlink(6, 11), table()],
+            label: None,
         })
         .expect("mixed batch");
     assert_distinct_and_fresh(&before, &model, (2, 1, 0));
@@ -406,6 +408,7 @@ fn the_docx_lowering_shape_mints_distinct_fresh_ids() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![append_text(), hyperlink(0, 5), hyperlink(6, 11)],
+            label: None,
         })
         .expect("text step");
     model.apply_mutation(&table()).expect("table");
@@ -438,6 +441,7 @@ fn two_anchored_frames_and_a_hyperlink_in_one_mixed_batch_mint_distinct_fresh_id
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![append_text(), anchored(0), anchored(6), hyperlink(0, 5)],
+            label: None,
         })
         .expect("mixed batch");
     assert_distinct_and_fresh(&before, &model, (1, 0, 2));
@@ -452,11 +456,13 @@ fn a_second_batch_mints_past_the_first_batch_across_kinds() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![hyperlink(0, 5), table()],
+            label: None,
         })
         .expect("first batch");
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![hyperlink(6, 11), table(), anchored(0)],
+            label: None,
         })
         .expect("second batch");
     assert_distinct_and_fresh(&before, &model, (2, 2, 1));
@@ -489,6 +495,7 @@ fn two_sections_and_two_guides_in_one_batch_mint_distinct_ids() {
     model
         .apply_mutation(&Mutation::Batch {
             ops: vec![section("A-"), section("B-"), guide(100.0), guide(200.0)],
+            label: None,
         })
         .expect("batch");
     let after = shared_ids(&model);

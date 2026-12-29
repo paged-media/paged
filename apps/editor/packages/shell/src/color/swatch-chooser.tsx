@@ -823,12 +823,12 @@ const nameStyle: CSSProperties = {
 
 const identityStyle: CSSProperties = {
   flexShrink: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
 const mutedStyle: CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -856,7 +856,7 @@ const toggleStyle: CSSProperties = {
   border: "none",
   background: "transparent",
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   cursor: "pointer",
 };

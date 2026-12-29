@@ -831,6 +831,9 @@ export async function confirmLeave(
   action: string,
 ): Promise<boolean> {
   const sessions = documentSessionsOf(editor.scope);
+  // What was typed and not entered yet, or is still with a plugin, is an
+  // edit too (as for a close).
+  if (!(await sessions.finish())) return false;
   if (!sessions.attached() || !sessions.multiple())
     return confirmReplace(editor.scope, editor.client, { action });
   for (const session of sessions.snapshot().open) {

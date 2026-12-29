@@ -46,7 +46,6 @@ import { NumericField } from "./NumericField";
 import {
   useEffect,
   useEffectEvent,
-  useId,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -64,6 +63,11 @@ function arc(cx: number, cy: number, r: number, a0: number, a1: number) {
   const large = a1 - a0 > 180 ? 1 : 0;
   return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
 }
+/** The drawing's side, its middle and its radius, px. */
+const SIZE = 28;
+const MID = SIZE / 2;
+const R = 12;
+const ring = `M ${MID - R} ${MID} A ${R} ${R} 0 1 1 ${MID + R} ${MID} A ${R} ${R} 0 1 1 ${MID - R} ${MID}`;
 const START = 225;
 /** How long a wheel or key burst waits for another step before it commits. */
 export const DIAL_SETTLE_MS = 400;
@@ -108,7 +112,12 @@ export function SmartDialMicro({
 
   const v = live ?? value ?? 0;
   const fr = (v - min) / (max - min);
-  const hp = pol(13, 13, 10, START + Math.max(0.001, fr) * SWEEP);
+  // A value that covers the whole circle is an angle: a hand on a face, 0°
+  // to the right, clockwise as the angle grows, as the object turns.
+  const turn = max - min === 360;
+  const hand = turn
+    ? pol(MID, MID, R - 3, 90 + v)
+    : pol(MID, MID, R, START + Math.max(0.001, fr) * SWEEP);
 
   const onPointer = (
     kind: "down" | "move" | "up",
@@ -200,8 +209,6 @@ export function SmartDialMicro({
   };
   const shown = (n: number) => (signed && n > 0 ? "+" : "") + fmt(n);
 
-  const grad = `paged-sd-grad-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-
   return (
     <div
       data-smart-dial={label}
@@ -209,126 +216,118 @@ export function SmartDialMicro({
       // A disabled seam dial isn't "mixed" — only a live dial with
       // an unresolved value carries the sentinel.
       data-mixed={!inert && value === null ? "" : undefined}
-      className="flex items-center gap-[9px] py-[2px]"
-      style={{ opacity: disabled ? 0.45 : 1 }}
+      className="pg-field"
     >
-      <div
-        ref={dialRef}
-        role="slider"
-        tabIndex={inert ? -1 : 0}
-        aria-label={label}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={value === null && live === null ? undefined : v}
-        aria-valuetext={
-          value === null && live === null ? undefined : `${shown(v)}${unit}`
-        }
-        aria-disabled={inert || undefined}
-        onKeyDown={onKeyDown}
-        onBlur={settle}
-        onPointerDown={(e) => onPointer("down", e)}
-        onPointerMove={(e) => onPointer("move", e)}
-        onPointerUp={(e) => onPointer("up", e)}
-        onPointerCancel={(e) => onPointer("up", e)}
-        title={inert ? undefined : strings.t(INPUT.dragToAdjust)}
-        className="w-[26px] h-[26px] shrink-0"
-        style={{
-          cursor: inert ? "default" : "ns-resize",
-          touchAction: "none",
-        }}
-      >
-        <svg
-          width="26"
-          height="26"
-          style={{ display: "block", overflow: "visible" }}
-        >
-          <defs>
-            <linearGradient id={grad} x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stopColor="#4aa3ff" />
-              <stop offset="1" stopColor="#8b5cf6" />
-            </linearGradient>
-          </defs>
-          <path
-            d={arc(13, 13, 10, START, START + SWEEP)}
-            fill="none"
-            stroke="var(--pg-border)"
-            strokeWidth={3}
-            strokeLinecap="round"
-          />
-          {value !== null && (
-            <>
-              <path
-                d={arc(13, 13, 10, START, START + Math.max(0.001, fr) * SWEEP)}
-                fill="none"
-                stroke={`url(#${grad})`}
-                strokeWidth={3}
-                strokeLinecap="round"
-              />
-              <circle
-                cx={hp[0]}
-                cy={hp[1]}
-                r={3}
-                fill="#fff"
-                stroke="#8b5cf6"
-                strokeWidth={1.6}
-              />
-            </>
-          )}
-        </svg>
-      </div>
-      <span
-        className="flex-1 whitespace-nowrap text-xs"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
+      <span className="pg-field-name" aria-hidden="true">
         {label}
       </span>
-      {editing && !inert ? (
-        <NumericField
-          variant="inline"
-          autoFocus
-          value={value}
-          suffix={unit || undefined}
-          min={min}
-          max={max}
-          precision={precision}
+      <div className="flex items-center gap-2">
+        <div
+          ref={dialRef}
+          role="slider"
+          tabIndex={inert ? -1 : 0}
           aria-label={label}
-          onCommit={(next) => {
-            onChange?.(next);
-            onCommit?.(next);
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuenow={value === null && live === null ? undefined : v}
+          aria-valuetext={
+            value === null && live === null ? undefined : `${shown(v)}${unit}`
+          }
+          aria-disabled={inert || undefined}
+          onKeyDown={onKeyDown}
+          onBlur={settle}
+          onPointerDown={(e) => onPointer("down", e)}
+          onPointerMove={(e) => onPointer("move", e)}
+          onPointerUp={(e) => onPointer("up", e)}
+          onPointerCancel={(e) => onPointer("up", e)}
+          title={inert ? undefined : strings.t(INPUT.dragToAdjust)}
+          className="size-7 shrink-0"
+          style={{
+            cursor: inert ? "default" : "ns-resize",
+            touchAction: "none",
           }}
-          onEditEnd={() => setEditing(false)}
-        />
-      ) : (
-        <button
-          type="button"
-          disabled={inert}
-          onClick={() => {
-            if (inert || value === null) return;
-            setEditing(true);
-          }}
-          className="inline-flex items-baseline gap-[2px] rounded-[5px] border-0 bg-transparent px-[3px] py-px"
-          style={{ cursor: inert ? "default" : "text" }}
         >
-          <span
-            className="text-[12.5px]"
-            style={{
-              fontFamily: "var(--font-mono)",
-              color: "var(--pg-fg)",
-              fontVariantNumeric: "tabular-nums",
-            }}
+          <svg
+            width={SIZE}
+            height={SIZE}
+            aria-hidden="true"
+            style={{ display: "block", opacity: disabled ? 0.45 : 1 }}
           >
-            {value === null && live === null ? "—" : shown(v)}
-          </span>
-          {unit && (
-            <span
-              className="text-[10px]"
-              style={{ color: "var(--pg-muted-fg)" }}
-            >
-              {unit}
-            </span>
-          )}
-        </button>
-      )}
+            <path
+              d={turn ? ring : arc(MID, MID, R, START, START + SWEEP)}
+              fill={turn ? "var(--pg-field)" : "none"}
+              stroke="var(--pg-field-outline)"
+              strokeWidth={turn ? 1 : 3}
+              strokeLinecap="round"
+            />
+            {value !== null && (
+              <>
+                {turn ? (
+                  <line
+                    x1={MID}
+                    y1={MID}
+                    x2={hand[0]}
+                    y2={hand[1]}
+                    stroke="var(--pg-text-primary)"
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                  />
+                ) : (
+                  <path
+                    d={arc(
+                      MID,
+                      MID,
+                      R,
+                      START,
+                      START + Math.max(0.001, fr) * SWEEP,
+                    )}
+                    fill="none"
+                    stroke="var(--pg-text-primary)"
+                    strokeWidth={3}
+                    strokeLinecap="round"
+                  />
+                )}
+                <circle
+                  cx={hand[0]}
+                  cy={hand[1]}
+                  r={3}
+                  fill="var(--pg-text-primary)"
+                />
+              </>
+            )}
+          </svg>
+        </div>
+        {editing && !inert ? (
+          <div className="min-w-0 flex-1">
+            <NumericField
+              autoFocus
+              value={value}
+              suffix={unit || undefined}
+              min={min}
+              max={max}
+              precision={precision}
+              aria-label={label}
+              onCommit={(next) => {
+                onChange?.(next);
+                onCommit?.(next);
+              }}
+              onEditEnd={() => setEditing(false)}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={inert}
+            onClick={() => {
+              if (inert || value === null) return;
+              setEditing(true);
+            }}
+            className="pg-input min-w-0 flex-1 cursor-text text-start tabular-nums"
+          >
+            {value === null && live === null ? "—" : `${shown(v)}${unit}`}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

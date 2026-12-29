@@ -698,7 +698,7 @@ impl CanvasModel {
                 }
             }
         }
-        Ok(Mutation::Batch { ops })
+        Ok(Mutation::Batch { ops, label: None })
     }
 
     /// `ConvertNoteToText` (ADR 172): the note's place becomes a space and

@@ -86,8 +86,8 @@ pub use apply::{
     symbol_break_root, SYMBOLS_LABEL, SYMBOL_INSTANCE_LABEL, SYMBOL_INSTANCE_LABELS_LABEL,
 };
 pub use apply::{
-    extract_snippet, parse_snippet, snippet_demand, snippet_roots, ItemSnippet, SnippetPart,
-    SnippetResources, SNIPPET_FORMAT,
+    extract_snippet, parse_snippet, snippet_copies, snippet_demand, snippet_roots, ItemSnippet,
+    SnippetPart, SnippetResources, SNIPPET_FORMAT,
 };
 pub use apply::{override_copy, OverrideCopy};
 pub use apply::{split_demand, split_roots};

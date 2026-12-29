@@ -546,12 +546,14 @@ test.describe("the menus' release checks (chapter 33)", () => {
         .locator("[data-command][data-disabled]:not([data-why])")
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-command")));
 
-    // The selected objects: their verbs and Delete with the count.
+    // The selected objects: Delete with the count, and the actions every
+    // object shares in their submenu.
     await select(page, [SHELL.frame]);
     await viewport.focus();
     await open();
     await expect(row("paged.object.delete")).toHaveText(/^Delete object/);
-    await expect(row("paged.verb.inspect")).toHaveCount(1);
+    const shared = menu.locator('[data-context-submenu="More actions"]');
+    await expect(shared).toHaveCount(1);
     expect(await greyedWithoutReason()).toEqual([]);
     await close();
     await select(page, [SHELL.frame, SHELL.poly]);
@@ -569,7 +571,7 @@ test.describe("the menus' release checks (chapter 33)", () => {
     await open();
     await expect(row("paged.edit.copy")).toHaveCount(1);
     await expect(row("paged.object.delete")).toHaveCount(0);
-    await expect(row("paged.verb.inspect")).toHaveCount(0);
+    await expect(shared).toHaveCount(0);
     await expect(row("paged.comments.commentOnText")).toHaveAttribute(
       "data-why",
       /.+/,

@@ -88,6 +88,13 @@ export interface PlacedLeaf {
   transform: readonly number[] | null;
 }
 
+/** A selection's box on the page, and the one leaf whose edges can be
+ *  written. */
+export interface Footprint {
+  box: PageBox | null;
+  leaf: PlacedLeaf | null;
+}
+
 /** Can this leaf's EDGES be written — is an inner-box write the edge the
  *  user is looking at? Only for a box kind with no rotation, scale or
  *  shear: then the page box is the inner box shifted by the translation. */

@@ -40,7 +40,7 @@ import {
   type ReactElement,
 } from "react";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
-import { color, font, radius, space, useConfirm } from "@paged-media/panel-kit";
+import { font, radius, space, useConfirm } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 
 import type { BundleHost, DataTableInfo } from "@paged-media/plugin-api";
@@ -51,17 +51,9 @@ import { SnapshotCard } from "./snapshot-card";
 
 // ---------------------------------------------------------------- styles
 
-const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: `${space[3]} 0 ${space[1]}`,
-};
-
 const note: CSSProperties = {
   margin: `${space[3]} 0 0`,
-  font: `10px/1.5 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.5 ${font.sans}`,
   color: "var(--pg-muted-fg)",
 };
 
@@ -77,44 +69,11 @@ const row: CSSProperties = {
 };
 
 const nameStyle: CSSProperties = {
-  font: `500 12px ${font.sans}`,
+  font: `500 var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-};
-
-const metaStyle: CSSProperties = {
-  font: `10px ${font.sans}`,
-  color: "var(--pg-muted-fg)",
-};
-
-const sourceButton: CSSProperties = {
-  font: `500 12px ${font.sans}`,
-  color: color.primaryFg,
-  background: "var(--pg-primary)",
-  border: "none",
-  borderRadius: radius.md,
-  padding: "4px 10px",
-  cursor: "pointer",
-  flex: "0 0 auto",
-};
-
-const snapshotButton: CSSProperties = {
-  ...sourceButton,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-};
-
-const search: CSSProperties = {
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "4px 8px",
-  marginBottom: space[1],
 };
 
 /** A dataset's display name from its provider id: the id is the only name
@@ -210,14 +169,7 @@ export function makeDatasetsPanel(
     );
 
     return (
-      <div
-        data-sheet-panel="datasets"
-        style={{
-          padding: space[3],
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
+      <div data-sheet-panel="datasets" className="pg-panel-body">
         <input
           data-datasets-search
           type="search"
@@ -225,9 +177,10 @@ export function makeDatasetsPanel(
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t(DATASETS.search)}
           aria-label={t(DATASETS.search)}
-          style={search}
+          className="pg-input"
+          style={{ marginBottom: space[1] }}
         />
-        <div style={kicker}>{t(DATASETS.tablesKicker)}</div>
+        <div className="pg-panel-heading">{t(DATASETS.tablesKicker)}</div>
         {tables.length === 0 ? (
           <p data-data-tables-empty style={{ ...note, marginTop: 0 }}>
             {t(DATASETS.tablesEmpty)}
@@ -244,7 +197,7 @@ export function makeDatasetsPanel(
                   </div>
                   <div
                     data-data-table-writes={tb.writable ? "source" : "query"}
-                    style={metaStyle}
+                    className="pg-panel-note"
                   >
                     {tb.writable
                       ? t(SNAPSHOT.sourceTable)
@@ -268,7 +221,8 @@ export function makeDatasetsPanel(
                   title={
                     tb.writable ? t(DATASETS.editTitle) : t(DATASETS.viewTitle)
                   }
-                  style={sourceButton}
+                  className="pg-outline-button pg-primary-button"
+                  style={{ flex: "0 0 auto" }}
                 >
                   {tb.writable ? t(DATASETS.edit) : t(DATASETS.view)}
                 </button>
@@ -278,12 +232,12 @@ export function makeDatasetsPanel(
           </div>
         )}
         {tables.length > 0 && (
-          <p data-data-tables-honesty style={note}>
+          <p data-data-tables-honesty className="pg-panel-note">
             {t(DATASETS.tablesHonesty)}
           </p>
         )}
 
-        <div style={kicker}>{t(SNAPSHOT.workbookSnapshots)}</div>
+        <div className="pg-panel-heading">{t(SNAPSHOT.workbookSnapshots)}</div>
         {st.dataSource &&
         st.dataSource.live === false &&
         !st.dataSource.kind ? (
@@ -294,7 +248,7 @@ export function makeDatasetsPanel(
           </p>
         )}
 
-        <div style={kicker}>{t(DATASETS.kicker)}</div>
+        <div className="pg-panel-heading">{t(DATASETS.kicker)}</div>
 
         {datasets.length === 0 ? (
           // Honest empty state — §2.1 graceful absence: paged.data not
@@ -327,7 +281,7 @@ export function makeDatasetsPanel(
                     </div>
                     <div
                       data-dataset-fields={d.schema.fields.length}
-                      style={metaStyle}
+                      className="pg-panel-note"
                     >
                       {fieldSummary(strings, d.schema.fields)}
                       {sourced &&
@@ -358,7 +312,8 @@ export function makeDatasetsPanel(
                             ? t(DATASETS.replaceTitle)
                             : t(DATASETS.startTitle)
                       }
-                      style={sourceButton}
+                      className="pg-outline-button pg-primary-button"
+                      style={{ flex: "0 0 auto" }}
                     >
                       {stale ? t(DATASETS.update) : t(DATASETS.use)}
                     </button>
@@ -377,7 +332,8 @@ export function makeDatasetsPanel(
                           });
                         else onSource(d.id, false);
                       }}
-                      style={snapshotButton}
+                      className="pg-outline-button"
+                      style={{ flex: "0 0 auto" }}
                     >
                       {t(SNAPSHOT.create)}
                     </button>
@@ -394,7 +350,7 @@ export function makeDatasetsPanel(
             the cell values travel with the document; the sheet never
             fetches (paged.data owns the network). A refresh is an explicit
             re-source, never automatic on open (§1.1 / the consumer RFC). */}
-        <p data-datasets-honesty style={note}>
+        <p data-datasets-honesty className="pg-panel-note">
           {t(DATASETS.honesty)}
         </p>
       </div>

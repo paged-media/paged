@@ -28,12 +28,7 @@ import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import { font, radius, space, StickyBar } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
-import {
-  mutedNote,
-  primaryButton,
-  quietButton,
-  rowNote,
-} from "./source-styles";
+import { mutedNote, rowNote } from "./source-styles";
 import { SOURCE_TEXT as S } from "./source-text";
 
 /** The frame's name as its content gives it: the text of its first heading,
@@ -147,7 +142,7 @@ export function SourceHeader({
           alignItems: "baseline",
           gap: space[2],
           flexWrap: "wrap",
-          font: `12px ${font.sans}`,
+          font: `var(--dock-text, 14px) ${font.sans}`,
           color: "var(--pg-fg)",
         }}
       >
@@ -160,7 +155,7 @@ export function SourceHeader({
         <span
           data-web-draft-state={dirty ? "draft" : "saved"}
           style={{
-            font: `500 10px ${font.sans}`,
+            font: `500 var(--dock-text-3, 12px) ${font.sans}`,
             padding: "1px 6px",
             borderRadius: radius.sm,
             color: dirty
@@ -193,12 +188,7 @@ export function SourceHeader({
           disabled={!dirty}
           onClick={onRevert}
           title={t(S.revertTitle)}
-          style={{
-            ...quietButton,
-            padding: "4px 10px",
-            cursor: dirty ? "pointer" : "default",
-            opacity: dirty ? 1 : 0.5,
-          }}
+          className="pg-outline-button"
         >
           {t(S.revert)}
         </button>
@@ -208,12 +198,7 @@ export function SourceHeader({
           disabled={!dirty}
           onClick={onSave}
           title={dirty ? undefined : t(S.nothingToSave)}
-          style={{
-            ...primaryButton,
-            padding: "4px 12px",
-            cursor: dirty ? "pointer" : "default",
-            opacity: dirty ? 1 : 0.5,
-          }}
+          className="pg-outline-button pg-primary-button"
         >
           {t(S.saveToDocument)}
         </button>
@@ -225,7 +210,7 @@ export function SourceHeader({
             type="button"
             data-web-show-rendering
             onClick={onShowRendering}
-            style={{ ...quietButton, padding: "2px 8px" }}
+            className="pg-outline-button"
           >
             {t(S.showRendering)}
           </button>

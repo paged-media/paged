@@ -18,7 +18,7 @@
  */
 
 // The inline styles of the viewport canvas's host, its canvas and the
-// rotation readout.
+// readout beside the pointer.
 
 export const wrapperStyle: React.CSSProperties = {
   position: "relative",
@@ -27,10 +27,11 @@ export const wrapperStyle: React.CSSProperties = {
   overflow: "hidden",
   background: "var(--canvas-surround)",
   touchAction: "none",
+  overscrollBehavior: "none",
   userSelect: "none",
 };
 
-export const rotateReadoutStyle: React.CSSProperties = {
+export const pointerReadoutStyle: React.CSSProperties = {
   position: "absolute",
   left: 0,
   top: 0,
@@ -40,7 +41,8 @@ export const rotateReadoutStyle: React.CSSProperties = {
   color: "var(--fg)",
   border: "1px solid var(--border)",
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-3, 12px)",
+  whiteSpace: "pre",
   pointerEvents: "none",
 };
 

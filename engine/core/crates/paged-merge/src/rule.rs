@@ -261,7 +261,7 @@ pub fn write(
             );
         }
     }
-    if let Err(e) = model.apply_mutation(&Mutation::Batch { ops }) {
+    if let Err(e) = model.apply_mutation(&Mutation::Batch { ops, label: None }) {
         let typed = serde_json::to_value(&e).unwrap_or(Value::Null);
         return Err(format!("the style batch was refused: {e} {typed}"));
     }

@@ -117,7 +117,7 @@ describe("Stories panel: the list", () => {
     covers("panel:paged.stories");
     const h = await mount("none");
     expect(h.root.textContent).toContain("No stories yet");
-    expect(h.root.querySelector(".pg-mono-meta")?.textContent).toBe("0");
+    expect(h.root.textContent).toContain("0 stories");
   });
 
   test("a story: its opening words, its page, its frames and its fit; no detail until one is picked", async () => {

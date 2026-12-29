@@ -1402,13 +1402,11 @@ mod tests {
         NodeSnapshot {
             id: match kind {
                 "tf" => ElementId::TextFrame(id.to_string()),
-                "rect" => ElementId::Rectangle(id.to_string()),
-                _ => panic!("unknown kind"),
+                _ => ElementId::Rectangle(id.to_string()),
             },
             node_id: match kind {
                 "tf" => NodeId::TextFrame(id.to_string()),
-                "rect" => NodeId::Rectangle(id.to_string()),
-                _ => panic!("unknown kind"),
+                _ => NodeId::Rectangle(id.to_string()),
             },
             bounds,
             item_transform: None,
@@ -1421,9 +1419,11 @@ mod tests {
     }
 
     fn session(snapshots: Vec<NodeSnapshot>) -> GestureSession {
+        let targets = snapshots.iter().map(|s| s.id.clone()).collect();
         GestureSession {
             handle: GestureHandle(1),
             gesture: GestureType::Translate,
+            targets,
             snapshots,
             current_delta: None,
             modifiers: GestureModifiers::default(),

@@ -230,7 +230,7 @@ const toggleStyle: CSSProperties = {
   background: "var(--chrome-panel-bg)",
   color: "var(--pg-fg)",
   font: "inherit",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

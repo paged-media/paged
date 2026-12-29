@@ -38,6 +38,7 @@ export const COLOR = defineMessages("ui.color", {
   saturation: "Saturation",
   brightness: "Brightness",
   gray: "Gray",
+  model: "Color model",
   outOfGamut: "Out of gamut for the document's CMYK working space",
   naiveCmyk:
     "CMYK of an RGB color by a simple conversion, not the document's color settings",

@@ -180,7 +180,7 @@ const hudStyle: React.CSSProperties = {
   padding: "4px 10px",
   borderRadius: 4,
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   pointerEvents: "none",
 };
 

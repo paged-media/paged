@@ -96,8 +96,8 @@ export interface RendererWasm {
   /**
    * When set, the renderer uses Vello via the worker's WebGPU
    * surface for the hot path. Returns true on a successful present;
-   * false means the wasm side detected a fault and the renderer
-   * should fall back (snapshot blit) for this frame.
+   * false means the wasm side detected a fault, or has no surface, and
+   * the renderer should fall back (snapshot blit) for this frame.
    */
   presentFrame?: (
     scale: number,
@@ -669,6 +669,9 @@ export class WorkerRenderer {
       return;
     }
     const t0 = performance.now();
+    // Without a presenter this draws nothing: it tells the engine the scale
+    // on screen, which its hit test reaches beside a thin line by.
+    this.wasm.presentFrame?.(camera.scale, camera.tx, camera.ty, this.dpr, 0);
     this.draw(camera);
     workerJournal.record({
       code: "worker.frame",

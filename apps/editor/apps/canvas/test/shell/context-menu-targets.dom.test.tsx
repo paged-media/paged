@@ -40,6 +40,7 @@ import {
 import {
   PICK_PREVIEW,
   createEditorScope,
+  interactionCoordinatorOf,
   memoryStorage,
   setEditorStorage,
   useDocument,
@@ -358,6 +359,17 @@ const menu = () =>
   document.querySelector<HTMLElement>('[data-testid="canvas-context-menu"]');
 const row = (command: string) =>
   document.querySelector<HTMLElement>(`[data-command="${command}"]`);
+/** Open the menu's submenu `label` (Arrange ›). */
+const openSubmenu = async (label: string) => {
+  const trigger = document.querySelector<HTMLElement>(
+    `[data-context-submenu="${label}"]`,
+  )!;
+  await act(async () => {
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "ArrowRight" });
+  });
+  await settle();
+};
 const picks = () =>
   [...document.querySelectorAll<HTMLElement>("[data-object-pick]")].map(
     (e) => e.textContent,
@@ -507,6 +519,7 @@ describe("the context menus while the document changes", () => {
       sent.push(m);
       return mutate(m);
     }) as typeof s.client.mutate;
+    await openSubmenu("Arrange");
     await act(async () => {
       fireEvent.click(row(PAGED_OBJECT_SEND_BACKWARD)!);
     });
@@ -549,6 +562,7 @@ describe("the context menus while the document changes", () => {
     // Another view replaces the selection while the menu is open, before
     // the menu has heard of a change to the document.
     await select(s, [b]);
+    await openSubmenu("Arrange");
     await act(async () => {
       fireEvent.click(row(PAGED_OBJECT_SEND_BACKWARD)!);
     });
@@ -578,6 +592,36 @@ describe("the context menus while the document changes", () => {
     expect(row("paged.edit.cut")).toBeNull();
     // The selection on page 6 is as it was.
     expect(await selectedKeys(s)).toEqual([key(onSix)]);
+  });
+
+  test("a right-click on an object beside the page is the object's menu; on the empty pasteboard, the pasteboard's", async () => {
+    const s = await mount();
+    const pageId = String(s.handle.pageIds[0]);
+    const beside = await frame(s, pageId, [100, 640, 200, 740], "Beside");
+    await rightClickAt(s, await clientPoint(s, 0, [690, 150]));
+    expect(await selectedKeys(s)).toEqual([key(beside)]);
+    expect(row(PAGED_OBJECT_DELETE)).not.toBeNull();
+    await rightClickAt(s, await clientPoint(s, 0, [690, 600]));
+    expect(row("paged.view.zoomIn")).not.toBeNull();
+    expect(row(PAGED_OBJECT_DELETE)).toBeNull();
+    expect(row("paged.page.addPageAfter")).toBeNull();
+  });
+
+  test("the right button during a drag opens nothing", async () => {
+    const s = await mount();
+    const interactions = interactionCoordinatorOf(s.scope);
+    const drag = interactions.begin({
+      owner: "canvas-transform",
+      kind: "translate",
+      mutating: true,
+    })!;
+    // A press is no drag yet: a long touch opens the menu so.
+    interactions.transition(drag, "previewing");
+    await rightClickAt(s, await clientPoint(s, 0, [300, 300]));
+    expect(menu()).toBeNull();
+    interactions.end(drag, "commit");
+    await rightClickAt(s, await clientPoint(s, 0, [300, 300]));
+    expect(menu()).not.toBeNull();
   });
 
   test("DL-08.18 — two editors side by side: a picture menu on the left, the pasteboard's on the right; with text focused on the left, Shift+F10 opens the text menu in the left editor only", async () => {

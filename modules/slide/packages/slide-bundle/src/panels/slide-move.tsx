@@ -84,7 +84,7 @@ export function MovePicker(props: MovePickerProps): React.ReactElement {
         marginTop: 4,
         border: `1px solid ${color.border}`,
         borderRadius: 4,
-        fontSize: 11,
+        fontSize: "var(--dock-text-2, 13px)",
       }}
     >
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>

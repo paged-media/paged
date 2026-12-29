@@ -320,4 +320,45 @@ describe("DL-09.25 — Place a picture", () => {
     expect(await hasImage(h, minted!)).toBe(true);
     expect(await hasImage(h, picture)).toBe(true);
   });
+
+  test("a locked empty frame is not filled: selected or clicked, the picture goes into a frame of its own", async () => {
+    const h = await mount();
+    const empty = await frame(h, [100, 300, 200, 460], false);
+    const lock = (on: boolean) =>
+      h.mutate({
+        op: "set",
+        args: {
+          address: `${empty.kind}:${String(empty.id)}`,
+          path: "elementLocked",
+          value: { type: "bool", value: on },
+        },
+      } as Mutation);
+    await lock(true);
+    await h.select([empty]);
+    const { done } = await load(h, ["fold-detail.png"]);
+    // It asks where, instead of filling the frame at once.
+    expect(contexts(h)[0]).toBe(BAR_CONTEXT.loaded);
+    expect(await hasImage(h, empty)).toBe(false);
+    const at = client(h, 380, 150);
+    await pointer(h, "pointermove", at);
+    await pointer(h, "pointerdown", at);
+    await pointer(h, "pointerup", at);
+    await act(async () => void (await done));
+    await h.settle();
+    expect(await hasImage(h, empty)).toBe(false);
+    expect(seen.selection).toHaveLength(1);
+    expect(seen.selection[0]!.id).not.toBe(empty.id);
+    expect(await hasImage(h, seen.selection[0]!)).toBe(true);
+    expect(reports).toEqual([]);
+
+    // Unlocked, the selected frame takes it at once.
+    await lock(false);
+    await h.select([empty]);
+    await act(async () => {
+      await (
+        await load(h, ["fold-detail.png"])
+      ).done;
+    });
+    expect(await hasImage(h, empty)).toBe(true);
+  });
 });

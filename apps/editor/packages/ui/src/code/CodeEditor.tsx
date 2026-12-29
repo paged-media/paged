@@ -228,7 +228,7 @@ export function CodeEditor({
           alignItems: "baseline",
           gap: 6,
           marginTop: 4,
-          font: `11px/1.45 ${font.sans}`,
+          font: `var(--dock-text-2)/1.45 ${font.sans}`,
           color: "var(--pg-muted-fg)",
         }}
       >

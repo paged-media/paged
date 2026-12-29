@@ -183,7 +183,7 @@ export function makeSlideMaster(
             {t(MASTERS.closeMaster)}
           </button>
           <span style={{ width: 12 }} />
-          <label style={{ fontSize: 12 }}>
+          <label style={{ fontSize: "var(--dock-text, 14px)" }}>
             {t(MASTERS.insertPlaceholder)}{" "}
             <FieldSelect
               data-master="placeholder-type"
@@ -209,7 +209,7 @@ export function makeSlideMaster(
             label={t(MASTERS.preserve)}
             checked={current.preserve}
             onChange={(on) => mutate(preserveMutation(current, on))}
-            labelProps={{ style: { fontSize: 12 } }}
+            labelProps={{ style: { fontSize: "var(--dock-text, 14px)" } }}
             inputProps={{ "data-master": "preserve" }}
           />
           <button
@@ -265,7 +265,12 @@ export function makeSlideMaster(
                     />
                   )}
                 </div>
-                <div style={{ fontSize: 11, padding: "2px 4px" }}>
+                <div
+                  style={{
+                    fontSize: "var(--dock-text-2, 13px)",
+                    padding: "2px 4px",
+                  }}
+                >
                   {m.name}
                   <span style={{ opacity: 0.6 }}>
                     {" · "}
@@ -285,7 +290,8 @@ export function makeSlideMaster(
               aria-label={t(MASTERS.rename)}
               data-master="name"
               defaultValue={current.name}
-              style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}
+              className="pg-input"
+              style={{ marginBottom: 8 }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") (e.target as HTMLInputElement).blur();
               }}
@@ -311,7 +317,12 @@ export function makeSlideMaster(
                 />
               )}
             </div>
-            <h3 style={{ fontSize: 12, margin: "12px 0 4px" }}>
+            <h3
+              style={{
+                fontSize: "var(--dock-text, 14px)",
+                margin: "12px 0 4px",
+              }}
+            >
               {t(MASTERS.placeholders)}
             </h3>
             <ul
@@ -326,7 +337,7 @@ export function makeSlideMaster(
                     display: "flex",
                     gap: 8,
                     alignItems: "center",
-                    fontSize: 12,
+                    fontSize: "var(--dock-text, 14px)",
                     padding: "2px 0",
                     fontWeight: ph === p ? 600 : 400,
                   }}
@@ -353,7 +364,12 @@ export function makeSlideMaster(
             {ph && (
               <div
                 data-master="style"
-                style={{ display: "flex", gap: 8, marginTop: 8, fontSize: 12 }}
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  marginTop: 8,
+                  fontSize: "var(--dock-text, 14px)",
+                }}
               >
                 <label>
                   {t(MASTERS.textSize)}{" "}

@@ -44,22 +44,21 @@ import type {
 import type { PanelDescriptor } from "./outline-panel.js";
 
 const box: React.CSSProperties = {
-  padding: "8px 12px",
   display: "grid",
-  gap: 6,
-  fontSize: 13,
+  gap: 8,
+  fontSize: "var(--dock-text, 14px)",
 };
 const row: React.CSSProperties = { display: "flex", gap: 6 };
 const pair: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 2fr) minmax(0, 3fr)",
   gap: 6,
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
 };
 const muted: React.CSSProperties = { color: "var(--pg-muted-fg)" };
 const warn: React.CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   color: "var(--pg-warning-fg, var(--status-review))",
 };
 
@@ -145,7 +144,7 @@ function Choice({
         label={t(CONTROL.availableValues)}
         value={t(CONTROL.options, { count: items.length })}
       />
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           onClick={() => setPick(matched < 0 ? "" : String(matched))}
@@ -196,7 +195,9 @@ function Editor({
         }
       />
       {locked && (
-        <small data-doc-control-locked="">{t(WORD.controlLocked)}</small>
+        <p className="pg-panel-note" data-doc-control-locked="">
+          {t(WORD.controlLocked)}
+        </p>
       )}
       {c.kind === "checkbox" && (
         <Checkbox
@@ -226,7 +227,7 @@ function Editor({
       {(c.kind === "plainText" ||
         c.kind === "richText" ||
         c.kind === "comboBox") && (
-        <div style={row}>
+        <div className="pg-row">
           <input
             aria-label={t(WORD.controlText)}
             value={text}
@@ -245,7 +246,9 @@ function Editor({
         </div>
       )}
       {refused && (
-        <small data-doc-control-refused="">{t(WORD.refRefused)}</small>
+        <p className="pg-panel-note" data-doc-control-refused="">
+          {t(WORD.refRefused)}
+        </p>
       )}
     </div>
   );
@@ -258,7 +261,7 @@ function Visit({ visit }: { visit: ControlVisit }) {
   const go = (dir: 1 | -1) => void visit(dir).then((ok) => setNone(!ok));
   return (
     <div style={{ ...box, paddingTop: 0 }}>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           onClick={() => go(-1)}
@@ -274,8 +277,12 @@ function Visit({ visit }: { visit: ControlVisit }) {
           {t(CONTROL.next)}
         </button>
       </div>
-      <small style={muted}>{t(CONTROL.visitHint)}</small>
-      {none && <small role="status">{t(CONTROL.noOther)}</small>}
+      <p className="pg-panel-note">{t(CONTROL.visitHint)}</p>
+      {none && (
+        <p className="pg-panel-note" role="status">
+          {t(CONTROL.noOther)}
+        </p>
+      )}
     </div>
   );
 }
@@ -298,7 +305,11 @@ export function makeControlPanel(
       void visit(e.key === "ArrowDown" ? 1 : -1);
     };
     return (
-      <div data-doc-panel="control" onKeyDown={onKeyDown}>
+      <div
+        className="pg-panel-body"
+        data-doc-panel="control"
+        onKeyDown={onKeyDown}
+      >
         {at ? (
           // Keyed so a new control (or a new value) starts its own state.
           <Editor
@@ -307,9 +318,7 @@ export function makeControlPanel(
             act={(a) => act(at, a)}
           />
         ) : (
-          <div style={box}>
-            <small>{t(WORD.controlNone)}</small>
-          </div>
+          <p className="pg-panel-note">{t(WORD.controlNone)}</p>
         )}
         {visit && <Visit visit={visit} />}
       </div>

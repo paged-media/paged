@@ -328,6 +328,7 @@ fn insert_then_send_to_back_is_one_undoable_batch() {
                     to: ZOrderTarget::Back,
                 },
             ],
+            label: None,
         })
         .expect("insert + sendToBack as one batch");
 

@@ -65,8 +65,6 @@ import {
   type SelectedWords,
 } from "./references/selected-words";
 import {
-  button,
-  field,
   folioOf,
   heading,
   line,
@@ -142,8 +140,8 @@ function DestinationFields({
   const check = checkAddress(value.address);
   return (
     <>
-      <label className="text-xs text-muted-foreground flex items-center gap-2">
-        {strings.t(M.kind)}
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.kind)}</span>
         <KitSelect
           value={value.kind}
           onChange={(e) =>
@@ -158,8 +156,8 @@ function DestinationFields({
       {value.kind === "url" ? (
         <>
           <input
-            className={field}
-            style={line}
+            className="pg-input w-full"
+
             aria-label={strings.t(M.address)}
             placeholder="https://"
             value={value.address}
@@ -169,7 +167,7 @@ function DestinationFields({
           />
           {value.address.trim() !== "" && (
             <div
-              className={`text-[11px] ${check.ok ? "text-muted-foreground" : ""}`}
+              className={`text-note ${check.ok ? "text-muted-foreground" : ""}`}
               style={check.ok ? undefined : { color: "var(--status-error-fg)" }}
               data-address-check={check.ok ? "valid" : "invalid"}
             >
@@ -178,8 +176,8 @@ function DestinationFields({
           )}
         </>
       ) : value.kind === "page" ? (
-        <label className="text-xs text-muted-foreground flex items-center gap-2">
-          {strings.t(M.kindPage)}
+        <label className="pg-field">
+          <span className="pg-field-name">{strings.t(M.kindPage)}</span>
           <KitSelect
             value={value.page}
             onChange={(e) => onChange({ ...value, page: e.target.value })}
@@ -296,14 +294,14 @@ function NewLink({
         <Reason attr="data-select-words">{strings.t(M.selectWords)}</Reason>
       ) : (
         <>
-          <div className="text-xs truncate" data-link-text>
+          <div className="text-ui truncate" data-link-text>
             {seeded ? strings.t(M.linkText, { text: seeded.text }) : "…"}
           </div>
           <DestinationFields value={dest} onChange={setDest} pages={pages} />
           <button
             type="button"
-            className={button}
-            style={line}
+            className="pg-outline-button"
+
             disabled={!seeded || !ready(dest)}
             onClick={() => void create()}
             data-create-link
@@ -389,11 +387,11 @@ function LinkDetail({
         )}
       </div>
       {kind === "anchor" && (
-        <div className="text-xs text-muted-foreground">
+        <div className="text-note text-muted-foreground">
           {strings.t(M.anchorHere)}
         </div>
       )}
-      <div className="text-xs" data-same-destination={group.length}>
+      <div className="text-ui" data-same-destination={group.length}>
         {strings.t(M.sameCount, { count: group.length })}
         {group.length > 1 && (
           <ul className="list-disc pl-4 mt-1">
@@ -410,7 +408,7 @@ function LinkDetail({
       </div>
       <DestinationFields value={dest} onChange={setDest} pages={pages} />
       {group.length > 1 && (
-        <div className="flex flex-col gap-1 text-xs" data-change-scope={scope}>
+        <div className="flex flex-col gap-1 text-ui" data-change-scope={scope}>
           <label className="flex items-center gap-2">
             <input
               type="radio"
@@ -436,8 +434,8 @@ function LinkDetail({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           disabled={!ready(dest) || !changed}
           onClick={() => void update()}
           data-update-link
@@ -446,8 +444,8 @@ function LinkDetail({
         </button>
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           disabled={site === null}
           onClick={() => {
             if (site) window.open(site, "_blank", "noopener,noreferrer");
@@ -458,8 +456,8 @@ function LinkDetail({
         </button>
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           onClick={() => void remove()}
           data-delete-link
         >
@@ -497,7 +495,7 @@ export function HyperlinksPanel() {
             <div data-hyperlinks-panel="ready">
               {items.length === 0 ? (
                 <div
-                  className="p-3 text-xs text-muted-foreground"
+                  className="p-3 text-note text-muted-foreground"
                   data-empty-hyperlinks
                 >
                   {strings.t(M.empty)}

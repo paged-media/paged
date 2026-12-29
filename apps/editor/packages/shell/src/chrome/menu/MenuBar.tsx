@@ -792,7 +792,7 @@ const triggerStyle: CSSProperties = {
   background: "transparent",
   border: "none",
   padding: "4px 9px",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   fontFamily: "inherit",
   cursor: "pointer",
   color: "var(--chrome-menu-text)",

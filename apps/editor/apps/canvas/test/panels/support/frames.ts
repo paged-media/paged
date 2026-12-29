@@ -45,6 +45,12 @@ export const set = (address: string, path: string, value: unknown) => ({
 /** Several writes as the one batch a multi-selection edit sends. */
 export const batch = (...ops: unknown[]) => ({ op: "batch", args: { ops } });
 
+/** Writes that are one undo step called `label`. */
+export const named = (label: string, ...ops: unknown[]) => ({
+  op: "batch",
+  args: { ops, label },
+});
+
 // Numbers ride the wire as `length` (Value has no number variant).
 export const len = (value: number | null) => ({ type: "length", value });
 export const bool = (value: boolean) => ({ type: "bool", value });

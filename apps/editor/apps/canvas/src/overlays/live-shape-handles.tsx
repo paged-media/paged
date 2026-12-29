@@ -57,7 +57,7 @@
 // every context's rail, the Selection tool is not. Pointer events are taken on the widget itself (they stop
 // propagation), the way the overlay contributions of the bundles do.
 
-import { formatUpTo } from "@paged-media/strings";
+import { formatUpTo, t } from "@paged-media/strings";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactElement } from "react";
 
@@ -72,6 +72,7 @@ import { onDocumentChange } from "@paged-media/client";
 import { cornerPresetOps, type CornerStyleToken } from "@paged-media/helpers";
 import {
   useCanvasClient,
+  useHeldPress,
   useSelection,
   useTool,
   type OverlayContribution,
@@ -107,6 +108,9 @@ import {
   type PolygonShape,
   type Pt,
 } from "@paged-media/tools";
+import { STEP } from "../commands/step-names";
+
+import { useWidgetDrag } from "./widget-drag";
 
 export const LIVE_SHAPE_OVERLAY_ID = "paged.live-shape-handles";
 
@@ -413,7 +417,10 @@ export function cornerRadiusMutation(
       );
     }
   });
-  return { op: "batch", args: { ops } } as Mutation;
+  return {
+    op: "batch",
+    args: { ops, label: t(STEP.corners) },
+  } as Mutation;
 }
 
 /** Alt-click: the corner's next type. */
@@ -441,7 +448,10 @@ export function polygonCornerMutation(
   ) as CornerStyleToken;
   return {
     op: "batch",
-    args: { ops: cornerPresetOps(s.id, style, radius) },
+    args: {
+      ops: cornerPresetOps(s.id, style, radius),
+      label: t(STEP.corners),
+    },
   } as Mutation;
 }
 
@@ -454,6 +464,7 @@ export function polygonCornerCycleMutation(s: LiveShapeState): Mutation {
     op: "batch",
     args: {
       ops: cornerPresetOps(s.id, style, s.polygonCorners?.radius || 12),
+      label: t(STEP.corners),
     },
   } as Mutation;
 }
@@ -489,6 +500,10 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
     drag: DragKind;
     p: Preview;
   } | null>(null);
+  const startDrag = useWidgetDrag();
+  // The dots stand where the object was committed: while it is moved,
+  // resized or turned they would stay behind.
+  const press = useHeldPress();
   const only = elementSelection.length === 1 ? elementSelection[0]! : null;
   const key = only ? `${only.kind}:${only.id}` : "";
 
@@ -503,7 +518,7 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
   // 311), so a context that holds no Selection tool still reaches them.
   // The side, star, pie and preset widgets stay the Selection tool's.
   const cornersOnly = pathEditMode;
-  if (!s || !only || !selecting || key !== `${s.id.kind}:${s.id.id}`) {
+  if (!s || !only || !selecting || press || key !== `${s.id.kind}:${s.id.id}`) {
     return <g data-live-shape-handles="" data-count={0} />;
   }
   const pr = props.pageRects.get(s.pageId);
@@ -642,9 +657,8 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
     const alt = e.altKey;
     let moved = false;
     let last: Mutation | null = null;
-    model.beginDrag();
 
-    const update = (ev: PointerEvent | ReactPointerEvent) => {
+    const update = (ev: PointerEvent) => {
       const p = toInner(ev);
       const page = toPagePoint(ev.clientX, ev.clientY);
       const dyScreen = (page[1] - start[1]) * scale;
@@ -751,9 +765,6 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
       }
     };
     const finish = (commit: boolean) => {
-      window.removeEventListener("pointermove", update);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
       setPreview(null);
       if (commit && last) {
         void model.commit(last);
@@ -765,14 +776,8 @@ function LiveShapeHandlesRender(props: OverlayProps): ReactElement | null {
         model.cancelDrag();
       }
     };
-    const up = (ev: PointerEvent) => {
-      update(ev);
-      finish(true);
-    };
-    const cancel = () => finish(false);
-    window.addEventListener("pointermove", update);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
+    if (startDrag(e, { kind: `shape-${drag.kind}`, move: update, end: finish }))
+      model.beginDrag();
   };
 
   const m = s.transform;

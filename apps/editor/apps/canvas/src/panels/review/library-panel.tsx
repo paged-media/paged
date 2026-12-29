@@ -160,15 +160,8 @@ const M = defineMessages("app.libraryPanel", {
 });
 
 const mono = {
-  fontFamily: font.mono,
-  fontSize: 11,
-} as const;
-const kicker = {
-  fontSize: 10,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: "12px 0 6px",
+  fontVariantNumeric: "tabular-nums",
+  fontSize: "var(--dock-text-2)",
 } as const;
 const button = {
   ...mono,
@@ -389,7 +382,7 @@ export function LibraryPanel() {
         data-library-panel
         style={{
           padding: 12,
-          font: `12px ${font.sans}`,
+          font: `var(--dock-text-2) ${font.sans}`,
           color: "var(--pg-muted-fg)",
         }}
       >
@@ -411,17 +404,13 @@ export function LibraryPanel() {
   return (
     <div
       data-library-panel
+      className="pg-panel-body"
       style={{
-        padding: 12,
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text) ${font.sans}`,
         color: "var(--pg-fg)",
       }}
     >
-      <TabList
-        label={strings.t(M.views)}
-        data-library-tabs
-        style={{ display: "flex", gap: 4, marginBottom: 8 }}
-      >
+      <TabList label={strings.t(M.views)} data-library-tabs>
         {(
           [
             ["document", M.thisDocument],
@@ -434,16 +423,6 @@ export function LibraryPanel() {
             selected={tab === id}
             data-library-tab={id}
             onClick={() => setTab(id)}
-            style={{
-              height: 24,
-              padding: "0 8px",
-              border: "none",
-              borderRadius: radius.sm,
-              background: tab === id ? "var(--pg-selected-ref)" : "transparent",
-              color: tab === id ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-              font: `${tab === id ? 600 : 500} 12px ${font.sans}`,
-              cursor: "pointer",
-            }}
           >
             {strings.t(label)}
           </Tab>
@@ -481,7 +460,7 @@ export function LibraryPanel() {
               <button
                 type="button"
                 data-library-export-history
-                style={button}
+                className="pg-outline-button"
                 title={strings.t(M.exportHistoryTitle)}
                 onClick={act(async () =>
                   downloadBytes(
@@ -539,7 +518,7 @@ export function LibraryPanel() {
 
         {SERVER && (
           <div data-library-server>
-            <div style={kicker}>{strings.t(M.server)}</div>
+            <div className="pg-panel-heading">{strings.t(M.server)}</div>
             <div
               style={{
                 display: "flex",
@@ -561,7 +540,7 @@ export function LibraryPanel() {
                 <button
                   type="button"
                   data-library-signout
-                  style={button}
+                  className="pg-outline-button"
                   onClick={() => {
                     signOut(SERVER, auth);
                     setWho(null);
@@ -573,7 +552,7 @@ export function LibraryPanel() {
                 <button
                   type="button"
                   data-library-signin
-                  style={button}
+                  className="pg-outline-button"
                   onClick={act(async () => {
                     await signIn(SERVER, auth);
                     setWho(signedInAs(SERVER, auth));
@@ -599,7 +578,7 @@ export function LibraryPanel() {
                 <button
                   type="button"
                   data-library-push
-                  style={button}
+                  className="pg-outline-button"
                   title={strings.t(M.pushTitle)}
                   onClick={act(async () => {
                     const r = await pushReported(
@@ -623,7 +602,7 @@ export function LibraryPanel() {
                 <button
                   type="button"
                   data-library-pull
-                  style={button}
+                  className="pg-outline-button"
                   title={strings.t(M.pullTitle)}
                   onClick={act(async () => {
                     if (!(await mayTake(current))) return;
@@ -683,18 +662,19 @@ export function LibraryPanel() {
                   onKeyDown={(e) => {
                     if (e.key === "Escape") setCloning(false);
                   }}
-                  style={{ ...button, flex: 1, minWidth: 0 }}
+                  className="pg-input"
+                  style={{ flex: 1, minWidth: 0 }}
                 />
                 <button
                   type="submit"
-                  style={button}
+                  className="pg-outline-button"
                   disabled={!cloneRepo.trim()}
                 >
                   {strings.t(M.open)}
                 </button>
                 <button
                   type="button"
-                  style={button}
+                  className="pg-outline-button"
                   onClick={() => setCloning(false)}
                 >
                   {strings.t(M.cancel)}
@@ -703,7 +683,7 @@ export function LibraryPanel() {
             )}
             {who && (
               <div data-library-claude style={{ marginTop: 10 }}>
-                <div style={kicker}>{strings.t(M.claude)}</div>
+                <div className="pg-panel-heading">{strings.t(M.claude)}</div>
                 <div
                   style={{
                     display: "flex",
@@ -723,7 +703,7 @@ export function LibraryPanel() {
                       <button
                         type="button"
                         data-library-live-disconnect
-                        style={button}
+                        className="pg-outline-button"
                         onClick={() => disconnectLive()}
                       >
                         {strings.t(M.disconnect)}
@@ -733,7 +713,7 @@ export function LibraryPanel() {
                     <button
                       type="button"
                       data-library-live-connect
-                      style={button}
+                      className="pg-outline-button"
                       disabled={live.state() === "connecting"}
                       title={strings.t(M.connectTitle)}
                       onClick={act(() =>
@@ -793,7 +773,7 @@ export function LibraryPanel() {
                       <button
                         type="button"
                         data-library-live-allow
-                        style={button}
+                        className="pg-outline-button"
                         onClick={() => live.answer(call.id, true)}
                       >
                         {strings.t(M.allow)}
@@ -801,7 +781,7 @@ export function LibraryPanel() {
                       <button
                         type="button"
                         data-library-live-decline
-                        style={button}
+                        className="pg-outline-button"
                         onClick={() => live.answer(call.id, false)}
                       >
                         {strings.t(M.decline)}
@@ -852,7 +832,7 @@ export function LibraryPanel() {
             )}
             {current && branches.length > 0 && (
               <div data-library-agent-branches style={{ marginTop: 8 }}>
-                <div style={kicker}>{strings.t(M.branches)}</div>
+                <div className="pg-panel-heading">{strings.t(M.branches)}</div>
                 {branches.map((b) => (
                   <div
                     key={b}
@@ -867,7 +847,7 @@ export function LibraryPanel() {
                     <button
                       type="button"
                       data-library-merge={b}
-                      style={button}
+                      className="pg-outline-button"
                       title={strings.t(M.mergeTitle)}
                       onClick={act(async () => {
                         if (!(await mayTake(current))) return;
@@ -936,7 +916,7 @@ export function LibraryPanel() {
                     <button
                       type="button"
                       data-library-open
-                      style={button}
+                      className="pg-outline-button"
                       onClick={act(() => open(d))}
                     >
                       {strings.t(M.open)}

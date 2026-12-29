@@ -67,6 +67,7 @@ import {
 import { OB } from "./messages";
 import { useDocumentRead } from "./reads";
 import { barContribution, type BarContribution } from "./types";
+import { STEP } from "../../commands/step-names";
 
 const CELLS = [BAR_CONTEXT.cellRange] as const;
 
@@ -331,7 +332,7 @@ function CellWeight() {
                 : []),
             ];
           });
-          void model.objects.batch(ops, { label: "cellEdgeStrokeWeight" });
+          void model.objects.batch(ops, { label: strings.t(STEP.cellEdges) });
         }
       : null;
   return (

@@ -126,7 +126,8 @@ function ValidatedField({
             commit();
           }
         }}
-        style={{ ...fieldStyle, width }}
+        className="pg-input"
+        style={{ width: width }}
       />
       {invalid && (
         <span
@@ -418,22 +419,13 @@ function label(strings: ReturnType<typeof useStrings>, id: string): string {
   return entry ? entryLabel(strings, entry) : id;
 }
 
-const fieldStyle: CSSProperties = {
-  height: "var(--density-row-h)",
-  padding: "0 6px",
-  borderRadius: "var(--density-field-radius)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-};
-
 const errorStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-destructive)",
 };
 
 const noteStyle: CSSProperties = {
   margin: "4px 0",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };

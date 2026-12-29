@@ -192,7 +192,10 @@ fn write(
 ) -> Result<Value, String> {
     let planned = plan(model, frame, picture, fit)?;
     model
-        .apply_mutation(&Mutation::Batch { ops: planned.ops })
+        .apply_mutation(&Mutation::Batch {
+            ops: planned.ops,
+            label: None,
+        })
         .map_err(|e| format!("{}: the picture was refused: {e}", planned.address))?;
     Ok(json!({
         "binding": binding,

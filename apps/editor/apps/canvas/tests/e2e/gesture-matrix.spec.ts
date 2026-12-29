@@ -251,7 +251,6 @@ async function runCell(
 
   const after = await census(page);
   const e = cell.expect!;
-  const tol = 1.5 / z + 0.5;
   const snapTol = 8 / z + 1;
   if ("unchanged" in e) {
     const same = (await browserModel(page).dump()) === dumpBefore;
@@ -284,12 +283,13 @@ async function runCell(
         detail: `segment at ${ang.toFixed(2)}°, ${an.length} anchors`,
       };
     }
+    // Drawing snaps as moving does (editor ADR 1260).
     const want = expectedBox(e.shape, from, to);
     const ok =
-      near(box.left, want.left, tol) &&
-      near(box.top, want.top, tol) &&
-      near(box.right, want.right, tol) &&
-      near(box.bottom, want.bottom, tol);
+      near(box.left, want.left, snapTol) &&
+      near(box.top, want.top, snapTol) &&
+      near(box.right, want.right, snapTol) &&
+      near(box.bottom, want.bottom, snapTol);
     return {
       ok,
       detail: `box ${JSON.stringify(box)} want ${JSON.stringify(want)}`,

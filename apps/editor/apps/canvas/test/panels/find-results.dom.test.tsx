@@ -268,7 +268,11 @@ describe("Find → Results: scope and eligibility", () => {
 
     // One operation, five replacements; the three passed by are as they were.
     const written = h.mutations(from);
-    expect(written.map((m) => m.op)).toEqual(["findReplace"]);
+    expect(written).toHaveLength(1);
+    expect(written[0]!.args).toMatchObject({
+      label: "Replace all",
+      ops: [{ op: "findReplace" }],
+    });
     expect(await storyText(h, h.scene.thread)).toBe(
       [
         "Press the crease flat",

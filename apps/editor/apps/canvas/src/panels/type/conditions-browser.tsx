@@ -43,6 +43,7 @@ import {
   useCollectionRead,
 } from "@paged-media/shell";
 import {
+  Switch,
   EmptyCollection,
   LoadFailed,
   NoResults,
@@ -57,7 +58,7 @@ import type {
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useEditorObjects } from "../../document/object-model";
-import { ConditionDetails, Switch, editionLabel } from "./condition-details";
+import { ConditionDetails, editionLabel } from "./condition-details";
 import {
   setConditionVisible,
   tagCount,
@@ -109,14 +110,13 @@ export function ConditionsBrowser(props: {
     <div data-conditions-browser={view}>
       <TabList
         label={strings.t(M.views)}
-        className="flex gap-1 px-3 pt-2"
+        className="mx-3 mt-2"
         data-conditions-views=""
       >
         <Tab
           selected={view === "conditions"}
           onClick={() => setView("conditions")}
           data-conditions-view="conditions"
-          className="h-[26px] rounded-[6px] border-0 bg-transparent px-2 text-xs data-[active=true]:bg-[var(--pg-muted)]"
         >
           {strings.t(M.conditionsTab)}
         </Tab>
@@ -124,7 +124,6 @@ export function ConditionsBrowser(props: {
           selected={view === "editions"}
           onClick={() => setView("editions")}
           data-conditions-view="editions"
-          className="h-[26px] rounded-[6px] border-0 bg-transparent px-2 text-xs data-[active=true]:bg-[var(--pg-muted)]"
         >
           {strings.t(M.editionsTab)}
         </Tab>
@@ -144,13 +143,13 @@ function TaggedWith(props: { conditions: readonly ConditionSummary[] }) {
   const body = () => {
     if (read.status === "none")
       return (
-        <div className="text-xs text-muted-foreground" data-tagged-hint="">
+        <div className="text-note text-muted-foreground" data-tagged-hint="">
           {strings.t(M.selectText)}
         </div>
       );
     if (read.status === "loading")
       return (
-        <div className="text-xs text-muted-foreground">
+        <div className="text-note text-muted-foreground">
           {strings.t(M.readingTags)}
         </div>
       );
@@ -166,7 +165,7 @@ function TaggedWith(props: { conditions: readonly ConditionSummary[] }) {
       .filter((r) => r.n.all + r.n.part > 0);
     if (rows.length === 0)
       return (
-        <div className="text-xs text-muted-foreground" data-tagged-none="">
+        <div className="text-note text-muted-foreground" data-tagged-none="">
           {strings.t(M.noTags)}
         </div>
       );
@@ -181,7 +180,7 @@ function TaggedWith(props: { conditions: readonly ConditionSummary[] }) {
       return (
         <div
           key={c.selfId}
-          className="flex items-center gap-2 py-0.5 text-xs"
+          className="flex items-center gap-2 py-0.5 text-ui"
           data-tagged-condition={c.selfId}
           data-tagged-count={`${count}/${total}`}
         >
@@ -225,7 +224,7 @@ function ConditionsView(props: { onEditions: () => void }) {
   if (conditions === null)
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-conditions-panel="loading"
       >
         {strings.t(M.loading)}
@@ -251,7 +250,7 @@ function ConditionsView(props: { onEditions: () => void }) {
         <input
           ref={searchRef}
           type="search"
-          className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
+          className="pg-input w-full"
           placeholder={strings.t(M.find)}
           aria-label={strings.t(M.find)}
           value={query}
@@ -277,7 +276,7 @@ function ConditionsView(props: { onEditions: () => void }) {
           )}
           {shown.map((c) => (
             <div key={c.selfId} data-condition-row={c.selfId}>
-              <div className="flex items-center gap-2 py-1 text-xs">
+              <div className="flex items-center gap-2 py-1 text-ui">
                 <button
                   type="button"
                   aria-expanded={open === c.selfId}
@@ -316,7 +315,7 @@ function ConditionsView(props: { onEditions: () => void }) {
                 </span>
                 {!c.visible && (
                   <span
-                    className="text-[11px]"
+                    className="text-note"
                     data-condition-hidden=""
                     style={{
                       color: "var(--status-review, var(--pg-muted-fg))",
@@ -345,11 +344,11 @@ function ConditionsView(props: { onEditions: () => void }) {
               )}
             </div>
           ))}
-          <div className="py-1 text-xs text-muted-foreground">
+          <div className="py-1 text-note text-muted-foreground">
             {strings.t(M.keepTags)}
           </div>
           <div className="pb-2">
-            <CockpitBtn sm tone="soft" onClick={props.onEditions}>
+            <CockpitBtn onClick={props.onEditions}>
               {strings.t(M.editions)}
             </CockpitBtn>
           </div>

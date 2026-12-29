@@ -62,6 +62,17 @@ export interface GestureRecord {
   modifiers: { shift: boolean; alt: boolean; disableSnap: boolean };
 }
 
+/** What this worker does with the client's gesture buffer. */
+export interface GestureReader {
+  drainLatest(): GestureRecord | null;
+  push(
+    handle: bigint,
+    dx: number,
+    dy: number,
+    modifiers: { shift: boolean; alt: boolean; disableSnap?: boolean },
+  ): void;
+}
+
 export interface EngineWorkerOptions {
   /**
    * Read the gesture SAB the client hands over (`gestureSab`). The editor's
@@ -69,8 +80,14 @@ export interface EngineWorkerOptions {
    * so the layout has one definition. Without it SAB pointer updates are
    * ignored (the typed `updateGesture` channel message still works).
    */
-  gestureReader?: (buffer: SharedArrayBuffer | ArrayBuffer) => {
-    drainLatest(): GestureRecord | null;
+  gestureReader?: (buffer: SharedArrayBuffer | ArrayBuffer) => GestureReader;
+  /**
+   * Reads the camera SAB (the client's `CameraBuffer`): the engine is told
+   * the scale on screen before each message, as the editor's worker tells
+   * it with each frame. Without it the engine has no view.
+   */
+  cameraReader?: (buffer: SharedArrayBuffer | ArrayBuffer) => {
+    read(): { scale: number };
   };
   /** Post the resolver's `resolutionDone` (default true). */
   resolution?: boolean;
@@ -130,7 +147,8 @@ export function createEngineWorker(
     (typeof WebAssembly !== "undefined" &&
       err instanceof WebAssembly.RuntimeError) ||
     /unreachable|recursive use of an object/.test(String(err));
-  let gesture: { drainLatest(): GestureRecord | null } | null = null;
+  let gesture: GestureReader | null = null;
+  let camera: { read(): { scale: number } } | null = null;
   const wantResolution = options.resolution ?? true;
 
   const emit = (type: string, data: unknown) => {
@@ -216,12 +234,20 @@ export function createEngineWorker(
     );
     if (!out) return;
     try {
-      const { snapLines } = JSON.parse(out) as { snapLines: unknown[] };
+      const { snapLines, geometry } = JSON.parse(out) as {
+        snapLines: unknown[];
+        geometry: unknown[];
+      };
       postBack({
         seq: null,
         protocol,
         kind: "gestureSnapLines",
         payload: { snapLines },
+      });
+      postBack({
+        kind: "gestureGeometry",
+        handle: Number(record.handle),
+        items: geometry,
       });
     } catch {
       /* the worker warns and drops it */
@@ -357,6 +383,10 @@ export function createEngineWorker(
   const dispatch = (m: Incoming) => {
     switch (m.kind) {
       case "cameraSab":
+        camera =
+          options.cameraReader?.(
+            m["buffer"] as SharedArrayBuffer | ArrayBuffer,
+          ) ?? null;
         return;
       case "gestureSab":
         gesture = options.gestureReader
@@ -365,6 +395,15 @@ export function createEngineWorker(
             )
           : null;
         return;
+      case "gesturePush": {
+        const [dx, dy] = m["delta"] as [number, number];
+        const modifiers = m["modifiers"] as Parameters<
+          GestureReader["push"]
+        >[3];
+        gesture?.push(BigInt(m["handle"] as number), dx, dy, modifiers);
+        drainGesture();
+        return;
+      }
       case "attachCanvas":
       case "resizeCanvas":
         return;
@@ -421,6 +460,7 @@ export function createEngineWorker(
       payload?: Record<string, unknown>;
     };
     drainGesture();
+    if (camera) engine.presentFrame?.(camera.read().scale, 0, 0, 1, 0);
     if (msg.kind === "requestMeasureText") {
       const p = msg.payload as {
         family: string;

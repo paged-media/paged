@@ -147,7 +147,7 @@ restores the seven edits without the move).
 - **Leaving the page asks about work that is not in the document yet**: an edit context whose `isDirty`
   answers yes (painted pixels before Apply, a cell or web text still being typed) counts for the
   `beforeunload` question as an edited document does. A context entered and left clean does not.
-- **Not covered: that work is in no recovery copy.** A copy is the document as the engine exports it. A
+- **Not covered (pictures since are, see amendment 5): that work is in no recovery copy.** A copy is the document as the engine exports it. A
   draft gets into the document only by being applied (`onWillSave`), and a checkpoint taken behind the
   user's back must not apply it: extensions ADR 1116 promises that discarding a draft leaves a document
   that never had it. A cell or web text still being typed is not in what the modules write before a save
@@ -159,3 +159,29 @@ Tests: `packages/shell/test/state/recovery-restore.test.ts`,
 `packages/shell/test/chrome/save-status.dom.test.tsx`,
 `apps/canvas/test/unit/app/recovery-start.test.ts` and
 `apps/canvas/test/shell/unsaved-changes-guard.dom.test.tsx`.
+
+## Amendment 5 (2026-12-29): a picture edited and not applied is in the recovery copy
+
+Amendment 4 left a context's draft out: taking it needs a context that hands out its draft without
+applying it and takes it back. Built-in modules are part of the core (PM-0017), so they need no
+addition to the extension contract for that.
+
+- **A context may keep a copy of its draft**: `withDraftCopy` in `platform/shared/helpers`
+  (`draft-copy.ts`) puts `revision`, `take`, `restore` and `onDidChange` on its contribution under a
+  symbol. The contract and plugin-sdk do not know it, so an extension's draft is still in no copy.
+- **The journal keeps it beside the document's copy** (`<seq>.draft`), never in it: the promise of
+  extensions ADR 1116 holds, a document whose draft was discarded never had it. An edit to a draft
+  counts as an accepted operation for when a copy is made, and one is made also when the document
+  itself has nothing to save. Applied, the next copy holds the document alone; given up over a saved
+  document, the copy goes.
+- **A restore** opens the document, enters the context on the same item and gives the draft back,
+  still to be applied. When the module cannot take it, the document opens, the user is told, and the
+  old copy stays for the next start.
+- **Too large together** (decision 4's limit): the document is kept alone and the save status says
+  that the edits not applied yet have no copy.
+- The image editor does this with the layers it would store on Apply. While the contents of a smart
+  object are open the copy before stays. A cell or web text still being typed is not covered.
+
+Tests: `packages/repository/test/recovery.test.ts`, `packages/shell/test/state/recovery-draft.test.ts`,
+`apps/canvas/test/shell/recovery-draft.dom.test.tsx`, `platform/shared/helpers/test/draft-copy.test.ts`
+and `modules/image/glue/test/persist.spec.ts`.

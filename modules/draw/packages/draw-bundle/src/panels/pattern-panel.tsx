@@ -70,7 +70,6 @@ import {
   Checkbox,
   ChoiceGroup,
   ChoiceRow,
-  color,
   FieldSelect,
   font,
   Refusal,
@@ -96,9 +95,9 @@ const M = defineMessages("draw.patternPanel", {
   layoutGrid: "Grid",
   layoutBrick: "Brick by row",
   layoutHex: "Hex",
-  hSpacing: "Horizontal gap (negative overlaps)",
-  vSpacing: "Vertical gap (negative overlaps)",
-  rowShift: "Row shift (brick and hex)",
+  hSpacing: "Horizontal gap",
+  vSpacing: "Vertical gap",
+  rowShift: "Row shift",
   copies: "Copies",
   columns: "Columns",
   rows: "Rows",
@@ -107,7 +106,9 @@ const M = defineMessages("draw.patternPanel", {
   dimPreviewOnlyHint:
     "The copies are dimmed while you edit; the swatch and kept copies are saved at full opacity",
   showTile: "Show tile bounds",
-  overlap: "Overlap (which copy is in front)",
+  overlap: "Overlap",
+  tileNote:
+    "A tile of 0 pt is as large as the artwork. A negative gap lets the copies overlap. Row shift applies to brick and hex.",
   rightInFront: "Right in front",
   leftInFront: "Left in front",
   bottomInFront: "Bottom in front",
@@ -127,8 +128,8 @@ const M = defineMessages("draw.patternPanel", {
   legacy:
     "{count} copies come from an older version that saved no settings. They can be released or deleted, but not re-planned.",
   title: "Pattern options",
-  tileWidth: "Tile width (pt, 0 = artwork)",
-  tileHeight: "Tile height (pt, 0 = artwork)",
+  tileWidth: "Tile width",
+  tileHeight: "Tile height",
   saveSwatchHint:
     "Save this pattern as a pattern swatch with the settings above (an earlier save is updated)",
   saveRemove: "Save swatch and remove copies",
@@ -162,26 +163,11 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
-const iconBtn: React.CSSProperties = {
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 3px",
-  font: `12px ${font.sans}`,
-  color: color.fg,
-};
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
 };
 
 /** The one-line summary a field row shows: its layout, its requested
@@ -335,7 +321,7 @@ export function makePatternPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-pattern-panel={fields.length}
         data-draw-pattern-active={active ?? ""}
       >
@@ -344,13 +330,13 @@ export function makePatternPanel(host: BundleHost): {
           attr="data-draw-pattern-intro"
         />
         <RecipeAutoUpdateToggle host={host} panel="pattern" />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({fields.length})
           </span>
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={hasSelection ? s.t(M.makeHint) : s.t(M.selectArtwork)}
             data-draw-pattern-make
             disabled={!hasSelection}
@@ -362,12 +348,12 @@ export function makePatternPanel(host: BundleHost): {
 
         <Refusal text={refusal} />
 
-        <div style={sectionStyle}>{s.t(M.tile)}</div>
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.layout)}</span>
+        <div className="pg-panel-heading">{s.t(M.tile)}</div>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.layout)}</span>
           <FieldSelect
             aria-label={s.t(M.layout)}
-            style={{ font: `12px ${font.sans}` }}
+            className="pg-select"
             data-draw-pattern-layout
             value={draft.layout}
             onChange={(e) =>
@@ -425,7 +411,9 @@ export function makePatternPanel(host: BundleHost): {
           { step: 5, suffix: "%", min: 0, max: 100 },
         )}
 
-        <div style={sectionStyle}>{s.t(M.copies)}</div>
+        <div className="pg-panel-note">{s.t(M.tileNote)}</div>
+
+        <div className="pg-panel-heading">{s.t(M.copies)}</div>
         {numberRow(
           s.t(M.columns),
           draft.columns,
@@ -452,11 +440,11 @@ export function makePatternPanel(host: BundleHost): {
           onChange={setDimPreviewOnly}
           inputProps={{ "data-draw-pattern-dim-preview-only": "" } as object}
         />
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.overlap)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.overlap)}</span>
           <FieldSelect
             aria-label={s.t(M.overlap)}
-            style={{ font: `12px ${font.sans}` }}
+            className="pg-select"
             data-draw-pattern-overlap-h
             value={draft.overlap.horizontal}
             onChange={(e) =>
@@ -475,7 +463,7 @@ export function makePatternPanel(host: BundleHost): {
           </FieldSelect>
           <FieldSelect
             aria-label={s.t(M.overlap)}
-            style={{ font: `12px ${font.sans}` }}
+            className="pg-select"
             data-draw-pattern-overlap-v
             value={draft.overlap.vertical}
             onChange={(e) =>
@@ -507,11 +495,11 @@ export function makePatternPanel(host: BundleHost): {
         />
 
         {fields.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           fields.map((field) => (
             <div key={field.id} data-draw-pattern-row={field.id}>
-              <div style={{ ...rowStyle, paddingTop: 8 }}>
+              <div className="pg-row">
                 <span
                   style={{
                     flex: 1,
@@ -526,7 +514,7 @@ export function makePatternPanel(host: BundleHost): {
                 </span>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.replanHint)}
                   data-draw-pattern-replan
                   onClick={() =>
@@ -539,7 +527,7 @@ export function makePatternPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.selectHint)}
                   data-draw-pattern-select
                   onClick={() =>
@@ -552,7 +540,7 @@ export function makePatternPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.deleteHint)}
                   data-draw-pattern-unbake
                   onClick={() =>
@@ -565,7 +553,7 @@ export function makePatternPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.releaseHint)}
                   data-draw-pattern-release
                   onClick={() =>
@@ -577,11 +565,14 @@ export function makePatternPanel(host: BundleHost): {
                   {s.t(M.release)}
                 </button>
               </div>
-              <div style={mutedStyle}>
+              <div className="pg-panel-note">
                 {patternRowLabel(field, placed[field.id] ?? 0)}
               </div>
               {field.swatch && (
-                <div style={mutedStyle} data-draw-pattern-swatch={field.swatch}>
+                <div
+                  className="pg-panel-note"
+                  data-draw-pattern-swatch={field.swatch}
+                >
                   {s.t(M.swatchOf, { swatch: field.swatch })}
                 </div>
               )}
@@ -591,7 +582,7 @@ export function makePatternPanel(host: BundleHost): {
 
         {activeField && (
           <div data-draw-pattern-save-area={activeField.id}>
-            <div style={sectionStyle}>{s.t(M.afterSaving)}</div>
+            <div className="pg-panel-heading">{s.t(M.afterSaving)}</div>
             <ChoiceGroup
               label={s.t(M.afterSaving)}
               style={{ display: "flex", gap: 12 }}
@@ -639,13 +630,13 @@ export function makePatternPanel(host: BundleHost): {
                 );
               })}
             </div>
-            <div style={mutedStyle} data-draw-pattern-idml-note>
+            <div className="pg-panel-note" data-draw-pattern-idml-note>
               {s.t(M.idmlNote)}
             </div>
-            <div style={{ ...rowStyle, justifyContent: "flex-end" }}>
+            <div className="pg-row pg-row-end">
               <button
                 type="button"
-                style={iconBtn}
+                className="pg-text-button"
                 title={s.t(M.cancelHint)}
                 data-draw-pattern-cancel
                 onClick={() => setDraft(activeField.params)}
@@ -654,7 +645,7 @@ export function makePatternPanel(host: BundleHost): {
               </button>
               <button
                 type="button"
-                style={{ ...iconBtn, fontWeight: 600 }}
+                className="pg-text-button"
                 title={s.t(M.saveSwatchHint)}
                 data-draw-pattern-save
                 onClick={() =>
@@ -676,7 +667,7 @@ export function makePatternPanel(host: BundleHost): {
         )}
 
         {(placed[PATTERN_LEGACY_FIELD] ?? 0) > 0 && (
-          <div style={mutedStyle} data-draw-pattern-legacy>
+          <div className="pg-panel-note" data-draw-pattern-legacy>
             {s.t(M.legacy, { count: placed[PATTERN_LEGACY_FIELD] ?? 0 })}
           </div>
         )}

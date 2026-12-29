@@ -141,7 +141,7 @@ export function ReviewSection({
         data-export-review-check={
           blockers > 0 ? "blocked" : warnings > 0 ? "warnings" : "passed"
         }
-        style={{ margin: 0, fontSize: 12.5 }}
+        style={{ margin: 0, fontSize: "var(--dock-text)" }}
       >
         {blockers > 0
           ? strings.t(EXPORT_PDF.reviewBlocked, { count: blockers })

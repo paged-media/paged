@@ -29,7 +29,7 @@
 // the changes it loses, with Cancel focused; only the second discards.
 
 import type { RecoveryCheckpoint } from "@paged-media/repository";
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConfirmButton } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
@@ -42,6 +42,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
+import { useOptionalEditContextStack } from "../state/edit-context-stack";
 import { useEditorScope, type EditorScope } from "../state/editor-scope";
 import { getLibrary } from "../state/library-document";
 import { RECOVERY } from "../state/messages";
@@ -54,6 +55,7 @@ import {
   savedVersionOf,
   type SavedVersion,
 } from "../state/recovery";
+import type { ContextDoor } from "../state/recovery-draft";
 import { RECOVERY_PROMPT } from "./messages";
 
 export interface RecoveryPromptProps {
@@ -91,6 +93,14 @@ function RecoveryQuestion({
 }) {
   const strings = useStrings();
   const paged = useOptionalPaged();
+  // The copy opens while the restore runs: what enters the context its
+  // unapplied work was made in is the editor as it is then.
+  const contexts = useOptionalEditContextStack();
+  const doorRef = useRef<ContextDoor | null>(null);
+  useLayoutEffect(() => {
+    doorRef.current =
+      paged && contexts ? { paged, enter: contexts.enter } : null;
+  });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<SavedVersion | null>(null);
   const [comparing, setComparing] = useState(false);
@@ -114,9 +124,12 @@ function RecoveryQuestion({
   const restore = () => {
     if (!paged) return;
     setBusy(true);
-    void restoreCheckpoint(paged, checkpoint, sinks).finally(() =>
-      setBusy(false),
-    );
+    void restoreCheckpoint(
+      paged,
+      checkpoint,
+      sinks,
+      () => doorRef.current,
+    ).finally(() => setBusy(false));
   };
   return (
     <Dialog
@@ -271,7 +284,7 @@ const compareStyle: React.CSSProperties = {
   gridTemplateColumns: "max-content 1fr",
   gap: "4px 12px",
   margin: "4px 0 0",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const termStyle: React.CSSProperties = {
@@ -288,7 +301,7 @@ const discardStyle: React.CSSProperties = {
   border: "none",
   background: "transparent",
   color: "var(--pg-muted-fg)",
-  fontSize: 13,
+  fontSize: "var(--dock-text-2)",
   cursor: "pointer",
   padding: "0 8px",
 };

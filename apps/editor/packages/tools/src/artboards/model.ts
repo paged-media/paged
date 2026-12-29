@@ -25,6 +25,7 @@
 // `placePage` (where), `resizePage` (how big) and `movePage` (the order).
 
 import { pageSize } from "@paged-media/helpers";
+import type { CursorSpec } from "@paged-media/shell";
 
 /** One artboard: a page with its place on the canvas. */
 export interface Artboard {
@@ -196,6 +197,18 @@ export function edgesOf(id: HandleId): HandleEdges {
   };
 }
 
+/** The resize cursor of each handle. */
+export const HANDLE_CURSOR: Record<HandleId, CursorSpec> = {
+  nw: { kind: "css", token: "nwse-resize" },
+  se: { kind: "css", token: "nwse-resize" },
+  ne: { kind: "css", token: "nesw-resize" },
+  sw: { kind: "css", token: "nesw-resize" },
+  n: { kind: "css", token: "ns-resize" },
+  s: { kind: "css", token: "ns-resize" },
+  e: { kind: "css", token: "ew-resize" },
+  w: { kind: "css", token: "ew-resize" },
+};
+
 /** Where handle `id` of `r` sits, pt. */
 export function handlePoint(r: CanvasRect, id: HandleId): [number, number] {
   const e = edgesOf(id);
@@ -221,6 +234,29 @@ export function handleAt(
     }
   }
   return best;
+}
+
+/** The edge or corner of `r` within `tolPt` of `p`, anywhere along the
+ *  edge, or null; a corner answers a little further along its edges. */
+export function edgeAt(
+  r: CanvasRect,
+  p: readonly [number, number],
+  tolPt: number,
+): HandleId | null {
+  const x = p[0] - r.x;
+  const y = p[1] - r.y;
+  const out = Math.max(-x, x - r.w, -y, y - r.h);
+  const [left, right] = [Math.abs(x), Math.abs(x - r.w)];
+  const [top, bottom] = [Math.abs(y), Math.abs(y - r.h)];
+  if (out > tolPt || Math.min(left, right, top, bottom) > tolPt) return null;
+  const near = (a: number, b: number, size: number) =>
+    Math.min(a, b) <= Math.min(2 * tolPt, size / 3) ? (a <= b ? -1 : 1) : 0;
+  const v = near(top, bottom, r.h);
+  const h = near(left, right, r.w);
+  return (
+    (((v < 0 ? "n" : v > 0 ? "s" : "") + (h < 0 ? "w" : h > 0 ? "e" : "")) as
+      HandleId | "") || null
+  );
 }
 
 /** The board containing canvas point `p` (the topmost: the last one). */
@@ -304,8 +340,8 @@ export function snapMove(
 
 /**
  * Resize `start` by dragging handle `id` by (`dx`, `dy`), the moving
- * edges snapped to the other boards, never smaller than
- * `MIN_ARTBOARD_PT`. The opposite edges stay put.
+ * edges snapped to the other boards, never smaller than `minPt`. The
+ * opposite edges stay put.
  */
 export function resizeRect(
   start: CanvasRect,
@@ -314,6 +350,7 @@ export function resizeRect(
   dy: number,
   others: readonly CanvasRect[],
   tolPt: number,
+  minPt = MIN_ARTBOARD_PT,
 ): SnappedRect {
   const e = edgesOf(id);
   const { xs, ys } = targetsOf(others);
@@ -325,22 +362,22 @@ export function resizeRect(
   let guideY: number | null = null;
   if (e.left) {
     const s = snapAxis([left + dx], xs, tolPt);
-    left = Math.min(left + dx + s.delta, right - MIN_ARTBOARD_PT);
+    left = Math.min(left + dx + s.delta, right - minPt);
     guideX = s.at;
   }
   if (e.right) {
     const s = snapAxis([right + dx], xs, tolPt);
-    right = Math.max(right + dx + s.delta, left + MIN_ARTBOARD_PT);
+    right = Math.max(right + dx + s.delta, left + minPt);
     guideX = s.at;
   }
   if (e.top) {
     const s = snapAxis([top + dy], ys, tolPt);
-    top = Math.min(top + dy + s.delta, bottom - MIN_ARTBOARD_PT);
+    top = Math.min(top + dy + s.delta, bottom - minPt);
     guideY = s.at;
   }
   if (e.bottom) {
     const s = snapAxis([bottom + dy], ys, tolPt);
-    bottom = Math.max(bottom + dy + s.delta, top + MIN_ARTBOARD_PT);
+    bottom = Math.max(bottom + dy + s.delta, top + minPt);
     guideY = s.at;
   }
   return {

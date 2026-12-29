@@ -272,13 +272,23 @@ export class Designer {
    * REAL INPUT — draw a rectangle by dragging the Rectangle tool ("shape"
    * slot) across the page, exactly as a user would. Maps model-space pts
    * to screen px through the live camera. Returns the new element id.
+   * Drawing snaps to the page and its objects; `exact` holds the key that
+   * turns snapping off, for a test that needs the size it asks for.
    */
-  async drawRectangle(rect: PtRect): Promise<string> {
+  async drawRectangle(
+    rect: PtRect,
+    opts: { exact?: boolean } = {},
+  ): Promise<string> {
     await this.activate("shape");
     const before = await treeIds(this.page, "rectangle");
     const a = await screenPoint(this.page, rect.x0, rect.y0);
     const b = await screenPoint(this.page, rect.x1, rect.y1);
-    await dragMouse(this.page, a, b);
+    await dragMouse(
+      this.page,
+      a,
+      b,
+      opts.exact ? { hold: "ControlOrMeta" } : {},
+    );
     await expect
       .poll(() => treeCount(this.page, "rectangle"))
       .toBeGreaterThan(before.length);

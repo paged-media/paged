@@ -113,7 +113,7 @@ export function ReplacePictureBody({
           type="button"
           data-replace-picture-answer="new-frame"
           onClick={() => answer("new-frame")}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.newFrame)}
         </button>
@@ -122,7 +122,7 @@ export function ReplacePictureBody({
           type="button"
           data-replace-picture-answer="cancel"
           onClick={() => answer("cancel")}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -131,7 +131,7 @@ export function ReplacePictureBody({
           data-replace-picture-answer="replace"
           autoFocus
           onClick={() => answer("replace")}
-          style={{ ...buttonStyle, fontWeight: 600 }}
+          className="pg-outline-button"
         >
           {strings.t(M.replace)}
         </button>
@@ -148,12 +148,12 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const titleStyle: CSSProperties = {
   margin: "0 0 12px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -162,14 +162,4 @@ const factsStyle: CSSProperties = {
   gridTemplateColumns: "120px 1fr",
   gap: "4px 8px",
   margin: "0 0 12px",
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "4px 12px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  fontSize: 12,
-  cursor: "pointer",
 };

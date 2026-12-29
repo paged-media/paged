@@ -19,7 +19,7 @@
 
 // A numeric field's scrub preview as ONE undo step (catalog/scrub-preview.ts,
 // editor ADR 1216): every write carries the scrub's coalesce key (engine ADR
-// 1304), the release ends the run, a cancel ends it and undoes its one
+// 1304), the release ends the run, a cancel ends it and withdraws its one
 // step, and writes land in order.
 
 import { describe, expect, test } from "bun:test";
@@ -38,8 +38,8 @@ function fakeClient() {
         const had = key !== undefined && runs.delete(key);
         return had ? 7 : null;
       },
-      async undo() {
-        log.push("undo");
+      async withdrawStep(step: number) {
+        log.push(`withdraw ${step}`);
         return {} as never;
       },
     },
@@ -65,14 +65,14 @@ describe("UXI-PNL-005 — a scrub is one undo step", () => {
     expect(f.log).toEqual(["write 2 @k1", "write 4 @k1", "end k1"]);
   });
 
-  test("a cancel ends the run and undoes its one step", async () => {
+  test("a cancel ends the run and takes back its one step, for good", async () => {
     const f = fakeClient();
     const c = createPreviewCommitter(f.client as never);
     c.preview("k", f.write(1));
     await frame();
     c.cancel("k");
     await frame();
-    expect(f.log).toEqual(["write 1 @k", "end k", "undo"]);
+    expect(f.log).toEqual(["write 1 @k", "end k", "withdraw 7"]);
   });
 
   test("a cancel before any write undoes nothing", async () => {

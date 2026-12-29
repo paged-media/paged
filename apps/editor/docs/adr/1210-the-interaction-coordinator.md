@@ -187,3 +187,12 @@ ADR 235's amendment of 2026-11-14.
   the canvas's refs and join the Escape arbiter (IC4), the cursor controller (IC9) and the
   modifier hints (IC10) read the session that holds the pointer.
 - A production build creates the coordinator too (it is cheap) and records no trace.
+
+## Amendment 2026-12-29: the widgets' drags and the pointer that owns a press
+
+The corner, side and pie widgets of a live shape drag in sessions of their own
+(`apps/canvas/src/overlays/widget-drag.ts`), so Escape, a lost window and a cancelled pointer end
+them with nothing written. A press the canvas supersedes is cancelled, no longer ended with its
+engine gesture left open, and a pointer that does not own the press neither moves nor ends it. A
+key's `when` reads the coordinator (`PagedEditor.interactions`), so Delete and the arrows wait while
+a press is held. [ADR 1260](1260-live-selection-geometry-and-handle-rules.md) has the rules.

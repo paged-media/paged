@@ -161,7 +161,8 @@ const GALLERY: {
 
 const TILE_CLASS =
   "flex flex-col items-center gap-[5px] rounded-[7px] border border-input " +
-  "bg-background px-1 py-[9px] hover:bg-muted/60 disabled:opacity-50";
+  "min-w-0 bg-background px-1 py-[9px] text-center hyphens-auto break-words " +
+  "hover:bg-muted/60 disabled:opacity-50";
 
 /** One operand: front first. */
 interface Operand {
@@ -409,7 +410,7 @@ export function PathfinderCombine() {
     <div className="flex flex-col gap-2" data-pathfinder-combine="">
       {enabled ? (
         <ol
-          className="m-0 p-0 flex flex-col gap-[3px] text-xs"
+          className="m-0 p-0 flex flex-col gap-[3px] text-ui"
           style={{ listStyle: "none" }}
           data-pathfinder-operands=""
         >
@@ -441,11 +442,11 @@ export function PathfinderCombine() {
           })}
         </ol>
       ) : (
-        <div className="text-xs text-muted-foreground" data-pathfinder-hint>
+        <div className="text-note text-muted-foreground" data-pathfinder-hint>
           {strings.t(M.selectTwo)}
         </div>
       )}
-      <div className="pg-label">{strings.t(M.result)}</div>
+      <div className="pg-panel-heading">{strings.t(M.result)}</div>
       <div
         className="grid grid-cols-2 gap-[6px]"
         role="radiogroup"
@@ -471,10 +472,10 @@ export function PathfinderCombine() {
             }
             onClick={() => setChosen(chosen === r.kind ? null : r.kind)}
           >
-            <span className="text-[11px] font-semibold">
+            <span className="text-note font-semibold">
               {strings.t(r.label)}
             </span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-note text-muted-foreground">
               {strings.t(r.what)}
             </span>
           </button>
@@ -482,7 +483,7 @@ export function PathfinderCombine() {
       </div>
       {chosen && front ? (
         <div
-          className="text-xs"
+          className="text-ui"
           data-pathfinder-survivor={front.fill ?? ""}
           style={{ lineHeight: 1.5 }}
         >
@@ -501,7 +502,7 @@ export function PathfinderCombine() {
       ) : null}
       {noPreview !== null && noPreview.op === op ? (
         <div
-          className="text-xs text-muted-foreground"
+          className="text-note text-muted-foreground"
           data-pathfinder-no-preview
           data-applies-on-click=""
         >
@@ -511,7 +512,7 @@ export function PathfinderCombine() {
       <div className="flex gap-2 justify-end">
         <button
           type="button"
-          className="text-xs border border-input rounded px-2 py-1 disabled:opacity-50"
+          className="pg-outline-button"
           data-pathfinder-cancel=""
           disabled={!chosen}
           onClick={cancel}
@@ -520,18 +521,9 @@ export function PathfinderCombine() {
         </button>
         <button
           type="button"
-          className="text-xs border border-input rounded px-2 py-1 disabled:opacity-50"
+          className="pg-outline-button pg-primary-button"
           data-pathfinder-apply={chosen ?? ""}
           disabled={!chosen || !enabled}
-          style={
-            chosen
-              ? {
-                  background: "var(--pg-focus)",
-                  color: "var(--pg-tool-active-fg)",
-                  borderColor: "var(--pg-focus)",
-                }
-              : undefined
-          }
           onClick={() => void apply()}
         >
           {strings.t(chosenDef?.label ?? M.subtract)}
@@ -540,7 +532,7 @@ export function PathfinderCombine() {
       <StatusLine tone="warn" attr="data-pathfinder-error">
         {status}
       </StatusLine>
-      <div className="pg-label pt-1 border-t border-input">
+      <div className="pg-panel-heading pt-1 pg-rule-top">
         {strings.t(M.more)}{" "}
         <span className="text-muted-foreground normal-case">
           · {strings.t(M.moreWhat)}
@@ -576,14 +568,17 @@ export function PathfinderCombine() {
               size={17}
               style={{ color: "var(--pg-muted-fg)" }}
             />
-            <span className="text-[9.5px]" style={{ color: "var(--pg-fg)" }}>
+            <span className="text-note" style={{ color: "var(--pg-fg)" }}>
               {strings.t(btn.label)}
             </span>
           </button>
         ))}
       </div>
       {enabled ? (
-        <div className="text-xs text-muted-foreground" data-pathfinder-applies>
+        <div
+          className="text-note text-muted-foreground"
+          data-pathfinder-applies
+        >
           {strings.t(M.galleryHint, { count: elementSelection.length })}
         </div>
       ) : null}

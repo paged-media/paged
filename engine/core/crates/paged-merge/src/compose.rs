@@ -461,7 +461,11 @@ fn clear(model: &mut CanvasModel, layout: &str) -> Result<(usize, usize), String
             with_story: true,
         })
         .collect();
-    mutate(model, Mutation::Batch { ops }, "remove the previous copies")?;
+    mutate(
+        model,
+        Mutation::Batch { ops, label: None },
+        "remove the previous copies",
+    )?;
     let all = model.pages();
     let empty: Vec<String> = pages
         .into_iter()
@@ -479,7 +483,7 @@ fn clear(model: &mut CanvasModel, layout: &str) -> Result<(usize, usize), String
             .collect();
         mutate(
             model,
-            Mutation::Batch { ops },
+            Mutation::Batch { ops, label: None },
             "remove the pages the previous run added",
         )?;
     }
@@ -500,7 +504,12 @@ fn paste(model: &mut CanvasModel, snippet: &str, pages: &[PageId]) -> Result<Vec
             handle: format!("copy{i}"),
         });
     }
-    let minted = mutate(model, Mutation::Batch { ops }, "paste the copies")?.minted;
+    let minted = mutate(
+        model,
+        Mutation::Batch { ops, label: None },
+        "paste the copies",
+    )?
+    .minted;
     (0..pages.len())
         .map(|i| {
             let handle = format!("copy{i}");
@@ -536,7 +545,11 @@ fn measure(
         leaves_of.push(leaves);
     }
     if !ops.is_empty() {
-        mutate(&mut sandbox, Mutation::Batch { ops }, "fill the copies")?;
+        mutate(
+            &mut sandbox,
+            Mutation::Batch { ops, label: None },
+            "fill the copies",
+        )?;
     }
     let model = &sandbox;
     leaves_of
@@ -640,7 +653,8 @@ fn write(
                 handle: format!("page{i}"),
             });
         }
-        let added = mutate(model, Mutation::Batch { ops }, "add the pages")?.created_pages;
+        let added =
+            mutate(model, Mutation::Batch { ops, label: None }, "add the pages")?.created_pages;
         page_ids.extend(added.into_iter().map(|p| p.0));
         if page_ids.len() != plan.pages {
             return Err("the added pages are not where expected".into());
@@ -744,7 +758,11 @@ fn write(
             value: MutateValue::Bool(false),
         });
     }
-    mutate(model, Mutation::Batch { ops }, "place and fill the copies")?;
+    mutate(
+        model,
+        Mutation::Batch { ops, label: None },
+        "place and fill the copies",
+    )?;
     Ok(json!({
         "layout": spec.group,
         "query": spec.query,

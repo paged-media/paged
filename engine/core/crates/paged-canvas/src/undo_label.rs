@@ -19,9 +19,10 @@
 //! Engine ADR 1030 — the name of an undo step.
 //!
 //! Every step on the undo timeline (ADR 110) carries a label the History
-//! panel and the Edit menu show: an explicit one the caller gave
-//! (`MutateLabeled`, a gesture commit's `label`, `host.objects.batch(…,
-//! { label })`), or the default derived here from what the step did. The
+//! panel and the Edit menu show: an explicit one the caller gave (a
+//! group's own `label`, `LabelStep`, a gesture commit's `label`,
+//! `host.objects.batch(…, { label })`), or the default derived here from
+//! what the step did. The
 //! defaults are English; `key` is a stable spelling of the same fact
 //! (`moveFrame`, `set:fillColor`, `gesture:rotate`) that a host translates
 //! when it knows it and otherwise shows `text`.
@@ -29,6 +30,7 @@
 use paged_mutate::Operation;
 use serde::{Deserialize, Serialize};
 
+use crate::batch_handles::{CREATED_SENTINEL, HANDLE_PREFIX};
 use crate::channel::Mutation;
 use crate::gesture::GestureType;
 use crate::model::LoggedMutation;
@@ -208,12 +210,69 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "MoveSwatchesToGroup" => "Move swatches",
         "ClearOverrides" => "Clear overrides",
         "EditAnchors" => "Edit path",
-        "SetTemplateField" => "Set template field",
+        "SetTemplateField" => "Change template field",
         "CutPathAt" => "Cut path",
         "CreateParagraphStyleFrom" => "Create paragraph style",
         "FormatText" => "Format text",
         _ => return None,
     })
+}
+
+/// Whether `id` names what a group made before (engine ADR 102, C-15).
+fn names_the_new(id: &str) -> bool {
+    id == CREATED_SENTINEL || id.starts_with(HANDLE_PREFIX)
+}
+
+/// A property written on the object the same group has just made: part of
+/// making it, not a change of its own.
+fn finishes_the_new(m: &Mutation) -> bool {
+    match m {
+        Mutation::BindCreated { .. } => true,
+        Mutation::SetElementProperty { element_id, .. } => names_the_new(element_id.raw_id()),
+        Mutation::Set { address, .. } => address
+            .to_string()
+            .split_once(':')
+            .is_some_and(|(_, id)| names_the_new(id)),
+        _ => false,
+    }
+}
+
+/// A picture put into the frame the same group has just made: linked
+/// (`placeImage`) or embedded (`replaceImageBytes`).
+fn fills_the_new(m: &Mutation) -> bool {
+    match m {
+        Mutation::PlaceImage { element_id, .. }
+        | Mutation::ReplaceImageBytes { element_id, .. } => names_the_new(element_id),
+        _ => false,
+    }
+}
+
+/// Engine ADR 1030, amendment — the default label of a group: what its
+/// children do together. An object made and then painted is made ("Insert
+/// frame"), and a frame made for a picture is the picture's ("Place").
+fn for_group(ops: &[Mutation]) -> UndoLabel {
+    let places = ops.iter().any(fills_the_new);
+    let own: Vec<UndoLabel> = ops
+        .iter()
+        .filter(|m| !finishes_the_new(m))
+        .filter(|m| {
+            !(places
+                && matches!(
+                    m,
+                    Mutation::InsertFrame { .. }
+                        | Mutation::InsertOval { .. }
+                        | Mutation::InsertPath { .. }
+                ))
+        })
+        .map(|m| {
+            if fills_the_new(m) {
+                UndoLabel::derived("Place", "placeImage")
+            } else {
+                for_mutation(m)
+            }
+        })
+        .collect();
+    common(own)
 }
 
 /// The default label of a wire mutation.
@@ -228,17 +287,17 @@ pub fn for_mutation(m: &Mutation) -> UndoLabel {
         Mutation::SetElementProperty { path, .. } => property_label(path.label()),
         // Moving items up to a line, or apart.
         Mutation::AlignItems(a) => {
-            let text = match format!("{:?}", a.align) {
-                k if k.starts_with("Distribute") || k.starts_with("Space") => "Distribute",
-                _ => "Align",
-            };
-            UndoLabel::derived(text, m.wire_tag())
+            let kind = format!("{:?}", a.align);
+            if kind.starts_with("Distribute") || kind.starts_with("Space") {
+                UndoLabel::derived("Distribute", format!("{}:distribute", m.wire_tag()))
+            } else {
+                UndoLabel::derived("Align", m.wire_tag())
+            }
         }
-        Mutation::Batch { ops } => common(
-            ops.iter()
-                .filter(|c| !matches!(c, Mutation::BindCreated { .. }))
-                .map(for_mutation),
-        ),
+        Mutation::Batch { ops, label } => label
+            .as_deref()
+            .and_then(UndoLabel::explicit)
+            .unwrap_or_else(|| for_group(ops)),
         _ => {
             let name = m.discriminant();
             let text = mutation_text(name)

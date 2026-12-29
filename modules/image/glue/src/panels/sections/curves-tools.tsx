@@ -8,8 +8,6 @@
 import type { CurvesPick } from "../../session";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { row } from "./styles";
-
 const M = defineMessages("image.curvesTools", {
   group: "Curves tools",
   auto: "Auto",
@@ -50,7 +48,7 @@ export function CurvesTools({
   onTarget?: (on: boolean) => void;
 }) {
   return (
-    <div style={row} role="group" aria-label={t(M.group)}>
+    <div className="pg-row" role="group" aria-label={t(M.group)}>
       <button
         type="button"
         data-image-curves-auto

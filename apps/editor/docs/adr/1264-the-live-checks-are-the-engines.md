@@ -1,4 +1,4 @@
-# ADR 1263 — The live checks are the engine's
+# ADR 1264 — The live checks are the engine's
 
 - **Status:** Accepted 2026-12-29. Applies PM-0026 and engine ADR 1533; amends
   [ADR 1233](1233-constraints-are-validated-intent.md),

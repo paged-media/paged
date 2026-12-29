@@ -25,6 +25,8 @@
 import type { UndoLogEntryWire } from "@paged-media/client";
 import { defineMessages } from "@paged-media/strings";
 
+import { STEP } from "../../commands/step-names";
+
 // The engine's default labels, by the key it derived them from: the
 // steps a user makes most often, translated; any other default shows the
 // engine's English and a caller's own label shows as written.
@@ -69,6 +71,36 @@ const STEPS = defineMessages("app.historySteps", {
   thread: "Thread text frames",
   unthread: "Unthread text frames",
   leading: "Adjust leading",
+  changeFont: "Change font",
+  changeFontStyle: "Change font style",
+  changeTypeSize: "Change type size",
+  changeTracking: "Change tracking",
+  changeAlignment: "Change alignment",
+  changeBlendMode: "Change blend mode",
+  paragraphStyle: "Apply paragraph style",
+  characterStyle: "Apply character style",
+  objectStyle: "Apply object style",
+  moveToLayer: "Move to layer",
+  replace: "Replace",
+  makeClippingMask: "Make clipping mask",
+  releaseClippingMask: "Release clipping mask",
+  moveGuide: "Move guide",
+  createGuides: "Create guides",
+  clearOverrides: "Clear overrides",
+  redefineStyle: "Redefine style",
+  createParagraphStyle: "Create paragraph style",
+  createCellStyle: "Create cell style",
+  mergeCells: "Merge cells",
+  distributeColumns: "Distribute columns",
+  cutPath: "Cut path",
+  insertPolygon: "Insert polygon",
+  insertBarcode: "Insert barcode",
+  moveSwatches: "Move swatches",
+  replaceMaster: "Replace master",
+  arrangeArtboards: "Arrange artboards",
+  resizeArtboard: "Resize artboard",
+  makeAlternates: "Make alternates",
+  repairConstraint: "Repair constraint",
 });
 
 const BY_KEY: Readonly<Record<string, string>> = {
@@ -99,6 +131,7 @@ const BY_KEY: Readonly<Record<string, string>> = {
   dissolveGroup: STEPS.ungroup,
   duplicateElements: STEPS.duplicate,
   pasteElements: STEPS.paste,
+  formatInsertedText: STEPS.paste,
   placeImage: STEPS.place,
   replaceImageBytes: STEPS.editImage,
   relinkImage: STEPS.relink,
@@ -109,10 +142,41 @@ const BY_KEY: Readonly<Record<string, string>> = {
   restore: STEPS.restore,
   linkFrames: STEPS.thread,
   unlinkFrames: STEPS.unthread,
+  findReplace: STEPS.replace,
+  alignItems: STEP.align,
+  "alignItems:distribute": STEP.distribute,
+  transformItems: STEPS.transform,
+  resizeItems: STEPS.resize,
+  arrangeItems: STEPS.arrange,
+  deleteItems: STEPS.delete,
+  makeClippingMask: STEPS.makeClippingMask,
+  releaseClippingMask: STEPS.releaseClippingMask,
+  editAnchors: STEPS.editPath,
+  cutPathAt: STEPS.cutPath,
+  splitPath: STEPS.cutPath,
+  insertPolygon: STEPS.insertPolygon,
+  insertBarcode: STEPS.insertBarcode,
+  moveGuide: STEPS.moveGuide,
+  createGuides: STEPS.createGuides,
+  formatText: STEP.formatText,
+  clearOverrides: STEPS.clearOverrides,
+  redefineStyle: STEPS.redefineStyle,
+  createParagraphStyleFrom: STEPS.createParagraphStyle,
+  createCellStyleFrom: STEPS.createCellStyle,
+  mergeCells: STEPS.mergeCells,
+  distributeColumns: STEPS.distributeColumns,
+  moveSwatchesToGroup: STEPS.moveSwatches,
+  replaceMaster: STEPS.replaceMaster,
+  arrangeArtboards: STEPS.arrangeArtboards,
+  resizeArtboard: STEPS.resizeArtboard,
+  setTemplateField: STEP.templateField,
+  makeAlternates: STEPS.makeAlternates,
+  repairConstraint: STEPS.repairConstraint,
 };
 
 // A property write's key is `set:<path>`; the panel translates it by the
-// path's last segment (`frame.fillColor` and `fillColor` alike).
+// path's last segment, without the word for what carries the property
+// (`frame.fillColor`, `characterFillColor` and `fillColor` alike).
 const BY_PROPERTY: Readonly<Record<string, string>> = {
   bounds: STEPS.resize,
   transform: STEPS.transform,
@@ -122,8 +186,26 @@ const BY_PROPERTY: Readonly<Record<string, string>> = {
   opacity: STEPS.changeOpacity,
   name: STEPS.rename,
   facingPages: STEPS.facingPages,
-  characterLeading: STEPS.leading,
+  leading: STEPS.leading,
+  fontFamily: STEPS.changeFont,
+  fontStyle: STEPS.changeFontStyle,
+  fontSize: STEPS.changeTypeSize,
+  tracking: STEPS.changeTracking,
+  justification: STEPS.changeAlignment,
+  blendMode: STEPS.changeBlendMode,
+  appliedParagraphStyle: STEPS.paragraphStyle,
+  appliedCharacterStyle: STEPS.characterStyle,
+  appliedObjectStyle: STEPS.objectStyle,
+  layer: STEPS.moveToLayer,
 };
+
+const CARRIER = /^(?:frame|character|paragraph|element|item)(?=[A-Z])/;
+
+/** A path's property, by the name `BY_PROPERTY` knows it. */
+function propertyOf(path: string): string {
+  const bare = (path.split(".").at(-1) ?? "").replace(CARRIER, "");
+  return bare.charAt(0).toLowerCase() + bare.slice(1);
+}
 
 /** The words a step shows: its translated default, else its label. */
 export function stepText(
@@ -135,8 +217,7 @@ export function stepText(
   const known = BY_KEY[key];
   if (known) return t(known);
   if (key.startsWith("set:")) {
-    const prop = key.slice(4).split(".").at(-1) ?? "";
-    const byProp = BY_PROPERTY[prop];
+    const byProp = BY_PROPERTY[propertyOf(key.slice(4))];
     if (byProp) return t(byProp);
   }
   return step.label;

@@ -42,6 +42,7 @@ import type {
   SceneTreeNode,
 } from "@paged-media/client";
 import { decodeEnvelope, encodeEnvelope } from "@paged-media/helpers";
+import { fileNameOf } from "@paged-media/panel-kit";
 
 export const IMPORT_RECORD_LABEL = "x-paged:import-report";
 const IMPORT_RECORD_VERSION = 1;
@@ -68,16 +69,6 @@ export interface ImportFacts {
   readonly missingLinks: readonly MissingLinkGroup[];
   /** Families drawn in a substitute. */
   readonly missingFonts: readonly string[];
-}
-
-/** The file name of a link ("file:///a/b/paper%20fold.tif" → "paper fold.tif"). */
-export function linkFileName(uri: string): string {
-  const last = uri.split(/[\\/]/).filter(Boolean).pop() ?? uri;
-  try {
-    return decodeURIComponent(last);
-  } catch {
-    return last;
-  }
 }
 
 const idOf = (id: ElementId) =>
@@ -134,7 +125,7 @@ export async function readImportFacts(
     missingLinks: [...groups.entries()]
       .map(([uri, placements]) => ({
         uri,
-        file: linkFileName(uri),
+        file: fileNameOf(uri),
         placements: placements.sort(
           (a, b) => (a.page ?? Infinity) - (b.page ?? Infinity),
         ),

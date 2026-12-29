@@ -60,6 +60,7 @@ import {
 } from "../commands/insert";
 import { layoutPages, type PageRect } from "../ui/layout";
 import type { GeneratedImage } from "./service";
+import { M as INSERT } from "../commands/insert/messages";
 
 const M = defineMessages("app.generateImage", {
   needsPrompt:
@@ -269,6 +270,7 @@ export async function placeGeneratedImage(
             args: { elementId: "$h:frame", bytes },
           },
         ],
+        label: t(INSERT.generateImage),
       },
     } as Mutation;
   }

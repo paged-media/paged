@@ -225,7 +225,7 @@ describe("Menu states (DL-11.36)", () => {
     expect(classes).toContain("ml-auto");
     expect(
       classes.filter((c) =>
-        /^(?:text-(?!xs$|sm$|base$)|bg-|fill-|opacity-(?!60$))/.test(c),
+        /^(?:text-(?!badge$)|bg-|fill-|opacity-(?!60$))/.test(c),
       ),
     ).toEqual([]);
     expect(classes).toContain("opacity-60");

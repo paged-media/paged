@@ -112,7 +112,7 @@ export function DraftLines({
   const rowOf = (path: string) => rows.find((r) => r.path === path) ?? null;
   return (
     <ul
-      className="flex flex-col gap-1 px-3.5 pb-2 text-[11.5px]"
+      className="flex flex-col gap-1 px-3 pb-2 text-note"
       aria-label={strings.t(M.heading)}
       data-style-draft-lines=""
     >

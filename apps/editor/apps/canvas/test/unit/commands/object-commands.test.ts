@@ -396,6 +396,12 @@ describe("Group, Ungroup, Select parent group", () => {
 
 // ── Delete ──────────────────────────────────────────────────────────
 
+/** One write whose undo step carries a name of its own. */
+const named = (label: string, op: unknown) => ({
+  op: "batch",
+  args: { ops: [op], label },
+});
+
 describe("Delete", () => {
   test("whatever is selected goes in ONE operation; the selection is emptied", async () => {
     covers("command:paged.object.delete");
@@ -467,10 +473,10 @@ describe("Nudge ×8", () => {
       expect({ command, sent: h.fake.mutations() }).toEqual({
         command,
         sent: [
-          {
+          named("Move", {
             op: "transformItems",
             args: { items: [G, A], change: { translate: [dx, dy] } },
-          },
+          }),
         ],
       });
       expectOneCommit(h.fake, 0, command);
@@ -488,10 +494,10 @@ describe("Nudge ×8", () => {
     ]);
     // Three presses before the drain started: one write of +3.
     expect(h.fake.mutations()).toEqual([
-      {
+      named("Move", {
         op: "transformItems",
         args: { items: [A], change: { translate: [3, 0] } },
-      },
+      }),
     ]);
   });
 
@@ -686,6 +692,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Lock",
           ops: [
             set(A, "elementLocked", true),
             set(B, "elementLocked", true),
@@ -719,6 +726,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Hide",
           ops: [
             set(A, "elementVisible", false),
             set(B, "elementVisible", false),
@@ -755,7 +763,9 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
     });
     await h.invoke("paged.object.unlockAllOnSpread");
     // C is locked too, but on another spread.
-    expect(h.fake.mutations()).toEqual([set(B, "elementLocked", false)]);
+    expect(h.fake.mutations()).toEqual([
+      named("Unlock all on spread", set(B, "elementLocked", false)),
+    ]);
     expectOneCommit(h.fake, 0, "Unlock all on spread");
   });
 
@@ -776,6 +786,7 @@ describe("Lock, Unlock all on spread, Hide, Show all on spread", () => {
       {
         op: "batch",
         args: {
+          label: "Show all on spread",
           ops: [set(A, "elementVisible", true), set(C, "elementVisible", true)],
         },
       },
@@ -919,10 +930,15 @@ describe("inside an edit context the object verbs do not apply", () => {
         contentSelection: { storyId: "uS", start: 0, end: 0 },
       },
     };
-    // Path-edit mode is entered on a selected path.
+    // Path-edit mode is entered on a selected path; the keys are a
+    // point's once one is chosen.
     const pathEdit = {
       editContext: null,
-      selection: { pathEditMode: true, elementSelection: [A] },
+      selection: {
+        pathEditMode: true,
+        selectedAnchors: [0],
+        elementSelection: [A],
+      },
     };
     expect(objectVerbApplies(caret)).toBe(false);
     expect(objectVerbApplies(pathEdit)).toBe(false);
@@ -937,6 +953,33 @@ describe("inside an edit context the object verbs do not apply", () => {
       await h.invoke("paged.object.bringToFront");
       expect(h.fake.mutations()).toHaveLength(1);
     }
+  });
+
+  test("AC-OBJ-27, amended: until a point is chosen Delete and the nudges are the object's, Lock and Hide still wait", async () => {
+    covers("command:paged.object.delete", "command:paged.object.nudgeLeft");
+    const h = objects({
+      tree: flat(),
+      selection: [A],
+      geometry: (id) => ({
+        id,
+        pageId: "p1",
+        bounds: [0, 0, 10, 10],
+        itemTransform: null,
+      }),
+    });
+    Object.assign(h.state, {
+      selection: {
+        ...(h.state as { selection: object }).selection,
+        pathEditMode: true,
+        selectedAnchors: [],
+        elementSelection: [A],
+      },
+    });
+    await h.invoke("paged.object.lock");
+    await h.invoke("paged.object.hide");
+    expect(h.fake.mutations()).toEqual([]);
+    await h.invoke("paged.object.nudgeLeft");
+    expect(h.fake.mutations()).toHaveLength(1);
   });
 
   test("the keys yield to the Page tool (Delete) and to a drag in progress (arrows)", () => {
@@ -959,11 +1002,34 @@ describe("inside an edit context the object verbs do not apply", () => {
     expect(deleteKeyApplies(gradient("freeformPoints"))).toBe(false);
     expect(deleteKeyApplies(gradient("freeformLines"))).toBe(false);
     expect(deleteKeyApplies(gradient("linear"))).toBe(true);
+    // While the Pen draws, the selection is the path drawn before.
+    const pen = (path?: string) => ({
+      tool: { effectiveTool: "paged.tool.pen" },
+      toolSettings: { getValue: () => path },
+    });
+    for (const applies of [deleteKeyApplies, nudgeKeyApplies]) {
+      expect(applies(pen("2 points"))).toBe(false);
+      expect(applies(pen())).toBe(true);
+    }
     expect(
       nudgeKeyApplies({
         overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },
       }),
     ).toBe(false);
+    // The marks a tool keeps on the canvas are no drawing; a press is.
+    for (const tool of ["freeTransform", "page", "gradientSwatch", "rotate"]) {
+      const resting = (session: unknown) => ({
+        tool: { effectiveTool: `paged.tool.${tool}` },
+        overlaySignals: { toolPreview: { rect: [0, 0, 1, 1] } },
+        interactions: { current: () => session },
+      });
+      expect(nudgeKeyApplies(resting(null))).toBe(true);
+      expect(nudgeKeyApplies(resting({ transient: false }))).toBe(false);
+      // A loaded cursor is no press.
+      expect(nudgeKeyApplies(resting({ transient: true }))).toBe(true);
+    }
+    const dragging = { interactions: { current: () => ({}) } };
+    expect(deleteKeyApplies(dragging)).toBe(false);
     expect(
       nudgeKeyApplies({ overlaySignals: { marqueeRect: [0, 0, 1, 1] } }),
     ).toBe(false);

@@ -63,8 +63,6 @@ import { headingsOf } from "../pages/page-headings";
 import { REFERENCE_PANELS, REFERENCES_FAMILY } from "./references/family";
 import { byteLength, type TextSpan } from "./references/selected-words";
 import {
-  button,
-  field,
   heading,
   line,
   Outcome,
@@ -87,7 +85,7 @@ const M = defineMessages("app.crossReferencesPanel", {
   empty: "No cross-references in this document.",
   update: "Update cross-references",
   referTo: "Refer to…",
-  search: "Search headings and destinations",
+  search: "Find a heading",
   noTargets: "No headings or named destinations match.",
   headingTarget: "Heading · page {folio}",
   anchorTarget: "Destination",
@@ -255,15 +253,15 @@ function ReferTo({
     <div className={section} style={line} data-cross-reference-insert>
       <div className={heading}>{strings.t(M.referTo)}</div>
       {kept ? (
-        <div className="text-[11px] text-muted-foreground" data-kept-insertion>
+        <div className="text-note text-muted-foreground" data-kept-insertion>
           {strings.t(M.keptAt)}
         </div>
       ) : (
         <Reason attr="data-place-cursor">{strings.t(M.placeCursor)}</Reason>
       )}
       <input
-        className={field}
-        style={line}
+        className="pg-input w-full"
+
         aria-label={strings.t(M.search)}
         placeholder={strings.t(M.search)}
         value={query}
@@ -273,7 +271,7 @@ function ReferTo({
       {/* An empty list is no listbox: nothing in it takes focus. */}
       {shown.length === 0 ? (
         <div
-          className="text-[11px] italic text-muted-foreground px-1 py-1"
+          className="text-note text-muted-foreground px-1 py-1"
           data-xref-targets
         >
           {strings.t(M.noTargets)}
@@ -293,7 +291,7 @@ function ReferTo({
                 type="button"
                 role="option"
                 aria-selected={t.key === chosen}
-                className="text-left text-xs rounded-[5px] px-2 py-1"
+                className="text-left text-ui rounded-[5px] px-2 py-1"
                 style={{
                   paddingLeft: 8 + Math.max(0, t.level - 1) * 12,
                   background:
@@ -308,7 +306,7 @@ function ReferTo({
                 data-xref-target={t.key}
               >
                 <span className="block truncate">{t.label}</span>
-                <span className="block text-[10.5px] text-muted-foreground">
+                <span className="block text-note text-muted-foreground">
                   {t.kind === "heading"
                     ? strings.t(M.headingTarget, { folio: page ?? "?" })
                     : page
@@ -320,21 +318,21 @@ function ReferTo({
           })}
         </div>
       )}
-      <label className="text-xs text-muted-foreground flex items-center gap-2">
-        {strings.t(M.prefix)}
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.prefix)}</span>
         <input
-          className={field}
-          style={line}
+          className="pg-input w-full"
+
           value={prefix}
           onChange={(e) => setPrefix(e.target.value)}
           data-xref-prefix
         />
       </label>
-      <label className="text-xs text-muted-foreground flex items-center gap-2">
-        {strings.t(M.insertAs)}
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.insertAs)}</span>
         <FieldSelect
-          className={field}
-          style={line}
+          className="pg-select w-full"
+
           value={referTo}
           onChange={(e) => setReferTo(e.target.value as ReferKind)}
           data-refer-to
@@ -345,15 +343,15 @@ function ReferTo({
         </FieldSelect>
       </label>
       {result !== null && (
-        <div className="text-xs" data-xref-preview>
+        <div className="text-ui" data-xref-preview>
           {strings.t(M.result, { text: `${prefix}${result}` })}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className={button}
-          style={line}
+          className="pg-outline-button"
+
           disabled={!kept || !target}
           title={kept ? undefined : strings.t(M.placeCursor)}
           onClick={() => void insert()}
@@ -364,8 +362,8 @@ function ReferTo({
         {target?.pageId && folio !== null && (
           <button
             type="button"
-            className={button}
-            style={line}
+            className="pg-outline-button"
+
             onClick={() => {
               void pageDoorsOf(scope).pages.goToPage(target.pageId!, "page");
               setVisited(true);
@@ -378,8 +376,8 @@ function ReferTo({
         {visited && kept && (
           <button
             type="button"
-            className={button}
-            style={line}
+            className="pg-outline-button"
+
             onClick={() => {
               void pageDoorsOf(scope).text.revealText(kept, true);
               setVisited(false);
@@ -405,8 +403,8 @@ function MarkDestination() {
     <div className={section} style={line} data-mark-destination>
       <div className={heading}>{strings.t(M.markHeading)}</div>
       <input
-        className={field}
-        style={line}
+        className="pg-input w-full"
+
         placeholder={strings.t(M.destinationName)}
         aria-label={strings.t(M.destinationName)}
         value={name}
@@ -415,8 +413,8 @@ function MarkDestination() {
       />
       <button
         type="button"
-        className={button}
-        style={line}
+        className="pg-outline-button"
+
         disabled={!caret || !name.trim()}
         title={caret ? undefined : strings.t(M.placeCursor)}
         onClick={() => {
@@ -489,7 +487,7 @@ export function CrossReferencesPanel() {
             <div data-cross-references-panel="ready">
               {rows.length === 0 ? (
                 <div
-                  className="p-3 text-xs text-muted-foreground"
+                  className="p-3 text-note text-muted-foreground"
                   data-empty-cross-references
                 >
                   {strings.t(M.empty)}
@@ -505,8 +503,8 @@ export function CrossReferencesPanel() {
                   <div className="px-3 pb-2">
                     <button
                       type="button"
-                      className={button}
-                      style={line}
+                      className="pg-outline-button"
+
                       onClick={() =>
                         void updateCrossReferences(
                           client,

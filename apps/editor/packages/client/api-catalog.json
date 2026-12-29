@@ -3,9 +3,9 @@
   "package": "@paged-media/client",
   "protocol": 93,
   "counts": {
-    "clientMembers": 134,
-    "wireKinds": 83,
-    "exports": 115
+    "clientMembers": 138,
+    "wireKinds": 85,
+    "exports": 117
   },
   "wireKinds": [
     "activateDocument",
@@ -86,11 +86,13 @@
     "setSnapSettings",
     "setTemplateFields",
     "setViewSettings",
+    "startHistory",
     "submitResourceTiles",
     "submitSceneLayer",
     "undo",
     "undoTo",
-    "updateGesture"
+    "updateGesture",
+    "withdrawStep"
   ],
   "wireKindsVia": {
     "loadDocument": {
@@ -145,7 +147,13 @@
           "name": "CanvasClient.endUndoGroup",
           "kind": "method",
           "signature": "async endUndoGroup(): Promise<UndoGroupResult | null>",
-          "summary": "Close the group {@link beginUndoGroup} opened, once its writes have settled, and say what it became."
+          "summary": "Close the group once its writes have settled: what it became, or null."
+        },
+        {
+          "name": "CanvasClient.abandonUndoGroup",
+          "kind": "method",
+          "signature": "async abandonUndoGroup(): Promise<void>",
+          "summary": "Close the group {@link beginUndoGroup} opened and take back what it wrote, if anything: its action failed part-way ({@link withdrawStep})."
         },
         {
           "name": "CanvasClient.undoGroupOpen",
@@ -742,6 +750,12 @@
           "summary": "Phase B — push a pointer delta into the active gesture."
         },
         {
+          "name": "CanvasClient.onGestureGeometry",
+          "kind": "method",
+          "signature": "onGestureGeometry(listener: (items: readonly ElementGeometryItem[])",
+          "summary": "Hear where a running gesture's targets lie after every pointer sample: one item per target, as {@link elementGeometry} answers for it (an Alt-drag's with its copy's place)."
+        },
+        {
           "name": "CanvasClient.commitGesture",
           "kind": "method",
           "signature": "async commitGesture(handle: GestureHandle): Promise<{ appliedSeq: number; pageIds: PageId[] }>",
@@ -859,13 +873,25 @@
           "name": "CanvasClient.labelStep",
           "kind": "method",
           "signature": "async labelStep(appliedSeq: number, label: string): Promise<boolean>",
-          "summary": "Engine ADR 1030 — name the undo step `appliedSeq` (the step a write just made) `label`."
+          "summary": "Engine ADR 1030 — name the undo step a write just made."
         },
         {
           "name": "CanvasClient.undoTo",
           "kind": "method",
           "signature": "async undoTo(appliedSeq: number): Promise<WorkerToMain>",
-          "summary": "Engine ADR 1030 — undo down to and including the step `appliedSeq`, in one round trip."
+          "summary": "Engine ADR 1030 — undo down to and including the step `appliedSeq`, in one round trip (`mutationFailed`: the step is not on the undo log)."
+        },
+        {
+          "name": "CanvasClient.withdrawStep",
+          "kind": "method",
+          "signature": "async withdrawStep(appliedSeq: number): Promise<WorkerToMain>",
+          "summary": "Engine ADR 1030 — take back the caller's own last step, which could not be finished: undone, and not offered to Redo."
+        },
+        {
+          "name": "CanvasClient.startHistory",
+          "kind": "method",
+          "signature": "async startHistory(): Promise<boolean>",
+          "summary": "Engine ADR 1030 — the document as it is now is how it was made: drop every undo and redo step."
         },
         {
           "name": "CanvasClient.redoTo",
@@ -1069,6 +1095,18 @@
           "name": "PackageReport",
           "kind": "type",
           "signature": "PackageReport",
+          "summary": null
+        },
+        {
+          "name": "GestureGeometryNotice",
+          "kind": "type",
+          "signature": "GestureGeometryNotice",
+          "summary": null
+        },
+        {
+          "name": "GesturePush",
+          "kind": "type",
+          "signature": "GesturePush",
           "summary": null
         }
       ]

@@ -26,11 +26,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect, type ReactNode } from "react";
 
-import type {
-  Camera,
-  CanvasClient,
-  DocumentHandle,
-  Mutation,
+import {
+  docToViewport,
+  type Camera,
+  type CanvasClient,
+  type DocumentHandle,
+  type Mutation,
 } from "@paged-media/client";
 import { createDocumentUnitStore, DocumentUnitProvider } from "@paged-media/ui";
 
@@ -171,10 +172,10 @@ describe("the rulers over a spread", () => {
 });
 
 describe("a guide on a spread", () => {
-  async function drag(
+  async function during(
     begin: (gd: ReturnType<typeof useGuideDrag>) => void,
-    clientX: number,
-    clientY: number,
+    events: readonly Event[],
+    camera?: Camera,
   ) {
     const ref: { gd: ReturnType<typeof useGuideDrag> | null } = { gd: null };
     function Probe() {
@@ -189,18 +190,36 @@ describe("a guide on a spread", () => {
         <Probe />
         <GuideDragController />
       </>,
+      camera,
     );
     await act(async () => {});
     await act(async () => view.unit.set("in"));
     await act(async () => begin(ref.gd!));
-    await act(async () => {
-      for (const type of ["pointermove", "pointerup"])
-        window.dispatchEvent(
-          new MouseEvent(type, { clientX, clientY }) as never,
-        );
-    });
-    return view.mutations;
+    for (const event of events)
+      await act(async () => {
+        window.dispatchEvent(event);
+      });
+    return { mutations: view.mutations, drag: () => ref.gd!.drag };
   }
+
+  const pointer = (
+    type: string,
+    clientX: number,
+    clientY: number,
+    pointerId = 1,
+  ) => new PointerEvent(type, { clientX, clientY, pointerId });
+
+  const drag = async (
+    begin: (gd: ReturnType<typeof useGuideDrag>) => void,
+    x: number,
+    y: number,
+  ) =>
+    (
+      await during(begin, [
+        pointer("pointermove", x, y),
+        pointer("pointerup", x, y),
+      ])
+    ).mutations;
 
   test("dropped on the right page is that page's, at the ruler's place", async () => {
     // 12 in and a bit across the spread: 2 in into page 3.
@@ -218,20 +237,90 @@ describe("a guide on a spread", () => {
     ]);
   });
 
+  const placed: OptimisticGuide = {
+    id: "Guide/s2/0",
+    spreadId: "s2",
+    orientation: "vertical",
+    pageId: "p2" as OptimisticGuide["pageId"],
+    position: 72,
+  };
+
   test("moved over the spine changes pages in one step", async () => {
     const x = 20 + (11 * 72 - 1) / 2;
-    const placed: OptimisticGuide = {
-      id: "Guide/s2/0",
-      spreadId: "s2",
-      orientation: "vertical",
-      pageId: "p2" as OptimisticGuide["pageId"],
-      position: 72,
-    };
     expect(await drag((gd) => gd.beginMove(placed), x, 100)).toEqual([
       {
         op: "moveGuide",
         args: { guideId: "Guide/s2/0", position: 72, page: "p3" },
       },
     ]);
+  });
+
+  test("in a turned view it lands under the pointer", async () => {
+    // The view a quarter turn round: the guide is drawn across the screen.
+    const turned: Camera = {
+      scale: 0.5,
+      tx: 700,
+      ty: 40,
+      rotation: Math.PI / 2,
+    };
+    const [x, y] = docToViewport(turned, 720 + 145, 384 + 100);
+    const { mutations } = await during(
+      (gd) => gd.beginCreate("vertical"),
+      [pointer("pointermove", x, y), pointer("pointerup", x, y)],
+      turned,
+    );
+    expect(mutations).toEqual([
+      {
+        op: "insertGuide",
+        args: {
+          spreadId: "s2",
+          pageIndex: 1,
+          orientation: "vertical",
+          position: 144,
+        },
+      },
+    ]);
+  });
+
+  // Editor ADR 1260: the guide at 1 in is drawn at x 56.
+  const PRESS = { pointerId: 1, client: [58, 100] as [number, number] };
+
+  test("a click on a placed guide, or a press that trembles, leaves it alone", async () => {
+    const { mutations, drag: held } = await during(
+      (gd) => gd.beginMove(placed, "page", PRESS),
+      [
+        pointer("pointermove", 60, 101),
+        pointer("pointermove", 61, 100),
+        pointer("pointerup", 61, 100),
+      ],
+    );
+    expect(mutations).toEqual([]);
+    expect(held()).toBeNull();
+  });
+
+  test("a guide taken beside its line keeps that distance", async () => {
+    // 72 pt to the right of the press; the press was 2 px off the line.
+    const { mutations } = await during(
+      (gd) => gd.beginMove(placed, "page", PRESS),
+      [pointer("pointermove", 94, 100), pointer("pointerup", 94, 100)],
+    );
+    expect(mutations).toEqual([
+      { op: "moveGuide", args: { guideId: "Guide/s2/0", position: 144 } },
+    ]);
+  });
+
+  test("another pointer moves nothing and ends nothing; a cancelled one drops the drag", async () => {
+    const { mutations, drag: held } = await during(
+      (gd) => gd.beginMove(placed, "page", PRESS),
+      [
+        pointer("pointermove", 94, 100),
+        pointer("pointermove", 300, 100, 2),
+        pointer("pointerup", 300, 100, 2),
+        pointer("pointercancel", 94, 100),
+        pointer("pointerup", 94, 100),
+      ],
+    );
+    expect(mutations).toEqual([]);
+    expect(held()).toBeNull();
   });
 });

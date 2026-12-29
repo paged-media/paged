@@ -239,10 +239,7 @@ export function HistoryPanel(_props: PanelProps) {
       style={{ display: "flex", flexDirection: "column", minHeight: 0 }}
     >
       <PanelToolbar>
-        <TabList
-          label={strings.t(M.views)}
-          style={{ display: "flex", gap: 4, flex: 1 }}
-        >
+        <TabList label={strings.t(M.views)} className="flex-1">
           {(["document", "image", "snapshots"] as const).map((v) => (
             <Tab
               key={v}
@@ -253,15 +250,6 @@ export function HistoryPanel(_props: PanelProps) {
               }
               data-history-tab={v}
               onClick={() => setView(v)}
-              style={{
-                border: 0,
-                borderRadius: 5,
-                padding: "2px 8px",
-                fontSize: 12,
-                background: shown === v ? color.primarySoft : "transparent",
-                color: shown === v ? color.fg : color.mutedFg,
-                cursor: "pointer",
-              }}
             >
               {strings.t(M[v])}
             </Tab>
@@ -285,7 +273,11 @@ export function HistoryPanel(_props: PanelProps) {
         <div
           data-history-error
           role="status"
-          style={{ padding: "4px 12px", color: status.error, fontSize: 11 }}
+          style={{
+            padding: "4px 12px",
+            color: status.error,
+            fontSize: "var(--dock-text-2)",
+          }}
         >
           {state.error}
         </div>
@@ -319,7 +311,7 @@ const rowStyle = (
       : color.fg,
   textDecoration: later ? "line-through" : undefined,
   fontFamily: font.sans,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   fontWeight: state === "current" ? 600 : 400,
   cursor: state === "current" ? "default" : "pointer",
 });
@@ -532,7 +524,7 @@ function StepList({
                     display: "flex",
                     alignItems: "flex-end",
                     padding: "0 12px 4px",
-                    fontSize: 11,
+                    fontSize: "var(--dock-text-2)",
                     fontWeight: 600,
                     color: color.mutedFg,
                   }}
@@ -577,7 +569,7 @@ function StepList({
                         padding: 0,
                         color: color.mutedFg,
                         cursor: "pointer",
-                        fontSize: 10,
+                        fontSize: "var(--dock-text-2)",
                         transform: row.burst.open ? "rotate(90deg)" : undefined,
                       }}
                     >
@@ -635,7 +627,7 @@ function StepList({
                         overflow: "hidden",
                         whiteSpace: "nowrap",
                         textOverflow: "ellipsis",
-                        fontSize: 11,
+                        fontSize: "var(--dock-text-2)",
                         fontWeight: 400,
                         color: isChosen ? "inherit" : color.mutedFg,
                       }}
@@ -660,22 +652,22 @@ function StepList({
             borderTop: `1px solid ${color.border}`,
           }}
         >
-          <div data-history-note style={{ fontSize: 11, color: color.fg }}>
+          <div
+            data-history-note
+            style={{ fontSize: "var(--dock-text-2)", color: color.fg }}
+          >
             {later.direction === "back"
               ? strings.t(M.undoNote, { count: later.count })
               : strings.t(M.redoNote, { count: later.count })}
           </div>
           <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
             <CockpitBtn
-              sm
-              tone="soft"
               testId="history-cancel"
               onClick={() => setChosenKey(null)}
             >
               {strings.t(M.cancel)}
             </CockpitBtn>
             <CockpitBtn
-              sm
               primary
               testId="history-return"
               disabled={busy}
@@ -770,7 +762,11 @@ function DocumentSteps() {
       <>
         <div
           data-history-empty
-          style={{ padding: 12, fontSize: 12, color: color.mutedFg }}
+          style={{
+            padding: 12,
+            fontSize: "var(--dock-text-2)",
+            color: color.mutedFg,
+          }}
         >
           {strings.t(M.empty)}
         </div>
@@ -792,7 +788,7 @@ function DocumentSteps() {
           placeholder={strings.t(M.find)}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
+          className="pg-input w-full"
         />
       </div>
       {hidden ? (
@@ -822,7 +818,7 @@ function DocumentSteps() {
               <div
                 style={{
                   padding: "3px 12px",
-                  fontSize: 11,
+                  fontSize: "var(--dock-text-2)",
                   color: color.mutedFg,
                 }}
               >
@@ -871,7 +867,7 @@ function DepthRow({
         gap: 8,
         alignItems: "center",
         padding: "6px 12px",
-        fontSize: 11,
+        fontSize: "var(--dock-text-2)",
         color: color.mutedFg,
       }}
     >
@@ -916,7 +912,11 @@ function SnapshotList({
       {snapshots.length === 0 ? (
         <div
           data-history-snapshots-empty
-          style={{ padding: 12, fontSize: 12, color: color.mutedFg }}
+          style={{
+            padding: 12,
+            fontSize: "var(--dock-text-2)",
+            color: color.mutedFg,
+          }}
         >
           {strings.t(M.noSnapshots)}
         </div>
@@ -967,7 +967,7 @@ function SnapshotList({
           display: "flex",
           gap: 8,
           padding: "6px 12px",
-          fontSize: 11,
+          fontSize: "var(--dock-text-2)",
           color: color.mutedFg,
         }}
       >
@@ -1036,7 +1036,11 @@ function ContextSteps({ history }: { history: EditContextHistory }) {
       onReturn={onReturn}
       header={
         <div
-          style={{ padding: "4px 12px", fontSize: 11, color: color.mutedFg }}
+          style={{
+            padding: "4px 12px",
+            fontSize: "var(--dock-text-2)",
+            color: color.mutedFg,
+          }}
         >
           {strings.t(M.contextTitle)}
         </div>

@@ -263,7 +263,11 @@ function WorkingCopyQuestion({ pending }: { pending: PendingWorkingCopy }) {
               checked={future}
               onChange={(e) => setFuture(e.target.checked)}
               labelProps={{
-                style: { display: "flex", gap: 8, fontSize: 12.5 },
+                style: {
+                  display: "flex",
+                  gap: 8,
+                  fontSize: "var(--dock-text)",
+                },
                 "data-testid": "working-copy-future",
               }}
             >

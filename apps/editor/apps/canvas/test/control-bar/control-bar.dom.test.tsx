@@ -94,7 +94,7 @@ const entries = (h: H) =>
   );
 
 describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or proof action", () => {
-  test("New document, Open, Open recent and Help; cancelling Open leaves the focus on Open", async () => {
+  test("Open, Open recent and Help beside the empty page's New document; cancelling Open leaves the focus on Open", async () => {
     const h = await mount("none");
     const opened = h.spyCommand("paged.file.openIdml");
     expect(bar(h).getAttribute("data-bar-context")).toBe(BAR_CONTEXT.empty);
@@ -103,7 +103,6 @@ describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or
       ...bar(h).querySelectorAll("[data-bar-entry] button[data-command]"),
     ].map((b) => b.getAttribute("data-command"));
     expect(labels).toEqual([
-      "paged.file.newDialog",
       "paged.file.openIdml",
       "paged.file.openRecent",
       "paged.help.topic.shortcuts",
@@ -128,7 +127,8 @@ describe("DL-09.01 — the empty editor: entry actions at once, no page, zoom or
     );
     // Each name once: the button says it, no caption repeats it.
     expect(bar(h).textContent!.match(/No document/g)).toHaveLength(1);
-    expect(bar(h).textContent!.match(/New document/g)).toHaveLength(1);
+    // New document stands on the empty canvas, and only there.
+    expect(bar(h).textContent).not.toContain("New document");
   });
 });
 
@@ -381,6 +381,32 @@ describe("More, Customize and the boundary", () => {
         f.getAttribute("data-bar-field"),
       ),
     ).toEqual(["paged.layout.ligatures"]);
+  });
+
+  test("a name is on the bar and in More once: no label over the button that says it, no heading over the one field of its name", async () => {
+    const h = await mount();
+    const bleed = bar(h).querySelector(
+      '[data-bar-field="paged.layout.bleed"]',
+    )!;
+    expect(bleed.textContent).toBe("Bleed");
+    // A label that says something else stays.
+    const proof = bar(h).querySelector(
+      '[data-bar-field="paged.layout.preview"]',
+    )!;
+    expect(proof.querySelector(".pg-bar-label-name")!.textContent).toBe(
+      "Preview",
+    );
+    width.set(420);
+    await h.select([h.scene.rect]);
+    await h.settle();
+    await press(h, bar(h).querySelector("[data-bar-more]"));
+    const more = (id: string) =>
+      bar(h).querySelector(`[data-more-entry="${CSS.escape(id)}"]`)!
+        .textContent!;
+    expect(more("paged.layout.fill").match(/Fill/g)).toHaveLength(1);
+    expect(more("paged.layout.rotationOpacity")).toContain(
+      "Rotation and opacity",
+    );
   });
 
   test("a group the bar shows as its label opens in More with its fields, and More's search finds them", async () => {

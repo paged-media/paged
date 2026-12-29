@@ -181,9 +181,9 @@ export function ImageSizeDialog({
       data-image-size-dialog
       style={dialogStyle}
     >
-      <div style={title}>{t(M.imageSize)}</div>
+      <div className="pg-panel-heading">{t(M.imageSize)}</div>
       <div style={{ ...note, marginTop: 0 }}>{t(M.pixelDimensions)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.width)}</span>
         <NumberField
           min={1}
@@ -195,7 +195,7 @@ export function ImageSizeDialog({
         />
         <span style={mono}>px</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.height)}</span>
         <NumberField
           min={1}
@@ -208,7 +208,7 @@ export function ImageSizeDialog({
         <span style={mono}>px</span>
       </div>
       <div style={{ ...note, marginTop: space[1] }}>{t(M.documentSize)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.width)}</span>
         <NumberField
           step={0.01}
@@ -228,7 +228,7 @@ export function ImageSizeDialog({
           <option value="in">{t(M.inches)}</option>
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.height)}</span>
         <NumberField
           step={0.01}
@@ -238,7 +238,7 @@ export function ImageSizeDialog({
           hook={{ "data-image-size-length-h": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.resolution)}</span>
         <NumberField
           min={1}
@@ -252,7 +252,7 @@ export function ImageSizeDialog({
         />
         <span style={mono}>{t(M.ppi)}</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.constrain)}
           checked={constrain}
@@ -263,7 +263,7 @@ export function ImageSizeDialog({
           inputProps={{ "data-image-size-constrain": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.resample)}
           checked={resample}
@@ -326,7 +326,7 @@ export function TrimDialog({
       data-image-trim-dialog
       style={dialogStyle}
     >
-      <div style={title}>{t(M.trim)}</div>
+      <div className="pg-panel-heading">{t(M.trim)}</div>
       <fieldset style={{ border: "none", margin: 0, padding: 0 }}>
         <legend style={{ ...note, marginTop: 0 }}>{t(M.basedOn)}</legend>
         {options.map(([value, label]) => (
@@ -375,8 +375,8 @@ export function RotateDialog({
       data-image-rotate-dialog
       style={dialogStyle}
     >
-      <div style={title}>{t(M.rotate)}</div>
-      <div style={row}>
+      <div className="pg-panel-heading">{t(M.rotate)}</div>
+      <div className="pg-row">
         <span>{t(M.angle)}</span>
         <NumberField
           min={-359.99}
@@ -388,7 +388,7 @@ export function RotateDialog({
           hook={{ "data-image-rotate-angle": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label>
           <input
             type="radio"
@@ -445,9 +445,11 @@ export function IndexedColorDialog({
       data-image-indexed-dialog
       style={dialogStyle}
     >
-      <div style={title}>{t(M.indexedColor)}</div>
-      <div style={row}>
-        <label htmlFor="pg-image-indexed-palette">{t(M.palette)}</label>
+      <div className="pg-panel-heading">{t(M.indexedColor)}</div>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-indexed-palette">
+          {t(M.palette)}
+        </label>
         <FieldSelect
           id="pg-image-indexed-palette"
           data-image-indexed-palette
@@ -461,7 +463,7 @@ export function IndexedColorDialog({
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.colours)}</span>
         <NumberField
           min={2}

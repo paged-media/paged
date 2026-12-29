@@ -163,12 +163,12 @@ const dialogStyle: CSSProperties = {
   borderRadius: "var(--density-panel-radius)",
   boxShadow: "var(--shadow-floating)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const titleStyle: CSSProperties = {
   margin: 0,
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -185,7 +185,7 @@ const legendStyle: CSSProperties = {
   padding: 0,
   marginBottom: 4,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const rowStyle: CSSProperties = {
@@ -223,12 +223,12 @@ const returnStyle: CSSProperties = {
 const noteStyle: CSSProperties = {
   margin: 0,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const kbdStyle: CSSProperties = {
   fontFamily: "var(--font-sans)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   padding: "0 4px",
   border: "1px solid var(--pg-field-outline)",
   borderRadius: "var(--density-field-radius)",
@@ -249,7 +249,7 @@ const secondaryStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

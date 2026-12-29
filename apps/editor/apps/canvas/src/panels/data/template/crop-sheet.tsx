@@ -38,7 +38,13 @@ import {
 } from "react";
 
 import type { TemplateFieldSummary } from "@paged-media/client";
-import { Slider, StatusLine, refusalText, space } from "@paged-media/panel-kit";
+import {
+  Slider,
+  StatusLine,
+  fileNameOf,
+  refusalText,
+  space,
+} from "@paged-media/panel-kit";
 import {
   scoped,
   touchTargetStyle,
@@ -359,13 +365,26 @@ export function CropSheet({
           />
         ) : null}
       </div>
-      <div style={{ display: "flex", gap: space[2], fontSize: 11.5 }}>
+      <div
+        style={{
+          display: "flex",
+          gap: space[2],
+          fontSize: "var(--dock-text-2)",
+        }}
+      >
         <span style={{ fontWeight: 600 }}>{strings.t(CROP.file)}</span>
         <span data-crop-file-name style={{ flex: 1, minWidth: 0 }}>
-          {file?.name ?? fileNameOf(row)}
+          {file?.name ??
+            (row.value?.kind === "image" ? fileNameOf(row.value.uri) : "")}
         </span>
       </div>
-      <label style={{ display: "grid", gap: space[1], fontSize: 11.5 }}>
+      <label
+        style={{
+          display: "grid",
+          gap: space[1],
+          fontSize: "var(--dock-text-2)",
+        }}
+      >
         <span style={{ display: "flex", justifyContent: "space-between" }}>
           <span style={{ fontWeight: 600 }}>{strings.t(CROP.zoom)}</span>
           <span data-crop-zoom-value>{Math.round(draft.zoom)}%</span>
@@ -465,7 +484,9 @@ export function CropSheet({
           )}
         </StatusLine>
       ) : null}
-      <div style={{ color: "var(--pg-muted-fg)", fontSize: 11 }}>
+      <div
+        style={{ color: "var(--pg-muted-fg)", fontSize: "var(--dock-text-2)" }}
+      >
         {strings.t(CROP.note)}
       </div>
       <StatusLine tone="error" attr="data-crop-problem">
@@ -491,14 +512,4 @@ export function CropSheet({
       </div>
     </section>
   );
-}
-
-function fileNameOf(row: TemplateFieldSummary): string {
-  const uri = row.value?.kind === "image" ? row.value.uri : "";
-  const tail = uri.split(/[\\/]/).pop() ?? uri;
-  try {
-    return decodeURIComponent(tail);
-  } catch {
-    return tail;
-  }
 }

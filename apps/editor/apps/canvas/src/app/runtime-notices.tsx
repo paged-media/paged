@@ -177,7 +177,7 @@ const barStyle: CSSProperties = {
   padding: `${space[1]} ${space[3]}`,
   borderBottom: `1px solid ${chrome.border}`,
   background: `color-mix(in srgb, ${status.info} 10%, transparent)`,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const warnBackground = `color-mix(in srgb, ${status.warn} 14%, transparent)`;

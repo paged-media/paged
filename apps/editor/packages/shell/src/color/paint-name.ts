@@ -28,3 +28,8 @@ export function paintName(
   if (name && name !== ref) return name;
   return ref.startsWith("Gradient/") ? gradientWord : ref.replace(/^\w+\//, "");
 }
+
+/** What stands for no paint: nothing, or the reserved swatch. */
+const NONE = new Set(["", "None", "Swatch/None"]);
+export const isNonePaint = (ref: string | null): boolean =>
+  ref === null || NONE.has(ref);

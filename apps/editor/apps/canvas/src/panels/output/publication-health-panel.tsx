@@ -206,13 +206,15 @@ export function PublicationHealthPanel() {
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <span
               data-health-summary={unresolved.length}
-              style={{ fontSize: 12.5, fontWeight: 600 }}
+              style={{ fontSize: "var(--dock-text)", fontWeight: 600 }}
             >
               {summary}
               {losesText ? ` ${strings.t(M.textLost)}` : ""}
             </span>
             {unresolved.length > 0 && (
-              <span className="pg-label">{strings.t(M.needsAttention)}</span>
+              <span className="pg-panel-heading">
+                {strings.t(M.needsAttention)}
+              </span>
             )}
             {/* Editor ADR 1223 — the issues where they are, with their
                 fixes, reported by layout, PDF, or both. */}
@@ -263,7 +265,6 @@ export function PublicationHealthPanel() {
               </span>
             )}
             <CockpitBtn
-              sm
               testId="health-recheck"
               disabled={view.running !== null || !check.spec}
               onClick={() => void check.run()}
@@ -346,7 +347,7 @@ function RiskRowView({ row }: { row: RiskRow }) {
       >
         {seam ? "—" : row.count}
       </span>
-      <span style={{ flex: 1, fontSize: 12.5 }}>{row.label}</span>
+      <span style={{ flex: 1, fontSize: "var(--dock-text)" }}>{row.label}</span>
       {clean ? (
         <Icon
           name="ui-check"

@@ -20,7 +20,7 @@
 // this with the first use, or in the background once the editor is up).
 
 import { useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import {
   createValueStore,
@@ -102,7 +102,11 @@ export default function BarcodeForm({ close }: { close: () => void }) {
     >
       <ModalDialogTitle
         id="barcode-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 12px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -115,7 +119,8 @@ export default function BarcodeForm({ close }: { close: () => void }) {
             onChange={(e) =>
               set("symbology", e.target.value as BarcodeSymbology)
             }
-            style={fieldStyle}
+            className="pg-select"
+            style={{ width: "100%" }}
           >
             {BARCODE_SYMBOLOGIES.map((s) => (
               <option key={s} value={s}>
@@ -134,11 +139,12 @@ export default function BarcodeForm({ close }: { close: () => void }) {
             onKeyDown={(e) => {
               if (e.key === "Enter") ok();
             }}
-            style={fieldStyle}
+            className="pg-input"
+            style={{ width: "100%" }}
           />
         </Row>
         <div
-          className="text-xs"
+          className="text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-barcode-note=""
         >
@@ -150,11 +156,7 @@ export default function BarcodeForm({ close }: { close: () => void }) {
           type="button"
           data-barcode-cancel=""
           onClick={close}
-          style={{
-            ...buttonStyle,
-            background: "transparent",
-            color: color.fg,
-          }}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -163,7 +165,7 @@ export default function BarcodeForm({ close }: { close: () => void }) {
           data-barcode-ok=""
           disabled={!ready}
           onClick={ok}
-          style={{ ...buttonStyle, opacity: ready ? 1 : 0.5 }}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.ok)}
         </button>
@@ -174,7 +176,7 @@ export default function BarcodeForm({ close }: { close: () => void }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-2 text-ui">
       <span className="w-[84px]" style={{ color: "var(--pg-muted-fg)" }}>
         {label}
       </span>
@@ -182,23 +184,3 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
-
-const fieldStyle: CSSProperties = {
-  width: "100%",
-  padding: "4px 6px",
-  borderRadius: 6,
-  fontSize: 12,
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

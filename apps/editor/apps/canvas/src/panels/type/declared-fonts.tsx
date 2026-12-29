@@ -87,7 +87,7 @@ export function DeclaredFonts({
   if (handle && fonts === null)
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-fonts-declared="loading"
       >
         {strings.t(M.loading)}
@@ -97,7 +97,7 @@ export function DeclaredFonts({
   if (all.length === 0)
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-fonts-declared="none"
       >
         {strings.t(M.none)}
@@ -126,7 +126,7 @@ export function DeclaredFonts({
       {shown.map((f, i) => (
         <div
           key={`${nameOf(f)}\u0000${f.postScriptName ?? i}`}
-          className="flex flex-col gap-0.5 py-1.5 text-xs"
+          className="flex flex-col gap-0.5 py-1.5 text-ui"
           data-font-declared={nameOf(f)}
           data-font-declared-available={String(f.available)}
         >

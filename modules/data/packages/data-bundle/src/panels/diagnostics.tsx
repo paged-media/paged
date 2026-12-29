@@ -20,7 +20,7 @@ const COLOR: Record<SessionDiagnostic["level"], string> = {
 const list: CSSProperties = {
   margin: 0,
   paddingLeft: space[3],
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
 };
 

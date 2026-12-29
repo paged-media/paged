@@ -205,7 +205,7 @@ export function RowMenu(props: {
           aria-disabled={item.disabled || undefined}
           aria-keyshortcuts={item.keys}
           data-row-menu-item={item.id}
-          className="flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-start text-sm outline-none hover:bg-accent focus:bg-accent focus:text-accent-foreground aria-disabled:opacity-50"
+          className="flex w-full items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-start text-ui outline-none hover:bg-accent focus:bg-accent focus:text-accent-foreground aria-disabled:opacity-50"
           onClick={() => run(item)}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {

@@ -162,7 +162,7 @@ export async function fillRowMetric(
 ): Promise<void> {
   const input = page
     .locator(
-      `${rootSelector} :is(div.grid:has(> span:text-is("${rowLabel}")), div.mb-px:has(> div:text-is("${rowLabel}"))) input`,
+      `${rootSelector} .pg-field:has(> .pg-field-name:text-is("${rowLabel}")) input`,
     )
     .first();
   await expect(input).toBeVisible();

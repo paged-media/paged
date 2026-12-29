@@ -154,3 +154,15 @@ Test: `packages/shell/test/settings/settings-directory.dom.test.tsx`.
   preferences.
 - [ADR 1207](1207-one-escape.md): the Escape tiers.
 - [ADR 1249](1249-direct-layout-coverage.md): the claims.
+
+## Amendment 2026-12-29: one Settings menu, and what counts as changed
+
+- The Edit menu listed both "Settings…" and "Settings ▸". It has the submenu alone now, and the
+  window is its first entry, **All settings…** (⌘, as before). The rows below it stay shortcuts to
+  the same values.
+- A fresh profile read "Changed from defaults · 4", because the editor counted what it remembers
+  from use: the tools and commands last used, the open inspector sections, the last library file,
+  the last export's choices, how often a tool's hints were shown. Nobody chose these, so they are
+  no change (`REMEMBERED` in `settings/use-bindings.ts`). Their pages still show and clear them.
+- A page is not called like its group: *Appearance* in "Appearance and language", *Units* in
+  "Units and measurement".

@@ -37,7 +37,12 @@ import type {
   WidgetSurface,
 } from "@paged-media/plugin-api";
 import { pageSize } from "@paged-media/helpers";
-import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
+import {
+  FieldSelect,
+  FieldTextarea,
+  Tab,
+  TabList,
+} from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t as tActive, useStrings } from "@paged-media/strings";
@@ -127,8 +132,6 @@ const box: React.CSSProperties = {
   display: "grid",
   gap: 6,
 };
-const row: React.CSSProperties = { display: "flex", gap: 6 };
-const head: React.CSSProperties = { fontSize: 12, fontWeight: 600 };
 
 /** One action's outcome, shown under its section. */
 function useOutcome(): [string | null, (ok: boolean) => void] {
@@ -142,9 +145,9 @@ function Bookmark({ actions }: { actions: ReferencesActions }) {
   const [name, setName] = React.useState("");
   const [msg, done] = useOutcome();
   return (
-    <section style={box} data-ref-section="bookmark">
-      <div style={head}>{t(WORD.bookmark)}</div>
-      <div style={row}>
+    <section className="pg-fields" data-ref-section="bookmark">
+      <div className="pg-panel-heading">{t(WORD.bookmark)}</div>
+      <div className="pg-row">
         <input
           aria-label={t(WORD.refName)}
           value={name}
@@ -184,8 +187,8 @@ function CrossReference({ actions }: { actions: ReferencesActions }) {
   }, [actions]);
   const chosen = targets[pick];
   return (
-    <section style={box} data-ref-section="crossReference">
-      <div style={head}>{t(WORD.crossReference)}</div>
+    <section className="pg-fields" data-ref-section="crossReference">
+      <div className="pg-panel-heading">{t(WORD.crossReference)}</div>
       <FieldSelect
         aria-label={t(WORD.crossReference)}
         value={pick}
@@ -198,7 +201,7 @@ function CrossReference({ actions }: { actions: ReferencesActions }) {
           </option>
         ))}
       </FieldSelect>
-      <div style={row}>
+      <div className="pg-row">
         <FieldSelect
           aria-label={t(WORD.refInsertAs)}
           value={referTo}
@@ -231,9 +234,9 @@ function Field({ actions }: { actions: ReferencesActions }) {
   const [code, setCode] = React.useState("");
   const [msg, done] = useOutcome();
   return (
-    <section style={box} data-ref-section="field">
-      <div style={head}>{t(WORD.field)}</div>
-      <div style={row}>
+    <section className="pg-fields" data-ref-section="field">
+      <div className="pg-panel-heading">{t(WORD.field)}</div>
+      <div className="pg-row">
         <input
           aria-label={t(WORD.refFieldCode)}
           placeholder="PAGE"
@@ -264,9 +267,9 @@ function IndexEntry({ actions }: { actions: ReferencesActions }) {
     .map((x) => x.trim())
     .filter((x) => x !== "");
   return (
-    <section style={box} data-ref-section="indexEntry">
-      <div style={head}>{t(WORD.indexEntry)}</div>
-      <div style={row}>
+    <section className="pg-fields" data-ref-section="indexEntry">
+      <div className="pg-panel-heading">{t(WORD.indexEntry)}</div>
+      <div className="pg-row">
         <input
           aria-label={t(WORD.refTopic)}
           placeholder="Main:Sub"
@@ -335,8 +338,8 @@ function Notes({
     }
   };
   return (
-    <section style={box} data-ref-section="notes">
-      <div style={head}>{t(WORD.refNotes)}</div>
+    <section className="pg-fields" data-ref-section="notes">
+      <div className="pg-panel-heading">{t(WORD.refNotes)}</div>
       <div data-ref-pin style={small}>
         {pin
           ? `${t(WORD.refPin)} · ${
@@ -351,7 +354,7 @@ function Notes({
         rows={3}
         data-ref-input="note"
       />
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           onClick={() => void insert(false)}
@@ -372,7 +375,7 @@ function Notes({
       {msg && <small data-ref-outcome="notes">{msg}</small>}
       {pin && actions.goTo ? (
         <>
-          <div style={head}>{t(WORD.refNotesHere)}</div>
+          <div className="pg-panel-heading">{t(WORD.refNotesHere)}</div>
           {notes.length === 0 ? (
             <small>{t(WORD.refNoNotes)}</small>
           ) : (
@@ -450,8 +453,8 @@ function PageSetupSection({
   }, [actions]);
   if (!setup) {
     return (
-      <section style={box} data-ref-section="pageSetup">
-        <div style={head}>{t(WORD.pageSetup)}</div>
+      <section className="pg-fields" data-ref-section="pageSetup">
+        <div className="pg-panel-heading">{t(WORD.pageSetup)}</div>
         <small>{t(WORD.refNoPageSetup)}</small>
       </section>
     );
@@ -460,7 +463,7 @@ function PageSetupSection({
   // The host's numeric field (editor ADR 1216): margins are lengths in
   // the document's unit ("2 cm", "0.5 in"), set in points.
   const num = (key: keyof PageSetup, label: string) => (
-    <label style={{ display: "grid", fontSize: 12 }}>
+    <label style={{ display: "grid", fontSize: "var(--dock-text, 14px)" }}>
       {label}
       <span data-ref-input={key} style={{ display: "inline-flex" }}>
         <NumericField
@@ -480,9 +483,9 @@ function PageSetupSection({
     </label>
   );
   return (
-    <section style={box} data-ref-section="pageSetup">
-      <div style={head}>{t(WORD.pageSetup)}</div>
-      <div style={row}>
+    <section className="pg-fields" data-ref-section="pageSetup">
+      <div className="pg-panel-heading">{t(WORD.pageSetup)}</div>
+      <div className="pg-row">
         <FieldSelect
           aria-label={t(WORD.refPageSize)}
           value={
@@ -575,22 +578,19 @@ export function makeReferencesPanel(
         ?.focus();
     }, [r.seq, r.type]);
     return (
-      <div ref={rootRef} style={{ fontSize: 13 }} data-doc-panel="references">
-        <div role="tablist" style={{ ...row, padding: "8px 12px" }}>
+      <div ref={rootRef} className="pg-panel-body" data-doc-panel="references">
+        <TabList label={t(WORD.references)}>
           {TABS.map(([id, label]) => (
-            <button
+            <Tab
+              selected={tab === id}
               key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
               data-ref-tab={id}
               onClick={() => setChosen({ tab: id, seq: r.seq })}
-              style={tab === id ? { ...tabButton, ...tabOn } : tabButton}
             >
               {label()}
-            </button>
+            </Tab>
           ))}
-        </div>
+        </TabList>
         <div role="tabpanel" aria-label={t(WORD.references)}>
           {tab === "notes" ? (
             <Notes actions={actions} request={request} />
@@ -625,7 +625,7 @@ export function makeReferencesPanel(
   };
 }
 
-const small: React.CSSProperties = { fontSize: 12 };
+const small: React.CSSProperties = { fontSize: "var(--dock-text, 14px)" };
 const primary: React.CSSProperties = { fontWeight: 600 };
 const noteList: React.CSSProperties = {
   margin: 0,
@@ -639,23 +639,9 @@ const noteButton: React.CSSProperties = {
   background: "transparent",
   color: "var(--pg-link, var(--pg-primary, #2b6cb0))",
   font: "inherit",
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   textAlign: "left",
   cursor: "pointer",
   minHeight: 24,
   padding: 0,
-};
-const tabButton: React.CSSProperties = {
-  minHeight: 24,
-  padding: "0 8px",
-  borderRadius: 4,
-  border: "1px solid var(--pg-field-outline, var(--chrome-border, #c9c9c4))",
-  background: "transparent",
-  color: "inherit",
-  font: "inherit",
-  cursor: "pointer",
-};
-const tabOn: React.CSSProperties = {
-  background: "var(--pg-selected-ref, #e8eefc)",
-  color: "var(--pg-selected-ref-fg, inherit)",
 };

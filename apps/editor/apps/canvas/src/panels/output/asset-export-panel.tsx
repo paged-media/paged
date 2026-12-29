@@ -280,7 +280,7 @@ export function AssetExportPanel() {
                 type="button"
                 data-asset-lead="selection"
                 disabled={!canCollect}
-                className={LEAD_BUTTON}
+                className="pg-outline-button"
                 onClick={() => void collectSelection(paged, false)}
               >
                 {strings.t(M.leadSelection)}
@@ -289,7 +289,7 @@ export function AssetExportPanel() {
                 type="button"
                 data-asset-lead="combined"
                 disabled={!canCollect}
-                className={LEAD_BUTTON}
+                className="pg-outline-button"
                 onClick={() => void collectSelection(paged, true)}
               >
                 {strings.t(M.leadCombined)}
@@ -298,7 +298,7 @@ export function AssetExportPanel() {
                 type="button"
                 data-asset-lead="pages"
                 disabled={!hasDocument}
-                className={LEAD_BUTTON}
+                className="pg-outline-button"
                 onClick={() => void collectPages(paged)}
               >
                 {strings.t(M.leadPages)}
@@ -361,7 +361,7 @@ export function AssetExportPanel() {
           aria-label={strings.t(M.settings)}
           data-asset-settings
         >
-          <div className="pg-ui-xs font-medium">{strings.t(M.settings)}</div>
+          <div className="pg-panel-heading">{strings.t(M.settings)}</div>
           {state.settings.map((s) => (
             <SettingRow
               key={s.id}
@@ -374,7 +374,7 @@ export function AssetExportPanel() {
           <button
             type="button"
             data-asset-add-scale
-            className="h-[26px] rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs"
+            className="pg-outline-button"
             onClick={() => update(addSetting)}
           >
             {strings.t(M.addScale)}
@@ -388,8 +388,8 @@ export function AssetExportPanel() {
             </div>
           ) : null}
           {usesJpeg ? (
-            <div className="flex items-center gap-2 pg-ui-xs">
-              <span className="w-24">{strings.t(M.quality)}</span>
+            <div className="pg-field">
+              <span className="pg-field-name">{strings.t(M.quality)}</span>
               <span className="flex-1" data-asset-quality>
                 <NumberInput
                   aria-label={strings.t(M.quality)}
@@ -409,7 +409,7 @@ export function AssetExportPanel() {
           ) : null}
           {transparencyApplies ? (
             <KitCheckbox
-              className="flex items-center gap-2 pg-ui-xs text-[11px]"
+              className="flex items-center gap-2 pg-ui-xs text-note"
               labelProps={{ style: { color: "var(--pg-muted-fg)" } }}
               data-asset-transparent
               checked={state.transparentPages}
@@ -422,7 +422,7 @@ export function AssetExportPanel() {
             </KitCheckbox>
           ) : null}
           <KitCheckbox
-            className="flex items-center gap-2 pg-ui-xs text-[11px]"
+            className="flex items-center gap-2 pg-ui-xs text-note"
             labelProps={{ style: { color: "var(--pg-muted-fg)" } }}
             data-asset-zip
             checked={state.zip}
@@ -447,7 +447,7 @@ export function AssetExportPanel() {
             type="button"
             data-asset-export-selected
             disabled={busy || chosen.length === 0 || blockedChosen}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            className="pg-outline-button flex-1"
             onClick={() => void run(false)}
           >
             {strings.t(M.exportSelected)}
@@ -459,7 +459,7 @@ export function AssetExportPanel() {
             type="button"
             data-asset-export-all
             disabled={busy || state.assets.length === 0 || blockedAll}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            className="pg-outline-button flex-1"
             onClick={() => void run(true)}
           >
             {strings.t(M.exportAll)}
@@ -490,9 +490,6 @@ export function AssetExportPanel() {
     </div>
   );
 }
-
-const LEAD_BUTTON =
-  "h-[26px] rounded-[6px] border border-input bg-background px-2 hover:bg-muted/60 pg-ui-xs disabled:opacity-50";
 
 /** An asset's size at 1×, once it is known. */
 function AssetSizeLabel({
@@ -581,7 +578,7 @@ function SettingRow({
         data-asset-suffix
         aria-label={strings.t(M.suffix)}
         placeholder={strings.t(M.suffix)}
-        className="h-[30px] min-w-0 flex-1 rounded-[6px] border border-input bg-background px-2"
+        className="pg-input min-w-0 flex-1"
         value={setting.suffix}
         onChange={(e) => onPatch({ suffix: e.currentTarget.value })}
       />
@@ -604,7 +601,7 @@ function SettingRow({
         aria-label={strings.t(M.removeScale)}
         title={strings.t(M.removeScale)}
         disabled={!canRemove}
-        className="h-[26px] w-[26px] shrink-0 rounded-[6px] hover:bg-muted/60 disabled:opacity-40"
+        className="pg-icon-button shrink-0"
         onClick={onRemove}
       >
         ×

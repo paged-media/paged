@@ -1,7 +1,7 @@
 # ADR 1241 — The assistant proposes, you approve
 
 - **Status:** Accepted 2026-11-14. Amended by
-  [ADR 1263](1263-the-live-checks-are-the-engines.md): the engine makes the checks.
+  [ADR 1264](1264-the-live-checks-are-the-engines.md): the engine makes the checks.
 - **Scope:** `platform/shared/ai` — `model.ts` (the `propose` mode), `tools.ts` (the read-only
   proposal tools), `request.ts`, `propose.ts` (new: the proposal loop); `packages/shell/src/ai/` —
   `change-set.ts` (new: the change set and its one-step apply), `checks.ts` (new: the

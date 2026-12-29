@@ -180,31 +180,13 @@ const SPACING_LABELS: Readonly<Record<BlendSpacing, string>> = {
   distance: M.specifiedDistance,
 };
 
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
 const iconBtn: React.CSSProperties = {
   border: "none",
   background: "none",
   cursor: "pointer",
   padding: "0 3px",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: color.fg,
-};
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
-};
-const mutedStyle: React.CSSProperties = {
-  opacity: 0.6,
-  font: `12px ${font.sans}`,
 };
 
 /** The one-line summary a blend row shows. Pure — exported so the
@@ -368,19 +350,19 @@ export function makeBlendPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-blend-panel={records.length}
         data-draw-blend-active={active ?? ""}
       >
         <PanelIntro summary={s.t(BLEND_SUMMARY)} attr="data-draw-blend-intro" />
         <RecipeAutoUpdateToggle host={host} panel="blend" />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({records.length})
           </span>
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={blendMakeBlocker(selected) ?? s.t(M.blendTwo)}
             data-draw-blend-make
             disabled={blendMakeBlocker(selected) !== null}
@@ -391,16 +373,16 @@ export function makeBlendPanel(host: BundleHost): {
         </div>
 
         {blendMakeBlocker(selected) !== null && (
-          <div style={mutedStyle} data-draw-blend-make-hint>
+          <div className="pg-panel-note" data-draw-blend-make-hint>
             {blendMakeBlocker(selected)}.
           </div>
         )}
 
         <Refusal text={refusal} />
 
-        <div style={sectionStyle}>{s.t(M.spacing)}</div>
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.mode)}</span>
+        <div className="pg-panel-heading">{s.t(M.spacing)}</div>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.mode)}</span>
           <FieldSelect
             aria-label={s.t(M.mode)}
             data-draw-blend-spacing
@@ -430,7 +412,7 @@ export function makeBlendPanel(host: BundleHost): {
             (n) => setDraft({ ...draft, distancePt: n }),
             "distancePt",
           )}
-        <div style={mutedStyle} data-draw-blend-preview={preview.steps}>
+        <div className="pg-panel-note" data-draw-blend-preview={preview.steps}>
           {draft.spacing === "steps"
             ? preview.steps > 0
               ? s.t(M.previewSteps, { count: preview.steps })
@@ -449,7 +431,7 @@ export function makeBlendPanel(host: BundleHost): {
         </div>
         {stepCount !== undefined && stepCount > 0 ? (
           <div
-            style={mutedStyle}
+            className="pg-panel-note"
             data-draw-blend-shapes={ends + stepCount * (ends / 2)}
             data-draw-blend-measured={plan ? plan.steps : undefined}
           >
@@ -461,9 +443,9 @@ export function makeBlendPanel(host: BundleHost): {
           </div>
         ) : null}
 
-        <div style={sectionStyle}>{s.t(M.orientation)}</div>
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.alignTo)}</span>
+        <div className="pg-panel-heading">{s.t(M.orientation)}</div>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.alignTo)}</span>
           <FieldSelect
             aria-label={s.t(M.alignTo)}
             data-draw-blend-orientation
@@ -483,9 +465,9 @@ export function makeBlendPanel(host: BundleHost): {
           </FieldSelect>
         </div>
 
-        <div style={sectionStyle}>{s.t(M.easing)}</div>
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.shape)}</span>
+        <div className="pg-panel-heading">{s.t(M.easing)}</div>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.shape)}</span>
           <FieldSelect
             aria-label={s.t(M.shape)}
             data-draw-blend-easing
@@ -516,8 +498,8 @@ export function makeBlendPanel(host: BundleHost): {
         )}
         {draft.colorEasing !== null && (
           <>
-            <div style={rowStyle}>
-              <span style={{ flex: 1 }}>{s.t(M.colour)}</span>
+            <div className="pg-field">
+              <span className="pg-field-name">{s.t(M.colour)}</span>
               <FieldSelect
                 aria-label={s.t(M.colour)}
                 data-draw-blend-color-easing
@@ -546,21 +528,21 @@ export function makeBlendPanel(host: BundleHost): {
           </>
         )}
 
-        <div style={sectionStyle}>{s.t(M.spine)}</div>
+        <div className="pg-panel-heading">{s.t(M.spine)}</div>
         {checkRow(
           s.t(M.reverseSpineCheck),
           draft.reverseSpine,
           (b) => setDraft({ ...draft, reverseSpine: b }),
           "reverseSpine",
         )}
-        <div style={rowStyle}>
+        <div className="pg-row">
           <BlendTravelStrip
             us={stripUs}
             reversed={draft.reverseSpine}
             label={s.t(M.travel)}
           />
         </div>
-        <div style={mutedStyle} data-draw-blend-travel-note>
+        <div className="pg-panel-note" data-draw-blend-travel-note>
           {s.t(M.travelNote)}
         </div>
         {checkRow(
@@ -569,13 +551,13 @@ export function makeBlendPanel(host: BundleHost): {
           (b) => setDraft({ ...draft, reverseFrontToBack: b }),
           "reverseFrontToBack",
         )}
-        <div style={rowStyle}>
+        <div className="pg-row">
           <BlendPaintOrder
             reversed={draft.reverseFrontToBack}
             label={s.t(M.paintOrder)}
           />
         </div>
-        <div style={mutedStyle} data-draw-blend-order-note>
+        <div className="pg-panel-note" data-draw-blend-order-note>
           {s.t(draft.reverseFrontToBack ? M.orderNote : M.orderForwardNote)}
         </div>
         {checkRow(
@@ -586,11 +568,11 @@ export function makeBlendPanel(host: BundleHost): {
         )}
 
         {records.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           records.map((record) => (
             <div key={record.id} data-draw-blend-row={record.id}>
-              <div style={{ ...rowStyle, paddingTop: 8 }}>
+              <div className="pg-row">
                 <span
                   style={{
                     flex: 1,
@@ -605,7 +587,7 @@ export function makeBlendPanel(host: BundleHost): {
                 </span>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.updateHint)}
                   data-draw-blend-update
                   onClick={() =>
@@ -618,7 +600,7 @@ export function makeBlendPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.spineHint)}
                   data-draw-blend-spine
                   onClick={() =>
@@ -657,7 +639,7 @@ export function makeBlendPanel(host: BundleHost): {
                 </IconButton>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.keysHint)}
                   data-draw-blend-select
                   onClick={() =>
@@ -670,7 +652,7 @@ export function makeBlendPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.expandHint)}
                   data-draw-blend-expand
                   onClick={() =>
@@ -683,7 +665,7 @@ export function makeBlendPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.releaseHint)}
                   data-draw-blend-release
                   onClick={() =>
@@ -695,7 +677,7 @@ export function makeBlendPanel(host: BundleHost): {
                   {s.t(M.release)}
                 </button>
               </div>
-              <div style={mutedStyle}>
+              <div className="pg-panel-note">
                 {blendRowLabel(record, placed[record.id] ?? 0)}
               </div>
             </div>

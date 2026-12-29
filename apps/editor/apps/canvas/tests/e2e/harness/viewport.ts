@@ -248,19 +248,22 @@ export async function treeIds(
   }, kind);
 }
 
-/** Drag the mouse between two screen points (down → steps → up). */
+/** Drag the mouse between two screen points (down → steps → up); `hold` is
+ *  a key held from after the press to the release. */
 export async function dragMouse(
   page: Page,
   from: { x: number; y: number },
   to: { x: number; y: number },
-  opts: { steps?: number; settleMs?: number } = {},
+  opts: { steps?: number; settleMs?: number; hold?: string } = {},
 ): Promise<void> {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.waitForTimeout(40);
+  if (opts.hold) await page.keyboard.down(opts.hold);
   await page.mouse.move(to.x, to.y, { steps: opts.steps ?? 6 });
   await page.waitForTimeout(opts.settleMs ?? 120);
   await page.mouse.up();
+  if (opts.hold) await page.keyboard.up(opts.hold);
 }
 
 /** Poll until the React geometry mirror carries `count` items —

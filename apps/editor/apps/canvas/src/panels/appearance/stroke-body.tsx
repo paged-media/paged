@@ -106,8 +106,9 @@ export function StrokeBody() {
       >
         {elementSelection.length > 0 && (
           <span
+            data-badge=""
             data-stroke-path={open ? "open" : "closed"}
-            className="rounded-[4px] px-1.5 py-[1px] text-[10.5px]"
+            className="rounded-[4px] px-1.5 py-[1px] text-badge"
             style={{
               background: "var(--pg-muted)",
               color: "var(--pg-muted-fg)",

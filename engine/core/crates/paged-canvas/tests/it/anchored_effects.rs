@@ -122,7 +122,8 @@ fn place_with_look(m: &mut CanvasModel, look: Vec<Mutation>) {
         },
     ];
     ops.extend(look);
-    m.apply_mutation(&Mutation::Batch { ops }).expect("batch");
+    m.apply_mutation(&Mutation::Batch { ops, label: None })
+        .expect("batch");
 }
 
 fn frame(m: &CanvasModel) -> paged_model::AnchoredFrame {
@@ -326,7 +327,7 @@ fn a_mixed_pour_batch_binds_the_picture_and_its_look__feat__anchored_inline_obje
         },
     ];
     ops.extend(look());
-    m.apply_mutation(&Mutation::Batch { ops })
+    m.apply_mutation(&Mutation::Batch { ops, label: None })
         .expect("mixed batch");
     assert_eq!(frame(&m).opacity, Some(70.0));
     assert!(commands(&m)

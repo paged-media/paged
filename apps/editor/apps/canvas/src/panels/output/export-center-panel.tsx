@@ -246,31 +246,14 @@ export function ExportCenterPanel() {
         alignItems: "flex-start",
         // It opens in the 320 px right dock as often as in the centre, so
         // the gutters and the rows give way when it is narrow.
-        padding: "24px 16px",
+        padding: "var(--density-pad, 12px)",
       }}
     >
       <div
         style={{ width: "min(680px, 100%)", fontFamily: "var(--font-sans)" }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "space-between",
-            marginBottom: 4,
-          }}
-        >
-          <h2
-            style={{
-              fontSize: 15,
-              fontWeight: 600,
-              color: "var(--pg-fg)",
-              margin: 0,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {strings.t(M.title)}
-          </h2>
+        <div className="pg-panel-note">
+          <h2 className="sr-only">{strings.t(M.title)}</h2>
           <span className="pg-ui-xs">
             {loaded
               ? strings.t(M.outputsAvailable, { count: liveCount })
@@ -284,7 +267,7 @@ export function ExportCenterPanel() {
           {strings.t(M.intro)}
         </p>
         <LastUsedJob loaded={loaded} />
-        <h3 data-export-group="publication" style={groupHeading}>
+        <h3 data-export-group="publication" className="pg-panel-heading">
           {strings.t(M.publication)}
         </h3>
 
@@ -314,7 +297,7 @@ export function ExportCenterPanel() {
                     flexWrap: "wrap",
                     alignItems: "center",
                     gap: "8px 13px",
-                    padding: "13px 16px",
+                    padding: "10px 12px",
                     borderTop: i ? "1px solid var(--pg-border)" : "none",
                     cursor: "pointer",
                     background: sel ? "var(--selected-bg)" : "transparent",
@@ -327,7 +310,9 @@ export function ExportCenterPanel() {
                     style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
                   />
                   <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+                    <div
+                      style={{ fontSize: "var(--dock-text)", fontWeight: 500 }}
+                    >
                       {t.title}
                     </div>
                     <div className="pg-ui-xs" style={{ marginTop: 1 }}>
@@ -338,6 +323,8 @@ export function ExportCenterPanel() {
                     <span
                       style={{
                         display: "flex",
+                        flexWrap: "wrap",
+                        justifyContent: "flex-end",
                         alignItems: "center",
                         gap: 10,
                         marginLeft: "auto",
@@ -351,7 +338,6 @@ export function ExportCenterPanel() {
                         {r.label}
                       </StatusPill>
                       <CockpitBtn
-                        sm
                         primary
                         disabled={!loaded || running}
                         testId={`export-center-${t.id}`}
@@ -376,7 +362,7 @@ export function ExportCenterPanel() {
                 flexWrap: "wrap",
                 alignItems: "center",
                 gap: "8px 13px",
-                padding: "13px 16px",
+                padding: "10px 12px",
                 borderTop: "1px solid var(--pg-border)",
               }}
             >
@@ -386,7 +372,9 @@ export function ExportCenterPanel() {
                 style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
               />
               <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 500 }}>{e.title}</div>
+                <div style={{ fontSize: "var(--dock-text)", fontWeight: 500 }}>
+                  {e.title}
+                </div>
                 <div className="pg-ui-xs" style={{ marginTop: 1 }}>
                   {strings.t(M.fromPlugin, { extension: e.extension })}
                 </div>
@@ -394,6 +382,8 @@ export function ExportCenterPanel() {
               <span
                 style={{
                   display: "flex",
+                  flexWrap: "wrap",
+                  justifyContent: "flex-end",
                   alignItems: "center",
                   gap: 10,
                   marginLeft: "auto",
@@ -403,7 +393,6 @@ export function ExportCenterPanel() {
                   {loaded ? strings.t(M.ready) : strings.t(M.noDocument)}
                 </StatusPill>
                 <CockpitBtn
-                  sm
                   primary
                   disabled={!loaded || pluginBusy === e.id}
                   testId={`export-center-plugin-${e.id}`}
@@ -418,18 +407,18 @@ export function ExportCenterPanel() {
           ))}
         </div>
 
-        <h3 data-export-group="assets" style={groupHeading}>
+        <h3 data-export-group="assets" className="pg-panel-heading">
           {strings.t(M.assets)}
         </h3>
         <div style={tableStyle}>
-          <div data-export-assets style={rowStyle}>
+          <div data-export-assets className="pg-row">
             <Icon
               name="ui-export"
               size={19}
               style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
             />
             <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+              <div style={{ fontSize: "var(--dock-text)", fontWeight: 500 }}>
                 {strings.t(M.assetExport)}
               </div>
               <div className="pg-ui-xs" style={{ marginTop: 1 }}>
@@ -437,7 +426,6 @@ export function ExportCenterPanel() {
               </div>
             </div>
             <CockpitBtn
-              sm
               disabled={!loaded}
               testId="export-center-assets"
               onClick={() =>
@@ -451,7 +439,7 @@ export function ExportCenterPanel() {
           </div>
         </div>
 
-        <h3 data-export-group="source" style={groupHeading}>
+        <h3 data-export-group="source" className="pg-panel-heading">
           {strings.t(M.source)}
         </h3>
         <div style={tableStyle}>
@@ -479,7 +467,9 @@ export function ExportCenterPanel() {
                   style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
                 />
                 <div style={{ flex: "1 1 160px", minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 500 }}>
+                  <div
+                    style={{ fontSize: "var(--dock-text)", fontWeight: 500 }}
+                  >
                     {e.title}
                   </div>
                   <div className="pg-ui-xs" style={{ marginTop: 1 }}>
@@ -487,7 +477,6 @@ export function ExportCenterPanel() {
                   </div>
                 </div>
                 <CockpitBtn
-                  sm
                   primary
                   disabled={pluginBusy === e.id}
                   testId={`export-center-plugin-${e.id}`}
@@ -549,15 +538,6 @@ export function ExportCenterPanel() {
   );
 }
 
-const groupHeading = {
-  margin: "14px 0 6px",
-  fontSize: 10.5,
-  fontWeight: 600,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  color: "var(--pg-muted-fg)",
-} as const;
-
 const tableStyle = {
   borderRadius: "var(--radius-xl)",
   border: "1px solid var(--pg-border)",
@@ -570,5 +550,5 @@ const rowStyle = {
   flexWrap: "wrap",
   alignItems: "center",
   gap: "8px 13px",
-  padding: "13px 16px",
+  padding: "10px 12px",
 } as const;

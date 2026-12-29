@@ -753,7 +753,7 @@ export function useProviderFirstMutate(): (
       // it goes through the shared registry (ONE batch = one undo step),
       // exactly like a schema-driven field's commit.
       if (model && objectOps && objectOps.length > 0) {
-        const r = await model.objects.batch(objectOps, { label: mutation.op });
+        const r = await model.objects.batch(objectOps);
         return r.applied
           ? { applied: true, provider: null }
           : {

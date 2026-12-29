@@ -135,7 +135,7 @@ const HOST_MENU = [
   "Edit/Settings/Tab hides panels (InDesign)",
   "Edit/Settings/Panel-hide shortcut…",
   // Direct Layout ST — the settings directory.
-  "Edit/Settings…",
+  "Edit/Settings/All settings…",
   // Editor ADRs 1208 and 1209 — the workspace's switch, the density
   // presets and the Focus workspace.
   "Edit/Settings/Adapt the workspace to the window",

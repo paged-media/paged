@@ -66,7 +66,6 @@ import { TEXT_CONTEXTS } from "./text/kit";
 
 const M = defineMessages("app.hostControls", {
   start: "Start",
-  newDocument: "New document",
   open: "Open",
   openRecent: "Open recent",
   help: "Keyboard shortcuts",
@@ -174,11 +173,7 @@ function controls(): ControlContribution[] {
     ...rest,
   });
   return [
-    // 09.01 — no document.
-    c("new", "start", t(M.newDocument), [BAR_CONTEXT.empty], {
-      type: "action",
-      command: "paged.file.newDialog",
-    }),
+    // 09.01 — no document. New document stands on the empty canvas, once.
     c("open", "start", t(M.open), [BAR_CONTEXT.empty], {
       type: "action",
       command: "paged.file.openIdml",

@@ -203,6 +203,7 @@ fn an_unknown_composer_is_refused_on_the_wire() {
                     value: V::Text("HL Mystery".into()),
                 },
             ],
+            label: None,
         })
         .is_err());
     assert_eq!(

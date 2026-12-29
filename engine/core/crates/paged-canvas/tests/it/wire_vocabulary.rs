@@ -100,7 +100,10 @@ fn the_roster_is_whole() {
 /// the macro wired both outputs to the same list.
 #[test]
 fn an_instance_names_itself_from_the_roster() {
-    let m = Mutation::Batch { ops: Vec::new() };
+    let m = Mutation::Batch {
+        ops: Vec::new(),
+        label: None,
+    };
     assert!(
         MUTATION_NAMES.contains(&m.discriminant()),
         "{} is not in the roster it was generated with",

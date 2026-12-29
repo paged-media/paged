@@ -21,6 +21,7 @@ import { describe, expect, it } from "bun:test";
 import {
   INDESIGN_GRAPHIC_PAINT,
   graphicPaintFromStyle,
+  newObjectPaint,
   resolveGraphicPaint,
   withGraphicPaint,
 } from "../src/index.ts";
@@ -28,14 +29,32 @@ import {
 const STYLE = { fill: "Color/Paper", stroke: "Color/Black", strokeWeight: 4 };
 
 describe("resolveGraphicPaint", () => {
-  it("document defaults of its own: no paint (the engine applies them)", () => {
-    for (const meta of [
-      { defaultFillColor: "Color/Black" },
-      { defaultStrokeColor: "Color/Black" },
-      { defaultStrokeWeight: 2 },
-    ]) {
-      expect(resolveGraphicPaint(meta, STYLE)).toBeNull();
-    }
+  it("writes only what the document has no default for (the engine applies the rest)", () => {
+    // A fill chosen for new objects leaves the stroke as it was.
+    expect(
+      resolveGraphicPaint({ defaultFillColor: "Color/Yellow" }, null),
+    ).toEqual({ fill: null, stroke: "Color/Black", strokeWeight: 1 });
+    expect(resolveGraphicPaint({ defaultStrokeWeight: 2 }, null)).toEqual({
+      fill: null,
+      stroke: "Color/Black",
+      strokeWeight: null,
+    });
+    expect(
+      resolveGraphicPaint({ defaultStrokeColor: "Color/Red" }, STYLE),
+    ).toEqual({ fill: "Color/Paper", stroke: null, strokeWeight: 4 });
+    expect(
+      resolveGraphicPaint({ defaultStrokeColor: "Swatch/None" }, null)?.stroke,
+    ).toBeNull();
+    expect(
+      resolveGraphicPaint(
+        {
+          defaultFillColor: "Color/Red",
+          defaultStrokeColor: "Color/Red",
+          defaultStrokeWeight: 2,
+        },
+        STYLE,
+      ),
+    ).toBeNull();
   });
 
   it("the document's style wins; without one, InDesign's values", () => {
@@ -46,6 +65,28 @@ describe("resolveGraphicPaint", () => {
       stroke: "Color/Black",
       strokeWeight: 1,
     });
+  });
+});
+
+describe("newObjectPaint", () => {
+  it("is what a shape drawn now looks like, part by part", () => {
+    expect(newObjectPaint(null, null)).toEqual(INDESIGN_GRAPHIC_PAINT);
+    expect(newObjectPaint({}, STYLE)).toEqual(STYLE);
+    expect(newObjectPaint({ defaultFillColor: "Color/Yellow" }, null)).toEqual({
+      fill: "Color/Yellow",
+      stroke: "Color/Black",
+      strokeWeight: 1,
+    });
+    expect(
+      newObjectPaint(
+        { defaultStrokeColor: "Swatch/None", defaultStrokeWeight: 0 },
+        STYLE,
+      ),
+    ).toEqual({ fill: "Color/Paper", stroke: null, strokeWeight: 0 });
+    // A style that names no weight is drawn at 1 pt.
+    expect(
+      newObjectPaint(null, { ...STYLE, strokeWeight: null }).strokeWeight,
+    ).toBe(1);
   });
 });
 

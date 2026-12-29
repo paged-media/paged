@@ -27,6 +27,7 @@ import { createBundleHost } from "@paged-media/plugin-sdk";
 import type { PluginManifest } from "@paged-media/plugin-api";
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
+import { draftCopyFor } from "../src/draft-copy";
 import { createImageSession } from "../src/session";
 import { sha256Hex } from "@paged-media/helpers";
 import {
@@ -62,6 +63,67 @@ function setup() {
   fake.emitSelection([{ kind: "rectangle", id: "u1" }]);
   return fake;
 }
+
+describe("the copy of a picture not applied yet (editor ADR 1204)", () => {
+  it("holds the layers, writes nothing to the document, and gives them back to a later session", async () => {
+    const fake = setup();
+    const a = open(fake);
+    await a.session.ingestSelection();
+    const kept = draftCopyFor(a.session, async () => undefined);
+    expect(kept.revision()).toBe(0);
+    expect(await kept.take()).toBeNull();
+
+    await a.session.addLayer("Top");
+    a.session.setLayerName(1, "Highlights");
+    const first = kept.revision();
+    expect(first).not.toBe(0);
+    await a.session.setLayerVisible(1, false);
+    expect(kept.revision()).not.toBe(first);
+
+    const mutations = fake.mutations.length;
+    const parts = fake.parts.size;
+    const bytes = (await kept.take())!;
+    expect(bytes.length).toBeGreaterThan(0);
+    expect(fake.mutations).toHaveLength(mutations);
+    expect(fake.parts.size).toBe(parts);
+    expect(a.session.state().uncommitted).toBe(true);
+    // The editor crashed: nothing was applied.
+    a.session.dispose();
+    a.handle.dispose();
+
+    const b = open(fake);
+    let entered = false;
+    const back = draftCopyFor(b.session, async () => {
+      entered = await b.session.ingestSelection();
+    });
+    expect(await back.restore(bytes)).toBe(true);
+    expect(entered).toBe(true);
+    const { layers, uncommitted } = b.session.state();
+    expect(layers.layers.map((l) => [l.name, l.visible])).toEqual([
+      ["Background", true],
+      ["Highlights", false],
+    ]);
+    // It waits to be applied, as it did, and can be.
+    expect(uncommitted).toBe(true);
+    expect(back.revision()).not.toBe(0);
+    expect(fake.mutations).toHaveLength(mutations);
+    expect(await b.session.commitToDocument()).toBe(true);
+    expect(back.revision()).toBe(0);
+    b.session.dispose();
+    b.handle.dispose();
+  });
+
+  it("bytes that are not a copy change nothing", async () => {
+    const fake = setup();
+    const a = open(fake);
+    const copy = draftCopyFor(a.session, () => a.session.ingestSelection());
+    expect(await copy.restore(new Uint8Array(40))).toBe(false);
+    expect(a.session.state().uncommitted).toBe(false);
+    expect(a.session.state().layers.layers).toHaveLength(1);
+    a.session.dispose();
+    a.handle.dispose();
+  });
+});
 
 describe("commit to the document, and reopen", () => {
   it("stores the layers, bakes the composite into the frame, and reopens them", async () => {

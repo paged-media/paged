@@ -35,7 +35,6 @@
 import {
   Icon,
   ObjectFieldFrame,
-  TogglePill,
   useCollection,
   useObjectBinding,
   useObjectModel,
@@ -45,7 +44,7 @@ import {
   type ObjectField,
 } from "@paged-media/shell";
 import type { Value } from "@paged-media/client";
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, SwitchRow, Segments } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.outputSection", {
@@ -133,20 +132,13 @@ function FillRuleRow({ field }: { field: ObjectField }) {
   return (
     <ObjectFieldFrame field={field}>
       <div
-        className="flex items-center justify-between py-[6px]"
+        className="pg-field"
         data-fill-rule-row=""
         data-mixed={current === null ? "" : undefined}
       >
-        <span className="text-xs" style={{ color: "var(--pg-fg)" }}>
-          {strings.t(M.fillRule)}
-        </span>
-        <div
-          role="group"
-          aria-label={strings.t(M.fillRule)}
-          className="inline-flex overflow-hidden rounded-[6px] border border-input"
-          style={{ opacity: inert ? 0.55 : 1 }}
-        >
-          {FILL_RULES.map((opt, i) => {
+        <span className="pg-field-name">{strings.t(M.fillRule)}</span>
+        <Segments label={strings.t(M.fillRule)} data-tight="">
+          {FILL_RULES.map((opt) => {
             const active = current === opt.value;
             const label = strings.t(M[opt.label]);
             return (
@@ -157,19 +149,6 @@ function FillRuleRow({ field }: { field: ObjectField }) {
                 data-fill-rule={opt.value}
                 aria-label={label}
                 title={label}
-                className="flex h-[26px] w-[32px] cursor-pointer items-center justify-center border-0 disabled:cursor-default"
-                style={{
-                  borderRight:
-                    i < FILL_RULES.length - 1
-                      ? "1px solid var(--pg-border)"
-                      : "none",
-                  background: active
-                    ? "var(--chrome-slot-active)"
-                    : "var(--pg-bg)",
-                  color: active
-                    ? "var(--chrome-icon-active)"
-                    : "var(--pg-muted-fg)",
-                }}
                 onClick={() => {
                   if (active) return;
                   field.onCommit?.({ type: "text", value: opt.value } as Value);
@@ -179,7 +158,7 @@ function FillRuleRow({ field }: { field: ObjectField }) {
               </Segment>
             );
           })}
-        </div>
+        </Segments>
       </div>
     </ObjectFieldFrame>
   );
@@ -203,7 +182,7 @@ function ReversePathButton() {
         onClick={() => {
           void registries.commands.invoke(REVERSE_PATH_COMMAND_ID);
         }}
-        className="h-[26px] rounded-[6px] border border-input px-2 text-[11px] disabled:opacity-55"
+        className="pg-outline-button"
       >
         {strings.t(M.reversePath)}
       </button>
@@ -233,21 +212,15 @@ function CheckRow({
 }) {
   return (
     <ObjectFieldFrame field={field}>
-      <label
-        className="flex items-center justify-between py-[6px]"
-        data-check-row={row}
-        data-seam={seam ? "true" : undefined}
-      >
-        <span className="text-xs" style={{ color: "var(--pg-fg)" }}>
-          {label}
-        </span>
-        <TogglePill
+      <div data-check-row={row} data-seam={seam ? "true" : undefined}>
+        <SwitchRow
+          label={label}
           checked={on}
           mixed={mixed}
           disabled={seam || disabled}
-          onToggle={onToggle}
+          onChange={onToggle}
         />
-      </label>
+      </div>
     </ObjectFieldFrame>
   );
 }
@@ -292,7 +265,7 @@ function OverprintPreviewButton() {
         onClick={() => {
           void registries.commands.invoke(OVERPRINT_PREVIEW_COMMAND_ID);
         }}
-        className="h-[26px] rounded-[6px] border border-input px-2 text-[11px]"
+        className="pg-outline-button"
       >
         {strings.t(M.previewOverprint)}
       </button>
@@ -322,22 +295,21 @@ function LayerVisibilityRow() {
   const visible = layer.visible !== false;
   return (
     <div data-output-layer={layer.selfId}>
-      <label
-        className="flex items-center justify-between py-[6px]"
-        data-check-row="Layer visibility"
-      >
-        <span className="text-xs" style={{ color: "var(--pg-fg)" }}>
-          {strings.t(M.layerVisibility)}
-          {layer.name ? (
-            <span style={{ color: "var(--pg-muted-fg)" }}>
-              {` · ${layer.name}`}
-            </span>
-          ) : null}
-        </span>
-        <TogglePill
+      <div data-check-row="Layer visibility">
+        <SwitchRow
+          label={
+            <>
+              {strings.t(M.layerVisibility)}
+              {layer.name ? (
+                <span style={{ color: "var(--pg-muted-fg)" }}>
+                  {` · ${layer.name}`}
+                </span>
+              ) : null}
+            </>
+          }
           checked={visible}
           disabled={!model}
-          onToggle={(next) => {
+          onChange={(next) => {
             void model?.objects.set(
               `layer:${layer.selfId}`,
               "layerVisible",
@@ -346,9 +318,9 @@ function LayerVisibilityRow() {
             );
           }}
         />
-      </label>
+      </div>
       <div
-        className="pb-1 text-[11px]"
+        className="pb-1 text-note"
         style={{ color: "var(--pg-muted-fg)" }}
         data-output-layer-note=""
       >
@@ -368,7 +340,7 @@ export function OutputSection({ layer = true }: { layer?: boolean }) {
   const fillOn = unwrapBool(fill.value) === true;
   return (
     <div className="flex flex-col" data-output-section="">
-      <div className="pg-label mb-1">{strings.t(M.printAndExport)}</div>
+      <div className="pg-panel-heading mb-1">{strings.t(M.printAndExport)}</div>
       <BoolRow field={np} row="Nonprinting" label={strings.t(M.exclude)} />
       <BoolRow
         field={fill}
@@ -382,7 +354,7 @@ export function OutputSection({ layer = true }: { layer?: boolean }) {
       />
       {strokeOn || fillOn ? (
         <div
-          className="pb-1 text-[11px]"
+          className="pb-1 text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-overprint-note=""
         >

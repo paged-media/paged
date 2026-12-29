@@ -35,6 +35,7 @@
 // is made knowing which file it is.
 
 import { useStrings } from "@paged-media/strings";
+import { fileNameOf } from "@paged-media/panel-kit";
 import type { ElementId, LinkSummary } from "@paged-media/client";
 
 import { useCollection } from "../catalog/use-collection";
@@ -211,17 +212,6 @@ function OriginalLink({ frame }: { frame: ElementId }) {
       {strings.t(FRAME_CONTENT.originalLink, { name })}
     </span>
   );
-}
-
-/** The last segment of a link's path or URL, decoded where it can be. */
-export function fileNameOf(uri: string): string {
-  const path = uri.replace(/[?#].*$/, "").replace(/[\\/]+$/, "");
-  const last = path.split(/[\\/]/).pop() ?? path;
-  try {
-    return decodeURIComponent(last) || uri;
-  } catch {
-    return last || uri;
-  }
 }
 
 const linkStyle: React.CSSProperties = {

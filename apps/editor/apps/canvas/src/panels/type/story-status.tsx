@@ -41,10 +41,10 @@
 // story, and leaves the chain and its last frame to the detail's reading
 // order.
 
+import { SwitchRow } from "@paged-media/panel-kit";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
-  TogglePill,
   displayName,
   fieldValueOf,
   liveSetting,
@@ -228,7 +228,7 @@ export function StoryStatus(props: {
       className="flex items-baseline justify-between gap-3"
       data-story-fact={attr}
     >
-      <span className="pg-label">{label}</span>
+      <span className="pg-field-name">{label}</span>
       <span className="pg-mono-meta text-right" data-story-fact-value="">
         {value}
       </span>
@@ -280,7 +280,7 @@ export function StoryStatus(props: {
       <div title={strings.t(M.showLastPortTitle)}>
         <button
           type="button"
-          className="pg-ui-xs rounded border border-input px-2 py-1"
+          className="pg-outline-button"
           data-story-show-last-port=""
           disabled={!last}
           onClick={() => {
@@ -298,32 +298,26 @@ export function StoryStatus(props: {
           {strings.t(M.showLastPort)}
         </button>
       </div>
-      <div
-        className="-mx-3 mt-1 border-t border-input px-3 pt-2"
-        data-story-growth=""
-      >
-        <div className="pg-label mb-1">{strings.t(M.growth)}</div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="pg-ui-xs">{strings.t(M.addPages)}</span>
-          <TogglePill
-            testId="story-status-grow"
-            label={strings.t(M.addPages)}
-            checked={growOn}
-            disabled={grow.commit == null}
-            onToggle={(on) => {
-              if (!on) return void grow.commit?.(false);
-              // The rule and the allowance together: one undo step.
-              void client
-                .mutate({
-                  op: "setFlowGrowRule",
-                  args: { storyId, grow: true, maxPages: preferred },
-                })
-                .catch(() => {});
-            }}
-          />
-        </div>
-        <div className="mt-1 grid grid-cols-[1fr_96px] items-center gap-3">
-          <span className="pg-ui-xs">
+      <div className="-mx-3 mt-1 pg-rule-top px-3 pt-2" data-story-growth="">
+        <div className="pg-panel-heading mb-1">{strings.t(M.growth)}</div>
+        <SwitchRow
+          data-toggle-switch="story-status-grow"
+          label={strings.t(M.addPages)}
+          checked={growOn}
+          disabled={grow.commit == null}
+          onChange={(on) => {
+            if (!on) return void grow.commit?.(false);
+            // The rule and the allowance together: one undo step.
+            void client
+              .mutate({
+                op: "setFlowGrowRule",
+                args: { storyId, grow: true, maxPages: preferred },
+              })
+              .catch(() => {});
+          }}
+        />
+        <div className="pg-field mt-1">
+          <span className="pg-field-name">
             {strings.t(M.allowance)}{" "}
             <span
               className="text-muted-foreground"

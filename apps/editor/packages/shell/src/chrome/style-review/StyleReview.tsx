@@ -128,7 +128,7 @@ export function StyleReviewPanel({
         borderBottom: "1px solid var(--pg-border)",
       }}
     >
-      <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+      <span style={{ fontSize: "var(--dock-text)", fontWeight: 600 }}>
         {strings.t(STYLE_REVIEW.title, { style: styleName(state) })}
       </span>
       <span className="pg-ui-xs">{strings.t(STYLE_REVIEW.shared)}</span>
@@ -178,7 +178,6 @@ export function StyleReviewPanel({
       )}
       <div style={{ display: "flex", gap: 6 }}>
         <Btn
-          sm
           primary
           testId="style-review-update"
           disabled={state.draft.length === 0}
@@ -186,11 +185,7 @@ export function StyleReviewPanel({
         >
           {strings.t(STYLE_REVIEW.update)}
         </Btn>
-        <Btn
-          sm
-          testId="style-review-cancel"
-          onClick={() => void review.cancel()}
-        >
+        <Btn testId="style-review-cancel" onClick={() => void review.cancel()}>
           {strings.t(STYLE_REVIEW.cancel)}
         </Btn>
       </div>
@@ -240,7 +235,7 @@ function ImpactLines({
           style={{ display: "flex", gap: 6, alignItems: "center" }}
         >
           {strings.t(STYLE_REVIEW.checking)}
-          <Btn sm testId="style-review-stop" onClick={() => review.stopCheck()}>
+          <Btn testId="style-review-stop" onClick={() => review.stopCheck()}>
             {strings.t(STYLE_REVIEW.stop)}
           </Btn>
         </span>
@@ -262,7 +257,6 @@ function ImpactLines({
         >
           {strings.t(STYLE_REVIEW.stale)}
           <Btn
-            sm
             testId="style-review-check-again"
             onClick={() => {
               const last = state.draft.find((c) => c.path === state.impactPath);

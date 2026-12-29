@@ -107,6 +107,8 @@ test.describe("Design system — theme", () => {
     await openCanvas(page);
     const loaded = await page.evaluate(async () => {
       await document.fonts.ready;
+      // Nothing on the first screen is set in the code face: ask for it.
+      await document.fonts.load("12px 'IBM Plex Mono'");
       return {
         sans: document.fonts.check("13px 'IBM Plex Sans'"),
         mono: document.fonts.check("12px 'IBM Plex Mono'"),

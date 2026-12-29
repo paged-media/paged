@@ -460,7 +460,7 @@ fn a_second_import_reuses_its_swatches() {
     import(&mut m, &page, svg, &at_origin());
     let n = m.scene().palette.colors.len();
     let plan = m.svg_import_plan(&page, svg.as_bytes(), &at_origin());
-    let Some(Mutation::Batch { ops }) = &plan.mutation else {
+    let Some(Mutation::Batch { ops, .. }) = &plan.mutation else {
         panic!("a batch")
     };
     assert!(!ops

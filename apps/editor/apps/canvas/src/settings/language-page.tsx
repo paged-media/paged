@@ -152,7 +152,12 @@ export function LanguagePage() {
           }
         />
       </SettingRow>
-      <p style={{ fontSize: 11, color: "var(--pg-text-secondary)" }}>
+      <p
+        style={{
+          fontSize: "var(--dock-text-2)",
+          color: "var(--pg-text-secondary)",
+        }}
+      >
         {t(M.textLanguage)}
       </p>
     </>

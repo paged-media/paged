@@ -57,6 +57,7 @@ import type {
   StorySummary,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import {
   rememberReturnView,
   setIssueActivator,
@@ -92,16 +93,6 @@ const M = defineMessages("app.publicationIssues", {
 
 /** The panel that lists the issues with their fixes. */
 export const HEALTH_PANEL = "paged.publication-health";
-
-function fileName(uri: string): string {
-  const path = uri.replace(/[?#].*$/, "");
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  try {
-    return decodeURIComponent(name) || uri;
-  } catch {
-    return name || uri;
-  }
-}
 
 /** The "Placed links" count Publication health and the document map show:
  *  every placed picture, an embedded one included (engine ADR 1313; UX
@@ -270,7 +261,7 @@ export function usePublicationIssuesSource(): void {
   const cmyk = (meta?.colorMode ?? "").toLowerCase() === "cmyk";
   for (const l of links ?? []) {
     const element = hostElement(l) ?? undefined;
-    const name = fileName(l.uri);
+    const name = fileNameOf(l.uri);
     if (l.status === "missing")
       pending.push({
         id: `missing-link:${l.hostSelfId}`,

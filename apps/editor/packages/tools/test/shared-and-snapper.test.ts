@@ -261,7 +261,7 @@ describe("the graphic default and the post-insert flow", () => {
     ).toEqual({ op: "deletePage", args: { pageId: "p" } });
   });
 
-  it("graphicPaintFor: InDesign's default without a style; null when the document has defaults", async () => {
+  it("graphicPaintFor: InDesign's default without a style; only what the document names no default for", async () => {
     expect(await graphicPaintFor(harness().fake.shell.client as never)).toEqual(
       INDESIGN_GRAPHIC_PAINT,
     );
@@ -270,7 +270,7 @@ describe("the graphic default and the post-insert flow", () => {
         harness({ documentMeta: { defaultFillColor: "x" } }).fake.shell
           .client as never,
       ),
-    ).toBeNull();
+    ).toEqual({ fill: null, stroke: "Color/Black", strokeWeight: 1 });
   });
 
   it("mutateAndSelect: a refusal reaches onRefused and selects nothing; a transport error resolves null", async () => {

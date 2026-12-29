@@ -38,7 +38,12 @@ import { useContextWorkspace } from "../catalog/binding-providers";
 import { guideSpan } from "../cockpit/canvas-frame/page-layout";
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { baseToPage, workspaceDocRect } from "../state/context-workspace";
-import { useOptionalGuideDrag } from "../state/guide-drag-context";
+import { guidePress, useOptionalGuideDrag } from "../state/guide-drag-context";
+import {
+  DIRECT_SELECT_TOOL_ID,
+  SELECT_TOOL_ID,
+  useOptionalTool,
+} from "../state/tool-context";
 
 /** Screen-space hit tolerance for grabbing a placed guide, px. The
  *  controller converts to doc-space via the camera so the grab zone
@@ -101,6 +106,7 @@ function WorkspaceGuides(props: OverlayProps) {
                   cursor: vertical ? "ew-resize" : "ns-resize",
                 }}
                 onPointerDown={(e) => {
+                  if (e.button !== 0) return;
                   e.preventDefault();
                   e.stopPropagation();
                   gd.beginMove(
@@ -112,6 +118,7 @@ function WorkspaceGuides(props: OverlayProps) {
                       position: local,
                     },
                     "workspace",
+                    guidePress(e),
                   );
                 }}
               />
@@ -125,6 +132,8 @@ function WorkspaceGuides(props: OverlayProps) {
 
 function GuideOverlayRender(props: OverlayProps) {
   const gd = useOptionalGuideDrag();
+  const tool = useOptionalTool()?.effectiveTool ?? SELECT_TOOL_ID;
+  const selecting = tool === SELECT_TOOL_ID || tool === DIRECT_SELECT_TOOL_ID;
   // Guides are an editing aid: the overlay host hides them when the aid
   // is off or the view is a proof (state/editing-aids.ts).
   if (!gd) return null;
@@ -175,25 +184,31 @@ function GuideOverlayRender(props: OverlayProps) {
             {/* wider transparent grab line — starts a move drag.
                 `pointerEvents: stroke` re-enables hit-testing on
                 this line only (the host SVG is pointer-events:none),
-                same affordance pattern as the resize handles. */}
-            <line
-              data-guide-hit={guide.orientation}
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              stroke="transparent"
-              strokeWidth={grab * 2}
-              style={{
-                pointerEvents: "stroke",
-                cursor: vertical ? "ew-resize" : "ns-resize",
-              }}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                beginMove(guide);
-              }}
-            />
+                same affordance pattern as the resize handles. Only a
+                selection tool takes a guide, and a locked one stays: any
+                other press near a guide is the tool's (editor ADR 1260). */}
+            {selecting && !guide.locked && (
+              <line
+                data-guide-hit={guide.orientation}
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke="transparent"
+                strokeWidth={grab * 2}
+                style={{
+                  pointerEvents: "stroke",
+                  cursor: vertical ? "ew-resize" : "ns-resize",
+                  touchAction: "none",
+                }}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  beginMove(guide, "page", guidePress(e));
+                }}
+              />
+            )}
           </g>
         );
       })}

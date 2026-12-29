@@ -92,6 +92,36 @@ export type SegmentProps = {
   pressed: boolean;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-pressed">;
 
+/** Set by `Segments`: the group draws its segments. */
+const SegmentsContext = React.createContext(false);
+
+export type SegmentsProps = {
+  /** What is chosen, in words ("Fill rule"); absent where the row's label
+   *  names the group. */
+  label?: string;
+  /** `choice` (default): one value of a property, joined segments.
+   *  `views`: what a list shows (Used, Substituted), the look of tabs. */
+  look?: "choice" | "views";
+} & Omit<React.HTMLAttributes<HTMLDivElement>, "role" | "aria-label">;
+
+/** A row of `Segment`s in the one look (the shell's `.pg-segments` and
+ *  `.pg-switch`, editor ADR 1251). */
+export function Segments(props: SegmentsProps): React.ReactElement {
+  const { label, look = "choice", className, ...rest } = props;
+  return (
+    <SegmentsContext value={true}>
+      <div
+        {...rest}
+        role="group"
+        aria-label={label}
+        className={[look === "views" ? "pg-switch" : "pg-segments", className]
+          .filter(Boolean)
+          .join(" ")}
+      />
+    </SegmentsContext>
+  );
+}
+
 /** The mark of the segment that is on, beside whatever tint a panel gives
  *  it (Direct Layout 11.09): a bar along its foot, in the caption's own
  *  colour. A shape, not a hue, so the pressed segment still reads in
@@ -105,15 +135,20 @@ export const SEGMENT_PRESSED_MARK = "inset 0 -2px 0 0 currentColor";
 
 /** One segment of a toggle group: `aria-pressed` and `data-active`
  *  ("true" / "false") follow `pressed`, and the segment that is on wears
- *  the pressed mark ({@link SEGMENT_PRESSED_MARK}) unless the caller
- *  draws its own shadow. */
+ *  the pressed mark ({@link SEGMENT_PRESSED_MARK}) unless the caller or
+ *  its `Segments` group draws its own. */
 export function Segment(props: SegmentProps): React.ReactElement {
   const { pressed, type, style, ...rest } = props;
+  const grouped = React.useContext(SegmentsContext);
   return (
     <button
       type={type ?? "button"}
       {...rest}
-      style={pressed ? { boxShadow: SEGMENT_PRESSED_MARK, ...style } : style}
+      style={
+        pressed && !grouped
+          ? { boxShadow: SEGMENT_PRESSED_MARK, ...style }
+          : style
+      }
       aria-pressed={pressed}
       data-active={pressed ? "true" : "false"}
       data-kit-segment=""
@@ -163,6 +198,9 @@ export type ChoiceRowProps = {
   checked: boolean;
   /** Choose this row (a click, Enter or Space). */
   onChoose: () => void;
+  /** Whether the row shows a radio mark in front: for rows of text, where
+   *  nothing else says which one is chosen. */
+  mark?: boolean;
 } & Omit<
   React.HTMLAttributes<HTMLDivElement>,
   "role" | "aria-checked" | "onClick"
@@ -186,9 +224,10 @@ function onNestedControl(target: EventTarget, row: Element): boolean {
  *  (focus only: the arrows never choose). A key pressed, or a click, on a
  *  control inside the row stays that control's. */
 export function ChoiceRow(props: ChoiceRowProps): React.ReactElement {
-  const { checked, onChoose, onKeyDown, tabIndex, ...rest } = props;
+  const { checked, onChoose, mark, onKeyDown, tabIndex, ...rest } = props;
   return (
     <div
+      data-choice-mark={mark ? "" : undefined}
       {...rest}
       role="radio"
       aria-checked={checked}

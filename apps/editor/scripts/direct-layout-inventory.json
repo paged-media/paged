@@ -1855,7 +1855,7 @@
       "track": "FC",
       "phase": "B",
       "status": "done",
-      "observed": "TogglePill (`role=switch`, `aria-checked`)",
+      "observed": "SwitchRow (`role=switch`, `aria-checked`)",
       "delta": "Mixed only as `data-mixed` (verify the announcement)."
     },
     {

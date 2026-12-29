@@ -26,7 +26,7 @@
 // 80): consecutive writes with one key are ONE undo step. The release
 // writes the final value with the key and ends the run (`endCoalesce`).
 // Escape, a lost pointer or a release where the scrub began ends the run
-// and undoes its one step, so the document is as it was.
+// and withdraws its one step, so the document and Redo are as they were.
 //
 // Writes run one at a time, in order (an object-model write plans before it
 // sends, and a preview that planned slower than the release must not land
@@ -44,7 +44,7 @@ import { useState } from "react";
 
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 
-type CoalesceClient = Pick<CanvasClient, "endCoalesce" | "undo">;
+type CoalesceClient = Pick<CanvasClient, "endCoalesce" | "withdrawStep">;
 
 /** A write: it sends the value with the scrub's coalesce key (null for a
  *  typed commit), and may answer a promise the next write waits for. */
@@ -154,8 +154,9 @@ export function createPreviewCommitter(
       dropFrame();
       pending = null;
       void endRun(key).then(async (step) => {
-        // The run's one step goes back: the document is as it was.
-        if (wrote.delete(key) && step !== null) await client.undo();
+        // The run's one step goes back: the document is as it was, and
+        // Redo does not offer a value that was only tried.
+        if (wrote.delete(key) && step !== null) await client.withdrawStep(step);
       });
     },
   };

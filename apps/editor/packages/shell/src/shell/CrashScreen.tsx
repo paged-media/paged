@@ -98,12 +98,12 @@ const screenStyle: React.CSSProperties = {
   margin: "0 auto",
   padding: "48px 16px",
   color: "var(--fg)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const stackStyle: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   overflow: "auto",
   whiteSpace: "pre-wrap",
 };

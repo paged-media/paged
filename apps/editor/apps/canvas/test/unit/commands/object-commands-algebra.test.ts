@@ -451,10 +451,13 @@ describe("paged.object — the keyboard guards", () => {
           },
         }),
       ).toBe(false);
-      // Path-edit mode: Backspace is an anchor.
-      expect(applies({ ...root, selection: { pathEditMode: true } })).toBe(
-        false,
-      );
+      // Path-edit mode with an anchor chosen: Backspace is the anchor's.
+      expect(
+        applies({
+          ...root,
+          selection: { pathEditMode: true, selectedAnchors: [1] },
+        }),
+      ).toBe(false);
     }
   });
 

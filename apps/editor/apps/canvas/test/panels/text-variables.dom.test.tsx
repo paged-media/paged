@@ -271,6 +271,7 @@ describe("Text Variables (paged.text-variables)", () => {
       {
         op: "batch",
         args: {
+          label: "Apply to all uses",
           ops: [
             {
               op: "set",

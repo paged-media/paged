@@ -44,6 +44,7 @@ export const FIELD = defineMessages("shell.field", {
 export const BIND = defineMessages("shell.bind", {
   title: "Bind {property} to data",
   query: "Records",
+  mode: "How the value is bound",
   modeField: "Field",
   modeRules: "Rules",
   modeMap: "Map",

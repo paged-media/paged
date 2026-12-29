@@ -145,26 +145,37 @@ describe("Segmented choices (DL-11.09)", () => {
     expect(pressed()).toEqual(["range"]);
 
     // In grayscale: the pressed segment carries a shape the others lack,
-    // the bar along its foot, beside its tint.
-    expect(segment("range").style.boxShadow).toBe(SEGMENT_PRESSED_MARK);
-    for (const v of ["all", "current"] as const)
-      expect(segment(v).style.boxShadow).toBe("");
+    // the bar along its foot, beside its tint. The shell's sheet draws the
+    // group (`.pg-segments`).
+    const docks = readFileSync(
+      join(import.meta.dir, "..", "..", "src", "styles", "docks.css"),
+      "utf8",
+    );
+    const rule = (selector: string) => {
+      const at = docks.indexOf(`${selector} {`);
+      expect(at).toBeGreaterThan(-1);
+      return docks.slice(at, docks.indexOf("}", at));
+    };
+    const on = rule('.pg-segments > button[aria-pressed="true"]');
+    expect(segment("range").parentElement!.className).toBe("pg-segments");
+    expect(on).toContain(`box-shadow: ${SEGMENT_PRESSED_MARK}`);
+    expect(rule(".pg-segments > button")).not.toContain("box-shadow");
 
     // Keyboard focus on another segment is not the pressed state: the mark
     // stays where the choice is, and focusing chooses nothing.
     act(() => segment("all").focus());
     expect(document.activeElement).toBe(segment("all"));
     expect(pressed()).toEqual(["range"]);
-    expect(segment("all").style.boxShadow).toBe("");
     expect(fact()).toBe("3 pages, 6 to 8");
 
     // High contrast: the captions are the pairs the theme holds to 7:1 in
     // its high-contrast variants: the selected-reference pair for the one
     // that is on, primary text for the others.
-    expect(segment("range").style.background).toBe("var(--pg-selected-ref)");
-    expect(segment("range").style.color).toBe("var(--pg-selected-ref-fg)");
-    for (const v of ["all", "current"] as const)
-      expect(segment(v).style.color).toBe("var(--pg-text-primary)");
+    expect(on).toContain("background: var(--pg-selected-ref)");
+    expect(on).toContain("color: var(--pg-selected-ref-fg)");
+    expect(rule(".pg-segments > button")).toContain(
+      "color: var(--pg-text-primary)",
+    );
     // Forced colours draw no shadow: the shell paints the pressed segment
     // in the system's Highlight pair there.
     const globals = readFileSync(

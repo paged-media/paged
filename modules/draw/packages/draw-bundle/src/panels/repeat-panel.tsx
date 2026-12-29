@@ -58,8 +58,6 @@ import { useFollowedDraft, usePanelReload } from "./use-panel-reload";
 import {
   Checkbox,
   About,
-  color,
-  font,
   Refusal,
   Tab,
   TabList,
@@ -81,19 +79,24 @@ const M = defineMessages("draw.repeatPanel", {
   buildHint: "Build a {kind} repeat from the selection",
   selectArtwork: "Select artwork first",
   kinds: "Repeat kind",
-  totalPositions: "Total positions (the original is one)",
+  totalPositions: "Positions",
+  radialNote:
+    "The original is one of the positions. An arc of 360° makes a full ring.",
+  gridNote: "A negative gap lets the copies overlap.",
+  mirrorNote:
+    "90° is a vertical axis. Without an offset the axis is the artwork's edge.",
   radius: "Radius",
   startAngle: "Start angle",
-  arc: "Arc (360° = full ring)",
+  arc: "Arc",
   rotate: "Rotate copies with the arc",
   columns: "Columns",
   rows: "Rows",
-  hSpacing: "Horizontal gap (negative overlaps)",
-  vSpacing: "Vertical gap (negative overlaps)",
+  hSpacing: "Horizontal gap",
+  vSpacing: "Vertical gap",
   flipColumns: "Flip odd columns",
   flipRows: "Flip odd rows",
-  axisAngle: "Axis angle (90° = vertical)",
-  axisOffset: "Axis offset (blank = the edge)",
+  axisAngle: "Axis angle",
+  axisOffset: "Axis offset",
   frame: "Frame",
   clip: "Clip copies to frame",
   keepOnPage: "Keep copies on the page",
@@ -128,33 +131,6 @@ export const REPEAT_SUMMARY = M.summary;
 
 /** The "About" text. Exported so the conformance spec pins the wording. */
 export const REPEAT_PANEL_NOTE = M.note;
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
-const iconBtn: React.CSSProperties = {
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 3px",
-  font: `12px ${font.sans}`,
-  color: color.fg,
-};
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
-};
-const mutedStyle: React.CSSProperties = {
-  opacity: 0.6,
-  font: `12px ${font.sans}`,
-};
 
 /** The one-line summary a repeat row shows: its kind, what it asked for
  *  and how many instances are actually on the page. Pure — exported so
@@ -317,7 +293,7 @@ export function makeRepeatPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-repeat-panel={records.length}
         data-draw-repeat-active={active ?? ""}
       >
@@ -326,17 +302,17 @@ export function makeRepeatPanel(host: BundleHost): {
           attr="data-draw-repeat-intro"
         />
         <RecipeAutoUpdateToggle host={host} panel="repeat" />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({records.length})
           </span>
         </div>
-        <div style={rowStyle}>
+        <div className="pg-row">
           {REPEAT_KINDS.map((kind: RepeatKind) => (
             <button
               key={kind}
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={
                 hasSelection
                   ? s.t(M.buildHint, { kind: tokenLabel(kind) })
@@ -357,17 +333,14 @@ export function makeRepeatPanel(host: BundleHost): {
 
         <TabList
           label={s.t(M.kinds)}
-          style={{ ...rowStyle, paddingTop: 8 }}
+
           data-draw-repeat-kinds
         >
           {REPEAT_KINDS.map((kind: RepeatKind) => (
             <Tab
               key={kind}
               selected={draft.kind === kind}
-              style={{
-                ...iconBtn,
-                fontWeight: draft.kind === kind ? 600 : 400,
-              }}
+
               data-draw-repeat-kind={kind}
               onClick={() => setDraft({ ...draft, kind })}
             >
@@ -412,6 +385,7 @@ export function makeRepeatPanel(host: BundleHost): {
               (b) => setDraft({ ...draft, rotateInstances: b }),
               "rotateInstances",
             )}
+            <div className="pg-panel-note">{s.t(M.radialNote)}</div>
           </>
         )}
 
@@ -457,6 +431,7 @@ export function makeRepeatPanel(host: BundleHost): {
               (b) => setDraft({ ...draft, flipRows: b }),
               "flipRows",
             )}
+            <div className="pg-panel-note">{s.t(M.gridNote)}</div>
           </>
         )}
 
@@ -476,10 +451,11 @@ export function makeRepeatPanel(host: BundleHost): {
               "offsetPt",
               { length: true },
             )}
+            <div className="pg-panel-note">{s.t(M.mirrorNote)}</div>
           </>
         )}
 
-        <div style={sectionStyle}>{s.t(M.frame)}</div>
+        <div className="pg-panel-heading">{s.t(M.frame)}</div>
         {checkRow(
           s.t(M.clip),
           draft.clip,
@@ -501,14 +477,14 @@ export function makeRepeatPanel(host: BundleHost): {
         )}
 
         {records.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           records.map((record) => {
             const count = placed[record.id] ?? 0;
             const report = record.id === active ? clip : null;
             return (
               <div key={record.id} data-draw-repeat-row={record.id}>
-                <div style={{ ...rowStyle, paddingTop: 8 }}>
+                <div className="pg-row">
                   <span
                     style={{
                       flex: 1,
@@ -523,7 +499,7 @@ export function makeRepeatPanel(host: BundleHost): {
                   </span>
                   <button
                     type="button"
-                    style={iconBtn}
+                    className="pg-text-button"
                     title={s.t(M.updateHint)}
                     data-draw-repeat-update
                     onClick={() =>
@@ -539,7 +515,7 @@ export function makeRepeatPanel(host: BundleHost): {
                   </button>
                   <button
                     type="button"
-                    style={iconBtn}
+                    className="pg-text-button"
                     title={s.t(M.selectHint)}
                     data-draw-repeat-select
                     onClick={() =>
@@ -553,14 +529,19 @@ export function makeRepeatPanel(host: BundleHost): {
                     {s.t(M.select)}
                   </button>
                 </div>
-                <div style={mutedStyle}>{repeatRowLabel(record, count)}</div>
-                <div style={mutedStyle} data-draw-repeat-count={record.id}>
+                <div className="pg-panel-note">
+                  {repeatRowLabel(record, count)}
+                </div>
+                <div
+                  className="pg-panel-note"
+                  data-draw-repeat-count={record.id}
+                >
                   {repeatCountLabel(record, count, report)}
                 </div>
-                <div style={{ ...rowStyle, flexWrap: "wrap" }}>
+                <div className="pg-row">
                   <button
                     type="button"
-                    style={iconBtn}
+                    className="pg-text-button"
                     title={s.t(M.expandHint)}
                     data-draw-repeat-expand
                     onClick={() =>
@@ -573,7 +554,7 @@ export function makeRepeatPanel(host: BundleHost): {
                   </button>
                   <button
                     type="button"
-                    style={iconBtn}
+                    className="pg-text-button"
                     title={s.t(M.releaseHint)}
                     data-draw-repeat-release
                     onClick={() =>

@@ -24,7 +24,7 @@
 import type { CSSProperties } from "react";
 
 export const buttonStyle: CSSProperties = {
-  font: "12px var(--font-sans)",
+  font: "var(--dock-text) var(--font-sans)",
   height: 26,
   padding: "0 10px",
   borderRadius: 4,

@@ -91,6 +91,7 @@ fn three_paragraphs() -> (CanvasModel, String) {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("a story");
     let story = out.minted[0].story_id.clone().unwrap();

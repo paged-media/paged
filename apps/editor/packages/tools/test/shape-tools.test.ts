@@ -37,7 +37,15 @@ import { createEllipseHandler } from "../src/handlers/ellipse-tool";
 import { createLineHandler } from "../src/handlers/line-tool";
 import { createPolygonHandler } from "../src/handlers/polygon-tool";
 import { createRectangleHandler } from "../src/handlers/rectangle-tool";
-import { harness, lastPreview, leaves, ops, previews, rb } from "./support";
+import {
+  harness,
+  lastPreview,
+  leaves,
+  onCanvas,
+  ops,
+  previews,
+  rb,
+} from "./support";
 
 const STROKE_PAINT = ["setElementProperty", "setElementProperty"];
 
@@ -61,7 +69,9 @@ describe("Rectangle tool", () => {
     // ONE batch: the insert, then its paint (`[Normal Graphics Frame]`:
     // no fill, a 1 pt Color/Black stroke), so the shape is one undo step.
     const commit = expectOneCommit(fake, mark);
-    expect(commit).toMatchObject({ mutation: { op: "batch" } });
+    expect(commit).toMatchObject({
+      mutation: { op: "batch", args: { label: "Draw rectangle" } },
+    });
     expect(ops(fake)).toEqual(["insertFrame", ...STROKE_PAINT]);
     const [insert, stroke, weight] = leaves(fake);
     expect(insert).toEqual({
@@ -111,6 +121,18 @@ describe("Rectangle tool", () => {
       .drag({ from: [72, 72], to: [216, 144] })
       .settle();
     expect(ops(fake)).toEqual(["insertFrame"]);
+  });
+
+  it("a fill chosen for new objects leaves the stroke black (the engine gives the fill) @level:gesture", async () => {
+    const { fake, g } = harness({
+      documentMeta: { defaultFillColor: "Color/Yellow" },
+    });
+    await g
+      .tool(() => createRectangleHandler())
+      .drag({ from: [72, 72], to: [216, 144] })
+      .settle();
+    expect(JSON.stringify(fake.mutations())).toContain("Color/Black");
+    expect(JSON.stringify(fake.mutations())).not.toContain("frameFillColor");
   });
 
   it("a document's own [Normal Graphics Frame] style is the paint @level:gesture", async () => {
@@ -322,16 +344,22 @@ describe("Rectangle tool", () => {
     expect(fake.mutations()).toHaveLength(1);
   });
 
-  it("a press on the pasteboard or with the secondary button draws nothing; a drag ending off the page still lands on the start page @level:gesture", async () => {
+  it("a press with the secondary button draws nothing; one on the pasteboard draws for the nearest page; a drag ending off the page still lands on the start page @level:gesture", async () => {
     const { fake, g } = harness();
     await g
-      .tool(() => createRectangleHandler({ frame: true }))
-      .drag({ from: [700, 100], to: [800, 200] })
+      .tool(() => onCanvas(createRectangleHandler({ frame: true })))
       .drag({ from: [72, 72], to: [216, 144], button: 2 })
       .settle();
     expect(fake.mutations()).toEqual([]);
-    await g.drag({ from: [500, 700], to: [700, 900] }).settle();
+    await g
+      .drag({ from: [700, 100], to: [800, 200] })
+      .drag({ from: [500, 700], to: [700, 900] })
+      .settle();
     expect(fake.mutations()).toEqual([
+      {
+        op: "insertFrame",
+        args: { pageId: "page-1", bounds: [100, 700, 200, 800] },
+      },
       {
         op: "insertFrame",
         args: { pageId: "page-1", bounds: [700, 500, 900, 700] },

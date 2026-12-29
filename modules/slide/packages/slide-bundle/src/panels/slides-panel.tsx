@@ -63,10 +63,46 @@ const tools: React.CSSProperties = {
   display: "flex",
   gap: 4,
   marginTop: 4,
-  height: 22,
+  height: 28,
   alignItems: "center",
 };
-const small: React.CSSProperties = { fontSize: 11, padding: "1px 6px" };
+/** The actions' drawings, in a box of 16 by 16. */
+const ACTION_PATHS = {
+  duplicate: "M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3",
+  delete: "M2.5 4.5h11M6.5 4.5v-2h3v2M4 4.5l.7 9h6.6l.7-9",
+  hide: "M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4zM3 13.5 13 2.5",
+  show: "M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4zM8 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3",
+  move: "M8 2v12M5 5l3-3 3 3M5 11l3 3 3-3",
+};
+/** A slide's action: a square button with its name read and in the tooltip. */
+const Action: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    draw: keyof typeof ACTION_PATHS;
+    label: string;
+  } & { [data: `data-${string}`]: unknown }
+> = ({ draw, label, ...rest }) => (
+  <button
+    type="button"
+    className="pg-text-button"
+    aria-label={label}
+    {...rest}
+    style={{ width: 28, justifyContent: "center", padding: 0 }}
+  >
+    <svg
+      aria-hidden="true"
+      width={16}
+      height={16}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.25}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={ACTION_PATHS[draw]} />
+    </svg>
+  </button>
+);
 
 export function makeSlidesPanel(
   host: BundleHost,
@@ -153,6 +189,7 @@ export function makeSlidesPanel(
           value={layout.masterId}
           onChange={(e) => setChosen(e.target.value)}
           // A line of its own: beside three buttons it had no width left.
+          className="pg-select"
           style={{ flex: "1 1 100%", minWidth: 0 }}
         >
           {options.map((l) => (
@@ -229,20 +266,24 @@ export function makeSlidesPanel(
     // and the thumbnail to focus once the moved slide is drawn again.
     const [moving, setMoving] = React.useState<string | null>(null);
     const [said, setSaid] = React.useState("");
-    const [refocus, setRefocus] = React.useState<string | null>(null);
+    const [refocus, setRefocus] = React.useState<{ pageId: string } | null>(
+      null,
+    );
+    const refocused = React.useRef<{ pageId: string } | null>(null);
     const listRef = React.useRef<HTMLDivElement | null>(null);
     const slides = live.list();
     const active = live.activePage();
     const order = slides.map((s) => s.pageId);
-    const at = refocus ? order.indexOf(refocus) : -1;
+    const at = refocus ? order.indexOf(refocus.pageId) : -1;
     React.useEffect(() => {
-      if (!refocus || at < 0) return;
+      // Once for each move: a later change of the order takes no focus.
+      if (!refocus || at < 0 || refocused.current === refocus) return;
+      refocused.current = refocus;
       const thumb = listRef.current?.querySelector<HTMLElement>(
-        `[data-slide-thumb="${refocus}"]`,
+        `[data-slide-thumb="${refocus.pageId}"]`,
       );
       thumb?.focus();
       thumb?.scrollIntoView?.({ block: "nearest" });
-      setRefocus(null);
     }, [refocus, at]);
     const moveTo = (slide: Slide, position: number) => {
       setMoving(null);
@@ -266,7 +307,7 @@ export function makeSlidesPanel(
           );
           // The moved slide stays the one the user is on.
           void host.viewport.goToPage(slide.pageId);
-          setRefocus(slide.pageId);
+          setRefocus({ pageId: slide.pageId });
         })
         .catch((e) => {
           setSaid(t(SLIDES.moveRefused));
@@ -283,7 +324,11 @@ export function makeSlidesPanel(
     if (slides.length === 0) {
       return (
         <div
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
+          style={{
+            padding: 12,
+            fontSize: "var(--dock-text-2, 13px)",
+            opacity: 0.7,
+          }}
           data-slides-panel="empty"
         >
           {t(SLIDES.empty)}
@@ -298,7 +343,7 @@ export function makeSlidesPanel(
           role="status"
           aria-live="polite"
           data-slides-status
-          style={{ fontSize: 11, opacity: 0.7 }}
+          style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}
         >
           {said}
         </div>
@@ -349,14 +394,14 @@ export function makeSlidesPanel(
                 alignItems: "flex-start",
                 borderTop:
                   over === i && dragging
-                    ? "2px solid var(--overlay-selection, #e0218a)"
+                    ? "2px solid var(--pg-primary, #2149d8)"
                     : "2px solid transparent",
               }}
             >
               <div
                 style={{
                   width: 18,
-                  fontSize: 11,
+                  fontSize: "var(--dock-text-2, 13px)",
                   opacity: 0.7,
                   textAlign: "right",
                   paddingTop: 2,
@@ -386,11 +431,12 @@ export function makeSlidesPanel(
                   style={{
                     display: "block",
                     width: "100%",
-                    padding: 0,
+                    // A page as white as the panel still has an edge.
+                    padding: slide.pageId === active ? 0 : 1,
                     border:
                       slide.pageId === active
-                        ? "2px solid var(--overlay-selection, #e0218a)"
-                        : "2px solid transparent",
+                        ? "2px solid var(--pg-primary, #2149d8)"
+                        : "1px solid var(--dock-rule, var(--pg-border))",
                     background: "none",
                     cursor: "pointer",
                   }}
@@ -409,26 +455,26 @@ export function makeSlidesPanel(
                       : "hidden",
                   }}
                 >
-                  <button
-                    type="button"
-                    style={small}
+                  <Action
+                    draw="duplicate"
+                    label={t(SLIDES.duplicate)}
                     title={t(SLIDES.duplicateTitle)}
                     onClick={() => mutate(duplicateMutation(slide.pageId))}
-                  >
-                    {t(SLIDES.duplicate)}
-                  </button>
-                  <button
-                    type="button"
-                    style={small}
+                  />
+                  <Action
+                    draw="delete"
+                    label={t(SLIDES.delete)}
                     title={t(SLIDES.deleteTitle)}
                     disabled={slides.length < 2}
                     onClick={() => mutate(deleteMutation(slide.pageId, slides))}
-                  >
-                    {t(SLIDES.delete)}
-                  </button>
-                  <button
-                    type="button"
-                    style={small}
+                  />
+                  <Action
+                    draw={slide.state.hidden ? "show" : "hide"}
+                    label={t(
+                      slide.state.hidden
+                        ? SLIDES.unhideButton
+                        : SLIDES.hideButton,
+                    )}
                     aria-pressed={!!slide.state.hidden}
                     title={t(slide.state.hidden ? SLIDES.show : SLIDES.hide)}
                     onClick={() =>
@@ -439,16 +485,10 @@ export function makeSlidesPanel(
                         }),
                       )
                     }
-                  >
-                    {t(
-                      slide.state.hidden
-                        ? SLIDES.unhideButton
-                        : SLIDES.hideButton,
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    style={small}
+                  />
+                  <Action
+                    draw="move"
+                    label={t(SLIDES.moveTo)}
                     data-slide-move-to={slide.pageId}
                     title={t(SLIDES.moveToTitle, { number: slide.number })}
                     disabled={slides.length < 2}
@@ -458,9 +498,7 @@ export function makeSlidesPanel(
                         m === slide.pageId ? null : slide.pageId,
                       )
                     }
-                  >
-                    {t(SLIDES.moveTo)}
-                  </button>
+                  />
                 </div>
                 {moving === slide.pageId && (
                   <MovePicker

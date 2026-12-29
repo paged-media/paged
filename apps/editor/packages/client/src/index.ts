@@ -53,6 +53,10 @@ export {
 } from "./client";
 
 export type { PackageContents, PackageReport } from "./client-impl/api";
+export type {
+  GestureGeometryNotice,
+  GesturePush,
+} from "./client-impl/gestures";
 
 // Several documents in one editor (editor ADR 1250).
 export {

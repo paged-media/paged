@@ -60,7 +60,9 @@ export function HistorySection({
   return (
     <div data-image-history-snapshots>
       <div style={{ ...row, borderBottom: "none" }}>
-        <strong style={{ fontSize: 11 }}>{t(M.snapshots)}</strong>
+        <strong style={{ fontSize: "var(--dock-text-2, 13px)" }}>
+          {t(M.snapshots)}
+        </strong>
         <span style={{ display: "flex", gap: space[1] }}>
           <button
             type="button"
@@ -109,6 +111,7 @@ export function HistorySection({
                     onRename(s.id, editing.name);
                     setEditing(null);
                   }}
+                  className="pg-input"
                   style={{ flex: 1, minWidth: 0 }}
                 />
               ) : (
@@ -151,13 +154,14 @@ export function HistorySection({
           })}
         </div>
       ) : null}
-      <label style={row}>
-        {t(M.source)}
+      <label className="pg-field">
+        <span className="pg-field-name">{t(M.source)}</span>
         <FieldSelect
           data-image-history-source
           value={shown}
           disabled={disabled}
           onChange={(e) => onSource(e.target.value as HistorySource)}
+          className="pg-select"
           style={{ maxWidth: "60%" }}
         >
           {choices.map((c) => (

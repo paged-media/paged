@@ -30,7 +30,8 @@ import {
   FieldInput,
   LabelledBy,
   Segment,
-  useFieldName,
+  Switch,
+  Segments,
 } from "@paged-media/panel-kit";
 import { Icon, PanelTarget, StatusBadge } from "@paged-media/shell";
 import { KitSelect } from "@paged-media/ui";
@@ -79,8 +80,8 @@ export function Row({
   // The label names the row's controls (the panel kit's LabelledBy).
   const labelId = useId();
   return (
-    <div className="grid grid-cols-[92px_1fr] items-center gap-2">
-      <span id={labelId} className="text-xs text-muted-foreground">
+    <div className="pg-field">
+      <span id={labelId} className="pg-field-name">
         {label}
       </span>
       <LabelledBy id={labelId}>{children}</LabelledBy>
@@ -89,7 +90,7 @@ export function Row({
 }
 
 export function Kicker({ children }: { children: ReactNode }) {
-  return <div className="pg-label pt-2 border-t border-input">{children}</div>;
+  return <div className="pg-panel-heading pt-2 pg-rule-top">{children}</div>;
 }
 
 export function SeamSelect({ value }: { value: string }) {
@@ -115,8 +116,7 @@ export function SeamNum({ value, icon }: { value: string; icon?: string }) {
         disabled
         value={value}
         readOnly
-        className="w-full min-w-0 flex-1 bg-transparent px-2 text-[11.5px] text-muted-foreground"
-        style={{ fontFamily: "var(--font-mono)" }}
+        className="pg-input w-full min-w-0 flex-1 font-mono"
       />
     </span>
   );
@@ -130,53 +130,17 @@ export function SeamSeg({
   active?: string;
 }) {
   return (
-    <div
-      className="inline-flex w-full overflow-hidden rounded-[6px] border border-input opacity-55"
-      role="group"
-      data-seam
-    >
-      {options.map((o, i) => (
-        <Segment
-          key={o}
-          pressed={o === active}
-          disabled
-          className="flex-1 text-xs h-[27px] border-0"
-          style={{
-            borderRight:
-              i < options.length - 1 ? "1px solid var(--pg-border)" : "none",
-            background:
-              o === active ? "var(--chrome-slot-active)" : "var(--pg-bg)",
-            color:
-              o === active ? "var(--chrome-icon-active)" : "var(--pg-muted-fg)",
-          }}
-        >
+    <Segments className="w-full" data-seam>
+      {options.map((o) => (
+        <Segment key={o} pressed={o === active} disabled>
           {o}
         </Segment>
       ))}
-    </div>
+    </Segments>
   );
 }
 
+/** A switch of a setting this build cannot write, named by its row. */
 export function SeamSwitch({ on }: { on?: boolean }) {
-  // Named by its row's label.
-  const named = useFieldName();
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={!!on}
-      {...named}
-      disabled
-      data-seam
-      className="relative w-[30px] h-[17px] rounded-full border-0 opacity-55"
-      style={{
-        background: on ? "var(--pg-primary)" : "var(--chrome-divider)",
-      }}
-    >
-      <span
-        className="absolute top-[2px] w-[13px] h-[13px] rounded-full bg-white shadow"
-        style={{ left: on ? 15 : 2 }}
-      />
-    </button>
-  );
+  return <Switch checked={!!on} disabled data-seam="" />;
 }

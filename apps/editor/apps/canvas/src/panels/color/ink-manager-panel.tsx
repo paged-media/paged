@@ -270,7 +270,7 @@ export function InkManagerPanel() {
 
   if (loadError !== null) {
     return (
-      <div className="p-3 text-sm" data-ink-manager="failed">
+      <div className="p-3 text-ui" data-ink-manager="failed">
         <LoadFailed
           message={strings.t(M.loadFailed)}
           detail={loadError}
@@ -280,14 +280,12 @@ export function InkManagerPanel() {
     );
   }
 
-  const heading =
-    "text-[10px] uppercase tracking-wide text-muted-foreground pt-1";
-  const button = "text-xs border border-input rounded px-2 py-0.5";
+  const heading = "pg-panel-heading";
   const separations = commands.get(SEPARATIONS) !== undefined;
 
   return (
-    <div className="p-3 text-sm flex flex-col gap-2" data-ink-manager="ready">
-      <div className="flex items-center gap-2 text-xs" data-ink-plates="">
+    <div className="p-3 text-ui flex flex-col gap-2" data-ink-manager="ready">
+      <div className="flex items-center gap-2 text-ui" data-ink-plates="">
         <span className="font-medium">{strings.t(M.plates)}</span>
         <span
           className="pg-value flex-1"
@@ -298,7 +296,7 @@ export function InkManagerPanel() {
         {separations && (
           <button
             type="button"
-            className={button}
+            className="pg-outline-button"
             data-action="open-separations"
             title={strings.t(M.separationsHint)}
             onClick={() => void commands.invoke(SEPARATIONS)}
@@ -310,11 +308,11 @@ export function InkManagerPanel() {
 
       {/* Process plates — informational rows. */}
       <div className={heading}>{strings.t(M.processInks)}</div>
-      <ul className="text-xs">
+      <ul className="text-ui">
         {PROCESS.map(([p, label]) => (
           <li
             key={p}
-            className="flex items-center gap-2 px-1 py-0.5 border-b border-input/30 text-muted-foreground"
+            className="flex items-center gap-2 px-1 py-0.5 pg-rule-bottom text-muted-foreground"
             data-ink-process={p.toLowerCase()}
           >
             <span
@@ -334,11 +332,11 @@ export function InkManagerPanel() {
       </ul>
 
       <div className={heading}>{strings.t(M.spotInks)}</div>
-      <ul className="text-xs">
+      <ul className="text-ui">
         {inks.map((ink) => (
           <li
             key={ink.spotId}
-            className="flex flex-col gap-0.5 px-1 py-1 border-b border-input/30"
+            className="flex flex-col gap-0.5 px-1 py-1 pg-rule-bottom"
             data-ink-spot={ink.spotId}
             data-ink-staged={changed.has(ink.spotId) ? "" : undefined}
             data-ink-conflict={looping.has(ink.spotId) ? "" : undefined}
@@ -353,7 +351,7 @@ export function InkManagerPanel() {
                 {ink.name}
               </span>
               <KitCheckbox
-                className="flex items-center gap-1 text-[10px]"
+                className="flex items-center gap-1 text-note"
                 data-action="convert-to-process"
                 checked={ink.convertToProcess}
                 onChange={(e) => setConvert(ink, e.target.checked)}
@@ -362,7 +360,7 @@ export function InkManagerPanel() {
                 →CMYK
               </KitCheckbox>
               <FieldSelect
-                className="text-[10px] border border-input rounded max-w-[80px]"
+                className="pg-select max-w-[80px]"
                 data-action="alias-ink"
                 aria-label={strings.t(M.aliasHint)}
                 title={strings.t(M.aliasHint)}
@@ -379,7 +377,7 @@ export function InkManagerPanel() {
                   ))}
               </FieldSelect>
             </div>
-            <div className="flex items-center gap-2 pl-5 text-[10px] text-muted-foreground">
+            <div className="flex items-center gap-2 pl-5 text-note text-muted-foreground">
               <span className="flex-1" data-ink-output={ink.spotId}>
                 {output(ink)}
               </span>
@@ -395,7 +393,7 @@ export function InkManagerPanel() {
       </ul>
 
       <KitCheckbox
-        className="flex items-center gap-2 text-xs"
+        className="flex items-center gap-2 text-ui"
         data-action="standard-lab"
         checked={standardLab}
         onChange={(e) => toggleStandardLab(e.target.checked)}
@@ -428,7 +426,7 @@ export function InkManagerPanel() {
           </StatusLine>
           {chained && (
             <div
-              className="text-[10px] text-muted-foreground"
+              className="text-note text-muted-foreground"
               data-ink-chain-note=""
             >
               {strings.t(M.chainNote)}
@@ -437,7 +435,7 @@ export function InkManagerPanel() {
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-action="cancel-aliases"
               onClick={cancel}
             >
@@ -445,7 +443,7 @@ export function InkManagerPanel() {
             </button>
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-action="apply-aliases"
               disabled={writes === null}
               onClick={applyAliases}
@@ -456,7 +454,7 @@ export function InkManagerPanel() {
         </div>
       )}
       <Refusal text={writeError} attr="data-ink-write-error" />
-      <div className="text-[10px] text-muted-foreground">
+      <div className="text-note text-muted-foreground">
         {strings.t(M.footnote)}
       </div>
     </div>

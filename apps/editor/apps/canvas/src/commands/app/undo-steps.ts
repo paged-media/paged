@@ -51,6 +51,15 @@ export interface DocumentSteps {
 
 const NONE: DocumentSteps = { undo: null, redo: null };
 
+/** Whether `msg` says that the document has no step at all: the answer to
+ *  `startHistory`, which changes nothing in the document and is therefore
+ *  no change a reader of the steps would hear about. */
+export function saysNoSteps(
+  msg: WorkerToMain,
+): msg is Extract<WorkerToMain, { kind: "undoLog" }> {
+  return msg.kind === "undoLog" && !msg.payload.undoLen && !msg.payload.redoLen;
+}
+
 interface Reader {
   steps: DocumentSteps;
   /** Whether `steps` was read: before the first read, and after one that
@@ -70,28 +79,29 @@ function read(client: UndoStepClient, reader: Reader): void {
   }
   reader.reading = true;
   reader.again = false;
-  const before = availability(reader);
   client
     .undoLog(1)
     .then(
       (log) => {
-        reader.steps = {
-          undo: log.undo.at(-1) ?? null,
-          redo: log.redo[0] ?? null,
-        };
-        reader.known = true;
+        const undo = log.undo.at(-1) ?? null;
+        settle(reader, { undo, redo: log.redo[0] ?? null }, true);
       },
-      () => {
-        reader.steps = NONE;
-        reader.known = false;
-      },
+      () => settle(reader, NONE, false),
     )
     .then(() => {
       reader.reading = false;
-      const now = availability(reader);
-      if (now !== before) for (const l of [...reader.listeners]) l();
       if (reader.again) read(client, reader);
     });
+}
+
+/** Takes in what was read, and tells the listeners when there is something
+ *  to undo or redo where there was nothing, or the other way round. */
+function settle(reader: Reader, steps: DocumentSteps, known: boolean): void {
+  const before = availability(reader);
+  reader.steps = steps;
+  reader.known = known;
+  if (availability(reader) === before) return;
+  for (const l of [...reader.listeners]) l();
 }
 
 const availability = ({ known, steps }: Reader) =>
@@ -141,6 +151,7 @@ function readerOf(client: UndoStepClient): Reader {
       // A step named after its write (`labelStep`) changes the name too.
       if (changesTheDocument(msg) || msg.kind === "stepLabeled")
         read(client, made);
+      else if (saysNoSteps(msg)) settle(made, NONE, true);
     });
     read(client, made);
     reader = made;

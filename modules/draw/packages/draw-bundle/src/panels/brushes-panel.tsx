@@ -166,12 +166,7 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "2px 0",
-  font: `12px ${font.sans}`,
-};
-const headStyle: React.CSSProperties = {
-  ...rowStyle,
-  fontWeight: 600,
-  paddingTop: 8,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 const pickStyle = (on: boolean, pending: boolean): React.CSSProperties => ({
   ...rowStyle,
@@ -326,10 +321,10 @@ export function makeBrushesPanel(host: BundleHost): {
     };
 
     return (
-      <div style={{ padding: 12 }} data-draw-brushes-panel>
+      <div className="pg-panel-body" data-draw-brushes-panel>
         <PanelIntro summary={s.t(M.summary)} attr="data-draw-brushes-intro" />
-        <label style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.library)}</span>
+        <label className="pg-field">
+          <span className="pg-field-name">{s.t(M.library)}</span>
           <FieldSelect
             aria-label={s.t(M.library)}
             data-draw-brushes-library
@@ -345,7 +340,7 @@ export function makeBrushesPanel(host: BundleHost): {
           </FieldSelect>
         </label>
         {!hasTarget && (
-          <div style={{ ...rowStyle, opacity: 0.6 }}>{s.t(M.selectPath)}</div>
+          <div className="pg-row pg-panel-note">{s.t(M.selectPath)}</div>
         )}
         <ChoiceGroup label={s.t(M.brushList)} data-draw-brushes-list>
           {shown.map((b) => (
@@ -364,7 +359,7 @@ export function makeBrushesPanel(host: BundleHost): {
             </ChoiceRow>
           ))}
         </ChoiceGroup>
-        <div style={rowStyle}>
+        <div className="pg-row">
           <button
             type="button"
             data-draw-brush-remove
@@ -374,7 +369,7 @@ export function makeBrushesPanel(host: BundleHost): {
             {s.t(M.remove)}
           </button>
         </div>
-        <div style={rowStyle}>
+        <div className="pg-row">
           <FieldSelect
             data-draw-brush-new-type
             aria-label={s.t(M.newType)}
@@ -401,7 +396,7 @@ export function makeBrushesPanel(host: BundleHost): {
           </button>
         </div>
 
-        <div style={headStyle}>
+        <div className="pg-row pg-panel-heading">
           <span style={{ flex: 1 }}>{s.t(M.strokeOptions)}</span>
           {optionsDirty && (
             <span
@@ -413,10 +408,7 @@ export function makeBrushesPanel(host: BundleHost): {
           )}
         </div>
         {!formType || !formOptions ? (
-          <div
-            style={{ ...rowStyle, opacity: 0.6 }}
-            data-draw-brush-options-none
-          >
+          <div className="pg-row pg-panel-note" data-draw-brush-options-none>
             {s.t(M.noBrush)}
           </div>
         ) : (
@@ -453,7 +445,7 @@ export function makeBrushesPanel(host: BundleHost): {
           </div>
         )}
 
-        <div style={headStyle}>{s.t(M.widthProfiles)}</div>
+        <div className="pg-row pg-panel-heading">{s.t(M.widthProfiles)}</div>
         <ChoiceGroup label={s.t(M.profileList)} data-draw-width-profiles>
           {WIDTH_PROFILE_PRESETS.map((p) => (
             <ChoiceRow
@@ -476,12 +468,12 @@ export function makeBrushesPanel(host: BundleHost): {
         </ChoiceGroup>
 
         {pendingProfile && (
-          <div style={{ ...rowStyle, opacity: 0.8 }} data-draw-brush-previewing>
+          <div className="pg-row pg-panel-note" data-draw-brush-previewing>
             {s.t(M.previewProfile)}
           </div>
         )}
         {isPending && (
-          <div style={{ ...rowStyle, opacity: 0.8 }} data-draw-brush-pending>
+          <div className="pg-row pg-panel-note" data-draw-brush-pending>
             {s.t(M.pending, {
               what:
                 pendingParts.length === 2
@@ -490,7 +482,7 @@ export function makeBrushesPanel(host: BundleHost): {
             })}
           </div>
         )}
-        <div style={{ ...rowStyle, justifyContent: "flex-end" }}>
+        <div className="pg-row pg-row-end">
           <button
             type="button"
             title={s.t(M.revertHint)}

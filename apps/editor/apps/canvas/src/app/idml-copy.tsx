@@ -215,7 +215,11 @@ function ReviewForm({ review }: { review: IdmlCopyReview }) {
     <ModalDialog onClose={cancel} data-idml-copy-dialog="" style={dialogStyle}>
       <ModalDialogTitle
         id="idml-copy-title"
-        style={{ margin: "0 0 8px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 8px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -288,17 +292,20 @@ const dialogStyle: CSSProperties = {
   color: color.fg,
 };
 
-const leadStyle: CSSProperties = { margin: "0 0 10px", fontSize: 13 };
+const leadStyle: CSSProperties = {
+  margin: "0 0 10px",
+  fontSize: "var(--dock-text)",
+};
 
 const headingStyle: CSSProperties = {
   margin: "0 0 6px",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   color: color.mutedFg,
 };
 
 const groupStyle: CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
   margin: "6px 0 2px",
 };
@@ -311,14 +318,17 @@ const listStyle: CSSProperties = {
   gap: 4,
 };
 
-const itemStyle: CSSProperties = { fontSize: 12, lineHeight: 1.4 };
+const itemStyle: CSSProperties = {
+  fontSize: "var(--dock-text)",
+  lineHeight: 1.4,
+};
 
 const factsStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "auto 1fr",
   gap: "4px 12px",
   margin: "10px 0",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const termStyle: CSSProperties = { color: color.mutedFg };
@@ -336,7 +346,7 @@ function buttonStyle(primary: boolean): CSSProperties {
   return {
     padding: "6px 14px",
     borderRadius: 7,
-    fontSize: 13,
+    fontSize: "var(--dock-text)",
     border: `1px solid ${color.border}`,
     background: primary ? color.primary : "transparent",
     color: primary ? color.primaryFg : color.fg,

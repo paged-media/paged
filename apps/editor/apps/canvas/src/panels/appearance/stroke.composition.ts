@@ -127,7 +127,7 @@ export function strokeComposition(strings: Strings): CompositionNode {
     children: [
       {
         catalogId: PAGED_INPUT_LENGTH,
-        props: { label: strings.t(M.weight), icon: "ui-size" },
+        props: { label: strings.t(M.weight) },
         bindings: {
           value: {
             kind: "selectionProperty",
@@ -189,6 +189,7 @@ export function strokeComposition(strings: Strings): CompositionNode {
         catalogId: PAGED_INPUT_TOGGLE_GROUP,
         props: {
           label: strings.t(M.join),
+          fill: true,
           options: [
             { value: "MiterEndJoin", label: "tool-polygon" },
             { value: "RoundEndJoin", label: "tool-ellipse" },

@@ -105,7 +105,7 @@ const triggerStyle: React.CSSProperties = {
   borderRadius: "var(--radius-sm)",
   background: "transparent",
   color: "var(--pg-muted-fg)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   cursor: "pointer",
   flexShrink: 0,
 };

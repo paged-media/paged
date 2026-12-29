@@ -8018,7 +8018,7 @@
       "behavior": "Use switches when a setting takes effect immediately. Announce both state and label. Keep the switch in place during the change so it can be reversed with the same pointer or keyboard action.",
       "test": "Toggle frame edges from the keyboard. The canvas updates immediately, focus remains on the switch, and the publication’s undo history and output stay unchanged.",
       "components": [
-        "TogglePill",
+        "SwitchRow",
         "ToggleSwitchLeaf"
       ],
       "source": "https://github.com/paged-media/paged/blob/41efd746a602ed4b99b078126197eb816d9a477e/apps/editor/packages/shell/src/catalog/leaves.tsx#L821",

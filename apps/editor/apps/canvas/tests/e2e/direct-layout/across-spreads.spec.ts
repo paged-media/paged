@@ -98,7 +98,8 @@ const geometry = (page: Page, id: unknown) =>
     id,
   );
 
-/** The camera once it stands still. */
+/** The camera once it stands still: a view command animates, and two equal
+ *  readings also come before its first frame. */
 async function camera(page: Page): Promise<Cam> {
   const read = () =>
     page.evaluate(() => {
@@ -108,14 +109,18 @@ async function camera(page: Page): Promise<Cam> {
       return { scale, tx, ty, rotation: rotation ?? 0 };
     });
   let last = await read();
+  let still = 0;
   await expect
-    .poll(async () => {
-      const next = await read();
-      const still = JSON.stringify(next) === JSON.stringify(last);
-      last = next;
-      return still;
-    })
-    .toBe(true);
+    .poll(
+      async () => {
+        const next = await read();
+        still = JSON.stringify(next) === JSON.stringify(last) ? still + 1 : 0;
+        last = next;
+        return still;
+      },
+      { intervals: [100] },
+    )
+    .toBeGreaterThanOrEqual(5);
   return last;
 }
 

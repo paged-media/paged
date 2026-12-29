@@ -241,16 +241,17 @@ test.describe("E2E-04 — marquee subset → rigid group drag → one undo", () 
     const fx = await loadViaReactPath(page, "geometry");
     const p0 = fx.pages[0];
 
-    // Stage two fresh rects in the top-left quarter (real draws).
+    // Stage two fresh rects in the top-left quarter (real draws), clear of
+    // the text frame above: drawing snaps (editor ADR 1260).
     const a = await drawRect(
       page,
-      [p0.widthPt * 0.08, p0.heightPt * 0.08],
-      [p0.widthPt * 0.2, p0.heightPt * 0.18],
+      [p0.widthPt * 0.08, p0.heightPt * 0.12],
+      [p0.widthPt * 0.2, p0.heightPt * 0.22],
     );
     const b = await drawRect(
       page,
-      [p0.widthPt * 0.26, p0.heightPt * 0.08],
-      [p0.widthPt * 0.38, p0.heightPt * 0.18],
+      [p0.widthPt * 0.26, p0.heightPt * 0.12],
+      [p0.widthPt * 0.38, p0.heightPt * 0.22],
     );
     const rectA = (await elementPageRectPt(page, a))!;
     const rectB = (await elementPageRectPt(page, b))!;

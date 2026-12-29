@@ -79,3 +79,44 @@ is not amendable. The reply is `MutationApplied`.
   History panel (editor ADR 285) and Edit menu read the labels.
 - A snapshot of the opened document (`RestoreTo { appliedSeq: 0 }`) is exact only while no step
   was evicted by the depth; the host says so rather than restoring a later state silently.
+
+## Amendment 2026-12-29: a group carries its name
+
+Drawing a rectangle read "Undo Multiple changes": the insert, its stroke colour and its stroke
+weight are one batch of three different ops, and a batch had no door for a name but `LabelStep`,
+a second message that few callers sent.
+
+- **`batch { ops, label? }`** (protocol v93, additive). The group's own label is its step's name.
+  In a group inside a group the outer label wins; without one, the inner group's is a child's
+  label as any other. Blank is no label. This is not the labelled `Mutate` the decision above
+  turned down: the message is the same, and a single op that needs a name of its own is a group
+  of one.
+- **A group without a label is named after what it does together.** A property written on what the
+  group has just made (`$created`, `$h:<handle>`) is part of making it: `Insert frame`. A picture
+  placed in a frame the group made for it is `Place`. Anything else is as before: the label the
+  children share, else `Multiple changes`.
+- `LabelStep` stays, for a write that is no group and for the object model's `label` option.
+
+Tests: `crates/paged-canvas/tests/it/undo_log.rs` (`a_group_is_named_by_its_own_label_or_by_what_it_makes`,
+`a_picture_placed_in_a_frame_made_for_it_is_placed`, `a_groups_label_is_additive_on_the_wire`).
+
+## Amendment 2026-12-29: a step withdrawn, and a history that starts
+
+An action of several writes that is refused half way has to take back what it wrote. With `Undo`
+its half stayed in the redo list: Redo brought back a table without its cells.
+
+- **`WithdrawStep { appliedSeq }`** (protocol v93, additive) undoes the caller's own last step and
+  drops it from the history. `appliedSeq` is any number the step has had while it was amended. A
+  step that is not the last one is refused (`NotAmendable`), so nobody else's edit is taken back.
+  The reply is `UndoApplied`. What was in the redo list before the action is gone, as after any
+  edit.
+- **`StartHistory`** (protocol v93, additive) drops every undo and redo step; the document, its
+  revision and its unsaved state stay. It is for the maker of a document: the writes that lay a new
+  one out are how it was made and nobody's edit. `paged-host`'s `create_document` sends it after
+  the layout. The reply is `UndoLog`, empty.
+- Both are refused while a gesture is open.
+
+Tests: `undo_log.rs` (`a_withdrawn_step_is_undone_and_not_redoable`), `paged-canvas-wasm`
+`tests/it/dispatch.rs` (`a_withdrawn_step_leaves_no_redo`,
+`a_withdrawn_step_takes_what_joined_it`, `a_history_started_has_no_steps_and_changes_nothing`),
+`paged-host` `tests/it/app.rs` (`a_new_document_starts_with_nothing_to_undo`).
