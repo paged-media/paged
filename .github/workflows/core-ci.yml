@@ -25,7 +25,22 @@ on:
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
       - "tooling/rust/**"
-      # The test-resources dev-dependency (the skip convention).
+      # The workspace's members outside engine/core (PM-0017), which the
+      # steps below lint and test, and the registries sheet-core, sheet-fn and
+      # image-kernels are generated from. engine/core/Cargo.toml is the list;
+      # tooling/ci/engine-workspace-paths.test.mjs holds these lines to it.
+      - "modules/data/data-*/**"
+      - "modules/doc/docx-*/**"
+      - "modules/draw/crates/**"
+      - "modules/image/image-*/**"
+      - "modules/image/registry/kernels.yaml"
+      - "modules/publish/crates/pdf-import/**"
+      - "modules/sheet/registry/functions/**"
+      - "modules/sheet/sheet-*/**"
+      - "modules/slide/pptx-*/**"
+      - "modules/slide/slide-*/**"
+      - "platform/shared/dml-*/**"
+      - "platform/shared/ooxml/**"
       - "platform/shared/test-resources/**"
       # The paged-data-* crates' test fixtures (PM-0015).
       - "modules/data/conformance/**"
@@ -42,7 +57,22 @@ on:
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
       - "tooling/rust/**"
-      # The test-resources dev-dependency (the skip convention).
+      # The workspace's members outside engine/core (PM-0017), which the
+      # steps below lint and test, and the registries sheet-core, sheet-fn and
+      # image-kernels are generated from. engine/core/Cargo.toml is the list;
+      # tooling/ci/engine-workspace-paths.test.mjs holds these lines to it.
+      - "modules/data/data-*/**"
+      - "modules/doc/docx-*/**"
+      - "modules/draw/crates/**"
+      - "modules/image/image-*/**"
+      - "modules/image/registry/kernels.yaml"
+      - "modules/publish/crates/pdf-import/**"
+      - "modules/sheet/registry/functions/**"
+      - "modules/sheet/sheet-*/**"
+      - "modules/slide/pptx-*/**"
+      - "modules/slide/slide-*/**"
+      - "platform/shared/dml-*/**"
+      - "platform/shared/ooxml/**"
       - "platform/shared/test-resources/**"
       # The paged-data-* crates' test fixtures (PM-0015).
       - "modules/data/conformance/**"
@@ -690,6 +720,12 @@ jobs:
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      # The binary the script exports and renders with: the one that ships.
+      # (editor-tests uploads the artifact.)
+      - name: paged
+        uses: ./.github/actions/paged-cli
+        with: { artifact: "false" }
+
       - name: install poppler-utils (pdftoppm)
         # Bounded, and apt only when the tool is actually absent.
         # 2026-08-19: GitHub's Ubuntu runners were intermittently unable
@@ -739,6 +775,7 @@ jobs:
 
       - name: export-diff gate (hard; all fixtures minus known drift)
         env:
+          PAGED_CLI_BIN: ${{ github.workspace }}/engine/core/target/cli-dist/paged
           PROFILE_FOUND: ${{ steps.profile.outputs.found }}
         run: |
           set -euo pipefail
@@ -766,6 +803,7 @@ jobs:
       - name: export-diff known-drift fixtures (advisory)
         if: ${{ !cancelled() }}
         env:
+          PAGED_CLI_BIN: ${{ github.workspace }}/engine/core/target/cli-dist/paged
           PROFILE_FOUND: ${{ steps.profile.outputs.found }}
         run: |
           set -euo pipefail
