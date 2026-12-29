@@ -771,8 +771,8 @@ fn xml_xpath() {
         &fx,
         &format!(
             r#"const text = (v) => (typeof v === "string" ? v : JSON.stringify(v));
-               const d = paged.open("t.idml");
-               console.log(text(d.evaluateXPath({expression:?})));
+               paged.open("t.idml");
+               console.log(text(paged.evaluateXPath({expression:?})));
                console.log(text(paged.evaluateXPath("@*", "di2i3")));"#
         ),
     );
@@ -824,7 +824,8 @@ fn template_check() {
     .code(0);
     fx.write(
         "move.js",
-        r#"paged.set(paged.query("rectangle")[0], "frameBounds", [320, 90, 380, 220]);"#,
+        r#"const [frame] = JSON.parse(paged.query("rectangle"));
+           if (!paged.set(frame, "frameBounds", [320, 90, 380, 220])) throw new Error("not moved");"#,
     );
     fx.run(&["script", "filled.paged", "move.js", "-o", "moved.paged"])
         .code(0);
