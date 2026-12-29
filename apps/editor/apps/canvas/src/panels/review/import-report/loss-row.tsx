@@ -156,7 +156,7 @@ const actionsStyle: CSSProperties = {
 
 const codeStyle: CSSProperties = {
   display: "block",
-  font: `11px ${font.mono}`,
+  font: `var(--dock-text-2) ${font.mono}`,
   color: "var(--pg-muted-fg)",
 };
 
@@ -166,7 +166,7 @@ export const linkButton: CSSProperties = {
   border: "none",
   background: "transparent",
   padding: 0,
-  font: `600 11px ${font.sans}`,
+  font: `600 var(--dock-text-2) ${font.sans}`,
   color: "var(--pg-link, var(--pg-primary))",
   cursor: "pointer",
   alignSelf: "flex-start",
@@ -174,10 +174,7 @@ export const linkButton: CSSProperties = {
 };
 
 export const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: `600 var(--dock-text) ${font.sans}`,
   margin: 0,
 };
 
@@ -185,7 +182,4 @@ export const card: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: space[2],
-  padding: space[2],
-  border: "1px solid var(--chrome-border)",
-  borderRadius: radius.md,
 };

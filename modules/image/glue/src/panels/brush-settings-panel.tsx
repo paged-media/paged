@@ -67,7 +67,7 @@ import {
   type PaintToolOptions,
 } from "../brush-dynamics";
 import type { UserBrushPreset } from "../brush-presets";
-import { mono, note, row, sectionTitle } from "./sections/styles";
+import { note, sectionTitle } from "./sections/styles";
 import { SampleStroke } from "./brush-sample-stroke";
 
 export const BRUSH_SETTINGS_PANEL_ID = "media.paged.image.panel.brushSettings";
@@ -183,21 +183,21 @@ const M = defineMessages("image.brushSettings", {
   cancel: "Cancel",
   needsGpu: "Painting needs WebGPU, so the paint tools are disabled here.",
   // pane names
-  tip: "Brush Tip Shape",
-  shape: "Shape Dynamics",
+  tip: "Brush tip shape",
+  shape: "Shape dynamics",
   scatter: "Scattering",
   texture: "Texture",
-  dual: "Dual Brush",
-  color: "Color Dynamics",
+  dual: "Dual brush",
+  color: "Color dynamics",
   transfer: "Transfer",
-  pose: "Brush Pose",
+  pose: "Brush pose",
   noise: "Noise",
-  wetEdges: "Wet Edges",
+  wetEdges: "Wet edges",
   buildUp: "Build-up",
   smoothing: "Smoothing",
-  protectTexture: "Protect Texture",
+  protectTexture: "Protect texture",
   symmetry: "Symmetry",
-  lockAlpha: "Lock Transparent Pixels",
+  lockAlpha: "Lock transparent pixels",
   tools: "Tool options",
   enablePane: "Use {pane}",
   // tip
@@ -424,9 +424,9 @@ function Range({
 }) {
   const id = `pg-brush-${field}`;
   return (
-    <div style={row}>
+    <div className="pg-slider-row">
       <label htmlFor={id}>{label}</label>
-      <span style={{ display: "flex", gap: space[1], alignItems: "center" }}>
+      <span className="pg-slider-value">
         <Slider
           id={id}
           min={min}
@@ -437,7 +437,7 @@ function Range({
           data-brush-field={field}
           onChange={onChange}
         />
-        <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
+        <span>
           {percent
             ? `${Math.round(value * 100)}%`
             : String(Math.round(value * 100) / 100)}
@@ -461,7 +461,7 @@ function Check({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <div style={row}>
+    <div className="pg-row">
       <Checkbox
         label={label}
         checked={value}
@@ -492,8 +492,10 @@ function Choice<T extends string>({
 }) {
   const id = `pg-brush-${field}`;
   return (
-    <div style={row}>
-      <label htmlFor={id}>{label}</label>
+    <div className="pg-field">
+      <label className="pg-field-name" htmlFor={id}>
+        {label}
+      </label>
       <FieldSelect
         id={id}
         value={value}
@@ -692,6 +694,7 @@ function SavePreset({ onSave }: { onSave: (name: string) => void }) {
         aria-label={t(M.presetName)}
         value={name}
         data-brush-save-preset-name
+        className="pg-input"
         style={{ flex: 1, minWidth: 0 }}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => {
@@ -750,7 +753,7 @@ function TipPane(p: BrushSettingsViewProps) {
   const { brush, dynamics: d, disabled, onBrush, onDynamics } = p;
   return (
     <>
-      <div style={row}>
+      <div className="pg-row">
         <TipPreview d={d} />
         <span style={note} data-brush-tip-kind>
           {d.bitmap
@@ -1789,9 +1792,9 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
     </ul>
   );
   const chooser = (
-    <div data-brush-pane-chooser>
-      <div style={row}>
-        <span style={{ flex: 1 }}>{t(M.group)}</span>
+    <div className="pg-fields" data-brush-pane-chooser>
+      <div className="pg-field">
+        <span className="pg-field-name">{t(M.group)}</span>
         <FieldSelect
           aria-label={t(M.group)}
           value={group}
@@ -1810,8 +1813,8 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
-        <span style={{ flex: 1 }}>{t(M.paneChoice)}</span>
+      <div className="pg-field">
+        <span className="pg-field-name">{t(M.paneChoice)}</span>
         <FieldSelect
           aria-label={t(M.paneChoice)}
           value={p.pane}
@@ -1835,6 +1838,7 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
   );
   return (
     <div
+      className="pg-fields"
       data-brush-settings
       data-brush-settings-narrow={p.narrow ? "" : undefined}
     >
@@ -1846,8 +1850,12 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
       {p.narrow ? chooser : null}
       <div style={{ display: "flex", gap: space[2], alignItems: "flex-start" }}>
         {p.narrow ? null : list}
-        <div style={{ flex: 1, minWidth: 0 }} data-brush-pane-body={p.pane}>
-          <div style={sectionTitle}>{paneName}</div>
+        <div
+          className="pg-fields"
+          style={{ flex: 1 }}
+          data-brush-pane-body={p.pane}
+        >
+          <div className="pg-panel-heading">{paneName}</div>
           {sw ? (
             <Checkbox
               label={t(M.enablePane, { pane: paneName })}
@@ -1864,7 +1872,7 @@ export function BrushSettingsView(p: BrushSettingsViewProps) {
       <div style={note} data-brush-sample-note>
         {t(M.frozen)}
       </div>
-      <div style={{ ...row, flexWrap: "wrap" }}>
+      <div className="pg-row flex-wrap">
         <button
           type="button"
           data-brush-pane-reset={p.pane}
@@ -1892,7 +1900,7 @@ export function makeBrushSettingsPanel(session: BrushSettingsSession) {
     const width = useContainerWidth(box);
     const s = live.state();
     return (
-      <div ref={box} style={{ padding: space[2] }}>
+      <div ref={box} className="pg-panel-body">
         <BrushSettingsView
           pane={pane}
           brush={s.brush}

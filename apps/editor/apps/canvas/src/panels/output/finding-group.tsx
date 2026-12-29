@@ -40,7 +40,7 @@ export function GroupKicker({
 }) {
   return (
     <div
-      className="pg-label"
+      className="pg-panel-heading"
       data-preflight-group={groupKey}
       style={{
         display: "flex",

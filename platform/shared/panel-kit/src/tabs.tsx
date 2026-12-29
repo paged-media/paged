@@ -87,12 +87,17 @@ export function TabList(props: TabListProps): React.ReactElement {
     orientation = "horizontal",
     activation = "automatic",
     onKeyDown,
+    className,
     ...rest
   } = props;
+  // A row of tabs has one look (the shell's `.pg-switch`); tabs one under
+  // another (the settings' pages) are their caller's.
+  const look = orientation === "horizontal" ? "pg-switch" : undefined;
   return (
     <TabListContext value={true}>
       <div
         {...rest}
+        className={[look, className].filter(Boolean).join(" ") || undefined}
         role="tablist"
         aria-label={label}
         aria-orientation={orientation}

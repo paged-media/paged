@@ -214,9 +214,7 @@ export const tooltipStyle: CSSProperties = {
 };
 
 export const tooltipClusterStyle: CSSProperties = {
-  fontSize: 10,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
+  fontSize: "var(--dock-text-2)",
   color: "var(--chrome-label)",
 };
 
@@ -228,13 +226,13 @@ export const tooltipHeadStyle: CSSProperties = {
 };
 
 export const tooltipTitleStyle: CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
 export const tooltipKeyStyle: CSSProperties = {
   fontFamily: font.mono,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   padding: "0 4px",
   borderRadius: 3,
   border: "1px solid var(--chrome-divider)",
@@ -242,12 +240,12 @@ export const tooltipKeyStyle: CSSProperties = {
 };
 
 export const tooltipBodyStyle: CSSProperties = {
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.4,
   opacity: 0.85,
 };
 
 export const tooltipMoreStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--chrome-label)",
 };

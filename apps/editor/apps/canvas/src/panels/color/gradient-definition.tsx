@@ -58,6 +58,7 @@ import {
   Refusal,
   Segment,
   refusalText,
+  Segments,
 } from "@paged-media/panel-kit";
 import { NumberInput } from "@paged-media/ui";
 import { hexToRgb, rgbToHex } from "@paged-media/helpers";
@@ -240,7 +241,7 @@ export function GradientDefinition({
     return (
       <div className="flex flex-col gap-2" data-gradient-definition="removed">
         <Header title={strings.t(M.title)} onBack={onClose} />
-        <div className="text-xs" role="status" style={muted}>
+        <div className="text-note" role="status" style={muted}>
           {shared.error !== null
             ? strings.t(M.loadFailed)
             : strings.t(M.removed)}
@@ -359,23 +360,23 @@ export function GradientDefinition({
       data-gradient-draft={dirty ? "dirty" : "clean"}
     >
       <Header title={strings.t(M.title)} onBack={cancel} />
-      <label className="flex items-center gap-2 text-xs">
+      <label className="flex items-center gap-2 text-ui">
         <span className="flex-1">{strings.t(M.name)}</span>
         <FieldInput
           data-gradient-name=""
           value={shown.name}
           onChange={(e) => edit({ ...shown, name: e.target.value })}
-          style={fieldStyle}
+          className="pg-input"
+          style={{ minWidth: 0, width: 140 }}
         />
       </label>
       <div className="flex items-center gap-2">
-        <div
-          role="group"
-          aria-label={strings.t(M.type)}
-          className="inline-flex flex-1 overflow-hidden rounded-[6px] border border-input"
+        <Segments
+          className="flex-1"
+          label={strings.t(M.type)}
           data-gradient-type=""
         >
-          {KINDS.map((k, i) => {
+          {KINDS.map((k) => {
             const active = shown.kind === k.kind;
             return (
               <Segment
@@ -383,25 +384,12 @@ export function GradientDefinition({
                 pressed={active}
                 data-gradient-kind={k.kind}
                 onClick={() => edit({ ...shown, kind: k.kind })}
-                className="flex-1 text-xs h-[27px] border-0 cursor-pointer"
-                style={{
-                  borderRight:
-                    i < KINDS.length - 1
-                      ? "1px solid var(--pg-border)"
-                      : "none",
-                  background: active
-                    ? "var(--pg-selected-ref)"
-                    : "var(--pg-panel)",
-                  color: active
-                    ? "var(--pg-selected-ref-fg)"
-                    : "var(--pg-text-secondary)",
-                }}
               >
                 {strings.t(k.label)}
               </Segment>
             );
           })}
-        </div>
+        </Segments>
         <IconButton
           label={strings.t(M.reverseGradient)}
           data-action="reverse-gradient"
@@ -425,7 +413,7 @@ export function GradientDefinition({
       />
 
       <div
-        className="flex flex-col gap-2 text-xs"
+        className="flex flex-col gap-2 text-ui"
         data-gradient-stop={at}
         data-inline={stop.color ? "true" : undefined}
       >
@@ -462,7 +450,8 @@ export function GradientDefinition({
             data-gradient-stop-swatch=""
             value={stop.color ? INLINE : stop.stopColorRef}
             onChange={(e) => setSwatch(e.target.value)}
-            style={fieldStyle}
+            className="pg-select"
+            style={{ minWidth: 0, width: 140 }}
           >
             {!stop.color &&
               !swatches.some((s) => s.selfId === stop.stopColorRef) && (
@@ -556,7 +545,7 @@ export function GradientDefinition({
                   : Math.min(100, stop.locationPct),
               );
             }}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.addStop)}
           </button>
@@ -566,19 +555,19 @@ export function GradientDefinition({
             disabled={shown.stops.length <= 2}
             title={shown.stops.length <= 2 ? strings.t(M.keepsTwo) : undefined}
             onClick={removeStop}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.removeStop)}
           </button>
         </div>
       </div>
 
-      <div className="flex flex-col gap-1 text-xs" data-gradient-placement="">
+      <div className="flex flex-col gap-1 text-ui" data-gradient-placement="">
         <span style={muted}>{strings.t(M.placementNote)}</span>
       </div>
       {changedUnder && (
         <div
-          className="text-xs"
+          className="text-ui"
           role="note"
           data-gradient-changed-elsewhere=""
           style={{ color: "var(--status-review)" }}
@@ -591,7 +580,7 @@ export function GradientDefinition({
           type="button"
           data-action="gradient-cancel"
           onClick={cancel}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -632,7 +621,7 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
       >
         <Icon name="ui-chevron-left" size={14} />
       </IconButton>
-      <span className="text-xs font-medium">{title}</span>
+      <span className="text-ui font-medium">{title}</span>
     </div>
   );
 }
@@ -665,18 +654,6 @@ const chip: CSSProperties = {
   flexShrink: 0,
 };
 
-const fieldStyle: CSSProperties = {
-  height: 26,
-  minWidth: 0,
-  width: 140,
-  padding: "0 6px",
-  borderRadius: "var(--density-field-radius, 4px)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-};
-
 const iconButton: CSSProperties = {
   width: 28,
   height: 28,
@@ -696,7 +673,7 @@ const buttonStyle: CSSProperties = {
   border: "1px solid var(--pg-field-outline)",
   background: "var(--pg-panel)",
   color: "var(--pg-text-primary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

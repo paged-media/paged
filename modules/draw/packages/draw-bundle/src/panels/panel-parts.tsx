@@ -26,15 +26,9 @@
 // shared with the editor and the other modules.
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
-import { color, font, humanize } from "@paged-media/panel-kit";
+import { humanize } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 import type * as React from "react";
-
-const introStyle: React.CSSProperties = {
-  margin: "0 0 8px",
-  font: `12px/1.45 ${font.sans}`,
-  color: color.mutedFg,
-};
 
 /** The one-sentence intro at the top of a panel. */
 export function PanelIntro(props: {
@@ -44,7 +38,7 @@ export function PanelIntro(props: {
   attr: string;
 }): React.ReactElement {
   return (
-    <p style={introStyle} {...{ [props.attr]: "" }}>
+    <p className="pg-panel-note" {...{ [props.attr]: "" }}>
       {props.summary}
     </p>
   );
@@ -119,14 +113,6 @@ export function tokenLabel(token: string): string {
 
 // ------------------------------------------------------------ numbers
 
-const numberRowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
-
 /** A labelled number over the host's one numeric field
  *  (`host.widgets.NumericField`): units, expressions, the locale's decimal
  *  comma, Enter or blur commits and Escape restores. The panel owns the
@@ -151,8 +137,8 @@ export function NumberRow(props: {
 }): React.ReactElement {
   const { NumericField } = props.host.widgets;
   return (
-    <div style={numberRowStyle}>
-      <span style={{ flex: 1 }}>{props.label}</span>
+    <div className="pg-field" data-short="">
+      <span className="pg-field-name">{props.label}</span>
       <span {...{ [props.attr[0]]: props.attr[1] }}>
         <NumericField
           value={props.value}

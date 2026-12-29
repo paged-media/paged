@@ -184,7 +184,7 @@ export function makeTaskBarOverlay(
               color: "var(--pg-text, #111)",
               border: "1px solid var(--pg-border, #bbb)",
               pointerEvents: "auto",
-              font: "12px system-ui, sans-serif",
+              font: "var(--dock-text, 14px) system-ui, sans-serif",
             }}
           >
             <input
@@ -194,6 +194,7 @@ export function makeTaskBarOverlay(
               placeholder={t(M.prompt)}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              className="pg-input"
               style={{ flex: 1, minWidth: 0 }}
             />
             <button

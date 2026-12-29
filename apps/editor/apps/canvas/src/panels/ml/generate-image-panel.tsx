@@ -122,10 +122,7 @@ function ratioOf(width: number, height: number): { w: number; h: number } {
   return w / g <= 32 && h / g <= 32 ? { w: w / g, h: h / g } : { w, h };
 }
 
-const sectionTitle =
-  "text-[10px] uppercase tracking-wide text-muted-foreground";
-const button =
-  "text-xs border border-input rounded px-2 py-1 disabled:opacity-50";
+const sectionTitle = "pg-panel-heading";
 
 type RunState =
   | { kind: "idle" }
@@ -184,7 +181,7 @@ export function GenerateImagePanel() {
   if (!service)
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-generate-panel="none"
       >
         {strings.t(M.noService)}
@@ -294,11 +291,11 @@ export function GenerateImagePanel() {
   return (
     <FocusScope>
       <div
-        className="p-3 text-sm flex flex-col gap-3"
+        className="p-3 text-ui flex flex-col gap-3"
         data-generate-panel="ready"
       >
         <div
-          className="text-xs flex flex-col gap-0.5"
+          className="text-ui flex flex-col gap-0.5"
           data-generate-destination={destKey(shown)}
         >
           {frame ? (
@@ -323,10 +320,10 @@ export function GenerateImagePanel() {
           ) : null}
         </div>
         {frame ? (
-          <label className="flex flex-col gap-0.5 text-xs">
+          <label className="flex flex-col gap-0.5 text-ui">
             <span className={sectionTitle}>{strings.t(M.destination)}</span>
             <FieldSelect
-              className="border border-input rounded"
+              className="pg-select"
               data-generate-into
               value={into}
               disabled={running || previewed !== null}
@@ -339,10 +336,10 @@ export function GenerateImagePanel() {
             </FieldSelect>
           </label>
         ) : null}
-        <label className="flex flex-col gap-0.5 text-xs">
-          <span className={sectionTitle}>{strings.t(M.shape)}</span>
+        <label className="flex flex-col gap-0.5 text-ui">
+          <span className="pg-field-name">{strings.t(M.shape)}</span>
           <FieldSelect
-            className="border border-input rounded"
+            className="pg-select"
             data-generate-shape
             value={chosenShape}
             disabled={running || previewed !== null}
@@ -359,16 +356,16 @@ export function GenerateImagePanel() {
           </FieldSelect>
         </label>
         <div
-          className="text-xs"
+          className="text-note"
           data-generate-model={ready ? "ready" : "missing"}
           style={ready ? undefined : { color: "var(--pg-muted-fg)" }}
         >
           {strings.t(ready ? M.modelReady : M.modelMissing)}
         </div>
-        <label className="flex flex-col gap-0.5 text-xs">
-          <span className={sectionTitle}>{strings.t(M.prompt)}</span>
+        <label className="flex flex-col gap-0.5 text-ui">
+          <span className="pg-field-name">{strings.t(M.prompt)}</span>
           <FieldTextarea
-            className="border border-input rounded px-1"
+            className="pg-input"
             data-generate-prompt
             rows={3}
             value={prompt}
@@ -376,16 +373,16 @@ export function GenerateImagePanel() {
             onChange={(e) => setPrompt(e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-0.5 text-xs">
-          <span className={sectionTitle}>{strings.t(M.negative)}</span>
+        <label className="flex flex-col gap-0.5 text-ui">
+          <span className="pg-field-name">{strings.t(M.negative)}</span>
           <input
-            className="border border-input rounded px-1"
+            className="pg-input"
             data-generate-negative
             value={negative}
             onChange={(e) => setNegative(e.target.value)}
           />
         </label>
-        <div className="text-xs text-muted-foreground" data-generate-note>
+        <div className="text-note text-muted-foreground" data-generate-note>
           {strings.t(M.note)}
         </div>
         {previewed ? (
@@ -397,7 +394,7 @@ export function GenerateImagePanel() {
         ) : null}
         {moved ? (
           <div
-            className="flex flex-col gap-1 text-xs"
+            className="flex flex-col gap-1 text-ui"
             role="radiogroup"
             aria-label={strings.t(M.destination)}
             data-generate-moved=""
@@ -425,7 +422,7 @@ export function GenerateImagePanel() {
               {target?.kind === "frame" ? (
                 <button
                   type="button"
-                  className={button}
+                  className="pg-outline-button"
                   data-action="generate-replace"
                   disabled={!target}
                   onClick={() => void placeAt("replace")}
@@ -435,7 +432,7 @@ export function GenerateImagePanel() {
               ) : null}
               <button
                 type="button"
-                className={button}
+                className="pg-outline-button"
                 data-action="generate-place"
                 disabled={!target}
                 onClick={() => void placeAt("place")}
@@ -444,7 +441,7 @@ export function GenerateImagePanel() {
               </button>
               <button
                 type="button"
-                className={button}
+                className="pg-outline-button"
                 data-action="generate-discard"
                 onClick={discard}
               >
@@ -454,7 +451,7 @@ export function GenerateImagePanel() {
           ) : (
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-action="generate-image"
               disabled={running || !prompt.trim() || !current}
               onClick={() => void start()}
@@ -465,7 +462,7 @@ export function GenerateImagePanel() {
           {running && (
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-action="generate-cancel"
               onClick={() => abort.current?.abort()}
             >
@@ -474,19 +471,22 @@ export function GenerateImagePanel() {
           )}
         </div>
         {run.kind === "running" && run.step !== undefined && (
-          <div className="text-xs text-muted-foreground" data-generate-progress>
+          <div
+            className="text-note text-muted-foreground"
+            data-generate-progress
+          >
             {strings.t(M.step, { step: run.step, total: run.total ?? 0 })}
           </div>
         )}
         {run.kind === "done" && (
-          <div className="text-xs" data-generate-status="done">
+          <div className="text-ui" data-generate-status="done">
             {strings.t(M.done, { provider: run.provider })}
           </div>
         )}
         {run.kind === "error" && (
           <div
             role="alert"
-            className="text-xs"
+            className="text-ui"
             data-generate-status="error"
             style={{ color: "var(--status-error)" }}
           >
@@ -535,7 +535,7 @@ function PreviewImage({
         className="max-w-full rounded border border-input"
         style={{ aspectRatio: `${made.width} / ${made.height}` }}
       />
-      <figcaption className="text-xs text-muted-foreground">
+      <figcaption className="text-note text-muted-foreground">
         {caption}
       </figcaption>
     </figure>

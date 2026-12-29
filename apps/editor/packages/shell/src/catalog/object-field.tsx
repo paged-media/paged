@@ -287,8 +287,8 @@ export function Badges({
           data-property-reset=""
           aria-label={resetLabel}
           title={resetLabel}
-          className="inline-flex items-center bg-transparent"
-          style={{ color: "var(--pg-muted-fg)", border: "none", padding: 0 }}
+          className="pg-text-button"
+
           onClick={() => void onReset()}
         >
           <Icon name="ui-return" size={10} />
@@ -454,7 +454,7 @@ export function BindNoticeDialog({
           </DialogDescription>
         </DialogHeader>
         {notice && (
-          <dl className="grid grid-cols-[72px_1fr] gap-x-2 gap-y-1 text-xs">
+          <dl className="grid grid-cols-[72px_1fr] gap-x-2 gap-y-1 text-ui">
             <dt style={{ color: "var(--pg-muted-fg)" }}>
               {strings.t(FIELD.target)}
             </dt>
@@ -479,11 +479,7 @@ export function BindNoticeDialog({
           </dl>
         )}
         <DialogFooter>
-          <button
-            type="button"
-            className="h-[28px] rounded-[6px] border border-input px-3 text-xs"
-            onClick={onClose}
-          >
+          <button type="button" className="pg-outline-button" onClick={onClose}>
             {strings.t(FIELD.close)}
           </button>
         </DialogFooter>
@@ -524,7 +520,7 @@ export function FieldMenu({
     <div
       role="menu"
       data-property-field-menu=""
-      className="fixed z-50 min-w-[150px] rounded-[6px] border border-input py-1 text-xs shadow-md"
+      className="fixed z-50 min-w-[150px] rounded-[6px] border border-input py-1 text-ui shadow-md"
       style={{ left: at.x, top: at.y, background: "var(--pg-bg)" }}
       onPointerDown={(e) => e.stopPropagation()}
     >
@@ -654,7 +650,7 @@ export function ObjectFieldFrame({
       {field.error ? (
         <div
           data-field-error=""
-          className="mt-[2px] text-[10.5px]"
+          className="mt-[2px] text-note"
           style={{ color: status.error }}
         >
           {refusalText(field.error)}

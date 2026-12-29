@@ -85,8 +85,7 @@ export function FamilyTabs({
     <TabList
       label={strings.t(family.label)}
       data-panel-family={family.id}
-      className="flex gap-1 overflow-x-auto px-3 pt-2"
-      style={{ scrollbarWidth: "none", flex: "none" }}
+      className="mx-3 mt-2"
     >
       {members.map((m) => {
         const selected = m.panel === current;
@@ -97,18 +96,6 @@ export function FamilyTabs({
             data-family-member={m.panel}
             onClick={() => {
               if (!selected) choose(m.panel);
-            }}
-            style={{
-              height: 26,
-              padding: "0 9px",
-              borderRadius: "var(--radius-md)",
-              border: "none",
-              background: selected ? "var(--pg-selected-ref)" : "transparent",
-              color: selected ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-              fontSize: 12,
-              fontWeight: selected ? 600 : 500,
-              whiteSpace: "nowrap",
-              cursor: selected ? "default" : "pointer",
             }}
           >
             {strings.t(m.label)}

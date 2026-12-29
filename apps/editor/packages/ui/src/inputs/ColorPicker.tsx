@@ -27,7 +27,6 @@
 import { useStrings } from "@paged-media/strings";
 import { COLOR } from "../messages";
 import { useState } from "react";
-import { Icon } from "../icons";
 
 export interface ColorPickerProps {
   /** Current swatch reference (e.g. `"Color/Red"`). `null` ⇒ unset. */
@@ -63,7 +62,7 @@ export function ColorPicker(props: ColorPickerProps) {
         data-color-picker-face
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex h-[28px] w-full cursor-pointer items-center gap-2 rounded-[6px] border border-input bg-background px-2 disabled:cursor-default disabled:opacity-55"
+        className="pg-select pg-select-face w-full"
       >
         <span
           className="h-4 w-4 shrink-0 rounded border border-input"
@@ -72,16 +71,11 @@ export function ColorPicker(props: ColorPickerProps) {
           title={value ?? strings.t(COLOR.noFill)}
         />
         <span
-          className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-xs"
+          className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-left text-note"
           style={{ color: value ? "var(--pg-fg)" : "var(--pg-muted-fg)" }}
         >
           {value ?? "[None]"}
         </span>
-        <Icon
-          name="ui-chevron-down"
-          size={12}
-          style={{ color: "var(--pg-muted-fg)", flexShrink: 0 }}
-        />
       </button>
       {open && !disabled && (
         <div className="mt-1 flex flex-col gap-1" data-color-picker-editor>
@@ -107,8 +101,8 @@ export function ColorPicker(props: ColorPickerProps) {
             type="text"
             value={text}
             autoFocus
-            className="h-[26px] w-full min-w-0 rounded-[6px] border border-input bg-transparent px-2 text-[11.5px] outline-none focus:ring-1 focus:ring-ring focus:ring-inset"
-            style={{ fontFamily: "var(--font-mono)" }}
+            className="pg-input w-full min-w-0 font-mono"
+
             placeholder="swatch id (e.g. Color/Red)"
             onChange={(e) => setText(e.target.value)}
             onBlur={() => {

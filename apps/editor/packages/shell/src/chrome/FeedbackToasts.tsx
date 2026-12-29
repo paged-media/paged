@@ -345,7 +345,7 @@ const toastStyle: React.CSSProperties = {
   background: "var(--chrome-panel-bg)",
   color: "var(--pg-fg)",
   boxShadow: "0 6px 24px rgb(0 0 0 / 0.25)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   lineHeight: 1.45,
 };
 
@@ -354,12 +354,12 @@ const repeatStyle: React.CSSProperties = {
   fontFamily: "var(--font-value)",
   fontVariantNumeric: "tabular-nums",
   fontWeight: 400,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 
 const revisionStyle: React.CSSProperties = {
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
   fontVariantNumeric: "tabular-nums",
 };
@@ -389,7 +389,7 @@ const detailStyle: React.CSSProperties = {
   overflow: "auto",
   whiteSpace: "pre-wrap",
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 

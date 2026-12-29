@@ -17,15 +17,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Gallery pixel-parity — the kit Select (brand kit kit.jsx `PK.Select`):
-// h30, radius 6, hairline border, 12.5px sans value, `ui-chevron-down`
-// 13px on the right; `soft` renders the value muted (placeholder-ish
-// selects). A real native <select> underneath (keyboard + a11y for
-// free) with `appearance: none` and the chevron overlaid.
+// The dropdown of the field catalog: a native <select> in the one look of
+// every dropdown (`.pg-select`, editor ADR 1251), named by its row. `soft`
+// renders the value muted (a placeholder-like choice).
 
 import type { ReactNode, SelectHTMLAttributes } from "react";
 import { useFieldName } from "@paged-media/panel-kit";
-import { Icon } from "../icons";
 
 export interface KitSelectProps extends Omit<
   SelectHTMLAttributes<HTMLSelectElement>,
@@ -48,25 +45,16 @@ export function KitSelect({
   // Named by its row's label when the caller gives it no name.
   const named = useFieldName(rest);
   return (
-    <span className={`relative inline-flex w-full ${className}`}>
+    <span className={`inline-flex w-full min-w-0 ${className}`}>
       <select
         {...rest}
         {...named}
         disabled={disabled}
-        className="w-full h-[30px] appearance-none rounded-[6px] border border-input bg-background pl-2.5 pr-7 text-[12.5px] overflow-hidden text-ellipsis whitespace-nowrap disabled:opacity-55"
-        style={{
-          fontFamily: "var(--font-sans)",
-          color: soft || disabled ? "var(--pg-muted-fg)" : "var(--pg-fg)",
-        }}
+        className="pg-select w-full min-w-0"
+        style={soft ? { color: "var(--pg-text-secondary)" } : undefined}
       >
         {children}
       </select>
-      <Icon
-        name="ui-chevron-down"
-        size={13}
-        className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
-        style={{ color: "var(--pg-muted-fg)" }}
-      />
     </span>
   );
 }

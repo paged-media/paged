@@ -43,28 +43,11 @@ export function PanelHeader({
   action?: ReactNode;
 }) {
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        // The density's panel padding (styles/theme.css).
-        padding: "12px var(--density-pad) 8px",
-      }}
-    >
+    <div className="pg-panel-head">
       {/* A heading (UX audit F-50, ADR 259): the panel's title is what a
-          screen reader's heading list names it by. */}
-      <h2
-        style={{
-          margin: 0,
-          fontSize: 14,
-          fontWeight: 600,
-          whiteSpace: "nowrap",
-          fontFamily: "var(--font-sans)",
-        }}
-      >
-        {title}
-      </h2>
+          screen reader's heading list names it by. The eye reads it on the
+          panel's tab. */}
+      <h2 className="sr-only">{title}</h2>
       {action}
     </div>
   );
@@ -83,51 +66,18 @@ export function Section({
 }) {
   const { open, toggle, region } = useDisclosure(defaultOpen);
   return (
-    <div
-      style={{
-        borderTop: "1px solid var(--pg-border)",
-        padding: "0 var(--density-pad)",
-      }}
-    >
-      <button
-        type="button"
-        {...toggle}
-        style={{
-          display: "flex",
-          width: "100%",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "10px 0 8px",
-          border: "none",
-          background: "transparent",
-          cursor: "pointer",
-          color: "var(--pg-fg)",
-        }}
-      >
-        <span
-          style={{
-            fontSize: 12.5,
-            fontWeight: 600,
-            fontFamily: "var(--font-sans)",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {title}
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-          {right}
-          <Icon
-            name={open ? "ui-chevron-down" : "ui-chevron-right"}
-            size={14}
-            style={{ color: "var(--pg-muted-fg)" }}
-          />
-        </span>
+    <div className="pg-section pg-section-flush">
+      <button type="button" className="pg-section-toggle" {...toggle}>
+        <Icon
+          name={open ? "ui-chevron-down" : "ui-chevron-right"}
+          size={14}
+          className="pg-section-chevron"
+        />
+        <span className="pg-section-title">{title}</span>
       </button>
+      {right ? <div className="pg-section-aside">{right}</div> : null}
       {open && (
-        <div
-          {...region}
-          style={{ paddingBottom: "var(--density-section-gap)" }}
-        >
+        <div {...region} className="pg-section-body">
           {children}
         </div>
       )}
@@ -137,7 +87,7 @@ export function Section({
 
 export function Label({ children }: { children: ReactNode }) {
   return (
-    <div className="pg-label" style={{ margin: "0 0 7px" }}>
+    <div className="pg-panel-heading" style={{ margin: "0 0 7px" }}>
       {children}
     </div>
   );
@@ -153,24 +103,8 @@ export function Row({
   // The label names the row's controls (the panel kit's LabelledBy).
   const labelId = useId();
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "96px 1fr",
-        alignItems: "center",
-        gap: 8,
-        marginBottom: 8,
-      }}
-    >
-      <FieldLabel
-        id={labelId}
-        style={{
-          fontSize: 12,
-          color: "var(--pg-muted-fg)",
-          fontFamily: "var(--font-sans)",
-          whiteSpace: "nowrap",
-        }}
-      >
+    <div className="pg-field" style={{ marginBottom: 8 }}>
+      <FieldLabel as="div" id={labelId} className="pg-field-name">
         {label}
       </FieldLabel>
       <LabelledBy id={labelId} text={label}>
@@ -183,21 +117,17 @@ export function Row({
 export function Btn({
   children,
   primary,
-  sm,
   full,
   disabled,
   onClick,
-  tone,
   testId,
   submit,
 }: {
   children: ReactNode;
   primary?: boolean;
-  sm?: boolean;
   full?: boolean;
   disabled?: boolean;
   onClick?: () => void;
-  tone?: "soft";
   testId?: string;
   /** The button of the form it stands in: it submits it, as Enter does. */
   submit?: boolean;
@@ -208,34 +138,13 @@ export function Btn({
       disabled={disabled}
       data-cockpit-action={testId}
       onClick={onClick}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 7,
-        height: sm
-          ? "var(--density-row-h)"
-          : "calc(var(--density-control-h) + 4px)",
-        padding: sm ? "0 11px" : "0 14px",
-        borderRadius: sm ? "var(--radius-md)" : "var(--radius-lg)",
-        border:
-          primary || tone === "soft"
-            ? "none"
-            : "1px solid var(--pg-control-border)",
-        background: primary
-          ? "var(--pg-primary)"
-          : tone === "soft"
-            ? "var(--pg-muted)"
-            : "transparent",
-        color: primary ? "var(--pg-primary-fg)" : "var(--pg-fg)",
-        cursor: disabled ? "default" : "pointer",
-        opacity: disabled ? 0.45 : 1,
-        fontFamily: "var(--font-sans)",
-        fontSize: sm ? 12 : 13,
-        fontWeight: 600,
-        width: full ? "100%" : "auto",
-        whiteSpace: "nowrap",
-      }}
+      className={[
+        "pg-outline-button",
+        primary ? "pg-primary-button" : "",
+        full ? "w-full" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     >
       {children}
     </button>
@@ -285,7 +194,7 @@ export function StatusPill({
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        fontSize: 11.5,
+        fontSize: "var(--dock-text-2)",
         color: c,
         fontFamily: "var(--font-sans)",
         whiteSpace: "nowrap",
@@ -388,7 +297,7 @@ export function StatusBadge({ status }: { status: PanelStatus }) {
         background: `color-mix(in srgb, ${s.color} 15%, transparent)`,
         color: s.color,
         fontFamily: "var(--font-sans)",
-        fontSize: 10,
+        fontSize: "var(--dock-text-3)",
         fontWeight: 600,
         whiteSpace: "nowrap",
       }}
@@ -444,7 +353,7 @@ export function PanelTarget({ children }: { children: ReactNode }) {
       />
       <span
         style={{
-          fontSize: 10.5,
+          fontSize: "var(--dock-text-2)",
           lineHeight: 1.4,
           color: "var(--pg-muted-fg)",
           fontFamily: "var(--font-sans)",
@@ -486,7 +395,7 @@ export function ComingSoon({
       <Icon name={icon} size={26} style={{ opacity: 0.6 }} />
       <span
         style={{
-          fontSize: 13,
+          fontSize: "var(--dock-text)",
           fontWeight: 600,
           fontFamily: "var(--font-sans)",
           color: "var(--pg-fg)",

@@ -80,6 +80,17 @@ const M = defineMessages("app.characterComposition", {
   hScale: "H scale",
   vScale: "V scale",
   skew: "Skew",
+  style: "Style",
+  size: "Size",
+  leading: "Leading",
+  tracking: "Tracking",
+  kerning: "Kerning",
+  baselineShift: "Baseline shift",
+  normal: "Normal",
+  allCaps: "All caps",
+  smallCaps: "Small caps",
+  superscript: "Superscript",
+  subscript: "Subscript",
 });
 
 // Common IDML FontStyle face names — a static write surface (no
@@ -131,7 +142,11 @@ export function characterComposition(strings: Strings): CompositionNode {
           children: [
             {
               catalogId: PAGED_INPUT_SELECT,
-              props: { placeholder: "—", options: FONT_STYLES },
+              props: {
+                label: strings.t(M.style),
+                placeholder: "—",
+                options: FONT_STYLES,
+              },
               bindings: {
                 value: {
                   kind: "selectionProperty",
@@ -142,7 +157,7 @@ export function characterComposition(strings: Strings): CompositionNode {
             },
             {
               catalogId: PAGED_INPUT_LENGTH,
-              props: { icon: "ui-size" },
+              props: { label: strings.t(M.size) },
               bindings: {
                 value: {
                   kind: "selectionProperty",
@@ -161,7 +176,10 @@ export function characterComposition(strings: Strings): CompositionNode {
             {
               catalogId: PAGED_INPUT_LENGTH,
               // Unset leading is Auto (R3, PN-21), not 0 pt.
-              props: { icon: "ui-leading", unsetText: strings.t(M.auto) },
+              props: {
+                label: strings.t(M.leading),
+                unsetText: strings.t(M.auto),
+              },
               bindings: {
                 value: {
                   kind: "selectionProperty",
@@ -172,7 +190,7 @@ export function characterComposition(strings: Strings): CompositionNode {
             },
             {
               catalogId: PAGED_INPUT_NUMERIC_SCRUB,
-              props: { icon: "ui-tracking" },
+              props: { label: strings.t(M.tracking) },
               bindings: {
                 value: {
                   kind: "selectionProperty",
@@ -203,7 +221,10 @@ export function characterComposition(strings: Strings): CompositionNode {
           children: [
             {
               catalogId: PAGED_INPUT_SELECT,
-              props: { icon: "ui-kerning", options: kerningMethods(strings) },
+              props: {
+                label: strings.t(M.kerning),
+                options: kerningMethods(strings),
+              },
               bindings: {
                 value: {
                   kind: "selectionProperty",
@@ -214,7 +235,7 @@ export function characterComposition(strings: Strings): CompositionNode {
             },
             {
               catalogId: PAGED_INPUT_LENGTH,
-              props: { icon: "ui-size" },
+              props: { label: strings.t(M.baselineShift) },
               bindings: {
                 value: {
                   kind: "selectionProperty",
@@ -277,9 +298,13 @@ export function characterComposition(strings: Strings): CompositionNode {
           props: {
             label: strings.t(M.case),
             options: [
-              { value: "Normal", label: "ab" },
-              { value: "AllCaps", label: "AB" },
-              { value: "SmallCaps", label: "Ab" },
+              { value: "Normal", label: "ab", title: strings.t(M.normal) },
+              { value: "AllCaps", label: "AB", title: strings.t(M.allCaps) },
+              {
+                value: "SmallCaps",
+                label: "Ab",
+                title: strings.t(M.smallCaps),
+              },
             ],
           },
           bindings: {
@@ -295,9 +320,17 @@ export function characterComposition(strings: Strings): CompositionNode {
           props: {
             label: strings.t(M.position),
             options: [
-              { value: "Normal", label: "ui-minus" },
-              { value: "Superscript", label: "ui-size" },
-              { value: "Subscript", label: "ui-leading" },
+              { value: "Normal", label: strings.t(M.normal) },
+              {
+                value: "Superscript",
+                label: "x²",
+                title: strings.t(M.superscript),
+              },
+              {
+                value: "Subscript",
+                label: "x₂",
+                title: strings.t(M.subscript),
+              },
             ],
           },
           bindings: {

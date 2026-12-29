@@ -18,7 +18,13 @@
  */
 
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/** `text-ui`, `text-note` and `text-badge` are sizes (tailwind.config.ts),
+ *  not colours: a text colour beside one stays. */
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { "font-size": [{ text: ["ui", "note", "badge"] }] } },
+});
 
 /**
  * Standard shadcn className helper — merges Tailwind classes

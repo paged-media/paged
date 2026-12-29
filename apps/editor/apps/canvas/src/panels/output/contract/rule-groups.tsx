@@ -42,7 +42,7 @@ import {
   type PublicationContract,
   type RuleGroup,
 } from "../../../contract/model";
-import { buttonStyle, mutedStyle, Row, TextField } from "./parts";
+import { mutedStyle, Row, TextField } from "./parts";
 
 const M = defineMessages("app.contractPanel", {
   standard: "PDF standard",
@@ -171,7 +171,8 @@ export function RuleGroupCard({
           type="button"
           data-contract-confirm={group}
           onClick={() => void confirmGroup(paged, group)}
-          style={{ ...buttonStyle, alignSelf: "flex-start" }}
+          className="pg-outline-button"
+          style={{ alignSelf: "flex-start" }}
         >
           {strings.t(G.confirm)}
         </button>
@@ -560,7 +561,7 @@ const detectedList = {
 
 const badgeStyle = (state: string) =>
   ({
-    fontSize: 10,
+    fontSize: "var(--dock-text-2)",
     fontWeight: 600,
     color:
       state === "confirmed"

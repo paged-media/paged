@@ -223,7 +223,6 @@ const box = {
   padding: space[2],
   margin: `${space[2]} 0`,
 } as const;
-const title = { fontWeight: 600, marginBottom: space[1] } as const;
 
 function Slider({
   label,
@@ -245,7 +244,7 @@ function Slider({
   onChange: (v: number) => void;
 }) {
   return (
-    <div style={row}>
+    <div className="pg-slider-row">
       <label>
         {label}{" "}
         <KitSlider
@@ -385,8 +384,8 @@ export function ColorRangeDialog({
     opts.select === "sampled" || opts.select === "skinTones" || tonal;
   return (
     <div style={box} data-masking-dialog="colorRange">
-      <div style={title}>{t(M.colorRange)}</div>
-      <div style={row}>
+      <div className="pg-panel-heading">{t(M.colorRange)}</div>
+      <div className="pg-row">
         <label>
           {t(M.select)}{" "}
           <FieldSelect
@@ -416,7 +415,7 @@ export function ColorRangeDialog({
         />
       )}
       {tonal && (
-        <div style={row}>
+        <div className="pg-row">
           <label>
             {t(M.lower)}{" "}
             <NumberField
@@ -443,7 +442,7 @@ export function ColorRangeDialog({
       )}
       {opts.select === "sampled" && (
         <>
-          <div style={row}>
+          <div className="pg-row">
             <Checkbox
               label={t(M.localized)}
               checked={opts.localized}
@@ -465,7 +464,7 @@ export function ColorRangeDialog({
               onChange={(v) => onChange({ range: v })}
             />
           )}
-          <div style={row}>
+          <div className="pg-row">
             <span>{t(M.sampleMode)}</span>
             {(
               [
@@ -498,7 +497,7 @@ export function ColorRangeDialog({
           onPick={(x, y) => onSample(x, y, how)}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.invert)}
           checked={opts.invert}
@@ -554,7 +553,7 @@ export function FocusAreaDialog({
 }) {
   return (
     <div style={box} data-masking-dialog="focusArea">
-      <div style={title}>{t(M.focusArea)}</div>
+      <div className="pg-panel-heading">{t(M.focusArea)}</div>
       <Slider
         label={t(M.focusRange)}
         attr="focusRange"
@@ -605,8 +604,8 @@ export function LoadSelectionDialog({
 }) {
   return (
     <div style={box} data-masking-dialog="loadSelection">
-      <div style={title}>{t(M.loadSelection)}</div>
-      <div style={row}>
+      <div className="pg-panel-heading">{t(M.loadSelection)}</div>
+      <div className="pg-row">
         <label>
           {t(M.channel)}{" "}
           <FieldSelect
@@ -682,8 +681,8 @@ export function SelectAndMaskWorkspace({
 }) {
   return (
     <div style={box} data-masking-dialog="selectAndMask">
-      <div style={title}>{t(M.refineTitle)}</div>
-      <div style={row}>
+      <div className="pg-panel-heading">{t(M.refineTitle)}</div>
+      <div className="pg-row">
         <label>
           {t(M.view)}{" "}
           <FieldSelect
@@ -719,7 +718,7 @@ export function SelectAndMaskWorkspace({
         unit=" px"
         onChange={(v) => onChange({ radius: v })}
       />
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.smartRadius)}
           checked={opts.smartRadius}
@@ -763,7 +762,7 @@ export function SelectAndMaskWorkspace({
         unit="%"
         onChange={(v) => onChange({ shiftEdge: v })}
       />
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.decontaminate)}
           checked={opts.decontaminate}
@@ -791,7 +790,7 @@ export function SelectAndMaskWorkspace({
         unit=" px"
         onChange={onBrush}
       />
-      <div style={row}>
+      <div className="pg-row">
         <label>
           {t(M.output)}{" "}
           <FieldSelect
@@ -865,7 +864,7 @@ export function ChannelsListSection({
     JSON.stringify(v) === JSON.stringify(view);
   return (
     <Section title={t(M.channels)} data-masking-channels>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-masking-view-component="composite"
@@ -890,7 +889,7 @@ export function ChannelsListSection({
       </div>
       {info.channels.length === 0 && <div style={note}>{t(M.noChannels)}</div>}
       {info.channels.map((c) => (
-        <div key={c.id} style={row} data-masking-channel={c.id}>
+        <div key={c.id} className="pg-row" data-masking-channel={c.id}>
           <button
             type="button"
             data-masking-channel-view={c.id}
@@ -974,7 +973,7 @@ export function ChannelsListSection({
           )}
         </div>
       ))}
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-masking-save-selection
@@ -984,7 +983,7 @@ export function ChannelsListSection({
           {t(M.saveSelection)}
         </button>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <ColorInput
           ariaLabel={t(M.spotColour)}
           data-masking-new-spot-colour
@@ -1012,7 +1011,7 @@ export function ChannelsListSection({
         </button>
       </div>
       {info.channels.some((c) => c.kind === "spot") && (
-        <div style={row}>
+        <div className="pg-row">
           <Checkbox
             label={t(M.spotsShown)}
             checked={view.kind === "composite" && !!view.spots}
@@ -1062,7 +1061,7 @@ export function PathsSection({
     <Section title={t(M.paths)} data-masking-paths>
       {info.paths.length === 0 && <div style={note}>{t(M.noPaths)}</div>}
       {info.paths.map((p) => (
-        <div key={p.id} style={row} data-masking-path={p.id}>
+        <div key={p.id} className="pg-row" data-masking-path={p.id}>
           {onTarget && (
             <input
               type="radio"
@@ -1158,7 +1157,7 @@ export function PathsSection({
           </button>
         </div>
       ))}
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-masking-make-work-path
@@ -1212,7 +1211,7 @@ export function VectorMaskSection({
       {!vm && (
         <>
           <div style={note}>{t(VP.noVectorMask)}</div>
-          <div style={row}>
+          <div className="pg-row">
             <button
               type="button"
               data-vector-mask-reveal-all
@@ -1243,7 +1242,7 @@ export function VectorMaskSection({
                 (vm.invert ? t(VP.vectorMaskInverted) : ""),
             })}
           </div>
-          <div style={row}>
+          <div className="pg-row">
             <button
               type="button"
               data-vector-mask-edit

@@ -513,7 +513,8 @@ export function PlaygroundController(): React.ReactElement | null {
                       aria-current={here ? "step" : undefined}
                       title={`${i + 1}. ${c.chapterLabel ?? "Step"}`}
                       onClick={() => seekChapter(i)}
-                      style={segmentStyle}
+                      className="pg-text-button"
+                      style={{ flex: 1, minWidth: 0 }}
                     >
                       <span
                         aria-hidden="true"
@@ -552,7 +553,7 @@ export function PlaygroundController(): React.ReactElement | null {
               onClick={toggle}
               aria-label={playLabel}
               title={`${playLabel} (Space)`}
-              style={primaryBtnStyle}
+              className="pg-outline-button pg-primary-button"
             >
               <TransportGlyph status={state.status} size={12} />
               <span>{playLabel}</span>
@@ -562,7 +563,7 @@ export function PlaygroundController(): React.ReactElement | null {
               data-playground-restart
               onClick={restart}
               title="Restart (R)"
-              style={ghostBtnStyle}
+              className="pg-outline-button"
             >
               <RestartGlyph />
               <span>Restart</span>
@@ -572,7 +573,7 @@ export function PlaygroundController(): React.ReactElement | null {
               data-playground-status-line
               style={{
                 marginLeft: "auto",
-                fontSize: 12,
+                fontSize: "var(--dock-text-2)",
                 color:
                   state.status === "error" || loadError
                     ? tone.error
@@ -603,7 +604,7 @@ export function PlaygroundController(): React.ReactElement | null {
               <span
                 style={{
                   marginLeft: "auto",
-                  fontSize: 11.5,
+                  fontSize: "var(--dock-text-2)",
                   color: color.mutedFg,
                   fontWeight: 400,
                 }}
@@ -627,7 +628,7 @@ export function PlaygroundController(): React.ReactElement | null {
                     data-playground-step
                     onClick={stepOnce}
                     title="Run the next statement (→)"
-                    style={smallBtnStyle}
+                    className="pg-outline-button"
                   >
                     Step
                   </button>
@@ -671,7 +672,7 @@ export function PlaygroundController(): React.ReactElement | null {
                       data-playground-copy
                       onClick={copyAll}
                       title="Copy the script"
-                      style={smallBtnStyle}
+                      className="pg-outline-button"
                     >
                       {copied ? "Copied" : "Copy"}
                     </button>
@@ -681,12 +682,7 @@ export function PlaygroundController(): React.ReactElement | null {
                         data-playground-runedit
                         onClick={runEdited}
                         title="Run the edited script"
-                        style={{
-                          ...smallBtnStyle,
-                          color: color.primaryFg,
-                          background: color.primary,
-                          borderColor: color.primary,
-                        }}
+                        className="pg-outline-button pg-primary-button"
                       >
                         Run
                       </button>
@@ -696,7 +692,7 @@ export function PlaygroundController(): React.ReactElement | null {
                         data-playground-edit-toggle
                         onClick={() => setEditing(true)}
                         title="Edit the script and run it"
-                        style={smallBtnStyle}
+                        className="pg-outline-button"
                       >
                         Edit
                       </button>
@@ -710,7 +706,8 @@ export function PlaygroundController(): React.ReactElement | null {
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     spellCheck={false}
-                    style={{ ...codeBoxStyle, resize: "none", outline: "none" }}
+                    className="pg-input font-mono"
+                    style={{ margin: "0 12px", resize: "none" }}
                   />
                 ) : (
                   <ScriptSource
@@ -1012,7 +1009,7 @@ const pillLabelStyle: React.CSSProperties = {
   gap: 6,
   minWidth: 0,
   font: "inherit",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   color: color.fg,
   background: "transparent",
   border: "none",
@@ -1034,10 +1031,8 @@ const headerStyle: React.CSSProperties = {
   padding: "10px 8px 0 16px",
 };
 const eyebrowStyle: React.CSSProperties = {
-  fontSize: 10.5,
+  fontSize: "var(--dock-text-3)",
   fontWeight: 650,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
   color: color.primary,
   background: color.primarySoft,
   borderRadius: radius.full,
@@ -1063,7 +1058,7 @@ const titleStyle: React.CSSProperties = {
 };
 const nowStyle: React.CSSProperties = {
   margin: "4px 0 0",
-  fontSize: 13,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.45,
   color: color.mutedFg,
   display: "-webkit-box",
@@ -1071,16 +1066,8 @@ const nowStyle: React.CSSProperties = {
   WebkitBoxOrient: "vertical",
   overflow: "hidden",
 };
-const segmentStyle: React.CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  padding: "6px 0",
-  background: "transparent",
-  border: "none",
-  cursor: "pointer",
-};
 const stepLineStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: color.fg,
   fontVariantNumeric: "tabular-nums",
   overflow: "hidden",
@@ -1093,36 +1080,13 @@ const transportStyle: React.CSSProperties = {
   gap: 8,
   padding: "12px 16px 14px",
 };
-const btnBase: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  font: "inherit",
-  fontSize: 13,
-  cursor: "pointer",
-  borderRadius: radius.md,
-  padding: "6px 12px",
-};
-const primaryBtnStyle: React.CSSProperties = {
-  ...btnBase,
-  fontWeight: 600,
-  color: color.primaryFg,
-  background: color.primary,
-  border: `1px solid ${color.primary}`,
-};
-const ghostBtnStyle: React.CSSProperties = {
-  ...btnBase,
-  color: color.fg,
-  background: "transparent",
-  border: `1px solid ${color.border}`,
-};
 const disclosureStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 6,
   width: "100%",
   font: "inherit",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
   color: color.fg,
   background: "transparent",
@@ -1140,7 +1104,7 @@ const scriptBarStyle: React.CSSProperties = {
 };
 const smallBtnStyle: React.CSSProperties = {
   font: "inherit",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   color: color.fg,
   background: "transparent",
@@ -1159,7 +1123,7 @@ const codeBoxStyle: React.CSSProperties = {
   background: color.muted,
   color: color.fg,
   fontFamily: font.mono,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   lineHeight: "18px",
 };
 const docsLineStyle: React.CSSProperties = {
@@ -1169,10 +1133,10 @@ const docsLineStyle: React.CSSProperties = {
   gap: 8,
   flexWrap: "wrap",
   padding: "8px 16px 12px",
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: color.mutedFg,
 };
 const inlineCode: React.CSSProperties = {
   fontFamily: font.mono,
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
 };

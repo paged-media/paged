@@ -22,7 +22,7 @@
 // downsampling.
 
 import type { ReactNode } from "react";
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, Segments } from "@paged-media/panel-kit";
 import type { Strings } from "@paged-media/strings";
 import { KitCheckbox, KitSelect } from "@paged-media/ui";
 import { Input } from "../../components/ui/input";
@@ -34,12 +34,7 @@ import {
 import { EXPORT_PDF } from "../messages";
 import type { PdfFormState, SetPdfField } from "./options";
 import { Row } from "./Row";
-import {
-  kickerStyle,
-  sectionStyle,
-  segmentGroupStyle,
-  segmentStyle,
-} from "./styles";
+import { kickerStyle, sectionStyle } from "./styles";
 
 export function OutputSection({
   strings,
@@ -125,31 +120,25 @@ export function OutputSection({
         </KitSelect>
       </Row>
       <Row label={strings.t(EXPORT_PDF.pages)}>
-        <div
-          role="group"
-          aria-label={strings.t(EXPORT_PDF.pages)}
-          data-export-page-scope
-          style={segmentGroupStyle}
-        >
+        <Segments label={strings.t(EXPORT_PDF.pages)} data-export-page-scope>
           {(
             [
               ["all", strings.t(EXPORT_PDF.allPages, { count: pageCount })],
               ["current", strings.t(EXPORT_PDF.currentPage)],
               ["range", strings.t(EXPORT_PDF.range)],
             ] as const
-          ).map(([value, label], i) => (
+          ).map(([value, label]) => (
             <Segment
               key={value}
               pressed={form.pageScope === value}
               disabled={exporting}
               data-export-page-scope-option={value}
               onClick={() => set("pageScope", value)}
-              style={segmentStyle(form.pageScope === value, i < 2)}
             >
               {label}
             </Segment>
           ))}
-        </div>
+        </Segments>
       </Row>
       {form.pageScope === "range" && (
         <Row label="">

@@ -74,7 +74,7 @@ export function DocumentChip({ status }: { status?: string }) {
         minWidth: 0,
         maxWidth: "clamp(160px, 14vw, 220px)",
         color: handle ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-        fontSize: 13,
+        fontSize: "var(--dock-text-2)",
       }}
     >
       <span
@@ -96,7 +96,7 @@ export function DocumentChip({ status }: { status?: string }) {
             gap: 5,
             flexShrink: 0,
             color: "var(--pg-muted-fg)",
-            fontSize: 12,
+            fontSize: "var(--dock-text-2)",
             whiteSpace: "nowrap",
           }}
         >

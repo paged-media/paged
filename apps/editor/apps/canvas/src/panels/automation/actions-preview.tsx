@@ -63,18 +63,6 @@ const MUTED: CSSProperties = {
   fontFamily: "var(--font-sans)",
 };
 
-const input: CSSProperties = {
-  height: 24,
-  padding: "0 6px",
-  borderRadius: "var(--radius-sm)",
-  border: "1px solid var(--pg-border)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 11,
-  minWidth: 0,
-};
-
 /** The preview of `plan`: steps, targets, refusals, the undo statement. */
 export function ActionPreview({
   plan,
@@ -98,7 +86,7 @@ export function ActionPreview({
         border: "1px solid var(--status-review)",
         borderRadius: "var(--radius-md)",
         padding: 9,
-        fontSize: 12,
+        fontSize: "var(--dock-text)",
       }}
       onMouseLeave={() => actions.focusTarget(null)}
     >
@@ -110,11 +98,11 @@ export function ActionPreview({
           <li
             key={s.index}
             data-actions-preview-step={s.index}
-            style={{ fontSize: 11, marginBottom: 4 }}
+            style={{ fontSize: "var(--dock-text-2)", marginBottom: 4 }}
           >
             <span>{s.title}</span>
             {!s.stop && (
-              <div style={{ ...MUTED, fontSize: 10.5 }}>
+              <div style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}>
                 {s.targets.length === 0
                   ? strings.t(M.actsNone)
                   : strings.t(M.acts, { count: s.targets.length })}
@@ -131,7 +119,7 @@ export function ActionPreview({
                         style={{
                           marginRight: 6,
                           fontFamily: "var(--font-mono)",
-                          fontSize: 10,
+                          fontSize: "var(--dock-text-2)",
                           cursor: "default",
                         }}
                       >
@@ -146,7 +134,7 @@ export function ActionPreview({
         ))}
       </ol>
       {plan.skipped.map((s) => (
-        <div key={s.index} style={{ ...MUTED, fontSize: 11 }}>
+        <div key={s.index} style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}>
           {s.index + 1}. {s.step.title} — {strings.t(M.skipped)}
         </div>
       ))}
@@ -154,7 +142,11 @@ export function ActionPreview({
         <div
           role="alert"
           data-actions-refusals
-          style={{ marginTop: 6, color: "var(--status-error)", fontSize: 11 }}
+          style={{
+            marginTop: 6,
+            color: "var(--status-error)",
+            fontSize: "var(--dock-text-2)",
+          }}
         >
           <div style={{ fontWeight: 600 }}>{strings.t(M.refused)}</div>
           {plan.refusals.map((r, i) => (
@@ -166,7 +158,7 @@ export function ActionPreview({
       ) : (
         <div
           data-actions-undo-statement={plan.undo.kind}
-          style={{ ...MUTED, fontSize: 11, marginTop: 6 }}
+          style={{ ...MUTED, fontSize: "var(--dock-text-2)", marginTop: 6 }}
         >
           {undoStatementText(plan.undo)}
         </div>
@@ -174,14 +166,14 @@ export function ActionPreview({
       <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
         <CockpitBtn
           primary
-          sm
+
           disabled={busy || plan.refusals.length > 0}
           onClick={onRun}
           testId="actions-run"
         >
           {strings.t(M.run)}
         </CockpitBtn>
-        <CockpitBtn sm onClick={onClose} testId="actions-close-preview">
+        <CockpitBtn onClick={onClose} testId="actions-close-preview">
           {strings.t(M.close)}
         </CockpitBtn>
       </div>
@@ -196,11 +188,17 @@ export function ActionParams({ action }: { action: PagedAction }) {
   const params = action.params ?? [];
   return (
     <div data-actions-params style={{ marginTop: 10 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, marginBottom: 4 }}>
+      <div
+        style={{
+          fontSize: "var(--dock-text-2)",
+          fontWeight: 600,
+          marginBottom: 4,
+        }}
+      >
         {strings.t(M.parameters)}
       </div>
       {params.length === 0 && (
-        <div style={{ ...MUTED, fontSize: 11 }}>
+        <div style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}>
           {strings.t(M.noParameters)}
         </div>
       )}
@@ -221,7 +219,8 @@ export function ActionParams({ action }: { action: PagedAction }) {
             onChange={(e) =>
               actions.renameParam(action.id, p.id, e.target.value)
             }
-            style={{ ...input, flex: 1 }}
+            className="pg-input"
+            style={{ minWidth: 0, flex: 1 }}
           />
           {typeof p.value === "boolean" ? (
             <KitCheckbox
@@ -244,12 +243,7 @@ export function ActionParams({ action }: { action: PagedAction }) {
             type="button"
             aria-label={strings.t(M.removeParam, { label: p.label })}
             onClick={() => actions.removeParam(action.id, p.id)}
-            style={{
-              background: "none",
-              border: "none",
-              color: "var(--pg-muted-fg)",
-              cursor: "pointer",
-            }}
+            className="pg-text-button"
           >
             ×
           </button>
@@ -290,7 +284,8 @@ function ParamValue({
       onKeyDown={(e) => {
         if (e.key === "Enter") commit();
       }}
-      style={{ ...input, width: 90 }}
+      className="pg-input"
+      style={{ minWidth: 0, width: 90 }}
     />
   );
 }
@@ -313,7 +308,9 @@ export function StepValues({
   return (
     <div data-actions-step-values={index} style={{ padding: "2px 0 6px 22px" }}>
       {leaves.length === 0 && (
-        <div style={{ ...MUTED, fontSize: 10.5 }}>{strings.t(M.noValues)}</div>
+        <div style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}>
+          {strings.t(M.noValues)}
+        </div>
       )}
       {leaves.map((leaf) => {
         const path = leaf.path.join(".");
@@ -324,7 +321,7 @@ export function StepValues({
               display: "flex",
               gap: 6,
               alignItems: "center",
-              fontSize: 10.5,
+              fontSize: "var(--dock-text-2)",
             }}
           >
             <code style={{ fontFamily: "var(--font-mono)" }}>{path}</code>
@@ -333,15 +330,7 @@ export function StepValues({
               type="button"
               data-actions-make-param={path}
               onClick={() => actions.addParam(action.id, index, leaf.path)}
-              style={{
-                background: "none",
-                border: "1px solid var(--pg-border)",
-                borderRadius: "var(--radius-sm)",
-                color: "var(--pg-fg)",
-                fontSize: 10,
-                cursor: "pointer",
-                padding: "0 5px",
-              }}
+              className="pg-outline-button"
             >
               {strings.t(M.makeParam, { path })}
             </button>

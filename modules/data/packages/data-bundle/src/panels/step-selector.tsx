@@ -93,7 +93,8 @@ export function StepSelector({
         title={t(WORKFLOW.previousStep)}
         disabled={at <= 0}
         onClick={() => onGo(WORKFLOW_STEPS[at - 1]!)}
-        style={arrowButton}
+        className="pg-outline-button"
+        style={{ minWidth: 24 }}
       >
         ‹
       </button>
@@ -108,7 +109,7 @@ export function StepSelector({
           value={selected}
           onChange={(e) => onGo(e.target.value as WorkflowStepId)}
           title={t(WORKFLOW.stepPicker)}
-          style={select}
+          className="pg-select"
         >
           {WORKFLOW_STEPS.map((step, i) => (
             <option key={step} value={step} data-data-step-option={step}>
@@ -124,7 +125,8 @@ export function StepSelector({
         title={t(WORKFLOW.nextStep)}
         disabled={at >= last}
         onClick={() => onGo(WORKFLOW_STEPS[at + 1]!)}
-        style={arrowButton}
+        className="pg-outline-button"
+        style={{ minWidth: 24 }}
       >
         ›
       </button>
@@ -137,7 +139,7 @@ const row: CSSProperties = {
   alignItems: "flex-end",
   gap: 4,
   margin: "0 0 8px",
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
 };
 const label: CSSProperties = {
   display: "flex",
@@ -147,26 +149,7 @@ const label: CSSProperties = {
   minWidth: 0,
 };
 const position: CSSProperties = {
-  fontSize: 10,
+  fontSize: "var(--dock-text-2, 13px)",
   fontWeight: 700,
-  letterSpacing: "0.06em",
-  textTransform: "uppercase",
   color: "var(--pg-muted-fg, #5b5b57)",
-};
-const select: CSSProperties = {
-  minHeight: 24,
-  font: "inherit",
-  color: "var(--pg-fg, #1a1a17)",
-  background: "var(--pg-bg, #ffffff)",
-  border: "1px solid var(--chrome-border, #c9c9c4)",
-  borderRadius: 4,
-};
-const arrowButton: CSSProperties = {
-  minWidth: 24,
-  minHeight: 24,
-  font: "inherit",
-  border: "1px solid var(--chrome-border, #c9c9c4)",
-  borderRadius: 4,
-  background: "var(--pg-bg, #ffffff)",
-  cursor: "pointer",
 };

@@ -29,7 +29,7 @@ import {
   lazyPart,
   useCollection,
 } from "@paged-media/shell";
-import { color, FieldSelect } from "@paged-media/panel-kit";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { SPECIALS, type FindOptions } from "./find-model";
@@ -51,7 +51,6 @@ import {
   fieldset,
   heading,
   inline,
-  input,
   labelText,
   legend,
   rowLabel,
@@ -157,7 +156,8 @@ export default function FindReplaceForm() {
                 close,
               )
             }
-            style={input}
+            className="pg-input"
+            style={{ flex: 1, minWidth: 0 }}
           />
         </label>
         <label style={rowLabel}>
@@ -171,7 +171,8 @@ export default function FindReplaceForm() {
             onKeyDown={(e) =>
               fieldKeys(e, () => act((d) => replaceCurrent(d, store)), close)
             }
-            style={input}
+            className="pg-input"
+            style={{ flex: 1, minWidth: 0 }}
           />
         </label>
         <div style={optionsRow}>
@@ -198,7 +199,7 @@ export default function FindReplaceForm() {
               onChange={(e) =>
                 set({ mode: e.target.value as FindOptions["mode"] })
               }
-              style={select}
+              className="pg-select"
             >
               <option value="literal">{strings.t(M.literal)}</option>
               <option value="wildcards">{strings.t(M.wildcards)}</option>
@@ -216,7 +217,7 @@ export default function FindReplaceForm() {
                 if (field === "find") set({ find: o.find + code });
                 else set({ replace: o.replace + code });
               }}
-              style={select}
+              className="pg-select"
             >
               <option value="">…</option>
               {SPECIALS.filter((s) =>
@@ -327,7 +328,8 @@ function StylePick({
         data-find-style={id}
         value={value ?? ""}
         onChange={(e) => set(e.target.value || null)}
-        style={{ ...select, flex: 1 }}
+        className="pg-select"
+        style={{ flex: 1 }}
       >
         <option value="">{none}</option>
         {styles.map((s) => (
@@ -345,13 +347,4 @@ const optionsRow: CSSProperties = {
   flexWrap: "wrap",
   gap: 12,
   marginBottom: 6,
-};
-
-const select: CSSProperties = {
-  height: 26,
-  borderRadius: 6,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  fontSize: 12,
 };

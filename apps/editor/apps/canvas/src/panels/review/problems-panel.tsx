@@ -88,14 +88,6 @@ const DOT: Record<ProblemEntry["severity"], string> = {
   info: "var(--status-info)",
 };
 
-const kicker: React.CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: `0 0 ${space[2]}`,
-};
-
 /** A problem the document itself has, with the panel that fixes it; an
  *  operation's unresolved failure (editor ADR "Operation feedback") with
  *  its remedy and its key, to dismiss it. */
@@ -259,11 +251,11 @@ export function ProblemsPanel() {
       data-problems-panel
       style={{
         padding: space[3],
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text) ${font.sans}`,
         color: "var(--pg-fg)",
       }}
     >
-      <div style={kicker}>{strings.t(M.title)}</div>
+      <div className="pg-panel-heading">{strings.t(M.title)}</div>
       <button
         type="button"
         data-activity-preflight={publicationIssues}
@@ -290,7 +282,7 @@ export function ProblemsPanel() {
             style={{
               margin: `0 0 ${space[2]}`,
               color: "var(--pg-muted-fg)",
-              font: `11px ${font.mono}`,
+              font: `var(--dock-text-2) ${font.mono}`,
               fontVariantNumeric: "tabular-nums",
             }}
           >
@@ -316,7 +308,7 @@ export function ProblemsPanel() {
                     cursor: "pointer",
                     padding: "4px 2px",
                     borderRadius: radius.sm,
-                    font: `11px/1.5 ${font.mono}`,
+                    font: `var(--dock-text-2)/1.5 ${font.mono}`,
                     color: "var(--pg-fg)",
                   }}
                 >
@@ -359,7 +351,7 @@ export function ProblemsPanel() {
                     aria-label={strings.t(M.dismiss)}
                     title={strings.t(M.dismiss)}
                     onClick={() => dismiss(p)}
-                    style={dismissStyle}
+                    className="pg-text-button"
                   >
                     ×
                   </button>
@@ -438,7 +430,7 @@ const linkStyle: React.CSSProperties = {
   color: "var(--pg-link)",
   textDecoration: "underline",
   cursor: "pointer",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text) ${font.sans}`,
   textAlign: "left",
 };
 
@@ -448,5 +440,5 @@ const dismissStyle: React.CSSProperties = {
   color: "var(--pg-muted-fg)",
   cursor: "pointer",
   padding: "0 4px",
-  font: `13px ${font.sans}`,
+  font: `var(--dock-text-2) ${font.sans}`,
 };

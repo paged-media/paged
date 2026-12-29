@@ -186,7 +186,7 @@ function Section({
 }) {
   return (
     <div
-      className="-mx-3 flex flex-col gap-[6px] border-t border-input px-3 py-2"
+      className="-mx-3 flex flex-col gap-[6px] pg-rule-top px-3 py-2"
       data-appearance-section={id}
       data-appearance-layer={layer?.index}
       data-appearance-kind={layer?.kind}
@@ -194,7 +194,7 @@ function Section({
     >
       <div className="flex items-center justify-between gap-1">
         <span
-          className="pg-label"
+          className="pg-panel-heading"
           style={layer && !layer.enabled ? { color: "var(--pg-muted-fg)" } : {}}
         >
           {title}
@@ -208,10 +208,8 @@ function Section({
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
+    <div className="pg-field">
+      <span className="pg-field-name">{label}</span>
       {children}
     </div>
   );
@@ -241,7 +239,7 @@ function LayerButton({
       data-appearance-action={hook}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-[20px] w-[20px] items-center justify-center rounded text-xs disabled:opacity-40"
+      className="flex h-[24px] w-[24px] items-center justify-center rounded text-note disabled:opacity-40"
       style={{ color: "var(--pg-muted-fg)" }}
     >
       {children}
@@ -356,7 +354,7 @@ function PaintSection({
           {controls}
           <button
             type="button"
-            className="text-xs"
+            className="pg-text-button px-1"
             aria-expanded={open}
             data-appearance-target-toggle={id}
             title={strings.t(open ? M.hide : M.show)}
@@ -622,7 +620,7 @@ function PaintLayersSection({ fields }: { fields: Fields }) {
       >
         {a.mixed && (
           <span
-            className="py-1 text-xs"
+            className="py-1 text-note"
             style={{ color: "var(--pg-muted-fg)" }}
           >
             {strings.t(M.mixed)}
@@ -746,7 +744,7 @@ function AppearanceActions({ fields }: { fields: Fields }) {
   ) => (
     <button
       type="button"
-      className="h-[24px] rounded border border-input px-2 text-xs disabled:opacity-40"
+      className="pg-outline-button"
       data-appearance-action={hook}
       disabled={a.disabled}
       onClick={() => a.write(next)}
@@ -756,7 +754,7 @@ function AppearanceActions({ fields }: { fields: Fields }) {
   );
   return (
     <div
-      className="-mx-3 flex flex-wrap gap-1 border-t border-input px-3 pt-2"
+      className="-mx-3 flex flex-wrap gap-1 pg-rule-top px-3 pt-2"
       data-appearance-actions=""
     >
       {action("add-stroke", strings.t(M.addStroke), (l) =>
@@ -796,7 +794,7 @@ export function AppearancePanel() {
   if (elementSelection.length === 0) {
     return (
       <div className="p-3" data-appearance-panel="empty">
-        <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+        <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
           {strings.t(M.nothing)}
         </span>
       </div>
@@ -826,10 +824,8 @@ function TargetHead() {
   return (
     <div className="flex flex-col gap-[6px] pb-2" data-appearance-target="">
       <TargetSelect targets={targets} />
-      <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-        <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-          {strings.t(M.transparency)}
-        </span>
+      <div className="pg-field">
+        <span className="pg-field-name">{strings.t(M.transparency)}</span>
         <div className="flex items-center justify-between gap-2">
           <span className="pg-mono-meta" data-appearance-transparency={target}>
             {targets.summary(target)}
@@ -837,7 +833,7 @@ function TargetHead() {
           {commands.get(SHOW_TRANSPARENCY) !== undefined && (
             <button
               type="button"
-              className="text-xs underline"
+              className="pg-text-button pg-link-button"
               data-appearance-open-transparency=""
               onClick={() => void registries.commands.invoke(SHOW_TRANSPARENCY)}
             >

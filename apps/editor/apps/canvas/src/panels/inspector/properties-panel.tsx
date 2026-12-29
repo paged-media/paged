@@ -405,10 +405,10 @@ export function PropertiesPanel() {
               alignItems: "center",
               justifyContent: "space-between",
               gap: 8,
-              padding: "0 14px 8px",
+              padding: "0 12px 8px",
             }}
           >
-            <span className="pg-label" data-selection-label>
+            <span className="pg-panel-heading" data-selection-label>
               {selectionLabel}
             </span>
             {/* D1 — the overset chip reads `StorySummary.overset` through
@@ -449,7 +449,7 @@ export function PropertiesPanel() {
           <div
             className="pg-ui-xs"
             data-properties-empty
-            style={{ padding: "0 14px 12px", lineHeight: 1.5 }}
+            style={{ padding: "0 12px 12px", lineHeight: 1.5 }}
           >
             {strings.t(M.empty)}
           </div>
@@ -474,12 +474,10 @@ export function PropertiesPanel() {
               display: "flex",
               alignItems: "center",
               gap: 8,
-              padding: "4px 14px 16px",
+              padding: "4px 12px 16px",
             }}
           >
             <CockpitBtn
-              sm
-              tone="soft"
               onClick={() => openAssistant(scope, { view: "ask" })}
               testId="open-ai-assistant"
             >

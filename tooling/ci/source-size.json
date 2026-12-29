@@ -20,7 +20,7 @@
     "engine/core/crates/paged-canvas/src/channel.rs": 4560,
     "modules/doc/docx-lower/src/lib.rs": 4424,
     "engine/core/crates/paged-text/src/layout.rs": 4085,
-    "modules/image/glue/src/panels/image-panel.tsx": 4083,
+    "modules/image/glue/src/panels/image-panel.tsx": 4080,
     "modules/publish/crates/pdf-import/src/reconstruct/mod.rs": 3822,
     "engine/core/crates/paged-renderer/src/pipeline/tables.rs": 3790,
     "engine/core/crates/paged-mutate/src/apply/path_topology.rs": 3644,

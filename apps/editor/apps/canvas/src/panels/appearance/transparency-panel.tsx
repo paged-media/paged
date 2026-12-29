@@ -31,11 +31,11 @@
 // `releaseOpacityMask`. The thumbnail is a snapshot of the mask item alone
 // (`only`), refreshed when the page renders again.
 
+import { SwitchRow } from "@paged-media/panel-kit";
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
   ObjectFieldFrame,
-  TogglePill,
   useCanvasClient,
   useDocument,
   useObjectBinding,
@@ -227,7 +227,7 @@ function ActionButton({
       data-mask-action={hook}
       disabled={disabled}
       onClick={onClick}
-      className="h-[24px] rounded border border-input px-2 text-xs disabled:opacity-40"
+      className="pg-outline-button"
     >
       {label}
     </button>
@@ -236,10 +236,8 @@ function ActionButton({
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
+    <div className="pg-field">
+      <span className="pg-field-name">{label}</span>
       {children}
     </div>
   );
@@ -256,18 +254,14 @@ function MaskOption({
 }) {
   const v = raw(field);
   return (
-    <ObjectFieldFrame
-      field={field}
-      className="relative flex items-center gap-[9px] py-[2px]"
-    >
-      <TogglePill
+    <ObjectFieldFrame field={field} className="relative">
+      <SwitchRow
+        label={label}
         checked={v === true}
         disabled={field.commit == null}
-        onToggle={(next) => void field.commit?.(next)}
-        testId={`mask:${hook}`}
-        label={label}
+        onChange={(next) => void field.commit?.(next)}
+        data-toggle-switch={`mask:${hook}`}
       />
-      <span className="flex-1 text-xs">{label}</span>
     </ObjectFieldFrame>
   );
 }
@@ -444,14 +438,14 @@ export function TransparencyPanel() {
       </ObjectFieldFrame>
 
       <div
-        className="-mx-3 flex flex-col gap-[6px] border-t border-input px-3 pt-2"
+        className="-mx-3 flex flex-col gap-[6px] pg-rule-top px-3 pt-2"
         data-transparency-mask=""
       >
-        <div className="pg-label">{strings.t(M.opacityMask)}</div>
+        <div className="pg-panel-heading">{strings.t(M.opacityMask)}</div>
         {editing ? (
           <>
             <span
-              className="text-xs"
+              className="text-ui"
               data-mask-editing=""
               data-edit-target="mask"
               style={{ color: "var(--pg-primary)" }}
@@ -460,7 +454,7 @@ export function TransparencyPanel() {
                 name: names.get(keyOf(editing.target)) ?? editing.target.kind,
               })}
             </span>
-            <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+            <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
               {strings.t(M.leavesPicture)}
             </span>
             <MaskOptions fields={fields} strings={strings} />
@@ -472,7 +466,7 @@ export function TransparencyPanel() {
           </>
         ) : !objectTarget ? (
           <span
-            className="text-xs"
+            className="text-note"
             data-mask-object-only=""
             style={{ color: "var(--pg-muted-fg)" }}
           >
@@ -490,14 +484,14 @@ export function TransparencyPanel() {
                 />
               ) : (
                 <span
-                  className="text-xs"
+                  className="text-note"
                   data-make-reason=""
                   style={{ color: "var(--pg-muted-fg)" }}
                 >
                   {makeReason}
                 </span>
               )}
-              <div className="flex flex-1 flex-wrap justify-end gap-1">
+              <div className="ms-auto flex shrink-0 gap-1">
                 {masked ? (
                   <>
                     <ActionButton

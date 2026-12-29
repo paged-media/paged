@@ -23,7 +23,7 @@
 
 import { useState } from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { Segment, Tab, TabList } from "@paged-media/panel-kit";
+import { Segment, Tab, TabList, Segments } from "@paged-media/panel-kit";
 import {
   DOCUMENT_UNITS,
   KitCheckbox,
@@ -228,14 +228,13 @@ export default function NewDocumentForm({ onClose }: { onClose(): void }) {
         <div style={bodyStyle}>
           {/* Purpose: the categories and their presets. */}
           <div style={{ minWidth: 0 }}>
-            <TabList label={strings.t(M.purpose)} style={tabsStyle}>
+            <TabList label={strings.t(M.purpose)}>
               {PRESET_CATEGORIES.map((c) => (
                 <Tab
                   key={c}
                   selected={category === c}
                   data-new-document-category={c}
                   onClick={() => setCategory(c)}
-                  style={tabStyle(category === c)}
                 >
                   {strings.t(CATEGORY_WORDS[c])}
                 </Tab>
@@ -302,19 +301,18 @@ export default function NewDocumentForm({ onClose }: { onClose(): void }) {
             </div>
             {problem(problems.width ?? problems.height)}
             <Row label={strings.t(M.orientation)}>
-              <span style={{ display: "flex", gap: 4 }}>
+              <Segments>
                 {(["portrait", "landscape"] as const).map((o) => (
                   <Segment
                     key={o}
                     pressed={orientationOf(setup) === o}
                     data-new-document-orientation={o}
                     onClick={() => turn(o)}
-                    style={segmentStyle(orientationOf(setup) === o)}
                   >
                     {strings.t(M[o])}
                   </Segment>
                 ))}
-              </span>
+              </Segments>
             </Row>
             <div style={pairStyle}>
               <Row label={strings.t(M.units)}>
@@ -554,24 +552,6 @@ const bodyStyle: React.CSSProperties = {
   overflowY: "auto",
 };
 
-const tabsStyle: React.CSSProperties = {
-  display: "flex",
-  gap: 2,
-  borderBottom: "1px solid var(--chrome-border)",
-  marginBottom: 10,
-};
-
-const tabStyle = (on: boolean): React.CSSProperties => ({
-  border: "none",
-  background: "transparent",
-  padding: "6px 8px",
-  fontSize: 12.5,
-  fontFamily: "var(--font-sans)",
-  color: on ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-  borderBottom: on ? "2px solid var(--pg-primary)" : "2px solid transparent",
-  cursor: "pointer",
-});
-
 const presetGridStyle: React.CSSProperties = {
   display: "grid",
   gridTemplateColumns: "1fr 1fr",
@@ -590,7 +570,7 @@ const presetStyle = (on: boolean): React.CSSProperties => ({
     ? "color-mix(in srgb, var(--pg-primary) 12%, transparent)"
     : "transparent",
   color: "var(--pg-fg)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   fontFamily: "var(--font-sans)",
   textAlign: "left",
   cursor: "pointer",
@@ -598,27 +578,14 @@ const presetStyle = (on: boolean): React.CSSProperties => ({
 
 const presetSizeStyle: React.CSSProperties = {
   fontFamily: "var(--font-value)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontVariantNumeric: "tabular-nums",
   color: "var(--pg-muted-fg)",
 };
 
-const segmentStyle = (on: boolean): React.CSSProperties => ({
-  height: 28,
-  padding: "0 10px",
-  borderRadius: 6,
-  border: `1px solid ${on ? "var(--pg-primary)" : "var(--chrome-border)"}`,
-  background: on
-    ? "color-mix(in srgb, var(--pg-primary) 12%, transparent)"
-    : "transparent",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-  cursor: "pointer",
-});
-
 const hintStyle: React.CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.5,
   color: "var(--pg-muted-fg)",
 };
@@ -633,7 +600,7 @@ const previewStyle: React.CSSProperties = {
 const summaryStyle: React.CSSProperties = {
   margin: "6px 0 10px",
   fontFamily: "var(--font-value)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontVariantNumeric: "tabular-nums",
   color: "var(--pg-muted-fg)",
 };
@@ -645,11 +612,8 @@ const pairStyle: React.CSSProperties = {
 };
 
 const groupLabelStyle: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
-  letterSpacing: "0.04em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
   margin: "4px 0 6px",
 };
 
@@ -660,20 +624,20 @@ const facingStyle: React.CSSProperties = {
 };
 
 const unavailableStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.4,
   color: "var(--pg-muted-fg)",
 };
 
 const readoutStyle: React.CSSProperties = {
   margin: "-4px 0 8px",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
   fontVariantNumeric: "tabular-nums",
 };
 
 const problemStyle: React.CSSProperties = {
   margin: "-4px 0 8px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--status-error)",
 };

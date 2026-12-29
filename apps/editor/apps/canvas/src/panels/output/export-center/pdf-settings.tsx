@@ -52,21 +52,23 @@ export function PdfSettingsBody({ loaded }: { loaded: boolean }) {
   const job = usePdfJobForm();
   const fact = (id: string) => job.facts.find((f) => f.id === id)?.value ?? "";
   return (
-    <div data-export-pdf-settings style={{ padding: "0 14px 12px" }}>
-      <PdfJobSettings
-        strings={strings}
-        job={job}
-        exporting={false}
-        onFix={(check) => {
-          if (!check.fix) return;
-          const fix = fixCommandOf(check.fix);
-          operationFeedbackOf(scope).runAction({
-            label: check.fix.label,
-            command: fix.command,
-            args: fix.args,
-          });
-        }}
-      />
+    <div data-export-pdf-settings style={{ padding: "0 12px 12px" }}>
+      <div className="flex flex-col gap-4">
+        <PdfJobSettings
+          strings={strings}
+          job={job}
+          exporting={false}
+          onFix={(check) => {
+            if (!check.fix) return;
+            const fix = fixCommandOf(check.fix);
+            operationFeedbackOf(scope).runAction({
+              label: check.fix.label,
+              command: fix.command,
+              args: fix.args,
+            });
+          }}
+        />
+      </div>
       <div
         data-export-download
         className="pg-ui-xs pg-value"

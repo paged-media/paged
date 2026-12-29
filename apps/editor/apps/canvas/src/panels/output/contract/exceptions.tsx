@@ -31,7 +31,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { recordException, removeException } from "../../../contract/actions";
 import type { ContractCheck } from "../../../contract/assess";
 import type { PublicationContract } from "../../../contract/model";
-import { buttonStyle, inputStyle, linkStyle, mutedStyle, Row } from "./parts";
+import { linkStyle, mutedStyle, Row } from "./parts";
 
 const M = defineMessages("app.contractExceptions", {
   title: "Exceptions",
@@ -140,7 +140,8 @@ export function ContractExceptions({
               value={reason}
               maxLength={500}
               onChange={(e) => setReason(e.target.value)}
-              style={inputStyle}
+              className="pg-input"
+              style={{ minWidth: 0 }}
             />
           </Row>
           {!by.trim() && <p style={mutedStyle}>{strings.t(M.needsName)}</p>}
@@ -149,7 +150,8 @@ export function ContractExceptions({
             data-contract-exception-record=""
             disabled={!picked || !reason.trim() || !by.trim()}
             onClick={record}
-            style={{ ...buttonStyle, alignSelf: "flex-start" }}
+            className="pg-outline-button"
+            style={{ alignSelf: "flex-start" }}
           >
             {strings.t(M.record)}
           </button>

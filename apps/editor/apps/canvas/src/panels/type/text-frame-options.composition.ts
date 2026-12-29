@@ -72,17 +72,33 @@ const M = defineMessages("app.textFrameOptionsComposition", {
   fixed: "Fixed",
   textFrameOptions: "Text Frame Options",
   balance: "Balance",
-  vertJustify: "Vert. justify",
+  vertJustify: "Vertical alignment",
+  top: "Top",
+  center: "Center",
+  bottom: "Bottom",
+  justify: "Justify",
   autoSize: "Auto-size",
   firstBaseline: "First baseline",
 });
 
 // IDML `<TextFramePreference VerticalJustification="...">` values.
-const VERTICAL_JUSTIFY = [
-  { value: "TopAlign", label: "ui-align-left" },
-  { value: "CenterAlign", label: "ui-align-center" },
-  { value: "BottomAlign", label: "ui-align-right" },
-  { value: "JustifyAlign", label: "ui-align-justify" },
+const verticalJustify = (strings: Strings) => [
+  { value: "TopAlign", label: "ui-valign-top", title: strings.t(M.top) },
+  {
+    value: "CenterAlign",
+    label: "ui-valign-center",
+    title: strings.t(M.center),
+  },
+  {
+    value: "BottomAlign",
+    label: "ui-valign-bottom",
+    title: strings.t(M.bottom),
+  },
+  {
+    value: "JustifyAlign",
+    label: "ui-valign-justify",
+    title: strings.t(M.justify),
+  },
 ];
 
 // IDML `<TextFramePreference AutoSizingType="...">` values.
@@ -132,7 +148,10 @@ export function textFrameOptionsComposition(strings: Strings): CompositionNode {
         // LIVE vertical justification (TextFrame-only → em-dash on
         // other kinds). Glyph segments per the deep1 card.
         catalogId: PAGED_INPUT_TOGGLE_GROUP,
-        props: { label: strings.t(M.vertJustify), options: VERTICAL_JUSTIFY },
+        props: {
+          label: strings.t(M.vertJustify),
+          options: verticalJustify(strings),
+        },
         bindings: {
           value: {
             kind: "selectionProperty",

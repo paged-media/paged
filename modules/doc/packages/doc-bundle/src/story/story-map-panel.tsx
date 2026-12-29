@@ -31,6 +31,7 @@
 // p. vi"); the arrow keys move along a thread. The Story view opened from
 // a frame returns to it.
 
+import { Tab, TabList } from "@paged-media/panel-kit";
 import {
   useEffect,
   useRef,
@@ -101,7 +102,7 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
   if (!map) return <div style={pad}>{t(STORY.mapLoading)}</div>;
   if (map.length === 0)
     return (
-      <div data-story-map="empty" style={pad}>
+      <div data-story-map="empty" className="pg-panel-body pg-panel-note">
         {t(STORY.mapEmpty)}
       </div>
     );
@@ -149,22 +150,19 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
       ?.focus();
   };
   return (
-    <div data-story-map="" style={pad}>
-      <div role="tablist" aria-label={t(STORY.filterLabel)} style={tabs}>
+    <div data-story-map="" className="pg-panel-body">
+      <TabList label={t(STORY.filterLabel)}>
         {FILTERS.map(([id, label]) => (
-          <button
+          <Tab
+            selected={filter === id}
             key={id}
-            type="button"
-            role="tab"
-            aria-selected={filter === id}
             data-story-map-filter={id}
             onClick={() => setFilter(id)}
-            style={filter === id ? { ...tab, ...tabOn } : tab}
           >
             {t(label)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <input
         type="search"
         value={query}
@@ -172,7 +170,8 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
         aria-label={t(STORY.findByWords)}
         onChange={(e) => setQuery(e.currentTarget.value)}
         data-story-map-search=""
-        style={search}
+        className="pg-input"
+        style={{ width: "100%", marginBottom: 6 }}
       />
       <div data-story-map-summary role="status" style={summary}>
         {overset > 0
@@ -199,7 +198,7 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
               data-disconnected={s.disconnected ? "true" : undefined}
               style={row}
             >
-              <div style={head}>
+              <div className="pg-row">
                 <span style={preview} title={s.preview}>
                   {s.preview || t(STORY.emptyStory)}
                 </span>
@@ -212,7 +211,7 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
                 role="list"
                 aria-label={t(STORY.threadLabel)}
                 data-story-map-thread={s.storyId}
-                style={thread}
+                className="pg-row"
               >
                 {s.disconnected ? (
                   <span data-story-map-loose style={{ ...badge, ...warnBadge }}>
@@ -255,20 +254,21 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
                 )}
               </div>
               {s.overset ? (
-                <div style={oversetRow}>
+                <div className="pg-row">
                   <span style={danger}>{t(STORY.oversetBelowLast)}</span>
                   <button
                     type="button"
                     data-story-map-overset={s.storyId}
                     title={t(STORY.goToOverset)}
                     onClick={() => goToLast(s)}
-                    style={{ ...chip, ...dangerBadge }}
+                    className="pg-outline-button"
+                    style={{ color: DANGER }}
                   >
                     {t(STORY.goToLast)}
                   </button>
                 </div>
               ) : null}
-              <div style={actions}>
+              <div className="pg-row">
                 {!s.disconnected ? (
                   <button
                     type="button"
@@ -299,28 +299,7 @@ export function StoryMapPanel({ doors }: { doors: StoryMapDoors }) {
 /** The error colour as text: 4.5:1 on a panel in light and dark. */
 const DANGER =
   "color-mix(in srgb, var(--status-error, #c1121f) 85%, var(--pg-fg, #1a1a1a))";
-const pad: CSSProperties = { padding: 10, fontSize: 12 };
-const tabs: CSSProperties = { display: "flex", gap: 4, marginBottom: 6 };
-const tab: CSSProperties = {
-  minHeight: 24,
-  padding: "0 8px",
-  borderRadius: 4,
-  border: "1px solid var(--pg-field-outline, var(--chrome-border, #c9c9c4))",
-  background: "transparent",
-  color: "inherit",
-  font: "inherit",
-  cursor: "pointer",
-};
-const tabOn: CSSProperties = {
-  background: "var(--pg-selected-ref, #e8eefc)",
-  color: "var(--pg-selected-ref-fg, inherit)",
-};
-const search: CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  marginBottom: 6,
-  font: "inherit",
-};
+const pad: CSSProperties = { padding: 10, fontSize: "var(--dock-text, 14px)" };
 const summary: CSSProperties = {
   marginBottom: 8,
   color: "var(--pg-muted-fg, #5b5b57)",
@@ -329,12 +308,6 @@ const list: CSSProperties = { listStyle: "none", margin: 0, padding: 0 };
 const row: CSSProperties = {
   padding: "6px 0",
   borderBottom: "1px solid var(--chrome-border, #e2e2de)",
-};
-const head: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  marginBottom: 4,
 };
 const preview: CSSProperties = {
   flex: 1,
@@ -347,12 +320,6 @@ const meta: CSSProperties = {
   flex: "none",
   color: "var(--pg-muted-fg, #5b5b57)",
   fontVariantNumeric: "tabular-nums",
-};
-const thread: CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: 4,
 };
 const step: CSSProperties = { display: "inline-flex", alignItems: "center" };
 const chip: CSSProperties = {
@@ -372,21 +339,10 @@ const badge: CSSProperties = {
   padding: "2px 8px",
   borderRadius: 12,
 };
-const dangerBadge: CSSProperties = {
-  border: "1px solid var(--status-error, #c1121f)",
-  color: DANGER,
-};
 const warnBadge: CSSProperties = {
   border: "1px dashed var(--pg-warning-fg, #953912)",
   color: "var(--pg-warning-fg, #953912)",
 };
-const oversetRow: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  marginTop: 4,
-};
-const actions: CSSProperties = { display: "flex", gap: 6, marginTop: 4 };
 const link: CSSProperties = {
   border: "none",
   background: "transparent",

@@ -48,7 +48,7 @@ import { CLONE_SOURCE_COUNT } from "../../retouch";
 import { SAMPLE_MODES, type SampleMode } from "../../retouch-engine";
 import type { ImageSession } from "../../session";
 import { SAMPLE_LABEL } from "./retouch-sections";
-import { mono, note, row, sectionTitle } from "./styles";
+import { note, row } from "./styles";
 
 const CS = defineMessages("image.cloneSource", {
   saved: "Saved sources",
@@ -142,10 +142,16 @@ export function CloneSourceBody({
     value: number | null,
     attr: string,
     commit: (v: number) => void,
-    extra: { min?: number; max?: number; placeholder?: string } = {},
+    extra: {
+      min?: number;
+      max?: number;
+      placeholder?: string;
+      /** Half a line wide: two of them stand side by side. */
+      short?: boolean;
+    } = {},
   ) => (
-    <div style={row}>
-      <span style={{ flex: 1 }}>{label}</span>
+    <div className="pg-field" data-short={extra.short ? "" : undefined}>
+      <span className="pg-field-name">{label}</span>
       <span {...{ [attr]: "" }}>
         <NumericField
           value={value}
@@ -159,8 +165,8 @@ export function CloneSourceBody({
     </div>
   );
   return (
-    <div data-image-clone-source-panel>
-      <div style={sectionTitle}>{t(CS.saved)}</div>
+    <div className="pg-fields" data-image-clone-source-panel>
+      <div className="pg-panel-heading">{t(CS.saved)}</div>
       <ChoiceGroup label={t(CS.saved)} data-image-clone-slots>
         {Array.from({ length: CLONE_SOURCE_COUNT }, (_, k) => {
           const s = cs.slots[k];
@@ -193,7 +199,7 @@ export function CloneSourceBody({
                 <span style={thumb} aria-hidden />
               )}
               <span style={{ flex: 1 }}>
-                <span data-image-clone-slot-label style={mono}>
+                <span data-image-clone-slot-label>
                   {s.anchor
                     ? t(CS.slotSet, {
                         n: k + 1,
@@ -216,20 +222,20 @@ export function CloneSourceBody({
         })}
       </ChoiceGroup>
 
-      <div style={sectionTitle}>{t(CS.source, { n: i + 1 })}</div>
+      <div className="pg-panel-heading">{t(CS.source, { n: i + 1 })}</div>
       {num(
         `${t(CS.offset)} X`,
         slot.offset?.[0] ?? null,
         "data-image-clone-offset-x",
         (v) => onSlot(i, { offset: [v, slot.offset?.[1] ?? 0] }),
-        { placeholder: t(CS.offsetAuto) },
+        { placeholder: t(CS.offsetAuto), short: true },
       )}
       {num(
         `${t(CS.offset)} Y`,
         slot.offset?.[1] ?? null,
         "data-image-clone-offset-y",
         (v) => onSlot(i, { offset: [slot.offset?.[0] ?? 0, v] }),
-        { placeholder: t(CS.offsetAuto) },
+        { placeholder: t(CS.offsetAuto), short: true },
       )}
       {num(
         t(CS.width),
@@ -237,7 +243,7 @@ export function CloneSourceBody({
         "data-image-clone-scale-w",
         (v) =>
           onSlot(i, { scaleW: Math.sign(slot.scaleW || 1) * Math.max(1, v) }),
-        { min: 1 },
+        { min: 1, short: true },
       )}
       {num(
         t(CS.height),
@@ -245,7 +251,7 @@ export function CloneSourceBody({
         "data-image-clone-scale-h",
         (v) =>
           onSlot(i, { scaleH: Math.sign(slot.scaleH || 1) * Math.max(1, v) }),
-        { min: 1 },
+        { min: 1, short: true },
       )}
       {num(t(CS.angle), slot.angle, "data-image-clone-angle", (v) =>
         onSlot(i, { angle: v }),
@@ -262,7 +268,7 @@ export function CloneSourceBody({
         onChange={() => onSlot(i, { scaleH: -slot.scaleH })}
         inputProps={{ "data-image-clone-flip-v": "" } as object}
       />
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-clone-reset
@@ -301,8 +307,8 @@ export function CloneSourceBody({
           inputProps={{ "data-image-clone-overlay-option": k } as object}
         />
       ))}
-      <div style={row}>
-        <span style={{ flex: 1 }}>{t(CS.sample)}</span>
+      <div className="pg-field">
+        <span className="pg-field-name">{t(CS.sample)}</span>
         <FieldSelect
           aria-label={t(CS.sample)}
           data-image-clone-sample
@@ -325,7 +331,7 @@ export function CloneSourceBody({
       <div style={note} data-image-clone-hint>
         {t(cs.armed ? CS.armed : CS.hint, { n: i + 1 })}
       </div>
-      <div style={row}>
+      <div className="pg-row">
         {cs.armed ? (
           <button
             type="button"
@@ -356,7 +362,7 @@ export function makeCloneSourcePanel(session: ImageSession, host: BundleHost) {
     const live = useLive(session, onDidChangeOf);
     const s = live.state();
     return (
-      <div style={{ padding: "8px" }}>
+      <div className="pg-panel-body">
         <CloneSourceBody
           host={host}
           cs={s.retouch.cloneSource}

@@ -28,7 +28,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
 import type { DataService, DataTableInfo } from "@paged-media/plugin-api";
-import { color, font, radius, status } from "@paged-media/panel-kit";
+import { color, font, status } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { KitCheckbox } from "@paged-media/ui";
 
@@ -47,17 +47,11 @@ const M = defineMessages("app.dataPanel.selected", {
   freeze: "Freeze {fields}",
 });
 
-const small: CSSProperties = { font: `11px ${font.sans}`, color: color.fg };
-const muted: CSSProperties = { ...small, color: color.mutedFg };
-const button: CSSProperties = {
-  ...small,
-  height: 22,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  background: color.bg,
-  padding: "0 8px",
-  cursor: "pointer",
+const small: CSSProperties = {
+  font: `var(--dock-text-2) ${font.sans}`,
+  color: color.fg,
 };
+const muted: CSSProperties = { ...small, color: color.mutedFg };
 
 /** Where the selected record stands in the view now: at an index, hidden
  *  by the grid's filter, or gone from the data. */
@@ -158,7 +152,7 @@ export function SelectedRecordLine({
       {away ? (
         <button
           type="button"
-          style={button}
+          className="pg-outline-button"
           data-data-selected-clear=""
           onClick={onClear}
         >
@@ -204,7 +198,7 @@ export function OutputSet({
     >
       <span style={small}>{t(M.outputSet, { count })}</span>
       {filtered ? (
-        <span data-data-output-note="" style={muted}>
+        <span data-data-output-note="" className="pg-panel-note">
           {t(M.filterNote, { count })}
         </span>
       ) : null}

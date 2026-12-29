@@ -198,7 +198,7 @@ export function StorageRow({ inLibrary }: { inLibrary: boolean }) {
           </span>
         </div>
         {facts.savedAt !== null && (
-          <div data-library-storage-time style={mutedStyle}>
+          <div data-library-storage-time className="pg-panel-note">
             {strings.t(W.savedAt, {
               time: new Date(facts.savedAt).toLocaleTimeString(strings.locale, {
                 hour: "2-digit",
@@ -208,7 +208,7 @@ export function StorageRow({ inLibrary }: { inLibrary: boolean }) {
           </div>
         )}
         {lines.map((line) => (
-          <div key={line} data-library-storage-line style={mutedStyle}>
+          <div key={line} data-library-storage-line className="pg-panel-note">
             {line}
           </div>
         ))}
@@ -222,10 +222,4 @@ const rowStyle: CSSProperties = {
   gap: 8,
   alignItems: "flex-start",
   padding: "6px 0",
-};
-
-const mutedStyle: CSSProperties = {
-  color: "var(--pg-muted-fg)",
-  fontSize: 11,
-  marginTop: 2,
 };

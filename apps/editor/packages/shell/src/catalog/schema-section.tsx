@@ -103,40 +103,30 @@ export function SchemaSectionFrame({
     </BoundCountContext>
   );
 
+  // Its words for a target none of whose rows resolved (globals.css
+  // `[data-schema-rows]:empty`).
+  const none = strings.t(SCHEMA.nothingToEdit);
   if (section.title === undefined) {
     return (
-      <div className="flex flex-col gap-[9px]" hidden={hidden} {...facts}>
+      <div className="pg-fields" hidden={hidden} {...facts}>
         {body}
       </div>
     );
   }
   const detailNode = detail ? (
-    <span
-      className="min-w-0 truncate text-[11px]"
-      style={{ color: "var(--pg-muted-fg)", fontFamily: "var(--font-sans)" }}
-      data-section-detail=""
-    >
+    <span className="pg-section-detail" data-section-detail="">
       {detail}
     </span>
   ) : null;
 
   if (!section.collapsible) {
     return (
-      <div
-        className="-mx-3 border-t border-input px-3 pt-2"
-        hidden={hidden}
-        {...facts}
-      >
-        <div className="mb-2 flex items-baseline gap-2">
-          <span className="pg-label">{section.title}</span>
+      <div className="pg-section" hidden={hidden} {...facts}>
+        <div className="pg-section-heading pg-section-line">
+          <span className="pg-section-title">{section.title}</span>
           {detailNode}
         </div>
-        {/* `data-schema-rows` + :empty (globals.css) says its words when
-            every row resolved to no target. */}
-        <div
-          className="flex flex-col gap-[9px]"
-          data-schema-rows={strings.t(SCHEMA.nothingToEdit)}
-        >
+        <div className="pg-section-body pg-fields" data-schema-rows={none}>
           {body}
         </div>
       </div>
@@ -151,49 +141,35 @@ export function SchemaSectionFrame({
     .filter(Boolean)
     .join(" · ");
   return (
-    <div
-      className="-mx-3 border-t border-input px-3"
-      hidden={hidden}
-      {...facts}
-    >
+    <div className="pg-section" hidden={hidden} {...facts}>
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent py-[9px] text-left"
+        className="pg-section-toggle"
         data-section-toggle=""
         aria-expanded={open}
         aria-controls={open ? disclosure.region.id : undefined}
         onClick={() => disclosure.setOpen(!open)}
       >
-        <span
-          className="whitespace-nowrap text-[12.5px] font-semibold"
-          style={{ color: "var(--pg-fg)", fontFamily: "var(--font-sans)" }}
-        >
-          {section.title}
-        </span>
+        <Icon
+          name={open ? "ui-chevron-down" : "ui-chevron-right"}
+          size={14}
+          className="pg-section-chevron"
+        />
+        <span className="pg-section-title">{section.title}</span>
         {detailNode}
         <span
           hidden={told === ""}
           data-section-summary=""
-          className="min-w-0 flex-1 truncate text-right text-[11px]"
-          style={{
-            color: "var(--pg-muted-fg)",
-            fontFamily: "var(--font-sans)",
-          }}
+          className="pg-section-summary"
         >
           {told}
         </span>
-        <Icon
-          name={open ? "ui-chevron-down" : "ui-chevron-right"}
-          size={14}
-          className="ml-auto shrink-0"
-          style={{ color: "var(--pg-muted-fg)" }}
-        />
       </button>
       <div
         id={disclosure.region.id}
         hidden={!open}
-        className={open ? "flex flex-col gap-[9px] pb-3" : undefined}
-        data-schema-rows={strings.t(SCHEMA.nothingToEdit)}
+        className="pg-section-body pg-fields"
+        data-schema-rows={none}
       >
         {body}
       </div>

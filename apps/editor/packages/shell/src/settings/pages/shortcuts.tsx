@@ -261,7 +261,8 @@ export function ShortcutLookup() {
             setQuery(e.currentTarget.value);
             setPressed(null);
           }}
-          style={{ ...fieldStyle, flex: 1 }}
+          className="pg-input"
+          style={{ flex: 1 }}
         />
         <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
           <span>{t(SHORTCUTS.context)}</span>
@@ -269,7 +270,7 @@ export function ShortcutLookup() {
             data-shortcut-context=""
             value={context}
             onChange={(e) => setContext(e.currentTarget.value)}
-            style={fieldStyle}
+            className="pg-select"
           >
             <option value="">{t(SHORTCUTS.allContexts)}</option>
             {contexts.map((c) => (
@@ -364,7 +365,7 @@ export function ShortcutLookup() {
                     closeSettings(scope, "keep");
                     reveal.reveal({ command: r.command });
                   }}
-                  style={buttonStyle}
+                  className="pg-outline-button"
                 >
                   {t(SHORTCUTS.showInMenu)}
                 </button>
@@ -395,15 +396,6 @@ export function ShortcutLookup() {
   );
 }
 
-const fieldStyle: CSSProperties = {
-  height: "var(--density-row-h)",
-  padding: "0 6px",
-  borderRadius: "var(--density-field-radius)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-};
-
 const rowStyle: CSSProperties = {
   display: "grid",
   gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr) auto auto auto",
@@ -415,6 +407,6 @@ const rowStyle: CSSProperties = {
 
 const noteStyle: CSSProperties = {
   margin: "4px 0",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };

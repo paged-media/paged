@@ -510,7 +510,7 @@ function MorePopover({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={keepFieldKeys}
-        style={searchStyle}
+        className="pg-input"
       />
       {items.length === 0 ? (
         <span style={noteStyle}>{strings.t(M.noMatch)}</span>
@@ -676,7 +676,7 @@ function CustomizePopover({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={keepFieldKeys}
-        style={searchStyle}
+        className="pg-input"
       />
       {found.map((c) => (
         <div key={c.id} data-customize-found={c.id} style={rowStyle}>
@@ -1220,16 +1220,15 @@ const linkButton: React.CSSProperties = {
   border: "none",
   background: "transparent",
   color: "var(--pg-link)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 
 const panelStyle: React.CSSProperties = {
   display: "flex",
   flexDirection: "column",
-  gap: 6,
-  padding: 10,
-  fontSize: 12,
+  gap: 8,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-fg)",
 };
 
@@ -1251,24 +1250,13 @@ const popoverStyle: React.CSSProperties = {
   boxShadow: "var(--shadow-popover, 0 8px 24px rgba(0,0,0,.18))",
 };
 
-const searchStyle: React.CSSProperties = {
-  height: 28,
-  padding: "0 8px",
-  border: "1px solid var(--chrome-divider)",
-  borderRadius: "var(--radius-md)",
-  background: "var(--pg-muted)",
-  color: "var(--pg-fg)",
-  fontSize: 12,
-};
-
 const sectionLabel: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
-  color: "var(--pg-muted-fg)",
 };
 
 const noteStyle: React.CSSProperties = {
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 
@@ -1284,7 +1272,7 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: 8,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const listStyle: React.CSSProperties = {
@@ -1301,5 +1289,5 @@ const failedStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 4,
   color: "var(--pg-warning-fg)",
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
 };

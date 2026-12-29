@@ -80,7 +80,7 @@ export function BindTargets({
   return (
     <div style={col} data-data-bind-targets>
       {chosen && (
-        <label style={row}>
+        <label className="pg-row">
           {t(M.bindProperty)}
           <FieldSelect
             data-data-bind-target
@@ -131,15 +131,13 @@ const col: CSSProperties = {
   flexDirection: "column",
   gap: space[1],
 };
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
+const list: CSSProperties = {
+  margin: 0,
+  paddingLeft: 16,
+  fontSize: "var(--dock-text, 14px)",
 };
-const list: CSSProperties = { margin: 0, paddingLeft: 16, fontSize: 12 };
 const note: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2, 13px)",
   color: "var(--pg-muted-fg)",
 };

@@ -18,8 +18,7 @@
 
 import { formatFixed } from "@paged-media/strings";
 import { useId } from "react";
-import { Slider as KitSlider, space } from "@paged-media/panel-kit";
-import { mono, row } from "./styles";
+import { Slider as KitSlider } from "@paged-media/panel-kit";
 
 interface SliderSpec {
   label: string;
@@ -44,9 +43,9 @@ export function Slider({
 }: SliderSpec) {
   const id = useId();
   return (
-    <div style={row}>
+    <div className="pg-slider-row">
       <label htmlFor={id}>{label}</label>
-      <span style={{ display: "flex", gap: space[1], alignItems: "center" }}>
+      <span className="pg-slider-value">
         <KitSlider
           id={id}
           min={min}
@@ -56,9 +55,7 @@ export function Slider({
           disabled={disabled}
           onChange={onChange}
         />
-        <span style={{ ...mono, minWidth: "3.5em", textAlign: "right" }}>
-          {formatFixed(value, 2)}
-        </span>
+        <span>{formatFixed(value, 2)}</span>
       </span>
     </div>
   );

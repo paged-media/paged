@@ -80,7 +80,7 @@ function Node({ node }: { node: CompositionNode }): ReactElement {
   if (!entry) {
     return (
       <span
-        className="text-xs text-destructive"
+        className="text-ui text-destructive"
         data-catalog-unknown={node.catalogId}
       >
         unknown catalog entry: {node.catalogId}

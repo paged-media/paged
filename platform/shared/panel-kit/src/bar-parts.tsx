@@ -37,7 +37,7 @@ import { IconButton, Segment } from "./controls";
 import { color, font, radius, status } from "./tokens";
 
 const fieldText: React.CSSProperties = {
-  font: `12px/20px ${font.sans}`,
+  font: `var(--dock-text, 14px)/20px ${font.sans}`,
   color: color.fg,
   whiteSpace: "nowrap",
   minHeight: 20,
@@ -47,7 +47,7 @@ const fieldText: React.CSSProperties = {
 };
 
 const buttonStyle: React.CSSProperties = {
-  font: `12px/18px ${font.sans}`,
+  font: `var(--dock-text, 14px)/18px ${font.sans}`,
   padding: "0 8px",
   minHeight: 20,
   border: `1px solid ${color.border}`,

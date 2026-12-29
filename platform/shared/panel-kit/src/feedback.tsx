@@ -59,7 +59,7 @@ export function statusLineStyle(tone: Tone): React.CSSProperties {
     margin: "6px 0",
     padding: "4px 6px",
     borderLeft: `2px solid ${status[tone]}`,
-    font: `12px/1.4 ${font.sans}`,
+    font: `var(--dock-text, 14px)/1.4 ${font.sans}`,
     color: color.fg,
     overflowWrap: "anywhere",
   };
@@ -164,7 +164,7 @@ export function Refusal(props: {
             <button
               type="button"
               data-refusal-dismiss=""
-              style={{ ...refusalButton, color: color.mutedFg }}
+              className="pg-text-button"
               onClick={() => dismiss()}
             >
               {strings.t(REFUSAL.dismiss)}
@@ -203,7 +203,7 @@ const refusalDetails: React.CSSProperties = {
   maxHeight: 120,
   overflow: "auto",
   whiteSpace: "pre-wrap",
-  font: `11px/1.4 ${font.mono}`,
+  font: `var(--dock-text-2, 13px)/1.4 ${font.mono}`,
   color: color.mutedFg,
 };
 

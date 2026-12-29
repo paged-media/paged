@@ -263,7 +263,7 @@ export function CanvasColumn({
 
 const focusKeyStyle: CSSProperties = {
   fontFamily: "var(--font-sans)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -282,7 +282,7 @@ const focusExitStyle: CSSProperties = {
   background: "var(--elevated)",
   color: "var(--pg-fg)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   boxShadow: "var(--shadow-2)",
 };

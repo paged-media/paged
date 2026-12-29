@@ -73,7 +73,6 @@ export const laterSection: CSSProperties = {
 export const viewSwitch: CSSProperties = {
   display: "flex",
   flexShrink: 0,
-  marginInlineEnd: -2,
 };
 
 export const sizeRow: CSSProperties = {

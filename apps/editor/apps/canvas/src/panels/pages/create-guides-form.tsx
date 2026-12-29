@@ -180,7 +180,11 @@ export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
     >
       <ModalDialogTitle
         id="create-guides-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 12px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -249,7 +253,11 @@ export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
       <p
         data-create-guides-summary={plan === null ? "invalid" : plan.length}
         role="status"
-        style={{ margin: "12px 0 0", fontSize: 12, color: color.mutedFg }}
+        style={{
+          margin: "12px 0 0",
+          fontSize: "var(--dock-text-2)",
+          color: color.mutedFg,
+        }}
       >
         {plan === null
           ? strings.t(M.tooNarrow)
@@ -260,7 +268,7 @@ export function CreateGuidesForm({ onClose }: { onClose: () => void }) {
                 page: String(page?.index ?? 1),
               })}
       </p>
-      <div style={footerStyle}>
+      <div className="pg-row pg-row-end">
         <button
           type="button"
           data-create-guides-cancel=""
@@ -334,7 +342,13 @@ function Preview({ page, plan }: { page: PageSummary; plan: PlannedGuide[] }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset style={{ border: "none", margin: 0, padding: 0 }}>
-      <legend style={{ fontWeight: 600, fontSize: 12, marginBottom: 4 }}>
+      <legend
+        style={{
+          fontWeight: 600,
+          fontSize: "var(--dock-text)",
+          marginBottom: 4,
+        }}
+      >
         {title}
       </legend>
       <div style={{ display: "grid", gap: 6 }}>{children}</div>
@@ -345,7 +359,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span style={{ width: 64, fontSize: 12, color: color.mutedFg }}>
+      <span
+        style={{
+          width: 64,
+          fontSize: "var(--dock-text-2)",
+          color: color.mutedFg,
+        }}
+      >
         {label}
       </span>
       <div style={{ flex: 1 }}>{children}</div>
@@ -363,23 +383,16 @@ const dialogStyle: CSSProperties = {
 };
 
 const captionStyle: CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: color.mutedFg,
   marginBottom: 4,
-};
-
-const footerStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 8,
-  marginTop: 14,
 };
 
 function buttonStyle(primary: boolean): CSSProperties {
   return {
     padding: "6px 14px",
     borderRadius: 7,
-    fontSize: 13,
+    fontSize: "var(--dock-text)",
     border: `1px solid ${color.border}`,
     background: primary ? color.primary : "transparent",
     color: primary ? color.primaryFg : color.fg,

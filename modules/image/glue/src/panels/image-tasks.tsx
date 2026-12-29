@@ -44,12 +44,11 @@ import {
   FieldSelect,
   Tab,
   TabList,
-  space,
   useContainerWidth,
 } from "@paged-media/panel-kit";
 
 import type { LayerStackInfo, SelectionStats } from "../engine";
-import { note, row } from "./sections/styles";
+import { note } from "./sections/styles";
 
 export type ImageTask =
   "all" | "adjust" | "layers" | "select" | "retouch" | "output";
@@ -192,10 +191,10 @@ export function ImageTaskChooser({
   const width = useContainerWidth(anchor);
   const narrow = width !== null && width < NARROW_IMAGE_PANEL;
   return (
-    <div ref={anchor} data-image-tasks={task}>
+    <div ref={anchor} className="pg-fields" data-image-tasks={task}>
       {narrow ? (
-        <div style={row}>
-          <span style={{ flex: 1 }}>{t(M.task)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{t(M.task)}</span>
           <FieldSelect
             aria-label={t(M.task)}
             value={task}
@@ -210,10 +209,7 @@ export function ImageTaskChooser({
           </FieldSelect>
         </div>
       ) : (
-        <TabList
-          label={t(M.tasks)}
-          style={{ display: "flex", gap: space[1], flexWrap: "wrap" }}
-        >
+        <TabList label={t(M.tasks)}>
           {IMAGE_TASKS.map((k) => (
             <Tab
               key={k}
@@ -232,7 +228,7 @@ export function ImageTaskChooser({
         placeholder={t(M.find)}
         value={query}
         data-image-task-find
-        style={{ width: "100%", boxSizing: "border-box", marginTop: space[1] }}
+        className="pg-input w-full"
         onChange={(e) => find(e.target.value)}
       />
       {matches && matches.size === 0 ? (

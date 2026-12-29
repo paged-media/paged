@@ -222,9 +222,8 @@ export function PreflightPanel() {
               {b.text}
             </span>
           ))}
-          <div style={{ display: "flex", gap: 6 }}>
+          <div className="flex flex-wrap gap-2">
             <CockpitBtn
-              sm
               primary
               disabled={!loaded || running || !spec}
               testId="run-validation"
@@ -239,7 +238,6 @@ export function PreflightPanel() {
                     : strings.t(CHECK.check)}
             </CockpitBtn>
             <CockpitBtn
-              sm
               disabled={next === null}
               testId="next-issue"
               onClick={() => next !== null && openFinding(next)}
@@ -263,7 +261,6 @@ export function PreflightPanel() {
           {view.partial && (
             <div>
               <CockpitBtn
-                sm
                 disabled={!loaded || running || !spec}
                 testId="check-whole-job"
                 onClick={() => void check.run()}
@@ -274,7 +271,7 @@ export function PreflightPanel() {
           )}
 
           {result && !current && findings.length > 0 && (
-            <span className="pg-label" data-preflight-previous="">
+            <span className="pg-panel-heading" data-preflight-previous="">
               {strings.t(CHECK.previousFindings)}
             </span>
           )}

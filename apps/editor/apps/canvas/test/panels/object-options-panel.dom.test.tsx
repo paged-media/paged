@@ -33,11 +33,15 @@ afterEach(unmountAll);
 
 type H = PanelHarness<RichScene>;
 
-const mount = () =>
-  mountPanel(ObjectOptionsPanel, {
+/** The panel with its corner section, which starts closed, opened. */
+const mount = async () => {
+  const h = await mountPanel(ObjectOptionsPanel, {
     id: "paged.object-options",
     scene: richScene,
   });
+  await h.click(h.view.getByRole("button", { name: "Corner options" }));
+  return h;
+};
 
 const addr = (id: { kind: string; id: unknown }) => `${id.kind}:${id.id}`;
 
@@ -97,8 +101,8 @@ describe("Object Options: states", () => {
     expect(sections).toEqual([
       "Item",
       "Corners",
-      "Corner Options",
-      "Stroke Ends and Dashes",
+      "Corner options",
+      "Stroke ends and dashes",
       "Gradient",
       "Transform",
       "Image",

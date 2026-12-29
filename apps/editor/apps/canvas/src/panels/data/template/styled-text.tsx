@@ -325,7 +325,10 @@ export function StyledTextControl({
       {maxLength !== null ? (
         <span
           data-field-count={name}
-          style={{ color: "var(--pg-muted-fg)", fontSize: 11 }}
+          style={{
+            color: "var(--pg-muted-fg)",
+            fontSize: "var(--dock-text-2)",
+          }}
         >
           {count}/{maxLength}
         </span>

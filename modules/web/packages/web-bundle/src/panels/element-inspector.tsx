@@ -33,7 +33,7 @@
 
 import type { CSSProperties, ReactElement } from "react";
 
-import { font, radius, space } from "@paged-media/panel-kit";
+import { font, space } from "@paged-media/panel-kit";
 import { PX_PER_PT } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -92,20 +92,13 @@ const NOTE_TEXT: Record<PrintNoteCode, string> = {
   pointer: INSPECT.notePointer,
 };
 
-const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: `${space[3]} 0 ${space[1]}`,
-};
 const label: CSSProperties = {
-  font: `10px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
   color: "var(--pg-muted-fg)",
   minWidth: 72,
 };
 const mono: CSSProperties = {
-  font: `11px/1.5 ${font.mono}`,
+  font: `var(--dock-text-2, 13px)/1.5 ${font.mono}`,
   color: "var(--pg-fg)",
   wordBreak: "break-all",
 };
@@ -114,19 +107,6 @@ const row: CSSProperties = {
   alignItems: "baseline",
   gap: space[2],
   margin: `0 0 ${space[1]}`,
-};
-const note: CSSProperties = {
-  font: `10px/1.5 ${font.sans}`,
-  color: "var(--pg-muted-fg)",
-};
-const smallButton: CSSProperties = {
-  font: `500 11px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-bg)",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "2px 8px",
-  cursor: "pointer",
 };
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -154,9 +134,9 @@ export function ElementInspector({
   const info = index === null ? null : elementInfo(html, index, outline);
   return (
     <div data-web-inspect={info ? "element" : "empty"}>
-      <div style={kicker}>{t(INSPECT.title)}</div>
+      <div className="pg-panel-heading">{t(INSPECT.title)}</div>
       {!info || index === null ? (
-        <div style={note}>{t(INSPECT.hint)}</div>
+        <div className="pg-panel-note">{t(INSPECT.hint)}</div>
       ) : (
         <InspectBody
           info={info}
@@ -200,7 +180,7 @@ function InspectBody({
           type="button"
           data-web-inspect-show
           onClick={() => onShowInSource(index)}
-          style={smallButton}
+          className="pg-outline-button"
         >
           {t(INSPECT.showInSource)}
         </button>
@@ -228,7 +208,7 @@ function InspectBody({
         {t(INSPECT.rules)}
       </div>
       {rules.length === 0 ? (
-        <div style={note}>{t(INSPECT.noRules)}</div>
+        <div className="pg-panel-note">{t(INSPECT.noRules)}</div>
       ) : (
         <ul
           data-web-inspect-rules
@@ -256,7 +236,10 @@ function InspectBody({
               {m.rule.body}
               {" }"}
               {m.status === "unevaluated" ? (
-                <span style={note}> · {t(INSPECT.unevaluated)}</span>
+                <span className="pg-panel-note">
+                  {" "}
+                  · {t(INSPECT.unevaluated)}
+                </span>
               ) : null}
             </li>
           ))}
@@ -297,17 +280,17 @@ export function PublicationNotes({
   if (notes.length === 0 && !scripted) return null;
   return (
     <div data-web-publication-notes>
-      <div style={kicker}>{t(INSPECT.notesTitle)}</div>
+      <div className="pg-panel-heading">{t(INSPECT.notesTitle)}</div>
       {notes.map((n, i) => (
         <div key={i} data-web-print-note={n.code} style={row}>
           <code style={{ ...mono, minWidth: 28 }}>{n.line}</code>
-          <span style={note}>
+          <span className="pg-panel-note">
             <code style={mono}>{n.feature}</code> — {t(NOTE_TEXT[n.code])}
           </span>
         </div>
       ))}
       {scripted ? (
-        <div data-web-script-why style={note}>
+        <div data-web-script-why className="pg-panel-note">
           {t(INSPECT.scriptWhy)}
         </div>
       ) : null}
@@ -334,8 +317,8 @@ export function SampleData({
   );
   return (
     <div data-web-sample-data={missing.length}>
-      <div style={kicker}>{t(INSPECT.sampleTitle)}</div>
-      <div style={note}>
+      <div className="pg-panel-heading">{t(INSPECT.sampleTitle)}</div>
+      <div className="pg-panel-note">
         {names.length === 0
           ? t(INSPECT.sampleNone, { example: "{{name}}" })
           : missing.length === 0
@@ -351,7 +334,7 @@ export function SampleData({
             type="button"
             data-web-sample-add={name}
             onClick={() => onAdd(name)}
-            style={smallButton}
+            className="pg-outline-button"
           >
             {t(INSPECT.sampleAdd, { name })}
           </button>

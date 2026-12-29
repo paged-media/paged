@@ -32,7 +32,7 @@ import type { ChainPlacementSummary } from "../placement-summary";
 
 const line: CSSProperties = {
   margin: 0,
-  font: `12px/1.45 ${font.sans}`,
+  font: `var(--dock-text, 14px)/1.45 ${font.sans}`,
   color: "var(--pg-fg)",
 };
 
@@ -45,7 +45,7 @@ const warn: CSSProperties = {
 };
 
 const link: CSSProperties = {
-  font: `500 12px ${font.sans}`,
+  font: `500 var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-link, var(--pg-primary))",
   background: "none",
   border: "none",

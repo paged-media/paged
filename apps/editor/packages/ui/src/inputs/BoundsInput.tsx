@@ -155,7 +155,7 @@ export function BoundsInput(props: BoundsInputProps) {
 
   if (layout === "row4") {
     return (
-      <div className="flex items-start gap-[5px]">
+      <div className="flex items-end gap-[5px]">
         <div
           ref={ref}
           // Physical edges: the cells keep their places in a right-to-left
@@ -166,7 +166,10 @@ export function BoundsInput(props: BoundsInputProps) {
           data-bounds-arrangement={narrow ? "rows" : "row"}
         >
           {([0, 1, 2, 3] as const).map((idx) => (
-            <div key={EDGES[idx]} className="flex flex-col gap-0.5">
+            <div key={EDGES[idx]} className="flex flex-col gap-1">
+              <span aria-hidden="true" className="pg-field-name select-none">
+                {labels[idx]}
+              </span>
               <LengthInput
                 valuePt={valuePt[idx]}
                 defaultUnit={defaultUnit}
@@ -178,12 +181,6 @@ export function BoundsInput(props: BoundsInputProps) {
                 aria-label={names[idx]}
                 inputAttributes={{ "data-bounds-edge": EDGES[idx] }}
               />
-              <span
-                aria-hidden="true"
-                className="text-[length:var(--dock-text-2)] text-center text-muted-foreground select-none"
-              >
-                {labels[idx]}
-              </span>
             </div>
           ))}
         </div>

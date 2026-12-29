@@ -106,7 +106,7 @@ describe("the Slides panel's Move to… (Direct Layout 28.01)", () => {
         return `${a.style.display}/${a.style.height}`;
       });
     const was = boxes();
-    expect(new Set(was)).toEqual(new Set(["flex/22px"]));
+    expect(new Set(was)).toEqual(new Set(["flex/28px"]));
     expect(actions(before[4]!).dataset.shown).toBe("false");
     await drive(() => fireEvent.pointerEnter(row(before[4]!)));
     expect(actions(before[4]!).dataset.shown).toBe("true");
@@ -127,7 +127,7 @@ describe("the Slides panel's Move to… (Direct Layout 28.01)", () => {
     const moveTo = row(fourth).querySelector<HTMLButtonElement>(
       `[data-slide-move-to="${fourth}"]`,
     )!;
-    expect(moveTo.textContent).toBe("Move to…");
+    expect(moveTo.getAttribute("aria-label")).toBe("Move to…");
     await drive(() => fireEvent.click(moveTo));
     const picker = row(fourth).querySelector<HTMLElement>(
       "[data-slide-move-picker]",

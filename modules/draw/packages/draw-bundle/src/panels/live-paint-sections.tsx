@@ -79,22 +79,6 @@ const M = defineMessages("draw.livePaintEdges", {
   cancel: "Cancel",
 });
 
-const row: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
-const button: React.CSSProperties = {
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 3px",
-  font: `12px ${font.sans}`,
-  color: color.fg,
-};
-
 type Run = (action: () => Promise<unknown>) => Promise<unknown>;
 
 /** Draw `shapes` on the page while there are any. They travel as JSON, so
@@ -124,11 +108,11 @@ export const EdgeStrokeRow: React.FC<{
     setLivePaintStroke(next);
   };
   return (
-    <div title={s.t(M.edgeStrokeHint)}>
-      <div style={row}>
-        <span style={{ flex: 1 }}>{s.t(M.edgeStroke)}</span>
+    <div className="pg-fields" title={s.t(M.edgeStrokeHint)}>
+      <div className="pg-field">
+        <span className="pg-field-name">{s.t(M.edgeStroke)}</span>
         <FieldSelect
-          style={{ font: `12px ${font.sans}` }}
+          className="pg-select"
           aria-label={s.t(M.edgeStroke)}
           data-draw-live-paint-stroke
           value={paint.stroke ?? ""}
@@ -189,13 +173,13 @@ export const GapSizeRow: React.FC<{
         />
       </div>
       {bridged.length > 0 ? (
-        <div style={row} data-draw-live-paint-bridged={bridged.length}>
+        <div className="pg-row" data-draw-live-paint-bridged={bridged.length}>
           <span style={{ flex: 1 }}>
             {s.t(M.bridged, { count: bridged.length })}
           </span>
           <button
             type="button"
-            style={button}
+            className="pg-text-button"
             title={s.t(M.closeGapsHint)}
             data-draw-live-paint-close-gaps
             onPointerEnter={() => setShown(true)}
@@ -227,7 +211,7 @@ export const CloseGapButton: React.FC<{
   return (
     <button
       type="button"
-      style={button}
+      className="pg-text-button"
       title={s.t(M.closeGapHint)}
       data-draw-live-paint-close-gap
       onClick={() =>
@@ -262,7 +246,7 @@ export const PaintedEdges: React.FC<{
       {(group.edges ?? []).map((record, i) => (
         <div
           key={record.edge}
-          style={row}
+          className="pg-row"
           tabIndex={0}
           data-draw-live-paint-edge={record.edge}
           onFocus={() => setAt(record.edge)}
@@ -279,7 +263,7 @@ export const PaintedEdges: React.FC<{
           </span>
           <button
             type="button"
-            style={button}
+            className="pg-text-button"
             title={s.t(M.selectHint)}
             data-draw-live-paint-edge-select
             onClick={() =>
@@ -295,7 +279,7 @@ export const PaintedEdges: React.FC<{
           </button>
           <button
             type="button"
-            style={button}
+            className="pg-text-button"
             data-draw-live-paint-edge-delete
             onClick={() =>
               void run(() =>
@@ -348,7 +332,7 @@ export const UpdateQuestions: React.FC<{
         padding: "4px 6px",
         borderLeft: `2px solid ${color.primary}`,
         background: color.muted,
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text, 14px) ${font.sans}`,
       }}
       data-draw-live-paint-questions={questions.length}
     >
@@ -385,7 +369,7 @@ export const UpdateQuestions: React.FC<{
       ))}
       <button
         type="button"
-        style={button}
+        className="pg-text-button"
         data-draw-live-paint-questions-update
         onClick={() => {
           onDone();
@@ -394,7 +378,7 @@ export const UpdateQuestions: React.FC<{
       >
         {s.t(M.update)}
       </button>
-      <button type="button" style={button} onClick={onDone}>
+      <button type="button" className="pg-text-button" onClick={onDone}>
         {s.t(M.cancel)}
       </button>
     </div>

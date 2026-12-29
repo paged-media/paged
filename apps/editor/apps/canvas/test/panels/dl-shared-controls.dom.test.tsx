@@ -28,7 +28,7 @@ import { useSyncExternalStore } from "react";
 import { computeAccessibleDescription } from "dom-accessibility-api";
 
 import { IDENTITY_CAMERA } from "@paged-media/client";
-import { setHostColorPicker } from "@paged-media/panel-kit";
+import { setHostColorPicker, SwitchRow } from "@paged-media/panel-kit";
 import {
   createEditorScope,
   frameEdgesContribution,
@@ -36,7 +36,6 @@ import {
   OverlayHost,
   setViewToggle,
   subscribeViewToggles,
-  TogglePill,
   useDocument,
   useEditorScope,
   viewPreferences,
@@ -75,7 +74,7 @@ async function publication(h: PanelHarness<unknown>) {
 
 describe("Switches (DL-11.08)", () => {
   /** A display switch beside the canvas's overlay layer, as the editor
-   *  lays them out: the switch is the shared one (TogglePill), the canvas
+   *  lays them out: the switch is the shared one (SwitchRow), the canvas
    *  the editor's overlay host with the Frame edges aid registered. */
   function FrameEdgesSwitch() {
     const scope = useEditorScope();
@@ -87,10 +86,10 @@ describe("Switches (DL-11.08)", () => {
     const pages = handle?.pageIds ?? [];
     return (
       <>
-        <TogglePill
+        <SwitchRow
           label="Show frame edges"
           checked={on}
-          onToggle={(next) => setViewToggle(scope, "frameEdges", next)}
+          onChange={(next) => setViewToggle(scope, "frameEdges", next)}
         />
         <OverlayHost
           camera={IDENTITY_CAMERA}

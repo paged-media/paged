@@ -465,7 +465,7 @@ export function HarmonyTab({
     : destination.blocked;
   return (
     <div className="flex flex-col gap-3" data-harmony-tab="ready">
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-2 text-ui">
         <label className="flex flex-1 items-center gap-2">
           <span className="flex-1">{strings.t(M.base)}</span>
           <FieldInput
@@ -491,7 +491,8 @@ export function HarmonyTab({
                 commitBase();
               }
             }}
-            style={fieldStyle}
+            className="pg-input"
+            style={{ minWidth: 0, width: 120 }}
           />
         </label>
         <span
@@ -500,7 +501,7 @@ export function HarmonyTab({
         />
       </div>
       {draft.error && (
-        <div className="text-xs" role="alert" data-harmony-base-error="">
+        <div className="text-ui" role="alert" data-harmony-base-error="">
           {strings.t(M.baseInvalid)}
         </div>
       )}
@@ -517,8 +518,8 @@ export function HarmonyTab({
           {strings.t(M.fromDestination)}
         </button>
       )}
-      <label className="flex items-center gap-2 text-xs">
-        <span className="flex-1">{strings.t(M.rule)}</span>
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.rule)}</span>
         <FieldSelect
           data-harmony-rule=""
           value={rule}
@@ -526,7 +527,8 @@ export function HarmonyTab({
             setRule(e.target.value as HarmonyRule);
             setPicked({ point: 0, variation: null });
           }}
-          style={fieldStyle}
+          className="pg-select"
+          style={{ minWidth: 0, width: 120 }}
         >
           {HARMONY_RULES.map((r) => (
             <option key={r} value={r}>
@@ -538,7 +540,7 @@ export function HarmonyTab({
       <div className="flex items-start gap-3">
         <HueRing colours={points} selected={point} />
         <div className="flex flex-1 flex-col gap-1">
-          <div className="text-xs" data-harmony-count={points.length}>
+          <div className="text-ui" data-harmony-count={points.length}>
             {strings.t(M.colors, { count: points.length })}
           </div>
           <div
@@ -609,8 +611,8 @@ export function HarmonyTab({
         </div>
       </div>
       <div className="flex flex-col gap-1" data-harmony-variations="">
-        <label className="flex items-center gap-2 text-xs">
-          <span className="flex-1">{strings.t(M.variations)}</span>
+        <label className="pg-field">
+          <span className="pg-field-name">{strings.t(M.variations)}</span>
           <FieldSelect
             data-harmony-variation-kind=""
             value={kind}
@@ -618,7 +620,8 @@ export function HarmonyTab({
               setKind(e.target.value as VariationKind);
               setPicked({ point, variation: null });
             }}
-            style={fieldStyle}
+            className="pg-select"
+            style={{ minWidth: 0, width: 120 }}
           >
             {VARIATION_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -655,7 +658,7 @@ export function HarmonyTab({
         </div>
       </div>
       <div
-        className="flex items-center gap-2 text-xs"
+        className="flex items-center gap-2 text-ui"
         data-harmony-preview={hexOf(shown)}
       >
         <span style={muted}>{strings.t(M.preview)}</span>
@@ -677,7 +680,7 @@ export function HarmonyTab({
       </div>
       {shownGamut?.out && (
         <div
-          className="text-xs"
+          className="text-ui"
           role="note"
           data-harmony-gamut-note=""
           style={{ color: "var(--status-review)" }}
@@ -686,7 +689,7 @@ export function HarmonyTab({
         </div>
       )}
       <div
-        className="flex items-center gap-2 text-xs"
+        className="flex items-center gap-2 text-ui"
         data-harmony-new-count={toAdd?.length ?? undefined}
       >
         <span className="flex-1">{strings.t(M.newSwatches)}</span>
@@ -700,7 +703,7 @@ export function HarmonyTab({
           data-action="harmony-add"
           disabled={!toAdd || toAdd.length === 0}
           onClick={() => void add()}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.add, { count: toAdd?.length ?? 0 })}
         </button>
@@ -708,7 +711,7 @@ export function HarmonyTab({
           type="button"
           data-action="harmony-copy"
           onClick={() => void copy()}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.copy)}
         </button>
@@ -718,7 +721,7 @@ export function HarmonyTab({
           disabled={applyBlocked !== null || destination.apply === null}
           title={applyBlocked ?? undefined}
           onClick={() => void apply()}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.apply)}
         </button>
@@ -740,7 +743,7 @@ export function HarmonyTab({
           data-harmony-save-form=""
           className="flex flex-col gap-2"
         >
-          <label className="flex items-center gap-2 text-xs">
+          <label className="flex items-center gap-2 text-ui">
             <span className="flex-1">{strings.t(M.groupName)}</span>
             <FieldInput
               data-harmony-save-name=""
@@ -755,11 +758,12 @@ export function HarmonyTab({
                   void submitName(save.name);
                 }
               }}
-              style={fieldStyle}
+              className="pg-input"
+              style={{ minWidth: 0, width: 120 }}
             />
           </label>
           {save.error && (
-            <div className="text-xs" role="alert">
+            <div className="text-ui" role="alert">
               {save.error}
             </div>
           )}
@@ -768,7 +772,7 @@ export function HarmonyTab({
               type="button"
               data-action="harmony-save-confirm"
               onClick={() => void submitName(save.name)}
-              style={primaryStyle}
+              className="pg-outline-button pg-primary-button"
             >
               {strings.t(M.saveConfirm)}
             </button>
@@ -776,7 +780,7 @@ export function HarmonyTab({
               type="button"
               data-action="harmony-save-cancel"
               onClick={() => setSave({ stage: "closed" })}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.cancel)}
             </button>
@@ -789,7 +793,7 @@ export function HarmonyTab({
           role="group"
           aria-label={strings.t(M.save)}
           data-harmony-review={save.plan.group ? "group" : "swatches"}
-          className="flex flex-col gap-2 text-xs"
+          className="flex flex-col gap-2 text-ui"
         >
           <div>
             {save.plan.group
@@ -807,7 +811,7 @@ export function HarmonyTab({
               data-action="harmony-reuse"
               data-harmony-focus-first=""
               onClick={() => void write(save.plan)}
-              style={primaryStyle}
+              className="pg-outline-button pg-primary-button"
             >
               {strings.t(M.reuse)}
             </button>
@@ -815,7 +819,7 @@ export function HarmonyTab({
               type="button"
               data-action="harmony-save-cancel"
               onClick={() => setSave({ stage: "closed" })}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               {strings.t(M.cancel)}
             </button>
@@ -910,18 +914,6 @@ const chipStyle = (size: number): CSSProperties => ({
   flexShrink: 0,
 });
 
-const fieldStyle: CSSProperties = {
-  height: 26,
-  minWidth: 0,
-  width: 120,
-  padding: "0 6px",
-  borderRadius: "var(--density-field-radius, 4px)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-};
-
 const pointNameStyle: CSSProperties = { minWidth: 64 };
 
 const pointRow: CSSProperties = {
@@ -931,7 +923,7 @@ const pointRow: CSSProperties = {
   height: 24,
   padding: "0 6px",
   borderRadius: 4,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 
@@ -942,15 +934,8 @@ const buttonStyle: CSSProperties = {
   border: "1px solid var(--pg-field-outline)",
   background: "var(--pg-panel)",
   color: "var(--pg-text-primary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
-};
-
-const primaryStyle: CSSProperties = {
-  ...buttonStyle,
-  border: "1px solid var(--pg-focus)",
-  background: "var(--pg-focus)",
-  color: "var(--pg-selected-ref-fg)",
 };
 
 const linkStyle: CSSProperties = {
@@ -959,6 +944,6 @@ const linkStyle: CSSProperties = {
   background: "none",
   padding: 0,
   color: "var(--pg-link)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };

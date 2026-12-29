@@ -55,6 +55,8 @@ const M = defineMessages("app.schemaSections", {
 });
 
 export interface FieldSpec {
+  /** Half a line wide: two of them stand side by side. */
+  short?: boolean;
   path: string;
   label: string;
   /** A ref / colour picked from a document collection. */
@@ -68,6 +70,8 @@ export interface FieldSpec {
 }
 
 export interface SectionSpec {
+  /** Opened by the user: the panel shows the same values another way. */
+  closed?: boolean;
   title: string;
   fields: readonly FieldSpec[];
 }
@@ -160,34 +164,33 @@ export function SchemaSections({
       data-target={targets?.join(" ") ?? "selection"}
     >
       {sections.map((section) => (
-        <CockpitSection key={section.title} title={section.title}>
-          <div
-            className="flex flex-col gap-1.5 pb-2"
-            data-options-section={section.title}
-          >
+        <CockpitSection
+          key={section.title}
+          title={section.title}
+          defaultOpen={!section.closed}
+        >
+          <div className="pg-fields" data-options-section={section.title}>
             {section.fields.map((f) => (
-              <PropertyField
-                key={f.path}
-                path={f.path}
-                label={f.label}
-                targets={targets}
-                schemaKind={schemaKind}
-                style={f.collection ? "collection" : undefined}
-                collection={f.collection}
-                fields={f.fields}
-                items={f.items}
-                hideUnreported={f.hideUnreported}
-              />
+              <div key={f.path} data-short={f.short ? "" : undefined}>
+                <PropertyField
+                  path={f.path}
+                  label={f.label}
+                  targets={targets}
+                  schemaKind={schemaKind}
+                  style={f.collection ? "collection" : undefined}
+                  collection={f.collection}
+                  fields={f.fields}
+                  items={f.items}
+                  hideUnreported={f.hideUnreported}
+                />
+              </div>
             ))}
           </div>
         </CockpitSection>
       ))}
       {more.length > 0 && (
         <CockpitSection title={strings.t(M.more)} defaultOpen={false}>
-          <div
-            className="flex flex-col gap-1.5 pb-2"
-            data-options-section="More"
-          >
+          <div className="pg-fields" data-options-section="More">
             {more.map((r) => (
               <PropertyField
                 key={r.path}

@@ -39,8 +39,7 @@ export function StyleOptionsButton({
       data-style-options-open={selfId}
       title={strings.t(M.openOptions)}
       onClick={() => openStyleOptions(scope, family, selfId)}
-      className="shrink-0 rounded-[4px] px-1.5 text-[10px] hover:bg-[var(--pg-muted)]"
-      style={{ color: "var(--pg-muted-fg)" }}
+      className="pg-text-button pg-link-button shrink-0"
     >
       {strings.t(M.options)}
     </button>

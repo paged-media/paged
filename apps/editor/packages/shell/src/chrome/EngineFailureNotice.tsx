@@ -211,6 +211,6 @@ const noticeStyle: React.CSSProperties = {
   color: "var(--fg)",
   borderRadius: "var(--radius-md)",
   padding: 8,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   margin: 8,
 };

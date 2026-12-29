@@ -262,14 +262,14 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
         }
         style={{
           display: "block",
-          margin: "4px 14px 8px",
+          margin: "4px 12px 8px",
           padding: 0,
           border: "none",
           background: "transparent",
           color: "var(--pg-link)",
           textDecoration: "underline",
           cursor: "pointer",
-          fontSize: 12,
+          fontSize: "var(--dock-text)",
           textAlign: "left",
         }}
       >
@@ -290,8 +290,8 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
                     display: "flex",
                     justifyContent: "space-between",
                     gap: 12,
-                    padding: "3px 14px",
-                    fontSize: 12,
+                    padding: "4px 0",
+                    fontSize: "var(--dock-text)",
                   }}
                 >
                   <span>{r.title}</span>
@@ -318,8 +318,8 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
                     display: "flex",
                     justifyContent: "space-between",
                     gap: 12,
-                    padding: "3px 14px",
-                    fontSize: 12,
+                    padding: "4px 0",
+                    fontSize: "var(--dock-text)",
                   }}
                 >
                   <span>{strings.t(r.what)}</span>
@@ -338,7 +338,7 @@ export function KeyboardShortcutsPanel(_props: PanelProps) {
       })}
       <div
         className="pg-ui-xs"
-        style={{ padding: "0 14px 6px" }}
+        style={{ padding: "0 12px 6px" }}
         data-shortcut-adhoc-note
       >
         {strings.t(M.adHocNote)}

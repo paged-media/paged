@@ -9,7 +9,7 @@ import { DialogFrame } from "./dialog-frame";
 import { useState } from "react";
 
 import { defineMessages, t, formatFixed } from "@paged-media/strings";
-import { Checkbox, color, space } from "@paged-media/panel-kit";
+import { Checkbox, color, space, Tab, TabList } from "@paged-media/panel-kit";
 
 import {
   PRESET_KINDS,
@@ -106,8 +106,6 @@ const dialogStyle = {
   margin: `${space[2]} 0`,
 } as const;
 
-const titleStyle = { fontWeight: 600, marginBottom: space[1] } as const;
-
 /** A row's detail (a pattern's size, a gradient's swatch). */
 export interface PresetRowDetail {
   id: string;
@@ -157,26 +155,19 @@ export function PresetManagerDialog({
       data-image-preset-manager={tab}
       style={dialogStyle}
     >
-      <div style={titleStyle}>{t(M.title)}</div>
-      <div
-        role="tablist"
-        aria-label={t(M.kind)}
-        style={{ display: "flex", flexWrap: "wrap", gap: space[1] }}
-      >
+      <div className="pg-panel-heading">{t(M.title)}</div>
+      <TabList label={t(M.kind)}>
         {PRESET_KINDS.map((k) => (
-          <button
+          <Tab
+            selected={k === tab}
             key={k}
-            type="button"
-            role="tab"
-            aria-selected={k === tab}
             data-preset-tab={k}
-            style={{ fontWeight: k === tab ? 600 : 400 }}
             onClick={() => onTab(k)}
           >
             {t(KIND_LABEL[k])}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <ul
         data-preset-list={tab}
         style={{
@@ -232,6 +223,7 @@ export function PresetManagerDialog({
                     onRename(p.id, editing.name);
                     setEditing(null);
                   }}
+                  className="pg-input"
                   style={{ flex: 1, minWidth: 0 }}
                 />
               ) : (
@@ -306,6 +298,7 @@ export function PresetManagerDialog({
           data-preset-new-name
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
+          className="pg-input"
           style={{ flex: 1, minWidth: 0 }}
         />
         <button
@@ -369,8 +362,8 @@ export function HistoryOptionsDialog({
       data-image-history-options
       style={dialogStyle}
     >
-      <div style={titleStyle}>{t(H.title)}</div>
-      <label style={row}>
+      <div className="pg-panel-heading">{t(H.title)}</div>
+      <label className="pg-row">
         {t(H.depth)}
         <NumberField
           min={HISTORY_DEPTH_RANGE[0]}
@@ -387,7 +380,7 @@ export function HistoryOptionsDialog({
           max: HISTORY_DEPTH_RANGE[1],
         })}
       </div>
-      <label style={row}>
+      <label className="pg-row">
         {t(H.memory)}
         <NumberField
           min={HISTORY_MEMORY_RANGE[0]}

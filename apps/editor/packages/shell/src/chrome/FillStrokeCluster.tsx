@@ -1016,7 +1016,7 @@ const textMarkStyle: CSSProperties = {
   borderRadius: 2,
   background: "var(--pg-panel)",
   color: "var(--pg-text-primary)",
-  fontSize: 9,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
 };
 
@@ -1027,7 +1027,7 @@ const pickerActionsStyle: CSSProperties = {
 };
 
 const pickerHintStyle: CSSProperties = {
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.35,
   color: "var(--pg-text-secondary)",
 };
@@ -1059,12 +1059,12 @@ const markStyle: CSSProperties = {
   border: "1px solid var(--chrome-divider)",
   borderRadius: 3,
   background: "var(--elevated)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1,
 };
 
 const hintStyle: CSSProperties = {
-  fontSize: 10,
+  fontSize: "var(--dock-text-2)",
   opacity: 0.5,
 };
 
@@ -1102,5 +1102,5 @@ const searchStyle: CSSProperties = {
   borderRadius: 4,
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };

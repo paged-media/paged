@@ -25,7 +25,6 @@
 // `host.objects` = one undo step, and each offers "Bind to data…".
 
 import { useSyncExternalStore } from "react";
-import type { CSSProperties } from "react";
 
 import {
   createValueStore,
@@ -127,7 +126,11 @@ function GlobalLightForm() {
     >
       <ModalDialogTitle
         id="global-light-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 12px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -158,7 +161,7 @@ function GlobalLightForm() {
           type="button"
           data-global-light-done=""
           onClick={close}
-          style={buttonStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.done)}
         </button>
@@ -166,13 +169,3 @@ function GlobalLightForm() {
     </ModalDialog>
   );
 }
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

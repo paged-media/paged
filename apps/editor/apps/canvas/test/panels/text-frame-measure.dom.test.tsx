@@ -50,7 +50,7 @@ const insetInput = (h: H, edge: "top" | "left" | "bottom" | "right") =>
   )!;
 const insetLabel = (h: H, edge: string) =>
   h.root.querySelector(
-    `[data-property-field="frameInsetSpacing.${edge}"] .pg-label`,
+    `[data-property-field="frameInsetSpacing.${edge}"] .pg-field-name`,
   )?.textContent;
 
 describe("the measure, pure", () => {

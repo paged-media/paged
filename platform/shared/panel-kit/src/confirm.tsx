@@ -125,7 +125,7 @@ export function ConfirmDialog(props: {
         background: color.elevated,
         color: color.fg,
         fontFamily: font.sans,
-        fontSize: 12,
+        fontSize: "var(--dock-text, 14px)",
       }}
     >
       <div id={`${id}-q`} style={{ fontWeight: 600 }}>

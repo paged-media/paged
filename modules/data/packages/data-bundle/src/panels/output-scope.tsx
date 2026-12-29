@@ -33,7 +33,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import { FieldSelect, space } from "@paged-media/panel-kit";
+import { FieldSelect } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { RECORDS as R, SCOPE as M } from "../messages";
@@ -117,7 +117,7 @@ export function OutputScope({
 
   if (chosen === null) {
     return (
-      <p style={note} data-data-scope-none>
+      <p className="pg-panel-note" data-data-scope-none>
         {t(M.none)}
       </p>
     );
@@ -136,14 +136,17 @@ export function OutputScope({
               count: shown.count ?? 0,
             });
   return (
-    <div style={wrap} data-data-scope>
-      <label style={row}>
-        <strong title={t(M.titleHint)}>{t(M.title)}</strong>
+    <div className="pg-fields" data-data-scope>
+      <label className="pg-field">
+        <strong className="pg-field-name" title={t(M.titleHint)}>
+          {t(M.title)}
+        </strong>
         <FieldSelect
           data-data-scope-pick
           aria-label={t(M.pick)}
           value={chosen}
           onChange={(e) => session.setOutput?.(e.target.value || null)}
+          className="pg-select"
           style={{ maxWidth: "100%" }}
         >
           {queries.map((q) => {
@@ -157,7 +160,7 @@ export function OutputScope({
         </FieldSelect>
       </label>
       <span
-        style={note}
+        className="pg-panel-note"
         data-data-scope-counts={
           shown && shown.error === null
             ? `${shown.count ?? ""}/${shown.total ?? ""}`
@@ -167,7 +170,7 @@ export function OutputScope({
         {line}
       </span>
       {session.chooseRecords ? (
-        <div style={row}>
+        <div className="pg-row">
           <button
             type="button"
             data-data-records-use
@@ -181,7 +184,7 @@ export function OutputScope({
       ) : null}
       {used ? (
         <p
-          style={note}
+          className="pg-panel-note"
           data-data-records-in-use={used.revision}
           data-data-records-keys={JSON.stringify(used.keys)}
         >
@@ -215,20 +218,9 @@ export function OutputScope({
   );
 }
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[1],
-};
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
 const note: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2, 13px)",
   color: "var(--pg-muted-fg)",
 };
 const warn: CSSProperties = {

@@ -31,14 +31,14 @@ import { Icon } from "@paged-media/ui";
 
 import { saveAndCreateVariant } from "../../../variants/variants";
 import { M } from "./messages";
-import { FIELD, MUTED } from "./parts";
+import { MUTED } from "./parts";
 
 export function Unsaved({ canSave }: { canSave: boolean }) {
   const strings = useStrings();
   const [asking, setAsking] = useState(false);
   return (
-    <div data-variants-unsaved="" className="flex flex-col gap-2 px-3.5 pb-3">
-      <p className="m-0 text-[12px]" style={MUTED}>
+    <div data-variants-unsaved="" className="flex flex-col gap-2 px-3 pb-3">
+      <p className="m-0 text-ui" style={MUTED}>
         {strings.t(canSave ? M.unsaved : M.noLibrary)}
       </p>
       {canSave &&
@@ -46,7 +46,6 @@ export function Unsaved({ canSave }: { canSave: boolean }) {
           <SaveForm onCancel={() => setAsking(false)} />
         ) : (
           <CockpitBtn
-            sm
             primary
             testId="variants-save-and-create"
             onClick={() => setAsking(true)}
@@ -88,35 +87,35 @@ function SaveForm({ onCancel }: { onCancel: () => void }) {
         onCancel();
       }}
     >
-      <div className="flex items-start gap-2 text-[12px]">
+      <div className="flex items-start gap-2 text-ui">
         <Icon name="ui-drive" size={16} />
         <div data-variants-destination="" className="min-w-0">
           <div>
             {strings.t(M.destination)} · {strings.t(M.library)}
           </div>
-          <div className="text-[11px]" style={MUTED}>
+          <div className="text-note" style={MUTED}>
             {strings.t(M.libraryHint)}
           </div>
         </div>
       </div>
-      <label className="flex flex-col gap-1 text-[11.5px]" htmlFor={`${id}p`}>
-        {strings.t(M.publication)}
+      <label className="pg-field" htmlFor={`${id}p`}>
+        <span className="pg-field-name">{strings.t(M.publication)}</span>
         <FieldInput
           id={`${id}p`}
           data-variants-publication=""
-          className={FIELD}
+          className="pg-input w-full"
           value={publication}
           maxLength={120}
           onChange={(e) => setPublication(e.currentTarget.value)}
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11.5px]" htmlFor={`${id}v`}>
-        {strings.t(M.variant)}
+      <label className="pg-field" htmlFor={`${id}v`}>
+        <span className="pg-field-name">{strings.t(M.variant)}</span>
         <FieldInput
           id={`${id}v`}
           autoFocus
           data-variant-name=""
-          className={FIELD}
+          className="pg-input w-full"
           placeholder={strings.t(M.placeholder)}
           value={variant}
           maxLength={60}
@@ -124,16 +123,10 @@ function SaveForm({ onCancel }: { onCancel: () => void }) {
         />
       </label>
       <div className="flex justify-end gap-2">
-        <CockpitBtn sm disabled={saving} onClick={onCancel}>
+        <CockpitBtn disabled={saving} onClick={onCancel}>
           {strings.t(M.cancel)}
         </CockpitBtn>
-        <CockpitBtn
-          sm
-          primary
-          submit
-          testId="variants-save-go"
-          disabled={!ready}
-        >
+        <CockpitBtn primary submit testId="variants-save-go" disabled={!ready}>
           {strings.t(saving ? M.saving : M.saveAndCreateGo)}
         </CockpitBtn>
       </div>

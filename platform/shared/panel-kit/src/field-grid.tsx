@@ -36,8 +36,8 @@ import {
   useEnclosingValues,
 } from "./disclosure";
 
-/** Pixels per character of a field's value (11.5 px mono, about 0.6 em). */
-const CHAR_PX = 7;
+/** Pixels per character of a field's value (14 px, tabular figures). */
+const CHAR_PX = 8;
 /** A numeric cell's own width around its text: the scrub handle, the
  *  paddings, the border. */
 const CELL_CHROME_PX = 50;

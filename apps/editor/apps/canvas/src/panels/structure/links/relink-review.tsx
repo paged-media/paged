@@ -28,7 +28,6 @@ import { StatusLine } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import type { PickedFile } from "../../../document/shell-file-picker";
-import { buttonStyle, primaryStyle } from "./button-styles";
 import { LINKS } from "./messages";
 import type { RelinkPreview } from "./relink-placements";
 
@@ -61,10 +60,10 @@ export function RelinkReview({
       aria-label={strings.t(LINKS.reviewTitle, { file: review.file.name })}
       style={cardStyle}
     >
-      <strong style={{ fontSize: 12 }}>
+      <strong style={{ fontSize: "var(--dock-text)" }}>
         {strings.t(LINKS.reviewTitle, { file: review.file.name })}
       </strong>
-      <span data-link-review-scope="" style={mutedStyle}>
+      <span data-link-review-scope="" className="pg-panel-note">
         {strings.t(LINKS.reviewScope, { count: review.ids.length })}
       </span>
       {preview === null ? (
@@ -98,7 +97,7 @@ export function RelinkReview({
           data-link-review-cancel=""
           disabled={busy}
           onClick={onCancel}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(LINKS.cancel)}
         </button>
@@ -107,7 +106,7 @@ export function RelinkReview({
           data-link-review-apply=""
           disabled={busy || preview?.kind === "refused"}
           onClick={onApply}
-          style={primaryStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(LINKS.apply)}
         </button>
@@ -132,9 +131,4 @@ const previewStyle: CSSProperties = {
   border: "1px solid var(--pg-border)",
   borderRadius: 4,
   background: "var(--paper)",
-};
-
-const mutedStyle: CSSProperties = {
-  fontSize: 11,
-  color: "var(--pg-muted-fg)",
 };

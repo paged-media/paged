@@ -209,7 +209,7 @@ function Param({
       const [min, max, step] =
         p.kind === "angle" ? [-180, 180, 1] : [p.min, p.max, p.step];
       return (
-        <div style={row}>
+        <div className="pg-slider-row">
           {label}
           {p.kind === "angle" && (
             <AngleDial
@@ -237,8 +237,8 @@ function Param({
     }
     case "select":
       return (
-        <div style={row}>
-          {label}
+        <div className="pg-field">
+          <span className="pg-field-name">{label}</span>
           <FieldSelect
             id={id}
             data-filter-param={p.key}
@@ -256,7 +256,7 @@ function Param({
       );
     case "toggle":
       return (
-        <div style={row}>
+        <div className="pg-row">
           {label}
           <Checkbox
             label={null}
@@ -273,8 +273,8 @@ function Param({
           ? [value[0]!, value[1]!, value[2]!]
           : p.default;
       return (
-        <div style={row}>
-          {label}
+        <div className="pg-field">
+          <span className="pg-field-name">{label}</span>
           <ColorInput
             id={id}
             data-filter-param={p.key}
@@ -302,7 +302,7 @@ function Param({
       const list = Array.isArray(value) ? value : p.default;
       if (!p.count || !p.countLabel) return null;
       return (
-        <div style={row}>
+        <div className="pg-row">
           {label}
           <span id={id} data-filter-data={p.key} style={mono}>
             {t(p.countLabel, { count: p.count(list) })}
@@ -343,7 +343,7 @@ function PointsParam({
       ? Array.from({ length: count }, (_, i) => {
           const at = i * 3 + 2;
           return (
-            <div key={i} style={row}>
+            <div key={i} className="pg-row">
               <label htmlFor={`${id}-${i}`}>{t(M.pinBlur, { n: i + 1 })}</label>
               <Slider
                 id={`${id}-${i}`}
@@ -380,7 +380,7 @@ function PointsParam({
       : [];
   return (
     <>
-      <div style={row}>
+      <div className="pg-row">
         {label}
         <span data-filter-points={p.key} style={mono}>
           {t(M.points, { count })}
@@ -431,8 +431,10 @@ function ImageParam({
 }) {
   const id = `pg-filter-${filterId}-${p.key}`;
   return (
-    <div style={row}>
-      <label htmlFor={id}>{t(p.label)}</label>
+    <div className="pg-field">
+      <label className="pg-field-name" htmlFor={id}>
+        {t(p.label)}
+      </label>
       <FieldSelect
         id={id}
         data-filter-param={p.key}
@@ -598,7 +600,9 @@ export function FilterDialog({
           label={t(M.preview)}
           checked={dialog.preview}
           onChange={onPreview}
-          labelProps={{ style: { font: `12px ${font.sans}` } }}
+          labelProps={{
+            style: { font: `var(--dock-text, 14px) ${font.sans}` },
+          }}
           inputProps={{ "data-filter-preview": true }}
         />
         <button
@@ -618,7 +622,7 @@ export function FilterDialog({
             disabled={!dialog.preview || dialog.before}
             onChange={(on) => onSplit(on ? 0.5 : null)}
             labelProps={{
-              style: { font: `12px ${font.sans}` },
+              style: { font: `var(--dock-text, 14px) ${font.sans}` },
               title: t(FILTER_SPLIT.splitTitle),
             }}
             inputProps={{ "data-filter-split-toggle": true }}
@@ -639,7 +643,7 @@ export function FilterDialog({
       </div>
       {onSplit && dialog.split !== null ? (
         <div style={{ ...row, borderBottom: "none" }}>
-          <span style={{ font: `11px ${font.sans}` }}>
+          <span style={{ font: `var(--dock-text-2, 13px) ${font.sans}` }}>
             {t(FILTER_SPLIT.before)}
           </span>
           <Slider
@@ -652,7 +656,7 @@ export function FilterDialog({
             onChange={onSplit}
             style={{ flex: 1 }}
           />
-          <span style={{ font: `11px ${font.sans}` }}>
+          <span style={{ font: `var(--dock-text-2, 13px) ${font.sans}` }}>
             {t(FILTER_SPLIT.after)}
           </span>
         </div>

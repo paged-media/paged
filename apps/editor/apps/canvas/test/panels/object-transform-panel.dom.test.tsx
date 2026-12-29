@@ -92,8 +92,8 @@ describe("Object/Transform panel: states", () => {
       "width",
       "height",
       "opacity",
-      "scale x",
-      "scale y",
+      "Scale X",
+      "Scale Y",
     ]) {
       expect(byLabel(h, name).disabled).toBe(true);
       expect(byLabel(h, name).value).toBe("—");
@@ -119,8 +119,8 @@ describe("Object/Transform panel: states", () => {
     expect(byLabel(h, "y").value).toBe("400 pt");
     expect(byLabel(h, "width").value).toBe("128 pt");
     expect(byLabel(h, "height").value).toBe("100 pt");
-    expect(byLabel(h, "scale x").value).toBe("100 %");
-    expect(byLabel(h, "scale y").value).toBe("100 %");
+    expect(byLabel(h, "Scale X").value).toBe("100 %");
+    expect(byLabel(h, "Scale Y").value).toBe("100 %");
     expect(rotation(h).textContent).toContain("0");
     expect(anchor(h)).toBe("0");
   });
@@ -317,12 +317,12 @@ describe("Object/Transform panel: every control writes the selection", () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     let from = h.mark();
-    await h.typeInto(byLabel(h, "scale x"), "50");
+    await h.typeInto(byLabel(h, "Scale X"), "50");
     expect(h.mutations(from)).toEqual([
       set(addr(h.scene.rect), "frameScaleX", len(0.5)),
     ] as never);
     from = h.mark();
-    await h.typeInto(byLabel(h, "scale y"), "200");
+    await h.typeInto(byLabel(h, "Scale Y"), "200");
     expect(h.mutations(from)).toEqual([
       set(addr(h.scene.rect), "frameScaleY", len(2)),
     ] as never);
@@ -334,8 +334,8 @@ describe("Object/Transform panel: every control writes the selection", () => {
     };
     expect(sx.value).toBeCloseTo(0.5, 6);
     expect(sy.value).toBeCloseTo(2, 6);
-    expect(byLabel(h, "scale x").value).toBe("50 %");
-    expect(byLabel(h, "scale y").value).toBe("200 %");
+    expect(byLabel(h, "Scale X").value).toBe("50 %");
+    expect(byLabel(h, "Scale Y").value).toBe("200 %");
   });
 
   test("Flip H: the button writes frameFlipH and reads on", async () => {
@@ -343,14 +343,14 @@ describe("Object/Transform panel: every control writes the selection", () => {
     const h = await mount();
     await h.select([h.scene.rect]);
     const flip = h.root.querySelector<HTMLButtonElement>("[data-flip-h]")!;
-    expect(flip.getAttribute("data-on")).toBe("false");
+    expect(flip.getAttribute("aria-pressed")).toBe("false");
     const from = h.mark();
     await h.click(flip);
     expect(h.mutations(from)).toEqual([
       set(addr(h.scene.rect), "frameFlipH", bool(true)),
     ] as never);
     expect(await h.get(addr(h.scene.rect), "frameFlipH")).toEqual(bool(true));
-    expect(flip.getAttribute("data-on")).toBe("true");
+    expect(flip.getAttribute("aria-pressed")).toBe("true");
   });
 
   test("two frames: opacity is one batch over both, and one undo restores both", async () => {
@@ -403,14 +403,14 @@ describe("Object/Transform panel: findings", () => {
     expect(await h.get(addr(h.scene.rect), "frameFlipV")).toEqual(bool(false));
     const flip = h.root.querySelector<HTMLButtonElement>("[data-flip-v]")!;
     expect(flip.disabled).toBe(false);
-    expect(flip.getAttribute("data-on")).toBe("false");
+    expect(flip.getAttribute("aria-pressed")).toBe("false");
     const from = h.mark();
     await h.click(flip);
     expect(h.mutations(from)).toEqual([
       set(addr(h.scene.rect), "frameFlipV", bool(true)),
     ] as never);
     expect(await h.get(addr(h.scene.rect), "frameFlipV")).toEqual(bool(true));
-    expect(flip.getAttribute("data-on")).toBe("true");
+    expect(flip.getAttribute("aria-pressed")).toBe("true");
   });
 
   // UX audit F-38 (fixed): geometry read differently in two places. This

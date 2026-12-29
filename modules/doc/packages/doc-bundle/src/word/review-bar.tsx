@@ -210,7 +210,8 @@ export function reviewBarContributions(
           )
         }
         onKeyDown={keepFieldKeys}
-        style={select}
+        className="pg-select"
+        style={{ maxWidth: 180 }}
       >
         {MARKUP_VIEWS.map((v) => (
           <option key={v} value={v}>
@@ -235,7 +236,8 @@ export function reviewBarContributions(
           bar.set({ at: null, bulk: false });
         }}
         onKeyDown={keepFieldKeys}
-        style={select}
+        className="pg-select"
+        style={{ maxWidth: 180 }}
       >
         <option value="">
           {strings.t(REVIEW.authorAll, { count: total })}
@@ -287,7 +289,8 @@ export function reviewBarContributions(
           disabled={index <= 0}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => step(-1)}
-          style={button}
+          className="pg-outline-button"
+          style={{ minWidth: "var(--bar-control-h, 32px)" }}
         >
           ‹
         </button>
@@ -299,7 +302,8 @@ export function reviewBarContributions(
           disabled={index < 0 || index >= list.length - 1}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => step(1)}
-          style={button}
+          className="pg-outline-button"
+          style={{ minWidth: "var(--bar-control-h, 32px)" }}
         >
           ›
         </button>
@@ -322,7 +326,8 @@ export function reviewBarContributions(
         }
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void decide(true)}
-        style={button}
+        className="pg-outline-button"
+        style={{ minWidth: "var(--bar-control-h, 32px)" }}
       >
         {strings.t(REVIEW.accept)}
       </button>
@@ -344,7 +349,8 @@ export function reviewBarContributions(
         }
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void decide(false)}
-        style={button}
+        className="pg-outline-button"
+        style={{ minWidth: "var(--bar-control-h, 32px)" }}
       >
         {strings.t(REVIEW.reject)}
       </button>
@@ -390,7 +396,8 @@ export function reviewBarContributions(
               type="button"
               data-word-bar-bulk-action="reject"
               onClick={() => void decideAll(false)}
-              style={button}
+              className="pg-outline-button"
+              style={{ minWidth: "var(--bar-control-h, 32px)" }}
             >
               {author
                 ? strings.t(REVIEW.bulkRejectBy, { count, author })
@@ -400,7 +407,8 @@ export function reviewBarContributions(
               type="button"
               data-word-bar-bulk-action="accept"
               onClick={() => void decideAll(true)}
-              style={button}
+              className="pg-outline-button"
+              style={{ minWidth: "var(--bar-control-h, 32px)" }}
             >
               {author
                 ? strings.t(REVIEW.bulkAcceptBy, { count, author })
@@ -410,7 +418,8 @@ export function reviewBarContributions(
               type="button"
               data-word-bar-bulk-action="cancel"
               onClick={() => bar.set({ bulk: false })}
-              style={button}
+              className="pg-outline-button"
+              style={{ minWidth: "var(--bar-control-h, 32px)" }}
             >
               {strings.t(WORD_BAR.cancel)}
             </button>
@@ -529,7 +538,7 @@ const button: CSSProperties = {
   background: "var(--pg-field)",
   color: "var(--pg-text-primary)",
   font: "inherit",
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   cursor: "pointer",
   whiteSpace: "nowrap",
 };
@@ -537,18 +546,8 @@ const buttonOn: CSSProperties = {
   background: "var(--pg-selected-ref)",
   color: "var(--pg-selected-ref-fg)",
 };
-const select: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  maxWidth: 180,
-  padding: "0 4px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 14,
-};
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
   fontVariantNumeric: "tabular-nums",

@@ -33,7 +33,7 @@ const line: CSSProperties = {
   flexWrap: "wrap",
   gap: space[1],
   margin: 0,
-  font: `11px/1.5 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.5 ${font.sans}`,
   color: "var(--pg-muted-fg)",
 };
 

@@ -23,6 +23,7 @@
 // carries it, visible seams elsewhere. The story inspector is the Story
 // status of Direct Layout 17.12 (panels/type/story-status.tsx).
 
+import { Tab, TabList } from "@paged-media/panel-kit";
 import { Suspense, useState } from "react";
 import { CommentsPanel } from "../lazy-panels";
 import {
@@ -401,10 +402,10 @@ export function OutputReadinessPanel(_props: PanelProps) {
           display: "flex",
           flexDirection: "column",
           gap: 6,
-          padding: "0 14px 10px",
+          padding: "0 12px 10px",
         }}
       >
-        <label className="pg-label" htmlFor="output-readiness-job">
+        <label className="pg-field-name" htmlFor="output-readiness-job">
           {strings.t(M.job)}
         </label>
         <KitSelect
@@ -516,7 +517,9 @@ function ReadinessRow({ check }: { check: ReadinessCheck }) {
           }}
         />
       )}
-      <span style={{ fontSize: 12.5, fontFamily: "var(--font-sans)" }}>
+      <span
+        style={{ fontSize: "var(--dock-text)", fontFamily: "var(--font-sans)" }}
+      >
         {check.label}
       </span>
       {check.action ? (
@@ -525,16 +528,8 @@ function ReadinessRow({ check }: { check: ReadinessCheck }) {
           data-readiness-action={check.key}
           title={check.action.title}
           onClick={check.action.run}
-          className="pg-mono-meta"
-          style={{
-            marginLeft: "auto",
-            border: "none",
-            background: "transparent",
-            padding: 0,
-            color: "var(--pg-link)",
-            cursor: "pointer",
-            font: "inherit",
-          }}
+          className="pg-text-button pg-link-button"
+          style={{ marginInlineStart: "auto", marginInlineEnd: -6 }}
         >
           {check.action.label}
         </button>
@@ -573,41 +568,30 @@ export function ReviewInspectorPanel(_props: PanelProps) {
       }}
     >
       <CockpitPanelHeader title={strings.t(M.review)} />
-      <div
-        role="tablist"
-        aria-label={strings.t(M.reviewSections)}
-        style={{ display: "flex", gap: 4, padding: "4px 12px" }}
-      >
+      <TabList label={strings.t(M.reviewSections)} className="mx-3 mb-2">
         {tabs.map(([id, label]) => (
-          <button
+          <Tab
+            selected={section === id}
             key={id}
-            type="button"
-            role="tab"
-            aria-selected={section === id}
             data-review-tab={id}
             onClick={() => setSection(id)}
-            style={{
-              border: "1px solid var(--pg-border)",
-              borderRadius: "var(--radius-sm)",
-              padding: "2px 10px",
-              fontSize: 12,
-              background:
-                section === id ? "var(--pg-selected-ref)" : "transparent",
-              color: "var(--pg-fg)",
-              cursor: "pointer",
-            }}
           >
             {strings.t(label)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         {section === "comments" ? (
           <CommentsPanel />
         ) : (
           <div
             data-review-compare
-            style={{ display: "grid", gap: 8, padding: 12, fontSize: 12 }}
+            style={{
+              display: "grid",
+              gap: 8,
+              padding: 12,
+              fontSize: "var(--dock-text)",
+            }}
           >
             <span>{strings.t(M.compareBody)}</span>
             <button

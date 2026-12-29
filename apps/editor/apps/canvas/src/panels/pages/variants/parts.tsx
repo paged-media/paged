@@ -32,14 +32,13 @@ import { M } from "./messages";
 
 export const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
 
-export const FIELD =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
+export const FIELD = "pg-input w-full";
 
 /** A line of information under what it is about. */
 export function Note({ children }: { children: ReactNode }) {
   return (
     <div
-      className="flex items-start gap-2 rounded-[6px] px-2 py-1.5 text-[11.5px]"
+      className="flex items-start gap-2 rounded-[6px] px-2 py-1.5 text-note"
       style={{ ...MUTED, background: "var(--pg-muted)" }}
     >
       <span className="mt-[1px] shrink-0">
@@ -110,7 +109,7 @@ export function Preview({
         />
       ) : (
         <span
-          className="flex h-[84px] items-center text-[11px]"
+          className="flex h-[84px] items-center text-note"
           style={MUTED}
           role={card === undefined ? "status" : undefined}
         >
@@ -118,7 +117,7 @@ export function Preview({
         </span>
       )}
       <figcaption
-        className="max-w-full truncate text-[11px] font-medium"
+        className="max-w-full truncate text-note font-medium"
         style={{ color: current ? "var(--pg-primary)" : MUTED.color }}
       >
         {caption}

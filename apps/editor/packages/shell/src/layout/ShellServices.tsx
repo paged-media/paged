@@ -178,6 +178,6 @@ const warningStyle: React.CSSProperties = {
   color: "var(--status-review)",
   borderRadius: "var(--radius-md)",
   padding: 8,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   margin: 8,
 };

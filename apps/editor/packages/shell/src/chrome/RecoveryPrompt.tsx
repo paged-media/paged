@@ -271,7 +271,7 @@ const compareStyle: React.CSSProperties = {
   gridTemplateColumns: "max-content 1fr",
   gap: "4px 12px",
   margin: "4px 0 0",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const termStyle: React.CSSProperties = {
@@ -288,7 +288,7 @@ const discardStyle: React.CSSProperties = {
   border: "none",
   background: "transparent",
   color: "var(--pg-muted-fg)",
-  fontSize: 13,
+  fontSize: "var(--dock-text-2)",
   cursor: "pointer",
   padding: "0 8px",
 };

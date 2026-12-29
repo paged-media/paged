@@ -177,38 +177,20 @@ export const LIVE_PAINT_SUMMARY = M.summary;
 /** The "About" text. Exported so the conformance spec pins the wording. */
 export const LIVE_PAINT_NOTE = M.note;
 
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
 const iconBtn: React.CSSProperties = {
   border: "none",
   background: "none",
   cursor: "pointer",
   padding: "0 3px",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: color.fg,
-};
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
-};
-const mutedStyle: React.CSSProperties = {
-  opacity: 0.6,
-  font: `12px ${font.sans}`,
 };
 const warnStyle: React.CSSProperties = {
   margin: "4px 0",
   padding: "4px 6px",
   borderLeft: `2px solid ${color.primary}`,
   background: color.muted,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 
 /** The one-line summary a group row shows: how many members form the
@@ -466,7 +448,7 @@ export function makeLivePaintPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-live-paint-panel={groups.length}
         data-draw-live-paint-active={active ?? ""}
       >
@@ -475,13 +457,13 @@ export function makeLivePaintPanel(host: BundleHost): {
           attr="data-draw-live-paint-intro"
         />
         <RecipeAutoUpdateToggle host={host} panel="live-paint" />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({groups.length})
           </span>
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={hasSelection ? s.t(M.makeHint) : s.t(M.selectPathsFirst)}
             data-draw-live-paint-make
             disabled={!hasSelection}
@@ -493,10 +475,10 @@ export function makeLivePaintPanel(host: BundleHost): {
 
         <Refusal text={refusal} />
 
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.bucketFill)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.bucketFill)}</span>
           <FieldSelect
-            style={{ font: `12px ${font.sans}` }}
+            className="pg-select"
             data-draw-live-paint-fill
             value={fill ?? ""}
             onChange={(e) => {
@@ -517,11 +499,11 @@ export function makeLivePaintPanel(host: BundleHost): {
         <EdgeStrokeRow host={host} swatches={swatches} />
 
         {groups.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           groups.map((group) => (
             <div key={group.id} data-draw-live-paint-row={group.id}>
-              <div style={{ ...rowStyle, paddingTop: 8 }}>
+              <div className="pg-row">
                 <span
                   style={{
                     flex: 1,
@@ -536,7 +518,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 </span>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.regenerateHint)}
                   data-draw-live-paint-regenerate
                   onClick={(e) => void askRegenerate(group, e.currentTarget)}
@@ -545,7 +527,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.selectFacesHint)}
                   data-draw-live-paint-select
                   onClick={() =>
@@ -558,7 +540,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.releaseHint)}
                   data-draw-live-paint-release
                   onClick={(e) =>
@@ -580,7 +562,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                   {s.t(M.release)}
                 </button>
               </div>
-              <div style={mutedStyle}>{livePaintRowLabel(group)}</div>
+              <div className="pg-panel-note">{livePaintRowLabel(group)}</div>
               {confirm.dialogFor(`regenerate:${group.id}`)}
               {confirm.dialogFor(`release:${group.id}`)}
               {asking?.group === group.id ? (
@@ -608,13 +590,15 @@ export function makeLivePaintPanel(host: BundleHost): {
               />
               {regions[group.id] ? (
                 <div
-                  style={rowStyle}
+                  className="pg-row"
                   title={s.t(M.filterHint)}
                   data-draw-live-paint-filters={group.id}
                 >
                   {LIVE_PAINT_REGION_FILTERS.map((f, i) => (
                     <React.Fragment key={f}>
-                      {i > 0 ? <span style={mutedStyle}> · </span> : null}
+                      {i > 0 ? (
+                        <span className="pg-panel-note"> · </span>
+                      ) : null}
                       <button
                         type="button"
                         style={{
@@ -653,7 +637,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 </div>
               ))}
               {rowsOf(group).length > 0 ? (
-                <div style={mutedStyle} data-draw-live-paint-focus-hint>
+                <div className="pg-panel-note" data-draw-live-paint-focus-hint>
                   {s.t(M.focusHint)}
                 </div>
               ) : null}
@@ -672,7 +656,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                 return (
                   <div
                     key={region.face}
-                    style={rowStyle}
+                    className="pg-row"
                     tabIndex={0}
                     aria-label={s.t(M.regionFill, {
                       region: label,
@@ -708,7 +692,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                     <span style={{ flex: 1 }} title={region.face}>
                       {label}
                     </span>
-                    <span style={mutedStyle}>{fillText}</span>
+                    <span className="pg-panel-note">{fillText}</span>
                     {open ? (
                       <button
                         type="button"
@@ -739,7 +723,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                       <>
                         <button
                           type="button"
-                          style={iconBtn}
+                          className="pg-text-button"
                           title={s.t(M.selectAreaHint)}
                           data-draw-live-paint-face-select
                           onClick={() =>
@@ -755,7 +739,7 @@ export function makeLivePaintPanel(host: BundleHost): {
                         </button>
                         <button
                           type="button"
-                          style={iconBtn}
+                          className="pg-text-button"
                           title={s.t(M.deleteAreaHint)}
                           data-draw-live-paint-face-delete
                           aria-label={`${s.t(M.delete)} · ${label}`}

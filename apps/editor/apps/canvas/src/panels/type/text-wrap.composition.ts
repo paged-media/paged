@@ -36,6 +36,10 @@ import {
 import { defineMessages, type Strings } from "@paged-media/strings";
 
 const M = defineMessages("app.textWrapComposition", {
+  wrapNone: "No text wrap",
+  wrapBox: "Around the bounding box",
+  wrapShape: "Around the shape",
+  wrapJump: "Jump over the object",
   textWrap: "Text Wrap",
   wrap: "Wrap",
   offset: "Offset",
@@ -56,10 +60,22 @@ export function textWrapComposition(strings: Strings): CompositionNode {
           label: strings.t(M.wrap),
           labelPosition: "stack",
           options: [
-            { value: "None", label: "ui-x" },
-            { value: "BoundingBoxTextWrap", label: "panel-text-wrap" },
-            { value: "Contour", label: "panel-conditions" },
-            { value: "JumpObjectTextWrap", label: "ui-rows" },
+            { value: "None", label: "ui-x", title: strings.t(M.wrapNone) },
+            {
+              value: "BoundingBoxTextWrap",
+              label: "panel-text-wrap",
+              title: strings.t(M.wrapBox),
+            },
+            {
+              value: "Contour",
+              label: "panel-conditions",
+              title: strings.t(M.wrapShape),
+            },
+            {
+              value: "JumpObjectTextWrap",
+              label: "ui-rows",
+              title: strings.t(M.wrapJump),
+            },
           ],
         },
         bindings: {

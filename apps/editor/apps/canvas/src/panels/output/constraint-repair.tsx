@@ -139,16 +139,16 @@ export function ConstraintRepair({
         borderRadius: 4,
       }}
     >
-      <div style={rowStyle} data-repair-reference="">
+      <div className="pg-row pg-row-apart" data-repair-reference="">
         <span style={labelStyle}>{strings.t(M.reference)}</span>
         <span>{nameOf(c.members[0]!)}</span>
       </div>
-      <div style={rowStyle} data-repair-moves="">
+      <div className="pg-row pg-row-apart" data-repair-moves="">
         <span style={labelStyle}>{strings.t(M.move)}</span>
         <span>{moved.join(", ")}</span>
       </div>
       {deviation ? (
-        <div style={rowStyle} data-repair-deviation="">
+        <div className="pg-row pg-row-apart" data-repair-deviation="">
           <span className="pg-value" data-repair-actual="">
             {strings.t(M.actual, { value: len(deviation.actual) })}
           </span>
@@ -175,7 +175,7 @@ export function ConstraintRepair({
             type="button"
             data-repair-dismiss=""
             onClick={() => setFixPreview(scope, null)}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {strings.t(M.dismiss)}
           </button>
@@ -184,12 +184,7 @@ export function ConstraintRepair({
           type="button"
           data-repair-apply=""
           onClick={apply}
-          style={{
-            ...buttonStyle,
-            background: "var(--pg-primary)",
-            color: "var(--pg-primary-fg, #fff)",
-            borderColor: "var(--pg-primary)",
-          }}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.apply)}
         </button>
@@ -198,16 +193,10 @@ export function ConstraintRepair({
   );
 }
 
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: 8,
-};
-
 const labelStyle: React.CSSProperties = { color: "var(--pg-muted-fg)" };
 
 const buttonStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
+  font: `var(--dock-text-2) ${font.sans}`,
   cursor: "pointer",
   background: "transparent",
   color: "var(--pg-fg)",

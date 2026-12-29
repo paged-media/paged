@@ -72,7 +72,6 @@ describe("the value face", () => {
       ["chrome", "NewDocumentForm.tsx"],
       ["components", "cockpit", "list-rows.tsx"],
       ["..", "..", "ui", "src", "color", "ColorWheel.tsx"],
-      ["..", "..", "ui", "src", "color", "ColorMixer.tsx"],
     ];
     for (const path of readouts) {
       const src = read(SRC, ...path);

@@ -62,10 +62,8 @@ import {
   setFindOptions,
 } from "./find-state";
 import {
-  button,
   Check,
   fieldKeys,
-  input,
   M as FIND,
   ScopePick,
   status,
@@ -233,7 +231,8 @@ export function FindResultsPanel() {
             () => setFindOptions(store, { find: "" }),
           )
         }
-        style={input}
+        className="pg-input"
+        style={{ flex: 1, minWidth: 0 }}
       />
       <input
         type="text"
@@ -251,9 +250,17 @@ export function FindResultsPanel() {
             () => {},
           )
         }
-        style={input}
+        className="pg-input"
+        style={{ flex: 1, minWidth: 0 }}
       />
-      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11 }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 10,
+          flexWrap: "wrap",
+          fontSize: "var(--dock-text-2)",
+        }}
+      >
         <ScopePick options={o} set={(patch) => setFindOptions(store, patch)} />
         <Check
           id="wholeWord"
@@ -365,7 +372,7 @@ export function FindResultsPanel() {
             data-find-review-all=""
             disabled={!deps || busy}
             onClick={() => openReview(store)}
-            style={button}
+            className="pg-outline-button"
           >
             {strings.t(M.reviewAll, { count: hits.length })}
           </button>
@@ -376,12 +383,7 @@ export function FindResultsPanel() {
             onClick={() => {
               if (deps) act(() => replaceCurrent(deps, store));
             }}
-            style={{
-              ...button,
-              background: color.primary,
-              color: color.primaryFg,
-              opacity: !deps || busy ? 0.5 : 1,
-            }}
+            className="pg-outline-button pg-primary-button"
           >
             {strings.t(M.replace)}
           </button>
@@ -401,7 +403,7 @@ const hitRow: CSSProperties = {
   border: "none",
   borderRadius: 4,
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   lineHeight: 1.4,
   color: color.fg,
 };
@@ -413,7 +415,7 @@ const excerpt: CSSProperties = {
 const meta: CSSProperties = {
   display: "flex",
   gap: 6,
-  fontSize: 10.5,
+  fontSize: "var(--dock-text-2)",
   color: color.mutedFg,
 };
 const skipBadge: CSSProperties = {
@@ -428,7 +430,7 @@ const mark: CSSProperties = {
 };
 const summary: CSSProperties = {
   cursor: "pointer",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   padding: "4px 0",
 };

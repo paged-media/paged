@@ -62,6 +62,7 @@ import {
   offersSearch,
   Segment,
   StatusLine,
+  Segments,
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -85,6 +86,7 @@ const M = defineMessages("app.fontsPanel", {
   used: "Used",
   substituted: "Substituted",
   declared: "Declared",
+  show: "Fonts to show",
   find: "Find a family or face",
   empty: "No fonts in use. The faces the text asks for are listed here.",
   noMatch: "No family or face matches “{query}”.",
@@ -122,6 +124,7 @@ const FILTER_LABEL: Record<FontFilter, string> = {
 };
 
 const LINK = {
+  display: "inline",
   border: "none",
   background: "transparent",
   padding: 0,
@@ -164,7 +167,7 @@ export function FontsPanel() {
   if (items === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-fonts-panel="loading"
       >
         {strings.t(M.loading)}
@@ -240,7 +243,7 @@ export function FontsPanel() {
     return (
       <div
         key={faceKey(f)}
-        className="flex flex-col gap-1 py-1.5 text-xs"
+        className="flex flex-col gap-1 py-1.5 text-ui"
         data-font-face-missing={name}
         data-font-face-pages={onPages.map((p) => p.selfId).join(" ")}
       >
@@ -254,8 +257,8 @@ export function FontsPanel() {
           <span style={{ color: "var(--status-error)" }}>
             {strings.t(M.unavailable)}
           </span>
-          <span className="pg-value text-muted-foreground">{count(f)}</span>
         </div>
+        <div className="pl-[15px] text-muted-foreground">{count(f)}</div>
         <div
           className="pl-[15px] text-muted-foreground"
           data-font-substitute=""
@@ -295,9 +298,8 @@ export function FontsPanel() {
                   );
                 })}
         </div>
-        <div className="flex flex-wrap gap-[5px] pl-[15px]">
+        <div className="pg-row pl-[15px]">
           <CockpitBtn
-            sm
             primary
             disabled={!f.firstUse || onPages.length === 0}
             onClick={() => void onLocate(f)}
@@ -306,8 +308,6 @@ export function FontsPanel() {
             {strings.t(M.locate)}
           </CockpitBtn>
           <CockpitBtn
-            sm
-            tone="soft"
             onClick={() => {
               setOutcome(null);
               setLoading(f);
@@ -318,8 +318,6 @@ export function FontsPanel() {
             {strings.t(M.loadFace)}
           </CockpitBtn>
           <CockpitBtn
-            sm
-            tone="soft"
             onClick={() =>
               setReplacing((r) => (r === faceKey(f) ? null : faceKey(f)))
             }
@@ -364,27 +362,19 @@ export function FontsPanel() {
           if (file) void onFile(file);
         }}
       />
-      <div className="flex gap-1 px-3 pt-3">
+      <Segments look="views" label={strings.t(M.show)} className="mx-3 mt-3">
         {(["used", "substituted", "declared"] as FontFilter[]).map((f) => (
           <Segment
             key={f}
             pressed={filter === f}
             data-font-filter={f}
             onClick={() => setFilter(f)}
-            className="text-xs px-2 h-[24px] rounded-[6px] border inline-flex items-center gap-1"
-            style={{
-              borderColor:
-                filter === f ? "var(--pg-primary)" : "var(--pg-border)",
-              background:
-                filter === f ? "var(--pg-primary-soft)" : "var(--pg-bg)",
-              color: filter === f ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-            }}
           >
             {strings.t(FILTER_LABEL[f])}
             {f === "substituted" && substitutedCount > 0 && (
               <span
                 data-missing-count
-                className="text-[9.5px] font-semibold"
+                className="text-note font-semibold"
                 style={{ color: "var(--status-error)" }}
               >
                 {substitutedCount}
@@ -392,13 +382,13 @@ export function FontsPanel() {
             )}
           </Segment>
         ))}
-      </div>
+      </Segments>
       {offersSearch(items.length, query) && (
-        <div className="px-3 pt-2">
+        <div className="px-3 py-2">
           <input
             ref={searchRef}
             type="search"
-            className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
+            className="pg-input w-full"
             placeholder={strings.t(M.find)}
             aria-label={strings.t(M.find)}
             value={query}
@@ -432,7 +422,7 @@ export function FontsPanel() {
             <CockpitSection title={strings.t(M.needsAttention)}>
               <div data-fonts-needs-attention="">
                 {missingRows}
-                <div className="py-1 text-xs text-muted-foreground">
+                <div className="py-1 text-note text-muted-foreground">
                   {strings.t(M.loadNote)}
                 </div>
                 {outcome && (
@@ -444,12 +434,7 @@ export function FontsPanel() {
                   </StatusLine>
                 )}
                 <div className="pb-2">
-                  <CockpitBtn
-                    sm
-                    tone="soft"
-                    onClick={read.retry}
-                    testId="fonts-recheck"
-                  >
+                  <CockpitBtn onClick={read.retry} testId="fonts-recheck">
                     {strings.t(M.recheck)}
                   </CockpitBtn>
                 </div>
@@ -458,7 +443,7 @@ export function FontsPanel() {
           )}
           {filter === "substituted" && missing.length === 0 && (
             <div
-              className="p-3 text-xs text-muted-foreground"
+              className="p-3 text-note text-muted-foreground"
               data-fonts-missing-empty
             >
               {strings.t(M.noneSubstituted)}

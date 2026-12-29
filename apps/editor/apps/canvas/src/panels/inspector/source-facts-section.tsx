@@ -186,7 +186,7 @@ export function SourceFactsSection() {
   if (!link && !lock) return null;
   return (
     <div
-      className="flex flex-col gap-[6px] px-3 pb-3 text-[11px]"
+      className="flex flex-col gap-[6px] px-3 pb-3 text-note"
       data-source-facts=""
     >
       {facts.length > 0 && (
@@ -223,8 +223,8 @@ export function SourceFactsSection() {
             <button
               type="button"
               data-show-master={master.id}
-              className="h-[22px] rounded-[5px] border px-[8px] text-[10.5px]"
-              style={{ borderColor: "var(--pg-control-border)" }}
+              className="pg-outline-button"
+
               onClick={() =>
                 void commands.invoke(SHOW_MASTERS).catch(() => undefined)
               }

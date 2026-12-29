@@ -422,7 +422,7 @@ const rowStyle: React.CSSProperties = {
 };
 
 const announceStyle: React.CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
   whiteSpace: "nowrap",
 };

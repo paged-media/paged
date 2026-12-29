@@ -184,7 +184,7 @@ export function DataIssuesLine({ service }: { service: DataService }) {
         border: "none",
         background: "transparent",
         padding: `0 ${space[2]} ${space[1]}`,
-        font: `11px ${font.sans}`,
+        font: `var(--dock-text-2) ${font.sans}`,
         color: TONE[worst],
         cursor: ids.length > 0 ? "pointer" : "default",
       }}

@@ -347,14 +347,14 @@ export default function CommandForm({ pending: p }: { pending: Pending }) {
     >
       <ModalDialogTitle
         id="core-command-title"
-        style={{ margin: "0 0 4px", fontSize: 15 }}
+        style={{ margin: "0 0 4px", fontSize: "var(--dock-text)" }}
       >
         {p.title ?? info?.title ?? strings.t(M.runCommand)}
       </ModalDialogTitle>
       <p
         style={{
           margin: "0 0 12px",
-          fontSize: 12,
+          fontSize: "var(--dock-text-2)",
           color: color.mutedFg,
         }}
       >
@@ -374,7 +374,8 @@ export default function CommandForm({ pending: p }: { pending: Pending }) {
             data-core-command-picker=""
             value={op ?? ""}
             onChange={(e) => setOp(e.target.value || null)}
-            style={input}
+            className="pg-select"
+            style={{ width: "100%" }}
           >
             <option value="">—</option>
             {(commands ?? []).map((c) => (
@@ -401,7 +402,7 @@ export default function CommandForm({ pending: p }: { pending: Pending }) {
           role="alert"
           style={{
             margin: "8px 0",
-            fontSize: 12,
+            fontSize: "var(--dock-text)",
             color: status.error,
           }}
         >
@@ -479,7 +480,8 @@ function ArgField({
         data-core-command-arg={name}
         value={text}
         onChange={(e) => onChange(e.target.value)}
-        style={input}
+        className="pg-select"
+        style={{ width: "100%" }}
       >
         <option value="">{t.optional ? strings.t(M.notSet) : "—"}</option>
         {members.map((m) => (
@@ -496,7 +498,8 @@ function ArgField({
         value={text}
         rows={3}
         onChange={(e) => onChange(e.target.value)}
-        style={{ ...input, ...mono, height: "auto" }}
+        className="pg-input font-mono"
+        style={{ width: "100%" }}
       />
     );
   } else {
@@ -527,7 +530,9 @@ function ArgField({
       <span>
         {name}
         {t.optional ? "" : " *"}{" "}
-        <span style={{ color: color.mutedFg, fontSize: 11 }}>— {hint}</span>
+        <span style={{ color: color.mutedFg, fontSize: "var(--dock-text-2)" }}>
+          — {hint}
+        </span>
       </span>
       {control}
     </label>
@@ -535,7 +540,7 @@ function ArgField({
 }
 
 const card: CSSProperties = {
-  font: `13px/1.5 ${font.sans}`,
+  font: `var(--dock-text)/1.5 ${font.sans}`,
   width: "min(480px, 92vw)",
   maxHeight: "82vh",
   overflow: "auto",
@@ -546,13 +551,13 @@ const card: CSSProperties = {
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
 };
-const mono: CSSProperties = { font: `12px ${font.mono}` };
+const mono: CSSProperties = { font: `var(--dock-text) ${font.mono}` };
 const labelStyle: CSSProperties = {
   display: "flex",
   flexDirection: "column",
   gap: 4,
   margin: "0 0 8px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const input: CSSProperties = {
   width: "100%",
@@ -567,7 +572,7 @@ function btn(primary: boolean, disabled = false): CSSProperties {
   return {
     padding: "7px 14px",
     borderRadius: 7,
-    fontSize: 13,
+    fontSize: "var(--dock-text)",
     cursor: disabled ? "not-allowed" : "pointer",
     opacity: disabled ? 0.5 : 1,
     border: `1px solid ${color.border}`,

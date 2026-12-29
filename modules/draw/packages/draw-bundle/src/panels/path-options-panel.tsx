@@ -97,8 +97,6 @@ import {
   Checkbox,
   FieldSelect,
   About,
-  color,
-  font,
   Refusal,
   Tab,
   TabList,
@@ -249,42 +247,6 @@ export function pathOptionGroupOf(section: PathOptionSection): PathOptionGroup {
     GROUP_ORDER.find((g) => PATH_OPTION_GROUPS[g].includes(section)) ?? "modify"
   );
 }
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 0",
-  font: `12px ${font.sans}`,
-};
-const headerStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  width: "100%",
-  gap: 6,
-  border: "none",
-  borderTop: `1px solid ${color.border}`,
-  background: "none",
-  cursor: "pointer",
-  padding: "6px 0",
-  textAlign: "left",
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  color: color.fg,
-};
-const applyStyle: React.CSSProperties = {
-  marginTop: 4,
-  cursor: "pointer",
-  font: `12px ${font.sans}`,
-};
-const mutedStyle: React.CSSProperties = {
-  opacity: 0.6,
-  font: `12px ${font.sans}`,
-};
-const selectStyle: React.CSSProperties = {
-  font: `12px ${font.sans}`,
-};
 
 /** "2 pt · butt · miter · limit 4" — what the selected element's own
  *  stroke says, i.e. what an untouched Outline stroke section applies.
@@ -564,11 +526,11 @@ export function makePathOptionsPanel(host: BundleHost): {
       label: string,
       options: readonly { value: string; label: string }[],
     ) => (
-      <div style={rowStyle}>
-        <span style={{ flex: 1 }}>{label}</span>
+      <div className="pg-field">
+        <span className="pg-field-name">{label}</span>
         <FieldSelect
           aria-label={label}
-          style={selectStyle}
+          className="pg-select"
           data-draw-pathopts-select={`${section}.${key}`}
           value={draft[section][key] as unknown as string}
           onChange={(e) =>
@@ -592,7 +554,7 @@ export function makePathOptionsPanel(host: BundleHost): {
       label: string,
       opts: { disabled?: boolean } = {},
     ) => (
-      <div style={{ padding: "2px 0" }}>
+      <div>
         <Checkbox
           label={label}
           disabled={opts.disabled}
@@ -631,7 +593,10 @@ export function makePathOptionsPanel(host: BundleHost): {
                 disabled: draft.offset.join !== "miter",
               })}
               {copyAvailable === false && (
-                <div style={mutedStyle} data-draw-pathopts-offset-join-note>
+                <div
+                  className="pg-panel-note"
+                  data-draw-pathopts-offset-join-note
+                >
                   {s.t(OFFSET_JOIN_NOTE)}
                 </div>
               )}
@@ -649,7 +614,7 @@ export function makePathOptionsPanel(host: BundleHost): {
                 min: 0,
                 max: 180,
               })}
-              <div style={{ padding: "2px 0" }}>
+              <div>
                 <Checkbox
                   label={s.t(M.previewResult)}
                   checked={previewOn}
@@ -658,14 +623,17 @@ export function makePathOptionsPanel(host: BundleHost): {
                 />
               </div>
               {open === "simplify" && simplifyCounts && (
-                <div style={mutedStyle} data-draw-pathopts-simplify-preview>
+                <div
+                  className="pg-panel-note"
+                  data-draw-pathopts-simplify-preview
+                >
                   {s.t(M.simplifyPreview, simplifyCounts)}
                   {previewClosed === null
                     ? ""
                     : ` ${s.t(previewClosed ? M.stillClosed : M.nowOpen)}`}
                 </div>
               )}
-              <div style={mutedStyle} data-draw-pathopts-simplify-note>
+              <div className="pg-panel-note" data-draw-pathopts-simplify-note>
                 {s.t(SIMPLIFY_PREVIEW_ENGINE_NOTE)}
               </div>
             </>
@@ -673,7 +641,7 @@ export function makePathOptionsPanel(host: BundleHost): {
         case "outlineStroke":
           return (
             <>
-              <div style={mutedStyle} data-draw-pathopts-own>
+              <div className="pg-panel-note" data-draw-pathopts-own>
                 {own
                   ? s.t(M.ownStrokeIs, { stroke: ownStrokeLabel(own) })
                   : s.t(M.ownStrokeEach)}
@@ -811,7 +779,7 @@ export function makePathOptionsPanel(host: BundleHost): {
                 min: 0,
                 max: MAX_STROKE_WEIGHT_TOLERANCE,
               })}
-              <div style={mutedStyle} data-draw-pathopts-select-note>
+              <div className="pg-panel-note" data-draw-pathopts-select-note>
                 {s.t(SELECT_SAME_TOLERANCE_NOTE)}
               </div>
             </>
@@ -831,7 +799,7 @@ export function makePathOptionsPanel(host: BundleHost): {
                 step: 0.5,
                 min: 0,
               })}
-              <div style={mutedStyle} data-draw-pathopts-width-note>
+              <div className="pg-panel-note" data-draw-pathopts-width-note>
                 {s.t(WIDTH_PROFILE_SECTION_NOTE)}
               </div>
             </>
@@ -849,13 +817,10 @@ export function makePathOptionsPanel(host: BundleHost): {
                 { value: "paper", label: s.t(M.white) },
               ])}
               {checkRow("rasterize", "keepOriginal", s.t(M.keepOriginal))}
-              <div
-                style={{ ...mutedStyle, color: color.fg, opacity: 0.85 }}
-                data-draw-pathopts-rasterize-loss
-              >
+              <div className="pg-panel-note" data-draw-pathopts-rasterize-loss>
                 {s.t(M.rasterizeLoss)}
               </div>
-              <div style={mutedStyle} data-draw-pathopts-rasterize-note>
+              <div className="pg-panel-note" data-draw-pathopts-rasterize-note>
                 {s.t(RASTERIZE_SECTION_NOTE)}
               </div>
             </>
@@ -867,7 +832,7 @@ export function makePathOptionsPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-pathopts-panel={open}
         data-draw-pathopts-targets={targets}
       >
@@ -878,22 +843,14 @@ export function makePathOptionsPanel(host: BundleHost): {
         <Refusal text={refusal} />
         <TabList
           label={s.t(M.groups)}
-          style={{ ...rowStyle, paddingBottom: 6 }}
+
           data-draw-pathopts-groups={group}
         >
           {GROUP_ORDER.map((g) => (
             <Tab
               key={g}
               selected={g === group}
-              style={{
-                border: "none",
-                background: "none",
-                cursor: "pointer",
-                padding: "0 4px",
-                font: `12px ${font.sans}`,
-                fontWeight: g === group ? 600 : 400,
-                color: color.fg,
-              }}
+
               data-draw-pathopts-group={g}
               onClick={() => {
                 if (g !== group) setOpen(PATH_OPTION_GROUPS[g][0]!);
@@ -903,7 +860,7 @@ export function makePathOptionsPanel(host: BundleHost): {
             </Tab>
           ))}
         </TabList>
-        <div style={mutedStyle} data-draw-pathopts-group-count>
+        <div className="pg-panel-note" data-draw-pathopts-group-count>
           {s.t(M.commandsHere, { count: PATH_OPTION_GROUPS[group].length })}
         </div>
         {PATH_OPTION_SECTIONS.map((section) => {
@@ -917,27 +874,30 @@ export function makePathOptionsPanel(host: BundleHost): {
           return (
             <div
               key={section}
+              className="pg-section"
               hidden={pathOptionGroupOf(section) !== group}
               data-draw-pathopts-section={section}
               data-draw-pathopts-open={isOpen ? "true" : "false"}
             >
               <button
                 type="button"
-                style={{ ...headerStyle, opacity: isOpen ? 1 : 0.65 }}
+                className="pg-section-toggle"
                 aria-expanded={isOpen}
                 data-draw-pathopts-header={section}
                 onClick={() => setOpen(section)}
               >
-                <span style={{ flex: 1 }}>
+                <span className="pg-section-title">
                   {s.t(PATH_OPTION_SECTION_TITLES[section])}
                 </span>
-                <span aria-hidden>{isOpen ? "–" : "+"}</span>
               </button>
               {isOpen && (
-                <div style={{ paddingBottom: 8 }}>
+                <div className="pg-section-body pg-fields">
                   {fields(section)}
                   {needsSelection && have === 0 && (
-                    <div style={mutedStyle} data-draw-pathopts-needs-selection>
+                    <div
+                      className="pg-panel-note"
+                      data-draw-pathopts-needs-selection
+                    >
                       {selects
                         ? s.t(M.needReference)
                         : rasterizes
@@ -945,34 +905,34 @@ export function makePathOptionsPanel(host: BundleHost): {
                           : s.t(M.needPath)}
                     </div>
                   )}
-                  <button
-                    type="button"
-                    style={applyStyle}
-                    data-draw-pathopts-apply={section}
-                    disabled={needsSelection && have === 0}
-                    onClick={() =>
-                      void run(() =>
-                        applyPathOptions(host, section, draft[section]),
-                      )
-                    }
-                  >
-                    {selects
-                      ? s.t(M.selectMatching)
-                      : rasterizes
-                        ? s.t(M.rasterizeN, { count: selected })
-                        : needsSelection
-                          ? s.t(M.applyToN, { count: targets })
-                          : s.t(M.insert)}
-                  </button>{" "}
-                  <button
-                    type="button"
-                    style={applyStyle}
-                    title={s.t(M.cancelHint)}
-                    data-draw-pathopts-cancel={section}
-                    onClick={() => cancel(section)}
-                  >
-                    {s.t(M.cancel)}
-                  </button>
+                  <div className="pg-row">
+                    <button
+                      type="button"
+                      data-draw-pathopts-apply={section}
+                      disabled={needsSelection && have === 0}
+                      onClick={() =>
+                        void run(() =>
+                          applyPathOptions(host, section, draft[section]),
+                        )
+                      }
+                    >
+                      {selects
+                        ? s.t(M.selectMatching)
+                        : rasterizes
+                          ? s.t(M.rasterizeN, { count: selected })
+                          : needsSelection
+                            ? s.t(M.applyToN, { count: targets })
+                            : s.t(M.insert)}
+                    </button>
+                    <button
+                      type="button"
+                      title={s.t(M.cancelHint)}
+                      data-draw-pathopts-cancel={section}
+                      onClick={() => cancel(section)}
+                    >
+                      {s.t(M.cancel)}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

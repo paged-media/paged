@@ -40,7 +40,7 @@ export const rotateReadoutStyle: React.CSSProperties = {
   color: "var(--fg)",
   border: "1px solid var(--border)",
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   pointerEvents: "none",
 };
 

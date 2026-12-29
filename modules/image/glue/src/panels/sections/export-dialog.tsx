@@ -80,8 +80,6 @@ const dialogStyle = {
   margin: `${space[2]} 0`,
 } as const;
 
-const title = { fontWeight: 600, marginBottom: space[1] } as const;
-
 /** What the bytes the session opened carry (lengths; 0 = absent). */
 export interface SourceMetadata {
   icc: number;
@@ -219,9 +217,11 @@ export function ExportAsDialog({
       data-image-export-dialog
       style={dialogStyle}
     >
-      <div style={title}>{t(M.title)}</div>
-      <div style={row}>
-        <label htmlFor="pg-export-mode">{t(M.colour)}</label>
+      <div className="pg-panel-heading">{t(M.title)}</div>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-export-mode">
+          {t(M.colour)}
+        </label>
         <FieldSelect
           id="pg-export-mode"
           data-export-mode
@@ -233,8 +233,10 @@ export function ExportAsDialog({
           <option value="cmyk">{t(M.cmyk)}</option>
         </FieldSelect>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-export-format">{t(M.format)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-export-format">
+          {t(M.format)}
+        </label>
         <FieldSelect
           id="pg-export-format"
           data-export-format
@@ -249,7 +251,7 @@ export function ExportAsDialog({
         </FieldSelect>
       </div>
       {format === "jpeg" && (
-        <div style={row}>
+        <div className="pg-slider-row">
           <label htmlFor="pg-export-quality">{t(M.quality)}</label>
           <Slider
             id="pg-export-quality"
@@ -263,8 +265,10 @@ export function ExportAsDialog({
         </div>
       )}
       {format === "tiff" && (
-        <div style={row}>
-          <label htmlFor="pg-export-compression">{t(M.compression)}</label>
+        <div className="pg-field">
+          <label className="pg-field-name" htmlFor="pg-export-compression">
+            {t(M.compression)}
+          </label>
           <FieldSelect
             id="pg-export-compression"
             data-export-compression
@@ -279,8 +283,10 @@ export function ExportAsDialog({
           </FieldSelect>
         </div>
       )}
-      <div style={row}>
-        <label htmlFor="pg-export-bits">{t(M.depth)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-export-bits">
+          {t(M.depth)}
+        </label>
         <FieldSelect
           id="pg-export-bits"
           data-export-bits
@@ -292,7 +298,7 @@ export function ExportAsDialog({
           <option value={16}>{t(M.bits16)}</option>
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.scale)}</span>
         <NumberField
           min={1}
@@ -308,7 +314,7 @@ export function ExportAsDialog({
           {outW} × {outH} px
         </span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.resolution)}</span>
         <NumberField
           min={1}
@@ -323,7 +329,7 @@ export function ExportAsDialog({
       </div>
       {mode === "cmyk" && (
         <>
-          <div style={row}>
+          <div className="pg-row">
             <span>{t(M.profile)}</span>
             <span style={mono} data-export-profile>
               {profileName ?? t(M.sourceProfile)}
@@ -345,8 +351,10 @@ export function ExportAsDialog({
               </button>
             )}
           </div>
-          <div style={row}>
-            <label htmlFor="pg-export-intent">{t(M.intent)}</label>
+          <div className="pg-field">
+            <label className="pg-field-name" htmlFor="pg-export-intent">
+              {t(M.intent)}
+            </label>
             <FieldSelect
               id="pg-export-intent"
               data-export-intent
@@ -363,7 +371,7 @@ export function ExportAsDialog({
           </div>
         </>
       )}
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.keepMetadata)}
           checked={keepMetadata}
@@ -371,7 +379,7 @@ export function ExportAsDialog({
           inputProps={{ "data-export-keep-metadata": true }}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <Checkbox
           label={t(M.embedProfile)}
           checked={embedProfile}

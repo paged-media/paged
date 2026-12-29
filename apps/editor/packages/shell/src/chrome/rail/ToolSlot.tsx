@@ -487,5 +487,9 @@ export function SlotGlyph({ tool }: { tool: ToolContribution }) {
         .slice(0, 1)
         .toUpperCase()
     : tool.title.slice(0, 1).toUpperCase();
-  return <span style={{ fontSize: 12, fontWeight: 600 }}>{letter}</span>;
+  return (
+    <span style={{ fontSize: "var(--dock-text)", fontWeight: 600 }}>
+      {letter}
+    </span>
+  );
 }

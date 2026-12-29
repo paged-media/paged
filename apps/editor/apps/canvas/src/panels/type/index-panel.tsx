@@ -331,14 +331,10 @@ export function IndexPanel() {
       );
     const items = read.items;
     if (items === null)
-      return (
-        <div className="p-3 text-xs text-muted-foreground">
-          {strings.t(M.loading)}
-        </div>
-      );
+      return <div className="pg-panel-note">{strings.t(M.loading)}</div>;
     if (items.length === 0)
       return (
-        <div className="p-3 text-xs text-muted-foreground" data-empty-index="">
+        <div className="pg-panel-note" data-empty-index="">
           {strings.t(M.empty)}
         </div>
       );
@@ -380,7 +376,7 @@ export function IndexPanel() {
 
       <CockpitSection title={strings.t(M.markSection)}>
         <div
-          className="flex flex-col gap-1.5 pb-2 text-xs"
+          className="flex flex-col gap-1.5 pb-2 text-ui"
           data-index-entry-insert=""
         >
           {sel ? (
@@ -413,12 +409,10 @@ export function IndexPanel() {
             ))}
           </datalist>
           {levels.map((value, i) => (
-            <label key={i} className="flex items-center gap-2">
-              <span className="w-[84px] shrink-0 text-muted-foreground">
-                {levelLabel(i)}
-              </span>
+            <label key={i} className="pg-field">
+              <span className="pg-field-name">{levelLabel(i)}</span>
               <input
-                className="h-[26px] min-w-0 flex-1 rounded-[6px] border border-input bg-transparent px-2 text-xs"
+                className="pg-input min-w-0 flex-1"
                 list={listId}
                 value={value}
                 onChange={(e) =>
@@ -433,8 +427,6 @@ export function IndexPanel() {
           {levels.length < MAX_INDEX_LEVELS && (
             <div>
               <CockpitBtn
-                sm
-                tone="soft"
                 onClick={() => setLevels((prev) => [...prev, ""])}
                 testId="index-add-level"
               >
@@ -469,7 +461,6 @@ export function IndexPanel() {
           )}
           <div className="flex justify-end">
             <CockpitBtn
-              sm
               primary
               disabled={!sel || topic.length === 0}
               onClick={() => void mark()}
@@ -482,7 +473,7 @@ export function IndexPanel() {
       </CockpitSection>
 
       <CockpitSection title={strings.t(M.generateSection)}>
-        <div className="flex flex-col gap-1.5 pb-3 text-xs">
+        <div className="flex flex-col gap-1.5 pb-3 text-ui">
           {indexStory ? (
             <>
               <div
@@ -496,8 +487,6 @@ export function IndexPanel() {
                 </span>
                 {handle && (
                   <CockpitBtn
-                    sm
-                    tone="soft"
                     onClick={() => void viewIndex()}
                     testId="index-view"
                   >
@@ -527,8 +516,7 @@ export function IndexPanel() {
             onClick={() => void generate()}
             data-generate-index={indexStory ? "update" : "new"}
             title={target ? undefined : strings.t(M.placeCursor)}
-            className="h-[30px] w-full rounded-[7px] border text-xs disabled:opacity-55"
-            style={{ borderColor: "var(--chrome-divider)" }}
+            className="pg-outline-button"
           >
             {strings.t(indexStory ? M.update : M.generate)}
           </button>

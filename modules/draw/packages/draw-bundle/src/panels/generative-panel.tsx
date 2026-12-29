@@ -123,24 +123,8 @@ const ROUTES: readonly {
   { id: "image", label: M.routeImage, way: M.routeImageWay },
 ];
 
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "2px 0",
-  font: `12px ${font.sans}`,
-};
-const tabStyle = (on: boolean): React.CSSProperties => ({
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 4px",
-  font: `12px ${font.sans}`,
-  fontWeight: on ? 600 : 400,
-  color: color.fg,
-});
 const wayStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
   opacity: 0.7,
   paddingLeft: 18,
 };
@@ -218,6 +202,7 @@ export function makeGenerativePanel(host: BundleHost): {
       <>
         <FieldTextarea
           aria-label={s.t(M.subject)}
+          className="pg-input"
           style={{ width: "100%" }}
           rows={3}
           data-draw-generative-subject
@@ -261,14 +246,14 @@ export function makeGenerativePanel(host: BundleHost): {
         </button>
         {result && (
           <div data-draw-generative-result={traced ? "complete" : "failed"}>
-            <div style={{ ...rowStyle, fontWeight: 600 }}>{s.t(M.result)}</div>
+            <div className="pg-row pg-panel-heading">{s.t(M.result)}</div>
             {[
               [M.stepPlace, true],
               [M.stepTrace, traced],
             ].map(([label, ok], k) => (
               <div
                 key={k}
-                style={rowStyle}
+                className="pg-row"
                 data-draw-generative-step={k + 1}
                 data-state={ok ? "complete" : "failed"}
               >
@@ -278,12 +263,12 @@ export function makeGenerativePanel(host: BundleHost): {
             ))}
             {placed && (
               <>
-                <div style={{ ...rowStyle, opacity: 0.8 }}>
+                <div className="pg-row pg-panel-note">
                   {result.page
                     ? s.t(M.alreadyPlacedOn, { page: result.page })
                     : s.t(M.alreadyPlaced)}
                 </div>
-                <div style={{ ...rowStyle, flexWrap: "wrap" }}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-draw-generative-remove-placed
@@ -329,6 +314,7 @@ export function makeGenerativePanel(host: BundleHost): {
       <>
         <FieldTextarea
           aria-label={s.t(M.wish)}
+          className="pg-input"
           style={{ width: "100%" }}
           rows={3}
           data-draw-generative-wish
@@ -337,20 +323,16 @@ export function makeGenerativePanel(host: BundleHost): {
           onChange={(e) => setWish(e.target.value)}
         />
         <div data-draw-generative-recolor-disclosure>
-          <div style={{ ...rowStyle, fontWeight: 600 }}>{s.t(M.sends)}</div>
+          <div className="pg-row pg-panel-heading">{s.t(M.sends)}</div>
           {sent !== null && sent.length === 0 ? (
-            <div style={{ ...rowStyle, opacity: 0.7 }}>
-              {s.t(M.sendsNothing)}
-            </div>
+            <div className="pg-row pg-panel-note">{s.t(M.sendsNothing)}</div>
           ) : (
             <>
-              <div style={{ ...rowStyle, opacity: 0.8 }}>
-                {s.t(M.sendsWhat)}
-              </div>
+              <div className="pg-row pg-panel-note">{s.t(M.sendsWhat)}</div>
               {(sent ?? []).map((c) => (
                 <div
                   key={c.ref}
-                  style={rowStyle}
+                  className="pg-row"
                   data-draw-generative-sends={c.ref}
                 >
                   <span
@@ -387,12 +369,15 @@ export function makeGenerativePanel(host: BundleHost): {
     );
 
     return (
-      <div style={{ padding: 12 }} data-draw-generative-panel={busy ?? "idle"}>
+      <div
+        className="pg-panel-body"
+        data-draw-generative-panel={busy ?? "idle"}
+      >
         <PanelIntro
           summary={s.t(M.summary)}
           attr="data-draw-generative-intro"
         />
-        <TabList label={s.t(M.tasks)} style={{ ...rowStyle, paddingTop: 6 }}>
+        <TabList label={s.t(M.tasks)}>
           {(
             [
               ["vector", M.textToVector],
@@ -402,7 +387,7 @@ export function makeGenerativePanel(host: BundleHost): {
             <Tab
               key={k}
               selected={task === k}
-              style={tabStyle(task === k)}
+
               data-draw-generative-tab={k}
               onClick={() => setTask(k)}
             >

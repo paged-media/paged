@@ -190,19 +190,16 @@ export function InspectorSections(props: {
   return (
     <PropertySearchProvider query={active ? query : ""}>
       <div className="px-3 pb-2" data-inspector-search>
-        <div
-          className="flex h-[28px] items-center gap-[6px] rounded-[6px] border border-input bg-background px-2"
-          style={{ color: "var(--pg-muted-fg)" }}
-        >
-          <Icon name="ui-search" size={13} />
+        <div className="pg-panel-search-box">
+          <Icon name="ui-search" size={16} />
           <input
             type="search"
             value={query}
             placeholder={strings.t(M.search)}
             aria-label={strings.t(M.search)}
             data-inspector-search-input
-            className="min-w-0 flex-1 bg-transparent text-[12px] outline-none"
-            style={{ color: "var(--pg-fg)" }}
+            className="pg-input pg-panel-search w-full"
+
             onChange={(e) => onQuery(e.target.value)}
             onKeyDown={onSearchKey}
           />
@@ -212,7 +209,7 @@ export function InspectorSections(props: {
               aria-label={strings.t(M.clearSearch)}
               title={strings.t(M.clearSearch)}
               data-inspector-search-clear
-              className="border-0 bg-transparent p-0"
+              className="pg-text-button"
               onClick={() => onQuery("")}
             >
               <Icon name="ui-x" size={12} />
@@ -237,7 +234,7 @@ export function InspectorSections(props: {
             <div key={def.id} className="contents">
               {groupsShown.length > 1 && firstOfGroup && (
                 <div
-                  className="pg-label"
+                  className="pg-panel-heading"
                   data-inspector-group={def.group}
                   hidden={
                     active &&
@@ -307,22 +304,26 @@ function InspectorSection(props: {
       data-search-match={searching && match ? "" : undefined}
       data-applies-count={subset ? subset.length : undefined}
       hidden={hidden}
-      className="-mx-3 border-t border-input px-3"
+      className="-mx-3 pg-rule-top px-3"
     >
       <div className="flex items-center gap-2">
         <button
           type="button"
           aria-expanded={open}
           data-section-header={def.id}
-          className="flex min-w-0 flex-1 cursor-pointer items-center justify-between border-0 bg-transparent py-[8px] text-left"
+          className="pg-section-toggle -ms-3 flex-1"
           onClick={() => {
             if (!searching) disclosure.setOpen(def.id, !remembered);
           }}
         >
+          <Icon
+            name={open ? "ui-chevron-down" : "ui-chevron-right"}
+            size={14}
+            className="pg-section-chevron"
+          />
           <span
-            className="whitespace-nowrap text-[12px] font-semibold"
+            className="pg-section-title"
             style={{
-              color: "var(--pg-fg)",
               background:
                 searching && match
                   ? "color-mix(in srgb, var(--pg-primary) 22%, transparent)"
@@ -350,11 +351,6 @@ function InspectorSection(props: {
               ))}
             </span>
           ) : null}
-          <Icon
-            name={open ? "ui-chevron-down" : "ui-chevron-right"}
-            size={14}
-            style={{ color: "var(--pg-muted-fg)" }}
-          />
         </button>
         {subset && (
           <span

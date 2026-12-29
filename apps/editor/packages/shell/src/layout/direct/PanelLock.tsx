@@ -747,7 +747,7 @@ const stripStyle: CSSProperties = {
   background: "var(--pg-panel-header)",
   borderBottom: "1px solid var(--pg-group-perimeter)",
   color: "var(--pg-text-primary)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
 };
 
 const rowStyle: CSSProperties = {
@@ -803,7 +803,7 @@ const buttonStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

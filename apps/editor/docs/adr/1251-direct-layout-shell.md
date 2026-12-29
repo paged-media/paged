@@ -337,3 +337,33 @@ page in view, with its eye, as before. The shelf's navigator still shows the vie
 pages picked in the Pages panel are not where the selection is: their crumb follows the trail,
 after a divider, instead of standing between the page and the selection. Evidence:
 `apps/canvas/test/shell/direct-layout-concepts.dom.test.tsx`.
+
+## Amendment 2026-12-29: one look inside every panel
+
+The rule of 2026-12-19 (text 14 px, a label 13 px, the 12 px inset) held for the docks and the
+panels built with them. Measured over all 136 panels, the rest showed 22 text sizes from 9 to
+34 px, some 19 kinds of section heading and buttons of 21 heights, because each panel drew its
+own rows. Every panel, a module's included, now uses the same parts, and a browser test holds
+them to it.
+
+| Part | The rule | Drawn by |
+|---|---|---|
+| Text | 14 px (`--dock-text`) for values and rows, 13 px (`--dock-text-2`) for labels and notes; 12 px (`--dock-text-3`) only in a badge, a shortcut's keys and the attribution of the assistant. A token, never a number. | `docks.css` |
+| Section | A 14 px bold heading in sentence case, its chevron before it. A panel does not repeat its tab's name: its title is there for screen readers only. | `.pg-section*`, `.pg-panel-heading`, `CockpitSection`, `PanelHeader` |
+| Field | The label above the control; two short fields share a line. A field is 32 px high (`--control-h`) and as wide as its column. | `.pg-fields`, `.pg-field`, `data-short`, `LeafRow` |
+| Dropdown | One look, the browser's own list. | `KitSelect`, `FieldSelect` |
+| Button | Three kinds: the main one of a form, a normal one, a quiet one. A long name wraps. | `.pg-primary-button`, `.pg-outline-button`, `.pg-text-button` |
+| On or off | A switch at the end of its row; a checkbox in a list of choices. | `SwitchRow`, `Checkbox` |
+| One of a few | A value: joined segments. What a list shows: the look of tabs. Names that do not fit take a second line; none is cut. | `Segments`, `TabList` |
+| Empty panel | One sentence and, where it helps, one button. | `.pg-panel-note` |
+| Space | 12 px at the sides, 8 px between fields, 16 px between sections. | `.pg-panel-body` |
+
+- The shared controls live in `platform/shared/panel-kit` and their styles in the shell's
+  `docks.css`, so a module's panel gets the look without a dependency on the shell.
+- `TogglePill` is gone (`SwitchRow`), as are the panels' own heading, label and button styles.
+- What a document or a drawing owns keeps its own size: a font's sample, a style shown in its
+  own look, a page's miniature (`data-look-content`).
+- **The check.** `apps/canvas/tests/e2e/panel-look.spec.ts` opens every registered panel over a
+  real document and measures the size of each text, the style of each heading, the height of
+  each field and button, and the inset of each control. It has no list of exceptions: a finding is
+  mended in its panel. With `PANEL_LOOK_OUT` set the test also writes a picture of each panel.

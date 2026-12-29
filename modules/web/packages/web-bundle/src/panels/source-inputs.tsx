@@ -41,15 +41,7 @@ import { resolveBindings, watchProviders, type Bindings } from "../bindings";
 import { hostHere } from "../open-document";
 import { readDocumentValues, writeDocumentValues } from "../source-part";
 import { SampleData } from "./element-inspector";
-import {
-  About,
-  field,
-  kicker,
-  mutedNote,
-  optionRow,
-  quietButton,
-  rowNote,
-} from "./source-styles";
+import { About, kicker, mutedNote, optionRow, rowNote } from "./source-styles";
 import { SOURCE_TEXT as S } from "./source-text";
 
 // ---------------------------------------------------------- bound data
@@ -139,7 +131,7 @@ function BoundData({
           <div key={name} data-web-bound-row={name} style={optionRow}>
             <code
               style={{
-                font: `11px ${font.mono}`,
+                font: `var(--dock-text-2, 13px) ${font.mono}`,
                 width: 120,
                 overflow: "hidden",
               }}
@@ -155,13 +147,14 @@ function BoundData({
                   onChange={(e) =>
                     setValues({ ...values, [name]: e.target.value })
                   }
-                  style={{ ...field, flex: 1 }}
+                  className="pg-input"
+                  style={{ flex: 1 }}
                 />
                 <button
                   type="button"
                   data-web-bound-set={name}
                   onClick={() => void save(key, values[name] ?? value ?? "")}
-                  style={{ ...quietButton, padding: "2px 6px" }}
+                  className="pg-outline-button"
                 >
                   {t(S.set)}
                 </button>
@@ -172,7 +165,7 @@ function BoundData({
                 style={
                   value === undefined
                     ? mutedNote
-                    : { font: `12px ${font.sans}` }
+                    : { font: `var(--dock-text, 14px) ${font.sans}` }
                 }
               >
                 {value === undefined ? t(S.noValue) : value}
@@ -254,11 +247,8 @@ export function SourceInputs({
               entries[i] = [e.target.value, value];
               setVarEntries(entries);
             }}
-            style={{
-              ...field,
-              width: 96,
-              fontFamily: font.mono,
-            }}
+            className="pg-input font-mono"
+            style={{ width: 96 }}
           />
           <input
             data-web-var-value
@@ -269,7 +259,8 @@ export function SourceInputs({
               entries[i] = [name, e.target.value];
               setVarEntries(entries);
             }}
-            style={{ ...field, flex: 1 }}
+            className="pg-input"
+            style={{ flex: 1 }}
           />
           <button
             type="button"
@@ -280,7 +271,7 @@ export function SourceInputs({
                 varEntries.filter((_, j) => j !== i) as Array<[string, string]>,
               )
             }
-            style={{ ...quietButton, padding: "2px 6px" }}
+            className="pg-outline-button"
           >
             ×
           </button>
@@ -298,7 +289,7 @@ export function SourceInputs({
               [string, string]
             >);
           }}
-          style={quietButton}
+          className="pg-outline-button"
         >
           {t(S.addVariable)}
         </button>

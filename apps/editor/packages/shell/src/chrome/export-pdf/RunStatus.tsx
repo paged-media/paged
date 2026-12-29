@@ -41,7 +41,9 @@ export function RunStatus({
           role="status"
           style={{ marginTop: 4 }}
         >
-          <div style={{ fontSize: 12, marginBottom: 4 }}>{stageText}</div>
+          <div style={{ fontSize: "var(--dock-text)", marginBottom: 4 }}>
+            {stageText}
+          </div>
           {phase.stage === "pages" && phase.total > 0 ? (
             <div
               role="progressbar"
@@ -75,13 +77,17 @@ export function RunStatus({
         <div
           data-export-error
           role="alert"
-          style={{ color: "var(--status-error)", fontSize: 12 }}
+          style={{ color: "var(--status-error)", fontSize: "var(--dock-text)" }}
         >
           {phase.message}
         </div>
       )}
       {phase.kind === "canceled" && (
-        <div data-export-canceled role="status" style={{ fontSize: 12 }}>
+        <div
+          data-export-canceled
+          role="status"
+          style={{ fontSize: "var(--dock-text)" }}
+        >
           {phase.message}
         </div>
       )}

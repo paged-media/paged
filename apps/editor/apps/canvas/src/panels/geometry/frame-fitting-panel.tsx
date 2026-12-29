@@ -188,7 +188,7 @@ export function FrameFittingPanel() {
           )}
         </PictureFit>
         <section className="flex flex-col gap-[6px]" data-resize-rules="">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          <div className="pg-panel-heading">
             {strings.t(M.whenFrameChanges)}
           </div>
           <CompositionRenderer composition={frameAutoFitComposition(strings)} />
@@ -199,10 +199,7 @@ export function FrameFittingPanel() {
             )}
           />
           {autoFit.onCommit != null && (
-            <p
-              className="text-[10.5px] text-muted-foreground"
-              data-resize-note=""
-            >
+            <p className="text-note text-muted-foreground" data-resize-note="">
               {resizeNote()}
             </p>
           )}
@@ -228,7 +225,7 @@ export function FrameFittingPanel() {
           />
           <div className="flex items-center justify-between gap-2">
             <span
-              className="text-[10.5px]"
+              className="text-note"
               style={{ color: "var(--pg-muted-fg)" }}
               data-content-rotation-pivot=""
             >
@@ -238,8 +235,8 @@ export function FrameFittingPanel() {
               type="button"
               disabled={!canTurn || angle === 0}
               data-reset-content-angle=""
-              className="h-[22px] rounded-[5px] border px-[8px] text-[10.5px] disabled:opacity-55"
-              style={{ borderColor: "var(--pg-control-border)" }}
+              className="pg-outline-button"
+
               onClick={() => commitTurn(0)}
             >
               {strings.t(M.resetAngle)}
@@ -253,8 +250,8 @@ export function FrameFittingPanel() {
           type="button"
           data-reset-crop=""
           disabled={crops.onCommit == null || !cropped}
-          className="h-[22px] self-start rounded-[5px] border px-[8px] text-[10.5px] disabled:opacity-55"
-          style={{ borderColor: "var(--pg-control-border)" }}
+          className="pg-outline-button self-start"
+
           onClick={() =>
             crops.onCommit?.({ type: "bounds", value: [0, 0, 0, 0] } as Value)
           }

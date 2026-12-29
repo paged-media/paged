@@ -31,7 +31,7 @@
 import { type ComponentType, type ReactElement, type Ref } from "react";
 
 import type { CodeEditorProps } from "@paged-media/plugin-api";
-import { FieldTextarea, font, radius, space } from "@paged-media/panel-kit";
+import { FieldTextarea } from "@paged-media/panel-kit";
 
 /** The bundle's honest plain-textarea fallback. Same props CONTRACT as
  *  the host widget so the panel wires both lanes identically; the
@@ -54,18 +54,11 @@ export function FallbackCodeEditor({
       spellCheck={false}
       aria-label={props.ariaLabel}
       onChange={(e) => props.onChange(e.target.value)}
+      className="pg-input font-mono"
       style={{
         width: "100%",
-        minHeight: props.minHeight ?? 96,
         resize: "vertical",
-        font: `12px/1.5 ${font.mono}`,
         fontVariantNumeric: "tabular-nums",
-        color: "var(--pg-fg)",
-        background: "var(--pg-bg)",
-        border: "1px solid var(--pg-border)",
-        borderRadius: radius.sm,
-        padding: space[2],
-        boxSizing: "border-box",
       }}
     />
   );

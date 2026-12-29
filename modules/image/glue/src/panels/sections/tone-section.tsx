@@ -8,7 +8,7 @@ import { FieldSelect, Slider } from "@paged-media/panel-kit";
 
 import { TONE_RANGES, type ToneOptions, type ToneRange } from "../../engine";
 import { toneRangeLabel } from "../../words";
-import { note, row, sectionTitle } from "./styles";
+import { note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.tone", {
   title: "Dodge / burn / sponge",
@@ -37,8 +37,10 @@ export function ToneSection({
       <div style={sectionTitle} data-image-tone-title>
         {t(M.title)}
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-tone-range">{t(M.range)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-tone-range">
+          {t(M.range)}
+        </label>
         <FieldSelect
           id="pg-image-tone-range"
           data-image-tone-range
@@ -53,7 +55,7 @@ export function ToneSection({
           ))}
         </FieldSelect>
       </div>
-      <div style={row}>
+      <div className="pg-slider-row">
         <label htmlFor="pg-image-tone-exposure">{t(M.exposure)}</label>
         <Slider
           id="pg-image-tone-exposure"
@@ -67,8 +69,10 @@ export function ToneSection({
         />
         <span>{Math.round(tone.exposure * 100)}%</span>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-tone-sponge">{t(M.sponge)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-tone-sponge">
+          {t(M.sponge)}
+        </label>
         <FieldSelect
           id="pg-image-tone-sponge"
           data-image-tone-sponge

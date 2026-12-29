@@ -130,7 +130,8 @@ export function makeHomeGroups(
               actions.applyParagraphStyle(e.target.value);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 148 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 148 }}
         >
           {(typeof style !== "string" || style === "mixed") && (
             <option value={MIXED} disabled>
@@ -159,7 +160,8 @@ export function makeHomeGroups(
             if (name) actions.run(name);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 28, padding: 0 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 28 }}
         >
           <option value="">⋯</option>
           {STYLE_ACTIONS.map((name) => (
@@ -194,7 +196,8 @@ export function makeHomeGroups(
             if (e.target.value !== MIXED) actions.setFontFamily(e.target.value);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 128 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 128 }}
         >
           {(typeof family !== "string" || family === "mixed") && (
             <option value={MIXED} disabled>
@@ -225,7 +228,8 @@ export function makeHomeGroups(
             if (Number.isFinite(n)) actions.setFontSize(n);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 58 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 58 }}
         >
           {typeof size !== "number" && (
             <option value={MIXED} disabled>
@@ -325,7 +329,8 @@ export function makeHomeGroups(
             if (name) actions.run(name);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 28, padding: 0 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 28 }}
         >
           <option value="">▾</option>
           <option value="listOutline">1. a. i.</option>
@@ -420,7 +425,8 @@ export function makeHomeGroups(
             else if (v === "2") actions.run("lineSpacing2");
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 82 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 82 }}
         >
           {spacing === null && (
             <option value={MIXED} disabled>
@@ -474,7 +480,8 @@ export function makeHomeGroups(
             if (e.target.value !== MIXED) actions.setTextColor(e.target.value);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 92 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 92 }}
         >
           {(typeof color !== "string" || color === "mixed") && (
             <option value={MIXED} disabled>
@@ -511,7 +518,8 @@ export function makeHomeGroups(
             if (e.target.value) actions.setHighlight(e.target.value);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 28, padding: 0 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 28 }}
         >
           <option value="">▾</option>
           <option value={NO_SWATCH}>{strings.t(WORD.noColor)}</option>
@@ -589,7 +597,7 @@ export function makeHomeGroups(
           off={off}
           run={actions.run}
         >
-          <span aria-hidden style={{ fontSize: 15 }}>
+          <span aria-hidden style={{ fontSize: "var(--dock-text, 14px)" }}>
             ◧
           </span>
         </Toggle>
@@ -603,7 +611,8 @@ export function makeHomeGroups(
             if (e.target.value) actions.setShading(e.target.value);
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 28, padding: 0 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 28 }}
         >
           <option value="">▾</option>
           {swatchOptions(snap.swatches)}
@@ -625,7 +634,8 @@ export function makeHomeGroups(
             );
           }}
           onKeyDown={keepFieldKeys}
-          style={{ ...select, width: 92 }}
+          className="pg-select"
+          style={{ flexShrink: 0, width: 92 }}
         >
           <option value="none">{strings.t(WORD.borderNone)}</option>
           <option value="bottom">{strings.t(WORD.borderBottom)}</option>
@@ -764,19 +774,6 @@ const row: CSSProperties = {
   flexShrink: 0,
 };
 
-// The bar's own geometry (`--bar-control-h` and the field roles).
-const select: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  padding: "0 8px",
-  borderRadius: "var(--density-field-radius, 4px)",
-  border: "1px solid var(--pg-field-outline)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 14,
-  flexShrink: 0,
-};
-
 const joined: CSSProperties = {
   display: "inline-flex",
   flexShrink: 0,
@@ -797,7 +794,7 @@ const button: CSSProperties = {
   justifyContent: "center",
   cursor: "pointer",
   fontFamily: "var(--font-sans)",
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   flexShrink: 0,
 };
 

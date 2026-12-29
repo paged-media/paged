@@ -120,7 +120,7 @@ export function IssueOverview({
                 ? `color-mix(in srgb, ${DOT[list[0]!.severity]} 14%, transparent)`
                 : "transparent",
               color: list ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-              font: "11px var(--font-mono)",
+              font: "var(--dock-text-2) var(--font-mono)",
               cursor: list ? "pointer" : "default",
             }}
           >
@@ -166,7 +166,7 @@ export function IssuesSection() {
             display: "flex",
             alignItems: "center",
             gap: 6,
-            fontSize: 12,
+            fontSize: "var(--dock-text)",
           },
         }}
       >
@@ -249,7 +249,7 @@ function IssueRow({
           background: "transparent",
           color: "inherit",
           font: "inherit",
-          fontSize: 12,
+          fontSize: "var(--dock-text)",
           textAlign: "left",
           cursor: "pointer",
           padding: 0,
@@ -331,7 +331,7 @@ function FixButton({ issue, fix }: { issue: PublicationIssue; fix: IssueFix }) {
         data-issue-fix-note=""
         style={{ display: "flex", flexDirection: "column", gap: 1 }}
       >
-        <strong style={{ fontSize: 12 }}>{fix.label}</strong>
+        <strong style={{ fontSize: "var(--dock-text)" }}>{fix.label}</strong>
         {fix.preview && (
           <span data-issue-fix-preview className="pg-ui-xs">
             {fix.preview}
@@ -405,7 +405,7 @@ const linkStyle: React.CSSProperties = {
   border: "none",
   background: "transparent",
   padding: 0,
-  font: "600 12px var(--font-sans)",
+  font: "600 var(--dock-text) var(--font-sans)",
   color: "var(--pg-primary)",
   cursor: "pointer",
   alignSelf: "flex-start",

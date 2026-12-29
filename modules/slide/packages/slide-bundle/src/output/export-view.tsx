@@ -38,9 +38,13 @@ const section: React.CSSProperties = {
   alignItems: "center",
   gap: 12,
 };
-const heading: React.CSSProperties = { width: "100%", margin: 0, fontSize: 14 };
+const heading: React.CSSProperties = {
+  width: "100%",
+  margin: 0,
+  fontSize: "var(--dock-text, 14px)",
+};
 const label: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text, 14px)",
   display: "flex",
   gap: 6,
   alignItems: "center",
@@ -99,8 +103,8 @@ export function makeExportView(
 
         <div style={section} data-export-section="pdf">
           <h3 style={heading}>{t(OUTPUT.pdf)}</h3>
-          <label style={label}>
-            {t(OUTPUT.pdfLayout)}
+          <label className="pg-field">
+            <span className="pg-field-name">{t(OUTPUT.pdfLayout)}</span>
             <FieldSelect
               data-export="pdf-layout"
               value={layout}
@@ -112,8 +116,8 @@ export function makeExportView(
             </FieldSelect>
           </label>
           {layout === "handouts" && (
-            <label style={label}>
-              {t(OUTPUT.perPage)}
+            <label className="pg-field">
+              <span className="pg-field-name">{t(OUTPUT.perPage)}</span>
               <FieldSelect
                 data-export="pdf-per-page"
                 value={perPage}
@@ -128,8 +132,8 @@ export function makeExportView(
             </label>
           )}
           {layout !== "slides" && (
-            <label style={label}>
-              {t(OUTPUT.paper)}
+            <label className="pg-field">
+              <span className="pg-field-name">{t(OUTPUT.paper)}</span>
               <FieldSelect
                 data-export="pdf-paper"
                 value={paper}
@@ -180,7 +184,13 @@ export function makeExportView(
 
         <div style={section} data-export-section="template">
           <h3 style={heading}>{t(OUTPUT.template)}</h3>
-          <span style={{ fontSize: 12, opacity: 0.75, flex: 1 }}>
+          <span
+            style={{
+              fontSize: "var(--dock-text-2, 13px)",
+              opacity: 0.75,
+              flex: 1,
+            }}
+          >
             {t(OUTPUT.templateHint)}
           </span>
           <button
@@ -205,8 +215,8 @@ export function makeExportView(
 
         <div style={section} data-export-section="video">
           <h3 style={heading}>{t(OUTPUT.video)}</h3>
-          <label style={label}>
-            {t(OUTPUT.resolution)}
+          <label className="pg-field">
+            <span className="pg-field-name">{t(OUTPUT.resolution)}</span>
             <FieldSelect
               data-export="video-height"
               value={height}
@@ -217,8 +227,8 @@ export function makeExportView(
               <option value={2160}>Ultra HD (4K)</option>
             </FieldSelect>
           </label>
-          <label style={label}>
-            {t(OUTPUT.fps)}
+          <label className="pg-field">
+            <span className="pg-field-name">{t(OUTPUT.fps)}</span>
             <FieldSelect
               data-export="video-fps"
               value={fps}
@@ -231,8 +241,8 @@ export function makeExportView(
               ))}
             </FieldSelect>
           </label>
-          <label style={label}>
-            {t(OUTPUT.secondsPerSlide)}
+          <label className="pg-field">
+            <span className="pg-field-name">{t(OUTPUT.secondsPerSlide)}</span>
             <span data-export="video-seconds">
               <NumericField
                 value={seconds}
@@ -296,7 +306,7 @@ export function makeExportView(
                   style={{ flex: 1 }}
                   data-export="progress"
                 />
-                <span style={{ fontSize: 12 }}>
+                <span style={{ fontSize: "var(--dock-text, 14px)" }}>
                   {t(OUTPUT.running, { done: job.done, total: job.total })}
                 </span>
                 <button
@@ -309,7 +319,7 @@ export function makeExportView(
               </>
             )}
             {job.result && (
-              <span style={{ fontSize: 12 }}>
+              <span style={{ fontSize: "var(--dock-text, 14px)" }}>
                 {t(OUTPUT.saved, { file: job.result.fileName })}
                 {job.result.note
                   ? ` ${t(OUTPUT.replaced, { count: job.result.note })}`
@@ -318,7 +328,10 @@ export function makeExportView(
             )}
             {job.error && (
               <span
-                style={{ fontSize: 12, color: "var(--pg-danger, #c0392b)" }}
+                style={{
+                  fontSize: "var(--dock-text, 14px)",
+                  color: "var(--pg-danger, #c0392b)",
+                }}
               >
                 {t(OUTPUT.failed, { reason: job.error })}
               </span>

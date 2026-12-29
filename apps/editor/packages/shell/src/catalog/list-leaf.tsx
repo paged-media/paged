@@ -50,7 +50,7 @@ import {
 
 import type { LeafProps } from "@paged-media/catalog";
 import type { CollectionName } from "@paged-media/client";
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, Segments } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { Input } from "../components/ui/input";
@@ -578,15 +578,15 @@ export function ListLeaf({ props }: LeafProps) {
             placeholder={search.placeholder}
             aria-label={search.placeholder}
             data-list-search=""
-            className="mb-[6px] h-[26px] text-[12px]"
+            className="pg-input mb-2"
             onChange={(e) => setQuery(e.target.value)}
           />
         )}
         {filter && (
-          <div
-            role="group"
-            aria-label={filter.label}
-            className="mb-[6px] flex flex-wrap gap-[4px]"
+          <Segments
+            look="views"
+            label={filter.label}
+            className="mb-2"
             data-list-filter={filter.field}
           >
             {[{ value: null, label: filter.all }, ...filter.options].map(
@@ -595,30 +595,16 @@ export function ListLeaf({ props }: LeafProps) {
                   key={o.value ?? ""}
                   pressed={filterValue === o.value}
                   data-list-filter-option={o.value ?? ""}
-                  className="cursor-pointer rounded-[6px] border px-[7px] text-[11px] leading-[20px]"
-                  style={{
-                    fontFamily: "var(--font-sans)",
-                    borderColor: "var(--pg-border)",
-                    background:
-                      filterValue === o.value
-                        ? "var(--selected-bg)"
-                        : "var(--pg-bg)",
-                    color: "var(--pg-fg)",
-                  }}
                   onClick={() => setFilterValue(o.value)}
                 >
                   {o.label}
                 </Segment>
               ),
             )}
-          </div>
+          </Segments>
         )}
         {visible.length === 0 && (
-          <div
-            className="pg-ui-xs px-[9px] py-[7px]"
-            style={{ color: "var(--pg-muted-fg)", fontStyle: "italic" }}
-            data-list-empty
-          >
+          <div className="pg-panel-note" data-list-empty>
             {strings.t(narrowed ? LIST.noMatch : LIST.noEntries)}
           </div>
         )}
@@ -748,16 +734,9 @@ export function ListLeaf({ props }: LeafProps) {
                     aria-hidden={expandable ? undefined : true}
                     tabIndex={-1}
                     disabled={!expandable}
-                    className="shrink-0 cursor-pointer border-0 bg-transparent disabled:cursor-default"
-                    style={{
-                      // Indent lives on the twisty so the label column
-                      // stays a single truncating flex child.
-                      marginLeft: depth * 12,
-                      width: 16,
-                      height: 16,
-                      opacity: expandable ? 1 : 0,
-                      color: "var(--pg-muted-fg)",
-                    }}
+                    className="pg-icon-button shrink-0"
+                    style={{ marginLeft: depth * 12 }}
+
                     onClick={() => expandable && tree.onToggle(id)}
                   >
                     <Icon
@@ -782,13 +761,7 @@ export function ListLeaf({ props }: LeafProps) {
                         setEditingId(null);
                       }
                     }}
-                    className="min-w-0 flex-1 rounded-[6px] border px-[8px] py-[5px] text-[12.5px] outline-none"
-                    style={{
-                      fontFamily: "var(--font-sans)",
-                      borderColor: "var(--pg-primary)",
-                      background: "var(--pg-bg)",
-                      color: "var(--pg-fg)",
-                    }}
+                    className="pg-input min-w-0 flex-1"
                   />
                 ) : (
                   <button
@@ -854,7 +827,7 @@ export function ListLeaf({ props }: LeafProps) {
                     }}
                   >
                     <span
-                      className="block truncate text-[12.5px]"
+                      className="block truncate text-ui"
                       style={{
                         fontFamily: "var(--font-sans)",
                         color: selected ? "var(--pg-primary)" : "var(--pg-fg)",
@@ -864,7 +837,7 @@ export function ListLeaf({ props }: LeafProps) {
                     </span>
                     {secondary != null && (
                       <span
-                        className="block truncate text-[10.5px]"
+                        className="block truncate text-note"
                         style={{
                           fontFamily: "var(--font-value)",
                           fontVariantNumeric: "tabular-nums",
@@ -906,16 +879,9 @@ export function ListLeaf({ props }: LeafProps) {
                       data-primary={a.key === primary?.key ? "true" : undefined}
                       className={
                         icon
-                          ? "flex h-[24px] w-[24px] shrink-0 cursor-pointer items-center justify-center rounded-[6px] border disabled:cursor-default"
-                          : "shrink-0 cursor-pointer rounded-[6px] border px-[7px] text-[11px] leading-[22px] disabled:cursor-default"
+                          ? "pg-outline-button pg-square-button"
+                          : "pg-outline-button"
                       }
-                      style={{
-                        fontFamily: "var(--font-sans)",
-                        borderColor: "var(--pg-border)",
-                        background: "var(--pg-bg)",
-                        color: "var(--pg-muted-fg)",
-                        opacity: a.disabled ? 0.45 : 1,
-                      }}
                       onClick={() => a.onInvoke(id)}
                     >
                       {icon ? <Icon name={icon} size={14} /> : actionLabel}
@@ -945,14 +911,16 @@ export function ListLeaf({ props }: LeafProps) {
         )}
         {proposal && (
           <div
-            className="mt-[6px] flex flex-col gap-[4px] rounded-[7px] border px-[9px] py-[7px] text-[11.5px]"
+            className="mt-[6px] flex flex-col gap-[4px] rounded-[7px] border px-[9px] py-[7px] text-note"
             style={{
               borderColor: "var(--pg-border)",
               fontFamily: "var(--font-sans)",
             }}
             data-list-proposal={proposal.id}
           >
-            <span className="pg-label">{strings.t(LIST.proposedPosition)}</span>
+            <span className="pg-panel-heading">
+              {strings.t(LIST.proposedPosition)}
+            </span>
             <span data-list-proposal-place="">
               {proposalTarget === null
                 ? strings.t(LIST.moveWhereItIs)
@@ -976,8 +944,8 @@ export function ListLeaf({ props }: LeafProps) {
             <div className="flex justify-end gap-[6px]">
               <button
                 type="button"
-                className="cursor-pointer rounded-[6px] border px-[7px] text-[11px] leading-[22px]"
-                style={{ borderColor: "var(--pg-border)" }}
+                className="pg-outline-button"
+
                 data-list-proposal-cancel=""
                 onClick={() => {
                   setProposal(null);
@@ -988,8 +956,8 @@ export function ListLeaf({ props }: LeafProps) {
               </button>
               <button
                 type="button"
-                className="cursor-pointer rounded-[6px] border px-[7px] text-[11px] leading-[22px]"
-                style={{ borderColor: "var(--pg-primary)" }}
+                className="pg-outline-button"
+
                 data-list-proposal-confirm=""
                 disabled={proposal.targetId === null}
                 onClick={() => {

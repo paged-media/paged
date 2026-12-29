@@ -100,6 +100,6 @@ const btnStyle: CSSProperties = {
   border: "1px solid var(--chrome-divider)",
   borderRadius: 4,
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   padding: 0,
 };

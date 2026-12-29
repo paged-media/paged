@@ -35,7 +35,6 @@ import {
   FieldSelect,
   FieldTextarea,
   font,
-  space,
   status,
 } from "@paged-media/panel-kit";
 import { t as tActive, useStrings } from "@paged-media/strings";
@@ -50,23 +49,9 @@ const OP_LABEL: Partial<Record<FilterOp, string>> = {
   "is not empty": M.opIsNotEmpty,
 };
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[3],
-  padding: space[3],
-  fontSize: "12px",
-  color: color.fg,
-};
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
 const note: CSSProperties = {
   color: color.mutedFg,
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
 };
 const mono: CSSProperties = {
@@ -131,7 +116,7 @@ function QueryKey({
   if (keyFields && keyFields.length > 0)
     return (
       <span data-data-query-key={query}>
-        <span style={note}>
+        <span className="pg-panel-note">
           {t(M.recordsNamedBy, { fields: keyFields.join(", ") })}
         </span>{" "}
         <button
@@ -146,7 +131,7 @@ function QueryKey({
     );
   return (
     <span data-data-query-key={query}>
-      <span style={note}>{t(M.recordsByPosition)}</span>{" "}
+      <span className="pg-panel-note">{t(M.recordsByPosition)}</span>{" "}
       {proposal === null ? (
         <button
           type="button"
@@ -166,7 +151,7 @@ function QueryKey({
               {t(M.nameRecordsBy, { fields: proposal.join(", ") })}
             </button>
           ) : (
-            <span style={note}>{t(M.noUniqueField)}</span>
+            <span className="pg-panel-note">{t(M.noUniqueField)}</span>
           )}{" "}
           <button type="button" onClick={() => setProposal(null)}>
             {t(M.cancel)}
@@ -257,8 +242,8 @@ export function makeQueryPanel(
       list.map((x, j) => (j === i ? { ...x, ...patch } : x));
 
     return (
-      <div style={wrap}>
-        <div style={row}>
+      <div className="pg-fields">
+        <div className="pg-row">
           <label>
             {t(M.source)}{" "}
             <FieldSelect
@@ -284,7 +269,7 @@ export function makeQueryPanel(
             {t(M.readColumns)}
           </button>
           {columns.length > 0 ? (
-            <span style={note}>
+            <span className="pg-panel-note">
               {t(M.columns, { count: columns.length })}{" "}
               {columns.map((c) => `${c.name} ${c.type}`).join(", ")}
             </span>
@@ -298,7 +283,7 @@ export function makeQueryPanel(
         >
           <legend>{t(M.builders)}</legend>
           {filters.map((f, i) => (
-            <div key={`f${i}`} style={row} data-data-query-filter={i}>
+            <div key={`f${i}`} className="pg-row" data-data-query-filter={i}>
               <FieldSelect
                 value={f.column}
                 onChange={(e) =>
@@ -343,7 +328,7 @@ export function makeQueryPanel(
             </div>
           ))}
           {sort.map((s, i) => (
-            <div key={`s${i}`} style={row} data-data-query-sort={i}>
+            <div key={`s${i}`} className="pg-row" data-data-query-sort={i}>
               {t(M.sortBy)}
               <FieldSelect
                 value={s.column}
@@ -377,10 +362,10 @@ export function makeQueryPanel(
             </div>
           ))}
           {groupBy.length > 0 ? (
-            <div style={row} data-data-query-group>
+            <div className="pg-row" data-data-query-group>
               {t(M.groupBy)} <span style={mono}>{groupBy.join(", ")}</span>
               {aggregates.map((a, i) => (
-                <span key={`a${i}`} style={row}>
+                <span key={`a${i}`} className="pg-row">
                   <FieldSelect
                     value={a.fn}
                     onChange={(e) =>
@@ -435,7 +420,7 @@ export function makeQueryPanel(
               </button>
             </div>
           ) : null}
-          <div style={row}>
+          <div className="pg-row">
             <button
               type="button"
               data-data-query-add-filter
@@ -489,7 +474,9 @@ export function makeQueryPanel(
               {t(M.writeSql)}
             </button>
           </div>
-          {!first ? <span style={note}>{t(M.readColumnsFirst)}</span> : null}
+          {!first ? (
+            <span className="pg-panel-note">{t(M.readColumnsFirst)}</span>
+          ) : null}
         </fieldset>
 
         {/* ── the SQL field ──────────────────────────────────────────────── */}
@@ -499,7 +486,8 @@ export function makeQueryPanel(
             data-data-query-sql
             rows={6}
             spellCheck={false}
-            style={{ ...mono, width: "100%", boxSizing: "border-box" }}
+            className="pg-input font-mono"
+            style={{ width: "100%" }}
             value={sql}
             placeholder={defaultSql || "SELECT * FROM <source>"}
             onChange={(e) => {
@@ -508,7 +496,7 @@ export function makeQueryPanel(
             }}
           />
         </label>
-        <div style={row}>
+        <div className="pg-row">
           <button
             type="button"
             data-data-query-preview
@@ -521,7 +509,7 @@ export function makeQueryPanel(
             {t(M.queryId)}{" "}
             <input
               data-data-query-id
-              style={mono}
+              className="pg-input font-mono"
               size={10}
               value={queryId}
               onChange={(e) => setQueryId(e.target.value)}
@@ -536,7 +524,7 @@ export function makeQueryPanel(
             {t(M.saveQuery)}
           </button>
           {saved ? (
-            <span style={note} data-data-query-saved>
+            <span className="pg-panel-note" data-data-query-saved>
               {t(M.savedAs, { id: saved })}
             </span>
           ) : null}
@@ -557,7 +545,7 @@ export function makeQueryPanel(
             data-data-query-grid
             style={{ overflow: "auto", maxHeight: 280 }}
           >
-            <span style={note}>
+            <span className="pg-panel-note">
               {t(M.rowsOf, {
                 shown: preview.rows.length,
                 total: preview.total ?? "?",
@@ -593,9 +581,9 @@ export function makeQueryPanel(
 
         {/* ── saved queries ──────────────────────────────────────────────── */}
         <div>
-          <strong>{t(M.queries)}</strong>
+          <div className="pg-panel-heading">{t(M.queries)}</div>
           {snapshot.queries.length === 0 ? (
-            <p style={note}>{t(M.noQueries)}</p>
+            <p className="pg-panel-note">{t(M.noQueries)}</p>
           ) : (
             <ul>
               {snapshot.queries.map((id) => (
@@ -604,7 +592,7 @@ export function makeQueryPanel(
                     type="button"
                     data-data-query-load={id}
                     onClick={() => onLoad(id)}
-                    style={mono}
+                    className="font-mono"
                   >
                     {id}
                   </button>{" "}

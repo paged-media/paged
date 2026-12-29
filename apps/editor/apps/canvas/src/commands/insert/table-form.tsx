@@ -77,7 +77,7 @@ export function InsertTableForm({ close }: { close: () => void }) {
               value={rows}
               aria-invalid={r === null}
               onChange={(e) => setRows(e.currentTarget.value)}
-              style={fieldStyle}
+              className="pg-input"
             />
           </label>
           <label style={labelStyle}>
@@ -88,19 +88,19 @@ export function InsertTableForm({ close }: { close: () => void }) {
               value={cols}
               aria-invalid={c === null}
               onChange={(e) => setCols(e.currentTarget.value)}
-              style={fieldStyle}
+              className="pg-input"
             />
           </label>
         </div>
         <div style={footerStyle}>
-          <button type="button" onClick={close} style={secondaryButton}>
+          <button type="button" onClick={close} className="pg-outline-button">
             {strings.t(M.cancel)}
           </button>
           <button
             type="submit"
             data-insert-table-ok=""
             disabled={r === null || c === null}
-            style={primaryButton}
+            className="pg-outline-button pg-primary-button"
           >
             {strings.t(M.insert)}
           </button>
@@ -122,7 +122,7 @@ const dialogStyle: CSSProperties = {
 
 const titleStyle: CSSProperties = {
   margin: "0 0 12px",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -131,16 +131,7 @@ const labelStyle: CSSProperties = {
   flexDirection: "column",
   gap: 4,
   flex: 1,
-  fontSize: 12,
-};
-
-const fieldStyle: CSSProperties = {
-  font: "inherit",
-  padding: "5px 8px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
+  fontSize: "var(--dock-text)",
 };
 
 const footerStyle: CSSProperties = {
@@ -148,20 +139,4 @@ const footerStyle: CSSProperties = {
   justifyContent: "flex-end",
   gap: 8,
   marginTop: 14,
-};
-
-const secondaryButton: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-};
-
-const primaryButton: CSSProperties = {
-  ...secondaryButton,
-  background: color.primary,
-  color: color.primaryFg,
 };

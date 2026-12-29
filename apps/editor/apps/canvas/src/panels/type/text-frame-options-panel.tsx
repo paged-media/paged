@@ -83,30 +83,29 @@ function FlowGrowSection() {
   const targets = key ? key.split(" ").map((id) => `story:${id}`) : [];
   if (!targets.length) return null;
   return (
-    <CockpitSection title={strings.t(M.pageGrowth)}>
-      <div
-        className="flex flex-col gap-1.5 pb-2"
-        data-flow-grow={targets.join(" ")}
-      >
-        <PropertyField
-          path="flowGrow"
-          label={strings.t(M.addPages)}
-          targets={targets}
-          schemaKind="story"
-        />
-        <PropertyField
-          path="flowGrowMaxPages"
-          label={strings.t(M.atMost)}
-          targets={targets}
-          schemaKind="story"
-        />
-        <PropertyField
-          path="flowGrowCopyFrameOptions"
-          label={strings.t(M.copyFrameOptions)}
-          targets={targets}
-          schemaKind="story"
-        />
-      </div>
-    </CockpitSection>
+    <div className="-mx-3">
+      <CockpitSection title={strings.t(M.pageGrowth)}>
+        <div className="pg-fields" data-flow-grow={targets.join(" ")}>
+          <PropertyField
+            path="flowGrow"
+            label={strings.t(M.addPages)}
+            targets={targets}
+            schemaKind="story"
+          />
+          <PropertyField
+            path="flowGrowMaxPages"
+            label={strings.t(M.atMost)}
+            targets={targets}
+            schemaKind="story"
+          />
+          <PropertyField
+            path="flowGrowCopyFrameOptions"
+            label={strings.t(M.copyFrameOptions)}
+            targets={targets}
+            schemaKind="story"
+          />
+        </div>
+      </CockpitSection>
+    </div>
   );
 }

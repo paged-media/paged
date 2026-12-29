@@ -131,12 +131,12 @@ function OpenTypeChips() {
   return (
     <ObjectFieldFrame
       field={otf}
-      className="relative -mx-3 border-t border-input px-3 pt-2"
+      className="relative -mx-3 pg-rule-top px-3 pt-2"
       data-opentype-seam=""
       data-seam={absent ? "true" : undefined}
     >
       <div style={{ opacity: absent ? 0.55 : 1 }}>
-        <div className="pg-label mb-2">{strings.t(M.openType)}</div>
+        <div className="pg-panel-heading mb-2">{strings.t(M.openType)}</div>
         <div className="flex flex-wrap gap-[6px]">
           {OPENTYPE_FEATURES.map(({ label, tag, name, example }) => {
             const on = active.has(tag);
@@ -150,22 +150,11 @@ function OpenTypeChips() {
                 data-otf-tag={tag}
                 data-active={on ? "" : undefined}
                 title={strings.t(M.otfFeature, { tag })}
-                className="flex h-[26px] items-center gap-[6px] rounded-[6px] border px-[9px] text-[11px]"
-                style={{
-                  borderColor: on
-                    ? "var(--pg-primary)"
-                    : "var(--pg-control-border)",
-                  background: on ? "var(--pg-primary)" : "var(--background)",
-                  color: on ? "var(--pg-primary-fg)" : "var(--pg-muted-fg)",
-                  opacity: disabled ? 0.55 : 1,
-                }}
+                className="pg-outline-button"
                 onClick={() => commit(tag)}
               >
                 <span>{strings.t(M[name])}</span>
-                <span
-                  aria-hidden="true"
-                  style={{ fontFamily: "var(--font-mono)" }}
-                >
+                <span aria-hidden="true" className="text-muted-foreground">
                   {example}
                 </span>
               </button>
@@ -305,7 +294,7 @@ function FamilySelect() {
       data-character-family=""
     >
       <div
-        className="text-[11.5px] mb-[5px]"
+        className="text-note mb-[5px]"
         style={{ color: "var(--pg-muted-fg)" }}
       >
         {strings.t(M.family)}
@@ -428,12 +417,12 @@ function FrameTextActions(props: { frame: ElementId }) {
   return (
     <div className="flex flex-col gap-2" data-character-frame-level="">
       <p className="pg-ui-xs text-muted-foreground">{strings.t(M.frameText)}</p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           data-frame-text="edit"
           disabled={!story}
-          className="pg-ui-xs rounded border border-input px-2 py-1"
+          className="pg-outline-button"
           onClick={() => void go(false)}
         >
           {strings.t(M.editText)}
@@ -442,7 +431,7 @@ function FrameTextActions(props: { frame: ElementId }) {
           type="button"
           data-frame-text="select"
           disabled={!story}
-          className="pg-ui-xs rounded border border-input px-2 py-1"
+          className="pg-outline-button"
           onClick={() => void go(true)}
         >
           {strings.t(M.selectFrameText)}

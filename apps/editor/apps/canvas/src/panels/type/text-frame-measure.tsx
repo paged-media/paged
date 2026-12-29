@@ -34,10 +34,10 @@
 //   · Several frames: each frame's own values bound the entry, and an
 //     inset written to one side keeps each frame's other sides.
 
+import { SwitchRow } from "@paged-media/panel-kit";
 import { useState } from "react";
 
 import {
-  TogglePill,
   fieldValueOf,
   readStateOf,
   useCollection,
@@ -158,7 +158,7 @@ function FieldRoot(props: {
       data-binding-state={readStateOf(props.field.state)}
       className="flex flex-col gap-1"
     >
-      <span className="pg-label">{props.label}</span>
+      <span className="pg-field-name">{props.label}</span>
       {props.children}
     </div>
   );
@@ -270,7 +270,7 @@ export function FrameMeasure() {
 
   return (
     <div className="flex flex-col gap-2" data-frame-measure="">
-      <div className="pg-label">{strings.t(M.columns)}</div>
+      <div className="pg-panel-heading">{strings.t(M.columns)}</div>
       <div className="grid grid-cols-2 gap-2">
         <div
           data-property-field="textFrameColumnCount"
@@ -309,22 +309,18 @@ export function FrameMeasure() {
         </div>
       </div>
       {oneColumn ? (
-        <div
-          className="text-[11px] text-muted-foreground"
-          data-gutter-reason=""
-        >
+        <div className="text-note text-muted-foreground" data-gutter-reason="">
           {strings.t(M.gutterInactive)}
         </div>
       ) : null}
-      <div className="pg-label mt-1">{strings.t(M.insets)}</div>
-      <div className="flex items-center gap-2" data-inset-link="">
-        <TogglePill
+      <div className="pg-panel-heading mt-1">{strings.t(M.insets)}</div>
+      <div data-inset-link="">
+        <SwitchRow
+          label={strings.t(M.linkSides)}
           checked={linked}
           disabled={insets.commit == null}
-          label={strings.t(M.linkSides)}
-          onToggle={setLinked}
+          onChange={setLinked}
         />
-        <span className="text-xs">{strings.t(M.linkSides)}</span>
       </div>
       <FrameMiniature
         frame={frames[0] ?? null}
@@ -343,13 +339,13 @@ export function FrameMeasure() {
       </div>
       {widthText ? (
         <div
-          className="text-[11px] text-muted-foreground"
+          className="text-note text-muted-foreground"
           data-measure-column-width={widths[0]?.toFixed(2)}
         >
           {widthText}
         </div>
       ) : null}
-      <div className="text-[10.5px] italic text-muted-foreground">
+      <div className="text-note text-muted-foreground">
         {strings.t(M.limits, { min: MIN_COLUMN_PT })}
       </div>
     </div>
@@ -375,13 +371,13 @@ function FrameMiniature(props: {
   const gut = f.gutter * k;
   return (
     <svg
-      width={W + 70}
+      width={W + 110}
       height={H + 4}
       data-frame-miniature=""
       aria-hidden="true"
       style={{ overflow: "visible" }}
     >
-      <g transform="translate(35, 2)">
+      <g transform="translate(55, 2)">
         <rect
           width={W}
           height={H}
@@ -404,13 +400,13 @@ function FrameMiniature(props: {
         <text
           x={-4}
           y={H / 2}
-          fontSize={9}
+          fontSize={12}
           textAnchor="end"
           fill="var(--pg-muted-fg)"
         >
           {props.left}
         </text>
-        <text x={W + 4} y={H / 2} fontSize={9} fill="var(--pg-muted-fg)">
+        <text x={W + 4} y={H / 2} fontSize={12} fill="var(--pg-muted-fg)">
           {props.right}
         </text>
       </g>
