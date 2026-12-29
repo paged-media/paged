@@ -24,7 +24,8 @@
 
 import type { CanvasClient, ElementId } from "@paged-media/client";
 
-/** One finding of the engine's contract rules (`contract.*`). */
+/** One finding of the engine's `contract` profile: its contract rules
+ *  (`contract.*`) and the basic ones. */
 export interface EngineFinding {
   rule: string;
   severity: "error" | "warning" | "info";
@@ -33,6 +34,11 @@ export interface EngineFinding {
   page?: number;
   subject?: string;
   detail?: Record<string, unknown>;
+  /** What an exception names it by (engine ADR 1519): its rule and what it
+   *  measured, in no language. */
+  key?: string;
+  /** The contract's exception that lets it pass. */
+  exception?: { by: string; reason: string };
 }
 
 /** What the `print` profile held the document to: its publication
@@ -46,7 +52,7 @@ export interface PrintSpec {
   inkLimitPct: number;
 }
 
-/** What the engine answered: its contract findings, or why it could not. */
+/** What the engine answered: its findings, or why it could not. */
 export type EngineContractCheck =
   { findings: EngineFinding[]; print?: PrintSpec } | { error: string };
 
@@ -54,18 +60,6 @@ export type EngineContractCheck =
 export const checkSource = (profile: "contract" | "print") =>
   `paged.preflight({ profile: "${profile}" })`;
 export const CONTRACT_CHECK_SOURCE = checkSource("contract");
-
-/** The contract's own findings (`contract.*`) of the engine's check. */
-export async function checkContractOnEngine(
-  client: Pick<CanvasClient, "executeScript">,
-): Promise<EngineContractCheck> {
-  const check = await preflightOnEngine(client);
-  return "error" in check
-    ? check
-    : {
-        findings: check.findings.filter((f) => f.rule.startsWith("contract.")),
-      };
-}
 
 /** Ask the worker's engine to check the open document under `profile`: its
  *  findings and the basic ones it includes. */

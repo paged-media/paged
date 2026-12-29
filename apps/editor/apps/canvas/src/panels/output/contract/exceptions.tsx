@@ -70,12 +70,17 @@ export function ContractExceptions({
   const picked = open.find((c) => c.id === check) ?? null;
   const record = () => {
     if (!picked) return;
-    void recordException(paged, {
-      check: picked.id,
-      text: picked.text,
-      reason,
-      by,
-    }).then((ok) => {
+    void recordException(
+      paged,
+      {
+        check: picked.id,
+        text: picked.text,
+        findings: picked.findings ?? [],
+        reason,
+        by,
+      },
+      checks,
+    ).then((ok) => {
       if (!ok) return;
       setCheck("");
       setReason("");

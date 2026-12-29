@@ -63,8 +63,8 @@ async function visibleSwatchId(page: Page): Promise<string | null> {
 }
 
 async function setDefaultFill(page: Page, swatchId: string): Promise<void> {
-  // Not undoable, no repaint — safe to run before the sandwich
-  // baseline without perturbing it.
+  // No repaint: safe to run before the sandwich baseline without
+  // perturbing it. Its undo step stays below the sandwich's own.
   await mutate(page, {
     op: "setDocumentDefaults",
     args: { fillColor: swatchId, strokeColor: swatchId, strokeWeight: 1 },

@@ -62,6 +62,40 @@ export interface ContractCheck {
   inHealth?: boolean;
   /** An exception the reviewers recorded lets it pass. */
   excepted?: boolean;
+  /** The engine's findings it words, by key: what an exception of it lets
+   *  pass on every surface. None for a check only the editor makes. */
+  findings?: string[];
+}
+
+/** The engine rules each check words. */
+const RULES_OF_CHECK: Readonly<
+  Partial<Record<string, (f: EngineFinding) => boolean>>
+> = {
+  "page-size": (f) => f.rule === "contract.page",
+  bleed: (f) => f.rule === "contract.bleed",
+  "output-intent": (f) => f.rule === "contract.outputIntent",
+  rgb: (f) => f.rule === "contract.rgb",
+  "fonts-allowed": (f) =>
+    f.rule === "contract.fonts" && Array.isArray(f.detail?.["outside"]),
+  "image-ppi": (f) =>
+    f.rule === "contract.ppi" && typeof f.detail?.["ppi"] === "number",
+  "export-fonts": (f) =>
+    f.rule === "fonts.missing" ||
+    (f.rule === "contract.fonts" && Array.isArray(f.detail?.["missing"])),
+  "export-links": (f) =>
+    f.rule === "links.missing" || f.rule === "links.modified",
+  "export-overset": (f) => f.rule === "text.overset",
+};
+
+/** The engine's findings `check` words. */
+function findingsOf(
+  engine: EngineContractCheck | null,
+  check: string,
+): EngineFinding[] {
+  const words = RULES_OF_CHECK[check];
+  return words && engine && "findings" in engine
+    ? engine.findings.filter(words)
+    : [];
 }
 
 /** The rule group a check belongs to (the brief's 21.10); null for the
@@ -526,17 +560,29 @@ export function assessContract(
       checks.push({ id: "data", level: "ok", text: t(W.dataOk) });
   }
   // An exception lets one finding pass, as it was when the reviewer
-  // decided: a different finding of the same check stays open.
-  for (const e of contract.exceptions ?? []) {
-    const c = checks.find(
-      (x) =>
-        x.id === e.check &&
-        x.text === e.text &&
-        (x.level === "blocker" || x.level === "warning"),
-    );
-    if (!c) continue;
+  // decided: a different finding of the same check stays open. Which it lets
+  // pass is the engine's to say (engine ADR 1519); by its words, only for a
+  // check the engine does not make, and for an exception recorded before
+  // findings had a key (`upgradedExceptions`).
+  for (const c of checks) {
+    if (c.level !== "blocker" && c.level !== "warning") continue;
+    const behind = findingsOf(engine, c.id);
+    const keys = behind.flatMap((f) => (f.key ? [f.key] : []));
+    if (keys.length) c.findings = keys;
+    const passed = behind.every((f) => f.exception)
+      ? behind[0]?.exception
+      : undefined;
+    const e =
+      passed ??
+      contract.exceptions?.find(
+        (x) =>
+          x.check === c.id &&
+          x.text === c.text &&
+          (x.findings === undefined || keys.length === 0),
+      );
+    if (!e) continue;
     c.level = "info";
-    c.text = t(W.excepted, { by: e.by, reason: e.reason, text: e.text });
+    c.text = t(W.excepted, { by: e.by, reason: e.reason, text: c.text });
     c.excepted = true;
   }
   // A proposed contract is reviewed group by group before approval.

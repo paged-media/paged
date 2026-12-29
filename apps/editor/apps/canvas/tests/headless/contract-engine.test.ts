@@ -27,7 +27,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { gestureFixture } from "@paged-media/test-kit";
 
 import { assessContract } from "../../src/contract/assess";
-import { checkContractOnEngine } from "../../src/contract/engine-check";
+import { preflightOnEngine } from "../../src/contract/engine-check";
 import {
   contractMutation,
   type PublicationContract,
@@ -56,7 +56,7 @@ describe("the contract is checked by the engine", () => {
       approval: { status: "draft", reviewers: [] },
     };
     await client.mutate(contractMutation(contract) as never);
-    const met = await checkContractOnEngine(client);
+    const met = await preflightOnEngine(client);
     if ("error" in met) throw new Error(met.error);
     expect(met.findings.map((f) => f.rule)).not.toContain("contract.page");
     // The fixture has no bleed: the engine says so, with its numbers.
@@ -68,7 +68,7 @@ describe("the contract is checked by the engine", () => {
       op: "resizePage",
       args: { pageId: pages[0]!.selfId, bounds: [0, 0, w + 100, h] },
     } as never);
-    const off = await checkContractOnEngine(client);
+    const off = await preflightOnEngine(client);
     if ("error" in off) throw new Error(off.error);
     expect(
       off.findings.find((f) => f.rule === "contract.page")?.detail,
@@ -100,5 +100,37 @@ describe("the contract is checked by the engine", () => {
       pages: [0],
     });
     expect(a.readiness).toBe("blocked");
+
+    // An exception names the finding by what the engine measured, and the
+    // engine lets it pass; another size is another finding (engine ADR 1519).
+    const size = off.findings.find((f) => f.rule === "contract.page")!;
+    const passing: PublicationContract = {
+      ...contract,
+      exceptions: [
+        {
+          check: "page-size",
+          text: size.message,
+          findings: [size.key!],
+          reason: "The insert is larger.",
+          by: "Production",
+          at: 0,
+        },
+      ],
+    };
+    await client.mutate(contractMutation(passing) as never);
+    const pageFinding = async () => {
+      const checked = await preflightOnEngine(client);
+      if ("error" in checked) throw new Error(checked.error);
+      return checked.findings.find((f) => f.rule === "contract.page");
+    };
+    expect(await pageFinding()).toMatchObject({
+      severity: "info",
+      exception: { by: "Production", reason: "The insert is larger." },
+    });
+    await client.mutate({
+      op: "resizePage",
+      args: { pageId: pages[0]!.selfId, bounds: [0, 0, w + 200, h] },
+    } as never);
+    expect((await pageFinding())?.severity).toBe("error");
   });
 });

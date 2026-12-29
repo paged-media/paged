@@ -110,6 +110,10 @@ export interface ContractException {
   check: string;
   /** What the check said when the exception was made. */
   text: string;
+  /** The engine's findings it lets pass, by key (engine ADR 1519); empty
+   *  for a check only the editor makes. Missing in one recorded before
+   *  findings had a key. */
+  findings?: string[];
   reason: string;
   by: string;
   at: number;
@@ -319,6 +323,13 @@ export function readContract(
             {
               check: e.check.slice(0, 120),
               text: typeof e.text === "string" ? e.text.slice(0, 500) : "",
+              ...(Array.isArray(e.findings)
+                ? {
+                    findings: e.findings
+                      .filter((k): k is string => typeof k === "string")
+                      .slice(0, 5000),
+                  }
+                : {}),
               reason: e.reason.trim().slice(0, 500),
               by: e.by.trim().slice(0, 120),
               at: e.at,
@@ -329,6 +340,27 @@ export function readContract(
     if (exceptions.length) out.exceptions = exceptions;
   }
   return out;
+}
+
+/** `contract` with each exception recorded before findings had a key naming
+ *  the ones it lets pass, as `checks` show them now: every other surface
+ *  reads them by key (engine ADR 1519). The same object when none is old. */
+export function upgradedExceptions(
+  contract: PublicationContract,
+  checks: readonly { id: string; excepted?: boolean; findings?: string[] }[],
+): PublicationContract {
+  const old = (e: ContractException) => {
+    const check = checks.find((c) => c.id === e.check && c.excepted);
+    return e.findings === undefined && check ? check : null;
+  };
+  if (!contract.exceptions?.some(old)) return contract;
+  return {
+    ...contract,
+    exceptions: contract.exceptions.map((e) => {
+      const check = old(e);
+      return check ? { ...e, findings: check.findings ?? [] } : e;
+    }),
+  };
 }
 
 /** The document's contract, from its meta's plugin metadata. */
