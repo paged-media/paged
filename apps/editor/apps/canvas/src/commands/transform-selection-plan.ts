@@ -55,6 +55,8 @@ import {
   transformOpFor,
   type SpreadTarget,
 } from "./transform-targets";
+import { t } from "@paged-media/strings";
+import { STEP } from "./step-names";
 
 export { TRANSFORM_SELECTION_COMMAND };
 
@@ -295,6 +297,14 @@ export interface TransformSelectionDeps {
   }>;
 }
 
+const STEP_OF: Readonly<Record<TransformSelectionKind, string>> = {
+  move: STEP.move,
+  duplicate: STEP.duplicate,
+  resize: STEP.resize,
+  scale: STEP.scale,
+  rotate: STEP.rotate,
+};
+
 /** Read → plan → ONE batch (`undoSteps: 0` when nothing changes). */
 export async function runTransformSelection(
   deps: TransformSelectionDeps,
@@ -305,5 +315,5 @@ export async function runTransformSelection(
   const targets = await deps.targets(args.targets);
   const ops = planTransformSelection(args, targets);
   if (ops.length === 0) return { applied: true, undoSteps: 0 as const };
-  return deps.batch(ops, { label: `transform selection ${args.transform}` });
+  return deps.batch(ops, { label: t(STEP_OF[args.transform]) });
 }

@@ -129,6 +129,7 @@ export function MasterDetails({
     ops.push({ op: "deleteMaster", args: { master: master.id } });
     const reply = await client.mutate(
       ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
+      { label: strings.t(MM.deleteMaster, { master: masterText(master) }) },
     );
     setBusy(false);
     const refused = refusalOf(reply);

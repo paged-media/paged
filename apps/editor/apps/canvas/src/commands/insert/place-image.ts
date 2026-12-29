@@ -49,6 +49,7 @@ import {
 } from "./guards";
 import { rollBackFirstStep } from "./table";
 import { askReplacePicture, type ReplacePictureFacts } from "./replace-picture";
+import { STEP } from "../step-names";
 
 /** Natural pixel size of picked image bytes, via `createImageBitmap`
  *  (the browser's decoder — no format sniffing of our own). */
@@ -377,6 +378,7 @@ async function placeFile(
                 args: { elementId: "$h:frame", bytes: Array.from(file.bytes) },
               },
             ],
+            label: t(STEP.placePicture),
           },
         },
         "placeImage",

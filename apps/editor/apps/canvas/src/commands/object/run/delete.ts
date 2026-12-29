@@ -28,6 +28,7 @@ import {
   blockedByEditContext,
   refusalOf,
   refused,
+  verbText,
 } from "../report";
 import { elementKey, isPageItem } from "../plans/tree";
 import { deletePlan } from "../plans/delete";
@@ -76,7 +77,10 @@ export async function deleteSelection(
   // ADR 1010), and one undo puts it back inside.
   if (plan.ops.length === 0) return;
 
-  const reply = await deps.client.mutate(asOneMutation(plan.ops));
+  const reply = await deps.client.mutate(
+    asOneMutation(plan.ops),
+    plan.ops.length > 1 ? { label: verbText("Delete") } : {},
+  );
   const refusal = refusalOf(reply);
   if (refusal) {
     deps.report("error", refused("Delete", refusal));

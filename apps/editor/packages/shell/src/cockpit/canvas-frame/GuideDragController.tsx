@@ -85,6 +85,10 @@ import { snapToRuler, useRulerFrame } from "./ruler-frame";
 import { queryEditor, useEditorRoot } from "../../state/editor-root";
 import { useEscapeHandler } from "../../interaction/escape-arbiter";
 import { useInteractionCoordinator } from "../../interaction/coordinator";
+import { defineMessages, t } from "@paged-media/strings";
+
+/** What the undo steps of a guide's drag are called. */
+const GUIDE_STEPS = defineMessages("shell.guideSteps", { move: "Move guide" });
 
 /** Whether two positions are the same place (the engine keeps f32s). */
 const samePlace = (a: number, b: number): boolean => Math.abs(a - b) < 1e-3;
@@ -462,6 +466,7 @@ export function GuideDragController() {
             },
             { op: "deleteGuide", args: { guideId: target.id } },
           ],
+          label: t(GUIDE_STEPS.move),
         },
       });
       if (!ok) return;

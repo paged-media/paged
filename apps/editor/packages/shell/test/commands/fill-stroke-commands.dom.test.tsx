@@ -211,6 +211,7 @@ describe("Swap fill and stroke (paged.fillStroke.swap)", () => {
       {
         op: "batch",
         args: {
+          label: "Swap fill and stroke",
           ops: [
             {
               op: "setElementProperty",
@@ -329,6 +330,7 @@ describe("Default fill and stroke (paged.fillStroke.default)", () => {
       {
         op: "batch",
         args: {
+          label: "Default fill and stroke",
           ops: [
             {
               op: "setElementProperty",

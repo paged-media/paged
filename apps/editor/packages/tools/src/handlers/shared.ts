@@ -38,6 +38,8 @@ import {
 } from "@paged-media/shell";
 import type { Mutation } from "@paged-media/client";
 
+import { drawStep } from "../draw-step";
+
 export const CLICK_DRAG_THRESHOLD_PX = 4;
 
 /** A drag anchored to the page under the pointer at pointer-down. */
@@ -227,7 +229,7 @@ export async function mutateGraphicAndSelect(
   const paint = await graphicPaintFor(paged.client).catch(() => null);
   return mutateAndSelect(
     paged,
-    withGraphicPaint(mutation, paint),
+    drawStep(withGraphicPaint(mutation, paint)),
     label,
     onRefused,
   );

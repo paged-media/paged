@@ -30,6 +30,8 @@ import {
 } from "../report";
 import { elementKey, isPageItem } from "../plans/tree";
 import { nudgeDelta, translationPlan } from "../plans/translation";
+import { STEP } from "../../step-names";
+import { t } from "@paged-media/strings";
 
 /** One selection's worth of pending movement. */
 interface PendingNudge {
@@ -134,7 +136,12 @@ async function applyNudge(nudge: PendingNudge): Promise<void> {
   }
   if (plan.ops.length === 0) return;
 
-  const refusal = refusalOf(await deps.client.mutate(asOneMutation(plan.ops)));
+  const refusal = refusalOf(
+    await deps.client.mutate(
+      asOneMutation(plan.ops),
+      plan.ops.length > 1 ? { label: t(STEP.move) } : {},
+    ),
+  );
   if (refusal) {
     deps.report("error", refused("Nudge", refusal));
     return;

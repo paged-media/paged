@@ -70,6 +70,7 @@ import { CustomerPreview, PREVIEW } from "./customer-preview";
 import { TemplateFormPanel } from "./form-panel";
 import { PANEL, PREFLIGHT, findingText } from "./messages";
 import { styleName, type Breaks } from "./styled-text";
+import { STEP } from "../../../commands/step-names";
 
 // Engine ADR 1399 (the brief's 14.01): a field's input, its places and
 // what may make it fit, kept beside the editor that alone shows them.
@@ -458,6 +459,7 @@ function FieldEditor({
     const reply = await client.mutate({
       op: "batch",
       args: {
+        label: strings.t(STEP.templateField),
         ops: [
           {
             op: "setPluginMetadata",
@@ -993,7 +995,7 @@ function AlternatesMaker({
     });
     const reply = await client.mutate({
       op: "batch",
-      args: { ops },
+      args: { ops, label: strings.t(STEP.templateField) },
     } as never);
     setMessage(
       reply.kind === "mutationFailed" ? refusalText(reply.payload.error) : null,

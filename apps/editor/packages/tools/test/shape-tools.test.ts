@@ -61,7 +61,9 @@ describe("Rectangle tool", () => {
     // ONE batch: the insert, then its paint (`[Normal Graphics Frame]`:
     // no fill, a 1 pt Color/Black stroke), so the shape is one undo step.
     const commit = expectOneCommit(fake, mark);
-    expect(commit).toMatchObject({ mutation: { op: "batch" } });
+    expect(commit).toMatchObject({
+      mutation: { op: "batch", args: { label: "Draw rectangle" } },
+    });
     expect(ops(fake)).toEqual(["insertFrame", ...STROKE_PAINT]);
     const [insert, stroke, weight] = leaves(fake);
     expect(insert).toEqual({

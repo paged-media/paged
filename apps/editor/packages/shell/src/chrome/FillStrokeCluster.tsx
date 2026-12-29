@@ -344,12 +344,20 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
 
   // Fill and stroke written together are one undo step (SH-205): both
   // halves go out as one batch when both bindings can plan their writes.
-  const commitPair = (fillNext: Value | null, strokeNext: Value | null) => {
+  const commitPair = (
+    fillNext: Value | null,
+    strokeNext: Value | null,
+    label: string,
+  ) => {
     if (fill.plan && stroke.plan) {
-      sendAsOne(client, [
-        ...(fillNext ? fill.plan(fillNext) : []),
-        ...(strokeNext ? stroke.plan(strokeNext) : []),
-      ]);
+      sendAsOne(
+        client,
+        [
+          ...(fillNext ? fill.plan(fillNext) : []),
+          ...(strokeNext ? stroke.plan(strokeNext) : []),
+        ],
+        { label },
+      );
       return;
     }
     if (fillNext) fill.onCommit?.(fillNext);
@@ -360,7 +368,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
     if (fill.onCommit && stroke.onCommit) {
       const fv = fill.value ?? NONE;
       const sv = stroke.value ?? NONE;
-      commitPair(sv, fv);
+      commitPair(sv, fv, strings.t(FILL_STROKE.swap));
       return;
     }
     // No selection — swap the document defaults (single write), once
@@ -412,6 +420,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
         commitPair(
           fill.onCommit ? NONE : null,
           black && stroke.onCommit ? colorRef(black) : null,
+          strings.t(FILL_STROKE.default),
         );
         return;
       }

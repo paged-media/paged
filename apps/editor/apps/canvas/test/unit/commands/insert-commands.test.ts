@@ -240,6 +240,7 @@ describe("the shape inserts land centred on the page in view, and are selected",
         {
           op: "batch",
           args: {
+            label: kind === "oval" ? "Draw ellipse" : "Draw rectangle",
             ops: [
               { op, args: { pageId: "p1", bounds: [316, 226, 476, 386] } },
               ...paint(kind),
@@ -260,6 +261,7 @@ describe("the shape inserts land centred on the page in view, and are selected",
       {
         op: "batch",
         args: {
+          label: "Draw line",
           ops: [
             {
               op: "insertLine",
@@ -294,8 +296,16 @@ describe("the shape inserts land centred on the page in view, and are selected",
     await h.invoke("paged.insert.rectangle");
     expect(h.fake.mutations()).toEqual([
       {
-        op: "insertFrame",
-        args: { pageId: "p1", bounds: [316, 226, 476, 386] },
+        op: "batch",
+        args: {
+          label: "Draw rectangle",
+          ops: [
+            {
+              op: "insertFrame",
+              args: { pageId: "p1", bounds: [316, 226, 476, 386] },
+            },
+          ],
+        },
       },
     ]);
   });
@@ -381,6 +391,7 @@ describe("Insert table", () => {
       {
         op: "batch",
         args: {
+          label: "Insert table",
           ops: [
             {
               op: "insertTextFrame",
@@ -431,6 +442,7 @@ describe("Place image", () => {
   const placeBatch = (pageId: string, bounds: number[], bytes: Uint8Array) => ({
     op: "batch",
     args: {
+      label: "Place picture",
       ops: [
         { op: "insertFrame", args: { pageId, bounds } },
         { op: "bindCreated", args: { handle: "frame" } },

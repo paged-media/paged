@@ -52,6 +52,7 @@ import {
 } from "@paged-media/tools";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { mutateReported } from "@paged-media/shell";
+import { STEP } from "../../commands/step-names";
 
 const M = defineMessages("app.objectShapeSection", {
   shape: "Shape",
@@ -181,6 +182,7 @@ export function ObjectShapeSection() {
     void mutateReported(
       client,
       ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
+      { label: strings.t(STEP.shape) },
     );
   };
   const length = (value: number | null): Value =>

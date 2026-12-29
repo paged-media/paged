@@ -650,6 +650,7 @@
   "shell.frameContent.imageContent": "Bildinhalt",
   "shell.frameContent.label": "Bearbeitungsebene",
   "shell.frameContent.originalLink": "Originalverknüpfung: {name}",
+  "shell.guideSteps.move": "Hilfslinie verschieben",
   "shell.header.noDocument": "Kein Dokument",
   "shell.header.pageTitle": "{name} — Paged.",
   "shell.header.untitled": "Unbenanntes Dokument",

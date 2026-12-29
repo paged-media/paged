@@ -708,6 +708,7 @@ export async function pasteClipboard(
             },
           },
         ],
+        label: verbText(verb),
       },
     };
   }

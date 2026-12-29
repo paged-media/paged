@@ -53,6 +53,7 @@ import {
   set,
   text,
 } from "./object-shape-section";
+import { STEP } from "../../commands/step-names";
 
 const M = defineMessages("app.cornerOptions", {
   editCorner: "Edit corner",
@@ -157,6 +158,7 @@ export function CornerOptions() {
     void mutateReported(
       client,
       ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
+      { label: strings.t(STEP.corners) },
     );
   };
   const each = (build: (id: (typeof elementSelection)[number]) => Mutation[]) =>

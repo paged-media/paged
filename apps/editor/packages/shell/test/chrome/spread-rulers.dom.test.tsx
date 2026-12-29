@@ -231,6 +231,7 @@ describe("a guide on a spread", () => {
       {
         op: "batch",
         args: {
+          label: "Move guide",
           ops: [
             {
               op: "insertGuide",

@@ -55,6 +55,8 @@ import {
   type FindOptions,
   type SkipReason,
 } from "./find-model";
+import { t } from "@paged-media/strings";
+import { STEP } from "../commands/step-names";
 
 /** The last action's outcome, for the dialog's status line. */
 export type FindStatus =
@@ -341,7 +343,9 @@ export async function replaceCurrent(
   const ops = replaceOps(hit, text, options);
   const end = hit.start + byteLength(text);
   const reply = await deps.client.mutate(
-    ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation),
+    ops.length === 1
+      ? ops[0]!
+      : ({ op: "batch", args: { ops, label: t(STEP.replace) } } as Mutation),
   );
   if (!applied(reply)) {
     patchFind(store, { status: { kind: "error", message: failure(reply) } });
@@ -399,7 +403,12 @@ export async function replaceAll(
     const ops = replaceEligibleOps(hits, options);
     if (!ops) return 0;
     mutation =
-      ops.length === 1 ? ops[0]! : ({ op: "batch", args: { ops } } as Mutation);
+      ops.length === 1
+        ? ops[0]!
+        : ({
+            op: "batch",
+            args: { ops, label: t(STEP.replaceAll) },
+          } as Mutation);
   }
   const reply = await deps.client.mutate(mutation);
   if (!applied(reply)) {

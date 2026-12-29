@@ -59,6 +59,8 @@ import {
   type Bounds,
   type SpreadTarget,
 } from "./transform-targets";
+import { t } from "@paged-media/strings";
+import { STEP } from "./step-names";
 
 export type { Bounds } from "./transform-targets";
 
@@ -383,5 +385,6 @@ export async function runAlign(deps: AlignDeps, args: AlignArgs) {
       : [];
   const ops = alignOps(planAlign(args, targets, pages), targets);
   if (ops.length === 0) return { applied: true, undoSteps: 0 as const };
-  return deps.batch(ops, { label: `align ${args.kind}` });
+  const spaced = /^(distribute|space)/.test(args.kind);
+  return deps.batch(ops, { label: t(spaced ? STEP.distribute : STEP.align) });
 }

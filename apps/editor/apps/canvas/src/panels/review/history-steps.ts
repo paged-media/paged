@@ -69,6 +69,17 @@ const STEPS = defineMessages("app.historySteps", {
   thread: "Thread text frames",
   unthread: "Unthread text frames",
   leading: "Adjust leading",
+  changeFont: "Change font",
+  changeFontStyle: "Change font style",
+  changeTypeSize: "Change type size",
+  changeTracking: "Change tracking",
+  changeAlignment: "Change alignment",
+  changeBlendMode: "Change blend mode",
+  paragraphStyle: "Apply paragraph style",
+  characterStyle: "Apply character style",
+  objectStyle: "Apply object style",
+  moveToLayer: "Move to layer",
+  replace: "Replace",
 });
 
 const BY_KEY: Readonly<Record<string, string>> = {
@@ -99,6 +110,7 @@ const BY_KEY: Readonly<Record<string, string>> = {
   dissolveGroup: STEPS.ungroup,
   duplicateElements: STEPS.duplicate,
   pasteElements: STEPS.paste,
+  formatInsertedText: STEPS.paste,
   placeImage: STEPS.place,
   replaceImageBytes: STEPS.editImage,
   relinkImage: STEPS.relink,
@@ -109,10 +121,12 @@ const BY_KEY: Readonly<Record<string, string>> = {
   restore: STEPS.restore,
   linkFrames: STEPS.thread,
   unlinkFrames: STEPS.unthread,
+  findReplace: STEPS.replace,
 };
 
 // A property write's key is `set:<path>`; the panel translates it by the
-// path's last segment (`frame.fillColor` and `fillColor` alike).
+// path's last segment, without the word for what carries the property
+// (`frame.fillColor`, `characterFillColor` and `fillColor` alike).
 const BY_PROPERTY: Readonly<Record<string, string>> = {
   bounds: STEPS.resize,
   transform: STEPS.transform,
@@ -122,8 +136,26 @@ const BY_PROPERTY: Readonly<Record<string, string>> = {
   opacity: STEPS.changeOpacity,
   name: STEPS.rename,
   facingPages: STEPS.facingPages,
-  characterLeading: STEPS.leading,
+  leading: STEPS.leading,
+  fontFamily: STEPS.changeFont,
+  fontStyle: STEPS.changeFontStyle,
+  fontSize: STEPS.changeTypeSize,
+  tracking: STEPS.changeTracking,
+  justification: STEPS.changeAlignment,
+  blendMode: STEPS.changeBlendMode,
+  appliedParagraphStyle: STEPS.paragraphStyle,
+  appliedCharacterStyle: STEPS.characterStyle,
+  appliedObjectStyle: STEPS.objectStyle,
+  layer: STEPS.moveToLayer,
 };
+
+const CARRIER = /^(?:frame|character|paragraph|element|item)(?=[A-Z])/;
+
+/** A path's property, by the name `BY_PROPERTY` knows it. */
+function propertyOf(path: string): string {
+  const bare = (path.split(".").at(-1) ?? "").replace(CARRIER, "");
+  return bare.charAt(0).toLowerCase() + bare.slice(1);
+}
 
 /** The words a step shows: its translated default, else its label. */
 export function stepText(
@@ -135,8 +167,7 @@ export function stepText(
   const known = BY_KEY[key];
   if (known) return t(known);
   if (key.startsWith("set:")) {
-    const prop = key.slice(4).split(".").at(-1) ?? "";
-    const byProp = BY_PROPERTY[prop];
+    const byProp = BY_PROPERTY[propertyOf(key.slice(4))];
     if (byProp) return t(byProp);
   }
   return step.label;

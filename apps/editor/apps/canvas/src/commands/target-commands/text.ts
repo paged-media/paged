@@ -174,6 +174,7 @@ export async function clearLocalOverrides(
   }));
   const reply = await client.mutate(
     (ops.length === 1 ? ops[0] : { op: "batch", args: { ops } }) as Mutation,
+    { label: t(M.clearLocalOverrides) },
   );
   const refusal = refusalOf(reply);
   if (refusal) report("error", refusal);

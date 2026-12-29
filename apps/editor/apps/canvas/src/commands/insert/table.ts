@@ -39,6 +39,8 @@ import {
   outcomeOf,
   refusedTap,
 } from "./guards";
+import { M } from "./messages";
+import { t } from "@paged-media/strings";
 
 /** The width of the frame hosting `storyId` (its chain's FIRST frame)
  *  — the honest total for the caret-case even column widths. `null`
@@ -202,6 +204,7 @@ export async function insertTable(
             },
           },
         ],
+        label: t(M.insertTable),
       },
     },
     "insertTable",
