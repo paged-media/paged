@@ -100,6 +100,7 @@ import {
   NO_PAGE,
   OPPOSITE_HANDLE,
   pointOn,
+  pressWhenFree,
   readHandleAttr,
   readHandlePage,
   scaleAnchor,
@@ -965,14 +966,15 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
       press.alt && interactions.observesCommits()
         ? sceneItemKeys(props.client)
         : undefined;
-    void props.client
-      .beginGestureAt({
+    void pressWhenFree(() =>
+      props.client.beginGestureAt({
         pageId: press.pageId,
         point: press.pagePoint,
         modifiers,
         select: "replace",
         target: pressAt.target,
-      })
+      }),
+    )
       .then((result) => {
         const cancel = () => {
           if (result.handle !== null)

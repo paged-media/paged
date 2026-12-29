@@ -48,6 +48,7 @@ import { usePointerReadout } from "./pointer-readout";
 import {
   CLICK_DRAG_THRESHOLD_PX,
   gestureFailureReason,
+  beginWhenFree,
   refusedAsLocked,
 } from "./press-helpers";
 import type { PointerSample } from "./pointer-sample";
@@ -329,8 +330,9 @@ export function usePressSessions(
   ) => {
     // An Alt move copies from its begin: the scene is read before it.
     if (gs.modifiers.alt) readSceneBefore(gs);
-    void props.client
-      .beginGesture(gs.target, gs.spec, anchor, gs.modifiers)
+    void beginWhenFree(() =>
+      props.client.beginGesture(gs.target, gs.spec, anchor, gs.modifiers),
+    )
       .then((handle) => adoptHandle(gs, handle))
       .catch((err: unknown) => refusedBegin(gs, err));
   };

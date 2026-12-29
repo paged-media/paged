@@ -229,6 +229,9 @@ export interface WorkerGestureRun {
   end(commit: boolean): void;
 }
 
+/** When the last run on a client has ended in the engine. */
+const lastRun = new WeakMap<PagedEditor["client"], Promise<void>>();
+
 /**
  * Begin a worker gesture and drive it to its end — the begin / buffer /
  * flush dance every matrix-transform tool shares (Rotate, Scale, Shear and
@@ -253,6 +256,12 @@ export function runWorkerGesture(
     onLocked?: () => void;
   },
 ): WorkerGestureRun {
+  // The engine holds one gesture at a time, and a click's is let go only
+  // once it has begun: a drag right after it waits for that.
+  const before = lastRun.get(paged.client);
+  let over = () => {};
+  lastRun.set(paged.client, new Promise<void>((done) => (over = done)));
+
   let handle: number | null = null;
   let pendingDelta: [number, number] = [0, 0];
   let lastModifiers = options.modifiers;
@@ -279,6 +288,7 @@ export function runWorkerGesture(
       ? paged.client.commitGesture(h).then(() => undefined)
       : paged.client.cancelGesture(h).then(() => undefined);
     const copied = commit && spec.kind === "translate" && lastModifiers.alt;
+    void done.catch(() => {}).then(over);
     void done
       .then(() =>
         refreshSelectionChrome(copied).catch(
@@ -290,7 +300,8 @@ export function runWorkerGesture(
   };
 
   void anchor
-    .then((a) => {
+    .then(async (a) => {
+      await before;
       if (!a) throw new Error("no page to anchor the gesture on");
       return paged.client.beginGesture(
         targets.slice() as never,
@@ -324,6 +335,7 @@ export function runWorkerGesture(
     .catch((err) => {
       // eslint-disable-next-line no-console
       console.warn(`${options.label} beginGesture failed:`, err);
+      over();
       const held = !ended && !abandoned;
       ended = true;
       const cause = (err as { cause?: { kind?: unknown } } | null)?.cause;

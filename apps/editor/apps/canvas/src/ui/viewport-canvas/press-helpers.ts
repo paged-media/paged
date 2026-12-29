@@ -224,10 +224,34 @@ export async function applyTextGranularity(
 // Pure helpers of the pointer path (module scope: the component reads
 // them before their place in its body, ADR 229).
 
+/** Begin a gesture. A click holds one in the engine until its answer is here,
+ *  so a press right after it is refused. The answers come in order: with this
+ *  one the click's gesture has been let go, and asking again gets through. */
+export const beginWhenFree = <T>(begin: () => Promise<T>): Promise<T> =>
+  begin().catch((err: unknown) => {
+    if (!refusedAs(err, "alreadyActive")) throw err;
+    return begin();
+  });
+
+/** The same for a press in one call, whose answer carries the refusal beside
+ *  the selection it has made. */
+export async function pressWhenFree<
+  T extends { refused?: { kind: string } | null; selectionChanged: boolean },
+>(begin: () => Promise<T>): Promise<T> {
+  const first = await begin();
+  if (first.refused?.kind !== "alreadyActive") return first;
+  const again = await begin();
+  return first.selectionChanged ? { ...again, selectionChanged: true } : again;
+}
+
+/** Did the engine refuse a gesture's begin for this reason? */
+const refusedAs = (err: unknown, kind: string): boolean =>
+  err instanceof Error &&
+  (err.cause as { kind?: unknown } | undefined)?.kind === kind;
+
 /** Was a gesture's begin refused because an item is locked? */
 export const refusedAsLocked = (err: unknown): boolean =>
-  err instanceof Error &&
-  (err.cause as { kind?: unknown } | undefined)?.kind === "locked";
+  refusedAs(err, "locked");
 
 /** A primary press with Control on macOS is the system's right-click: the
  *  context menu opens, and it is no press of the tool in hand. */

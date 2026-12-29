@@ -287,6 +287,39 @@ describe("the begin-before-resolve races (replies held)", () => {
     ]);
   });
 
+  it("a drag right after a click waits until the engine has let the click's gesture go @level:gesture", async () => {
+    // The engine holds one gesture at a time (`alreadyActive`).
+    let open = false;
+    const { fake, g } = harness({
+      selection: [FRAME],
+      replies: "manual",
+      reply: (m) => {
+        if (m.kind === "commitGesture" || m.kind === "cancelGesture")
+          open = false;
+        if (m.kind !== "beginGesture") return undefined;
+        if (open)
+          return {
+            kind: "gestureFailed",
+            payload: { error: { kind: "alreadyActive", detail: 1 } },
+          } as never;
+        open = true;
+        return undefined;
+      },
+    });
+    await g
+      .tool(createRotateHandler)
+      .click([200, 200])
+      .drag({ from: [200, 200], to: [240, 260] });
+    await drain(fake);
+    expect(payloads(fake).map((m) => m.message)).toEqual([
+      "beginGesture",
+      "cancelGesture",
+      "beginGesture",
+      "updateGesture",
+      "commitGesture",
+    ]);
+  });
+
   it("moves before the begin resolves are buffered and flushed as one update @level:gesture", async () => {
     const { fake, g } = harness({ selection: [FRAME], replies: "manual" });
     await g

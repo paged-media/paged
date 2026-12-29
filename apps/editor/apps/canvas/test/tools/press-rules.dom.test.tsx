@@ -314,6 +314,51 @@ describe("something locked", () => {
 });
 
 describe("the press", () => {
+  // The engine holds the click's gesture until its answer is here; the hand
+  // does not wait for that. `turns` is the pause between the two presses, one
+  // at least: every pointer event is a task of its own.
+  describe.each([1, 2, 4, 8, 16])("a drag %i turns after a click", (turns) => {
+    const clickThenDrag = (
+      m: MountedCanvas,
+      from: readonly [number, number],
+      by: number,
+    ) =>
+      act(async () => {
+        send(m, "pointerdown", from);
+        send(m, "pointerup", from);
+        for (let i = 0; i < turns; i++) await Promise.resolve();
+        send(m, "pointerdown", from);
+        for (let i = 1; i <= 6; i++)
+          send(m, "pointermove", [from[0] + (by * i) / 6, from[1]]);
+        send(m, "pointerup", [from[0] + by, from[1]]);
+      });
+    const frame = async (m: MountedCanvas) => {
+      const [g] = await m.client.elementGeometry([T.frame.id as ElementId]);
+      const [, left, , right] = g!.bounds;
+      return { left: left + (g!.itemTransform?.[4] ?? 0), w: right - left };
+    };
+
+    test("moves the object", async () => {
+      const m = await targets();
+      await m.g.tool("paged.tool.select").settle();
+      const box = m.host().getBoundingClientRect();
+      const cam = m.client.camera.read();
+      const before = await frame(m);
+      await clickThenDrag(
+        m,
+        [
+          box.left + T.frame.at[0] * cam.scale + cam.tx,
+          box.top + T.frame.at[1] * cam.scale + cam.ty,
+        ],
+        30,
+      );
+      await m.settle();
+      const after = await frame(m);
+      expect(after.left - before.left).toBeGreaterThan(5);
+      expect(selected(m)).toEqual([T.frame.id]);
+    });
+  });
+
   test("Escape takes back the Type tool's frame, and nothing is made", async () => {
     const m = await targets();
     const before = await m.dump();
