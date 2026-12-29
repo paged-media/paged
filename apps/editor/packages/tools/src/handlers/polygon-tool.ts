@@ -200,7 +200,7 @@ export function createPolygonHandler(
           fitting,
           "polygon",
         ),
-        "insertPath",
+        "insertPolygon",
       );
     },
     onKey(e: KeyboardEvent) {

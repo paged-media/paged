@@ -239,7 +239,7 @@ describe("Frame tools: the fitting rule a new frame carries (Direct Layout 09.29
     expect(fitting.map((m) => m.args.elementId)).toEqual([
       { kind: "polygon", id: "$created" },
     ]);
-    expect(leafList(poly.fake)[0]!.op).toBe("insertPath");
+    expect(leafList(poly.fake)[0]!.op).toBe("insertPolygon");
 
     // A shape is no frame: the Ellipse tool writes no rule.
     const shape = harness({ toolSettings: fill });
