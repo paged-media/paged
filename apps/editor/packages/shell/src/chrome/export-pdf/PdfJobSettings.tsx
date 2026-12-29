@@ -60,6 +60,9 @@ export function PdfJobSettings({
             onApply={job.applyPreset}
             onName={job.setNaming}
             onSave={job.savePreset}
+            onOpenProfile={() => void job.openProfile()}
+            onSaveProfile={job.saveProfile}
+            problem={job.profileProblem}
           />
         }
       />

@@ -41,7 +41,6 @@ import {
   type ReadinessCheck,
 } from "../../lib/export-readiness";
 import { EXPORT_PDF } from "../messages";
-import { formatWords } from "../checks/check-words";
 import { useEditorScope } from "../../state/editor-scope";
 import { operationFeedbackOf } from "../../state/operation-feedback";
 import { exportCheckedPdf } from "../../state/checked-pdf";
@@ -64,6 +63,8 @@ import {
   stageText as stageTextOf,
   type Phase,
 } from "./run";
+import { downloadFile } from "../../lib/download-file";
+import { formStandardLabel } from "./options";
 import { PdfJobSettings } from "./PdfJobSettings";
 import { ReviewSection, type PdfDestination } from "./ReviewSection";
 import { RunStatus } from "./RunStatus";
@@ -183,7 +184,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
           ? await writeToChosenFile(scope, handle, bytes, "application/pdf", {
               commit: false,
             })
-          : downloadPdf(bytes, fileName);
+          : downloadFile(bytes, fileName, "application/pdf");
         if (delivered.kind === "failed") {
           const worded = feedback.report({
             action,
@@ -368,7 +369,7 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
             {retained && (
               <span data-export-retained style={{ display: "block" }}>
                 {strings.t(EXPORT_PDF.retained, {
-                  standard: formatWords(form.standard),
+                  standard: formStandardLabel(form),
                   pages: retainedPages(strings, form),
                 })}
               </span>
@@ -388,20 +389,4 @@ export function ExportPdfForm({ onClose }: { onClose: () => void }) {
       </DialogContent>
     </Dialog>
   );
-}
-
-/** Hand `bytes` to the browser as a download named `fileName`: a request
- *  the browser carries out, so the result says the download started. */
-function downloadPdf(
-  bytes: Uint8Array,
-  fileName: string,
-): { kind: "downloaded" } {
-  const blob = new Blob([bytes.slice()], { type: "application/pdf" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(url);
-  return { kind: "downloaded" };
 }

@@ -327,6 +327,7 @@ is not written yet.
 | [1528](1528-operations-on-a-set-of-page-items.md) | Align, transform, resize, arrange and delete a set of page items: five mutations every surface sends, worked out by the engine when they apply (applies PM-0026, extends 1341 and 1397) | Accepted 2026-12-29 |
 | [1529](1529-composite-edits-are-operations.md) | Merge cells, guide grids, clipping masks, swatch groups, master replacement, template fields and more are operations: nineteen mutations that read the document when they apply (applies PM-0026, extends 1528) | Accepted 2026-12-29 |
 | [1530](1530-text-formatting-and-one-replace.md) | Text formatting and one replace are the engine's: `formatText` puts properties on what a selection or a caret means, a find says what each hit becomes, and a replace can take one hit or the changeable ones (applies PM-0026, extends 1021 and 1529) | Accepted 2026-12-29 |
+| [1531](1531-pdf-profiles-and-page-sizes-of-one-table.md) | PDF profiles and page sizes of one table: the Export dialog offers the engine's profiles, a preset saved there is a profile file `--profile` reads, and every page-size list reads the engine's (applies PM-0026, extends 1323, 1327 and 1328) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

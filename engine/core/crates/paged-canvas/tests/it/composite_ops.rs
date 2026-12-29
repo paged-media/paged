@@ -45,7 +45,12 @@ const SPREADS: [&str; 2] = [
       <MarginPreference Top="20" Bottom="40" Left="30" Right="50" ColumnCount="1" ColumnGutter="12"/>
     </Page>
     <TextFrame Self="t" ParentStory="st" GeometricBounds="0 0 300 300" ItemTransform="1 0 0 1 30 20"/>
-    <Rectangle Self="a" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 30 400"/>
+    <Rectangle Self="a" ItemTransform="1 0 0 1 30 400"><Properties><PathGeometry><GeometryPathType PathOpen="false"><PathPointArray>
+      <PathPointType Anchor="0 0" LeftDirection="0 0" RightDirection="0 0"/>
+      <PathPointType Anchor="100 0" LeftDirection="100 0" RightDirection="100 0"/>
+      <PathPointType Anchor="100 100" LeftDirection="100 100" RightDirection="100 100"/>
+      <PathPointType Anchor="0 100" LeftDirection="0 100" RightDirection="0 100"/>
+    </PathPointArray></GeometryPathType></PathGeometry></Properties></Rectangle>
     <Rectangle Self="b" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 60 420"/>
     <Oval Self="o" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 80 430"/>
     <Rectangle Self="k" GeometricBounds="0 0 60 60" ItemTransform="1 0 0 1 300 500">
@@ -94,6 +99,14 @@ fn load() -> CanvasModel {
         ("Spread", "Spreads/2.xml", SPREADS[1]),
         ("Story", "Stories/st.xml", &story()),
     ])
+}
+
+/// Marking a template's fields is an author's (engine ADR 1002).
+fn as_author(m: &mut CanvasModel) {
+    m.set_session_policy(paged_template::SessionPolicy {
+        role: paged_template::Role::Author,
+        overrides: vec![],
+    });
 }
 
 fn rect(id: &str) -> ElementId {
@@ -492,6 +505,7 @@ fn artboards_stand_in_a_grid_and_keep_their_items_in_place() {
 #[test]
 fn a_template_field_brings_its_name_and_tag_and_takes_them_away() {
     let mut m = load();
+    as_author(&mut m);
     let field = FieldDef {
         required: true,
         ..FieldDef::new("Unit price", TemplateFieldKind::Text)
@@ -520,6 +534,7 @@ fn a_template_field_brings_its_name_and_tag_and_takes_them_away() {
 #[test]
 fn alternates_show_the_first_and_hide_the_rest() {
     let mut m = load();
+    as_author(&mut m);
     let op = |items: &[&str]| {
         Mutation::MakeAlternates(MakeAlternates {
             items: items.iter().map(|i| rect(i)).collect(),
@@ -721,6 +736,8 @@ fn a_style_takes_what_a_text_shows() {
     .unwrap();
     let body = "style:paragraph/ParagraphStyle/body";
     set(&mut m, body, "characterFontSize", Value::Length(Some(10.0)));
+    let centered = Value::Text("CenterAlign".into());
+    set(&mut m, body, "paragraphJustification", centered);
     set(
         &mut m,
         text,
@@ -864,7 +881,7 @@ fn text_takes_formatting_where_a_selection_or_a_caret_is() {
 
     // A cell's text counts by itself, letters of two bytes included.
     once(&mut m, format([2, 2], Some([0, 0]), &[size(17.0)]));
-    assert_eq!(pt(&m, "0..1[tb:0:0]"), 17.0);
+    assert_eq!(pt(&m, "tb/0,0@0..1"), 17.0);
     let none = format([0, 0], Some([7, 7]), &[size(17.0)]);
     assert!(refusal(&mut m, none).contains("no text st"));
     unchanged(&mut m, format([0, 3], None, &[]));

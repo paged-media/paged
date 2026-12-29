@@ -76,6 +76,7 @@ mod xml;
 
 /// The row files, read for the enumeration gate.
 const ROW_SOURCES: &[&str] = &[
+    include_str!("composites.rs"),
     include_str!("console.rs"),
     include_str!("controls.rs"),
     include_str!("direct_layout.rs"),

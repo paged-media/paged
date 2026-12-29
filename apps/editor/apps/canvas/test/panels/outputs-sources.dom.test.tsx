@@ -281,22 +281,26 @@ describe("Outputs (paged.outputs)", () => {
     OUTPUTS.set(true);
     const h = await mountPanel(OutputsPanel, { id: "paged.outputs" });
     const t = (key: string) => key;
-    await h.act(() => chooseOutputJob(h.scope, "builtin:press", t));
-    await h.act(() => chooseOutputJob(h.scope, "builtin:screen", t));
+    const colour = { print: { intentActive: false }, profiles: [] };
+    for (const job of ["builtin:print-marks", "builtin:screen"])
+      await h.act(() => chooseOutputJob(h.scope, job, t, colour));
     await h.settle();
     const recent = () =>
       [...h.root.querySelectorAll("[data-outputs-recent-job]")].map((r) =>
         r.getAttribute("data-outputs-recent-job"),
       );
-    expect(recent().slice(0, 2)).toEqual(["builtin:screen", "builtin:press"]);
+    expect(recent().slice(0, 2)).toEqual([
+      "builtin:screen",
+      "builtin:print-marks",
+    ]);
     await h.act(() => setSelectedExportTarget(h.scope, "image"));
     await h.click(
-      h.root.querySelector('[data-outputs-recent-job="builtin:press"]')!,
+      h.root.querySelector('[data-outputs-recent-job="builtin:print-marks"]')!,
     );
-    expect(recent()[0]).toBe("builtin:press");
+    expect(recent()[0]).toBe("builtin:print-marks");
     expect(
       h.root
-        .querySelector('[data-outputs-recent-job="builtin:press"]')!
+        .querySelector('[data-outputs-recent-job="builtin:print-marks"]')!
         .hasAttribute("data-selected"),
     ).toBe(true);
   });

@@ -32,7 +32,10 @@ import {
   notifyExportPdfDialog,
   outputJobChoices,
   outputJobName,
-  printStandardLabel,
+  formStandardLabel,
+  isPdfX,
+  presetStandardLabel,
+  useOutputColour,
   useEditorScope,
   useOutputJob,
   usePdfJobForm,
@@ -64,13 +67,14 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
   const registries = useRegistries();
   const job = useOutputJob();
   const form = usePdfJobForm();
+  const colour = useOutputColour();
   const pages = form.facts.find((f) => f.id === "pages")?.value ?? "";
   const issues = form.blockers + form.warnings;
   // The first finding: what Review issue opens (its own fix, else Health).
   const first = form.checks.find((c) => c.level !== "ok") ?? null;
   const profile =
     form.form.outputIntentProfile ||
-    (form.form.standard === "pdfx4" ? form.doc.print.outputIntent : null);
+    (isPdfX(form.form.standard) ? form.doc.print.outputIntent : null);
   const t = (key: string) => strings.t(key);
   const others = outputJobChoices(scope, t).filter((p) => p.id !== job.preset);
   const show = (panel: string) =>
@@ -81,7 +85,7 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
       <div data-export-job-name style={{ fontSize: 14, fontWeight: 600 }}>
         {strings.t(M.job, {
           name: outputJobName(job),
-          standard: printStandardLabel(form.form.standard),
+          standard: formStandardLabel(form.form),
           pages,
         })}
       </div>
@@ -152,15 +156,13 @@ export function LastUsedJob({ loaded }: { loaded: boolean }) {
               <span style={{ flex: 1 }}>
                 {strings.t(M.otherJob, {
                   name: p.name,
-                  standard: printStandardLabel(
-                    p.fields.standard ?? form.form.standard,
-                  ),
+                  standard: presetStandardLabel(p),
                 })}
               </span>
               <CockpitBtn
                 sm
                 testId={`export-use-job-${p.id}`}
-                onClick={() => chooseOutputJob(scope, p.id, t)}
+                onClick={() => chooseOutputJob(scope, p.id, t, colour)}
               >
                 {strings.t(M.use)}
               </CockpitBtn>

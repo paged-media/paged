@@ -62,12 +62,14 @@ const DEFAULTS = {
   cropMarks: false,
   registrationMarks: false,
   colorBars: false,
+  pageInfo: false,
   downsample: "off",
   bookmarks: false,
   headingOutline: false,
   tagged: false,
   articlesReadingOrder: false,
   comments: false,
+  more: {},
 };
 
 const HANDLE = {
@@ -89,13 +91,14 @@ function fakeClient(
     cmykProfileName: null,
     cmykProfileActive: false,
   },
+  profiles: string[] = [],
 ) {
   const exports: Record<string, unknown>[] = [];
   const client = {
     subscribe: () => () => {},
     onSaved: () => () => {},
-    // The colour profiles the engine holds (none here).
-    colorProfileNames: () => [],
+    // The colour profiles the engine holds.
+    colorProfileNames: () => profiles,
     collection: async () => [],
     documentStats: async () => null,
     documentMeta: async () => ({
@@ -331,7 +334,7 @@ describe("setting paged.exportPdf.options.v1", () => {
         outputIntentProfile: "x",
       }),
     );
-    const { client, exports } = fakeClient();
+    const { client, exports } = fakeClient(undefined, ["x"]);
     mount(client);
     const confirm = await waitFor(() => {
       const b = field<HTMLButtonElement>("[data-export-confirm]");

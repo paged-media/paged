@@ -31,6 +31,7 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
+import { pageSize } from "@paged-media/helpers";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { formatLength, formatLengthPair } from "@paged-media/ui";
 
@@ -604,7 +605,7 @@ function UnitsPage() {
         detail={
           <span data-units-example="">
             {t(UNITS.example, {
-              size: formatLengthPair(595.276, 841.89, unit),
+              size: formatLengthPair(...pageSize("a4"), unit),
             })}
           </span>
         }

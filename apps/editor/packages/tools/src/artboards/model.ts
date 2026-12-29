@@ -24,6 +24,8 @@
 // others' edges, and the rearrange-all grid. Mutations are the engine's
 // `placePage` (where), `resizePage` (how big) and `movePage` (the order).
 
+import { pageSize } from "@paged-media/helpers";
+
 /** One artboard: a page with its place on the canvas. */
 export interface Artboard {
   pageId: string;
@@ -359,6 +361,12 @@ export function resizeArtboardMutation(b: Artboard, to: CanvasRect) {
   };
 }
 
+/** One of the engine's page sizes as a preset. */
+const paper = (id: string, label: string) => {
+  const [w, h] = pageSize(id);
+  return { id, label, w, h };
+};
+
 /** Size presets for Artboard options, pt, in their natural orientation
  *  (the orientation control swaps width and height). */
 export const ARTBOARD_PRESETS: ReadonlyArray<{
@@ -367,12 +375,12 @@ export const ARTBOARD_PRESETS: ReadonlyArray<{
   w: number;
   h: number;
 }> = [
-  { id: "a4", label: "A4", w: 595.28, h: 841.89 },
-  { id: "a3", label: "A3", w: 841.89, h: 1190.55 },
-  { id: "a5", label: "A5", w: 419.53, h: 595.28 },
-  { id: "letter", label: "Letter", w: 612, h: 792 },
-  { id: "legal", label: "Legal", w: 612, h: 1008 },
-  { id: "tabloid", label: "Tabloid", w: 792, h: 1224 },
+  paper("a4", "A4"),
+  paper("a3", "A3"),
+  paper("a5", "A5"),
+  paper("letter", "Letter"),
+  paper("legal", "Legal"),
+  paper("tabloid", "Tabloid"),
   // Screen sizes at 1 px = 1 pt (Illustrator's web presets).
   { id: "hd", label: "1920 × 1080", w: 1920, h: 1080 },
   { id: "square", label: "1080 × 1080", w: 1080, h: 1080 },

@@ -20,7 +20,15 @@
 // The Export PDF dialog's options: the form's shape and defaults, and the
 // last-used options as stored (`paged.exportPdf.options.v1`).
 
-import { isRecord, oneOf, parseStored } from "../../lib/stored-settings";
+import type { ExportPdfWireOptions } from "@paged-media/client";
+import { PDF_PROFILES } from "@paged-media/helpers";
+import {
+  isRecord,
+  oneOf,
+  parseStored,
+  type FieldCheck,
+} from "../../lib/stored-settings";
+import { printStandardLabel, type PdfStandard } from "../../lib/print-output";
 import type { Strings } from "@paged-media/strings";
 
 import type { EditorScope } from "../../state/editor-scope";
@@ -36,18 +44,22 @@ import {
 const OPTIONS_KEY = "paged.exportPdf.options.v1";
 
 export interface PdfFormState {
-  standard: "pdfx4" | "pdf17";
+  standard: PdfStandard;
   outputIntentProfile: string; // "" = active working space
-  colorPolicy: "preserveNumbers" | "convertToDestination";
+  colorPolicy: PdfColorPolicy;
   pageScope: "all" | "current" | "range";
   pageFrom: string; // 1-based in the UI
   pageTo: string;
   useDocumentBleed: boolean;
-  bleedPt: string; // uniform custom bleed
+  /** A custom bleed: one length for every side, or four (top, inside,
+   *  bottom, outside). */
+  bleedPt: string;
   cropMarks: boolean;
   registrationMarks: boolean;
   colorBars: boolean;
-  downsample: "off" | "300" | "150";
+  pageInfo: boolean;
+  /** The resolution finer pictures are resampled to, in ppi, or "off". */
+  downsample: string;
   bookmarks: boolean;
   headingOutline: boolean;
   tagged: boolean;
@@ -55,13 +67,70 @@ export interface PdfFormState {
   articlesReadingOrder: boolean;
   /** Write the comments as PDF annotations (engine ADR 1055). */
   comments: boolean;
+  /** What the preset sets beyond the fields above (its JPEG quality, the
+   *  PDF version), as the engine's message spells it. */
+  more: Partial<ExportPdfWireOptions>;
 }
+
+/** What becomes of the document's colours: numbers kept, converted to the
+ *  output intent's CMYK, or converted to sRGB. */
+export type PdfColorPolicy =
+  "preserveNumbers" | "convertToDestination" | "convertToSrgb";
 
 /** Set one field of the form (the dialog stores the result). */
 export type SetPdfField = <K extends keyof PdfFormState>(
   key: K,
   value: PdfFormState[K],
 ) => void;
+
+/** How a standard that allows no transparency flattens it: as the engine's
+ *  profile for it does. */
+function flatteningOf(standard: PdfStandard): Partial<ExportPdfWireOptions> {
+  const profile = PDF_PROFILES.find((p) => p.options.standard === standard);
+  const { flattener, flattenerPreset } = (profile?.options ??
+    {}) as Partial<ExportPdfWireOptions>;
+  return flattener ? { flattener, flattenerPreset } : {};
+}
+
+/** `form` with one field changed by hand. What the preset set along with
+ *  the field goes: a resolution of one's own is not resampled at the
+ *  preset's thresholds. */
+export function withField<K extends keyof PdfFormState>(
+  form: PdfFormState,
+  key: K,
+  value: PdfFormState[K],
+): PdfFormState {
+  const next = { ...form, [key]: value };
+  if (key === "downsample") {
+    const {
+      downsampleAbovePpi: _above,
+      grayDownsamplePpi: _gray,
+      grayDownsampleAbovePpi: _grayAbove,
+      monoDownsamplePpi: _mono,
+      monoDownsampleAbovePpi: _monoAbove,
+      ...more
+    } = form.more;
+    next.more = more;
+  }
+  if (key === "standard") {
+    const {
+      pdfVersion: _version,
+      flattener: _flattener,
+      flattenerPreset: _preset,
+      flattenText: _text,
+      ...more
+    } = form.more;
+    next.more = { ...more, ...flatteningOf(next.standard) };
+  }
+  return next;
+}
+
+/** The standard `form` writes, in words: a plain PDF's names its version. */
+export function formStandardLabel(
+  form: Pick<PdfFormState, "standard" | "more">,
+): string {
+  return printStandardLabel(form.standard, form.more.pdfVersion);
+}
 
 export const PDF_FORM_DEFAULTS: PdfFormState = {
   standard: "pdfx4",
@@ -75,20 +144,31 @@ export const PDF_FORM_DEFAULTS: PdfFormState = {
   cropMarks: false,
   registrationMarks: false,
   colorBars: false,
+  pageInfo: false,
   downsample: "off",
   bookmarks: false,
   headingOutline: false,
   tagged: false,
   articlesReadingOrder: false,
   comments: false,
+  more: {},
 };
+
+/** "off", or a resolution. */
+const isDownsample: FieldCheck = (value) =>
+  value === "off" || (typeof value === "string" && Number(value) > 0);
 
 /** The values each choice field may take (ADR 247's shape check). */
 export const FORM_CHECKS = {
-  standard: oneOf("pdf17", "pdfx4"),
-  colorPolicy: oneOf("preserveNumbers", "convertToDestination"),
+  standard: oneOf("pdf17", "pdfx4", "pdfx1a", "pdfx3"),
+  colorPolicy: oneOf(
+    "preserveNumbers",
+    "convertToDestination",
+    "convertToSrgb",
+  ),
   pageScope: oneOf("all", "current", "range"),
-  downsample: oneOf("off", "300", "150"),
+  downsample: isDownsample,
+  more: isRecord,
 } as const;
 
 /** A form stored before the page scope existed (`allPages: false`) reads

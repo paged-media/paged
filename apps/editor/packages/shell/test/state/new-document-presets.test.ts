@@ -42,7 +42,8 @@ import {
 import { pageSetupOf } from "../../src/state/commands/new-document";
 
 const MM = 72 / 25.4;
-const close = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+// The engine holds a page size as an f32.
+const close = (a: number, b: number) => Math.abs(a - b) < 1e-4;
 
 describe("purpose presets (the strategy's §6.5)", () => {
   test("Print, Digital and Structured carry the named purposes", () => {

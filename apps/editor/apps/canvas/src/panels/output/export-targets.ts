@@ -40,6 +40,7 @@ import {
   artboardNameOf,
   type PageSummaryLike,
 } from "@paged-media/tools";
+import { pageSize } from "@paged-media/helpers";
 import { useSyncExternalStore } from "react";
 import type { CanvasClient } from "@paged-media/client";
 import {
@@ -409,7 +410,7 @@ export function imageExportPlan(args: {
   const taken = new Set<string>();
   const collisions: string[] = [];
   const files = indices.map((i) => {
-    const [wPt, hPt] = pageSizesPt[i] ?? [595, 842]; // A4-ish fallback
+    const [wPt, hPt] = pageSizesPt[i] ?? pageSize("a4");
     const own = args.pageNames?.[i] ?? null;
     let name: string;
     if (own) {

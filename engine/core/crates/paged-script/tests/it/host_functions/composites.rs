@@ -59,7 +59,7 @@ fn merge_cells() {
         "true",
     );
     let cell = format!("cell:{tid}/0,0");
-    assert_eq!(at(&mut m, &cell, "cellColumnSpan").as_f64(), Some(2.0));
+    assert_eq!(at(&mut m, &cell, "columnSpan").as_f64(), Some(2.0));
     writes(
         &mut m,
         &format!("paged.mergeCells({tid:?}, 1, 0, 1, 3, {{ keep: 'first' }})"),
@@ -75,10 +75,10 @@ fn merge_cells() {
 fn distribute_columns() {
     covers!("script:paged.distributeColumns");
     let (mut m, sid, tid) = table();
-    ok(
-        &mut m,
-        &format!("paged.setColumnWidth({sid:?}, {tid:?}, 0, 200)"),
-    );
+    for (col, width) in [200, 100, 60].into_iter().enumerate() {
+        let set = format!("paged.setColumnWidth({sid:?}, {tid:?}, {col}, {width})");
+        ok(&mut m, &set);
+    }
     writes(&mut m, &format!("paged.distributeColumns({tid:?})"), "true");
     let again = format!("paged.distributeColumns({tid:?})");
     refuses(&mut m, &again, "true");
@@ -179,7 +179,7 @@ fn replace_master() {
         "paged.replaceMaster('uB', 'uC', { delete: true })",
         "true",
     );
-    let masters = ok(&mut m, "paged.collection('masters')");
+    let masters = ok(&mut m, "paged.collection('masterPages')");
     assert!(!masters.contains("uB-Body") && masters.contains("uC-Body"));
     assert!(ok(&mut m, "paged.collection('pages')").contains("uC"));
     throws(&mut m, "paged.replaceMaster('none', null)", "replaceMaster");
@@ -187,10 +187,8 @@ fn replace_master() {
 
 #[test]
 fn clipping_masks() {
-    covers!(
-        "script:paged.makeClippingMask",
-        "script:paged.releaseClippingMask"
-    );
+    covers!("script:paged.makeClippingMask");
+    covers!("script:paged.releaseClippingMask");
     let mut m = blank();
     let pid = page_id(&mut m);
     let items = rectangles(&mut m, &pid, 3);
@@ -302,10 +300,8 @@ fn edit_anchors() {
 
 #[test]
 fn artboards() {
-    covers!(
-        "script:paged.arrangeArtboards",
-        "script:paged.resizeArtboard"
-    );
+    covers!("script:paged.arrangeArtboards");
+    covers!("script:paged.resizeArtboard");
     let mut m = blank();
     let pid = page_id(&mut m);
     writes(
@@ -314,7 +310,7 @@ fn artboards() {
         "true",
     );
     let sizes = ok(&mut m, "paged.collection('pages')");
-    assert!(sizes.contains("[300,400]"), "{sizes}");
+    assert!(sizes.contains("[300.0,400.0]"), "{sizes}");
     ok(&mut m, "paged.insertPage()");
     writes(&mut m, "paged.arrangeArtboards(1, 20)", "true");
     let grid = json_of(&ok(
@@ -337,11 +333,14 @@ fn artboards() {
 
 #[test]
 fn template_fields() {
-    covers!(
-        "script:paged.setTemplateField",
-        "script:paged.makeAlternates"
-    );
+    covers!("script:paged.setTemplateField");
+    covers!("script:paged.makeAlternates");
     let (mut m, _, tf, _) = with_story("Alexandra");
+    // Marking a template's fields is an author's (engine ADR 1002).
+    m.set_session_policy(paged_template::SessionPolicy {
+        role: paged_template::Role::Author,
+        overrides: vec![],
+    });
     writes(
         &mut m,
         &format!("paged.setTemplateField({tf:?}, {{ field: {{ name: 'name', kind: 'text' }} }})"),
@@ -381,13 +380,13 @@ fn cut_path_at() {
     let pid = page_id(&mut m);
     let shape = ok(
         &mut m,
-        &format!("paged.insertFrame({pid:?}, [100, 100, 200, 200])"),
+        &format!("paged.insertPolygon({pid:?}, [100, 100, 200, 200], 4)"),
     );
     let seen = json_of(&ok(
         &mut m,
         &format!(
-            "paged.lookup({{ kind: 'pathCut', cut: {{ item: {{ kind: 'rectangle', id: {:?} }}, point: [150, 101], tolerance: 2 }} }})",
-            shape.trim_start_matches("rectangle:")
+            "paged.lookup({{ kind: 'pathCut', cut: {{ item: {{ kind: 'polygon', id: {:?} }}, point: [150, 101], tolerance: 2 }} }})",
+            shape.trim_start_matches("polygon:")
         ),
     ));
     assert_eq!(seen, serde_json::json!([150.0, 100.0]));
@@ -403,7 +402,7 @@ fn cut_path_at() {
         &cut("[150, 104], { page: 'gone' }"),
         "no page of its spread",
     );
-    let id = ElementId::Rectangle(shape.trim_start_matches("rectangle:").into());
+    let id = ElementId::Polygon(shape.trim_start_matches("polygon:").into());
     assert_eq!(m.path_anchors(&id).expect("a path").subpath_open, [true]);
 }
 
@@ -432,10 +431,8 @@ fn insert_barcode() {
 
 #[test]
 fn styles_from_a_text() {
-    covers!(
-        "script:paged.redefineStyle",
-        "script:paged.createParagraphStyleFrom"
-    );
+    covers!("script:paged.redefineStyle");
+    covers!("script:paged.createParagraphStyleFrom");
     let (mut m, _, _, sid) = with_story("Prices");
     let text = format!("storyRange:{sid}@0..6");
     ok(

@@ -243,14 +243,14 @@ describe("Output readiness", () => {
         preflight: h.root.querySelector("[data-check-blocker]") !== null,
       };
     };
-    await h.choose(select, "builtin:press");
+    await h.choose(select, "builtin:print-marks");
     expect(await blockedEverywhere()).toEqual({
       check: true,
       export: true,
       preflight: true,
     });
     expect(h.root.querySelector("[data-prepress-job]")?.textContent).toMatch(
-      /^Press quality \(PDF\/X-4, marks\) · PDF\/X-4 · .+ · Export blocked$/,
+      /^Print with marks \(PDF\/X-4\) · PDF\/X-4 · .+ · Export blocked$/,
     );
     expect(h.root.querySelector("[data-output-required]")?.textContent).toBe(
       "Required format · PDF/X-4",
@@ -263,7 +263,7 @@ describe("Output readiness", () => {
       pass: "false",
       detail: "Choose profile…",
     });
-    await h.choose(select, "builtin:print");
+    await h.choose(select, "builtin:standard");
     expect(blocked()).toBeNull();
     expect(pill(h.root, "readiness-x4")?.text).toBe("PDF 1.7 ready");
     expect(await blockedEverywhere()).toEqual({
@@ -271,7 +271,7 @@ describe("Output readiness", () => {
       export: false,
       preflight: false,
     });
-    await h.choose(select, "builtin:press");
+    await h.choose(select, "builtin:print-marks");
     expect(blocked()).toBe(
       "Export blocked. Choose a CMYK output intent for this job.",
     );

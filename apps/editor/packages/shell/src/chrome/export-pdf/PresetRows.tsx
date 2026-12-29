@@ -17,8 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Export PDF dialog's preset rows: pick a preset, or name the current
-// options as one.
+// The Export PDF dialog's preset rows: pick a preset, name the current
+// options as one, or take them in and out as a profile file.
 
 import type { Strings } from "@paged-media/strings";
 import { KitSelect } from "@paged-media/ui";
@@ -37,6 +37,9 @@ export function PresetRows({
   onApply,
   onName,
   onSave,
+  onOpenProfile,
+  onSaveProfile,
+  problem,
 }: {
   strings: Strings;
   /** Every preset offered (`presetChoices`). */
@@ -49,6 +52,10 @@ export function PresetRows({
   onApply: (id: string) => void;
   onName: (name: string | null) => void;
   onSave: (name: string) => void;
+  onOpenProfile: () => void;
+  onSaveProfile: () => void;
+  /** Why a profile file was not opened; null when none was refused. */
+  problem: string | null;
 }) {
   return (
     <>
@@ -104,6 +111,38 @@ export function PresetRows({
           >
             {strings.t(EXPORT_PDF.save)}
           </Button>
+        </Row>
+      )}
+      <Row label="">
+        <Button
+          variant="outline"
+          size="sm"
+          data-export-profile-open
+          disabled={exporting}
+          onClick={onOpenProfile}
+        >
+          {strings.t(EXPORT_PDF.openProfile)}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-export-profile-save
+          disabled={exporting}
+          onClick={onSaveProfile}
+        >
+          {strings.t(EXPORT_PDF.saveProfile)}
+        </Button>
+      </Row>
+      {problem !== null && (
+        <Row label="">
+          <span
+            role="alert"
+            data-export-profile-problem
+            className="pg-ui-xs"
+            style={{ color: "var(--status-error)" }}
+          >
+            {problem}
+          </span>
         </Row>
       )}
     </>

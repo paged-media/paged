@@ -169,7 +169,7 @@ export function PreflightPanel() {
             <span className="pg-ui-xs" data-check-job={job.format}>
               {strings.t(CHECK.job, { job: jobWords(job) })}
               {" · "}
-              {formatWords(job.format)}
+              {formatWords(job)}
               {" · "}
               {job.profile ?? strings.t(CHECK.noProfile)}
             </span>

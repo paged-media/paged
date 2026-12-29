@@ -17,14 +17,26 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The Export PDF dialog's presets: the built-in ones and the user's named
-// ones as stored (`paged.exportPdf.presets.v1`).
+// The Export PDF dialog's presets: the engine's profiles, as the command
+// line's `--profile` names them, and the user's named ones as stored
+// (`paged.exportPdf.presets.v1`). A preset is what it sets, in the engine
+// message's spelling; a user's leaves the editor as a profile file the
+// command line reads too (engine ADR 1531).
 
-import { EXPORT_PDF } from "../messages";
+import type { ExportPdfWireOptions } from "@paged-media/client";
+import { PDF_PROFILES } from "@paged-media/helpers";
+import { isPdfX, type PdfStandard } from "../../lib/print-output";
 import { isRecord, readStoredShape } from "../../lib/stored-settings";
 import type { EditorScope } from "../../state/editor-scope";
 import { storedSetting } from "../../state/stored-setting";
-import { FORM_CHECKS, PDF_FORM_DEFAULTS, type PdfFormState } from "./options";
+import { EXPORT_PDF } from "../messages";
+import {
+  FORM_CHECKS,
+  formStandardLabel,
+  PDF_FORM_DEFAULTS,
+  type PdfFormState,
+} from "./options";
+import { settingsOf } from "./run";
 
 /** The user's named presets (ADR 247 shape check, entry by entry). */
 const PRESETS_KEY = "paged.exportPdf.presets.v1";
@@ -37,165 +49,204 @@ export const PDF_PRESETS_SETTING = storedSetting<unknown[]>(
   Array.isArray,
 );
 
-/** The fields a preset sets: everything but the pages and the profile,
- *  which belong to the document at hand. */
-export type PresetFields = Omit<
-  PdfFormState,
-  "pageScope" | "pageFrom" | "pageTo" | "outputIntentProfile"
->;
-const PRESET_FIELDS = Object.keys(PDF_FORM_DEFAULTS).filter(
-  (k) =>
-    !["pageScope", "pageFrom", "pageTo", "outputIntentProfile"].includes(k),
-) as (keyof PresetFields)[];
+/** What a preset sets: everything but the pages and the title, which
+ *  belong to the document at hand. */
+export type PresetOptions = Partial<ExportPdfWireOptions>;
 
 /** A user's preset as stored. */
 export interface StoredPreset {
   name: string;
-  fields: Partial<PresetFields>;
+  options: PresetOptions;
 }
 
-/** A preset the dialog offers: a built-in one or a user's. */
+/** A preset the dialog offers: one of the engine's profiles or a user's. */
 export interface Preset extends StoredPreset {
   id: string;
 }
 
-/** The built-in presets: press, coated paper, office print, screen. */
-function builtInPresets(t: (key: string) => string): Preset[] {
-  return [
-    {
-      id: "builtin:press",
-      name: t(EXPORT_PDF.presetPress),
-      fields: {
-        standard: "pdfx4",
-        colorPolicy: "preserveNumbers",
-        useDocumentBleed: true,
-        cropMarks: true,
-        registrationMarks: true,
-        colorBars: false,
-        downsample: "off",
-      },
-    },
-    // The engine's `print-coated` profile (engine ADR 1511), but for the
-    // output intent: the document's own, else `defaultIntent`.
-    {
-      id: "builtin:coated",
-      name: t(EXPORT_PDF.presetCoated),
-      fields: {
-        standard: "pdfx4",
-        colorPolicy: "preserveNumbers",
-        useDocumentBleed: false,
-        bleedPt: "8.504",
-        cropMarks: false,
-        registrationMarks: false,
-        colorBars: false,
-        downsample: "300",
-      },
-    },
-    {
-      id: "builtin:print",
-      name: t(EXPORT_PDF.presetPrint),
-      fields: {
-        standard: "pdf17",
-        colorPolicy: "preserveNumbers",
-        useDocumentBleed: true,
-        cropMarks: false,
-        registrationMarks: false,
-        colorBars: false,
-        downsample: "300",
-      },
-    },
-    {
-      id: "builtin:screen",
-      name: t(EXPORT_PDF.presetScreen),
-      fields: {
-        standard: "pdf17",
-        colorPolicy: "preserveNumbers",
-        useDocumentBleed: false,
-        bleedPt: "0",
-        cropMarks: false,
-        registrationMarks: false,
-        colorBars: false,
-        downsample: "150",
-        bookmarks: true,
-        tagged: true,
-        // A proof for the screen carries no review comments (Direct
-        // Layout 13.19).
-        comments: false,
-      },
-    },
-  ];
-}
+/** The engine's profiles in the user's words; one without words goes by
+ *  its name. */
+const PROFILE_WORDS: Readonly<Record<string, string>> = {
+  standard: EXPORT_PDF.presetStandard,
+  print: EXPORT_PDF.presetPrint,
+  "print-marks": EXPORT_PDF.presetPrintMarks,
+  "print-coated": EXPORT_PDF.presetPrintCoated,
+  "print-x1a": EXPORT_PDF.presetPrintX1a,
+  "print-x3": EXPORT_PDF.presetPrintX3,
+  press: EXPORT_PDF.presetPress,
+  proof: EXPORT_PDF.presetProof,
+  small: EXPORT_PDF.presetSmall,
+  screen: EXPORT_PDF.presetScreen,
+};
 
-/** Every preset the dialog offers: the built-in ones, then the user's
- *  (`user:<name>`). */
+/** Every preset the dialog offers: the engine's profiles
+ *  (`builtin:<name>`), then the user's (`user:<name>`). */
 export function presetChoices(
   t: (key: string) => string,
   presets: readonly StoredPreset[],
 ): Preset[] {
   return [
-    ...builtInPresets(t),
+    ...PDF_PROFILES.map(({ name, options }) => ({
+      id: `builtin:${name}`,
+      name: name in PROFILE_WORDS ? t(PROFILE_WORDS[name]!) : name,
+      options: options as PresetOptions,
+    })),
     ...presets.map((p) => ({ id: `user:${p.name}`, ...p })),
   ];
 }
+
+/** The standard a preset writes, in words. */
+export function presetStandardLabel(preset: StoredPreset): string {
+  return formStandardLabel(presetForm(preset.options));
+}
+
+/** The form's fields as `options` set them; what they leave out is off. */
+function presetForm(
+  options: PresetOptions,
+): Omit<
+  PdfFormState,
+  "pageScope" | "pageFrom" | "pageTo" | "outputIntentProfile"
+> {
+  const {
+    standard,
+    colorPolicy,
+    colorDestination,
+    cropMarks,
+    registrationMarks,
+    colorBars,
+    pageInfo,
+    bleedOverridePt,
+    downsamplePpi,
+    bookmarks,
+    headingOutline,
+    tagged,
+    articlesReadingOrder,
+    comments,
+    // The document's own, and the intent, which `withPreset` finds.
+    title: _title,
+    pageFrom: _from,
+    pageTo: _to,
+    outputIntentProfile: _intent,
+    outputCondition: _condition,
+    ...more
+  } = options;
+  const converts = colorPolicy === "convertToDestination";
+  return {
+    standard: FORM_CHECKS.standard(standard)
+      ? (standard as PdfStandard)
+      : "pdf17",
+    colorPolicy: !converts
+      ? "preserveNumbers"
+      : colorDestination === "srgb"
+        ? "convertToSrgb"
+        : "convertToDestination",
+    useDocumentBleed: !bleedOverridePt,
+    bleedPt: bleedOverridePt ? bleedText(bleedOverridePt) : "0",
+    cropMarks: cropMarks ?? false,
+    registrationMarks: registrationMarks ?? false,
+    colorBars: colorBars ?? false,
+    pageInfo: pageInfo ?? false,
+    downsample: downsamplePpi ? String(downsamplePpi) : "off",
+    bookmarks: bookmarks ?? false,
+    headingOutline: headingOutline ?? false,
+    tagged: tagged ?? false,
+    articlesReadingOrder: articlesReadingOrder ?? false,
+    comments: comments ?? false,
+    more,
+  };
+}
+
+/** A bleed as the dialog shows it: one length when every side is the same.
+ *  To 1/1000 pt, as the field takes it. */
+function bleedText(sides: readonly number[]): string {
+  const text = sides.map((n) => String(Math.round(n * 1000) / 1000));
+  return text.every((side) => side === text[0]) ? text[0]! : text.join(" ");
+}
+
+/** What a document's colours go to: whether it has an output intent of its
+ *  own to write, and the profiles the engine holds. */
+export interface OutputColour {
+  readonly print: { readonly intentActive: boolean };
+  readonly profiles: readonly string[];
+}
+
+/** A profile's name whichever way its file spells it ("PSO Coated v3",
+ *  "PSOcoated_v3.icc"). */
+const profileKey = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/\.ic[cm]$/, "")
+    .replace(/[\s_-]/g, "");
 
 /** The output intent of a document that declares none: the only profile
  *  there is, else sheet-fed offset on coated paper (the engine's
  *  `print-coated`). Among others none is chosen: a file for the wrong
  *  press looks right until it is printed. */
-function defaultIntent(profiles: readonly string[]): string | undefined {
-  return profiles.length === 1
-    ? profiles[0]
-    : profiles.find((p) => /pso ?coated[ _]v3|fogra ?51/i.test(p));
+function defaultIntent(profiles: readonly string[]): string {
+  const only = profiles.length === 1 ? profiles[0] : undefined;
+  return (
+    only ??
+    profiles.find((p) => /psocoatedv3|fogra51/.test(profileKey(p))) ??
+    ""
+  );
 }
 
-/** `form` with a preset's fields. A preset that asks for PDF/X-4 needs an
- *  output intent: when the document has none to write and the form names no
- *  registered one, it takes `defaultIntent`, so the press preset exports a
- *  new blank document. With none to take the check says what is missing. */
+/** `form` with a preset's settings. The output intent is the one the
+ *  preset names, else the document's own. A PDF/X preset on a document that
+ *  has none keeps the registered one the form names, else takes
+ *  `defaultIntent`, so the print presets export a new blank document. With
+ *  none to take, or the named one missing, the check says so. */
 export function withPreset(
   form: PdfFormState,
-  fields: Partial<PresetFields>,
-  print: { readonly intentActive: boolean },
-  profiles: readonly string[],
+  options: PresetOptions,
+  { print, profiles }: OutputColour,
 ): PdfFormState {
-  const next = { ...form, ...fields };
-  if (
-    next.standard === "pdfx4" &&
-    !print.intentActive &&
-    !profiles.includes(next.outputIntentProfile)
-  )
-    next.outputIntentProfile = defaultIntent(profiles) ?? "";
+  const next: PdfFormState = {
+    ...form,
+    ...presetForm(options),
+    outputIntentProfile: "",
+  };
+  const named = options.outputIntentProfile;
+  if (named)
+    next.outputIntentProfile =
+      profiles.find((p) => profileKey(p) === profileKey(named)) ?? named;
+  else if (isPdfX(next.standard) && !print.intentActive)
+    next.outputIntentProfile = profiles.includes(form.outputIntentProfile)
+      ? form.outputIntentProfile
+      : defaultIntent(profiles);
   return next;
 }
 
-/** The user's presets as stored: an entry without a name, or with a field
- *  the dialog does not offer, keeps only what it may (ADR 247). */
+/** The user's presets as stored: an entry without a name goes. One saved
+ *  before a preset was a profile holds the form's fields: each that the
+ *  dialog does not offer reads as its default (ADR 247). */
 export function loadPdfPresets(scope: EditorScope): StoredPreset[] {
   const out: StoredPreset[] = [];
   for (const entry of PDF_PRESETS_SETTING.read(scope).slice(0, MAX_PRESETS)) {
     if (!isRecord(entry) || typeof entry.name !== "string") continue;
     const name = entry.name.trim();
     if (!name) continue;
-    const full = readStoredShape(entry.fields, PDF_FORM_DEFAULTS, FORM_CHECKS);
-    const fields: Partial<PresetFields> = {};
-    for (const k of PRESET_FIELDS)
-      (fields as Record<string, unknown>)[k] = full[k];
-    out.push({ name, fields });
+    out.push({
+      name,
+      options: isRecord(entry.options)
+        ? (entry.options as PresetOptions)
+        : settingsOf({
+            ...readStoredShape(entry.fields, PDF_FORM_DEFAULTS, FORM_CHECKS),
+            outputIntentProfile: "",
+          }),
+    });
   }
   return out;
 }
 
-/** `presets` with `form`'s preset fields saved as `name`: a preset of the
- *  same name is replaced, and the oldest go past the most kept. */
+/** `presets` with `options` saved as `name`: a preset of the same name is
+ *  replaced, and the oldest go past the most kept. */
 export function withSavedPreset(
   presets: readonly StoredPreset[],
   name: string,
-  form: PdfFormState,
+  options: PresetOptions,
 ): StoredPreset[] {
-  const fields: Partial<PresetFields> = {};
-  for (const k of PRESET_FIELDS)
-    (fields as Record<string, unknown>)[k] = form[k];
-  return [...presets.filter((p) => p.name !== name), { name, fields }].slice(
+  return [...presets.filter((p) => p.name !== name), { name, options }].slice(
     -MAX_PRESETS,
   );
 }

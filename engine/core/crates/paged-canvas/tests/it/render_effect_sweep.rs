@@ -295,6 +295,7 @@ fn read_corpus(rel: &str) -> Vec<u8> {
 /// The name the sweep registers `corpus/profiles/default_cmyk.icc`
 /// under. No fixture designmap names it, so it is inert at load and
 /// `SetColorSettings` switching TO it is a real working-space change.
+mod composites;
 mod core_gaps;
 mod direct_layout;
 mod item_sets;
@@ -1448,6 +1449,7 @@ fn cases() -> Vec<Case> {
     direct_layout::direct_layout_cases(&mut c);
     core_gaps::core_gap_cases(&mut c);
     item_sets::item_set_cases(&mut c);
+    composites::composite_cases(&mut c);
     c
 }
 

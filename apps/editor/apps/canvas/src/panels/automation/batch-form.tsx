@@ -67,6 +67,7 @@ import {
   type BatchProgress,
   type PagedEditor,
 } from "@paged-media/shell";
+import { pageSize } from "@paged-media/helpers";
 import { color, FieldSelect, radius } from "@paged-media/panel-kit";
 import { defineMessages, t, useStrings } from "@paged-media/strings";
 
@@ -107,7 +108,7 @@ const M = defineMessages("app.batchDialog", {
 });
 
 /** US Letter, the blank each file opens over (File ▸ New's default). */
-const LETTER_PT: readonly [number, number] = [612, 792];
+const LETTER_PT = pageSize("letter");
 
 /** Export the open document as `format`. */
 async function exportAs(

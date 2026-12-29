@@ -75,6 +75,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
+        include_str!("../../src/composite_ops.rs"),
         include_str!("../../src/text_ops.rs"),
         include_str!("../../../paged-merge/src/set_plan.rs"),
         include_str!("../../src/xml.rs"),
@@ -271,6 +272,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     let edits = include_str!("../../src/provenance/edits.rs");
     let panel_gaps = include_str!("../../src/provenance/panel_gaps.rs");
     let items = include_str!("../../src/item_ops.rs");
+    let composites = include_str!("../../src/composite_ops.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
@@ -281,6 +283,7 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         (edits, "pub(super) fn functions("),
         (panel_gaps, "pub(super) fn functions("),
         (items, "pub(crate) fn functions("),
+        (composites, "pub(crate) fn functions("),
     ] {
         let at = docs
             .find(anchor)

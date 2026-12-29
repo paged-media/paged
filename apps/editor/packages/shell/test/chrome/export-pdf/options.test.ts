@@ -23,10 +23,13 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { PDF_PROFILES } from "@paged-media/helpers";
 import {
+  formStandardLabel,
   loadPdfForm,
   PDF_FORM_DEFAULTS,
   storePdfForm,
+  withField,
 } from "../../../src/chrome/export-pdf/options";
 import {
   loadPdfPresets,
@@ -35,6 +38,7 @@ import {
   withPreset,
   withSavedPreset,
 } from "../../../src/chrome/export-pdf/presets";
+import { settingsOf } from "../../../src/chrome/export-pdf/run";
 import {
   createEditorScope,
   type EditorScope,
@@ -119,58 +123,131 @@ describe("the stored form", () => {
   });
 });
 
+describe("a field changed by hand", () => {
+  test("a resolution of one's own drops the preset's thresholds", () => {
+    const coated = withPreset(PDF_FORM_DEFAULTS, profile("print-coated"), NONE);
+    expect(coated.more.downsampleAbovePpi).toBe(450);
+    const own = withField(coated, "downsample", "150");
+    expect(own.more.downsampleAbovePpi).toBeUndefined();
+    expect(own.more.monoDownsamplePpi).toBeUndefined();
+    // What says nothing about resolution stays.
+    expect(own.more.jpegQuality).toBe(95);
+  });
+
+  test("a standard without transparency is flattened as the engine's profile for it does", () => {
+    const x1a = withField(PDF_FORM_DEFAULTS, "standard", "pdfx1a");
+    expect(x1a.more).toEqual({ flattener: "vector", flattenerPreset: "high" });
+    expect(withField(x1a, "standard", "pdfx4").more).toEqual({});
+  });
+
+  test("another standard drops the preset's PDF version", () => {
+    const press = withPreset(PDF_FORM_DEFAULTS, profile("press"), NONE);
+    expect(formStandardLabel(press)).toBe("PDF 1.4");
+    expect(formStandardLabel(withField(press, "standard", "pdfx4"))).toBe(
+      "PDF/X-4",
+    );
+  });
+});
+
+/** What the engine's profile `name` sets. */
+const profile = (name: string) =>
+  presetChoices((k) => k, []).find((p) => p.id === `builtin:${name}`)!.options;
+/** A document without an output intent, an engine without a profile. */
+const NONE = { print: { intentActive: false }, profiles: [] };
+
 describe("the presets", () => {
-  test("the built-in ones come first, then the user's as user:<name>", () => {
+  test("the engine's profiles come first, each in words, then the user's as user:<name>", () => {
     const choices = presetChoices(
       (k) => k,
-      [{ name: "Mine", fields: { downsample: "300" } }],
+      [{ name: "Mine", options: { downsamplePpi: 300 } }],
     );
     expect(choices.map((p) => p.id)).toEqual([
-      "builtin:press",
-      "builtin:coated",
-      "builtin:print",
-      "builtin:screen",
+      ...PDF_PROFILES.map((p) => `builtin:${p.name}`),
       "user:Mine",
     ]);
-    expect(choices[4]).toEqual({
+    for (const { name } of PDF_PROFILES)
+      expect(
+        choices.find((p) => p.id === `builtin:${name}`)!.name,
+        `the profile ${name} needs words (presets.ts, PROFILE_WORDS)`,
+      ).not.toBe(name);
+    expect(choices.at(-1)).toEqual({
       id: "user:Mine",
       name: "Mine",
-      fields: { downsample: "300" },
+      options: { downsamplePpi: 300 },
     });
+  });
+
+  test("a profile exports exactly what the engine's `--profile` sets", () => {
+    for (const { name, options } of PDF_PROFILES) {
+      const { outputIntentProfile, bleedOverridePt, ...set } = options;
+      const form = withPreset(PDF_FORM_DEFAULTS, profile(name), {
+        print: { intentActive: true },
+        profiles: ["PSO Coated v3"],
+      });
+      const sent = settingsOf(form) as Record<string, unknown>;
+      // What the form leaves off is null or false, the engine's default.
+      const said = Object.fromEntries(
+        Object.entries(sent).filter(
+          ([key, value]) =>
+            value !== null &&
+            value !== false &&
+            value !== "" &&
+            !(key === "colorPolicy" && value === "preserveNumbers"),
+        ),
+      );
+      // The dialog shows a bleed to 1/1000 pt.
+      if (Array.isArray(bleedOverridePt)) {
+        const bleed = said.bleedOverridePt as number[];
+        expect(bleed[0]).toBeCloseTo(bleedOverridePt[0] as number, 3);
+        delete said.bleedOverridePt;
+      }
+      expect(said, name).toEqual({
+        ...set,
+        ...(outputIntentProfile ? { outputIntentProfile } : {}),
+      });
+    }
   });
 
   test("a stored entry without a name is dropped, a name is trimmed", () => {
     const presets = loadPdfPresets(
       storageWith({
         [PRESETS]: [
-          { fields: {} },
-          { name: "   ", fields: {} },
-          { name: " Proof ", fields: { standard: "pdf17" } },
+          { options: {} },
+          { name: "   ", options: {} },
+          { name: " Proof ", options: { standard: "pdf17" } },
         ],
       }),
     );
-    expect(presets.map((p) => p.name)).toEqual(["Proof"]);
-    expect(presets[0]!.fields.standard).toBe("pdf17");
+    expect(presets).toEqual([
+      { name: "Proof", options: { standard: "pdf17" } },
+    ]);
   });
 
-  test("a preset keeps only what a preset sets, each field shape-checked", () => {
+  test("a preset saved before it was a profile is read as what its fields set", () => {
     const [preset] = loadPdfPresets(
       storageWith({
         [PRESETS]: [
           {
-            name: "Odd",
-            fields: { standard: "bogus", pageScope: "range", cropMarks: true },
+            name: "Old",
+            fields: {
+              standard: "bogus",
+              downsample: "300",
+              cropMarks: true,
+              useDocumentBleed: false,
+              bleedPt: "9",
+            },
           },
         ],
       }),
     );
-    expect(preset!.fields.standard).toBe(PDF_FORM_DEFAULTS.standard);
-    expect(preset!.fields.cropMarks).toBe(true);
-    // The pages and the profile belong to the document at hand.
-    expect("pageScope" in preset!.fields).toBe(false);
-    expect("pageFrom" in preset!.fields).toBe(false);
-    expect("pageTo" in preset!.fields).toBe(false);
-    expect("outputIntentProfile" in preset!.fields).toBe(false);
+    expect(preset!.options).toMatchObject({
+      standard: PDF_FORM_DEFAULTS.standard,
+      downsamplePpi: 300,
+      cropMarks: true,
+      bleedOverridePt: [9, 9, 9, 9],
+    });
+    // The pages belong to the document at hand.
+    expect("pageFrom" in preset!.options).toBe(false);
   });
 
   test("no list stored, or a storage that refuses, reads as none", () => {
@@ -181,14 +258,11 @@ describe("the presets", () => {
   });
 
   test("saving replaces a namesake and keeps the newest twenty", () => {
-    const form = { ...PDF_FORM_DEFAULTS, downsample: "150" as const };
-    let presets = withSavedPreset([], "A", PDF_FORM_DEFAULTS);
-    presets = withSavedPreset(presets, "A", form);
-    expect(presets).toHaveLength(1);
-    expect(presets[0]!.fields.downsample).toBe("150");
-    expect("pageScope" in presets[0]!.fields).toBe(false);
+    let presets = withSavedPreset([], "A", { downsamplePpi: 300 });
+    presets = withSavedPreset(presets, "A", { downsamplePpi: 150 });
+    expect(presets).toEqual([{ name: "A", options: { downsamplePpi: 150 } }]);
     for (let i = 0; i < 25; i++)
-      presets = withSavedPreset(presets, `P${i}`, form);
+      presets = withSavedPreset(presets, `P${i}`, {});
     expect(presets).toHaveLength(20);
     expect(presets[0]!.name).toBe("P5");
     expect(presets[19]!.name).toBe("P24");
@@ -196,52 +270,50 @@ describe("the presets", () => {
 
   test("stored presets read back as saved", () => {
     const s = editorOver(memoryStorage());
-    const presets = withSavedPreset([], "Web", PDF_FORM_DEFAULTS);
+    const presets = withSavedPreset([], "Web", profile("screen"));
     storePdfPresets(s, presets);
     expect(loadPdfPresets(s)).toEqual(presets);
     expect(() => storePdfPresets(throwing, presets)).not.toThrow();
   });
 
-  test("the press preset takes a registered profile as its output intent when the document has none", () => {
-    const press = presetChoices((k) => k, []).find(
-      (p) => p.id === "builtin:press",
-    )!;
+  test("a print preset takes a registered profile as its output intent when the document has none", () => {
     const pdf17 = { ...PDF_FORM_DEFAULTS, standard: "pdf17" as const };
-    const none = { intentActive: false };
+    const intent = (
+      name: string,
+      profiles: string[],
+      form = pdf17,
+      intentActive = false,
+    ) =>
+      withPreset(form, profile(name), { print: { intentActive }, profiles })
+        .outputIntentProfile;
     // A blank document, a profile the engine holds: PDF/X-4 has one.
-    expect(
-      withPreset(pdf17, press.fields, none, ["Press CMYK"]).outputIntentProfile,
-    ).toBe("Press CMYK");
+    expect(intent("print", ["Press CMYK"])).toBe("Press CMYK");
     // Of several, the one for coated paper; never whichever comes first.
-    const among = (profiles: string[]) =>
-      withPreset(pdf17, press.fields, none, profiles).outputIntentProfile;
-    expect(among(["Newsprint", "PSO Coated v3"])).toBe("PSO Coated v3");
-    expect(among(["Newsprint", "House press"])).toBe("");
-    // One already chosen and registered stays.
-    expect(
-      withPreset(
-        { ...pdf17, outputIntentProfile: "Coated" },
-        press.fields,
-        none,
-        ["Press CMYK", "Coated"],
-      ).outputIntentProfile,
-    ).toBe("Coated");
-    // The working space has a profile: it stays the output intent.
-    expect(
-      withPreset(pdf17, press.fields, { intentActive: true }, ["Press CMYK"])
-        .outputIntentProfile,
-    ).toBe("");
-    // No profile anywhere: nothing to choose, the check says so.
-    expect(withPreset(pdf17, press.fields, none, []).outputIntentProfile).toBe(
-      "",
+    expect(intent("print", ["Newsprint", "PSO Coated v3"])).toBe(
+      "PSO Coated v3",
     );
+    expect(intent("print", ["Newsprint", "House press"])).toBe("");
+    // One already chosen and registered stays.
+    const chosen = { ...pdf17, outputIntentProfile: "Coated" };
+    expect(intent("print", ["Press CMYK", "Coated"], chosen)).toBe("Coated");
+    // The document has its own: it stays the output intent.
+    expect(intent("print", ["Press CMYK"], chosen, true)).toBe("");
+    // No profile anywhere: nothing to choose, the check says so.
+    expect(intent("print", [])).toBe("");
     // A PDF 1.7 preset needs none.
-    const screen = presetChoices((k) => k, []).find(
-      (p) => p.id === "builtin:screen",
-    )!;
-    expect(
-      withPreset(pdf17, screen.fields, none, ["Press CMYK"])
-        .outputIntentProfile,
-    ).toBe("");
+    expect(intent("screen", ["Press CMYK"])).toBe("");
+  });
+
+  test("a preset that names its output intent gets it, however its file spells it", () => {
+    const colour = (profiles: string[]) => ({
+      print: { intentActive: true },
+      profiles,
+    });
+    const coated = (profiles: string[]) =>
+      withPreset(PDF_FORM_DEFAULTS, profile("print-coated"), colour(profiles))
+        .outputIntentProfile;
+    expect(coated(["Newsprint", "PSOcoated_v3.icc"])).toBe("PSOcoated_v3.icc");
+    // Not loaded: still named, so the check can say it is missing.
+    expect(coated(["Newsprint"])).toBe("PSO Coated v3");
   });
 });

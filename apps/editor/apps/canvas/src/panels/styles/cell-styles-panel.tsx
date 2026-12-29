@@ -54,7 +54,7 @@ import {
 import { Checkbox, FieldSelect, LoadFailed } from "@paged-media/panel-kit";
 import { columnLetters } from "@paged-media/sheet-host-model/a1";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import type { CellStyleSummary, Mutation, Value } from "@paged-media/client";
+import type { CellStyleSummary, Value } from "@paged-media/client";
 
 import { useAddressOfElement } from "../../document/object-model";
 import { useLookup } from "../../document/use-engine-read";

@@ -67,3 +67,28 @@ fn comments_flag_is_accepted_and_a_document_without_comments_gets_no_notes() {
     assert!(has(&pdf, "%PDF-"));
     assert!(!has(&pdf, "/Subtype /Text"));
 }
+
+/// Engine ADR 1531: a profile file is the flags it spells, one of paged's
+/// profiles under them when it names one, and a flag wins over the file.
+#[test]
+fn a_profile_file_exports_what_its_settings_do() {
+    let file = std::env::temp_dir().join(format!("paged-house-{}.json", std::process::id()));
+    std::fs::write(
+        &file,
+        r#"{ "profile": "screen", "cropMarks": true, "bleed": [9, 9, 9, 9] }"#,
+    )
+    .unwrap();
+    let path = file.to_str().unwrap();
+    let spelled = ["--profile", "screen", "--crop-marks", "--bleed", "9,9,9,9"];
+    assert_eq!(
+        export("text", &["--profile", path]),
+        export("text", &spelled)
+    );
+    let mut more = spelled.to_vec();
+    more.push("--color-bars");
+    assert_eq!(
+        export("text", &["--profile", path, "--color-bars"]),
+        export("text", &more)
+    );
+    std::fs::remove_file(&file).unwrap();
+}

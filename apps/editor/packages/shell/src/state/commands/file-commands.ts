@@ -21,6 +21,7 @@
 // picker and (3h+) the Cmd+K palette both resolve through this
 // contribution so there's a single load path.
 
+import { pageSize } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 import { COMMANDS, DROP, FEEDBACK_ACTIONS, LOAD, REPLACE } from "../messages";
 import type { DropIntent } from "../drop-intent";
@@ -73,7 +74,7 @@ export const PAGED_FILE_NEW = "paged.file.new";
 export const PAGED_FILE_NEW_FROM_BRIEF = "paged.file.newFromBrief";
 
 /** US Letter in points — InDesign's default new-document size. */
-const LETTER_PT: readonly [number, number] = [612, 792];
+const LETTER_PT = pageSize("letter");
 
 /**
  * Build the File ▸ New command. Mints a blank single-page document via

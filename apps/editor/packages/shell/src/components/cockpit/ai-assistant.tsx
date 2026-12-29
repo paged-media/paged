@@ -49,6 +49,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
+import { pageSize } from "@paged-media/helpers";
 import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { createStrings, useStrings } from "@paged-media/strings";
 
@@ -122,11 +123,21 @@ const SIZES: Array<{
   key?: string;
   pt: [number, number];
 }> = [
-  { id: "a4", label: "A4", pt: [595, 842] },
-  { id: "letter", label: "US Letter", key: M.sizeLetter, pt: [612, 792] },
-  { id: "a5", label: "A5", pt: [420, 595] },
-  { id: "a3", label: "A3", pt: [842, 1191] },
-  { id: "square", label: "Square 210 mm", key: M.sizeSquare, pt: [595, 595] },
+  { id: "a4", label: "A4", pt: pageSize("a4") },
+  {
+    id: "letter",
+    label: "US Letter",
+    key: M.sizeLetter,
+    pt: pageSize("letter"),
+  },
+  { id: "a5", label: "A5", pt: pageSize("a5") },
+  { id: "a3", label: "A3", pt: pageSize("a3") },
+  {
+    id: "square",
+    label: "Square 210 mm",
+    key: M.sizeSquare,
+    pt: [pageSize("a4")[0], pageSize("a4")[0]],
+  },
 ];
 
 const field: React.CSSProperties = {

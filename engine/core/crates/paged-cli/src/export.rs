@@ -38,9 +38,11 @@ use crate::options::DocumentOptions;
 /// are untouched.
 #[derive(Debug, Clone, clap::Args)]
 pub struct PdfOptions {
-    /// A named export profile the options start from: standard, print,
-    /// print-marks, print-coated, print-x1a, print-x3 or screen. A flag set away from
-    /// its default wins over the profile's value.
+    /// The profile the options start from: standard, print, print-marks,
+    /// print-coated, print-x1a, print-x3, press, proof, small or screen, or
+    /// a profile file (`house.json`, as the editor's Export dialog saves
+    /// one). A flag set away from its default wins over the profile's
+    /// value.
     #[arg(long, value_name = "PROFILE")]
     pub profile: Option<String>,
     /// "pdf17" (default), "pdfx4", "pdfx1a" or "pdfx3". Every PDF/X
@@ -192,6 +194,9 @@ impl PdfOptions {
     /// The first of these flags that was given (away from its default), as
     /// it is spelled; `None` when all are at their defaults.
     pub fn given(&self) -> Result<Option<String>> {
+        if self.profile.is_some() {
+            return Ok(Some("--profile".to_string()));
+        }
         let given = serde_json::to_value(self.host()?)?;
         let unset = serde_json::to_value(PdfExportOptions::default())?;
         let (Some(given), Some(unset)) = (given.as_object(), unset.as_object()) else {
@@ -225,8 +230,11 @@ impl PdfOptions {
             }
             None => (None, None),
         };
-        Ok(PdfExportOptions {
-            profile: self.profile.clone(),
+        // A profile of paged's is the host's to apply; a file is read here,
+        // where the person's own paths are.
+        let file = self.profile.as_deref().filter(|p| p.ends_with(".json"));
+        let flags = PdfExportOptions {
+            profile: self.profile.clone().filter(|_| file.is_none()),
             standard: self.standard.clone(),
             output_intent: self.output_intent.clone(),
             output_condition: self.output_condition.clone(),
@@ -271,6 +279,10 @@ impl PdfOptions {
             effect_dpi: self.effect_dpi,
             effect_compression: self.effect_compression.clone(),
             rich_black: self.rich_black.then_some(true),
+        };
+        Ok(match file {
+            Some(path) => flags.over(&paged_host::profiles::read_pdf_profile(Path::new(path))?),
+            None => flags,
         })
     }
 }

@@ -55,6 +55,20 @@ export {
   dataUrl,
   dataUrlBytes,
 } from "./base64.ts";
+export {
+  PAGE_SIZES,
+  PDF_OPTION_NAMES,
+  PDF_PROFILES,
+  pageSize,
+  type PageSize,
+  type PdfProfile,
+} from "./host-tables.ts";
+export {
+  readPdfProfile,
+  writePdfProfile,
+  type PdfOptions,
+  type PdfProfileProblem,
+} from "./pdf-profile.ts";
 export { PT_PER_PX, PT_PER_UNIT, PX_PER_PT, parseLength } from "./units.ts";
 export {
   HARMONY_RULES,

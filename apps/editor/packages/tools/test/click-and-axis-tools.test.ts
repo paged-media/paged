@@ -46,19 +46,6 @@ import { createSmoothHandler } from "../src/handlers/smooth-tool";
 import { harness, leaves, quietWarnings } from "./support";
 
 const PATH = { kind: "polygon", id: "p1" } as ElementId;
-const SQUARE = {
-  id: PATH,
-  pageId: "page-1",
-  anchors: [
-    [100, 100],
-    [200, 100],
-    [200, 200],
-    [100, 200],
-  ].map((p) => ({ anchor: p, left: p, right: p })),
-  subpathStarts: [0],
-  subpathOpen: [false],
-};
-
 describe("Scissors tool", () => {
   const cut = (
     point: [number, number],

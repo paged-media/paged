@@ -28,9 +28,11 @@ import { CommentsPanel } from "../lazy-panels";
 import {
   LOW_RES_PPI,
   chooseOutputJob,
+  isPdfX,
+  useOutputColour,
   CockpitPanelHeader,
   CockpitSection,
-  formatWords,
+  formStandardLabel,
   Icon,
   lazyPart,
   outputJobChoices,
@@ -181,6 +183,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const fonts = useCollection<FontSummary>("fonts");
   const links = useCollection<LinkSummary>("links");
   const chosen = useOutputJob();
+  const colour = useOutputColour();
   const { job, facts, blockers } = useJobFacts();
   const screenMode = useScreenMode();
   // The engine's print check (ADR 1258), when it ran on this document.
@@ -196,8 +199,8 @@ export function OutputReadinessPanel(_props: PanelProps) {
   // The print-output facts (ADR 266): the Prepress bar's chip reads the
   // same derivation, so the row and the chip cannot disagree.
   const print = facts.print;
-  const standard = formatWords(job.form.standard);
-  const x4 = job.form.standard === "pdfx4";
+  const standard = formStandardLabel(job.form);
+  const pdfx = isPdfX(job.form.standard);
 
   const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
   const missingLinks = links
@@ -242,15 +245,15 @@ export function OutputReadinessPanel(_props: PanelProps) {
       key: "cmyk",
       label: strings.t(M.cmyk),
       pass: loaded ? print.intentActive : null,
-      required: x4,
+      required: pdfx,
       detail: !loaded
         ? undefined
-        : x4 || print.intentActive
+        : pdfx || print.intentActive
           ? cmykDetail
           : strings.t(M.notRequired, { detail: cmykDetail, standard }),
       action:
         loaded &&
-        x4 &&
+        pdfx &&
         !print.intentActive &&
         job.form.outputIntentProfile === ""
           ? {
@@ -411,7 +414,9 @@ export function OutputReadinessPanel(_props: PanelProps) {
           id="output-readiness-job"
           data-output-job-select=""
           value={chosen.preset}
-          onChange={(e) => chooseOutputJob(scope, e.target.value, strings.t)}
+          onChange={(e) =>
+            chooseOutputJob(scope, e.target.value, strings.t, colour)
+          }
         >
           <option value="custom">{strings.t(M.lastUsed)}</option>
           {choices.map((p) => (

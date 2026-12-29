@@ -35,6 +35,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 
+import { pageSize } from "@paged-media/helpers";
 import { useEditorObjects, type EditorObjects } from "../document/object-model";
 import { chrome, refusalText, status } from "@paged-media/panel-kit";
 import {
@@ -225,11 +226,11 @@ export function CoreCommandButton({
 export function newMasterPrefill(
   pageSizePt: readonly [number, number] | null | undefined,
 ): Args {
+  const [widthPt, heightPt] = pageSizePt ?? pageSize("letter");
   return {
     master: `u${Date.now().toString(36)}`,
     name: "B-Master",
-    ...(pageSizePt
-      ? { widthPt: pageSizePt[0], heightPt: pageSizePt[1] }
-      : { widthPt: 612, heightPt: 792 }),
+    widthPt,
+    heightPt,
   };
 }

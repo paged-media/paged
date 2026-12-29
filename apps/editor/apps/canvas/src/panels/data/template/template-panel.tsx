@@ -40,6 +40,8 @@ import {
 
 import type {
   ElementId,
+  ItemPolicy,
+  Permission,
   Role,
   TemplateFieldSummary,
   TemplateFinding,
@@ -128,36 +130,6 @@ const DOCUMENT: readonly [string, string][] = [
   ["document.pages", PANEL.everywherePages],
   ["document.add-item", PANEL.everywhereAdd],
 ];
-
-interface ItemPolicy {
-  field?: {
-    name: string;
-    kind: string;
-    label?: string;
-    help?: string;
-    group?: string;
-    required?: boolean;
-    constraints?: {
-      maxLength?: number;
-      maxLines?: number;
-      fit?: string;
-      allowedStyles?: string[];
-      breaks?: Breaks;
-      remedies?: { kind: "lines"; lines: number }[];
-      zoom?: { min: number; max: number };
-      [other: string]: unknown;
-    };
-    module?: { kind: string; grants?: string[]; def?: unknown };
-    members?: string[];
-    // Engine ADR 1399 — the further places the value goes to, and the
-    // author's word for each.
-    targets?: { item: string; place?: string }[];
-    place?: string;
-    [other: string]: unknown;
-  };
-  allow?: string[];
-  deny?: string[];
-}
 
 /** What the field editor sets; everything else a field has is kept. */
 const EDITED_FIELD = [
@@ -408,7 +380,8 @@ function FieldEditor({
           ? {
               module: {
                 kind: moduleKind,
-                grants: [...(info?.grants ?? [])],
+                // The module's own words; the engine refuses an unknown one.
+                grants: [...(info?.grants ?? [])] as Permission[],
                 def: parsedDef,
               },
             }

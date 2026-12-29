@@ -232,7 +232,7 @@ export function PublicationHealthPanel() {
                   job: check.spec
                     ? [
                         check.spec.name,
-                        formatWords(check.spec.format),
+                        formatWords(check.spec),
                         pagesWords(strings, check.spec.range, meta.pageCount),
                       ]
                         .filter((w): w is string => w !== null)

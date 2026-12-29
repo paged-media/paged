@@ -42,6 +42,8 @@ export interface PdfDocumentSources {
   stats: DocumentStats | null;
   /** The opened file's name, for a document that carries none. */
   sourceName?: string | null;
+  /** The profiles the engine holds, by name. */
+  profiles?: readonly string[];
 }
 
 /** The document's facts: its pages, the page in view, its name and the
@@ -55,6 +57,7 @@ export function pdfDocumentFacts({
   links,
   stats,
   sourceName,
+  profiles,
 }: PdfDocumentSources): PdfDocumentFacts {
   const pageCount = meta?.pageCount ?? handle?.pageCount ?? 0;
   return {
@@ -80,5 +83,6 @@ export function pdfDocumentFacts({
     oversetStories: stats?.overset_stories ?? null,
     hasText: stats ? stats.glyphs > 0 : null,
     documentName: documentTitleOf(meta?.documentName, sourceName),
+    profiles: profiles ?? null,
   };
 }

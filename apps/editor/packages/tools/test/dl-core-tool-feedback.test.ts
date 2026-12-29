@@ -552,20 +552,6 @@ describe("DL-10.04 — Rotate, Scale and Shear: the before and after at the pivo
   });
 });
 
-/** A 100 pt square path at (100,100), open at nothing (closed). */
-const SQUARE = {
-  id: PATH,
-  pageId: "page-1",
-  anchors: [
-    [100, 100],
-    [200, 100],
-    [200, 200],
-    [100, 200],
-  ].map((p) => ({ anchor: p, left: p, right: p })),
-  subpathStarts: [0],
-  subpathOpen: [false],
-};
-
 describe("DL-10.04 — Scissors: the cut point is previewed, and the click cuts there", () => {
   it("the hover rings the point the engine would cut at; the click asks for the same cut", async () => {
     covers("tool:paged.tool.scissors");

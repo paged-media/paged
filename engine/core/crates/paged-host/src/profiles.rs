@@ -127,6 +127,15 @@ pub fn load_profiles(dir: &std::path::Path) -> Result<Vec<NamedProfile>> {
     Ok(out)
 }
 
+/// The settings of the PDF profile file at `path`, the profile it starts
+/// from (`"profile": "print"`) applied under them: what `--profile
+/// <file>.json` names, and what the editor's Export dialog saves (engine ADR
+/// 1531).
+pub fn read_pdf_profile(path: &std::path::Path) -> Result<PdfExportOptions> {
+    let file: PdfExportOptions = read_json(path)?;
+    resolve_pdf(&file).map_err(|e| Error::invalid(format!("{}: {e}", path.display())))
+}
+
 fn read_json<T: serde::de::DeserializeOwned>(file: &std::path::Path) -> Result<T> {
     let text = std::fs::read_to_string(file)
         .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
@@ -212,6 +221,37 @@ pub fn resolve_pdf_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Engine ADR 1531: a profile file sets what it says over the profile it
+    /// starts from; one that is no profile names itself.
+    #[test]
+    fn a_profile_file_is_read_with_its_base() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, text: &str| {
+            let path = dir.path().join(name);
+            std::fs::write(&path, text).unwrap();
+            path
+        };
+        let read = read_pdf_profile(&write(
+            "house.json",
+            r#"{ "profile": "print", "cropMarks": true, "outputIntent": "House" }"#,
+        ))
+        .unwrap();
+        assert_eq!(read.standard, "pdfx4");
+        assert!(read.crop_marks && !read.color_bars);
+        assert_eq!(read.output_intent.as_deref(), Some("House"));
+        assert_eq!(read.profile, None);
+
+        for (name, text) in [
+            ("odd.json", r#"{ "downsample": 300 }"#),
+            ("base.json", r#"{ "profile": "nonesuch" }"#),
+        ] {
+            let error = read_pdf_profile(&write(name, text))
+                .unwrap_err()
+                .to_string();
+            assert!(error.contains(name), "{error}");
+        }
+    }
 
     #[test]
     fn an_operators_profiles_are_read_and_resolve_over_paged_s() {

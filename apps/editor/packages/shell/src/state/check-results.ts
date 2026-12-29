@@ -91,6 +91,9 @@ export interface CheckJobSpec {
   readonly name: string | null;
   /** The output format or standard: `pdfx4`, `pdf17`, `layout`, `png`. */
   readonly format: string;
+  /** A plain PDF's version ("1.4"), said and not compared; null: the
+   *  standard's own. */
+  readonly version: string | null;
   /** The output intent profile, by name; null: none (or the format has
    *  none). */
   readonly profile: string | null;
@@ -110,6 +113,7 @@ export function checkJob(
   return {
     name: rest.name ?? null,
     format,
+    version: rest.version ?? null,
     profile: rest.profile ?? null,
     range: rest.range ?? null,
     dataset: rest.dataset ?? null,

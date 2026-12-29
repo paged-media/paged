@@ -1,0 +1,221 @@
+{
+  "pageSizes": [
+    {
+      "height": 792.0,
+      "name": "letter",
+      "width": 612.0
+    },
+    {
+      "height": 1008.0,
+      "name": "legal",
+      "width": 612.0
+    },
+    {
+      "height": 1224.0,
+      "name": "tabloid",
+      "width": 792.0
+    },
+    {
+      "height": 1683.7795,
+      "name": "a2",
+      "width": 1190.5511
+    },
+    {
+      "height": 1190.5511,
+      "name": "a3",
+      "width": 841.8898
+    },
+    {
+      "height": 841.8898,
+      "name": "a4",
+      "width": 595.2756
+    },
+    {
+      "height": 595.2756,
+      "name": "a5",
+      "width": 419.52756
+    }
+  ],
+  "pdfProfiles": [
+    {
+      "description": "PDF 1.7 with the document's bleed: what an export with no options writes",
+      "name": "standard",
+      "options": {
+        "standard": "pdf17"
+      }
+    },
+    {
+      "description": "PDF/X-4 for print: the working CMYK space as the output intent, the document's bleed",
+      "name": "print",
+      "options": {
+        "standard": "pdfx4"
+      }
+    },
+    {
+      "description": "PDF/X-4 for print with crop and registration marks, colour bars and page info",
+      "name": "print-marks",
+      "options": {
+        "colorBars": true,
+        "cropMarks": true,
+        "pageInfo": true,
+        "registrationMarks": true,
+        "standard": "pdfx4"
+      }
+    },
+    {
+      "description": "PDF/X-4 for sheet-fed offset on coated paper: PSO Coated v3 (FOGRA51) as the output intent, 3 mm of bleed, pictures above 450 ppi resampled to 300 (monochrome above 1800 to 1200)",
+      "name": "print-coated",
+      "options": {
+        "bleedOverridePt": [
+          8.503936767578125, 8.503936767578125, 8.503936767578125,
+          8.503936767578125
+        ],
+        "downsampleAbovePpi": 450.0,
+        "downsamplePpi": 300.0,
+        "effectCompression": "jpeg",
+        "effectDpi": 200.0,
+        "grayDownsampleAbovePpi": 450.0,
+        "grayDownsamplePpi": 300.0,
+        "imageCompression": "auto",
+        "jpegQuality": 95,
+        "monoDownsampleAbovePpi": 1800.0,
+        "monoDownsamplePpi": 1200.0,
+        "outputIntentProfile": "PSO Coated v3",
+        "standard": "pdfx4"
+      }
+    },
+    {
+      "description": "PDF/X-1a:2001 for print: CMYK and spot colour only, transparency flattened (vector where it can stay vector, an image at the high preset elsewhere)",
+      "name": "print-x1a",
+      "options": {
+        "flattener": "vector",
+        "flattenerPreset": "high",
+        "standard": "pdfx1a"
+      }
+    },
+    {
+      "description": "PDF/X-3:2002 for print: colour-managed RGB allowed, transparency flattened as for print-x1a",
+      "name": "print-x3",
+      "options": {
+        "flattener": "vector",
+        "flattenerPreset": "high",
+        "standard": "pdfx3"
+      }
+    },
+    {
+      "description": "PDF 1.4 for a press: colour converted to the output intent, pictures resampled to 300 ppi above 450 (monochrome to 1200 above 1800) and compressed by kind",
+      "name": "press",
+      "options": {
+        "colorPolicy": "convertToDestination",
+        "downsampleAbovePpi": 450.0,
+        "downsamplePpi": 300.0,
+        "effectCompression": "jpeg",
+        "effectDpi": 200.0,
+        "grayDownsampleAbovePpi": 450.0,
+        "grayDownsamplePpi": 300.0,
+        "iccProfiles": "none",
+        "imageCompression": "auto",
+        "jpegQuality": 95,
+        "monoDownsampleAbovePpi": 1800.0,
+        "monoDownsamplePpi": 1200.0,
+        "pdfVersion": "1.4",
+        "standard": "pdf17"
+      }
+    },
+    {
+      "description": "PDF 1.4 for proofs and desktop printers: colour numbers kept, a tagged structure, pictures as for press",
+      "name": "proof",
+      "options": {
+        "downsampleAbovePpi": 450.0,
+        "downsamplePpi": 300.0,
+        "effectCompression": "jpeg",
+        "effectDpi": 200.0,
+        "grayDownsampleAbovePpi": 450.0,
+        "grayDownsamplePpi": 300.0,
+        "iccProfiles": "tagged",
+        "imageCompression": "auto",
+        "jpegQuality": 95,
+        "monoDownsampleAbovePpi": 1800.0,
+        "monoDownsamplePpi": 1200.0,
+        "pdfVersion": "1.4",
+        "standard": "pdf17",
+        "tagged": true
+      }
+    },
+    {
+      "description": "PDF 1.5 of the smallest size: colours as sRGB (100 % black as RGB black), pictures resampled to 100 ppi above 150 (greyscale 150, monochrome 300) at low JPEG quality, effects drawn at 200 ppi",
+      "name": "small",
+      "options": {
+        "colorDestination": "srgb",
+        "colorPolicy": "convertToDestination",
+        "downsampleAbovePpi": 150.0,
+        "downsamplePpi": 100.0,
+        "effectCompression": "jpeg",
+        "effectDpi": 200.0,
+        "grayDownsampleAbovePpi": 225.0,
+        "grayDownsamplePpi": 150.0,
+        "iccProfiles": "all",
+        "imageCompression": "auto",
+        "jpegQuality": 50,
+        "monoDownsampleAbovePpi": 450.0,
+        "monoDownsamplePpi": 300.0,
+        "pdfVersion": "1.5",
+        "richBlack": true,
+        "standard": "pdf17"
+      }
+    },
+    {
+      "description": "PDF 1.7 to read on screen: bookmarks, a tagged structure, pictures resampled above 150 ppi",
+      "name": "screen",
+      "options": {
+        "bookmarks": true,
+        "downsamplePpi": 150.0,
+        "standard": "pdf17",
+        "tagged": true
+      }
+    }
+  ],
+  "pdfOptions": [
+    "profile",
+    "standard",
+    "outputIntent",
+    "outputCondition",
+    "marks",
+    "cropMarks",
+    "registrationMarks",
+    "colorBars",
+    "pageInfo",
+    "marksOffset",
+    "pageFrom",
+    "pageTo",
+    "title",
+    "bookmarks",
+    "headingOutline",
+    "tagged",
+    "articlesReadingOrder",
+    "comments",
+    "bleed",
+    "downsamplePpi",
+    "downsampleAbovePpi",
+    "grayDownsamplePpi",
+    "grayDownsampleAbovePpi",
+    "monoDownsamplePpi",
+    "monoDownsampleAbovePpi",
+    "imageCompression",
+    "jpegQuality",
+    "fontSubsetBelow",
+    "restrictedFontPolicy",
+    "pdfVersion",
+    "hyperlinks",
+    "includeSlug",
+    "colorPolicy",
+    "flattener",
+    "flattenerPreset",
+    "flattenText",
+    "colorDestination",
+    "iccProfiles",
+    "effectDpi",
+    "effectCompression",
+    "richBlack"
+  ]
+}

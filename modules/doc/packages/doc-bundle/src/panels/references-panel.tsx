@@ -36,6 +36,7 @@ import type {
   PanelProps,
   WidgetSurface,
 } from "@paged-media/plugin-api";
+import { pageSize } from "@paged-media/helpers";
 import { FieldSelect, FieldTextarea } from "@paged-media/panel-kit";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 import { subscribeOf, useLive } from "@paged-media/react-live";
@@ -423,12 +424,10 @@ function SectionRange({ actions }: { actions: ReferencesActions }) {
   ) : null;
 }
 
-const SIZES: Array<{ name: string; w: number; h: number }> = [
-  { name: "Letter", w: 612, h: 792 },
-  { name: "A4", w: 595.3, h: 841.9 },
-  { name: "Legal", w: 612, h: 1008 },
-  { name: "A5", w: 419.5, h: 595.3 },
-];
+const SIZES = ["Letter", "A4", "Legal", "A5"].map((name) => {
+  const [w, h] = pageSize(name.toLowerCase());
+  return { name, w, h };
+});
 
 function PageSetupSection({
   actions,

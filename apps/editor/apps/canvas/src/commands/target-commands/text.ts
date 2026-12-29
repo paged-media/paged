@@ -49,12 +49,7 @@ import type {
   CommandContribution,
   PagedEditor,
 } from "@paged-media/shell";
-import type {
-  CanvasClient,
-  ContentSelection,
-  Mutation,
-  Role,
-} from "@paged-media/client";
+import type { CanvasClient, ContentSelection, Role } from "@paged-media/client";
 import { contentToChar, formatAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 

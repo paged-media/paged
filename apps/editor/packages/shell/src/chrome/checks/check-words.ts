@@ -51,16 +51,22 @@ export function pagesWords(
     : strings.t(CHECK.pagesRange, { from: range.from + 1, to: range.to + 1 });
 }
 
-/** The format's name: "PDF/X-4", "PDF 1.7", else as given. */
-export function formatWords(format: string): string {
-  return format === "pdfx4" || format === "pdf17"
-    ? printStandardLabel(format)
+/** The name of what a job writes: "PDF/X-4", "PDF 1.4", else as given. */
+export function formatWords({
+  format,
+  version,
+}: Pick<CheckJobSpec, "format" | "version">): string {
+  return format === "pdfx4" ||
+    format === "pdfx1a" ||
+    format === "pdfx3" ||
+    format === "pdf17"
+    ? printStandardLabel(format, version)
     : format;
 }
 
 /** "Press edition", else the standard's name. */
 export function jobWords(job: CheckJobSpec): string {
-  return job.name ?? formatWords(job.format);
+  return job.name ?? formatWords(job);
 }
 
 /** "14:32". */

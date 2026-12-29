@@ -23,15 +23,21 @@
 // change in either is the job's (state/output-job.ts) and the other shows
 // it.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type {
   FontSummary,
   LinkSummary,
   PageSummary,
 } from "@paged-media/client";
-import { useStrings } from "@paged-media/strings";
-import { useCanvasClient } from "../../state/canvas-client-context";
+import {
+  readPdfProfile,
+  writePdfProfile,
+  type PdfProfileProblem,
+} from "@paged-media/helpers";
+import { useStrings, type Strings } from "@paged-media/strings";
 import { useDocument } from "../../state/document-context";
+import { downloadFile } from "../../lib/download-file";
+import { chooseFiles } from "../../lib/file-chooser";
 import { printOutputFacts } from "../../lib/print-output";
 import {
   pdfPreviewFacts,
@@ -51,8 +57,14 @@ import {
   setOutputJob,
   useOutputJob,
 } from "../../state/output-job";
+import { EXPORT_PDF } from "../messages";
 import { pdfDocumentFacts } from "./facts";
-import { loadPdfForm, type PdfFormState, type SetPdfField } from "./options";
+import {
+  loadPdfForm,
+  withField,
+  type PdfFormState,
+  type SetPdfField,
+} from "./options";
 import {
   loadPdfPresets,
   presetChoices,
@@ -60,7 +72,10 @@ import {
   withPreset,
   withSavedPreset,
   type Preset,
+  type PresetOptions,
 } from "./presets";
+import { settingsOf } from "./run";
+import { useOutputColour } from "./use-output-colour";
 
 export interface PdfJobForm {
   form: PdfFormState;
@@ -74,8 +89,16 @@ export interface PdfJobForm {
   setNaming: (name: string | null) => void;
   applyPreset: (id: string) => void;
   savePreset: (name: string) => void;
+  /** Ask for a profile file: its settings are the job, saved as a preset
+   *  under the file's name. */
+  openProfile: () => Promise<void>;
+  /** Hand the options out as a profile file, which `paged export --profile`
+   *  reads. */
+  saveProfile: () => void;
+  /** Why the profile file last asked for was not opened. */
+  profileProblem: string | null;
   /** The registered profile names: the X-4 output-intent choices. */
-  profiles: string[];
+  profiles: readonly string[];
   doc: PdfDocumentFacts;
   /** The export's own check of the options, and the file's facts. */
   checks: ReadinessCheck[];
@@ -84,10 +107,22 @@ export interface PdfJobForm {
   warnings: number;
 }
 
+/** Why `file` is no profile, in words. */
+function problemWords(
+  strings: Pick<Strings, "t">,
+  file: string,
+  problem: PdfProfileProblem,
+): string {
+  return problem.kind === "notAProfile"
+    ? strings.t(EXPORT_PDF.profileNotOne, { file })
+    : problem.kind === "unknownOption"
+      ? strings.t(EXPORT_PDF.profileOption, { file, option: problem.option })
+      : strings.t(EXPORT_PDF.profileBase, { file, profile: problem.profile });
+}
+
 export function usePdfJobForm(): PdfJobForm {
   const strings = useStrings();
   const scope = useEditorScope();
-  const client = useCanvasClient();
   const { handle, sourceName } = useDocument();
   const meta = useDocumentMeta();
   const stats = useDocumentStats();
@@ -117,12 +152,8 @@ export function usePdfJobForm(): PdfJobForm {
     setPresetId(job.preset === "custom" ? "" : job.preset);
   }
   const [naming, setNaming] = useState<string | null>(null);
-  // The profiles the engine holds already (a host's, or one loaded in
-  // Color settings before the form opened), and those registered while
-  // it is open.
-  const [profiles, setProfiles] = useState<string[]>(() => [
-    ...client.colorProfileNames(),
-  ]);
+  const colour = useOutputColour();
+  const { profiles } = colour;
   const [standardSeeded, setStandardSeeded] = useState(false);
 
   // The print-output facts (ADR 266): the Export Center's pill and this
@@ -135,8 +166,8 @@ export function usePdfJobForm(): PdfJobForm {
     links,
     stats,
     sourceName,
+    profiles,
   });
-  const { print } = doc;
 
   // Finding PN-305 (UX audit F-11): the form opens on the strictest
   // standard the document can meet — PDF/X-4 when its working space has
@@ -162,20 +193,9 @@ export function usePdfJobForm(): PdfJobForm {
     }));
   }
 
-  // Registered profile names — the X-4 output-intent choices.
-  useEffect(() => {
-    const off = client.subscribe((msg) => {
-      if (msg.kind === "colorProfileRegistered") {
-        const name = (msg.payload as { name: string }).name;
-        setProfiles((prev) => (prev.includes(name) ? prev : [...prev, name]));
-      }
-    });
-    return off;
-  }, [client]);
-
   // A change is the job's at once: the other surface shows it.
   const set: SetPdfField = (key, value) => {
-    const next = { ...form, [key]: value };
+    const next = withField(form, key, value);
     setPresetId("");
     setForm(next);
     setOutputJob(scope, { preset: "custom", name: null, form: next });
@@ -186,20 +206,49 @@ export function usePdfJobForm(): PdfJobForm {
     const preset = allPresets.find((p) => p.id === id);
     setPresetId(id);
     if (!preset) return;
-    const next = withPreset(form, preset.fields, print, profiles);
+    const next = withPreset(form, preset.options, colour);
     setForm(next);
     setOutputJob(scope, { preset: id, name: preset.name, form: next });
   };
-  const savePreset = (name: string) => {
+  // The saved preset is the output job now, under its name.
+  const keepPreset = (
+    name: string,
+    options: PresetOptions,
+    next: PdfFormState,
+  ) => {
     const clean = name.trim();
     if (!clean) return;
-    const next = withSavedPreset(presets, clean, form);
-    setPresets(next);
-    storePdfPresets(scope, next);
+    const kept = withSavedPreset(presets, clean, options);
+    setPresets(kept);
+    storePdfPresets(scope, kept);
     setPresetId(`user:${clean}`);
     setNaming(null);
-    // The saved preset is the output job now, under its name.
-    setOutputJob(scope, { preset: `user:${clean}`, name: clean, form });
+    setForm(next);
+    setOutputJob(scope, { preset: `user:${clean}`, name: clean, form: next });
+  };
+  const savePreset = (name: string) => keepPreset(name, settingsOf(form), form);
+  const [profileProblem, setProfileProblem] = useState<string | null>(null);
+  const openProfile = async () => {
+    const [file] = await chooseFiles({ accept: [".json", "application/json"] });
+    if (!file) return;
+    const { options, problem } = readPdfProfile(await file.text());
+    setProfileProblem(
+      problem ? problemWords(strings, file.name, problem) : null,
+    );
+    if (options)
+      keepPreset(
+        file.name.replace(/\.json$/i, ""),
+        options,
+        withPreset(form, options, colour),
+      );
+  };
+  const saveProfile = () => {
+    const name = presetId.slice(presetId.indexOf(":") + 1) || "profile";
+    downloadFile(
+      writePdfProfile(settingsOf(form)),
+      `${name}.json`,
+      "application/json",
+    );
   };
 
   const checks = pdfReadiness(form, doc);
@@ -212,6 +261,9 @@ export function usePdfJobForm(): PdfJobForm {
     setNaming,
     applyPreset,
     savePreset,
+    openProfile,
+    saveProfile,
+    profileProblem,
     profiles,
     doc,
     checks,

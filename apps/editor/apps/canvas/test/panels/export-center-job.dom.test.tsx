@@ -24,6 +24,7 @@
 // write-back (a workbook's .xlsx) only once a document of that kind was
 // opened in this editor.
 
+import { PDF_PROFILES } from "@paged-media/helpers";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { waitFor } from "@testing-library/react";
@@ -159,7 +160,10 @@ describe("Export center (paged.export-center)", () => {
 
     // A print publication's job, saved as Press edition in its settings.
     await h.act(() => setSelectedExportTarget(h.scope, "pdf-x4"));
-    await h.choose(inSettings(h, "[data-export-preset]")!, "builtin:press");
+    await h.choose(
+      inSettings(h, "[data-export-preset]")!,
+      "builtin:print-marks",
+    );
     await h.click(inSettings(h, "[data-export-preset-save]")!);
     await h.user.type(
       inSettings(h, "[data-export-preset-name]")!,
@@ -187,12 +191,7 @@ describe("Export center (paged.export-center)", () => {
       [...h.root.querySelectorAll("[data-export-other-job]")].map((r) =>
         r.getAttribute("data-export-other-job"),
       ),
-    ).toEqual([
-      "builtin:press",
-      "builtin:coated",
-      "builtin:print",
-      "builtin:screen",
-    ]);
+    ).toEqual(PDF_PROFILES.map((p) => `builtin:${p.name}`));
 
     // The groups, in order; Source offers no workbook while none is open.
     expect(
@@ -317,7 +316,10 @@ describe("Export center (paged.export-center)", () => {
     // Color section fixes it (Direct Layout 19.04).
     const shown = h.spyCommand("paged.file.publicationSetup");
     await h.act(() => setSelectedExportTarget(h.scope, "pdf-x4"));
-    await h.choose(inSettings(h, "[data-export-preset]")!, "builtin:press");
+    await h.choose(
+      inSettings(h, "[data-export-preset]")!,
+      "builtin:print-marks",
+    );
     await h.click(inCenter(h, '[data-cockpit-action="export-job-review"]')!);
     expect(shown).toEqual([{ section: "color" }]);
   });

@@ -290,8 +290,8 @@ describe("guided export: kit controls and presets (UX audit F-12)", () => {
     );
     expect(stored).toHaveLength(1);
     expect(stored[0].name).toBe("Web proof");
-    expect(stored[0].fields.downsample).toBe("150");
-    expect(stored[0].fields.pageScope).toBeUndefined();
+    expect(stored[0].options.downsamplePpi).toBe(150);
+    expect(stored[0].options.pageFrom).toBeUndefined();
     expect(
       [...q<HTMLSelectElement>("select[data-export-preset]")!.options].map(
         (o) => o.textContent,

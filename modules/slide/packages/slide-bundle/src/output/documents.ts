@@ -27,6 +27,7 @@
 // replace the open one; so the slides are rasters here, at `dpi`, and File
 // ▸ Export PDF stays the vector export of the slides one to a page.
 
+import { pageSize } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import {
@@ -42,8 +43,8 @@ export const HANDOUT_COUNTS = [1, 2, 3, 4, 6, 9] as const;
 
 /** Paper sizes, pt, portrait. */
 export const PAPER = {
-  letter: [612, 792],
-  a4: [595.28, 841.89],
+  letter: pageSize("letter"),
+  a4: pageSize("a4"),
 } as const;
 export type Paper = keyof typeof PAPER;
 

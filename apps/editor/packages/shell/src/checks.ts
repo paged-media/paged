@@ -55,6 +55,14 @@ export {
 } from "./state/check-results";
 export { runPdfCheck } from "./state/pdf-check";
 export { pdfDocumentFacts } from "./chrome/export-pdf/facts";
+export { formStandardLabel } from "./chrome/export-pdf/options";
+export { presetStandardLabel } from "./chrome/export-pdf/presets";
+export {
+  useColorProfileNames,
+  useOutputColour,
+} from "./chrome/export-pdf/use-output-colour";
+export { customBleedPt } from "./lib/export-readiness";
+export { isPdfX, type PdfStandard } from "./lib/print-output";
 export {
   effectiveOutputJob,
   linkState,

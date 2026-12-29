@@ -123,7 +123,7 @@ describe("Preflight: Check", () => {
     const h = await mount();
     await h.act(() =>
       setOutputJob(h.scope, {
-        preset: "builtin:press",
+        preset: "builtin:print-marks",
         name: "Press edition",
         form: { ...readOutputJob(h.scope).form, standard: "pdfx4" },
       }),

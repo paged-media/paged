@@ -958,14 +958,21 @@ pub fn template_values(parsed: serde_json::Value) -> Result<Vec<TemplateFieldVal
     }
 }
 
-/// Page sizes worth not making the caller look up, in points.
+/// Millimetres in points.
+const fn mm(length: f32) -> f32 {
+    length * 72.0 / 25.4
+}
+
+/// Page sizes worth not making the caller look up, in points: the ISO ones
+/// are whole millimetres, as InDesign writes them.
 pub const PAGE_SIZES: &[(&str, f32, f32)] = &[
     ("letter", 612.0, 792.0),
     ("legal", 612.0, 1008.0),
     ("tabloid", 792.0, 1224.0),
-    ("a3", 841.89, 1190.55),
-    ("a4", 595.28, 841.89),
-    ("a5", 419.53, 595.28),
+    ("a2", mm(420.0), mm(594.0)),
+    ("a3", mm(297.0), mm(420.0)),
+    ("a4", mm(210.0), mm(297.0)),
+    ("a5", mm(148.0), mm(210.0)),
 ];
 
 /// A page size: a name of [`PAGE_SIZES`] (any case) or `WIDTHxHEIGHT` in

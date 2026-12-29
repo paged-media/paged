@@ -150,14 +150,21 @@ fn create_guides(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
     }))
 }
 
-/// `paged.moveGuide(guideId, position, pageId?)`: along its page, or onto
-/// another one.
+/// `paged.moveGuide(guideId, position, pageId?)`: `false` when the guide is
+/// locked or gone; a page the guide cannot go to is an error.
 fn move_guide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    apply_items(&Mutation::MoveGuide {
+    let page = read::<Option<String>>(args, 2, "pageId", ctx)?.map(PageId);
+    let to_page = page.is_some();
+    let mutation = Mutation::MoveGuide {
         guide_id: read(args, 0, "guideId", ctx)?,
         position: read(args, 1, "position", ctx)?,
-        page: read::<Option<String>>(args, 2, "pageId", ctx)?.map(PageId),
-    })
+        page,
+    };
+    if to_page {
+        apply_items(&mutation)
+    } else {
+        Ok(apply_bool(&mutation))
+    }
 }
 
 /// `paged.moveSwatchesToGroup(swatches, { group? | newGroup? }?)`.
