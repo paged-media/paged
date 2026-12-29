@@ -163,13 +163,13 @@ export function PixelViewSection({ session }: { session: ImageSession }) {
             }}
           />
           <div style={{ ...row, borderBottom: "none" }}>
-            <label style={{ font: `11px ${font.sans}` }}>
+            <label style={{ font: `var(--dock-text-2, 13px) ${font.sans}` }}>
               {t(M.zoom)}{" "}
               <FieldSelect
                 data-pixel-view-zoom
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
-                style={{ font: `11px ${font.sans}` }}
+                className="pg-select"
               >
                 {PIXEL_ZOOMS.map((z) => (
                   <option key={z} value={z}>{`${z * 100} %`}</option>

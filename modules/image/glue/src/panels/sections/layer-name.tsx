@@ -57,7 +57,8 @@ export function LayerName({
         // The field exists because the user asked to rename: it takes focus.
         autoFocus
         value={draft}
-        style={{ flex: 1, minWidth: 0, font: "inherit" }}
+        className="pg-input"
+        style={{ flex: 1, minWidth: 0 }}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => end(true, false)}

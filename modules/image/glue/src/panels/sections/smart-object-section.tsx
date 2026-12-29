@@ -154,7 +154,7 @@ export function SmartObjectSection({
       {nested ? (
         <div style={box} data-image-smart-nested>
           <div style={note}>{t(M.nested, { name: nested })}</div>
-          <div style={row}>
+          <div className="pg-row">
             <button
               type="button"
               data-image-smart-save-close
@@ -174,7 +174,7 @@ export function SmartObjectSection({
           </div>
         </div>
       ) : null}
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-make-smart
@@ -186,13 +186,13 @@ export function SmartObjectSection({
         <span style={mono}>{t(isSmart ? M.smart : M.pixels)}</span>
       </div>
       {info ? (
-        <div style={row} data-image-smart-source>
+        <div className="pg-row" data-image-smart-source>
           <span>{t(M.source)}</span>
           <span style={mono}>{sourceText(info)}</span>
         </div>
       ) : null}
       {info ? (
-        <div style={row}>
+        <div className="pg-row">
           <button
             type="button"
             data-image-smart-edit-contents
@@ -235,7 +235,7 @@ export function SmartObjectSection({
           </button>
         </div>
       ) : null}
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-smart-scale">{t(M.scale)}</label>
         <Slider
           id="pg-image-smart-scale"
@@ -267,7 +267,7 @@ export function SmartObjectSection({
       {info?.warped ? <div style={note}>{t(M.warped)}</div> : null}
       {info ? (
         <div data-image-smart-filters>
-          <div style={row}>
+          <div className="pg-row">
             <Checkbox
               label={t(M.filters)}
               checked={filters?.enabled ?? true}
@@ -277,7 +277,11 @@ export function SmartObjectSection({
             />
           </div>
           {(filters?.filters ?? []).map((f, i) => (
-            <div style={row} key={`${i}-${f.id}`} data-image-smart-filter={i}>
+            <div
+              className="pg-row"
+              key={`${i}-${f.id}`}
+              data-image-smart-filter={i}
+            >
               <Checkbox
                 label={null}
                 checked={f.enabled}
@@ -353,7 +357,7 @@ export function SmartObjectSection({
             </div>
           ))}
           {filters ? (
-            <div style={row} data-image-smart-filter-mask>
+            <div className="pg-row" data-image-smart-filter-mask>
               <Checkbox
                 label={t(M.mask)}
                 checked={filters.maskEnabled}
@@ -426,7 +430,7 @@ export function SmartTransformDialog({
 }) {
   const [f, setF] = useState<TransformFields>({ ...IDENTITY_FIELDS });
   const field = (k: keyof TransformFields, label: string) => (
-    <div style={row} key={k}>
+    <div className="pg-row" key={k}>
       <span>{t(label)}</span>
       <NumberField
         step={k.startsWith("scale") ? 1 : 0.1}
@@ -456,7 +460,7 @@ export function SmartTransformDialog({
       {field("skewY", D.skewY)}
       {field("moveX", D.moveX)}
       {field("moveY", D.moveY)}
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-smart-tx-flip-h

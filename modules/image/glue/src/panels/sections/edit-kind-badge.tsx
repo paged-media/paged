@@ -35,7 +35,7 @@ import {
  *  the canvas draws a preview, so the difference reads before the word. */
 function chip(destructive: boolean) {
   return {
-    font: `10px ${font.sans}`,
+    font: `var(--dock-text-3, 12px) ${font.sans}`,
     lineHeight: "14px",
     padding: "0 5px",
     borderRadius: 3,

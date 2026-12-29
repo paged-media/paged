@@ -34,16 +34,6 @@ import type {
   RefreshReviewMethods,
 } from "../refresh-review";
 
-const row: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  flexWrap: "wrap",
-};
-const muted: CSSProperties = {
-  color: "var(--pg-muted-fg, #5b5b57)",
-  fontSize: 12,
-};
 const cell: CSSProperties = { padding: "2px 6px", verticalAlign: "top" };
 const mono: CSSProperties = { fontFamily: "var(--pg-font-mono, monospace)" };
 
@@ -118,11 +108,16 @@ export function RefreshReview({
   return (
     <div data-data-refresh-rows={rows.length} style={{ width: "100%" }}>
       {rows.length === 0 ? (
-        <span role="status" style={muted}>
+        <span role="status" className="pg-panel-note">
           {t(REVIEW.nothing)}
         </span>
       ) : (
-        <table style={{ borderCollapse: "collapse", fontSize: 12 }}>
+        <table
+          style={{
+            borderCollapse: "collapse",
+            fontSize: "var(--dock-text, 14px)",
+          }}
+        >
           <thead>
             <tr>
               <th style={cell}>{t(REVIEW.field)}</th>
@@ -138,7 +133,9 @@ export function RefreshReview({
                 <td style={cell}>{p.current ?? ""}</td>
                 <td style={cell}>
                   {p.incoming ?? ""}
-                  {why(p) ? <div style={muted}>{why(p)}</div> : null}
+                  {why(p) ? (
+                    <div className="pg-panel-note">{why(p)}</div>
+                  ) : null}
                 </td>
                 <td style={cell}>
                   <FieldSelect
@@ -161,7 +158,7 @@ export function RefreshReview({
           </tbody>
         </table>
       )}
-      <div style={row}>
+      <div className="pg-row">
         {rows.length > 0 ? (
           <button
             type="button"

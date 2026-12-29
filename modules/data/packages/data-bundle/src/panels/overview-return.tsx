@@ -141,18 +141,18 @@ export function OverviewReturn({
 
   return (
     <section style={card} data-data-from-overview={from}>
-      <div style={row}>
-        <span style={note}>{t(M.fromOverview)}</span>
+      <div className="pg-row">
+        <span className="pg-panel-note">{t(M.fromOverview)}</span>
         <strong data-data-from-overview-name>{idOf(from)}</strong>
       </div>
       {binding && (
         <>
-          <span style={note} data-data-from-overview-reads>
+          <span className="pg-panel-note" data-data-from-overview-reads>
             {t(M.readsFrom, { expr: binding.expr, query: binding.query })}
           </span>
           {binding.frame ? (
-            <div style={row}>
-              <span style={note} data-data-from-overview-frame>
+            <div className="pg-row">
+              <span className="pg-panel-note" data-data-from-overview-frame>
                 {t(M.inFrame, {
                   frame: binding.frame.name,
                   page: binding.frame.page,
@@ -167,11 +167,11 @@ export function OverviewReturn({
               </button>
             </div>
           ) : (
-            <span style={note}>{t(M.notPlaced)}</span>
+            <span className="pg-panel-note">{t(M.notPlaced)}</span>
           )}
         </>
       )}
-      <div style={row}>
+      <div className="pg-row">
         <button type="button" data-data-back-to-overview onClick={back}>
           {t(M.backToOverview)}
         </button>
@@ -187,15 +187,4 @@ const card: CSSProperties = {
   padding: space[2],
   border: "1px solid var(--pg-border, #d0d5dd)",
   borderRadius: 6,
-};
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  alignItems: "center",
-  flexWrap: "wrap",
-};
-const note: CSSProperties = {
-  margin: 0,
-  fontSize: 12,
-  color: "var(--pg-muted-fg)",
 };

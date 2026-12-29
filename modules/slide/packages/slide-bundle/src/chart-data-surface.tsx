@@ -97,7 +97,7 @@ export function makeChartDataSurface(
           flexDirection: "column",
           background: color.bg,
           color: color.fg,
-          font: "11px var(--font-sans)",
+          font: "var(--dock-text-2, 13px) var(--font-sans)",
           border: `1px solid ${color.border}`,
           boxSizing: "border-box",
           outline: "none",

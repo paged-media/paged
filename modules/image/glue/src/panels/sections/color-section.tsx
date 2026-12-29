@@ -14,7 +14,7 @@ import {
   type EyedropperOptions,
 } from "../../color-state";
 import type { ImageSession } from "../../session";
-import { mono, note, row, sectionTitle } from "./styles";
+import { mono, note, sectionTitle } from "./styles";
 import { color, FieldSelect } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -107,19 +107,19 @@ export function ColorSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-fg">{t(M.foreground)}</label>
         <span style={swatch(colors.fg)} data-image-fg-swatch />
         {picker("fg", colors.fg)}
         <span style={mono}>{toHex(colors.fg)}</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-bg">{t(M.background)}</label>
         <span style={swatch(colors.bg)} data-image-bg-swatch />
         {picker("bg", colors.bg)}
         <span style={mono}>{toHex(colors.bg)}</span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-swap-colors
@@ -142,8 +142,10 @@ export function ColorSection({
           {t(M.fill)}
         </button>
       </div>
-      <div style={row}>
-        <label htmlFor="pg-image-gradient-kind">{t(M.gradientTool)}</label>
+      <div className="pg-field">
+        <label className="pg-field-name" htmlFor="pg-image-gradient-kind">
+          {t(M.gradientTool)}
+        </label>
         <FieldSelect
           id="pg-image-gradient-kind"
           data-image-gradient-kind
@@ -165,8 +167,10 @@ export function ColorSection({
           <div style={sectionTitle}>{t(M.eyedropper)}</div>
           {/* The sample size is the host Eyedropper's own option; what it
               reads inside the image (one layer or all) is the image's. */}
-          <div style={row}>
-            <label htmlFor="pg-image-sample-source">{t(M.sample)}</label>
+          <div className="pg-field">
+            <label className="pg-field-name" htmlFor="pg-image-sample-source">
+              {t(M.sample)}
+            </label>
             <FieldSelect
               id="pg-image-sample-source"
               data-image-sample-source
@@ -192,7 +196,7 @@ export function ColorSection({
             </div>
           ) : (
             samplers.map((sm) => (
-              <div key={sm.id} style={row} data-image-sampler={sm.id}>
+              <div key={sm.id} className="pg-row" data-image-sampler={sm.id}>
                 <span style={mono}>
                   {t(M.samplerAt, { id: sm.id, x: sm.at[0], y: sm.at[1] })}
                 </span>
@@ -222,7 +226,7 @@ export function ColorSection({
             ))
           )}
           {samplers.length > 0 && (
-            <div style={row}>
+            <div className="pg-row">
               <button
                 type="button"
                 data-image-samplers-clear

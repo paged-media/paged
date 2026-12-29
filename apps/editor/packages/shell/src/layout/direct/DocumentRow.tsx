@@ -392,7 +392,7 @@ const rowStyle: CSSProperties = {
   background: "var(--pg-frame)",
   color: "var(--pg-text-primary)",
   borderBottom: "1px solid var(--pg-group-perimeter)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 };
 
 const crumbsStyle: CSSProperties = {
@@ -446,7 +446,7 @@ const chooserStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

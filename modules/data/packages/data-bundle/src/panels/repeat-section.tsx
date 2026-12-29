@@ -37,14 +37,11 @@ import { selectedGroup, type RepeatResult } from "../repeat";
 import type { DataSourceSession } from "../session";
 import { RepeatPictures } from "./repeat-pictures";
 
-const row = {
-  display: "flex",
-  gap: space[2],
-  flexWrap: "wrap",
-  alignItems: "center",
-} as const;
-
-const note = { color: color.mutedFg, fontSize: "11px", lineHeight: 1.5 };
+const note = {
+  color: color.mutedFg,
+  fontSize: "var(--dock-text-2, 13px)",
+  lineHeight: 1.5,
+};
 const list = { ...note, margin: 0, paddingLeft: space[4] } as const;
 
 const pt = (v: number): number => Math.round(v * 10) / 10;
@@ -159,15 +156,15 @@ export function RepeatSection(props: {
 
   return (
     <div data-data-repeat title={t(M.sectionTitle)}>
-      <div style={row}>
+      <div className="pg-row">
         <strong>{t(M.section)}</strong>
         {group ? (
           <span data-data-repeat-group>{t(M.group, { group })}</span>
         ) : (
-          <span style={note}>{t(M.selectGroup)}</span>
+          <span className="pg-panel-note">{t(M.selectGroup)}</span>
         )}
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label data-data-repeat-columns>
           {t(M.columns)}{" "}
           <host.widgets.NumericField
@@ -245,7 +242,7 @@ export function RepeatSection(props: {
         </button>
       </div>
       {message && (
-        <p style={note} data-data-repeat-msg>
+        <p className="pg-panel-note" data-data-repeat-msg>
           {message}
         </p>
       )}

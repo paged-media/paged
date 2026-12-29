@@ -377,7 +377,7 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
         display: "flex",
         justifyContent: "space-between",
         gap: space[2],
-        fontSize: 11.5,
+        fontSize: "var(--dock-text-2)",
       }}
     >
       <span style={{ fontWeight: 600 }}>{label}</span>
@@ -391,7 +391,7 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
       aria-label={strings.t(PREVIEW.title)}
       style={{ display: "grid", gap: space[2] }}
     >
-      <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PREVIEW.title)}</h3>
+      <h3 className="pg-panel-heading">{strings.t(PREVIEW.title)}</h3>
       {setting(
         strings.t(PREVIEW.width),
         <FieldSelect
@@ -414,7 +414,13 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
         strings.t(PREVIEW.fields, { count: rows.length }),
       )}
       {setting(strings.t(PREVIEW.locked), strings.t(PREVIEW.lockedValue))}
-      <label style={{ display: "grid", gap: space[1], fontSize: 11.5 }}>
+      <label
+        style={{
+          display: "grid",
+          gap: space[1],
+          fontSize: "var(--dock-text-2)",
+        }}
+      >
         <span style={{ fontWeight: 600 }}>{strings.t(PREVIEW.situation)}</span>
         <FieldSelect
           data-customer-preview-situation
@@ -430,7 +436,9 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
           <option value="camera">{strings.t(PREVIEW.cameraDeclined)}</option>
         </FieldSelect>
       </label>
-      <div style={{ color: "var(--pg-muted-fg)", fontSize: 11 }}>
+      <div
+        style={{ color: "var(--pg-muted-fg)", fontSize: "var(--dock-text-2)" }}
+      >
         {strings.t(PREVIEW.note)}
       </div>
       <div style={{ display: "flex", gap: space[2] }}>
@@ -438,7 +446,7 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
           type="button"
           data-customer-preview-test
           disabled={!side || !situation}
-          style={{ fontWeight: 600 }}
+
           onClick={() => void testCase()}
         >
           {strings.t(PREVIEW.test)}
@@ -451,7 +459,9 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
         {problem}
       </StatusLine>
       {side ? null : problem ? null : (
-        <div style={{ fontSize: 11.5 }}>{strings.t(PREVIEW.opening)}</div>
+        <div style={{ fontSize: "var(--dock-text-2)" }}>
+          {strings.t(PREVIEW.opening)}
+        </div>
       )}
       {side ? (
         <div
@@ -487,7 +497,7 @@ export function CustomerPreview({ onExit }: { onExit(): void }): ReactElement {
       {orders.length > 0 ? (
         <div
           data-customer-preview-orders={orders.length}
-          style={{ fontSize: 11.5 }}
+          style={{ fontSize: "var(--dock-text-2)" }}
         >
           {strings.t(PREVIEW.orders, { count: orders.length })}
         </div>

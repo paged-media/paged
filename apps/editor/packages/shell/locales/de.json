@@ -576,6 +576,7 @@
   "shell.field.target": "Ziel",
   "shell.field.type": "Typ",
   "shell.field.typeInferred": "Typ abgeleitet",
+  "shell.bind.mode": "So ist der Wert verknüpft",
   "shell.bind.title": "{property} an Daten binden",
   "shell.bind.query": "Datensätze",
   "shell.bind.modeField": "Feld",

@@ -64,8 +64,6 @@ export const R = defineMessages("app.fontReplace", {
   oneStep: "Every use changes in one step; Undo puts them back.",
 });
 
-const INPUT =
-  "h-[28px] w-full rounded-[6px] border border-input bg-background px-2 text-[12px] text-foreground";
 const MUTED = { color: "var(--pg-muted-fg)", lineHeight: 1.45 };
 
 /** Pages by folio, as a list ("6 and 14"). */
@@ -117,7 +115,7 @@ export function FontReplace({
           <CockpitRow label={strings.t(R.replaceWith)}>
             <FieldSelect
               data-font-replace-with=""
-              className={INPUT}
+              className="pg-select w-full"
               value={faceKey(by)}
               onChange={(e) => setPick(e.target.value)}
             >
@@ -170,11 +168,10 @@ export function FontReplace({
         </>
       )}
       <div className="flex justify-end gap-[5px] pb-1">
-        <CockpitBtn sm testId="font-replace-cancel" onClick={onClose}>
+        <CockpitBtn testId="font-replace-cancel" onClick={onClose}>
           {strings.t(R.cancel)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           primary
           testId="font-replace-apply"
           disabled={!mutation || !p || p.refused !== null}

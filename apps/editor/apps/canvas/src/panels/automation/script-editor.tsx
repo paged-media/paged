@@ -314,9 +314,12 @@ export function ScriptEditorPanel(_: PanelProps) {
   };
 
   return (
-    <div className="flex flex-col h-full text-sm" data-script-editor="ready">
+    <div
+      className="flex h-full flex-col gap-2 p-3 text-ui"
+      data-script-editor="ready"
+    >
       <form
-        className="flex items-center gap-1 p-1 border-b border-input"
+        className="pg-row flex-wrap"
         data-script-ask
         onSubmit={(e) => {
           e.preventDefault();
@@ -329,14 +332,14 @@ export function ScriptEditorPanel(_: PanelProps) {
           placeholder={strings.t(M.askPlaceholder)}
           aria-label={strings.t(M.askLabel)}
           disabled={asking !== null}
-          className="flex-1 min-w-0 text-xs px-2 py-1 rounded bg-background border border-input outline-none focus:ring-1 focus:ring-ring"
+          className="pg-input min-w-0 flex-[1_0_160px]"
           data-script-ask-input
         />
         {asking ? (
           <button
             type="button"
             onClick={() => asking.abort()}
-            className="px-2 py-0.5 rounded hover:bg-muted/60 text-xs"
+            className="pg-outline-button"
             data-action="ask-stop"
           >
             {strings.t(M.stop)}
@@ -346,13 +349,13 @@ export function ScriptEditorPanel(_: PanelProps) {
             type="submit"
             disabled={!ask.trim() || running || offline || pending !== null}
             title={offline ? aiUnavailableText() : undefined}
-            className="px-2 py-0.5 rounded hover:bg-muted/60 disabled:opacity-50 text-xs"
+            className="pg-outline-button"
             data-action="ask"
           >
             {strings.t(M.ask)}
           </button>
         )}
-        <PoweredByClaude size={10} />
+        <PoweredByClaude />
       </form>
       {pending ? (
         <div className="pt-2" data-script-consent>
@@ -375,39 +378,30 @@ export function ScriptEditorPanel(_: PanelProps) {
         </div>
       ) : null}
       {offline ? (
-        <div
-          role="status"
-          data-script-ai-unavailable
-          className="px-2 py-1 text-xs text-muted-foreground border-b border-input"
-        >
+        <div role="status" data-script-ai-unavailable className="pg-panel-note">
           {aiUnavailableText()}
         </div>
       ) : null}
-      <div className="flex items-center justify-between p-1 border-b border-input">
-        <span className="text-xs text-muted-foreground px-1">
-          {strings.t(M.engine)}
-        </span>
+      <div className="pg-row pg-row-apart">
+        <span className="pg-panel-note">{strings.t(M.engine)}</span>
         <button
           type="button"
           onClick={() => void run()}
           disabled={running || asking !== null}
-          className="px-2 py-0.5 rounded hover:bg-muted/60 disabled:opacity-50"
+          className="pg-outline-button pg-primary-button"
           data-action="run"
         >
           {running ? strings.t(M.running) : strings.t(M.run)}
         </button>
       </div>
-      <div
-        className="px-2 py-1 text-xs text-muted-foreground border-b border-input"
-        data-script-undo-limit
-      >
+      <div className="pg-panel-note" data-script-undo-limit>
         {strings.t(M.undoLimit)}
       </div>
       <FieldTextarea
         aria-label={strings.t(M.source)}
         value={source}
         onChange={(e) => setSource(e.target.value)}
-        className="font-mono text-xs p-2 flex-1 min-h-0 bg-background outline-none focus:ring-1 focus:ring-ring resize-none border-b border-input"
+        className="pg-input min-h-[120px] flex-1 resize-none font-mono"
         spellCheck={false}
         data-script-source
         onKeyDown={(e) => {
@@ -421,7 +415,7 @@ export function ScriptEditorPanel(_: PanelProps) {
       />
       <div
         ref={logRef}
-        className="font-mono text-xs p-2 overflow-y-auto bg-muted/30 max-h-48"
+        className="max-h-48 overflow-y-auto rounded-[4px] bg-muted/30 p-2 font-mono text-note"
         data-script-log
       >
         {log.length === 0 ? (
@@ -430,7 +424,7 @@ export function ScriptEditorPanel(_: PanelProps) {
           </div>
         ) : (
           log.map((entry, i) => (
-            <div key={i} className="border-b border-input/30 mb-1 pb-1">
+            <div key={i} className="pg-rule-bottom mb-1 pb-1">
               {entry.note && (
                 <div className="whitespace-pre-wrap font-sans" data-script-note>
                   {entry.note}

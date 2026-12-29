@@ -43,7 +43,7 @@
 // replayed. Both are listed under Skipped edits with their count; a drag's
 // row offers "Include in replay", which makes its step part of the run.
 
-import { Fragment, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import { ActionParams, ActionPreview, StepValues } from "./actions-preview";
 
@@ -280,7 +280,7 @@ export function ActionsPanel(_: PanelProps) {
       />
 
       {/* ── record / stop ─────────────────────────────────────── */}
-      <div style={{ padding: "0 14px 12px" }}>
+      <div style={{ padding: "0 12px 12px" }}>
         {recording ? (
           <div
             data-actions-recording
@@ -290,7 +290,7 @@ export function ActionsPanel(_: PanelProps) {
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 12, marginBottom: 8 }}>
+            <div style={{ fontSize: "var(--dock-text)", marginBottom: 8 }}>
               <span data-actions-step-count>{recording.steps.length}</span>{" "}
               {strings.t(
                 recording.steps.length === 1 ? M.capturedOne : M.capturedOther,
@@ -305,13 +305,14 @@ export function ActionsPanel(_: PanelProps) {
               onChange={(e) => setName(e.target.value)}
               placeholder={strings.t(M.namePlaceholder)}
               data-actions-name
-              style={inputStyle}
+              className="pg-input"
+              style={{ width: "100%", marginTop: 8 }}
             />
             <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-              <CockpitBtn primary sm onClick={stop} testId="actions-stop">
+              <CockpitBtn primary onClick={stop} testId="actions-stop">
                 {strings.t(M.stop)}
               </CockpitBtn>
-              <CockpitBtn sm onClick={actions.cancelRecording}>
+              <CockpitBtn onClick={actions.cancelRecording}>
                 {strings.t(M.discard)}
               </CockpitBtn>
             </div>
@@ -320,17 +321,16 @@ export function ActionsPanel(_: PanelProps) {
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             <CockpitBtn
               primary
-              sm
+
               onClick={actions.startRecording}
               testId="actions-record"
             >
               {strings.t(M.record)}
             </CockpitBtn>
-            <CockpitBtn sm onClick={() => fileRef.current?.click()}>
+            <CockpitBtn onClick={() => fileRef.current?.click()}>
               {strings.t(M.import)}
             </CockpitBtn>
             <CockpitBtn
-              sm
               disabled={actions.actions.length === 0}
               onClick={() =>
                 download(
@@ -358,7 +358,7 @@ export function ActionsPanel(_: PanelProps) {
           <div
             style={{
               ...MUTED,
-              fontSize: 11,
+              fontSize: "var(--dock-text-2)",
               marginTop: 8,
               color: "var(--status-error)",
             }}
@@ -369,7 +369,7 @@ export function ActionsPanel(_: PanelProps) {
         {notice && (
           <div
             data-actions-notice
-            style={{ ...MUTED, fontSize: 11, marginTop: 8 }}
+            style={{ ...MUTED, fontSize: "var(--dock-text-2)", marginTop: 8 }}
           >
             {notice}
           </div>
@@ -377,9 +377,11 @@ export function ActionsPanel(_: PanelProps) {
       </div>
 
       {/* ── the list ──────────────────────────────────────────── */}
-      <div style={{ padding: "0 14px 12px" }}>
+      <div style={{ padding: "0 12px 12px" }}>
         {actions.actions.length === 0 && !recording && (
-          <div style={{ ...MUTED, fontSize: 12 }}>{strings.t(M.empty)}</div>
+          <div style={{ ...MUTED, fontSize: "var(--dock-text)" }}>
+            {strings.t(M.empty)}
+          </div>
         )}
         {actions.actions.map((action) => (
           <ActionRow
@@ -461,9 +463,15 @@ export function ActionsPanel(_: PanelProps) {
 
       {/* ── replay report ─────────────────────────────────────── */}
       {actions.lastReport && (
-        <div data-actions-report style={{ padding: "0 14px 12px" }}>
+        <div data-actions-report style={{ padding: "0 12px 12px" }}>
           <Divider />
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+          <div
+            style={{
+              fontSize: "var(--dock-text)",
+              fontWeight: 600,
+              marginBottom: 6,
+            }}
+          >
             {actions.lastReport.refusals.length > 0
               ? strings.t(M.refusedReplay, {
                   name: actions.lastReport.actionName,
@@ -476,7 +484,7 @@ export function ActionsPanel(_: PanelProps) {
               role="alert"
               data-actions-report-refusal
               style={{
-                fontSize: 11,
+                fontSize: "var(--dock-text-2)",
                 marginBottom: 3,
                 color: "var(--status-error)",
               }}
@@ -490,7 +498,7 @@ export function ActionsPanel(_: PanelProps) {
                 data-actions-rolled-back={
                   actions.lastReport.rolledBack ? "" : undefined
                 }
-                style={{ ...MUTED, fontSize: 11 }}
+                style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}
               >
                 {actions.lastReport.rolledBack
                   ? strings.t(M.rolledBack)
@@ -502,7 +510,7 @@ export function ActionsPanel(_: PanelProps) {
               key={r.index}
               data-actions-report-step
               style={{
-                fontSize: 11,
+                fontSize: "var(--dock-text-2)",
                 marginBottom: 3,
                 color: r.error ? "var(--status-error)" : "var(--pg-fg)",
               }}
@@ -514,7 +522,11 @@ export function ActionsPanel(_: PanelProps) {
           {actions.lastReport.skipped.map((s) => (
             <div
               key={s.index}
-              style={{ ...MUTED, fontSize: 11, marginBottom: 3 }}
+              style={{
+                ...MUTED,
+                fontSize: "var(--dock-text-2)",
+                marginBottom: 3,
+              }}
             >
               {s.index + 1}. {s.title} — {strings.t(M.skipped)} (
               {skipReasonLabel(s.reason)})
@@ -528,7 +540,7 @@ export function ActionsPanel(_: PanelProps) {
               keeps the honest per-mutation count. */}
           <div
             data-actions-undo
-            style={{ ...MUTED, fontSize: 11, marginTop: 6 }}
+            style={{ ...MUTED, fontSize: "var(--dock-text-2)", marginTop: 6 }}
           >
             {actions.lastReport.cancelled && (
               <div>{strings.t(M.cancelledReplay)}</div>
@@ -547,7 +559,7 @@ export function ActionsPanel(_: PanelProps) {
                     })}
           </div>
           <div style={{ marginTop: 8 }}>
-            <CockpitBtn sm onClick={actions.dismissReport}>
+            <CockpitBtn onClick={actions.dismissReport}>
               {strings.t(M.dismiss)}
             </CockpitBtn>
           </div>
@@ -555,12 +567,20 @@ export function ActionsPanel(_: PanelProps) {
       )}
 
       {/* ── the permanent scope note ──────────────────────────── */}
-      <div style={{ padding: "0 14px 16px" }}>
+      <div style={{ padding: "0 12px 16px" }}>
         <Divider />
-        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>
+        <div
+          style={{
+            fontSize: "var(--dock-text)",
+            fontWeight: 600,
+            marginBottom: 6,
+          }}
+        >
           {strings.t(M.contains)}
         </div>
-        <div style={{ ...MUTED, fontSize: 11, lineHeight: 1.55 }}>
+        <div
+          style={{ ...MUTED, fontSize: "var(--dock-text-2)", lineHeight: 1.55 }}
+        >
           {strings.t(M.recordsBefore)} <strong>{strings.t(M.commands)}</strong>
           {strings.t(M.recordsAfter)}
           {strings.t(M.fieldsRecorded)}
@@ -579,19 +599,6 @@ export function ActionsPanel(_: PanelProps) {
 }
 
 // ────────────────────────────────────────────────────────── pieces
-
-const inputStyle: CSSProperties = {
-  width: "100%",
-  marginTop: 8,
-  height: 28,
-  padding: "0 8px",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--pg-border)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  fontFamily: "var(--font-sans)",
-  fontSize: 12,
-};
 
 function Divider() {
   return (
@@ -625,7 +632,7 @@ function SkippedEdits({
   return (
     <div
       data-actions-skipped={count}
-      style={{ marginTop: 8, fontSize: 11, lineHeight: 1.5 }}
+      style={{ marginTop: 8, fontSize: "var(--dock-text-2)", lineHeight: 1.5 }}
     >
       <div style={{ fontWeight: 600 }}>
         {strings.t(M.skippedEdits, { count })}
@@ -645,15 +652,7 @@ function SkippedEdits({
             data-actions-include={index}
             title={strings.t(M.includeTitle)}
             onClick={() => onInclude(index)}
-            style={{
-              background: "none",
-              border: "1px solid var(--pg-border)",
-              borderRadius: 4,
-              color: "var(--pg-fg)",
-              cursor: "pointer",
-              fontSize: 10,
-              padding: "0 6px",
-            }}
+            className="pg-outline-button"
           >
             {strings.t(M.includeInReplay)}
           </button>
@@ -681,7 +680,7 @@ function UncapturedLine({
     <div
       data-actions-uncaptured
       style={{
-        fontSize: 11,
+        fontSize: "var(--dock-text-2)",
         color: "var(--status-review)",
         marginBottom: 6,
         lineHeight: 1.5,
@@ -739,7 +738,7 @@ function ActionRow({
             padding: 0,
             color: "var(--pg-fg)",
             fontFamily: "var(--font-sans)",
-            fontSize: 12,
+            fontSize: "var(--dock-text)",
             fontWeight: 600,
             cursor: "pointer",
           }}
@@ -748,17 +747,16 @@ function ActionRow({
         </button>
         <span
           data-actions-scope={action.scope ?? "user"}
-          style={{ ...MUTED, fontSize: 10 }}
+          style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}
         >
           {action.scope === "document"
             ? strings.t(M.scopeDocument)
             : strings.t(M.scopeUser)}
         </span>
-        <span className="pg-value" style={{ fontSize: 11 }}>
+        <span className="pg-value" style={{ fontSize: "var(--dock-text-2)" }}>
           {plan.run.length}/{action.steps.length}
         </span>
         <CockpitBtn
-          sm
           disabled={busy || plan.run.length === 0}
           onClick={onPreview}
           testId={`actions-preview-${action.id}`}
@@ -766,7 +764,6 @@ function ActionRow({
           <span title={strings.t(M.previewTitle)}>{strings.t(M.preview)}</span>
         </CockpitBtn>
         <CockpitBtn
-          sm
           disabled={busy || plan.run.length === 0}
           onClick={onPlay}
           testId={`actions-play-${action.id}`}
@@ -774,7 +771,6 @@ function ActionRow({
           {playing ? strings.t(M.playing) : strings.t(M.play)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           disabled={busy || plan.run.length === 0}
           onClick={onStep}
           testId={`actions-step-${action.id}`}
@@ -783,7 +779,7 @@ function ActionRow({
         </CockpitBtn>
       </div>
       {plan.skip.length > 0 && (
-        <div style={{ ...MUTED, fontSize: 11, marginTop: 4 }}>
+        <div style={{ ...MUTED, fontSize: "var(--dock-text-2)", marginTop: 4 }}>
           {strings.t(M.willSkip, { count: plan.skip.length })}
         </div>
       )}
@@ -830,12 +826,13 @@ function ActionDetail({
   const registries = useRegistries();
   const hasDocBound = action.steps.some((s) => s.verdict === "documentBound");
   return (
-    <div data-actions-detail={action.id} style={{ padding: "0 14px 12px" }}>
+    <div data-actions-detail={action.id} style={{ padding: "0 12px 12px" }}>
       <Divider />
       <input
         value={action.name}
         onChange={(e) => onRename(e.target.value)}
-        style={{ ...inputStyle, marginTop: 0, fontWeight: 600 }}
+        className="pg-input"
+        style={{ width: "100%", marginTop: 0 }}
         data-actions-rename
       />
 
@@ -880,7 +877,7 @@ function ActionDetail({
                     background: step.pause
                       ? "var(--status-review)"
                       : "transparent",
-                    fontSize: 8,
+                    fontSize: "var(--dock-text-3)",
                     lineHeight: 1,
                     color: "var(--pg-fg)",
                   }}
@@ -888,7 +885,7 @@ function ActionDetail({
                   {step.pause ? "❚❚" : ""}
                 </button>
                 <span
-                  style={{ fontSize: 11, flex: 1 }}
+                  style={{ fontSize: "var(--dock-text-2)", flex: 1 }}
                   title={step.command}
                   data-actions-stop-step={isStopStep(step) || undefined}
                 >
@@ -916,7 +913,7 @@ function ActionDetail({
                       borderRadius: 999,
                       color: "var(--pg-muted-fg)",
                       cursor: "pointer",
-                      fontSize: 10,
+                      fontSize: "var(--dock-text-3)",
                       padding: "0 5px",
                     }}
                   >
@@ -927,7 +924,7 @@ function ActionDetail({
                   title={verdictTitle(step.verdict)}
                   data-actions-verdict={step.verdict}
                   style={{
-                    fontSize: 10,
+                    fontSize: "var(--dock-text-3)",
                     padding: "1px 5px",
                     borderRadius: 999,
                     border: "1px solid var(--pg-border)",
@@ -945,15 +942,7 @@ function ActionDetail({
                   type="button"
                   onClick={() => onDeleteStep(i)}
                   aria-label={strings.t(M.deleteStep, { n: i + 1 })}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    color: "var(--pg-muted-fg)",
-                    cursor: "pointer",
-                    fontSize: 12,
-                    lineHeight: 1,
-                    padding: 2,
-                  }}
+                  className="pg-text-button"
                 >
                   ×
                 </button>
@@ -967,16 +956,8 @@ function ActionDetail({
       <ActionParams action={action} />
 
       {/* Editor ADR 1240 — where the action is kept. */}
-      <label
-        style={{
-          display: "flex",
-          gap: 6,
-          alignItems: "center",
-          fontSize: 11,
-          marginTop: 10,
-        }}
-      >
-        <span style={MUTED}>{strings.t(M.scopeLabel)}</span>
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.scopeLabel)}</span>
         <FieldSelect
           data-actions-scope-select
           value={action.scope ?? "user"}
@@ -986,20 +967,14 @@ function ActionDetail({
               .setScope(action.id, e.target.value as "user" | "document")
               .then(setScopeProblem);
           }}
-          style={{
-            background: "var(--pg-muted)",
-            color: "var(--pg-fg)",
-            border: "1px solid var(--chrome-divider)",
-            borderRadius: "var(--radius-sm)",
-            fontSize: 11,
-          }}
+          className="pg-select"
         >
           <option value="user">{strings.t(M.scopeUser)}</option>
           <option value="document">{strings.t(M.scopeDocument)}</option>
         </FieldSelect>
       </label>
       {(scopeProblem || !actions.documentScopeAvailable) && (
-        <div style={{ ...MUTED, fontSize: 11 }}>
+        <div style={{ ...MUTED, fontSize: "var(--dock-text-2)" }}>
           {scopeProblem ?? strings.t(M.scopeNoDocument)}
         </div>
       )}
@@ -1013,10 +988,10 @@ function ActionDetail({
           placeholder={strings.t(M.stopDefault)}
           aria-label={strings.t(M.stopMessage)}
           data-actions-stop-message
-          style={{ ...inputStyle, marginTop: 0, flex: 1 }}
+          className="pg-input"
+          style={{ width: "100%", marginTop: 0, flex: 1 }}
         />
         <CockpitBtn
-          sm
           testId="actions-insert-stop"
           onClick={() => {
             onInsertStop(
@@ -1033,7 +1008,11 @@ function ActionDetail({
       {/* Run on import — the droplet as a standing rule. */}
       <div
         data-actions-import-rule
-        style={{ marginTop: 10, fontSize: 11, color: "var(--pg-muted-fg)" }}
+        style={{
+          marginTop: 10,
+          fontSize: "var(--dock-text-2)",
+          color: "var(--pg-muted-fg)",
+        }}
       >
         <KitCheckbox
           data-actions-run-on-import
@@ -1070,7 +1049,8 @@ function ActionDetail({
           aria-label={strings.t(M.extensions)}
           placeholder="idml, xlsx, png"
           data-actions-import-extensions
-          style={{ ...inputStyle, marginTop: 4 }}
+          className="pg-input"
+          style={{ width: "100%", marginTop: 4 }}
         />
       </div>
 
@@ -1084,7 +1064,7 @@ function ActionDetail({
               display: "flex",
               gap: 6,
               alignItems: "flex-start",
-              fontSize: 11,
+              fontSize: "var(--dock-text-2)",
               marginTop: 8,
               color: "var(--pg-muted-fg)",
             },
@@ -1096,7 +1076,6 @@ function ActionDetail({
 
       <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
         <CockpitBtn
-          sm
           onClick={() => {
             void navigator.clipboard
               ?.writeText(toDemoScript(action))
@@ -1107,24 +1086,19 @@ function ActionDetail({
           {copied ? strings.t(M.copied) : strings.t(M.copyAsScript)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           testId="actions-paged-script"
           onClick={() => setScript((v) => !v)}
         >
           {script ? strings.t(M.hideScript) : strings.t(M.pagedScript)}
         </CockpitBtn>
-        <CockpitBtn sm onClick={onExport}>
-          {strings.t(M.export)}
-        </CockpitBtn>
+        <CockpitBtn onClick={onExport}>{strings.t(M.export)}</CockpitBtn>
         <CockpitBtn
-          sm
           testId="actions-batch"
           onClick={() => void registries.commands.invoke("paged.actions.batch")}
         >
           {strings.t(M.batch)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           onClick={() => {
             // One kept in the document is an edit of it, which Undo takes
             // back; one kept in this browser is gone.
@@ -1146,7 +1120,14 @@ function ActionDetail({
           against this same registry, so the steps ARE a script; the
           step list stays the primitive only because a script cannot
           carry the per-step verdicts. */}
-      <div style={{ ...MUTED, fontSize: 11, marginTop: 6, lineHeight: 1.5 }}>
+      <div
+        style={{
+          ...MUTED,
+          fontSize: "var(--dock-text-2)",
+          marginTop: 6,
+          lineHeight: 1.5,
+        }}
+      >
         {strings.t(M.copyNoteBefore)} <code>editor.runCommand(…)</code>{" "}
         {strings.t(M.copyNoteAfter)}
       </div>
@@ -1162,14 +1143,13 @@ function ActionDetail({
               background: "var(--pg-muted)",
               borderRadius: "var(--radius-sm)",
               fontFamily: "var(--font-mono)",
-              fontSize: 10.5,
+              fontSize: "var(--dock-text-3)",
               whiteSpace: "pre-wrap",
             }}
           >
             {actions.pagedScript(action.id)}
           </pre>
           <CockpitBtn
-            sm
             onClick={() =>
               void navigator.clipboard?.writeText(
                 actions.pagedScript(action.id),
@@ -1208,7 +1188,7 @@ function PlaybackBar({
         border: "1px solid var(--status-review)",
         borderRadius: "var(--radius-md)",
         padding: 9,
-        fontSize: 12,
+        fontSize: "var(--dock-text)",
       }}
     >
       <div data-actions-playback-message style={{ marginBottom: 6 }}>
@@ -1225,7 +1205,7 @@ function PlaybackBar({
       <div style={{ display: "flex", gap: 6 }}>
         <CockpitBtn
           primary
-          sm
+
           disabled={!waiting}
           onClick={onContinue}
           testId="actions-continue"
@@ -1233,14 +1213,13 @@ function PlaybackBar({
           {strings.t(M.continue)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           disabled={!waiting || playback.pausedAt === null}
           onClick={onStep}
           testId="actions-step-once"
         >
           {strings.t(M.step)}
         </CockpitBtn>
-        <CockpitBtn sm onClick={onCancel} testId="actions-cancel-playback">
+        <CockpitBtn onClick={onCancel} testId="actions-cancel-playback">
           {strings.t(M.cancel)}
         </CockpitBtn>
       </div>

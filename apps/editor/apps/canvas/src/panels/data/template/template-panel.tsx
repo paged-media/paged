@@ -35,6 +35,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactElement,
 } from "react";
 
@@ -289,7 +290,10 @@ function RoleBar({ role }: { role: Role }): ReactElement {
         : strings.t(PANEL.lineEditor);
   return (
     <div style={{ display: "grid", gap: space[2] }}>
-      <div style={{ fontSize: 11.5 }} data-template-role-line={role}>
+      <div
+        style={{ fontSize: "var(--dock-text-2)" }}
+        data-template-role-line={role}
+      >
         {line}
       </div>
       {role === "editor" ? null : (
@@ -496,8 +500,10 @@ function FieldEditor({
   // The row's title names its control (the editor sits in the panel's
   // "Field" naming, which would otherwise name every row's control).
   const row = (title: string, control: ReactElement) => (
-    <label style={{ display: "grid", gap: space[1], fontSize: 11.5 }}>
-      <span style={{ fontWeight: 600 }}>{title}</span>
+    <label
+      style={{ display: "grid", gap: space[1], fontSize: "var(--dock-text-2)" }}
+    >
+      <span className="pg-field-name">{title}</span>
       <NamedAs name={title}>{control}</NamedAs>
     </label>
   );
@@ -516,7 +522,7 @@ function FieldEditor({
   );
 
   return (
-    <div data-template-editor style={{ display: "grid", gap: space[2] }}>
+    <div data-template-editor className="grid grid-cols-1 gap-2">
       {row(strings.t(PANEL.name), text(name, setName, "name"))}
       {row(strings.t(PANEL.label), text(label, setLabel, "label"))}
       {row(
@@ -580,7 +586,7 @@ function FieldEditor({
           data-template-edit="zoom"
           style={{ border: 0, padding: 0, display: "flex", gap: space[2] }}
         >
-          <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
+          <legend className="pg-field-name">
             {strings.t(PLACES.zoomBounds)}
           </legend>
           <NumberInput
@@ -610,9 +616,9 @@ function FieldEditor({
       {kind === "text" || kind === "image" || kind === "visibility" ? (
         <fieldset
           data-template-places={targets.length + 1}
-          style={{ border: 0, padding: 0, display: "grid", gap: space[1] }}
+          style={{ ...fieldset, gap: space[1] }}
         >
-          <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
+          <legend className="pg-field-name">
             {strings.t(PLACES.places, { count: targets.length + 1 })}
           </legend>
           <FieldInput
@@ -628,7 +634,9 @@ function FieldEditor({
               data-template-target={t.item}
               style={{ display: "flex", gap: space[1], alignItems: "center" }}
             >
-              <span style={{ fontSize: 11.5, flex: 1 }}>{t.item}</span>
+              <span style={{ fontSize: "var(--dock-text-2)", flex: 1 }}>
+                {t.item}
+              </span>
               <FieldInput
                 aria-label={strings.t(PLACES.placeName)}
                 placeholder={strings.t(PLACES.placeName)}
@@ -680,7 +688,10 @@ function FieldEditor({
           {targets.length > 0 && kind === "text" ? (
             <span
               data-template-places-note
-              style={{ fontSize: 11.5, color: "var(--pg-muted-fg)" }}
+              style={{
+                fontSize: "var(--dock-text-2)",
+                color: "var(--pg-muted-fg)",
+              }}
             >
               {strings.t(PLACES.placesNote)}
             </span>
@@ -690,7 +701,10 @@ function FieldEditor({
       {kind === "text" && sample !== null ? (
         <div
           data-template-sample={[...sample].length}
-          style={{ fontSize: 11.5, color: "var(--pg-muted-fg)" }}
+          style={{
+            fontSize: "var(--dock-text-2)",
+            color: "var(--pg-muted-fg)",
+          }}
         >
           {maxLength
             ? strings.t(PANEL.sampleOf, {
@@ -703,13 +717,18 @@ function FieldEditor({
       {kind === "text" ? (
         <fieldset
           data-template-edit="allowedStyles"
-          style={{ border: 0, padding: 0, display: "grid", gap: 2 }}
+          style={{ ...fieldset, gap: 2 }}
         >
-          <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
+          <legend className="pg-field-name">
             {strings.t(PANEL.allowedStyles)}
           </legend>
           {characterStyles.length === 0 ? (
-            <span style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}>
+            <span
+              style={{
+                color: "var(--pg-muted-fg)",
+                fontSize: "var(--dock-text-2)",
+              }}
+            >
               {strings.t(PANEL.noCharacterStyles)}
             </span>
           ) : null}
@@ -729,7 +748,7 @@ function FieldEditor({
                         : allowedStyles.filter((x) => x !== id),
                     )
                   }
-                  labelProps={{ style: { fontSize: 11.5 } }}
+                  labelProps={{ style: { fontSize: "var(--dock-text-2)" } }}
                 >
                   {id}
                 </KitCheckbox>
@@ -779,12 +798,12 @@ function FieldEditor({
         data-template-edit="required"
         checked={required}
         onChange={(e) => setRequired(e.currentTarget.checked)}
-        labelProps={{ style: { fontSize: 11.5 } }}
+        labelProps={{ style: { fontSize: "var(--dock-text-2)" } }}
       >
         {strings.t(PANEL.required)}
       </KitCheckbox>
-      <fieldset style={{ border: 0, padding: 0, display: "grid", gap: 2 }}>
-        <legend style={{ fontSize: 11.5, fontWeight: 600 }}>
+      <fieldset style={{ ...fieldset, gap: 2 }}>
+        <legend className="pg-field-name">
           {strings.t(PANEL.fillerMayAlso)}
         </legend>
         {EXTRA.map(([perm, title]) => (
@@ -799,13 +818,13 @@ function FieldEditor({
                   : allow.filter((p) => p !== perm),
               )
             }
-            labelProps={{ style: { fontSize: 11.5 } }}
+            labelProps={{ style: { fontSize: "var(--dock-text-2)" } }}
           >
             {strings.t(title)}
           </KitCheckbox>
         ))}
       </fieldset>
-      <div style={{ display: "flex", gap: space[2] }}>
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           data-template-save
@@ -848,7 +867,7 @@ function DocumentDefaults({ version }: { version: unknown }): ReactElement {
   };
   return (
     <section style={{ display: "grid", gap: space[1] }}>
-      <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.everywhere)}</h3>
+      <h3 className="pg-panel-heading">{strings.t(PANEL.everywhere)}</h3>
       {DOCUMENT.map(([perm, title]) => (
         <KitCheckbox
           key={perm}
@@ -858,7 +877,7 @@ function DocumentDefaults({ version }: { version: unknown }): ReactElement {
             const on = e.currentTarget.checked;
             asAuthor(() => void toggle(perm, on));
           }}
-          labelProps={{ style: { fontSize: 11.5 } }}
+          labelProps={{ style: { fontSize: "var(--dock-text-2)" } }}
         >
           {strings.t(title)}
         </KitCheckbox>
@@ -903,7 +922,7 @@ function PageGrant({ version }: { version: unknown }): ReactElement | null {
   };
   return (
     <section style={{ display: "grid", gap: space[1] }}>
-      <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.thisPage)}</h3>
+      <h3 className="pg-panel-heading">{strings.t(PANEL.thisPage)}</h3>
       <KitCheckbox
         data-template-page-copies
         checked={open}
@@ -911,7 +930,7 @@ function PageGrant({ version }: { version: unknown }): ReactElement | null {
           const on = e.currentTarget.checked;
           asAuthor(() => void toggle(on));
         }}
-        labelProps={{ style: { fontSize: 11.5 } }}
+        labelProps={{ style: { fontSize: "var(--dock-text-2)" } }}
       >
         {strings.t(PANEL.pageCopies)}
       </KitCheckbox>
@@ -1006,11 +1025,15 @@ function AlternatesMaker({
       data-template-alternates-maker
       style={{ display: "grid", gap: space[2] }}
     >
-      <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.alternates)}</h3>
-      <label style={{ display: "grid", gap: space[1], fontSize: 11.5 }}>
-        <span style={{ fontWeight: 600 }}>
-          {strings.t(PANEL.alternatesName)}
-        </span>
+      <h3 className="pg-panel-heading">{strings.t(PANEL.alternates)}</h3>
+      <label
+        style={{
+          display: "grid",
+          gap: space[1],
+          fontSize: "var(--dock-text-2)",
+        }}
+      >
+        <span className="pg-field-name">{strings.t(PANEL.alternatesName)}</span>
         <FieldInput
           value={name}
           data-template-alternates-name
@@ -1076,15 +1099,24 @@ function Problems(): ReactElement | null {
   if (findings === null) return null;
   return (
     <section data-template-problems style={{ display: "grid", gap: space[1] }}>
-      <h3 style={{ margin: 0, fontSize: 12 }}>
-        {strings.t(PREFLIGHT.heading)}
-      </h3>
+      <h3 className="pg-panel-heading">{strings.t(PREFLIGHT.heading)}</h3>
       {findings.length === 0 ? (
-        <div style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}>
+        <div
+          style={{
+            color: "var(--pg-muted-fg)",
+            fontSize: "var(--dock-text-2)",
+          }}
+        >
           {strings.t(PREFLIGHT.none)}
         </div>
       ) : (
-        <ul style={{ margin: 0, paddingLeft: space[3], fontSize: 11.5 }}>
+        <ul
+          style={{
+            margin: 0,
+            paddingLeft: space[3],
+            fontSize: "var(--dock-text-2)",
+          }}
+        >
           {findings.map((f, i) => (
             <li
               key={`${f.code}:${f.item ?? ""}:${i}`}
@@ -1127,6 +1159,17 @@ function sampleOf(
   );
   return row?.value?.kind === "text" ? row.value.text : null;
 }
+
+/** A group of choices. A fieldset is as wide as its longest line unless it
+ *  is told that it may be narrower. */
+const fieldset: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  minWidth: 0,
+  margin: 0,
+  padding: 0,
+  border: 0,
+};
 
 /** The Template panel. */
 export function TemplatePanel(): ReactElement {
@@ -1232,7 +1275,7 @@ export function TemplatePanel(): ReactElement {
           data-template-preview={preview.px}
           style={{ display: "grid", gap: space[2] }}
         >
-          <div style={{ fontSize: 11.5 }}>
+          <div style={{ fontSize: "var(--dock-text-2)" }}>
             {strings.t(PANEL.previewing, { px: preview.px })}
           </div>
           <div>
@@ -1281,16 +1324,25 @@ export function TemplatePanel(): ReactElement {
       >
         <RoleBar role={role} />
         <section style={{ display: "grid", gap: space[1] }}>
-          <h3 style={{ margin: 0, fontSize: 12 }}>{strings.t(PANEL.fields)}</h3>
+          <h3 className="pg-panel-heading">{strings.t(PANEL.fields)}</h3>
           {rows.length === 0 ? (
             <div
               data-template-fields-empty
-              style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}
+              style={{
+                color: "var(--pg-muted-fg)",
+                fontSize: "var(--dock-text-2)",
+              }}
             >
               {strings.t(PANEL.noFields)}
             </div>
           ) : (
-            <ul style={{ margin: 0, paddingLeft: space[3], fontSize: 11.5 }}>
+            <ul
+              style={{
+                margin: 0,
+                paddingLeft: space[3],
+                fontSize: "var(--dock-text-2)",
+              }}
+            >
               {rows.map((r) => (
                 <li key={r.field.name} data-template-field-row={r.field.name}>
                   {r.field.label ?? r.field.name}{" "}
@@ -1312,7 +1364,7 @@ export function TemplatePanel(): ReactElement {
         </section>
         {writes ? (
           <section style={{ display: "grid", gap: space[2] }}>
-            <h3 data-template-item-heading style={{ margin: 0, fontSize: 12 }}>
+            <h3 data-template-item-heading className="pg-panel-heading">
               {strings.t(heading)}
             </h3>
             {selected ? (
@@ -1329,7 +1381,12 @@ export function TemplatePanel(): ReactElement {
             ) : elementSelection.length > 1 ? (
               <AlternatesMaker ids={elementSelection} version={rows} />
             ) : (
-              <div style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}>
+              <div
+                style={{
+                  color: "var(--pg-muted-fg)",
+                  fontSize: "var(--dock-text-2)",
+                }}
+              >
                 {strings.t(PANEL.selectOne)}
                 <br />
                 {strings.t(PANEL.alternatesHint)}
@@ -1345,7 +1402,7 @@ export function TemplatePanel(): ReactElement {
             data-template-preview-start
             style={{ display: "grid", gap: space[1] }}
           >
-            <h3 style={{ margin: 0, fontSize: 12 }}>
+            <h3 className="pg-panel-heading">
               {strings.t(PANEL.previewHeading)}
             </h3>
             <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>

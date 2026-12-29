@@ -160,14 +160,13 @@ export function ShapeSuggestionsSection({
             data-applies-on-click=""
             title={strings.t(LABEL[s.id].hint)}
             onClick={() => run(s.command)}
-            className="h-[26px] px-[10px] rounded-[6px] border border-input bg-background text-xs"
-            style={{ color: "var(--pg-fg)" }}
+            className="pg-outline-button"
           >
             {strings.t(LABEL[s.id].label)}
           </button>
         ))}
       </div>
-      <div className="text-xs text-muted-foreground">{strings.t(M.note)}</div>
+      <div className="text-note text-muted-foreground">{strings.t(M.note)}</div>
     </div>
   );
 }

@@ -175,39 +175,25 @@
     background: color-mix(in srgb, var(--pg-primary) 55%, transparent);
   }
 
-  /* ── the editor UI type scale (design system semantic classes) ── */
-  .pg-ui {
-    font-family: var(--font-sans);
-    font-size: 13px;
-    line-height: 1.4;
-  }
+  /* ── the editor's type (editor ADR 1251): text, and a note ── */
+  .pg-ui,
   .pg-ui-sm {
     font-family: var(--font-sans);
-    font-size: 12px;
-    line-height: 1.35;
+    font-size: var(--dock-text);
+    line-height: var(--dock-line);
   }
   .pg-ui-xs {
     font-family: var(--font-sans);
-    font-size: 11px;
-    line-height: 1.3;
-    color: var(--pg-muted-fg);
-  }
-  /* uppercase tracked kicker labels */
-  .pg-label {
-    font-family: var(--font-sans);
-    font-size: 11px;
-    line-height: 1;
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    font-weight: 700;
+    font-size: var(--dock-text-2);
+    line-height: 17px;
     color: var(--pg-muted-fg);
   }
   /* tabular values — `11 pt`, `06 / 07`, `240 dpi`: the interface face
      with tabular figures (editor ADR 1248 DL-D3) */
   .pg-value {
     font-family: var(--font-value);
-    font-size: 12px;
-    line-height: 1.4;
+    font-size: var(--dock-text);
+    line-height: var(--dock-line);
     font-variant-numeric: tabular-nums;
   }
   /* The numeric field and the smart dial (packages/ui inputs) draw their
@@ -222,9 +208,8 @@
     font-variant-numeric: tabular-nums;
   }
   .pg-mono-meta {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.01em;
+    font-family: var(--font-sans);
+    font-size: var(--dock-text-2);
     font-variant-numeric: tabular-nums;
     color: var(--pg-muted-fg);
   }
@@ -319,35 +304,94 @@
    inline colour and pointer cursor looked exactly like a live one. */
 [data-panel-host]
   :is(
-    select,
     textarea,
     input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
         [type="color"]
       ):not([type="file"])
-  ):not([class]) {
-  background: var(--pg-muted);
-  color: var(--pg-fg);
-  border: 1px solid var(--chrome-divider);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  min-height: 26px;
-  padding: 0 6px;
-  max-width: 100%;
+  ):not([class]),
+[data-paged-editor] .pg-input {
   box-sizing: border-box;
-}
-[data-panel-host] button:not([class]) {
-  background: transparent;
-  color: var(--pg-fg);
-  border: 1px solid var(--chrome-divider);
-  border-radius: var(--radius-sm);
+  height: var(--control-h);
+  min-height: var(--control-h);
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field);
+  color: var(--pg-text-primary);
   font-family: var(--font-sans);
-  font-size: 12px;
-  min-height: 24px;
-  padding: 2px 8px;
+  font-size: var(--dock-text);
+}
+[data-paged-editor] .pg-input.font-mono {
+  font-family: var(--font-mono);
+}
+[data-panel-host] textarea:not([class]),
+[data-paged-editor] textarea.pg-input {
+  height: auto;
+  min-height: var(--control-h);
+  padding-block: 6px;
+  line-height: var(--dock-line);
+}
+:is(
+  [data-panel-host] :is(textarea, input):not([class]),
+  .pg-input
+)::placeholder {
+  color: var(--pg-text-secondary);
+}
+/* A dropdown: the field's look, and one arrow of the interface's own. */
+[data-panel-host] select:not([class]),
+[data-paged-editor] .pg-select {
+  box-sizing: border-box;
+  height: var(--control-h);
+  min-height: var(--control-h);
+  max-width: 100%;
+  padding: 0 26px 0 8px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: var(--pg-field) var(--select-arrow) no-repeat right 8px center /
+    12px 12px;
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--dock-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  appearance: none;
   cursor: pointer;
 }
-[data-panel-host] button:not([class]):hover:not(:disabled) {
+/* A button that opens a chooser of its own: a colour beside its name. */
+[data-paged-editor] .pg-select-face {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+[data-paged-editor] :is(.pg-input, .pg-select):disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* A list that shows several of its lines is no dropdown. */
+[data-paged-editor] select:is([multiple], [size]:not([size="1"])) {
+  height: auto;
+  padding: 4px;
+  background-image: none;
+}
+/* A button nobody styled is the normal one (.pg-outline-button). */
+/* As weak as the browser's own rule, so a row of tabs or segments keeps its
+   look for a button without a class. */
+:where([data-panel-host]) button:where(:not([class])) {
+  min-height: var(--control-h);
+  padding: 2px 12px;
+  border: 1px solid var(--pg-field-outline);
+  border-radius: var(--density-field-radius, 4px);
+  background: transparent;
+  color: var(--pg-text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--dock-text);
+  font-weight: 500;
+  cursor: pointer;
+}
+:where([data-panel-host])
+  button:where(:not([class])):where(:hover:not(:disabled)) {
   background: var(--hover);
 }
 [data-panel-host]
@@ -364,8 +408,8 @@
 [data-schema-rows]:empty::after {
   content: attr(data-schema-rows);
   display: block;
-  padding-bottom: 8px;
-  font-size: 11.5px;
+  grid-column: 1 / -1;
+  font-size: var(--dock-text-2);
   color: var(--pg-muted-fg);
 }
 
@@ -434,7 +478,7 @@
   color: var(--pg-fg);
   box-shadow: var(--shadow-2);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--dock-text-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

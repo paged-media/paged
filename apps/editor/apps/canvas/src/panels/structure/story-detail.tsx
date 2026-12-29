@@ -202,14 +202,14 @@ export function StoryDetail(props: {
               ? strings.t(M.backTo, { view: props.backTo })
               : strings.t(M.backTitle)
           }
-          className="pg-ui-xs rounded border border-input px-2 py-0.5"
+          className="pg-outline-button"
           onClick={props.onBack}
         >
           ‹ {props.backTo ?? strings.t(M.back)}
         </button>
       </div>
       <div>
-        <h3 className="m-0 text-sm font-semibold" data-story-title="">
+        <h3 className="m-0 text-ui font-semibold" data-story-title="">
           {props.title}
         </h3>
         <p className="pg-ui-xs m-0 text-muted-foreground" data-story-line="">
@@ -234,8 +234,10 @@ export function StoryDetail(props: {
         </p>
       ) : (
         <section aria-label={strings.t(M.readingOrder)}>
-          <div className="pg-label mb-1">{strings.t(M.readingOrder)}</div>
-          <table className="w-full text-xs" data-story-reading-order="">
+          <div className="pg-panel-heading mb-1">
+            {strings.t(M.readingOrder)}
+          </div>
+          <table className="w-full text-ui" data-story-reading-order="">
             <thead>
               <tr className="text-left text-muted-foreground">
                 <th className="font-normal">{strings.t(M.frame)}</th>
@@ -252,7 +254,7 @@ export function StoryDetail(props: {
                     <td>
                       <button
                         type="button"
-                        className="rounded border border-input px-1.5"
+                        className="pg-outline-button"
                         aria-label={strings.t(M.frameName, {
                           n: i + 1,
                           page: folio,
@@ -283,7 +285,7 @@ export function StoryDetail(props: {
               className="mt-1 flex items-baseline justify-between gap-3"
               data-story-last-frame=""
             >
-              <span className="pg-label">{strings.t(M.lastFrame)}</span>
+              <span className="pg-panel-heading">{strings.t(M.lastFrame)}</span>
               <span className="pg-mono-meta">
                 {strings.t(M.onPage, {
                   page: last.folio ?? strings.t(M.pasteboard),
@@ -306,7 +308,7 @@ export function StoryDetail(props: {
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
-              className="pg-ui-xs rounded border border-input px-2 py-1"
+              className="pg-outline-button"
               aria-expanded={overflowOpen}
               data-story-show-overflow=""
               disabled={!last}
@@ -317,7 +319,7 @@ export function StoryDetail(props: {
             <span title={target ? undefined : strings.t(M.continueNone)}>
               <button
                 type="button"
-                className="pg-ui-xs rounded border border-input px-2 py-1"
+                className="pg-outline-button"
                 title={strings.t(M.continueTitle)}
                 data-story-continue=""
                 disabled={!target || !last}
@@ -355,7 +357,7 @@ export function StoryDetail(props: {
         <div>
           <button
             type="button"
-            className="pg-ui-xs rounded border border-input px-2 py-1"
+            className="pg-outline-button"
             data-story-read=""
             onClick={readStory}
           >
@@ -364,7 +366,7 @@ export function StoryDetail(props: {
         </div>
       )}
 
-      <div className="-mx-3 border-t border-input">
+      <div className="-mx-3 pg-rule-top">
         <StoryStatus storyId={story.selfId} compact />
       </div>
     </div>

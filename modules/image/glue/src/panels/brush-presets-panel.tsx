@@ -44,7 +44,7 @@ import {
 import { abrOmissions, type AbrOmission } from "../brush-preset-export";
 import type { UserBrushPreset } from "../brush-presets";
 import { TipSample } from "./brush-tip-sample";
-import { note, row, sectionTitle } from "./sections/styles";
+import { note, row } from "./sections/styles";
 
 export const BRUSH_PRESETS_PANEL_ID = "media.paged.image.panel.brushPresets";
 
@@ -169,7 +169,7 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
   };
 
   return (
-    <div data-brush-presets style={{ padding: space[2] }}>
+    <div data-brush-presets className="pg-panel-body">
       <FieldInput
         type="search"
         aria-label={t(M.find)}
@@ -177,14 +177,15 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         data-brush-preset-find
-        style={{ width: "100%", boxSizing: "border-box" }}
+        className="pg-input"
+        style={{ width: "100%" }}
       />
       {p.presets.length === 0 ? (
-        <div style={note} data-brush-presets-empty>
+        <div className="pg-panel-note" data-brush-presets-empty>
           {t(M.empty)}
         </div>
       ) : shown.length === 0 ? (
-        <div style={note} data-brush-presets-no-match>
+        <div className="pg-panel-note" data-brush-presets-no-match>
           {t(M.noMatch, { query: query.trim() })}
         </div>
       ) : (
@@ -225,7 +226,8 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
                       defaultValue={preset.name}
                       aria-label={t(M.rename, { name: preset.name })}
                       data-brush-preset-name={preset.id}
-                      style={{ width: "100%", boxSizing: "border-box" }}
+                      className="pg-input"
+                      style={{ width: "100%" }}
                       onKeyDown={(e) => {
                         if (e.key !== "Enter" && e.key !== "Escape") return;
                         e.preventDefault();
@@ -257,7 +259,7 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
                   </span>
                 </span>
                 {active ? (
-                  <span style={note} data-brush-preset-active-mark>
+                  <span className="pg-panel-note" data-brush-preset-active-mark>
                     {t(M.active)}
                   </span>
                 ) : null}
@@ -301,14 +303,16 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
           })}
         </ChoiceGroup>
       )}
-      {p.presets.length > 0 ? <div style={note}>{t(M.renameHint)}</div> : null}
+      {p.presets.length > 0 ? (
+        <div className="pg-panel-note">{t(M.renameHint)}</div>
+      ) : null}
 
       {previewed ? (
         <div data-brush-preset-preview={previewed.id}>
-          <div style={sectionTitle}>
+          <div className="pg-panel-heading">
             {t(M.preview, { name: previewed.name })}
           </div>
-          <div style={row}>
+          <div className="pg-row">
             <TipSample
               hardness={previewed.params.hardness}
               dynamics={previewed.dynamics}
@@ -318,7 +322,7 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
               <span style={{ display: "block" }}>
                 {presetSummary(previewed)}
               </span>
-              <span style={note}>
+              <span className="pg-panel-note">
                 {t(M.previewSettings, {
                   hardness: Math.round(previewed.params.hardness * 100),
                   spacing: Math.round(previewed.params.spacing * 100),
@@ -326,7 +330,7 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
               </span>
             </span>
           </div>
-          <div style={row}>
+          <div className="pg-row">
             <button
               type="button"
               data-brush-preset-use={previewed.id}
@@ -351,9 +355,9 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
         </button>
       </div>
 
-      <div style={sectionTitle}>{t(M.library)}</div>
-      <div style={row}>
-        <span style={{ flex: 1 }}>{t(M.format)}</span>
+      <div className="pg-panel-heading">{t(M.library)}</div>
+      <div className="pg-field">
+        <span className="pg-field-name">{t(M.format)}</span>
         <FieldSelect
           aria-label={t(M.format)}
           value={format}
@@ -364,21 +368,21 @@ export function BrushPresetsView(p: BrushPresetsViewProps) {
           <option value="abr">{t(M.formatAbr)}</option>
         </FieldSelect>
       </div>
-      <div style={note} data-brush-preset-format-note>
+      <div className="pg-panel-note" data-brush-preset-format-note>
         {t(M.formatNote)}
       </div>
       {format === "abr" && p.presets.length > 0 ? (
         omissions.length === 0 ? (
-          <div style={note} data-brush-preset-abr-keeps-all>
+          <div className="pg-panel-note" data-brush-preset-abr-keeps-all>
             {t(M.abrKeepsAll)}
           </div>
         ) : (
           <div data-brush-preset-abr-omits>
-            <div style={note}>{t(M.abrLeavesOut)}</div>
+            <div className="pg-panel-note">{t(M.abrLeavesOut)}</div>
             {omissions.map(({ preset, out }) => (
               <div
                 key={preset.id}
-                style={note}
+                className="pg-panel-note"
                 data-brush-preset-abr-omit={preset.id}
               >
                 {t(M.omitted, {

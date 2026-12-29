@@ -174,7 +174,10 @@ export function makeImportVectorsPanel(
         : null;
 
     return (
-      <div data-pdf-vectors-panel="" style={{ padding: 12, fontSize: 11.5 }}>
+      <div
+        data-pdf-vectors-panel=""
+        style={{ padding: 12, fontSize: "var(--dock-text-2, 13px)" }}
+      >
         <p style={{ margin: "0 0 10px" }}>{strings.t(M.intro)}</p>
         <div style={rowStyle}>
           <button
@@ -189,7 +192,7 @@ export function makeImportVectorsPanel(
         {info && source ? (
           <>
             <section data-pdf-vectors-group="as" style={groupStyle}>
-              <h3 style={headStyle}>{strings.t(M.arriveAs)}</h3>
+              <h3 className="pg-panel-heading">{strings.t(M.arriveAs)}</h3>
               <FieldSelect
                 data-pdf-vectors-as=""
                 aria-label={strings.t(M.arriveAs)}
@@ -214,8 +217,10 @@ export function makeImportVectorsPanel(
                 {strings.t(AS_NOTE[state.as])}
               </p>
               {state.as === "pixels" ? (
-                <div style={rowStyle} data-pdf-vectors-ppi="">
-                  <span style={labelStyle}>{strings.t(M.resolution)}</span>
+                <div className="pg-field" data-pdf-vectors-ppi="">
+                  <span className="pg-field-name">
+                    {strings.t(M.resolution)}
+                  </span>
                   <NumericField
                     value={state.ppi}
                     suffix="ppi"
@@ -230,9 +235,9 @@ export function makeImportVectorsPanel(
               ) : null}
             </section>
             <section data-pdf-vectors-group="source" style={groupStyle}>
-              <h3 style={headStyle}>{strings.t(M.sourcePage)}</h3>
-              <label style={rowStyle}>
-                <span style={labelStyle}>{strings.t(M.page)}</span>
+              <h3 className="pg-panel-heading">{strings.t(M.sourcePage)}</h3>
+              <label className="pg-field">
+                <span className="pg-field-name">{strings.t(M.page)}</span>
                 <FieldSelect
                   data-pdf-vectors-page=""
                   aria-label={strings.t(M.sourcePage)}
@@ -268,8 +273,8 @@ export function makeImportVectorsPanel(
                 />
               </div>
               {artwork ? (
-                <label style={rowStyle}>
-                  <span style={labelStyle}>{strings.t(M.pageBox)}</span>
+                <label className="pg-field">
+                  <span className="pg-field-name">{strings.t(M.pageBox)}</span>
                   <FieldSelect
                     data-pdf-vectors-box=""
                     aria-label={strings.t(M.pageBox)}
@@ -299,9 +304,9 @@ export function makeImportVectorsPanel(
               ) : null}
             </section>
             <section data-pdf-vectors-group="placement" style={groupStyle}>
-              <h3 style={headStyle}>{strings.t(M.placement)}</h3>
-              <label style={rowStyle}>
-                <span style={labelStyle}>{strings.t(M.page)}</span>
+              <h3 className="pg-panel-heading">{strings.t(M.placement)}</h3>
+              <label className="pg-field">
+                <span className="pg-field-name">{strings.t(M.page)}</span>
                 <FieldSelect
                   data-pdf-vectors-target=""
                   aria-label={strings.t(M.destination)}
@@ -316,8 +321,8 @@ export function makeImportVectorsPanel(
                   ))}
                 </FieldSelect>
               </label>
-              <div style={rowStyle} data-pdf-vectors-scale="">
-                <span style={labelStyle}>{strings.t(M.scale)}</span>
+              <div className="pg-field" data-pdf-vectors-scale="">
+                <span className="pg-field-name">{strings.t(M.scale)}</span>
                 <NumericField
                   value={scale}
                   suffix="%"
@@ -351,7 +356,9 @@ export function makeImportVectorsPanel(
             </section>
             {artwork ? (
               <section data-pdf-vectors-group="text" style={groupStyle}>
-                <h3 style={headStyle}>{strings.t(M.textHandling)}</h3>
+                <h3 className="pg-panel-heading">
+                  {strings.t(M.textHandling)}
+                </h3>
                 <FieldSelect
                   data-pdf-vectors-text=""
                   aria-label={strings.t(M.textHandling)}
@@ -484,7 +491,10 @@ export function makeImportVectorsPanel(
             </p>
             {report.losses.length ? (
               <>
-                <h3 style={headStyle} data-pdf-vectors-losses-count="">
+                <h3
+                  className="pg-panel-heading"
+                  data-pdf-vectors-losses-count=""
+                >
                   {strings.t(M.losses, { count: report.losses.length })}
                 </h3>
                 <ul data-pdf-vectors-losses="" style={listStyle}>
@@ -556,7 +566,7 @@ const groupStyle: CSSProperties = { margin: "0 0 10px" };
 
 const headStyle: CSSProperties = {
   margin: "0 0 4px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2, 13px)",
   fontWeight: 600,
 };
 

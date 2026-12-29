@@ -62,6 +62,7 @@ import {
   refusalText,
   Segment,
   StatusLine,
+  Segments,
 } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -235,17 +236,13 @@ export function ExportTaggingPanel() {
       data-export-tagging-panel={
         styles.items === null || tags.value === null ? "loading" : "ready"
       }
-      className="flex flex-col gap-2 p-3 text-xs"
+      className="flex flex-col gap-2 p-3 text-ui"
     >
       <StatusLine tone="warn" attr="data-export-tagging-gated">
         {strings.t(M.gated)}
       </StatusLine>
-      <div
-        className="inline-flex w-full overflow-hidden rounded-[6px] border border-input"
-        role="group"
-        data-tagging-scope
-      >
-        {(["paragraph", "character"] as Scope[]).map((s, i) => (
+      <Segments look="views" data-tagging-scope>
+        {(["paragraph", "character"] as Scope[]).map((s) => (
           <Segment
             key={s}
             pressed={scope === s}
@@ -254,21 +251,11 @@ export function ExportTaggingPanel() {
               setScope(s);
               setChosen(null);
             }}
-            className="flex-1 text-xs h-[27px] border-0 cursor-pointer"
-            style={{
-              borderRight: i === 0 ? "1px solid var(--pg-border)" : "none",
-              background:
-                scope === s ? "var(--chrome-slot-active)" : "var(--pg-bg)",
-              color:
-                scope === s
-                  ? "var(--chrome-icon-active)"
-                  : "var(--pg-muted-fg)",
-            }}
           >
             {strings.t(SCOPE_LABEL[s])}
           </Segment>
         ))}
-      </div>
+      </Segments>
       {styles.items === null || tags.value === null ? (
         <div className="text-muted-foreground">{strings.t(M.loading)}</div>
       ) : list.length === 0 ? (
@@ -316,16 +303,17 @@ export function ExportTaggingPanel() {
             ))}
           </div>
           {style && (
-            <div className="flex flex-col gap-2" data-export-tagging-selected>
-              <div className="font-semibold">{style.name}</div>
-              <div className="text-[11px] font-semibold text-muted-foreground">
-                {strings.t(M.exportedAs)}
-              </div>
+            <div
+              className="flex flex-col gap-2 pt-2"
+              data-export-tagging-selected
+            >
+              <div className="pg-panel-heading">{style.name}</div>
+              <div className="pg-field-name">{strings.t(M.exportedAs)}</div>
               <label className="flex items-center justify-between gap-2">
                 <span>{strings.t(M.pdfStructure)}</span>
                 {scope === "paragraph" ? (
                   <FieldSelect
-                    className="h-[26px] rounded-[6px] border border-input bg-transparent px-1"
+                    className="pg-select"
                     aria-label={strings.t(M.set, { name: style.name })}
                     value={pdf(style.selfId)?.tag ?? ""}
                     onChange={(e) => void setPdfTag(style, e.target.value)}
@@ -354,7 +342,7 @@ export function ExportTaggingPanel() {
                 )}
               </label>
               <div
-                className="text-[11px] text-muted-foreground"
+                className="text-note text-muted-foreground"
                 data-export-tagging-pdf-note
               >
                 {scope === "paragraph"
@@ -376,7 +364,7 @@ export function ExportTaggingPanel() {
                 </span>
               </div>
               <div
-                className="text-[11px] text-muted-foreground"
+                className="text-note text-muted-foreground"
                 data-export-tagging-html-note
               >
                 {scope === "paragraph"
@@ -385,8 +373,6 @@ export function ExportTaggingPanel() {
               </div>
               <div>
                 <CockpitBtn
-                  sm
-                  tone="soft"
                   testId="export-tagging-locate"
                   onClick={() => void locate(style)}
                 >
@@ -395,7 +381,7 @@ export function ExportTaggingPanel() {
               </div>
               {unused === style.name && (
                 <div
-                  className="text-[11px] text-muted-foreground"
+                  className="text-note text-muted-foreground"
                   data-export-tagging-unused
                 >
                   {strings.t(M.noUse, { name: style.name })}
@@ -409,7 +395,7 @@ export function ExportTaggingPanel() {
             </div>
           )}
           <div
-            className="text-[11px] text-muted-foreground"
+            className="text-note text-muted-foreground"
             data-export-tagging-unmapped
           >
             {strings.t(M.unmapped, { count: unmapped.length })}

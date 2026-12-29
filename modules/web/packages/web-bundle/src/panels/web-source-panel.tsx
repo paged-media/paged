@@ -143,11 +143,9 @@ import { SourceHeader, useFramePage } from "./source-header";
 import { SourceInputs, useBindings } from "./source-inputs";
 import {
   disclosureKicker,
-  field,
   kicker,
   mutedNote,
   optionRow,
-  primaryButton,
   rowNote,
 } from "./source-styles";
 import {
@@ -291,15 +289,7 @@ function TemplatePicker({
             data-web-template={tpl.id}
             title={tpl.description}
             onClick={() => onSeed(tpl.id)}
-            style={{
-              font: `500 11px ${font.sans}`,
-              color: "var(--pg-fg)",
-              background: "var(--pg-bg)",
-              border: "1px solid var(--pg-border)",
-              borderRadius: radius.sm,
-              padding: "3px 9px",
-              cursor: "pointer",
-            }}
+            className="pg-outline-button"
           >
             {tpl.label}
           </button>
@@ -351,13 +341,12 @@ function FlowPicker({
   onUnthread: () => void;
 }): ReactElement {
   const { t } = useStrings();
-  const chip = primaryButton;
   return (
     <div
       data-web-flow-picker
       style={{
         padding: space[3],
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text, 14px) ${font.sans}`,
       }}
     >
       <p
@@ -381,7 +370,7 @@ function FlowPicker({
             type="button"
             data-web-flow-thread={o.name}
             onClick={() => onThread(o.flowName)}
-            style={chip}
+            className="pg-outline-button pg-primary-button"
           >
             {o.primary ? t(S.primaryFlow, { name: o.name }) : o.name}
           </button>
@@ -391,13 +380,8 @@ function FlowPicker({
         type="button"
         data-web-flow-unthread
         onClick={onUnthread}
-        style={{
-          ...chip,
-          marginTop: space[2],
-          color: "var(--pg-fg)",
-          background: "transparent",
-          border: "1px solid var(--pg-border)",
-        }}
+        className="pg-outline-button"
+        style={{ marginTop: space[2] }}
       >
         {t(S.unthreadSelected)}
       </button>
@@ -645,13 +629,7 @@ export function makeWebSourcePanel(
         );
       }
       return (
-        <div
-          data-web-panel="empty"
-          style={{
-            padding: space[3],
-            font: `12px ${font.sans}`,
-          }}
-        >
+        <div data-web-panel="empty" className="pg-panel-body pg-panel-note">
           <p
             style={{
               margin: `0 0 ${space[2]}`,
@@ -668,7 +646,7 @@ export function makeWebSourcePanel(
                 setPanelError(refusal),
               )
             }
-            style={primaryButton}
+            className="pg-outline-button pg-primary-button"
           >
             {t(S.insertWebFrame)}
           </button>
@@ -705,13 +683,7 @@ export function makeWebSourcePanel(
         });
       };
       return (
-        <div
-          data-web-panel="convert"
-          style={{
-            padding: space[3],
-            font: `12px ${font.sans}`,
-          }}
-        >
+        <div data-web-panel="convert" className="pg-panel-body">
           <p
             style={{
               margin: `0 0 ${space[2]}`,
@@ -724,7 +696,7 @@ export function makeWebSourcePanel(
             type="button"
             data-web-make
             onClick={() => makeFrom(DEFAULT_SOURCE)}
-            style={primaryButton}
+            className="pg-outline-button pg-primary-button"
           >
             {t(S.makeWebFrame)}
           </button>
@@ -1218,11 +1190,7 @@ function SourceEditor({
     <div
       data-web-panel="source"
       data-web-editor-lane={lane.native ? "widget" : "textarea"}
-      style={{
-        padding: `0 ${space[3]} ${space[3]}`,
-        display: "flex",
-        flexDirection: "column",
-      }}
+      className="pg-panel-body"
     >
       <SourceHeader
         page={page}
@@ -1235,11 +1203,7 @@ function SourceEditor({
         onShowRendering={() => onTab("check")}
       />
       <DraftReview save={saving} />
-      <TabList
-        label={t(S.tabsLabel)}
-        data-web-tabs
-        style={{ display: "flex", gap: space[1], margin: `0 0 ${space[2]}` }}
-      >
+      <TabList label={t(S.tabsLabel)} data-web-tabs>
         {SOURCE_TABS.map((id) => (
           <Tab
             key={id}
@@ -1248,15 +1212,6 @@ function SourceEditor({
             aria-controls={`${tabs}-${id}-panel`}
             data-web-tab={id}
             onClick={() => onTab(id)}
-            style={{
-              font: `500 11px ${font.sans}`,
-              color: "var(--pg-fg)",
-              background: tab === id ? "var(--pg-muted)" : "transparent",
-              border: "1px solid var(--pg-border)",
-              borderRadius: radius.sm,
-              padding: "3px 10px",
-              cursor: "pointer",
-            }}
           >
             {t(SOURCE_TAB_LABEL[id])}
           </Tab>
@@ -1289,15 +1244,7 @@ function SourceEditor({
                 ? t(S.readClipboard)
                 : t(S.pasteAndSanitize)
             }
-            style={{
-              font: `500 10px ${font.sans}`,
-              color: "var(--pg-fg)",
-              background: "var(--pg-bg)",
-              border: "1px solid var(--pg-border)",
-              borderRadius: radius.sm,
-              padding: "2px 8px",
-              cursor: "pointer",
-            }}
+            className="pg-outline-button"
           >
             {t(S.pasteHtml)}
           </button>
@@ -1319,18 +1266,8 @@ function SourceEditor({
                   ingestInto(text);
                 }
               }}
-              style={{
-                width: "100%",
-                minHeight: 56,
-                resize: "vertical",
-                font: `11px/1.5 ${font.mono}`,
-                color: "var(--pg-fg)",
-                background: "var(--pg-bg)",
-                border: "1px dashed var(--pg-border)",
-                borderRadius: radius.sm,
-                padding: space[2],
-                boxSizing: "border-box",
-              }}
+              className="pg-input font-mono"
+              style={{ width: "100%", resize: "vertical" }}
             />
           </div>
         )}
@@ -1421,7 +1358,7 @@ function SourceEditor({
                           })
                     }
                     style={{
-                      font: `11px ${font.mono}`,
+                      font: `var(--dock-text-2, 13px) ${font.mono}`,
                       color: "var(--pg-fg)",
                       background: lane.native ? "transparent" : "var(--pg-bg)",
                       border: `1px solid ${activeTag === i ? "var(--pg-primary)" : "var(--pg-border)"}`,
@@ -1536,7 +1473,7 @@ function SourceEditor({
                 },
               })
             }
-            style={field}
+            className="pg-select"
           >
             <option value="print">{t(S.print)}</option>
             <option value="screen">{t(S.screen)}</option>
@@ -1561,7 +1498,7 @@ function SourceEditor({
                 },
               })
             }
-            style={field}
+            className="pg-select"
           >
             {OVERFLOW_POLICIES.map((p) => (
               <option key={p} value={p}>

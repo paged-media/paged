@@ -73,6 +73,8 @@ import {
   FIELD_STATE,
   FieldSelect,
   FieldTextarea,
+  Tab,
+  TabList,
 } from "@paged-media/panel-kit";
 
 import { BIND } from "./messages";
@@ -99,9 +101,9 @@ const OPS: { op: RuleOp; key: keyof typeof BIND }[] = [
 ];
 
 const input =
-  "h-[24px] min-w-0 rounded-[4px] border border-input bg-[var(--pg-bg)] px-1.5 text-xs";
+  "h-[24px] min-w-0 rounded-[4px] border border-input bg-[var(--pg-bg)] px-1.5 text-note";
 const chip =
-  "rounded-[3px] px-1 font-mono text-[10px] text-[var(--pg-muted-fg)] border border-input";
+  "rounded-[3px] px-1 font-mono text-badge text-[var(--pg-muted-fg)] border border-input";
 
 /** The expression a mode's state compiles to. */
 export function compiled(
@@ -325,16 +327,9 @@ export function BindPopover({
   };
 
   const tab = (m: BindMode, label: ReactNode) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={mode === m}
-      data-bind-mode={m}
-      className={`h-[24px] rounded-[4px] px-2 text-xs ${mode === m ? "bg-[var(--chrome-slot-active)] font-medium" : ""}`}
-      onClick={() => setMode(m)}
-    >
+    <Tab selected={mode === m} data-bind-mode={m} onClick={() => setMode(m)}>
       {label}
-    </button>
+    </Tab>
   );
 
   const shown = fields.filter((f) =>
@@ -359,7 +354,7 @@ export function BindPopover({
           <DialogTitle>
             {t(BIND.title, { property: target?.label ?? "" })}
           </DialogTitle>
-          <DialogDescription className="font-mono text-[10px] break-all">
+          <DialogDescription className="font-mono text-note break-all">
             {target?.selector}
           </DialogDescription>
         </DialogHeader>
@@ -368,7 +363,7 @@ export function BindPopover({
           <section
             data-bind-current={bound.binding.id}
             aria-label={t(BIND.current)}
-            className="flex flex-col gap-1 rounded-[4px] border border-input p-2 text-xs"
+            className="flex flex-col gap-1 rounded-[4px] border border-input p-2 text-ui"
           >
             <p className="m-0 font-medium" data-bind-current-source="">
               {bound.record === null
@@ -378,7 +373,7 @@ export function BindPopover({
                     record: bound.record + 1,
                   })}
             </p>
-            <p className="m-0 font-mono text-[10px]" data-bind-current-expr="">
+            <p className="m-0 font-mono text-note" data-bind-current-expr="">
               {t(BIND.currentExpr, { expr: bound.binding.expr })}
             </p>
             {bound.display !== null && (
@@ -391,7 +386,7 @@ export function BindPopover({
                 <button
                   type="button"
                   data-bind-reveal=""
-                  className="h-[24px] rounded-[4px] border border-input px-2"
+                  className="pg-outline-button"
                   onClick={() => onReveal(bound.binding)}
                 >
                   {t(BIND.reveal)}
@@ -402,7 +397,7 @@ export function BindPopover({
                   type="button"
                   data-bind-detach=""
                   title={t(BIND.detachHint)}
-                  className="h-[24px] rounded-[4px] border border-input px-2"
+                  className="pg-outline-button"
                   onClick={detach}
                 >
                   {t(BIND.detach)}
@@ -413,11 +408,14 @@ export function BindPopover({
         )}
 
         {queries.length === 0 ? (
-          <p data-bind-no-data="" className="text-xs text-[var(--pg-muted-fg)]">
+          <p
+            data-bind-no-data=""
+            className="text-note text-[var(--pg-muted-fg)]"
+          >
             {t(BIND.noData)}
           </p>
         ) : (
-          <div className="flex flex-col gap-2 text-xs">
+          <div className="flex flex-col gap-2 text-ui">
             <label className="flex items-center gap-2">
               <span className="w-[64px] text-[var(--pg-muted-fg)]">
                 {t(BIND.query)}
@@ -439,12 +437,12 @@ export function BindPopover({
               </FieldSelect>
             </label>
 
-            <div role="tablist" className="flex gap-1">
+            <TabList label={t(BIND.mode)}>
               {tab("field", t(BIND.modeField))}
               {tab("rules", t(BIND.modeRules))}
               {tab("map", t(BIND.modeMap))}
               {tab("expression", t(BIND.modeExpression))}
-            </div>
+            </TabList>
 
             {mode === "field" && (
               <div className="flex flex-col gap-1">
@@ -628,7 +626,7 @@ export function BindPopover({
             {mode === "expression" && (
               <FieldTextarea
                 data-bind-expression=""
-                className="min-h-[56px] rounded-[4px] border border-input bg-[var(--pg-bg)] p-1.5 font-mono text-xs"
+                className="min-h-[56px] rounded-[4px] border border-input bg-[var(--pg-bg)] p-1.5 font-mono text-ui"
                 placeholder={t(BIND.expressionHint)}
                 value={expression}
                 onChange={(e) => setExpression(e.target.value)}
@@ -641,7 +639,7 @@ export function BindPopover({
             >
               <div className="flex items-center justify-between">
                 <span
-                  className="font-mono text-[10px] text-[var(--pg-muted-fg)] break-all"
+                  className="font-mono text-note text-[var(--pg-muted-fg)] break-all"
                   data-bind-compiled=""
                 >
                   {expr ?? ("error" in result ? result.error : "")}
@@ -671,7 +669,7 @@ export function BindPopover({
               </div>
               <div
                 data-bind-value=""
-                className="mt-1 font-mono text-sm"
+                className="mt-1 font-mono text-ui"
                 style={{
                   color: preview?.error
                     ? "var(--status-error)"
@@ -686,7 +684,7 @@ export function BindPopover({
             {failure && (
               <p
                 data-bind-failure=""
-                className="text-xs"
+                className="text-ui"
                 style={{ color: "var(--status-error)" }}
               >
                 {failure}
@@ -696,18 +694,14 @@ export function BindPopover({
         )}
 
         <DialogFooter>
-          <button
-            type="button"
-            className="h-[28px] rounded-[6px] border border-input px-3 text-xs"
-            onClick={onClose}
-          >
+          <button type="button" className="pg-outline-button" onClick={onClose}>
             {t(BIND.cancel)}
           </button>
           <button
             type="button"
             data-bind-confirm=""
             disabled={!expr || !query}
-            className="h-[28px] rounded-[6px] bg-[var(--pg-primary)] px-3 text-xs text-[var(--pg-primary-fg)] disabled:opacity-50"
+            className="h-[28px] rounded-[6px] bg-[var(--pg-primary)] px-3 text-ui text-[var(--pg-primary-fg)] disabled:opacity-50"
             onClick={bind}
           >
             {t(BIND.bind)}

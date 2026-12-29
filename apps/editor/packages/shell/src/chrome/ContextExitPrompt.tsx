@@ -226,7 +226,7 @@ const pendingRowStyle: React.CSSProperties = {
   display: "flex",
   justifyContent: "space-between",
   gap: 8,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const pendingValueStyle: React.CSSProperties = {

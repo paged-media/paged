@@ -155,7 +155,7 @@ export function PublicationSetup({
           type="button"
           data-publication-done=""
           onClick={onClose}
-          style={doneStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.done)}
         </button>
@@ -178,7 +178,7 @@ const dialogStyle: CSSProperties = {
 const titleStyle: CSSProperties = {
   margin: 0,
   padding: "14px 18px 10px",
-  fontSize: 15,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -206,7 +206,7 @@ const navButton: CSSProperties = {
   padding: "0 10px",
   border: "none",
   borderRadius: 6,
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   background: "transparent",
   color: "var(--pg-text-primary)",
@@ -223,15 +223,4 @@ const footerStyle: CSSProperties = {
   display: "flex",
   justifyContent: "flex-end",
   padding: "10px 18px",
-};
-
-const doneStyle: CSSProperties = {
-  height: 30,
-  padding: "0 16px",
-  border: "1px solid var(--pg-focus)",
-  borderRadius: 6,
-  background: "var(--pg-focus)",
-  color: "var(--pg-selected-ref-fg, #fff)",
-  fontSize: 13,
-  cursor: "pointer",
 };

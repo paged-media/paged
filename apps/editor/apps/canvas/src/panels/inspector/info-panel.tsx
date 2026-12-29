@@ -131,11 +131,11 @@ function Row({
 }) {
   return (
     <div
-      className="flex items-center justify-between gap-3 py-1.5 border-b border-input last:border-b-0"
+      className="flex items-center justify-between gap-3 py-1.5 pg-rule-bottom last:border-b-0"
       data-info-row={row}
     >
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="pg-value text-xs" data-info-value>
+      <span className="text-note text-muted-foreground">{label}</span>
+      <span className="pg-value text-ui" data-info-value>
         {value}
       </span>
     </div>
@@ -153,9 +153,7 @@ function Section({
 }) {
   return (
     <section className="flex flex-col pb-2" data-info-section={id}>
-      <h3 className="pg-ui-xs pb-0.5 pt-1 text-muted-foreground uppercase tracking-wide">
-        {title}
-      </h3>
+      <h3 className="pg-panel-heading pb-1 pt-2">{title}</h3>
       {children}
     </section>
   );
@@ -163,7 +161,7 @@ function Section({
 
 function Note({ id, text }: { id: string; text: string }) {
   return (
-    <p className="py-1 text-xs text-muted-foreground" data-info-note={id}>
+    <p className="py-1 text-note text-muted-foreground" data-info-note={id}>
       {text}
     </p>
   );
@@ -317,7 +315,7 @@ export function InfoPanel() {
   if (!meta) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-info-panel="loading"
       >
         {strings.t(M.loading)}
@@ -359,10 +357,12 @@ export function InfoPanel() {
           {section.rows.map((row) => (
             <div
               key={row.id}
-              className="flex items-center justify-between gap-3 py-1.5 border-b border-input last:border-b-0"
+              className="flex items-center justify-between gap-3 py-1.5 pg-rule-bottom last:border-b-0"
               data-info-row={row.id}
             >
-              <span className="text-xs text-muted-foreground">{row.label}</span>
+              <span className="text-note text-muted-foreground">
+                {row.label}
+              </span>
               <span className="flex items-center gap-2">
                 {row.swatch && (
                   <span
@@ -371,7 +371,7 @@ export function InfoPanel() {
                     data-info-swatch={row.swatch}
                   />
                 )}
-                <span className="pg-value text-xs" data-info-value>
+                <span className="pg-value text-ui" data-info-value>
                   {row.value}
                 </span>
               </span>
@@ -448,7 +448,7 @@ export function InfoPanel() {
         {rgb && hex && lab ? (
           <>
             <div
-              className="flex items-center justify-between gap-3 py-1.5 border-b border-input"
+              className="flex items-center justify-between gap-3 py-1.5 pg-rule-bottom"
               data-info-row="Colour swatch"
             >
               <span
@@ -511,7 +511,7 @@ export function InfoPanel() {
         <button
           type="button"
           data-info-copy=""
-          className="h-[26px] rounded-[6px] border border-input px-2 text-[11px]"
+          className="pg-outline-button"
           onClick={(e) => {
             const panel = e.currentTarget.closest("[data-info-panel]");
             void copyDetails(panel).then(setCopied);

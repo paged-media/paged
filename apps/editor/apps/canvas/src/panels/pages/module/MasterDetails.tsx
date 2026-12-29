@@ -151,12 +151,12 @@ export function MasterDetails({
           margin: 0,
         }}
       >
-        <dt style={s.note}>
-          <label htmlFor={`master-name-${master.id}`}>
+        <dt style={{ gridColumn: "1 / -1" }}>
+          <label className="pg-field-name" htmlFor={`master-name-${master.id}`}>
             {strings.t(MM.name)}
           </label>
         </dt>
-        <dd style={{ margin: 0 }}>
+        <dd style={{ gridColumn: "1 / -1", margin: 0 }}>
           <input
             id={`master-name-${master.id}`}
             type="text"
@@ -174,7 +174,7 @@ export function MasterDetails({
                 setDraft(master.label);
               }
             }}
-            style={{ ...s.numberInput, width: "100%", boxSizing: "border-box" }}
+            className="pg-input w-full"
           />
         </dd>
         <dt style={s.note}>{strings.t(MM.basedOn)}</dt>

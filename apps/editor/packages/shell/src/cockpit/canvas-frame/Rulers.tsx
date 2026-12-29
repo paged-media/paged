@@ -253,7 +253,7 @@ const cornerStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   overflow: "hidden",
-  fontSize: 10,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 
@@ -261,7 +261,7 @@ const labelStyle: CSSProperties = {
   position: "absolute",
   fontFamily: "var(--font-value)",
   fontVariantNumeric: "tabular-nums",
-  fontSize: 10,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.2,
   color: "var(--pg-muted-fg)",
   whiteSpace: "nowrap",

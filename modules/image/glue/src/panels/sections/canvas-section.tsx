@@ -6,7 +6,7 @@ import type { CanvasOpKind } from "../../engine";
 import type { ImageSession } from "../../session";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { mono, note, row, sectionTitle } from "./styles";
+import { mono, note, sectionTitle } from "./styles";
 import { NumberField } from "./number-field";
 
 const M = defineMessages("image.canvas", {
@@ -73,7 +73,7 @@ export function CanvasSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
+      <div className="pg-row">
         {OPS.map(([op, label]) => (
           <button
             key={op}
@@ -86,7 +86,7 @@ export function CanvasSection({
           </button>
         ))}
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.size)}</span>
         <NumberField
           min={1}
@@ -102,7 +102,7 @@ export function CanvasSection({
           ariaLabel={t(M.height)}
         />
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.anchor)}</span>
         <span
           role="group"

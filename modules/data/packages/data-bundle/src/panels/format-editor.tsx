@@ -23,7 +23,7 @@
 
 import { useState, type CSSProperties, type ReactElement } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
-import { FieldSelect, font, space } from "@paged-media/panel-kit";
+import { FieldSelect, font } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { BINDINGS as M } from "../messages";
@@ -113,7 +113,7 @@ export function FormatEditor({
   }
 
   return (
-    <div data-data-format-editor style={{ ...row, marginTop: 4 }}>
+    <div data-data-format-editor className="pg-row">
       <FieldSelect
         data-data-format-kind
         value={draft.kind}
@@ -133,7 +133,7 @@ export function FormatEditor({
       {(draft.kind === "number" ||
         draft.kind === "currency" ||
         draft.kind === "percent") && (
-        <label style={note}>
+        <label className="pg-panel-note">
           {t(M.decimals)}{" "}
           <span data-data-format-decimals style={{ display: "inline-flex" }}>
             <host.widgets.NumericField
@@ -159,6 +159,7 @@ export function FormatEditor({
           type="text"
           value={draft.symbol}
           placeholder={t(M.symbolPlaceholder)}
+          className="pg-input"
           style={{ width: 90 }}
           onChange={(e) => {
             setDraft({ ...draft, symbol: e.target.value });
@@ -171,6 +172,7 @@ export function FormatEditor({
           type="text"
           value={draft.date}
           placeholder={t(M.datePlaceholder)}
+          className="pg-input"
           style={{ width: 110 }}
           onChange={(e) => {
             setDraft({ ...draft, date: e.target.value });
@@ -212,14 +214,4 @@ export function FormatEditor({
   );
 }
 
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  flexWrap: "wrap",
-};
-const note: CSSProperties = {
-  color: "var(--pg-muted-fg)",
-  fontSize: "11px",
-  lineHeight: 1.5,
-};
 const mono: CSSProperties = { fontFamily: font.mono };

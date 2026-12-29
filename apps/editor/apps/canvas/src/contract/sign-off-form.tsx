@@ -93,7 +93,7 @@ export function SignOffForm({ pending }: { pending: PendingSignOff }) {
       >
         <ModalDialogTitle
           id="sign-off-title"
-          style={{ margin: "0 0 4px", fontSize: 15 }}
+          style={{ margin: "0 0 4px", fontSize: "var(--dock-text)" }}
         >
           {t(M.title)}
         </ModalDialogTitle>
@@ -146,7 +146,8 @@ export function SignOffForm({ pending }: { pending: PendingSignOff }) {
             maxLength={80}
             aria-describedby="sign-off-unverified"
             onChange={(e) => setBy(e.target.value)}
-            style={field}
+            className="pg-input"
+            style={{ width: "100%", marginTop: 4 }}
           />
         </label>
         <p id="sign-off-unverified" style={hint}>
@@ -159,7 +160,8 @@ export function SignOffForm({ pending }: { pending: PendingSignOff }) {
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
-            style={field}
+            className="pg-input"
+            style={{ width: "100%", marginTop: 4 }}
           />
         </label>
         {pending.release !== null && (
@@ -172,7 +174,8 @@ export function SignOffForm({ pending }: { pending: PendingSignOff }) {
                 maxLength={120}
                 aria-describedby="sign-off-release-hint"
                 onChange={(e) => setRelease(e.target.value)}
-                style={field}
+                className="pg-input"
+                style={{ width: "100%", marginTop: 4 }}
               />
             </label>
             <p id="sign-off-release-hint" style={hint}>
@@ -194,7 +197,7 @@ export function SignOffForm({ pending }: { pending: PendingSignOff }) {
 }
 
 const frame: CSSProperties = {
-  font: `13px/1.5 ${font.sans}`,
+  font: `var(--dock-text)/1.5 ${font.sans}`,
   width: "min(460px, 92vw)",
   maxHeight: "82vh",
   overflow: "auto",
@@ -220,19 +223,7 @@ const statusRow: CSSProperties = {
 };
 const hint: CSSProperties = {
   margin: "4px 0 10px",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: color.mutedFg,
 };
 const label: CSSProperties = { display: "block", color: color.mutedFg };
-const field: CSSProperties = {
-  display: "block",
-  width: "100%",
-  marginTop: 4,
-  padding: "7px 10px",
-  borderRadius: 7,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  font: `13px ${font.sans}`,
-  boxSizing: "border-box",
-};

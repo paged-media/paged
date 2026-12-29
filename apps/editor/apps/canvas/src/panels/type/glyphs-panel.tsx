@@ -165,7 +165,7 @@ export function GlyphsPanel() {
           onClick={() => setFocused(g)}
           onFocus={() => setFocused(g)}
           onDoubleClick={() => insert(g)}
-          className="aspect-square rounded-[5px] border border-input bg-background text-[15px] leading-none flex items-center justify-center cursor-pointer hover:bg-muted/60"
+          className="aspect-square rounded-[5px] border border-input bg-background text-ui leading-none flex items-center justify-center cursor-pointer hover:bg-muted/60"
           style={{
             fontFamily: previewFont,
             outline:
@@ -189,10 +189,8 @@ export function GlyphsPanel() {
       data-glyphs-panel="ready"
       data-glyphs-caret={at}
     >
-      <label className="flex items-center gap-2 text-xs">
-        <span className="w-[44px] text-muted-foreground">
-          {strings.t(M.font)}
-        </span>
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.font)}</span>
         {fonts.error !== null ? (
           <div className="flex-1">
             <LoadFailed
@@ -219,7 +217,7 @@ export function GlyphsPanel() {
       </label>
       <input
         type="search"
-        className="h-[26px] w-full rounded-[6px] border border-input bg-transparent px-2 text-xs"
+        className="pg-input w-full"
         placeholder={strings.t(M.find)}
         aria-label={strings.t(M.find)}
         value={query}
@@ -233,12 +231,13 @@ export function GlyphsPanel() {
       >
         <div
           aria-hidden
+          data-look-content=""
           className="flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-[6px] bg-background text-[34px] leading-none"
           style={{ fontFamily: previewFont }}
         >
           {current.char}
         </div>
-        <div className="flex min-w-0 flex-col gap-0.5 text-xs">
+        <div className="flex min-w-0 flex-col gap-0.5 text-ui">
           <span data-glyph-name="">{current.name}</span>
           <span className="pg-value text-muted-foreground" data-glyph-code="">
             {codePointOf(current.char)}
@@ -247,20 +246,23 @@ export function GlyphsPanel() {
       </div>
       {recent.length > 0 && (
         <>
-          <div className="pg-label">{strings.t(M.recentlyUsed)}</div>
+          <div className="pg-panel-heading">{strings.t(M.recentlyUsed)}</div>
           {grid(recent, "recent")}
         </>
       )}
       <div className="flex items-baseline justify-between">
-        <div className="pg-label">{strings.t(M.common)}</div>
+        <div className="pg-panel-heading">{strings.t(M.common)}</div>
         {query.trim() !== "" && (
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-note text-muted-foreground">
             {strings.t(M.matches, { count: shown.length })}
           </span>
         )}
       </div>
       {shown.length === 0 ? (
-        <div className="text-xs text-muted-foreground" data-glyphs-no-match="">
+        <div
+          className="text-note text-muted-foreground"
+          data-glyphs-no-match=""
+        >
           {strings.t(M.noMatch, { query })}
         </div>
       ) : (
@@ -270,7 +272,7 @@ export function GlyphsPanel() {
         )
       )}
       <div
-        className="text-xs text-muted-foreground"
+        className="text-note text-muted-foreground"
         data-glyphs-hint={caret ? undefined : ""}
       >
         {strings.t(caret ? M.insertNote : M.placeCaretHint)}
@@ -285,7 +287,7 @@ export function GlyphsPanel() {
       <div className="flex justify-end gap-1.5">
         <button
           type="button"
-          className="h-[26px] rounded-[6px] border border-input bg-transparent px-3 text-xs font-semibold"
+          className="pg-outline-button"
           onClick={() => copyGlyph(current.char)}
           data-glyphs-copy=""
         >
@@ -295,11 +297,8 @@ export function GlyphsPanel() {
           type="button"
           disabled={!caret}
           title={caret ? undefined : strings.t(M.placeCaretHint)}
-          className="h-[26px] rounded-[6px] border-0 px-3 text-xs font-semibold disabled:opacity-45"
-          style={{
-            background: "var(--pg-primary)",
-            color: "var(--pg-primary-fg)",
-          }}
+          className="pg-outline-button pg-primary-button"
+
           onClick={() => insert(current.char)}
           data-glyphs-insert=""
         >

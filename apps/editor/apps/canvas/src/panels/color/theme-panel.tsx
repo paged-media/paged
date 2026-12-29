@@ -287,7 +287,7 @@ export function ThemePanel() {
   const presetPicker = (
     <div className="flex items-center gap-2" data-theme-section="presets">
       <FieldSelect
-        className="text-xs border border-input rounded px-1 py-0.5"
+        className="pg-select"
         data-action="preset"
         aria-label={strings.t(M.presets)}
         value={preset}
@@ -302,7 +302,7 @@ export function ThemePanel() {
       </FieldSelect>
       <button
         type="button"
-        className="text-xs border border-input rounded px-2 py-0.5"
+        className="pg-outline-button"
         data-action="preview-preset"
         disabled={preset === ""}
         onClick={previewPreset}
@@ -345,10 +345,10 @@ export function ThemePanel() {
 
   return (
     <div
-      className="p-3 text-sm flex flex-col gap-3"
+      className="p-3 text-ui flex flex-col gap-3"
       data-theme-panel={theme === null ? "loading" : "ready"}
     >
-      <div className="text-sm font-medium" data-theme-title="">
+      <div className="text-ui font-medium" data-theme-title="">
         {publication
           ? strings.t(M.titleNamed, { name: publication })
           : strings.t(M.title)}
@@ -357,14 +357,12 @@ export function ThemePanel() {
       {preview}
       {current ? (
         <>
-          <div className="text-xs font-medium" data-theme-name="">
+          <div className="text-ui font-medium" data-theme-name="">
             {current.name}
           </div>
           <div data-theme-section="colours">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              {strings.t(M.colours)}
-            </div>
-            <ul className="grid grid-cols-2 gap-1 text-xs">
+            <div className="pg-panel-heading">{strings.t(M.colours)}</div>
+            <ul className="grid grid-cols-2 gap-1 text-ui">
               {THEME_SLOT_LABELS.map(([slot, label]) => (
                 <li key={slot} className="flex items-center gap-2">
                   <ColorInput
@@ -385,17 +383,15 @@ export function ThemePanel() {
             </ul>
           </div>
           <div data-theme-section="fonts" className="flex flex-col gap-1">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              {strings.t(M.fonts)}
-            </div>
+            <div className="pg-panel-heading">{strings.t(M.fonts)}</div>
             {(["major", "minor"] as const).map((which) => (
-              <label key={which} className="flex items-center gap-2 text-xs">
-                <span className="w-16">
+              <label key={which} className="pg-field">
+                <span className="pg-field-name">
                   {strings.t(which === "major" ? M.major : M.minor)}
                 </span>
                 <input
                   type="text"
-                  className="border border-input rounded px-1 py-0.5 flex-1"
+                  className="pg-input flex-1"
                   data-theme-font={which}
                   defaultValue={current[which].latin ?? ""}
                   key={`${which}:${current[which].latin ?? ""}`}
@@ -408,10 +404,8 @@ export function ThemePanel() {
             ))}
           </div>
           <div data-theme-section="style-fonts" className="flex flex-col gap-1">
-            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              {strings.t(M.styleFonts)}
-            </div>
-            <div className="text-[11px] text-muted-foreground">
+            <div className="pg-panel-heading">{strings.t(M.styleFonts)}</div>
+            <div className="text-note text-muted-foreground">
               {strings.t(M.styleFontsHint)}
             </div>
             {(
@@ -422,19 +416,19 @@ export function ThemePanel() {
             ).map(([kind, label, rows]) =>
               (rows ?? []).length === 0 ? null : (
                 <div key={kind} className="flex flex-col gap-1">
-                  <div className="text-[11px] font-medium">
+                  <div className="text-note font-medium">
                     {strings.t(label)}
                   </div>
-                  <ul className="flex flex-col gap-1 text-xs">
+                  <ul className="flex flex-col gap-1 text-ui">
                     {(rows ?? []).map((r) => (
                       <li
                         key={r.selfId}
-                        className="flex items-center gap-2"
+                        className="pg-field"
                         data-style-kind={kind}
                       >
-                        <span className="flex-1 truncate">{r.name}</span>
+                        <span className="pg-field-name">{r.name}</span>
                         <FieldSelect
-                          className="border border-input rounded px-1 py-0.5"
+                          className="pg-select"
                           data-style-font={r.selfId}
                           aria-label={r.name}
                           value={r.fontRef ?? ""}
@@ -460,16 +454,16 @@ export function ThemePanel() {
         </>
       ) : (
         <div data-theme-section="from-swatches" className="flex flex-col gap-2">
-          <div className="text-xs text-muted-foreground" data-theme="none">
+          <div className="text-note text-muted-foreground" data-theme="none">
             {strings.t(M.noTheme)}
           </div>
-          <div className="text-xs font-medium">{strings.t(M.fromSwatches)}</div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-ui font-medium">{strings.t(M.fromSwatches)}</div>
+          <div className="text-note text-muted-foreground">
             {strings.t(M.fromSwatchesHint)}
           </div>
           {hasSpot && (
             <div
-              className="text-[11px] text-muted-foreground"
+              className="text-note text-muted-foreground"
               role="note"
               data-theme-note="spot"
             >
@@ -478,7 +472,7 @@ export function ThemePanel() {
           )}
           {picksCmyk && (
             <div
-              className="text-[11px] text-muted-foreground"
+              className="text-note text-muted-foreground"
               role="note"
               data-theme-note="cmyk"
             >
@@ -487,18 +481,18 @@ export function ThemePanel() {
           )}
           <input
             type="text"
-            className="text-xs border border-input rounded px-1 py-0.5"
+            className="pg-input"
             data-action="theme-name"
             placeholder={strings.t(M.name)}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <ul className="grid grid-cols-2 gap-1 text-xs">
+          <ul className="grid grid-cols-2 gap-1 text-ui">
             {THEME_SLOT_LABELS.map(([slot, label]) => (
-              <li key={slot} className="flex items-center gap-1">
-                <span className="w-16 truncate">{strings.t(label)}</span>
+              <li key={slot} className="pg-field">
+                <span className="pg-field-name">{strings.t(label)}</span>
                 <FieldSelect
-                  className="border border-input rounded px-1 py-0.5 flex-1 min-w-0"
+                  className="pg-select flex-1 min-w-0"
                   data-pick-slot={slot}
                   aria-label={strings.t(label)}
                   value={picks[slot] ?? ""}
@@ -525,7 +519,7 @@ export function ThemePanel() {
             ))}
           </ul>
           <KitCheckbox
-            className="flex items-center gap-2 text-xs"
+            className="flex items-center gap-2 text-ui"
             data-action="relink"
             checked={relink}
             onChange={(e) => setRelink(e.target.checked)}
@@ -535,7 +529,7 @@ export function ThemePanel() {
           <div className="flex gap-2">
             <button
               type="button"
-              className="text-xs border border-input rounded px-2 py-0.5"
+              className="pg-outline-button"
               data-action="propose"
               onClick={propose}
             >
@@ -543,7 +537,7 @@ export function ThemePanel() {
             </button>
             <button
               type="button"
-              className="text-xs border border-input rounded px-2 py-0.5"
+              className="pg-outline-button"
               data-action="create-theme"
               onClick={create}
             >
@@ -554,10 +548,8 @@ export function ThemePanel() {
       )}
       {notes && notes.length > 0 && (
         <div data-theme-section="import-notes" className="flex flex-col gap-1">
-          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {strings.t(M.importNotes)}
-          </div>
-          <ul className="list-disc pl-4 text-xs flex flex-col gap-1">
+          <div className="pg-panel-heading">{strings.t(M.importNotes)}</div>
+          <ul className="list-disc pl-4 text-ui flex flex-col gap-1">
             {notes.map((n, i) => (
               <li key={i} data-import-note="">
                 {n.message}
@@ -567,7 +559,7 @@ export function ThemePanel() {
         </div>
       )}
       {error && (
-        <div className="text-xs text-red-600" role="alert" data-theme-error="">
+        <div className="text-ui text-red-600" role="alert" data-theme-error="">
           {error}
         </div>
       )}

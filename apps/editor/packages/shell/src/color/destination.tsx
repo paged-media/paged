@@ -315,7 +315,7 @@ const segmentStyle: CSSProperties = {
   height: 26,
   padding: "0 10px",
   border: "none",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   whiteSpace: "nowrap",
 };

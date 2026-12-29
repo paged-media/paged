@@ -39,7 +39,7 @@ import {
   type DraftConflict,
 } from "./draft-reconcile";
 import type { DraftStore } from "./draft-store";
-import { primaryButton, quietButton, rowNote } from "./source-styles";
+import { rowNote } from "./source-styles";
 import { OVERFLOW_LABEL, SOURCE_TEXT as S } from "./source-text";
 
 /** The conflicts shown, and the version chosen for each so far. */
@@ -169,7 +169,7 @@ export function DraftReview({
         background: "var(--pg-warning-bg, var(--pg-muted))",
         padding: space[2],
         margin: `0 0 ${space[2]}`,
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text, 14px) ${font.sans}`,
         color: "var(--pg-fg)",
       }}
     >
@@ -214,7 +214,7 @@ export function DraftReview({
           type="button"
           data-web-draft-review-cancel
           onClick={save.cancel}
-          style={{ ...quietButton, padding: "4px 10px" }}
+          className="pg-outline-button"
         >
           {t(S.reviewCancel)}
         </button>
@@ -223,12 +223,7 @@ export function DraftReview({
           data-web-draft-review-save
           disabled={!ready}
           onClick={save.confirm}
-          style={{
-            ...primaryButton,
-            padding: "4px 12px",
-            opacity: ready ? 1 : 0.5,
-            cursor: ready ? "pointer" : "default",
-          }}
+          className="pg-outline-button pg-primary-button"
         >
           {t(S.saveToDocument)}
         </button>

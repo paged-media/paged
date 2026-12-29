@@ -118,7 +118,7 @@ export function SwatchDefinition({
     return (
       <div className="flex flex-col gap-2" data-swatch-definition="removed">
         <Header title={id} onBack={back} />
-        <div className="text-xs" role="status" style={muted}>
+        <div className="text-note" role="status" style={muted}>
           {strings.t(M.removed)}
         </div>
       </div>
@@ -234,18 +234,22 @@ export function SwatchDefinition({
       data-swatch-reserved={reserved || undefined}
     >
       <Header title={swatch.name} onBack={back} />
-      <div className="text-xs" style={muted} data-swatch-definition-identity="">
+      <div
+        className="text-note"
+        style={muted}
+        data-swatch-definition-identity=""
+      >
         {swatchIdentity(strings, swatch)}
       </div>
       {reserved && (
         <div className="flex flex-col gap-2" data-swatch-locked="">
-          <div className="flex items-start gap-2 text-xs" role="note">
+          <div className="flex items-start gap-2 text-ui" role="note">
             <Icon name="ui-lock" size={12} />
             <span>{strings.t(M.reservedWhy, { name: swatch.name })}</span>
           </div>
         </div>
       )}
-      <label className="flex flex-col gap-1 text-xs">
+      <label className="flex flex-col gap-1 text-ui">
         <span style={muted}>{strings.t(M.name)}</span>
         <NameField
           key={swatch.name}
@@ -256,7 +260,7 @@ export function SwatchDefinition({
         />
       </label>
       {!reserved && !pattern && (
-        <label className="flex flex-col gap-1 text-xs">
+        <label className="flex flex-col gap-1 text-ui">
           <span style={muted}>{strings.t(M.inkType)}</span>
           <FieldSelect
             data-swatch-ink-type=""
@@ -264,7 +268,7 @@ export function SwatchDefinition({
             disabled={!editable}
             title={editable ? undefined : strings.t(M.noEdits)}
             onChange={(e) => setInk(e.target.value as "Process" | "Spot")}
-            style={fieldStyle}
+            className="pg-select"
           >
             <option value="Process">{strings.t(M.process)}</option>
             <option value="Spot">{strings.t(M.spot)}</option>
@@ -272,7 +276,7 @@ export function SwatchDefinition({
         </label>
       )}
       {!pattern && (
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-ui">
           <span style={muted}>{strings.t(M.color)}</span>
           {editable ? (
             <div data-swatch-editor="">
@@ -312,7 +316,7 @@ export function SwatchDefinition({
           data-action="duplicate-swatch"
           disabled={!ctx.canCreate || pattern}
           onClick={() => void duplicate()}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.duplicate)}
         </button>
@@ -352,7 +356,7 @@ function Header({ title, onBack }: { title: string; onBack: () => void }) {
         <Icon name="ui-chevron-left" size={14} />
       </IconButton>
       <span
-        className="font-semibold text-sm truncate"
+        className="font-semibold text-ui truncate"
         data-swatch-definition-title=""
       >
         {title}
@@ -395,7 +399,7 @@ function NameField({
         }
       }}
       onBlur={() => onCommit(draft)}
-      style={fieldStyle}
+      className="pg-input"
     />
   );
 }
@@ -497,16 +501,6 @@ function specOf(
 
 const muted: CSSProperties = { color: "var(--pg-text-secondary)" };
 
-const fieldStyle: CSSProperties = {
-  height: 28,
-  padding: "0 8px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 12,
-};
-
 const buttonStyle: CSSProperties = {
   height: 26,
   padding: "0 10px",
@@ -514,7 +508,7 @@ const buttonStyle: CSSProperties = {
   borderRadius: "var(--density-field-radius, 4px)",
   background: "transparent",
   color: "var(--pg-text-primary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 

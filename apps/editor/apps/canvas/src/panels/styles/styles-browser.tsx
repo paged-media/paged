@@ -164,17 +164,13 @@ export function StylesBrowserTabs({
   }));
   return (
     <div ref={own} className="pg-style-families">
-      <TabList
-        label={strings.t(M.families)}
-        data-styles-browser={family}
-        className="pg-switch"
-      >
+      <TabList label={strings.t(M.families)} data-styles-browser={family}>
         {STYLE_FAMILIES.filter((f) => !f.menu || f.family === family).map(
           (f) => (
             <Tab
               key={f.family}
               selected={f.family === family}
-              className="pg-switch-tab"
+
               data-styles-family={f.family}
               onClick={() => showFamily(scope, family, f.family)}
             >

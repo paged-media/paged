@@ -962,7 +962,7 @@ const transientStyle: CSSProperties = {
   background: "var(--pg-dock-bed)",
   border: "1px dashed var(--pg-focus)",
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 const stripHolderStyle: CSSProperties = {
@@ -988,7 +988,7 @@ const verticalLabelStyle: CSSProperties = {
   padding: "0 8px",
   textAlign: "center",
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };
 
 function drawerStyle(side: DockSide): CSSProperties {
@@ -1014,6 +1014,6 @@ const pinDockStyle: CSSProperties = {
   background: "var(--pg-panel)",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };

@@ -127,7 +127,9 @@ describe("the Slides panel", () => {
     };
     expect((await state()).hidden).toBe(true);
     await waitFor(() =>
-      expect(button(row(), "Show in slideshow").textContent).toBe("Unhide"),
+      expect(
+        button(row(), "Show in slideshow").getAttribute("aria-label"),
+      ).toBe("Unhide"),
     );
     expect(
       button(row(), "Show in slideshow").getAttribute("aria-pressed"),

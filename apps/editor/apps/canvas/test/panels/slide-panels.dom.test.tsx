@@ -364,7 +364,7 @@ describe.skipIf(!built)("paged.slide's panels in the editor", () => {
     const readout = (label: string) =>
       [...h.root.querySelectorAll<HTMLElement>("[data-readout]")].find((r) =>
         r
-          .closest("[data-property-field], .grid")
+          .closest(".pg-field, [data-property-field]")
           ?.textContent?.startsWith(label),
       )?.textContent;
     expect(readout("Size")).toBe("900 × 600 pt");

@@ -32,7 +32,7 @@ import type { DataSourceSession } from "../session";
 
 const list = {
   color: color.mutedFg,
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
   margin: 0,
   paddingLeft: space[4],

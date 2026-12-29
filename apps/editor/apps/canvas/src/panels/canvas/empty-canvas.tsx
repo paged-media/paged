@@ -218,7 +218,7 @@ export function EmptyCanvas() {
           <button
             type="button"
             data-empty-new
-            style={primaryStyle}
+            className="pg-outline-button pg-primary-button"
             onClick={() =>
               void registries.commands.invoke(PAGED_FILE_NEW_DIALOG)
             }
@@ -228,7 +228,7 @@ export function EmptyCanvas() {
           <button
             type="button"
             data-empty-open
-            style={secondaryStyle}
+            className="pg-outline-button"
             onClick={() =>
               void registries.commands.invoke(PAGED_FILE_OPEN_IDML)
             }
@@ -245,7 +245,7 @@ export function EmptyCanvas() {
                   <button
                     type="button"
                     data-empty-recent-document={d.id}
-                    style={linkStyle}
+                    className="pg-text-button"
                     onClick={() =>
                       void openLibraryDocument(paged, d, {
                         action: strings.t(M.opening, { name: d.name }),
@@ -352,41 +352,19 @@ const actionsStyle: React.CSSProperties = {
 };
 
 const titleStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-fg)",
   margin: "0 0 12px",
 };
 
 const startingStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--canvas-surround-fg)",
   margin: "-6px 0 12px",
 };
 
-const buttonBase: React.CSSProperties = {
-  height: 32,
-  padding: "0 14px",
-  borderRadius: "var(--radius-md)",
-  fontSize: 13,
-  cursor: "pointer",
-};
-
-const primaryStyle: React.CSSProperties = {
-  ...buttonBase,
-  border: "1px solid transparent",
-  background: "hsl(var(--paged-primary))",
-  color: "hsl(var(--paged-primary-fg))",
-};
-
-const secondaryStyle: React.CSSProperties = {
-  ...buttonBase,
-  border: "1px solid var(--pg-border)",
-  background: "transparent",
-  color: "var(--pg-fg)",
-};
-
 const headingStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--canvas-surround-fg)",
   margin: "0 0 4px",
 };
@@ -413,7 +391,7 @@ const sampleStyle: React.CSSProperties = {
   background: "transparent",
   padding: 0,
   color: "var(--pg-fg)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   textAlign: "left",
   cursor: "pointer",
   width: 96,
@@ -433,31 +411,20 @@ const thumbStyle: React.CSSProperties = {
 const sampleMetaStyle: React.CSSProperties = {
   display: "block",
   color: "var(--canvas-surround-fg)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
 };
 
 const waitingStyle: React.CSSProperties = { opacity: 0.55 };
 
 // Beside the list's heading, so the page does not move when it speaks.
 const openingStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-fg)",
   margin: "0 0 4px",
 };
 
-const linkStyle: React.CSSProperties = {
-  border: "none",
-  background: "transparent",
-  padding: "3px 0",
-  color: "var(--pg-fg)",
-  fontSize: 13,
-  cursor: "pointer",
-  textDecoration: "underline",
-  textUnderlineOffset: 3,
-};
-
 const formatsStyle: React.CSSProperties = {
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--canvas-surround-fg)",
   marginTop: 18,
   lineHeight: 1.5,

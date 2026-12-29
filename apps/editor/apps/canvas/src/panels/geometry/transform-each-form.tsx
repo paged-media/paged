@@ -32,7 +32,6 @@ import {
   useEffectEvent,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from "react";
 
@@ -164,7 +163,11 @@ export function TransformEachForm({
     >
       <ModalDialogTitle
         id="transform-each-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 12px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -217,7 +220,7 @@ export function TransformEachForm({
           value={ref}
           onChange={(i) => set("reference", REFERENCE_POINTS[i]!)}
         />
-        <div className="flex flex-col gap-1 text-xs">
+        <div className="flex flex-col gap-1 text-ui">
           <Check
             label={strings.t(M.reflectX)}
             checked={params.reflectX}
@@ -253,11 +256,7 @@ export function TransformEachForm({
             type="button"
             data-transform-each-cancel=""
             onClick={cancel}
-            style={{
-              ...buttonStyle,
-              background: "transparent",
-              color: color.fg,
-            }}
+            className="pg-outline-button"
           >
             {strings.t(M.cancel)}
           </button>
@@ -265,7 +264,7 @@ export function TransformEachForm({
             type="button"
             data-transform-each-ok=""
             onClick={ok}
-            style={buttonStyle}
+            className="pg-outline-button pg-primary-button"
           >
             {strings.t(M.ok)}
           </button>
@@ -281,7 +280,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       className="mb-2 flex flex-col gap-1.5"
       style={{ border: 0, padding: 0 }}
     >
-      <legend className="pg-label mb-1">{title}</legend>
+      <legend className="pg-panel-heading mb-1">{title}</legend>
       {children}
     </fieldset>
   );
@@ -289,7 +288,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-2 text-ui">
       <span className="w-[72px]" style={{ color: "var(--pg-muted-fg)" }}>
         {label}
       </span>
@@ -311,7 +310,7 @@ function Check({
 }) {
   return (
     <KitCheckbox
-      className="flex items-center gap-1.5 text-xs"
+      className="flex items-center gap-1.5 text-ui"
       checked={checked}
       data-transform-each-check={data}
       onChange={(e) => onChange(e.target.checked)}
@@ -320,13 +319,3 @@ function Check({
     </KitCheckbox>
   );
 }
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};

@@ -174,26 +174,19 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 const iconBtn: React.CSSProperties = {
   border: "none",
   background: "none",
   cursor: "pointer",
   padding: "0 3px",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: color.fg,
-};
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
 };
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
 };
 const nameStyle: React.CSSProperties = {
   flex: 1,
@@ -202,15 +195,6 @@ const nameStyle: React.CSSProperties = {
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
-const tabStyle = (on: boolean): React.CSSProperties => ({
-  border: "none",
-  background: "none",
-  cursor: "pointer",
-  padding: "0 4px",
-  font: `12px ${font.sans}`,
-  fontWeight: on ? 600 : 400,
-  color: color.fg,
-});
 
 /** The one-line summary a symbol row shows: how much artwork the
  *  definition carries, where its registration point sits, and how many
@@ -437,14 +421,14 @@ export function makeSymbolsPanel(host: BundleHost): {
     const instancesView = (
       <>
         {isInstance ? (
-          <div style={rowStyle} data-draw-symbol-selection>
+          <div className="pg-row" data-draw-symbol-selection>
             {selectionLine}
           </div>
         ) : (
-          <div style={mutedStyle}>{s.t(M.noneSelected)}</div>
+          <div className="pg-panel-note">{s.t(M.noneSelected)}</div>
         )}
-        <div style={sectionStyle}>{s.t(M.replaceWith)}</div>
-        <div style={rowStyle}>
+        <div className="pg-panel-heading">{s.t(M.replaceWith)}</div>
+        <div className="pg-row">
           <FieldInput
             type="search"
             aria-label={s.t(M.find)}
@@ -452,11 +436,12 @@ export function makeSymbolsPanel(host: BundleHost): {
             value={query}
             data-draw-symbol-find
             onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1, font: `12px ${font.sans}` }}
+            className="pg-input"
+            style={{ flex: 1 }}
           />
         </div>
         {found.length === 0 && rows.length > 0 && (
-          <div style={mutedStyle} data-draw-symbol-no-match>
+          <div className="pg-panel-note" data-draw-symbol-no-match>
             {s.t(M.noMatch, { query: query.trim() })}
           </div>
         )}
@@ -484,7 +469,7 @@ export function makeSymbolsPanel(host: BundleHost): {
           inputProps={{ "data-draw-symbol-keep-transforms": "" } as object}
         />
         {isInstance && (
-          <div style={mutedStyle} data-draw-symbol-consequence>
+          <div className="pg-panel-note" data-draw-symbol-consequence>
             {targetRow
               ? `${s.t(M.willChange, { count: consequence.changing })} ${s.t(
                   M.keepLink,
@@ -493,10 +478,10 @@ export function makeSymbolsPanel(host: BundleHost): {
               : s.t(M.chooseTarget)}
           </div>
         )}
-        <div style={{ ...rowStyle, justifyContent: "flex-end" }}>
+        <div className="pg-row pg-row-end">
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             data-draw-symbol-replace-cancel
             disabled={target === null}
             onClick={() => setTarget(null)}
@@ -505,7 +490,7 @@ export function makeSymbolsPanel(host: BundleHost): {
           </button>
           <button
             type="button"
-            style={{ ...iconBtn, fontWeight: 600 }}
+            className="pg-text-button"
             title={isInstance ? undefined : s.t(M.selectInstance)}
             data-draw-symbol-replace
             disabled={!replaces}
@@ -525,7 +510,7 @@ export function makeSymbolsPanel(host: BundleHost): {
     const definitionView = (
       <>
         {rows.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           <ChoiceGroup label={s.t(M.definitions)}>
             {rows.map((row) => {
@@ -569,7 +554,7 @@ export function makeSymbolsPanel(host: BundleHost): {
                   </span>
                   <button
                     type="button"
-                    style={iconBtn}
+                    className="pg-text-button"
                     title={s.t(M.placeHint)}
                     data-draw-symbol-place
                     onClick={() =>
@@ -620,8 +605,8 @@ export function makeSymbolsPanel(host: BundleHost): {
 
         {chosenRow && form && (
           <div data-draw-symbol-options={chosenRow.id}>
-            <div style={sectionStyle}>{s.t(M.options)}</div>
-            <label style={rowStyle}>
+            <div className="pg-panel-heading">{s.t(M.options)}</div>
+            <label className="pg-row">
               <span style={{ width: 56 }}>{s.t(M.name)}</span>
               <FieldInput
                 type="text"
@@ -643,7 +628,7 @@ export function makeSymbolsPanel(host: BundleHost): {
                   insets={form.insets}
                 />
                 <div style={{ flex: 1 }}>
-                  <div style={mutedStyle}>
+                  <div className="pg-panel-note">
                     {s.t(M.guidesDiagram, { count: 4 })}
                   </div>
                   {(
@@ -678,10 +663,10 @@ export function makeSymbolsPanel(host: BundleHost): {
                 </div>
               </div>
             )}
-            <div style={mutedStyle}>{s.t(M.optionsHint)}</div>
+            <div className="pg-panel-note">{s.t(M.optionsHint)}</div>
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               data-draw-symbol-option-apply
               onClick={() =>
                 void run(() =>
@@ -705,7 +690,7 @@ export function makeSymbolsPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-symbols-panel={rows.length}
         data-draw-symbol-selected={sources[0]?.id ?? ""}
         data-draw-symbols-view={shown}
@@ -714,14 +699,14 @@ export function makeSymbolsPanel(host: BundleHost): {
           summary={s.t(SYMBOLS_SUMMARY)}
           attr="data-draw-symbols-intro"
         />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({rows.length})
           </span>
           <span style={{ display: "flex", gap: 4 }}>
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={hasSelection ? s.t(M.defineHint) : s.t(M.selectArtwork)}
               data-draw-symbol-define
               disabled={!hasSelection}
@@ -731,7 +716,7 @@ export function makeSymbolsPanel(host: BundleHost): {
             </button>
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={isInstance ? s.t(M.resetHint) : s.t(M.selectInstance)}
               data-draw-symbol-reset
               disabled={!isInstance}
@@ -741,7 +726,7 @@ export function makeSymbolsPanel(host: BundleHost): {
             </button>
             <button
               type="button"
-              style={iconBtn}
+              className="pg-text-button"
               title={isInstance ? s.t(M.breakHint) : s.t(M.selectInstance)}
               data-draw-symbol-break
               disabled={!isInstance}
@@ -754,14 +739,16 @@ export function makeSymbolsPanel(host: BundleHost): {
 
         <Refusal text={refusal} />
 
-        {!hasSelection && <div style={mutedStyle}>{s.t(M.selectHint)}</div>}
+        {!hasSelection && (
+          <div className="pg-panel-note">{s.t(M.selectHint)}</div>
+        )}
 
-        <TabList label={s.t(M.views)} style={{ ...rowStyle, paddingTop: 6 }}>
+        <TabList label={s.t(M.views)}>
           {(["instances", "definition"] as const).map((v) => (
             <Tab
               key={v}
               selected={shown === v}
-              style={tabStyle(shown === v)}
+
               data-draw-symbols-tab={v}
               onClick={() => setView(v)}
             >

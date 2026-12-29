@@ -121,18 +121,8 @@ export function CorpusPicker() {
         e.target.selectedIndex = 0;
         void load(id);
       }}
-      style={{
-        height: 28,
-        maxWidth: 240,
-        marginRight: 8,
-        padding: "0 6px",
-        borderRadius: 6,
-        border: "1px solid rgba(128,128,128,0.4)",
-        background: "transparent",
-        color: "inherit",
-        font: "inherit",
-        fontSize: 12,
-      }}
+      className="pg-select"
+      style={{ maxWidth: 240, marginRight: 8 }}
     >
       <option value="" disabled>
         {busy ? "Loading…" : `Corpus… (${entries.length})`}

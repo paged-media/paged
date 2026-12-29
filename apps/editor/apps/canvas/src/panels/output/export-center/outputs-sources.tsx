@@ -89,7 +89,7 @@ export function RecentJobs() {
   if (rows.length === 0) return null;
   return (
     <section data-outputs-recent style={sectionStyle}>
-      <div style={kicker}>{strings.t(M.recent)}</div>
+      <div className="pg-panel-heading">{strings.t(M.recent)}</div>
       <ChoiceGroup label={strings.t(M.recent)}>
         {rows.map((p) => {
           const on = selected === "pdf-x4" && job.preset === p.id;
@@ -166,7 +166,7 @@ export function PngSources() {
     : null;
   return (
     <section data-outputs-png-sources style={sectionStyle}>
-      <div style={kicker}>{strings.t(M.pngSources)}</div>
+      <div className="pg-panel-heading">{strings.t(M.pngSources)}</div>
       <ChoiceGroup label={strings.t(M.pngSources)}>
         <ChoiceRow
           data-outputs-source="page"
@@ -281,21 +281,13 @@ const sectionStyle: CSSProperties = {
   marginBottom: 10,
 };
 
-const kicker: CSSProperties = {
-  padding: "6px 10px 2px",
-  color: "var(--pg-muted-fg)",
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  fontSize: 10.5,
-};
-
 const rowStyle = (on: boolean): CSSProperties => ({
   display: "flex",
   alignItems: "center",
   padding: "7px 10px",
   borderRadius: "var(--radius-lg)",
   cursor: "pointer",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   background: on ? "var(--selected-bg)" : "transparent",
 });
 

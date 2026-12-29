@@ -24,7 +24,7 @@
 import { defineMessages, t } from "@paged-media/strings";
 
 import type { UserBrushPreset } from "../../brush-presets";
-import { note, row, sectionTitle } from "./styles";
+import { note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.brushLibrary", {
   title: "Brush presets",
@@ -54,13 +54,13 @@ export function BrushLibrarySection({
   return (
     <div data-image-brush-library>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row} data-image-brush-library-summary>
+      <div className="pg-row" data-image-brush-library-summary>
         <span style={{ flex: 1 }}>{t(M.count, { count: presets.length })}</span>
         <span>
           {current ? t(M.active, { name: current.name }) : t(M.noneActive)}
         </span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <button type="button" data-image-abr-load onClick={onImport}>
           {t(M.import)}
         </button>

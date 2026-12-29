@@ -535,7 +535,7 @@ function FieldRow({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            fontSize: 11.5,
+            fontSize: "var(--dock-text-2)",
             fontWeight: 600,
           }}
         >
@@ -564,7 +564,12 @@ function FieldRow({
         </div>
         {control}
         {field.help ? (
-          <div style={{ color: "var(--pg-muted-fg)", fontSize: 11 }}>
+          <div
+            style={{
+              color: "var(--pg-muted-fg)",
+              fontSize: "var(--dock-text-2)",
+            }}
+          >
             {field.help}
           </div>
         ) : null}
@@ -618,11 +623,7 @@ function FieldGroups({
     <>
       {[...groups].map(([group, members]) => (
         <section key={group} style={{ display: "grid", gap: space[3] }}>
-          {group ? (
-            <h3 style={{ margin: 0, fontSize: 12, fontWeight: 700 }}>
-              {group}
-            </h3>
-          ) : null}
+          {group ? <h3 className="pg-panel-heading">{group}</h3> : null}
           {members.map((row) => (
             <FieldRow
               key={row.field.name}
@@ -656,7 +657,10 @@ function FormProgressBar({
   return (
     <div data-form-progress="" style={{ display: "grid", gap: space[1] }}>
       <div style={{ display: "flex", alignItems: "center", gap: space[2] }}>
-        <span data-form-progress-text="" style={{ flex: 1, fontSize: 12 }}>
+        <span
+          data-form-progress-text=""
+          style={{ flex: 1, fontSize: "var(--dock-text)" }}
+        >
           {strings.t(
             p.counts === "required" ? FORM.progressRequired : FORM.progress,
             { filled: p.filled, total: p.total },
@@ -698,7 +702,7 @@ function FormProgressBar({
       <span
         data-form-required-left={p.requiredMissing.length}
         style={{
-          fontSize: 11,
+          fontSize: "var(--dock-text-2)",
           color:
             p.requiredMissing.length > 0
               ? "var(--pg-warning-fg)"
@@ -778,7 +782,9 @@ function FinishSection({
             border: "1px solid var(--pg-border)",
           }}
         >
-          <span style={{ fontSize: 12 }}>{strings.t(FORM.ready)}</span>
+          <span style={{ fontSize: "var(--dock-text)" }}>
+            {strings.t(FORM.ready)}
+          </span>
           <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
             {offers("paged.file.exportPdf") && (
               <button
@@ -825,7 +831,11 @@ function FinishSection({
         </button>
       )}
       {stage === "blocked" && !p.ready ? (
-        <div data-form-blocked="" role="alert" style={{ fontSize: 12 }}>
+        <div
+          data-form-blocked=""
+          role="alert"
+          style={{ fontSize: "var(--dock-text)" }}
+        >
           {p.requiredMissing.length > 0
             ? strings.t(FORM.finishBlocked, {
                 count: p.requiredMissing.length,
@@ -864,7 +874,7 @@ const formStyle = {
   display: "grid",
   gap: space[3],
   padding: space[3],
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
 } as const;
 
 const sheetButton = {
@@ -923,7 +933,7 @@ function FieldSheet({
             flex: 1,
             minWidth: 0,
             color: shown.length ? "var(--pg-fg)" : "var(--pg-muted-fg)",
-            fontSize: 14,
+            fontSize: "var(--dock-text)",
           }}
         >
           {shown.length ? null : strings.t(FORM.tapAField)}

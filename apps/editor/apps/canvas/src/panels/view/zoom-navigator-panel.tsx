@@ -179,7 +179,11 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
 
   if (!handle || handle.pageCount === 0) {
     return (
-      <div className="p-3 text-xs text-muted-foreground" data-navigator="empty">
+      <div
+        className="pg-panel-body pg-panel-note"
+
+        data-navigator="empty"
+      >
         {strings.t(M.noDocument)}
       </div>
     );
@@ -219,7 +223,8 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
 
   return (
     <div
-      className="flex flex-col gap-2 p-2 text-xs"
+      className="pg-panel-body"
+
       data-navigator="ready"
       data-navigator-page={pageId}
     >
@@ -289,7 +294,7 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
       <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="h-6 w-6 rounded hover:bg-muted/60"
+          className="pg-text-button w-6"
           aria-label={strings.t(M.zoomOut)}
           title={strings.t(M.zoomOut)}
           data-navigator-zoom="out"
@@ -309,7 +314,7 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
         />
         <button
           type="button"
-          className="h-6 w-6 rounded hover:bg-muted/60"
+          className="pg-text-button w-6"
           aria-label={strings.t(M.zoomIn)}
           title={strings.t(M.zoomIn)}
           data-navigator-zoom="in"
@@ -320,7 +325,7 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
         <input
           type="text"
           inputMode="decimal"
-          className="pg-value h-6 w-14 rounded border border-input bg-background px-1 text-right"
+          className="pg-input w-16 text-right"
           aria-label={strings.t(M.zoom)}
           data-navigator-percent=""
           value={draft ?? `${percent}%`}
@@ -343,7 +348,7 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
           <button
             key={id}
             type="button"
-            className="h-6 rounded border border-input px-1.5 hover:bg-muted/60"
+            className="pg-outline-button"
             data-navigator-fit={id}
             onClick={() => void commands.invoke(id)}
           >
@@ -353,7 +358,7 @@ export function ZoomNavigatorPanel(_props: PanelProps) {
         {commands.get(PREVIOUS_VIEW) && (
           <button
             type="button"
-            className="h-6 rounded border border-input px-1.5 hover:bg-muted/60 disabled:opacity-50"
+            className="pg-outline-button"
             data-navigator-back=""
             disabled={history.back === 0}
             onClick={() => void commands.invoke(PREVIOUS_VIEW)}

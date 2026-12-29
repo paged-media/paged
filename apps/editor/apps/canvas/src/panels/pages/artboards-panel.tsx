@@ -156,7 +156,7 @@ export function ArtboardsPanel() {
   if (boards === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-artboards-panel="loading"
       >
         {strings.t(M.loading)}
@@ -291,7 +291,10 @@ export function ArtboardsPanel() {
         />
       </PanelToolbar>
       {boards.length === 0 ? (
-        <div className="p-3 text-xs text-muted-foreground" data-empty-artboards>
+        <div
+          className="p-3 text-note text-muted-foreground"
+          data-empty-artboards
+        >
           {strings.t(M.empty)}
         </div>
       ) : (
@@ -333,13 +336,13 @@ export function ArtboardsPanel() {
           data-artboard-options={selected.pageId}
           aria-label={strings.t(M.options)}
         >
-          <div className="pg-ui-xs font-medium">{strings.t(M.options)}</div>
-          <label className="flex items-center gap-2 pg-ui-xs">
-            <span className="w-20">{strings.t(M.name)}</span>
+          <div className="pg-panel-heading">{strings.t(M.options)}</div>
+          <label className="pg-field">
+            <span className="pg-field-name">{strings.t(M.name)}</span>
             <input
               key={`${selected.pageId}:${selected.name}`}
               data-artboard-name
-              className="h-[26px] flex-1 rounded-[6px] border border-input bg-background px-2"
+              className="pg-input flex-1"
               defaultValue={selected.named ? selected.name : ""}
               placeholder={selected.name}
               aria-label={strings.t(M.name)}
@@ -355,8 +358,8 @@ export function ArtboardsPanel() {
               }}
             />
           </label>
-          <label className="flex items-center gap-2 pg-ui-xs">
-            <span className="w-20">{strings.t(M.preset)}</span>
+          <label className="pg-field">
+            <span className="pg-field-name">{strings.t(M.preset)}</span>
             <KitSelect
               aria-label={strings.t(M.preset)}
               data-artboard-preset
@@ -379,8 +382,8 @@ export function ArtboardsPanel() {
               ))}
             </KitSelect>
           </label>
-          <div className="flex items-center gap-2 pg-ui-xs">
-            <span className="w-20">{strings.t(M.width)}</span>
+          <div className="pg-field">
+            <span className="pg-field-name">{strings.t(M.width)}</span>
             <span data-artboard-width className="flex-1">
               <LengthInput
                 aria-label={strings.t(M.width)}
@@ -391,8 +394,8 @@ export function ArtboardsPanel() {
               />
             </span>
           </div>
-          <div className="flex items-center gap-2 pg-ui-xs">
-            <span className="w-20">{strings.t(M.height)}</span>
+          <div className="pg-field">
+            <span className="pg-field-name">{strings.t(M.height)}</span>
             <span data-artboard-height className="flex-1">
               <LengthInput
                 aria-label={strings.t(M.height)}
@@ -417,8 +420,7 @@ export function ArtboardsPanel() {
                   type="button"
                   data-artboard-orientation={o}
                   aria-pressed={on}
-                  className="h-[26px] rounded-[6px] border border-input px-2 hover:bg-muted/60"
-                  style={{ background: on ? "var(--hover)" : undefined }}
+                  className="pg-outline-button"
                   onClick={() => {
                     if (!on) resizeTo(selected, selected.h, selected.w);
                   }}
@@ -435,9 +437,9 @@ export function ArtboardsPanel() {
         data-artboard-rearrange
         aria-label={strings.t(M.rearrange)}
       >
-        <div className="pg-ui-xs font-medium">{strings.t(M.rearrange)}</div>
-        <div className="flex items-center gap-2 pg-ui-xs">
-          <span className="w-20">{strings.t(M.columns)}</span>
+        <div className="pg-panel-heading">{strings.t(M.rearrange)}</div>
+        <div className="pg-field">
+          <span className="pg-field-name">{strings.t(M.columns)}</span>
           <span data-artboard-columns className="flex-1">
             <NumberInput
               aria-label={strings.t(M.columns)}
@@ -452,8 +454,8 @@ export function ArtboardsPanel() {
             />
           </span>
         </div>
-        <div className="flex items-center gap-2 pg-ui-xs">
-          <span className="w-20">{strings.t(M.spacing)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{strings.t(M.spacing)}</span>
           <span data-artboard-spacing className="flex-1">
             <LengthInput
               aria-label={strings.t(M.spacing)}
@@ -490,12 +492,12 @@ export function ArtboardsPanel() {
             {strings.t(M.previewNote)}
           </p>
         ) : null}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             data-artboard-rearrange-preview
             disabled={boards.length === 0 || previewing}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            className="pg-outline-button"
             onClick={() => setPreviewing(true)}
           >
             {strings.t(M.preview)}
@@ -504,7 +506,7 @@ export function ArtboardsPanel() {
             type="button"
             data-artboard-rearrange-cancel
             disabled={!previewing}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            className="pg-outline-button"
             onClick={() => {
               setPreviewing(false);
               setArtworkMoves(true);
@@ -519,7 +521,7 @@ export function ArtboardsPanel() {
             data-artboard-rearrange-apply
             disabled={boards.length === 0 || !artworkMoves}
             title={artworkMoves ? undefined : strings.t(M.artworkGate)}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            className="pg-outline-button pg-primary-button"
             onClick={() => {
               setPreviewing(false);
               void write(rearrangeMutation(boards, columns, spacingPt));
@@ -534,9 +536,9 @@ export function ArtboardsPanel() {
         data-artboard-export
         aria-label={strings.t(M.export)}
       >
-        <div className="pg-ui-xs font-medium">{strings.t(M.export)}</div>
-        <label className="flex items-center gap-2 pg-ui-xs">
-          <span className="w-20">{strings.t(M.format)}</span>
+        <div className="pg-panel-heading">{strings.t(M.export)}</div>
+        <label className="pg-field">
+          <span className="pg-field-name">{strings.t(M.format)}</span>
           <KitSelect
             aria-label={strings.t(M.format)}
             data-artboard-export-format
@@ -554,7 +556,7 @@ export function ArtboardsPanel() {
             type="button"
             data-artboard-export-selected
             disabled={!selected}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
+            className="pg-outline-button flex-1"
             onClick={() => selected && void exportBoards([selected])}
           >
             {strings.t(M.exportSelected)}
@@ -563,7 +565,7 @@ export function ArtboardsPanel() {
             type="button"
             data-artboard-export-all
             disabled={boards.length === 0}
-            className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs"
+            className="pg-outline-button flex-1"
             onClick={() => void exportBoards(boards)}
           >
             {strings.t(M.exportAll)}
@@ -581,6 +583,11 @@ export function ArtboardsPanel() {
     </div>
   );
 }
+
+/** The map's room, and the least a board's longer side is drawn at. */
+const MAP_WIDTH_PX = 200;
+const MAP_HEIGHT_PX = 140;
+const MAP_BOARD_PX = 56;
 
 /** The boards where they sit on the canvas, scaled to the panel, each
  *  with its artwork (the page's thumbnail) and page number. Under a
@@ -616,9 +623,18 @@ function ArtboardMap({
   const y0 = Math.min(...boxes.map((r) => r.y));
   const x1 = Math.max(...boxes.map((r) => r.x + r.w));
   const y1 = Math.max(...boxes.map((r) => r.y + r.h));
-  const pad = Math.max(x1 - x0, y1 - y0) * 0.04;
-  const view = `${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}`;
-  const stroke = Math.max(x1 - x0, y1 - y0) / 200;
+  const pad = Math.max(...boards.map((b) => Math.max(b.w, b.h))) * 0.1;
+  // The boards stay large enough to read and to press: a document of many
+  // pages gets a map that scrolls, not one that shrinks to a strip.
+  const width = x1 - x0 + 2 * pad;
+  const height = y1 - y0 + 2 * pad;
+  const side = Math.max(...boards.map((b) => Math.max(b.w, b.h)));
+  const scale = Math.max(
+    MAP_BOARD_PX / side,
+    Math.min(MAP_WIDTH_PX / width, MAP_HEIGHT_PX / height),
+  );
+  // One pixel of the map in the document's points.
+  const stroke = 1 / scale;
   const art = (b: Artboard, x: number, y: number) => {
     const url = snapshots.get(b.pageId);
     return url ? (
@@ -633,78 +649,85 @@ function ArtboardMap({
     ) : null;
   };
   return (
-    <svg
-      data-artboard-map
-      role="group"
-      aria-label={title}
-      viewBox={view}
-      style={{ width: "100%", height: 140, display: "block" }}
-    >
-      {boards.map((b, i) => {
-        const moved = proposed?.[i];
-        return (
-          <g key={b.pageId}>
-            <rect
-              data-map-board={b.pageId}
-              role="button"
-              aria-label={label(b)}
-              tabIndex={0}
-              x={b.x}
-              y={b.y}
-              width={b.w}
-              height={b.h}
-              fill="var(--paper, #fff)"
-              stroke={
-                b.pageId === selectedId
-                  ? "var(--pg-selected-ref, #2149d8)"
-                  : "var(--pg-group-perimeter, #d4d4d8)"
-              }
-              strokeWidth={stroke * (b.pageId === selectedId ? 2 : 1)}
-              onClick={() => onSelect(b)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelect(b);
+    <div style={{ maxHeight: 200, overflow: "auto", padding: "4px 12px" }}>
+      <svg
+        data-artboard-map
+        role="group"
+        aria-label={title}
+        viewBox={`${x0 - pad} ${y0 - pad} ${width} ${height}`}
+        style={{
+          width: width * scale,
+          height: height * scale,
+          display: "block",
+          margin: "0 auto",
+        }}
+      >
+        {boards.map((b, i) => {
+          const moved = proposed?.[i];
+          return (
+            <g key={b.pageId}>
+              <rect
+                data-map-board={b.pageId}
+                role="button"
+                aria-label={label(b)}
+                tabIndex={0}
+                x={b.x}
+                y={b.y}
+                width={b.w}
+                height={b.h}
+                fill="var(--paper, #fff)"
+                stroke={
+                  b.pageId === selectedId
+                    ? "var(--pg-selected-ref, #2149d8)"
+                    : "var(--pg-group-perimeter, #d4d4d8)"
                 }
-              }}
-            />
-            {!moved || !artworkMoves ? (
-              <g data-map-artwork={b.pageId} pointerEvents="none">
-                {art(b, b.x, b.y)}
-              </g>
-            ) : null}
-            <text
-              x={b.x + stroke * 4}
-              y={b.y + stroke * 14}
-              fontSize={stroke * 12}
-              fill={color.mutedFg}
-              pointerEvents="none"
-            >
-              {b.index}
-            </text>
-            {moved ? (
-              <g
-                data-preview-board={b.pageId}
-                data-at={`${moved[0]},${moved[1]}`}
+                strokeWidth={stroke * (b.pageId === selectedId ? 2 : 1)}
+                onClick={() => onSelect(b)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelect(b);
+                  }
+                }}
+              />
+              {!moved || !artworkMoves ? (
+                <g data-map-artwork={b.pageId} pointerEvents="none">
+                  {art(b, b.x, b.y)}
+                </g>
+              ) : null}
+              <text
+                x={b.x + stroke * 4}
+                y={b.y + stroke * 14}
+                fontSize={stroke * 12}
+                fill={color.mutedFg}
                 pointerEvents="none"
               >
-                {artworkMoves ? art(b, moved[0], moved[1]) : null}
-                <rect
-                  x={moved[0]}
-                  y={moved[1]}
-                  width={b.w}
-                  height={b.h}
-                  fill="none"
-                  stroke="var(--pg-focus, #2149d8)"
-                  strokeDasharray={`${stroke * 4} ${stroke * 3}`}
-                  strokeWidth={stroke}
-                />
-              </g>
-            ) : null}
-          </g>
-        );
-      })}
-    </svg>
+                {b.index}
+              </text>
+              {moved ? (
+                <g
+                  data-preview-board={b.pageId}
+                  data-at={`${moved[0]},${moved[1]}`}
+                  pointerEvents="none"
+                >
+                  {artworkMoves ? art(b, moved[0], moved[1]) : null}
+                  <rect
+                    x={moved[0]}
+                    y={moved[1]}
+                    width={b.w}
+                    height={b.h}
+                    fill="none"
+                    stroke="var(--pg-focus, #2149d8)"
+                    strokeDasharray={`${stroke * 4} ${stroke * 3}`}
+                    strokeWidth={stroke}
+                  />
+                </g>
+              ) : null}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }
 

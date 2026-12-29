@@ -44,7 +44,7 @@
 // destructive default Photoshop's own Batch makes optional.
 
 import { useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import {
   BATCH_FORMATS,
@@ -279,7 +279,11 @@ export function BatchForm({ close }: { close: () => void }) {
     >
       <ModalDialogTitle
         id="batch-title"
-        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+        style={{
+          margin: "0 0 12px",
+          fontSize: "var(--dock-text)",
+          fontWeight: 600,
+        }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -294,7 +298,8 @@ export function BatchForm({ close }: { close: () => void }) {
             data-batch-action=""
             value={actionId}
             onChange={(e) => setActionId(e.target.value)}
-            style={fieldStyle}
+            className="pg-select"
+            style={{ width: "100%" }}
           >
             {actions.actions.map((a) => (
               <option key={a.id} value={a.id}>
@@ -311,7 +316,7 @@ export function BatchForm({ close }: { close: () => void }) {
             data-batch-choose-files=""
             disabled={running}
             onClick={() => filesRef.current?.click()}
-            style={secondaryButton}
+            className="pg-outline-button"
           >
             {strings.t(M.chooseFiles)}
           </button>
@@ -320,7 +325,7 @@ export function BatchForm({ close }: { close: () => void }) {
             data-batch-choose-folder=""
             disabled={running}
             onClick={() => folderRef.current?.click()}
-            style={secondaryButton}
+            className="pg-outline-button"
           >
             {strings.t(M.chooseFolder)}
           </button>
@@ -363,7 +368,8 @@ export function BatchForm({ close }: { close: () => void }) {
           value={format}
           disabled={running}
           onChange={(e) => setFormat(e.target.value as BatchFormat)}
-          style={fieldStyle}
+          className="pg-select"
+          style={{ width: "100%" }}
         >
           {BATCH_FORMATS.map((f) => (
             <option key={f} value={f}>
@@ -379,13 +385,13 @@ export function BatchForm({ close }: { close: () => void }) {
         </FieldSelect>
       </Row>
       <p
-        className="text-[11px]"
+        className="text-note"
         style={{ color: color.mutedFg, margin: "8px 0" }}
       >
         {strings.t(M.note)}
       </p>
       {progress && (
-        <div data-batch-progress="" className="text-xs mb-1">
+        <div data-batch-progress="" className="text-ui mb-1">
           {strings.t(M.progress, {
             done: progress.done,
             total: progress.total,
@@ -401,7 +407,7 @@ export function BatchForm({ close }: { close: () => void }) {
       {log.length > 0 && (
         <ul
           data-batch-log=""
-          className="text-[11px] mb-2"
+          className="text-note mb-2"
           style={{ listStyle: "none", padding: 0, margin: 0 }}
         >
           {log.map((e, i) => (
@@ -430,7 +436,7 @@ export function BatchForm({ close }: { close: () => void }) {
         </ul>
       )}
       {summary && (
-        <div data-batch-summary="" className="text-xs mb-2">
+        <div data-batch-summary="" className="text-ui mb-2">
           {summary}
         </div>
       )}
@@ -442,7 +448,7 @@ export function BatchForm({ close }: { close: () => void }) {
             onClick={() => {
               abort.current.aborted = true;
             }}
-            style={secondaryButton}
+            className="pg-outline-button"
           >
             {strings.t(M.cancel)}
           </button>
@@ -451,7 +457,7 @@ export function BatchForm({ close }: { close: () => void }) {
             type="button"
             data-batch-close=""
             onClick={close}
-            style={secondaryButton}
+            className="pg-outline-button"
           >
             {strings.t(M.close)}
           </button>
@@ -461,7 +467,7 @@ export function BatchForm({ close }: { close: () => void }) {
           data-batch-run=""
           disabled={!canRun}
           onClick={() => void run()}
-          style={{ ...buttonStyle, opacity: canRun ? 1 : 0.5 }}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.run, { count: files.length })}
         </button>
@@ -472,7 +478,7 @@ export function BatchForm({ close }: { close: () => void }) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 text-xs mb-2">
+    <div className="flex items-start gap-2 text-ui mb-2">
       <span className="w-[72px] pt-1" style={{ color: "var(--pg-muted-fg)" }}>
         {label}
       </span>
@@ -480,30 +486,3 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
-
-const fieldStyle: CSSProperties = {
-  width: "100%",
-  height: 26,
-  borderRadius: 6,
-  border: `1px solid ${color.border}`,
-  background: "transparent",
-  color: color.fg,
-  fontSize: 12,
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
-};
-
-const secondaryButton: CSSProperties = {
-  ...buttonStyle,
-  padding: "4px 10px",
-  background: "transparent",
-  color: color.fg,
-};

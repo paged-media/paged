@@ -222,26 +222,19 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 const iconBtn: React.CSSProperties = {
   border: "none",
   background: "none",
   cursor: "pointer",
   padding: "0 3px",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: color.fg,
-};
-const sectionStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  opacity: 0.65,
-  paddingTop: 8,
 };
 const mutedStyle: React.CSSProperties = {
   opacity: 0.6,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
 };
 
 /** The one-line summary a row shows. Pure — exported so the conformance
@@ -381,7 +374,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
 
     return (
       <div
-        style={{ padding: 12 }}
+        className="pg-panel-body"
         data-draw-onpath-panel={records.length}
         data-draw-onpath-active={active ?? ""}
       >
@@ -390,13 +383,13 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
           attr="data-draw-onpath-intro"
         />
         <RecipeAutoUpdateToggle host={host} panel="onpath" />
-        <div style={{ ...rowStyle, justifyContent: "space-between" }}>
-          <span style={{ ...sectionStyle, paddingTop: 0 }}>
+        <div className="pg-row pg-row-apart">
+          <span className="pg-panel-heading">
             {s.t(M.heading)} ({records.length})
           </span>
           <button
             type="button"
-            style={iconBtn}
+            className="pg-text-button"
             title={onPathMakeBlocker(selected) ?? s.t(M.makeHint)}
             data-draw-onpath-make
             disabled={onPathMakeBlocker(selected) !== null}
@@ -413,7 +406,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
           </button>
         </div>
 
-        <div style={rowStyle}>
+        <div className="pg-row">
           <span
             style={{ ...mutedStyle, flex: 1 }}
             data-draw-onpath-target
@@ -459,19 +452,19 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
           </ChoiceGroup>
         )}
         {preview && preview.destinations.length > 0 && (
-          <div style={mutedStyle} data-draw-onpath-destinations>
+          <div className="pg-panel-note" data-draw-onpath-destinations>
             {s.t(M.destinations, { count: preview.destinations.length })}
           </div>
         )}
 
         <Refusal text={refusal} />
 
-        <div style={sectionStyle}>{s.t(M.distribute)}</div>
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.by)}</span>
+        <div className="pg-panel-heading">{s.t(M.distribute)}</div>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.by)}</span>
           <FieldSelect
             aria-label={s.t(M.by)}
-            style={{ font: `12px ${font.sans}` }}
+            className="pg-select"
             data-draw-onpath-distribute
             value={draft.distribute}
             onChange={(e) =>
@@ -489,7 +482,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
           </FieldSelect>
         </div>
         {draft.distribute === "count" ? (
-          <div style={mutedStyle}>{s.t(M.countNote)}</div>
+          <div className="pg-panel-note">{s.t(M.countNote)}</div>
         ) : (
           numberRow(
             s.t(M.spacingPt),
@@ -505,18 +498,18 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
           "startOffsetPt",
         )}
 
-        <div style={sectionStyle}>{s.t(M.placement)}</div>
+        <div className="pg-panel-heading">{s.t(M.placement)}</div>
         {checkRow(
           s.t(M.alignToPath),
           draft.alignToPath,
           (b) => setDraft({ ...draft, alignToPath: b }),
           "alignToPath",
         )}
-        <div style={rowStyle}>
-          <span style={{ flex: 1 }}>{s.t(M.pivot)}</span>
+        <div className="pg-field">
+          <span className="pg-field-name">{s.t(M.pivot)}</span>
           <FieldSelect
             aria-label={s.t(M.pivot)}
-            style={{ font: `12px ${font.sans}` }}
+            className="pg-select"
             data-draw-onpath-pivot
             value={draft.pivot}
             onChange={(e) =>
@@ -544,11 +537,11 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
         )}
 
         {records.length === 0 ? (
-          <div style={mutedStyle}>{s.t(M.empty)}</div>
+          <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           records.map((record) => (
             <div key={record.id} data-draw-onpath-row={record.id}>
-              <div style={{ ...rowStyle, paddingTop: 8 }}>
+              <div className="pg-row">
                 <span
                   style={{
                     flex: 1,
@@ -563,7 +556,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                 </span>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.updateHint)}
                   data-draw-onpath-update
                   onClick={() =>
@@ -579,7 +572,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.selectHint)}
                   data-draw-onpath-select
                   onClick={() =>
@@ -592,7 +585,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.expandHint)}
                   data-draw-onpath-expand
                   onClick={() =>
@@ -605,7 +598,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                 </button>
                 <button
                   type="button"
-                  style={iconBtn}
+                  className="pg-text-button"
                   title={s.t(M.releaseHint)}
                   data-draw-onpath-release
                   onClick={() =>
@@ -617,7 +610,7 @@ export function makeObjectsOnPathPanel(host: BundleHost): {
                   {s.t(M.release)}
                 </button>
               </div>
-              <div style={mutedStyle}>
+              <div className="pg-panel-note">
                 {objectsOnPathRowLabel(record, placed[record.id] ?? 0)}
               </div>
             </div>

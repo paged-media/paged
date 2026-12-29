@@ -22,14 +22,8 @@
 // in any of them by its section title. A command that leads to a section in
 // another group ("Sort range…") asks the panel to show that group.
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  type CSSProperties,
-  type ReactElement,
-} from "react";
-import { Tab, TabList, font, radius, space } from "@paged-media/panel-kit";
+import { createContext, useContext, useEffect, type ReactElement } from "react";
+import { Tab, TabList, font, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { CHART_STYLE, DOC_STYLES, PLACE, WORKBOOK } from "../messages";
@@ -135,25 +129,6 @@ export function useRevealRequests(
   }, [session, setGroup, setQuery]);
 }
 
-const search: CSSProperties = {
-  font: `12px ${font.sans}`,
-  color: "var(--pg-fg)",
-  background: "var(--pg-field, var(--pg-bg))",
-  border: "1px solid var(--pg-border)",
-  borderRadius: radius.sm,
-  padding: "4px 8px",
-  width: "100%",
-  boxSizing: "border-box",
-};
-
-const tabStyle: CSSProperties = {
-  font: `500 12px ${font.sans}`,
-  padding: "4px 10px",
-  border: "none",
-  borderRadius: radius.sm,
-  cursor: "pointer",
-};
-
 /** The three groups and the search over every section title. */
 export function GroupBar(props: {
   group: WorkbookGroup;
@@ -178,7 +153,7 @@ export function GroupBar(props: {
         margin: `${space[2]} 0`,
       }}
     >
-      <TabList label={t(PLACE.groups)} style={{ display: "flex", gap: 2 }}>
+      <TabList label={t(PLACE.groups)}>
         {GROUPS.map((g) => (
           <Tab
             key={g}
@@ -187,17 +162,6 @@ export function GroupBar(props: {
             onClick={() => {
               props.onQuery("");
               props.onGroup(g);
-            }}
-            style={{
-              ...tabStyle,
-              color:
-                props.group === g && needle === ""
-                  ? "var(--pg-selected-ref-fg, var(--pg-fg))"
-                  : "var(--pg-fg)",
-              background:
-                props.group === g && needle === ""
-                  ? "var(--pg-selected-ref, var(--pg-muted))"
-                  : "transparent",
             }}
           >
             {t(PLACE[g])}
@@ -211,13 +175,14 @@ export function GroupBar(props: {
         onChange={(e) => props.onQuery(e.target.value)}
         placeholder={t(PLACE.find)}
         aria-label={t(PLACE.find)}
-        style={search}
+        className="pg-input"
+        style={{ width: "100%" }}
       />
       {none && (
         <p
           data-workbook-no-setting
           role="status"
-          style={{ margin: 0, font: `11px ${font.sans}` }}
+          style={{ margin: 0, font: `var(--dock-text-2, 13px) ${font.sans}` }}
         >
           {t(PLACE.noSetting, { query: needle })}
         </p>

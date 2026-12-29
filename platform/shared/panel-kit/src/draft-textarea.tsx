@@ -36,7 +36,7 @@ import * as React from "react";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { useFieldName } from "./labels";
-import { color, font, status } from "./tokens";
+import { font, status } from "./tokens";
 
 const M = defineMessages("panelDraft", {
   notSaved: "Not saved. Your text is kept: try again, or press Escape.",
@@ -170,7 +170,7 @@ export function DraftTextarea(props: DraftTextareaProps): React.ReactElement {
             alignItems: "baseline",
             gap: 8,
             marginTop: 4,
-            font: `11px/1.4 ${font.sans}`,
+            font: `var(--dock-text-2, 13px)/1.4 ${font.sans}`,
             color: status.error,
           }}
         >
@@ -179,15 +179,7 @@ export function DraftTextarea(props: DraftTextareaProps): React.ReactElement {
             type="button"
             data-draft-retry=""
             onClick={save}
-            style={{
-              font: `11px/1.4 ${font.sans}`,
-              color: color.fg,
-              background: "transparent",
-              border: `1px solid ${color.border}`,
-              borderRadius: 4,
-              padding: "0 6px",
-              cursor: "pointer",
-            }}
+            className="pg-outline-button"
           >
             {strings.t(M.retry)}
           </button>

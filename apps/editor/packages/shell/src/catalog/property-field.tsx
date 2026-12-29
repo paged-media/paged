@@ -387,7 +387,7 @@ function TypedTextField({
         data-mixed={
           state.state === "mixed" || state.state === "none" ? "" : undefined
         }
-        className="w-full resize-y rounded-[6px] border border-input bg-transparent px-2 py-1 font-mono text-xs"
+        className="w-full resize-y rounded-[6px] border border-input bg-transparent px-2 py-1 font-mono text-ui"
         onCommit={(text) => {
           if (!onCommit) return false;
           const r = parseInput(type, text, row ?? undefined);
@@ -414,7 +414,7 @@ function TypedTextField({
         data-field-conflict={conflict ? "" : undefined}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid || conflict ? messageId : undefined}
-        className="h-[28px] font-mono text-xs"
+        className={type.kind === "text" ? "pg-input" : "pg-input font-mono"}
         onChange={(e) => {
           setDraft(e.target.value);
           if (invalid) setInvalid(null);
@@ -436,7 +436,7 @@ function TypedTextField({
           id={messageId}
           role="alert"
           data-typed-field-error=""
-          className="mt-[2px] block text-[10.5px]"
+          className="mt-[2px] block text-note"
           style={{ color: "var(--status-error)" }}
         >
           {invalid}
@@ -445,7 +445,7 @@ function TypedTextField({
         <span
           id={messageId}
           data-typed-field-conflict=""
-          className="mt-[2px] block text-[10.5px]"
+          className="mt-[2px] block text-note"
         >
           <span role="alert" className="block font-semibold">
             {strings.t(TYPED.conflict)}
@@ -622,7 +622,7 @@ function StructFields({
 }
 
 const iconButton =
-  "h-[22px] min-w-[22px] rounded-[4px] border border-input px-1 text-[11px] leading-none disabled:opacity-40";
+  "h-[24px] min-w-[24px] rounded-[4px] border border-input px-1 text-note leading-none disabled:opacity-40";
 
 /** A LIST value: its items (struct items as their fields, scalars as one
  *  widget), with add / remove / reorder. Every change is ONE edit = one
@@ -711,7 +711,7 @@ function ItemsField({
       }
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs" style={{ color: "var(--pg-muted-fg)" }}>
+        <span className="text-note" style={{ color: "var(--pg-muted-fg)" }}>
           {label}
           {adornment}
         </span>
@@ -734,12 +734,12 @@ function ItemsField({
         ) : null}
       </div>
       {value === null ? (
-        <span className="text-xs" data-list-empty="">
+        <span className="text-ui" data-list-empty="">
           —
         </span>
       ) : shown.length === 0 ? (
         <span
-          className="text-xs"
+          className="text-note"
           style={{ color: "var(--pg-muted-fg)" }}
           data-list-empty=""
         >
@@ -757,10 +757,7 @@ function ItemsField({
               className="flex flex-col gap-1 rounded-[6px] border border-input p-1"
             >
               <div className="flex items-center justify-between gap-1">
-                <span
-                  className="text-[11px] font-medium"
-                  data-list-item-title=""
-                >
+                <span className="text-note font-medium" data-list-item-title="">
                   {itemTitle(item, index, items, names)}
                 </span>
                 <span className="flex gap-1">
@@ -1303,12 +1300,8 @@ function LabelledRow({
   const labelId = useId();
   if (!label) return <>{children}</>;
   return (
-    <div className="grid grid-cols-[84px_1fr] items-center gap-2">
-      <FieldLabel
-        id={labelId}
-        className="text-xs"
-        style={{ color: "var(--pg-muted-fg)" }}
-      >
+    <div className="pg-field">
+      <FieldLabel id={labelId} className="pg-field-name">
         {label}
         {adornment}
       </FieldLabel>
@@ -1345,7 +1338,7 @@ export function PropertyFieldLeaf({ props }: LeafProps) {
   if (typeof path !== "string") {
     return (
       <span
-        className="text-xs text-destructive"
+        className="text-ui text-destructive"
         data-catalog-invalid="paged.input.property"
       >
         paged.input.property needs a path

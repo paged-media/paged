@@ -129,7 +129,6 @@ export function PageSummary() {
         </CockpitValue>
       </CockpitRow>
       <CockpitBtn
-        sm
         testId="properties-page-setup"
         onClick={() =>
           void commands

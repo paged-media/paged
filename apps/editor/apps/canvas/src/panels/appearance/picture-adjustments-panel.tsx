@@ -516,10 +516,8 @@ function CommitInput({
     if (draft !== value) onCommit(draft);
   };
   return (
-    <label className="flex items-center justify-between gap-2 py-[2px]">
-      <span className="text-[11px]" style={{ color: "var(--pg-muted-fg)" }}>
-        {label}
-      </span>
+    <label className="pg-field">
+      <span className="pg-field-name">{label}</span>
       <input
         data-adjust-field={dataKey}
         aria-label={label}
@@ -536,7 +534,7 @@ function CommitInput({
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
         }}
-        className="h-[24px] w-[96px] rounded-[6px] border border-input bg-background px-1.5 text-[11px]"
+        className="pg-input w-[96px]"
       />
     </label>
   );
@@ -562,22 +560,20 @@ export function OpRow({
   const strings = useStrings();
   const spec = OPS.find((o) => o.op === op.op);
   const title = spec ? strings.t(M[spec.label]) : op.op;
-  const btn =
-    "h-[22px] min-w-[22px] rounded-[5px] border border-input px-1 text-[11px] disabled:opacity-45";
   return (
     <div
-      className="-mx-3 border-t border-input px-3 py-1.5"
+      className="-mx-3 pg-rule-top px-3 py-1.5"
       data-adjust-row={op.op}
       data-adjust-index={index}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium" style={{ color: "var(--pg-fg)" }}>
+        <span className="text-ui font-medium" style={{ color: "var(--pg-fg)" }}>
           {title}
         </span>
         <div className="flex gap-1">
           <button
             type="button"
-            className={btn}
+            className="pg-outline-button min-w-[22px]"
             data-adjust-up=""
             aria-label={strings.t(M.moveUp)}
             title={strings.t(M.moveUp)}
@@ -588,7 +584,7 @@ export function OpRow({
           </button>
           <button
             type="button"
-            className={btn}
+            className="pg-outline-button min-w-[22px]"
             data-adjust-down=""
             aria-label={strings.t(M.moveDown)}
             title={strings.t(M.moveDown)}
@@ -599,7 +595,7 @@ export function OpRow({
           </button>
           <button
             type="button"
-            className={btn}
+            className="pg-outline-button min-w-[22px]"
             data-adjust-remove=""
             aria-label={strings.t(M.remove)}
             title={strings.t(M.remove)}
@@ -615,16 +611,8 @@ export function OpRow({
         const key = `${index}:${f.key}:${JSON.stringify(op[f.key])}`;
         if (f.kind === "number") {
           return (
-            <label
-              key={key}
-              className="flex items-center justify-between gap-2 py-[2px]"
-            >
-              <span
-                className="text-[11px]"
-                style={{ color: "var(--pg-muted-fg)" }}
-              >
-                {label}
-              </span>
+            <label key={key} className="pg-field">
+              <span className="pg-field-name">{label}</span>
               <NumberInput
                 value={Number(op[f.key] ?? 0)}
                 min={f.min}
@@ -643,16 +631,8 @@ export function OpRow({
         }
         if (f.kind === "color") {
           return (
-            <label
-              key={key}
-              className="flex items-center justify-between gap-2 py-[2px]"
-            >
-              <span
-                className="text-[11px]"
-                style={{ color: "var(--pg-muted-fg)" }}
-              >
-                {label}
-              </span>
+            <label key={key} className="pg-field">
+              <span className="pg-field-name">{label}</span>
               <ColorInput
                 compact
                 data-adjust-field={f.key}
@@ -718,7 +698,7 @@ function OpenInImageEditor() {
       onClick={() => {
         void registries.commands.invoke(OPEN_IN_IMAGE_EDITOR_COMMAND_ID);
       }}
-      className="h-[26px] rounded-[6px] border border-input px-2 text-[11px] disabled:opacity-55"
+      className="pg-outline-button"
     >
       {strings.t(M.openInImageEditor)}
     </button>
@@ -745,8 +725,6 @@ function StackEditor({ field }: { field: ObjectField }) {
       value: next,
     } as unknown as Value);
   };
-  const select =
-    "h-[26px] flex-1 rounded-[6px] border border-input bg-background px-1 text-[11px] disabled:opacity-55";
   return (
     <ObjectFieldFrame field={field}>
       <div data-adjust-stack="" data-adjust-count={stack.length}>
@@ -754,7 +732,7 @@ function StackEditor({ field }: { field: ObjectField }) {
           <FieldSelect
             data-adjust-add=""
             aria-label={strings.t(M.add)}
-            className={select}
+            className="pg-select min-w-0 flex-1"
             disabled={inert}
             value=""
             onChange={(e) => {
@@ -774,7 +752,7 @@ function StackEditor({ field }: { field: ObjectField }) {
           <FieldSelect
             data-adjust-preset=""
             aria-label={strings.t(M.preset)}
-            className={select}
+            className="pg-select min-w-0 flex-1"
             disabled={inert}
             value=""
             onChange={(e) => {
@@ -802,7 +780,7 @@ function StackEditor({ field }: { field: ObjectField }) {
         )}
         {!mixed && stack.length === 0 && (
           <div
-            className="pb-1 text-[11px]"
+            className="pb-1 text-note"
             data-adjust-empty=""
             style={{ color: "var(--pg-muted-fg)" }}
           >
@@ -828,13 +806,13 @@ function StackEditor({ field }: { field: ObjectField }) {
             onRemove={() => write(stack.filter((_, j) => j !== i))}
           />
         ))}
-        <div className="-mx-3 flex justify-between gap-2 border-t border-input px-3 pt-2">
+        <div className="-mx-3 flex justify-between gap-2 pg-rule-top px-3 pt-2">
           <button
             type="button"
             data-adjust-reset=""
             disabled={inert || stack.length === 0 || mixed}
             onClick={() => write([])}
-            className="h-[26px] rounded-[6px] border border-input px-2 text-[11px] disabled:opacity-55"
+            className="pg-outline-button"
           >
             {strings.t(M.reset)}
           </button>

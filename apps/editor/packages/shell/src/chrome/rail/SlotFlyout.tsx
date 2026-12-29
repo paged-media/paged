@@ -226,11 +226,11 @@ const flyoutItemStyle: CSSProperties = {
 
 const flyoutLabelStyle: CSSProperties = {
   flex: 1,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const flyoutShortcutStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 
@@ -247,7 +247,7 @@ const tearOffStyle: CSSProperties = {
   background: "transparent",
   color: "var(--chrome-label)",
   cursor: "pointer",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   textAlign: "left",
 };
 
@@ -255,14 +255,14 @@ const tearOffStyle: CSSProperties = {
 // and Edit tools….
 const cardHeadStyle: CSSProperties = {
   padding: "4px 8px 6px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   color: "var(--chrome-label)",
 };
 
 const cardSectionStyle: CSSProperties = {
   padding: "6px 8px 2px",
-  fontSize: 10.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--chrome-label)",
   borderTop: "1px solid var(--chrome-border)",
   marginTop: 2,
@@ -271,7 +271,7 @@ const cardSectionStyle: CSSProperties = {
 const cardHintStyle: CSSProperties = {
   maxWidth: 220,
   padding: "6px 8px 2px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.4,
   color: "var(--chrome-label)",
   borderTop: "1px solid var(--chrome-border)",
@@ -282,5 +282,5 @@ const cardEditStyle: CSSProperties = {
   ...flyoutItemStyle,
   marginTop: 2,
   color: "var(--pg-link)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };

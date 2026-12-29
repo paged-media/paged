@@ -243,7 +243,8 @@ export function CompareView({
           type="button"
           data-compare-close=""
           onClick={close}
-          style={{ ...buttonStyle, marginLeft: "auto" }}
+          className="pg-outline-button"
+          style={{ marginLeft: "auto" }}
         >
           {strings.t(M.close)}
         </button>
@@ -264,7 +265,7 @@ export function CompareView({
               aria-label={strings.t(M.previous)}
               disabled={at <= 0}
               onClick={() => setPage(at - 1)}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               ‹
             </button>
@@ -276,7 +277,7 @@ export function CompareView({
               aria-label={strings.t(M.next)}
               disabled={at >= count - 1}
               onClick={() => setPage(at + 1)}
-              style={buttonStyle}
+              className="pg-outline-button"
             >
               ›
             </button>
@@ -391,7 +392,9 @@ function Changes({ diff }: { diff: DocumentDiff }) {
   const formatting = diff.stories.filter((s) => s.change === "formatting");
   return (
     <section data-compare-changes="" style={{ marginTop: 12 }}>
-      <h3 style={{ ...titleStyle, fontSize: 12 }}>{strings.t(M.changed)}</h3>
+      <h3 style={{ ...titleStyle, fontSize: "var(--dock-text)" }}>
+        {strings.t(M.changed)}
+      </h3>
       {isEmptyDiff(diff) ? (
         <p data-compare-nothing="" style={mutedStyle}>
           {strings.t(M.nothing)}
@@ -473,8 +476,14 @@ function Group({
 }) {
   return (
     <div data-compare-group={kind}>
-      <strong style={{ fontSize: 11 }}>{title}</strong>
-      <ul style={{ margin: "4px 0 0", paddingLeft: 16, fontSize: 11 }}>
+      <strong style={{ fontSize: "var(--dock-text-2)" }}>{title}</strong>
+      <ul
+        style={{
+          margin: "4px 0 0",
+          paddingLeft: 16,
+          fontSize: "var(--dock-text-2)",
+        }}
+      >
         {children}
       </ul>
     </div>
@@ -491,27 +500,24 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   display: "grid",
   gap: 10,
 };
 
-const titleStyle: CSSProperties = { margin: 0, fontSize: 14, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  margin: 0,
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 
-const mutedStyle: CSSProperties = { color: color.mutedFg, fontSize: 11 };
+const mutedStyle: CSSProperties = {
+  color: color.mutedFg,
+  fontSize: "var(--dock-text-2)",
+};
 
 const navStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "2px 10px",
-  borderRadius: radius.sm,
-  border: `1px solid ${color.border}`,
-  background: color.bg,
-  color: color.fg,
-  fontSize: 12,
-  cursor: "pointer",
 };

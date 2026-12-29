@@ -258,13 +258,16 @@ const listStyle: CSSProperties = {
   flexDirection: "column",
   gap: 8,
   padding: 12,
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
 };
 
-const headingStyle: CSSProperties = { fontWeight: 600, fontSize: 13 };
+const headingStyle: CSSProperties = {
+  fontWeight: 600,
+  fontSize: "var(--dock-text)",
+};
 
 const kindStyle: CSSProperties = {
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -292,13 +295,13 @@ const rowButtonStyle: CSSProperties = {
   background: "transparent",
   color: "var(--pg-link)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 
 const noteStyle: CSSProperties = {
   margin: 0,
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
 };
 
@@ -315,7 +318,7 @@ const primaryStyle: CSSProperties = {
   background: "var(--pg-tool-active)",
   color: "var(--pg-tool-active-fg)",
   fontFamily: "var(--font-sans)",
-  fontSize: 13,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
   cursor: "pointer",
 };

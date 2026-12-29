@@ -42,7 +42,12 @@ import {
   useEditorScope,
   useDocument,
 } from "@paged-media/shell";
-import { Disclosure, LoadFailed, StatusLine } from "@paged-media/panel-kit";
+import {
+  Disclosure,
+  LoadFailed,
+  StatusLine,
+  Switch,
+} from "@paged-media/panel-kit";
 import { KitSelect } from "@paged-media/ui";
 import type {
   ConditionSetSummary,
@@ -160,42 +165,6 @@ function usePreview(selfId: string, visible: boolean | null): Check | null {
   return check && check.key === key ? check.check : { status: "checking" };
 }
 
-/** A switch: `role="switch"`, its state in `aria-checked`. */
-export function Switch(props: {
-  checked: boolean;
-  label: string;
-  onChange: (next: boolean) => void;
-  disabled?: boolean;
-  [data: `data-${string}`]: string | undefined;
-}) {
-  const { checked, label, onChange, disabled, ...data } = props;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      {...data}
-      className="relative inline-flex h-[16px] w-[28px] shrink-0 cursor-pointer items-center rounded-full border-0 p-0 disabled:cursor-default disabled:opacity-45"
-      style={{
-        background: checked ? "var(--pg-primary)" : "var(--pg-border)",
-      }}
-    >
-      <span
-        aria-hidden
-        className="absolute h-[12px] w-[12px] rounded-full"
-        style={{
-          left: checked ? 14 : 2,
-          background: "var(--pg-bg)",
-        }}
-      />
-    </button>
-  );
-}
-
 /** The details of `condition`: its edition, its staged visibility and
  *  what the change moves. `onDone` closes them (after Cancel or a write). */
 export function ConditionDetails(props: {
@@ -230,21 +199,21 @@ export function ConditionDetails(props: {
 
   return (
     <div
-      className="flex flex-col gap-1.5 px-3.5 py-2"
+      className="flex flex-col gap-1.5 px-3 py-2"
       data-condition-details={condition.selfId}
       style={{ background: "var(--pg-muted)" }}
     >
-      <div className="flex items-baseline justify-between gap-2 text-xs">
+      <div className="flex items-baseline justify-between gap-2 text-ui">
         <span className="text-muted-foreground">{strings.t(M.edition)}</span>
         <span data-condition-details-edition="">{props.edition ?? ""}</span>
       </div>
-      <div className="flex items-baseline justify-between gap-2 text-xs">
+      <div className="flex items-baseline justify-between gap-2 text-ui">
         <span className="text-muted-foreground">
           {strings.t(M.conditionName)}
         </span>
         <span data-condition-details-name="">{condition.name}</span>
       </div>
-      <div className="flex items-center justify-between gap-2 text-xs">
+      <div className="flex items-center justify-between gap-2 text-ui">
         <span>{strings.t(M.visibleInEdition)}</span>
         <Switch
           checked={draft}
@@ -255,11 +224,11 @@ export function ConditionDetails(props: {
       </div>
       {changing && (
         <div data-condition-preview={check?.status ?? ""}>
-          <div className="pg-label">
+          <div className="pg-panel-heading">
             {strings.t(draft ? M.previewShowing : M.previewHiding)}
           </div>
           {check?.status === "checking" && (
-            <div className="text-xs text-muted-foreground">
+            <div className="text-note text-muted-foreground">
               {strings.t(M.checking)}
             </div>
           )}
@@ -271,7 +240,7 @@ export function ConditionDetails(props: {
           {check?.status === "ready" && (
             <>
               <div
-                className="text-xs"
+                className="text-ui"
                 data-condition-changed-pages={check.changed
                   .map((p) => p + 1)
                   .join(" ")}
@@ -283,8 +252,7 @@ export function ConditionDetails(props: {
                   {check.changed.map((p) => (
                     <CockpitBtn
                       key={p}
-                      sm
-                      tone="soft"
+
                       disabled={!pageIds[p]}
                       onClick={() => {
                         const id = pageIds[p];
@@ -299,7 +267,7 @@ export function ConditionDetails(props: {
                 </div>
               )}
               {check.after !== check.before && (
-                <div className="text-xs" data-condition-page-count="">
+                <div className="text-ui" data-condition-page-count="">
                   {strings.t(M.pageCount, {
                     before: check.before,
                     after: check.after,
@@ -310,7 +278,7 @@ export function ConditionDetails(props: {
           )}
         </div>
       )}
-      <div className="text-xs text-muted-foreground">
+      <div className="text-note text-muted-foreground">
         {strings.t(M.keepTags)}
       </div>
       <Disclosure
@@ -330,11 +298,10 @@ export function ConditionDetails(props: {
         </StatusLine>
       )}
       <div className="flex justify-end gap-1.5 pt-1">
-        <CockpitBtn sm tone="soft" onClick={cancel} testId="condition-cancel">
+        <CockpitBtn onClick={cancel} testId="condition-cancel">
           {strings.t(M.cancel)}
         </CockpitBtn>
         <CockpitBtn
-          sm
           disabled={!changing}
           onClick={() => void apply()}
           testId="condition-apply"
@@ -371,15 +338,15 @@ export function ConditionOptionsPanel() {
       <CockpitPanelHeader title={strings.t(M.title)} />
       {condition === null ? (
         <div
-          className="p-3 text-xs text-muted-foreground"
+          className="px-3 pb-3 text-note text-muted-foreground"
           data-empty-condition-options=""
         >
           {strings.t(M.noConditions)}
         </div>
       ) : (
         <>
-          <label className="flex items-center gap-2 px-3.5 pb-2 text-xs">
-            <span>{strings.t(M.pickCondition)}</span>
+          <label className="pg-field">
+            <span className="pg-field-name">{strings.t(M.pickCondition)}</span>
             <KitSelect
               className="flex-1"
               aria-label={strings.t(M.pickCondition)}

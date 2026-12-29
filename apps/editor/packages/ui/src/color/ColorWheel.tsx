@@ -36,10 +36,9 @@ import { COLOR, HARMONY } from "../messages";
 import {
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, Segments } from "@paged-media/panel-kit";
 import { Icon } from "../icons";
 import type { SwatchSpec } from "@paged-media/client";
 
@@ -248,7 +247,6 @@ export function ColorWheel({
   };
 
   const [selX, selY] = pos(hsv.h, hsv.s);
-  const labelOn = luminance(rgb) > 0.45 ? "#111" : "#fff";
 
   return (
     <div
@@ -398,64 +396,33 @@ export function ColorWheel({
           onDoubleClick={() =>
             onAddSwatch?.(valueToSwatchSpec(toMixer(hsv), hex.replace("#", "")))
           }
+          className="pg-outline-button"
           style={{
             position: "relative",
             width: 48,
-            height: 48,
-            borderRadius: 10,
-            background: hex,
-            border: "1px solid var(--pg-border)",
-            cursor: "pointer",
-            color: labelOn,
-            display: "flex",
-            alignItems: "flex-end",
-            justifyContent: "center",
-            paddingBottom: 5,
-            fontFamily: "var(--font-value)",
             fontVariantNumeric: "tabular-nums",
-            fontSize: 8,
             flexShrink: 0,
           }}
         >
           {copied === "sw" ? "copied" : ""}
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              display: "flex",
-              border: "1px solid var(--pg-border)",
-              borderRadius: 6,
-              overflow: "hidden",
-              marginBottom: 8,
-            }}
+          <Segments
+            look="views"
+            label={strings.t(COLOR.model)}
+            style={{ marginBottom: 8 }}
           >
-            {(["HEX", "RGB", "CMYK", "HSL"] as FieldModel[]).map((m, i) => (
+            {(["HEX", "RGB", "CMYK", "HSL"] as FieldModel[]).map((m) => (
               <Segment
                 key={m}
                 data-wheel-model={m}
                 pressed={model === m}
                 onClick={() => setModel(m)}
-                style={{
-                  flex: 1,
-                  height: 25,
-                  border: "none",
-                  borderRight: i < 3 ? "1px solid var(--pg-border)" : "none",
-                  background:
-                    model === m ? "var(--chrome-slot-active)" : "var(--pg-bg)",
-                  color:
-                    model === m
-                      ? "var(--chrome-icon-active)"
-                      : "var(--pg-muted-fg)",
-                  fontSize: 10.5,
-                  fontWeight: model === m ? 600 : 500,
-                  cursor: "pointer",
-                  fontFamily: "var(--font-sans)",
-                }}
               >
                 {m}
               </Segment>
             ))}
-          </div>
+          </Segments>
           <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
             {model === "HEX" && (
               <WheelField
@@ -563,16 +530,13 @@ export function ColorWheel({
 
       {/* harmony picker */}
       <div>
-        <div className="pg-label" style={{ marginBottom: 8 }}>
+        <div className="pg-panel-heading" style={{ marginBottom: 8 }}>
           {strings.t(COLOR.harmony)}
         </div>
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: 5,
-            marginBottom: 10,
-          }}
+        <Segments
+          look="views"
+          label={strings.t(COLOR.harmony)}
+          style={{ marginBottom: 10 }}
         >
           {HARMONY_RULES.map((k) => (
             <Segment
@@ -580,27 +544,11 @@ export function ColorWheel({
               data-wheel-harmony={k}
               pressed={harmony === k}
               onClick={() => setHarmony(k)}
-              style={{
-                height: 25,
-                padding: "0 9px",
-                borderRadius: 6,
-                border: `1px solid ${
-                  harmony === k ? "var(--pg-primary)" : "var(--pg-border)"
-                }`,
-                background:
-                  harmony === k ? "var(--pg-primary-soft)" : "var(--pg-bg)",
-                color:
-                  harmony === k ? "var(--pg-primary)" : "var(--pg-muted-fg)",
-                fontSize: 10.5,
-                fontWeight: harmony === k ? 600 : 500,
-                cursor: "pointer",
-                fontFamily: "var(--font-sans)",
-              }}
             >
               {strings.t(HARMONY[k])}
             </Segment>
           ))}
-        </div>
+        </Segments>
         {/* harmony swatch strip */}
         <div
           data-wheel-palette
@@ -636,7 +584,7 @@ export function ColorWheel({
                   paddingBottom: 6,
                   fontFamily: "var(--font-value)",
                   fontVariantNumeric: "tabular-nums",
-                  fontSize: 8.5,
+                  fontSize: "var(--dock-text-2)",
                   letterSpacing: "0.01em",
                 }}
               >
@@ -672,21 +620,7 @@ export function ColorWheel({
               ),
             )
           }
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 7,
-            height: 34,
-            borderRadius: 8,
-            border: "none",
-            background: "var(--pg-primary)",
-            color: "var(--pg-primary-fg)",
-            fontFamily: "var(--font-sans)",
-            fontSize: 12.5,
-            fontWeight: 600,
-            cursor: "pointer",
-          }}
+          className="pg-outline-button pg-primary-button"
         >
           <Icon name="ui-plus" size={14} /> Add to Swatches
         </button>
@@ -731,11 +665,12 @@ function WheelField({
         onBlur={(e) => {
           if (e.target.value !== value) onCommit?.(e.target.value);
         }}
-        style={{ ...fieldStyle, width: w, opacity: readOnly ? 0.6 : 1 }}
+        className="pg-input"
+        style={{ fontVariantNumeric: "tabular-nums", width: w }}
       />
       <span
         style={{
-          fontSize: 9.5,
+          fontSize: "var(--dock-text-2)",
           color: "var(--pg-muted-fg)",
           letterSpacing: "0.06em",
         }}
@@ -745,16 +680,3 @@ function WheelField({
     </div>
   );
 }
-
-const fieldStyle: CSSProperties = {
-  textAlign: "center",
-  border: "1px solid var(--pg-border)",
-  borderRadius: 6,
-  background: "var(--pg-bg)",
-  color: "var(--pg-fg)",
-  padding: "6px 4px",
-  fontFamily: "var(--font-value)",
-  fontVariantNumeric: "tabular-nums",
-  fontSize: 12,
-  outline: "none",
-};

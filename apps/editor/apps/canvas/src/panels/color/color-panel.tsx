@@ -205,7 +205,7 @@ export function ColorPanel() {
       {rawFill === null && <ColorDestinationBar destination={destination} />}
       <TabList
         label={strings.t(M.tabs)}
-        className="flex gap-1"
+
         data-color-picker-tabs=""
       >
         {TABS.map((t) => (
@@ -215,14 +215,6 @@ export function ColorPanel() {
             selected={tab === t}
             data-color-picker-tab-button={t}
             onClick={() => choose(t)}
-            className="text-xs px-2 py-1 rounded border-0 cursor-pointer"
-            style={{
-              background: tab === t ? "var(--pg-selected-ref)" : "transparent",
-              color:
-                tab === t
-                  ? "var(--pg-selected-ref-fg)"
-                  : "var(--pg-text-primary)",
-            }}
           >
             {strings.t(TAB_LABEL[t])}
           </Tab>
@@ -244,7 +236,7 @@ export function ColorPanel() {
       </TabPanel>
       <Suspense
         fallback={
-          <div className="text-xs" data-panel-loading="" aria-busy="true">
+          <div className="text-ui" data-panel-loading="" aria-busy="true">
             {strings.t(M.loading)}
           </div>
         }
@@ -346,10 +338,7 @@ function RawColourWells({
             aria-pressed={well === w}
             disabled={w === "stroke" && !stroke}
             onClick={() => setWell(w)}
-            className="flex items-center gap-1 text-xs px-2 py-1 rounded border border-input"
-            style={{
-              background: well === w ? "var(--chrome-slot-active)" : undefined,
-            }}
+            className="pg-outline-button"
           >
             <span
               className="inline-block w-4 h-4 rounded border border-input"
@@ -370,7 +359,7 @@ function RawColourWells({
         }}
       />
       <div
-        className="text-[11px]"
+        className="text-note"
         style={{ color: "var(--pg-muted-fg)" }}
         data-color-raw-note
       >
@@ -477,7 +466,7 @@ function DocumentColourMixer({
       <div className="flex flex-col gap-3">
         {paintTarget ? (
           <div
-            className="text-[11px]"
+            className="text-note"
             style={{ color: "var(--pg-muted-fg)" }}
             data-paint-target={paintTarget.owner}
           >
@@ -486,7 +475,7 @@ function DocumentColourMixer({
         ) : null}
         <CompositionRenderer composition={colorComposition(strings)} />
         {/* Concept 2 — the mixer (expert child; hybrid pattern). */}
-        <div className="border-t border-input pt-3">
+        <div className="pg-rule-top pt-3">
           <ColorMixer
             value={mix}
             onChange={setMix}
@@ -534,7 +523,7 @@ export function AppliedColour({ swatchId }: { swatchId: string | null }) {
   if (!preview) return null;
   return (
     <div
-      className="border-t border-input pt-3 flex flex-col gap-1 text-xs"
+      className="pg-rule-top pt-3 flex flex-col gap-1 text-ui"
       data-color-preview
     >
       <div className="flex items-center gap-2">

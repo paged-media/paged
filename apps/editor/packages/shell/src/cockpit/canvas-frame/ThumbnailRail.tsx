@@ -208,7 +208,7 @@ export function ThumbnailRail() {
                   <span
                     style={{
                       fontFamily: "var(--font-sans)",
-                      fontSize: 10.5,
+                      fontSize: "var(--dock-text-2)",
                       color: sel ? "var(--pg-primary)" : "var(--pg-muted-fg)",
                       fontWeight: sel ? 600 : 500,
                       whiteSpace: "nowrap",

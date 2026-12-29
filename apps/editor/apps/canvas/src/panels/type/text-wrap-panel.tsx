@@ -273,8 +273,8 @@ function useWrapContours(ids: readonly ElementId[]) {
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[80px_1fr] items-center gap-2">
-      <span className="pg-label">{label}</span>
+    <div className="pg-field">
+      <span className="pg-field-name">{label}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -410,8 +410,6 @@ function WrapConsequence({ ids }: { ids: readonly ElementId[] }) {
       <div className="flex gap-2">
         {first?.lastFrame && (
           <CockpitBtn
-            sm
-            tone="soft"
             testId="wrap-show-overflow"
             onClick={() =>
               void revealItems(
@@ -424,12 +422,7 @@ function WrapConsequence({ ids }: { ids: readonly ElementId[] }) {
             {strings.t(M.showOverflow)}
           </CockpitBtn>
         )}
-        <CockpitBtn
-          sm
-          tone="soft"
-          testId="wrap-revert"
-          onClick={() => void revert()}
-        >
+        <CockpitBtn testId="wrap-revert" onClick={() => void revert()}>
           {strings.t(M.revert)}
         </CockpitBtn>
       </div>

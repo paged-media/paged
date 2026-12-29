@@ -280,7 +280,7 @@ const sizeOf = (g: ElementGeometryItem): Size => {
   };
 };
 
-const heading = "text-[10px] uppercase tracking-wide text-muted-foreground";
+const heading = "pg-panel-heading";
 
 /** Fit once and the focal point. `at` is the frames' focal point (null:
  *  they disagree); `onPick` writes it, null where it cannot be. */
@@ -366,7 +366,7 @@ export function PictureFit({
             <label
               key={c.fit}
               data-fit-choice={c.fit}
-              className="flex items-center gap-2 rounded-[6px] border p-[6px] text-[11px]"
+              className="flex items-center gap-2 rounded-[6px] border p-[6px] text-note"
               style={{
                 borderColor:
                   fit === c.fit
@@ -391,7 +391,7 @@ export function PictureFit({
               />
               <span className="flex min-w-0 flex-col">
                 <span>{c.name}</span>
-                <span className="text-[10.5px] text-muted-foreground">
+                <span className="text-note text-muted-foreground">
                   {c.hint}
                 </span>
               </span>
@@ -403,7 +403,7 @@ export function PictureFit({
           data-fit-now=""
           disabled={!first}
           title={strings.t(first ? M.fitNowHint : M.noPicture)}
-          className="h-[28px] rounded-[6px] border border-input px-[10px] text-[11px] font-semibold disabled:opacity-55"
+          className="pg-outline-button"
           onClick={fitNow}
         >
           {strings.t(M.fitNow)}
@@ -427,7 +427,7 @@ export function PictureFit({
               onChange={(i) => onPick?.(i)}
             />
             <span
-              className="text-[10.5px]"
+              className="text-note"
               style={{ color: "var(--pg-muted-fg)" }}
               data-focal-name=""
             >

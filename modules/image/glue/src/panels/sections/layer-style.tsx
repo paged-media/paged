@@ -214,7 +214,7 @@ const CONTOUR_LABEL: Record<string, () => string> = {
   ring: () => t(M.contourRing),
 };
 
-const small = { font: `11px ${font.sans}` } as const;
+const small = { font: `var(--dock-text-2, 13px) ${font.sans}` } as const;
 const hex = (c: Rgb) => rgbToHex(c);
 const rgbOf = (h: string): Rgb => hexToRgb(h) ?? [0, 0, 0];
 
@@ -318,7 +318,7 @@ function Choice<T extends string>({
         disabled={disabled}
         data-image-style-choice={field}
         onChange={(e) => onChange(e.target.value as T)}
-        style={small}
+        className="pg-select"
       >
         {options.map(([v, l]) => (
           <option key={v} value={v}>
@@ -589,7 +589,7 @@ function PatternFields({
           type="button"
           disabled={disabled}
           data-image-style-use-pattern={field}
-          style={small}
+
           onClick={() => {
             const p = onUsePattern();
             setMissing(p === null);
@@ -1612,7 +1612,6 @@ export function LayerStyleDialog({
                       setAt(instanceCount(s, k));
                       onPane(k);
                     }}
-                    style={small}
                   >
                     +
                   </button>
@@ -1653,7 +1652,6 @@ export function LayerStyleDialog({
                 type="button"
                 data-image-style-more-blending
                 onClick={onMoreBlending}
-                style={small}
               >
                 {t(M.moreBlending)}
               </button>
@@ -1670,7 +1668,7 @@ export function LayerStyleDialog({
                     value={i}
                     aria-label={effectLabel(pane)}
                     onChange={(e) => setAt(Number(e.target.value))}
-                    style={small}
+                    className="pg-select"
                   >
                     {Array.from({ length: count }, (_, n) => (
                       <option key={n} value={n}>
@@ -1689,7 +1687,6 @@ export function LayerStyleDialog({
                     onStyle(removeInstance(s, pane, i));
                     setAt(0);
                   }}
-                  style={small}
                 >
                   {t(M.removeInstance, { effect: effectLabel(pane) })}
                 </button>
@@ -1722,16 +1719,10 @@ export function LayerStyleDialog({
           data-image-style-clear
           disabled={disabled || style === null}
           onClick={() => onStyle(null)}
-          style={small}
         >
           {t(M.clearStyle)}
         </button>
-        <button
-          type="button"
-          data-image-style-close
-          onClick={onClose}
-          style={small}
-        >
+        <button type="button" data-image-style-close onClick={onClose}>
           {t(M.close)}
         </button>
       </div>
@@ -1791,16 +1782,10 @@ export function GlobalLightDialog({
           data-image-global-light-apply
           disabled={disabled}
           onClick={() => onApply(angle, altitude)}
-          style={small}
         >
           {t(M.apply)}
         </button>
-        <button
-          type="button"
-          data-image-global-light-close
-          onClick={onClose}
-          style={small}
-        >
+        <button type="button" data-image-global-light-close onClick={onClose}>
           {t(M.cancel)}
         </button>
       </div>
@@ -1847,16 +1832,10 @@ export function ScaleEffectsDialog({
           data-image-scale-effects-apply
           disabled={disabled}
           onClick={() => onApply(percent)}
-          style={small}
         >
           {t(M.apply)}
         </button>
-        <button
-          type="button"
-          data-image-scale-effects-close
-          onClick={onClose}
-          style={small}
-        >
+        <button type="button" data-image-scale-effects-close onClick={onClose}>
           {t(M.cancel)}
         </button>
       </div>
@@ -1901,7 +1880,6 @@ export function StylesSection({
               data-image-style-preset={p.name}
               aria-label={t(M.applyStyle, { name: p.name })}
               onClick={() => onApply(p.name)}
-              style={small}
             >
               {p.name}
             </button>
@@ -1912,7 +1890,6 @@ export function StylesSection({
                 data-image-style-preset-delete={p.name}
                 aria-label={t(M.deleteStyle, { name: p.name })}
                 onClick={() => onDelete(p.name)}
-                style={small}
               >
                 ×
               </button>
@@ -1928,7 +1905,8 @@ export function StylesSection({
           placeholder={t(M.styleName)}
           data-image-style-preset-name
           onChange={(e) => setName(e.target.value)}
-          style={{ ...small, flex: 1 }}
+          className="pg-input"
+          style={{ flex: 1 }}
         />
         <button
           type="button"
@@ -1938,7 +1916,6 @@ export function StylesSection({
             onSave(name);
             setName("");
           }}
-          style={small}
         >
           {t(M.newStyle)}
         </button>
@@ -1949,7 +1926,6 @@ export function StylesSection({
           disabled={disabled || !hasStyle}
           data-image-style-copy
           onClick={onCopy}
-          style={small}
         >
           {t(M.copyStyle)}
         </button>
@@ -1958,7 +1934,6 @@ export function StylesSection({
           disabled={disabled || !hasClipboard}
           data-image-style-paste
           onClick={onPaste}
-          style={small}
         >
           {t(M.pasteStyle)}
         </button>
@@ -1967,7 +1942,6 @@ export function StylesSection({
           disabled={disabled || !hasStyle}
           data-image-style-clear-active
           onClick={onClear}
-          style={small}
         >
           {t(M.clearStyle)}
         </button>

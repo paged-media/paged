@@ -82,7 +82,7 @@ export function NewImageDialog({
     label: string,
     unit: string,
   ) => (
-    <div style={row}>
+    <div className="pg-row">
       <span>{label}</span>
       <NumberField
         min={1}
@@ -103,8 +103,8 @@ export function NewImageDialog({
       | (typeof BACKGROUND)[keyof typeof BACKGROUND]
     >,
   ) => (
-    <div style={row}>
-      <span>{label}</span>
+    <div className="pg-field">
+      <span className="pg-field-name">{label}</span>
       <FieldSelect
         aria-label={label}
         {...hook(key)}
@@ -131,8 +131,8 @@ export function NewImageDialog({
       {number("height", t(M.height), "px")}
       {number("ppi", t(M.resolution), t(M.ppi))}
       {choice("color", t(M.color), COLOR)}
-      <div style={row}>
-        <span>{t(M.depth)}</span>
+      <div className="pg-field">
+        <span className="pg-field-name">{t(M.depth)}</span>
         <FieldSelect
           aria-label={t(M.depth)}
           data-new-image-bits

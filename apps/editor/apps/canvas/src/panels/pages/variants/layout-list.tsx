@@ -141,12 +141,12 @@ export function LayoutList({
               >
                 <Icon name={layout ? "ui-page" : "ui-doc"} size={16} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[12.5px] font-semibold">
+                  <span className="truncate text-ui font-semibold">
                     {layout?.variant.name ?? main}
                   </span>
                   <span
                     data-variant-facts=""
-                    className="truncate text-[11.5px]"
+                    className="truncate text-note"
                     style={isChosen ? undefined : MUTED}
                   >
                     {[
@@ -158,7 +158,7 @@ export function LayoutList({
                   </span>
                 </span>
                 {isOpen && (
-                  <span className="shrink-0 text-[11px]" style={MUTED}>
+                  <span className="shrink-0 text-note" style={MUTED}>
                     {strings.t(M.openNow)}
                   </span>
                 )}
@@ -202,12 +202,11 @@ function RowActions({
     return (
       <div
         data-variant-promote-confirm=""
-        className="flex flex-col gap-1.5 px-1.5 pb-2 text-[11.5px]"
+        className="flex flex-col gap-1.5 px-1.5 pb-2 text-note"
       >
         <span>{strings.t(M.promoteConfirm, { name: variant.name })}</span>
         <div className="flex gap-1.5">
           <CockpitBtn
-            sm
             testId="variant-promote-go"
             onClick={() => {
               setPromoting(false);
@@ -216,7 +215,7 @@ function RowActions({
           >
             {strings.t(M.promote)}
           </CockpitBtn>
-          <CockpitBtn sm onClick={() => setPromoting(false)}>
+          <CockpitBtn onClick={() => setPromoting(false)}>
             {strings.t(M.cancel)}
           </CockpitBtn>
         </div>
@@ -226,7 +225,6 @@ function RowActions({
     <div className="flex flex-wrap gap-1.5 px-1.5 pb-2">
       {!isOpen && (
         <CockpitBtn
-          sm
           testId="variant-open"
           onClick={() => void openVariant(paged, variant).then(onChanged)}
         >
@@ -235,11 +233,10 @@ function RowActions({
       )}
       {variant && (
         <>
-          <CockpitBtn sm testId="variant-compare" onClick={onCompare}>
+          <CockpitBtn testId="variant-compare" onClick={onCompare}>
             {strings.t(M.compareMain)}
           </CockpitBtn>
           <CockpitBtn
-            sm
             testId="variant-promote"
             onClick={() => setPromoting(true)}
           >
@@ -247,7 +244,6 @@ function RowActions({
           </CockpitBtn>
           {!isOpen && (
             <CockpitBtn
-              sm
               testId="variant-remove"
               onClick={() =>
                 confirm.confirm("remove", () => onRemove(variant), {

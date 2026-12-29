@@ -35,7 +35,7 @@ export function Section({
 }) {
   return (
     <section style={{ display: "grid", gap: 6, marginTop: 10 }}>
-      <h3 style={kickerStyle}>{title}</h3>
+      <h3 className="pg-panel-heading">{title}</h3>
       {children}
     </section>
   );
@@ -81,14 +81,15 @@ export function TextField({
         if (e.key === "Enter") commit();
         if (e.key === "Escape") setDraft(null);
       }}
-      style={inputStyle}
+      className="pg-input"
+      style={{ minWidth: 0 }}
     />
   );
 }
 
 export const panelStyle: CSSProperties = {
   padding: 12,
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text) ${font.sans}`,
   color: "var(--pg-fg)",
 };
 
@@ -99,11 +100,8 @@ export const mutedStyle: CSSProperties = {
 
 export const kickerStyle: CSSProperties = {
   margin: 0,
-  fontSize: 10,
-  fontWeight: 400,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
 };
 
 export const rowStyle: CSSProperties = {
@@ -114,7 +112,7 @@ export const rowStyle: CSSProperties = {
 };
 
 export const buttonStyle: CSSProperties = {
-  font: `11px ${font.sans}`,
+  font: `var(--dock-text-2) ${font.sans}`,
   cursor: "pointer",
   background: "transparent",
   color: "var(--pg-fg)",
@@ -134,7 +132,7 @@ export const linkStyle: CSSProperties = {
 };
 
 export const inputStyle: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text) ${font.sans}`,
   background: "transparent",
   color: "var(--pg-fg)",
   border: `1px solid ${color.border}`,

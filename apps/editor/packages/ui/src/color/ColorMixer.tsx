@@ -36,7 +36,7 @@ import { useStrings, type Strings } from "@paged-media/strings";
 import { COLOR } from "../messages";
 import { useMemo, useState, type CSSProperties } from "react";
 
-import { Segment } from "@paged-media/panel-kit";
+import { Segment, Segments } from "@paged-media/panel-kit";
 import { NumberInput } from "../inputs/NumberInput";
 
 import {
@@ -205,25 +205,22 @@ export function ColorMixer(props: ColorMixerProps) {
     >
       {/* Space tabs */}
       <div style={tabRow}>
-        {(["CMYK", "RGB", "LAB", "HSB", "Gray"] as MixerTab[]).map((t) => (
-          <Segment
-            key={t}
-            data-mixer-space={t}
-            pressed={tab === t}
-            onClick={() => setTab(t)}
-            style={{
-              ...tabBtn,
-              background:
-                tab === t ? "var(--chrome-slot-active)" : "var(--elevated)",
-              color:
-                tab === t
-                  ? "var(--chrome-icon-active)"
-                  : "var(--chrome-menu-text)",
-            }}
-          >
-            {t === "Gray" ? "K" : t}
-          </Segment>
-        ))}
+        <Segments
+          look="views"
+          label={strings.t(COLOR.model)}
+          style={{ flex: "1 1 auto" }}
+        >
+          {(["CMYK", "RGB", "LAB", "HSB", "Gray"] as MixerTab[]).map((t) => (
+            <Segment
+              key={t}
+              data-mixer-space={t}
+              pressed={tab === t}
+              onClick={() => setTab(t)}
+            >
+              {t === "Gray" ? "K" : t}
+            </Segment>
+          ))}
+        </Segments>
         {/* Preview chip + gamut warning */}
         <div
           style={{
@@ -239,7 +236,7 @@ export function ColorMixer(props: ColorMixerProps) {
               title={strings.t(COLOR.outOfGamut)}
               style={{
                 color: "var(--status-review)",
-                fontSize: 12,
+                fontSize: "var(--dock-text)",
                 lineHeight: 1,
               }}
             >
@@ -270,7 +267,7 @@ export function ColorMixer(props: ColorMixerProps) {
           {mixed ? (
             <span
               style={{
-                fontSize: 11,
+                fontSize: "var(--dock-text-2)",
                 color: "var(--pg-muted-fg)",
                 flex: 1,
                 textAlign: "center",
@@ -296,7 +293,11 @@ export function ColorMixer(props: ColorMixerProps) {
       {naiveCmyk && (
         <div
           data-mixer-naive-cmyk
-          style={{ fontSize: 10, opacity: 0.65, lineHeight: 1.3 }}
+          style={{
+            fontSize: "var(--dock-text-2)",
+            opacity: 0.65,
+            lineHeight: 1.3,
+          }}
         >
           {strings.t(COLOR.naiveCmyk)}
         </div>
@@ -304,7 +305,10 @@ export function ColorMixer(props: ColorMixerProps) {
       {compute.outOfGamut && !mixed && (
         <div
           data-mixer-gamut-note
-          style={{ fontSize: 10, color: "var(--status-review)" }}
+          style={{
+            fontSize: "var(--dock-text-2)",
+            color: "var(--status-review)",
+          }}
         >
           {strings.t(COLOR.outOfGamut)}
         </div>
@@ -325,7 +329,8 @@ export function ColorMixer(props: ColorMixerProps) {
           onBlur={(e) => {
             if (e.target.value) setHex(e.target.value);
           }}
-          style={hexInput}
+          className="pg-input"
+          style={{ flex: 1, fontVariantNumeric: "tabular-nums" }}
         />
       </div>
 
@@ -334,7 +339,14 @@ export function ColorMixer(props: ColorMixerProps) {
         <div style={channelRow} data-mixer-tint>
           <span style={channelLabel}>T%</span>
           {mixed ? (
-            <span style={{ fontSize: 11, color: "var(--pg-muted-fg)" }}>—</span>
+            <span
+              style={{
+                fontSize: "var(--dock-text-2)",
+                color: "var(--pg-muted-fg)",
+              }}
+            >
+              —
+            </span>
           ) : (
             <NumberInput
               aria-label={strings.t(COLOR.tint)}
@@ -351,14 +363,14 @@ export function ColorMixer(props: ColorMixerProps) {
 
       {/* Footer actions */}
       {(onAddSwatch || onApply) && (
-        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+        <div className="mt-1 flex flex-wrap gap-2">
           {onApply && (
             <button
               type="button"
               data-mixer-apply
               disabled={mixed && !value}
               onClick={() => value && onApply(value)}
-              style={footBtn}
+              className="pg-outline-button"
             >
               {strings.t(COLOR.apply)}
             </button>
@@ -369,7 +381,7 @@ export function ColorMixer(props: ColorMixerProps) {
               data-mixer-add-swatch
               disabled={mixed}
               onClick={() => value && onAddSwatch(valueToSwatchSpec(value))}
-              style={footBtn}
+              className="pg-outline-button"
             >
               {strings.t(COLOR.addToSwatches)}
             </button>
@@ -389,18 +401,9 @@ const rootStyle: CSSProperties = {
 
 const tabRow: CSSProperties = {
   display: "flex",
-  gap: 2,
+  gap: 8,
   alignItems: "center",
-  marginBottom: 2,
-};
-
-const tabBtn: CSSProperties = {
-  fontSize: 10,
-  padding: "2px 6px",
-  borderRadius: 3,
-  border: "1px solid var(--chrome-divider)",
-  cursor: "pointer",
-  lineHeight: 1.2,
+  marginBottom: 4,
 };
 
 const channelRow: CSSProperties = {
@@ -411,28 +414,7 @@ const channelRow: CSSProperties = {
 
 const channelLabel: CSSProperties = {
   width: 18,
-  fontSize: 10,
+  fontSize: "var(--dock-text-2)",
   opacity: 0.7,
   textAlign: "right",
-};
-
-const hexInput: CSSProperties = {
-  flex: 1,
-  fontSize: 11,
-  padding: "2px 6px",
-  border: "1px solid var(--pg-control-border)",
-  borderRadius: 3,
-  fontFamily: "var(--font-value)",
-  fontVariantNumeric: "tabular-nums",
-  background: "var(--elevated)",
-  color: "var(--fg)",
-};
-
-const footBtn: CSSProperties = {
-  fontSize: 11,
-  padding: "3px 8px",
-  borderRadius: 4,
-  border: "1px solid var(--pg-control-border)",
-  background: "var(--elevated)",
-  cursor: "pointer",
 };

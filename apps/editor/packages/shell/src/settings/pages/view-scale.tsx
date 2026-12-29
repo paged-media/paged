@@ -41,7 +41,6 @@ import {
   calibratedScale,
   zoomCameraTo,
 } from "../../state/zoom-range";
-import { buttonStyle } from "../rows";
 
 export const VIEW_SCALE = defineMessages("settings.viewScale", {
   reference: "Choose a reference",
@@ -150,7 +149,12 @@ export function ViewScalePage() {
             }}
           >
             <span style={{ fontWeight: 600 }}>{name}</span>
-            <span style={{ color: "var(--pg-muted-fg)", fontSize: 12 }}>
+            <span
+              style={{
+                color: "var(--pg-muted-fg)",
+                fontSize: "var(--dock-text-2)",
+              }}
+            >
               {detail}
             </span>
           </button>
@@ -170,7 +174,7 @@ export function ViewScalePage() {
           type="button"
           data-view-scale-measure=""
           onClick={() => void registries.commands.invoke(CALIBRATE_COMMAND)}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {calibration === null
             ? t(VIEW_SCALE.measure)
@@ -186,7 +190,7 @@ export function ViewScalePage() {
             type="button"
             data-view-scale-cancel=""
             onClick={cancel}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(VIEW_SCALE.cancel)}
           </button>
@@ -194,7 +198,7 @@ export function ViewScalePage() {
             type="button"
             data-view-scale-use=""
             onClick={use}
-            style={buttonStyle}
+            className="pg-outline-button"
           >
             {t(VIEW_SCALE.use)}
           </button>
@@ -205,10 +209,8 @@ export function ViewScalePage() {
 }
 
 const headingStyle = {
-  fontSize: 11,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-  color: "var(--pg-muted-fg)",
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
   margin: "6px 0 4px",
 } as const;
 
@@ -231,11 +233,11 @@ const rowStyle = {
   display: "flex",
   justifyContent: "space-between",
   gap: 8,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 } as const;
 
 const noteStyle = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 } as const;

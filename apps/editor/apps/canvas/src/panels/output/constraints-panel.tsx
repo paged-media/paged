@@ -40,7 +40,7 @@ import {
   usePaged,
   usePublicationIssues,
 } from "@paged-media/shell";
-import { color, font, Segment } from "@paged-media/panel-kit";
+import { color, font, Segment, Segments } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { formatLength, useDocumentUnit } from "@paged-media/ui";
 
@@ -161,7 +161,11 @@ export function ConstraintsPanel() {
     <div
       data-constraints-panel=""
       data-constraints-pending={pending ? "true" : undefined}
-      style={{ padding: 12, font: `12px ${font.sans}`, color: "var(--pg-fg)" }}
+      style={{
+        padding: 12,
+        font: `var(--dock-text) ${font.sans}`,
+        color: "var(--pg-fg)",
+      }}
     >
       <p style={{ margin: "0 0 8px", color: "var(--pg-muted-fg)" }}>
         {strings.t(M.intro)}
@@ -172,22 +176,21 @@ export function ConstraintsPanel() {
         title={strings.t(M.addTitle)}
         disabled={selection.length === 0}
         onClick={() => openAddConstraint(scope, selection)}
-        style={buttonStyle}
+        className="pg-outline-button"
       >
         {strings.t(M.add)}
       </button>
       {selection.length > 0 && constraints.length > 0 ? (
-        <div
-          role="group"
-          aria-label={strings.t(M.show)}
+        <Segments
+          look="views"
+          className="mt-2"
+          label={strings.t(M.show)}
           data-constraints-scope={bySelection ? "selection" : "all"}
-          style={{ display: "flex", gap: 0, marginTop: 8 }}
         >
           <Segment
             pressed={bySelection}
             onClick={() => setAll(false)}
             data-constraints-scope-option="selection"
-            style={segmentStyle}
           >
             {strings.t(M.forSelection)}
           </Segment>
@@ -195,11 +198,10 @@ export function ConstraintsPanel() {
             pressed={!bySelection}
             onClick={() => setAll(true)}
             data-constraints-scope-option="all"
-            style={segmentStyle}
           >
             {strings.t(M.allRules)}
           </Segment>
-        </div>
+        </Segments>
       ) : null}
       {constraints.length === 0 ? (
         <p
@@ -284,7 +286,7 @@ export function ConstraintsPanel() {
                         c.members,
                       )
                     }
-                    style={buttonStyle}
+                    className="pg-outline-button"
                   >
                     {strings.t(M.select)}
                   </button>
@@ -292,7 +294,7 @@ export function ConstraintsPanel() {
                     type="button"
                     data-constraint-remove=""
                     onClick={() => remove(c.id)}
-                    style={buttonStyle}
+                    className="pg-outline-button"
                   >
                     {strings.t(M.remove)}
                   </button>
@@ -318,21 +320,6 @@ export function ConstraintsPanel() {
     </div>
   );
 }
-
-const buttonStyle: React.CSSProperties = {
-  font: `11px ${font.sans}`,
-  cursor: "pointer",
-  background: "transparent",
-  color: "var(--pg-fg)",
-  border: `1px solid ${color.border}`,
-  borderRadius: 4,
-  padding: "2px 8px",
-};
-
-const segmentStyle: React.CSSProperties = {
-  ...buttonStyle,
-  borderRadius: 0,
-};
 
 const linkStyle: React.CSSProperties = {
   flex: 1,

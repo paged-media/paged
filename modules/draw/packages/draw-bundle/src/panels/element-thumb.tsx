@@ -44,7 +44,7 @@ const boxStyle = (size: number): React.CSSProperties => ({
   borderRadius: 3,
   background: color.bg,
   overflow: "hidden",
-  font: `9px ${font.sans}`,
+  font: `var(--dock-text-2, 13px) ${font.sans}`,
   color: color.mutedFg,
   textAlign: "center",
 });

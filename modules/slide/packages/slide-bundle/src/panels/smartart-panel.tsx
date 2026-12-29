@@ -129,18 +129,14 @@ function PointField({
             cancel();
           }
         }}
-        style={{
-          resize: "none",
-          font: "inherit",
-          fontSize: 13,
-          opacity: point.shown ? 1 : 0.6,
-        }}
+        className="pg-input"
+        style={{ resize: "none" }}
       />
       {!point.shown ? (
         <div
           id={hintId}
           data-smartart-hidden=""
-          style={{ fontSize: 11, opacity: 0.7 }}
+          style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}
         >
           {t(SMARTART.hidden)}
         </div>
@@ -152,7 +148,7 @@ function PointField({
             display: "flex",
             gap: 6,
             alignItems: "center",
-            fontSize: 11,
+            fontSize: "var(--dock-text-2, 13px)",
           }}
         >
           <span style={{ flex: 1, opacity: 0.7 }}>{t(SMARTART.editing)}</span>
@@ -218,26 +214,17 @@ export function makeSmartArtPanel(
     React.useEffect(() => () => layer?.clear(), []);
     if (!art) {
       return (
-        <div
-          style={{ padding: 12, fontSize: 13, opacity: 0.7 }}
-          data-smartart-panel="empty"
-        >
-          {t(SMARTART.empty)}
+        <div className="pg-panel-body" data-smartart-panel="empty">
+          <p className="pg-panel-note">{t(SMARTART.empty)}</p>
         </div>
       );
     }
     const numbers = outlineNumbers(art.points);
     return (
-      <div
-        data-smartart-panel="ready"
-        style={{
-          padding: 10,
-          display: "flex",
-          flexDirection: "column",
-          gap: 4,
-        }}
-      >
-        <div style={{ fontSize: 11, opacity: 0.7 }}>{t(SMARTART.heading)}</div>
+      <div data-smartart-panel="ready" className="pg-panel-body">
+        <div style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}>
+          {t(SMARTART.heading)}
+        </div>
         {art.points.map((p, i) => (
           <PointField
             key={`${p.id}\u0000${p.text}`}
@@ -249,10 +236,16 @@ export function makeSmartArtPanel(
             onSaved={() => setSaid(t(SMARTART.saved, { number: numbers[i]! }))}
           />
         ))}
-        <div role="status" data-smartart-status="" style={{ fontSize: 11 }}>
+        <div
+          role="status"
+          data-smartart-status=""
+          style={{ fontSize: "var(--dock-text-2, 13px)" }}
+        >
           {said}
         </div>
-        <div style={{ fontSize: 11, opacity: 0.6 }}>{t(SMARTART.hint)}</div>
+        <div style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.6 }}>
+          {t(SMARTART.hint)}
+        </div>
       </div>
     );
   };

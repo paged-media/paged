@@ -188,18 +188,9 @@ const SYMBOLOGY_OPTIONS: { value: BarcodeSymbology; label: string }[] = [
 /** The outlier finder reads at most this many records per field. */
 const OUTLIER_CAP = 500;
 
-const wrap: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: space[3],
-  padding: space[3],
-  fontSize: "12px",
-  color: color.fg,
-};
-
 const note: CSSProperties = {
   color: color.mutedFg,
-  fontSize: "11px",
+  fontSize: "var(--dock-text-2, 13px)",
   lineHeight: 1.5,
 };
 
@@ -271,12 +262,6 @@ export function queryOptions(
   }
   return out;
 }
-
-const row: CSSProperties = {
-  display: "flex",
-  gap: space[2],
-  flexWrap: "wrap",
-};
 
 /** A part of the data workspace (editor ADR 1245): it passes the step it
  *  shows, where the part's own step buttons go, and where to report the
@@ -1001,9 +986,9 @@ export function makeBindingsPanel(
     // Choosing records is the Query and Dataset panels' step.
     if (step === "records") return null;
     return (
-      <div style={wrap}>
+      <div className="pg-fields">
         {shows("connect") && (snapshot.relink ?? []).length > 0 && (
-          <div style={note} data-data-relink>
+          <div className="pg-panel-note" data-data-relink>
             {t(M.relink, { sources: (snapshot.relink ?? []).join(", ") })}
           </div>
         )}
@@ -1019,7 +1004,7 @@ export function makeBindingsPanel(
           />
         )}
         {step === "connect" ? null : options.length === 0 ? (
-          <div style={{ ...row, alignItems: "center" }} data-data-bind-empty>
+          <div className="pg-row" data-data-bind-empty>
             <p style={{ ...note, margin: 0, flexBasis: "100%" }}>
               {t(M.emptyStart)}
             </p>
@@ -1033,10 +1018,7 @@ export function makeBindingsPanel(
           </div>
         ) : (
           <>
-            <label
-              style={{ ...row, alignItems: "center" }}
-              data-data-bind-query
-            >
+            <label className="pg-row" data-data-bind-query>
               {t(M.recordsFrom)}{" "}
               <FieldSelect
                 data-data-bind-query-pick
@@ -1050,6 +1032,7 @@ export function makeBindingsPanel(
                   session.setOutput?.(opt && !opt.sql ? opt.query : null);
                   refresh();
                 }}
+                className="pg-select"
                 style={{ maxWidth: "100%" }}
               >
                 {options.map((o) => (
@@ -1061,7 +1044,7 @@ export function makeBindingsPanel(
             </label>
             {shows("bind") && (
               <>
-                <div style={row} data-data-bind-author>
+                <div className="pg-row" data-data-bind-author>
                   <FieldSelect
                     data-data-bind-kind
                     value={bindKind}
@@ -1081,6 +1064,7 @@ export function makeBindingsPanel(
                     placeholder={t(
                       KIND_OPTIONS.find((k) => k.value === bindKind)!.field,
                     )}
+                    className="pg-input"
                     style={{ flex: "1 1 120px", minWidth: 0 }}
                   />
                   {bindKind === "visibility" && (
@@ -1130,6 +1114,7 @@ export function makeBindingsPanel(
                           onChange={(e) => setRuleStyle(e.target.value)}
                           placeholder={t(M.stylePlaceholder)}
                           title={t(M.noStylesTitle)}
+                          className="pg-input"
                           style={{ width: 110 }}
                         />
                       )}
@@ -1179,11 +1164,12 @@ export function makeBindingsPanel(
                       value={groupBy}
                       onChange={(e) => setGroupBy(e.target.value)}
                       placeholder={t(M.groupByPlaceholder)}
+                      className="pg-input"
                       style={{ width: 120 }}
                     />
                   )}
                   {bindKind === "image" && (
-                    <label style={note}>
+                    <label className="pg-panel-note">
                       {t(M.fit)}{" "}
                       <FieldSelect
                         value={fit}
@@ -1198,7 +1184,7 @@ export function makeBindingsPanel(
                     </label>
                   )}
                   {bindKind === "barcode" && (
-                    <label style={note}>
+                    <label className="pg-panel-note">
                       {t(M.symbology)}{" "}
                       <FieldSelect
                         value={symbology}
@@ -1225,12 +1211,12 @@ export function makeBindingsPanel(
                   </button>
                 </div>
                 {bindMsg && (
-                  <p style={note} data-data-bind-msg>
+                  <p className="pg-panel-note" data-data-bind-msg>
                     {bindMsg}
                   </p>
                 )}
                 {bindKind === "rule" && (ruleCheck || rulePreview) && (
-                  <p style={note} data-data-rule-preview-out>
+                  <p className="pg-panel-note" data-data-rule-preview-out>
                     {ruleCheck && !ruleCheck.ok ? (
                       <span style={{ color: status.error }}>
                         {ruleCheck.error ?? t(M.conditionDoesNotParse)}
@@ -1262,7 +1248,7 @@ export function makeBindingsPanel(
             )}
             {shows("publish") && (
               <>
-                <div style={row} data-data-merge>
+                <div className="pg-row" data-data-merge>
                   <strong title={t(M.mergeTitle)}>{t(M.dataMerge)}</strong>
                   <FieldSelect
                     data-data-merge-mode
@@ -1344,7 +1330,7 @@ export function makeBindingsPanel(
                   </button>
                 </div>
                 {mergeMsg && (
-                  <p style={note} data-data-merge-msg>
+                  <p className="pg-panel-note" data-data-merge-msg>
                     {mergeMsg}
                   </p>
                 )}
@@ -1363,7 +1349,7 @@ export function makeBindingsPanel(
               />
             )}
             {shows("validate") && (
-              <div style={row}>
+              <div className="pg-row">
                 <button
                   type="button"
                   onClick={() => {
@@ -1427,7 +1413,7 @@ export function makeBindingsPanel(
             )}
             {shows("bind") && (
               <>
-                <div style={row} data-testid="field-mapping-wizard">
+                <div className="pg-row" data-testid="field-mapping-wizard">
                   <button
                     type="button"
                     title={t(M.mapFieldsTitle)}
@@ -1538,7 +1524,7 @@ export function makeBindingsPanel(
                 </span>
               ))}
             {changes.changed + changes.added + changes.removed === 0 && (
-              <span style={note}>{t(M.nothingChanged)}</span>
+              <span className="pg-panel-note">{t(M.nothingChanged)}</span>
             )}
           </div>
         )}
@@ -1548,7 +1534,7 @@ export function makeBindingsPanel(
             style={{ display: "flex", flexDirection: "column", gap: 4 }}
           >
             {rowDiff.length === 0 && (
-              <span style={note}>{t(M.noQueryData)}</span>
+              <span className="pg-panel-note">{t(M.noQueryData)}</span>
             )}
             {rowDiff.map((d) => (
               <div
@@ -1567,7 +1553,7 @@ export function makeBindingsPanel(
                         unchanged: d.unchanged,
                       })}
                 </strong>
-                <label style={note}>
+                <label className="pg-panel-note">
                   {t(M.rowsMatchedBy)}{" "}
                   <FieldSelect
                     data-row-diff-key
@@ -1620,17 +1606,21 @@ export function makeBindingsPanel(
                 ))}
                 {d.updatedCount + d.insertedCount + d.removedCount >
                   d.updated.length + d.inserted.length + d.removed.length &&
-                  !d.baseline && <span style={note}>{t(M.moreRows)}</span>}
+                  !d.baseline && (
+                    <span className="pg-panel-note">{t(M.moreRows)}</span>
+                  )}
                 {d.affected.length > 0 ? (
-                  <span style={note}>{t(M.reaches)}</span>
+                  <span className="pg-panel-note">{t(M.reaches)}</span>
                 ) : (
-                  !d.baseline && <span style={note}>{t(M.noBindingReads)}</span>
+                  !d.baseline && (
+                    <span className="pg-panel-note">{t(M.noBindingReads)}</span>
+                  )
                 )}
                 {d.affected.map((a) => (
                   <span
                     key={a.binding}
                     data-row-affected={a.binding}
-                    style={note}
+                    className="pg-panel-note"
                   >
                     <span style={mono}>{a.binding}</span> ({a.kind}) —{" "}
                     {a.reason}
@@ -1654,7 +1644,7 @@ export function makeBindingsPanel(
               {t(M.syncStates)}
             </button>
             {snapshot.bindings.length === 0 ? (
-              <span style={note}>{t(M.none)}</span>
+              <span className="pg-panel-note">{t(M.none)}</span>
             ) : (
               <ul style={{ margin: 0, paddingLeft: space[3] }}>
                 {(live.listBindings() ?? []).map((b) => {
@@ -1663,7 +1653,7 @@ export function makeBindingsPanel(
                   return (
                     <li key={b.id} data-binding-kind={b.kind}>
                       <span style={mono}>{b.id}</span>{" "}
-                      <span style={note}>({b.kind})</span>
+                      <span className="pg-panel-note">({b.kind})</span>
                       {status && (
                         <span
                           data-sync-status={status}
@@ -1674,7 +1664,7 @@ export function makeBindingsPanel(
                         </span>
                       )}
                       {sync?.locale && (
-                        <span style={note}> · {sync.locale}</span>
+                        <span className="pg-panel-note"> · {sync.locale}</span>
                       )}
                       {status &&
                         status !== "pinned" &&
@@ -1776,11 +1766,11 @@ export function makeBindingsPanel(
               </span>
             ))}
             {flowPreview.preview.blocks.length > 50 && (
-              <span style={note}>
+              <span className="pg-panel-note">
                 {t(M.more, { count: flowPreview.preview.blocks.length - 50 })}
               </span>
             )}
-            <span style={note}>{t(M.flowNote)}</span>
+            <span className="pg-panel-note">{t(M.flowNote)}</span>
           </div>
         )}
         {step !== "connect" && (
@@ -1820,7 +1810,7 @@ export function makeBindingsPanel(
             user's text caret when the host exposes one (C-9,
             host.text.caret), else at the start of the selected frame's
             story, else in a fresh frame. */}
-        {shows("bind") && <p style={note}>{t(M.reresolveNote)}</p>}
+        {shows("bind") && <p className="pg-panel-note">{t(M.reresolveNote)}</p>}
       </div>
     );
   }

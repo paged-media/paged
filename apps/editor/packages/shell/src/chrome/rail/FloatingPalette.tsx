@@ -135,7 +135,7 @@ const paletteGripStyle: CSSProperties = {
   borderTopLeftRadius: 6,
   borderTopRightRadius: 6,
   color: "var(--chrome-label)",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   touchAction: "none",
 };
 
@@ -151,6 +151,6 @@ const paletteCloseStyle: CSSProperties = {
   color: "var(--chrome-label)",
   cursor: "pointer",
   padding: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   lineHeight: 1,
 };

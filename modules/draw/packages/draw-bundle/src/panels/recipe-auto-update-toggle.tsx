@@ -47,7 +47,7 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: "3px 0 6px",
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
 };
 
 /** The checkbox row; `null` on a host without the feature. */

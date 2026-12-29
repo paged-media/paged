@@ -392,14 +392,17 @@ const panelStyle: CSSProperties = {
   background: "var(--elevated)",
   boxShadow: "var(--shadow-floating, var(--shadow-pop))",
   color: "var(--chrome-menu-text)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const headStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
 };
-const titleStyle: CSSProperties = { fontSize: 13, fontWeight: 600 };
+const titleStyle: CSSProperties = {
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+};
 const rowStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -415,13 +418,13 @@ const scrollStyle: CSSProperties = {
 };
 const sectionStyle: CSSProperties = {
   margin: "6px 0 2px",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   fontWeight: 600,
   color: "var(--chrome-label)",
 };
 const subsectionStyle: CSSProperties = {
   margin: "4px 0 2px 4px",
-  fontSize: 10.5,
+  fontSize: "var(--dock-text-2)",
   color: "var(--chrome-label)",
 };
 const pinRowStyle: CSSProperties = {
@@ -430,9 +433,9 @@ const pinRowStyle: CSSProperties = {
   gap: 6,
   minHeight: 26,
 };
-const labelStyle: CSSProperties = { flex: 1, fontSize: 12 };
+const labelStyle: CSSProperties = { flex: 1, fontSize: "var(--dock-text)" };
 const keyStyle: CSSProperties = {
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 const ghostStyle: CSSProperties = {
@@ -472,7 +475,7 @@ const segmentStyle: CSSProperties = {
   background: "transparent",
   color: "inherit",
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const segmentOnStyle: CSSProperties = {
   ...segmentStyle,
@@ -486,11 +489,11 @@ const searchStyle: CSSProperties = {
   borderRadius: 4,
   background: "var(--pg-field, transparent)",
   color: "inherit",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const noteStyle: CSSProperties = {
   margin: "4px 0",
-  fontSize: 11,
+  fontSize: "var(--dock-text-2)",
   lineHeight: 1.4,
   color: "var(--chrome-label)",
 };
@@ -507,7 +510,7 @@ const secondaryStyle: CSSProperties = {
   background: "transparent",
   color: "inherit",
   cursor: "pointer",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 const primaryStyle: CSSProperties = {
   ...secondaryStyle,

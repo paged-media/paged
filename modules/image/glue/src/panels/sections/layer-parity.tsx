@@ -45,6 +45,7 @@ import {
   developDefaults,
 } from "../../develop";
 
+import { FileChoice } from "./file-choice";
 import { mono, note, row, sectionTitle } from "./styles";
 import { NumberField } from "./number-field";
 
@@ -170,7 +171,7 @@ const M = defineMessages("image.layerParity", {
   yellow: "Yellow",
   black: "Black",
   absolute: "Absolute",
-  loadCube: "Load .cube look…",
+  loadCube: "Look from a .cube file",
   look: "Look: {name}",
   noLook: "No look loaded (the identity).",
   style: "Style",
@@ -256,18 +257,6 @@ const COLOR_WORDS = defineMessages("image.colorLabel", {
   gray: "Gray",
 });
 
-/** The swatch of a colour label. */
-const LABEL_SWATCH: Record<ColorLabel, string> = {
-  none: "transparent",
-  red: "#e5484d",
-  orange: "#f76b15",
-  yellow: "#ffc53d",
-  green: "#30a46c",
-  blue: "#3e63dd",
-  violet: "#8e4ec6",
-  gray: "#8b8d98",
-};
-
 export function adjustmentKindLabel(k: AdjustmentKind): string {
   return t(ADJ_LABELS[k]);
 }
@@ -297,7 +286,7 @@ export function matchesLayerFilter(l: LayerInfo, f: LayerFilter): boolean {
   );
 }
 
-const small = { font: `11px ${font.sans}` } as const;
+const small = { font: `var(--dock-text-2, 13px) ${font.sans}` } as const;
 
 // ───────────────────────────── filter bar ─────────────────────────────
 
@@ -324,7 +313,8 @@ export function LayerFilterBar({
         value={filter.query}
         disabled={disabled}
         onChange={(e) => onFilter({ query: e.target.value })}
-        style={{ ...small, flex: 1, minWidth: 80 }}
+        className="pg-input"
+        style={{ flex: 1, minWidth: 80 }}
       />
       <FieldSelect
         aria-label={t(M.filterKind)}
@@ -334,7 +324,7 @@ export function LayerFilterBar({
         onChange={(e) =>
           onFilter({ kind: e.target.value as LayerFilter["kind"] })
         }
-        style={small}
+        className="pg-select"
       >
         <option value="all">{t(M.kindAll)}</option>
         <option value="pixels">{t(M.kindPixels)}</option>
@@ -350,7 +340,7 @@ export function LayerFilterBar({
         onChange={(e) =>
           onFilter({ color: e.target.value as LayerFilter["color"] })
         }
-        style={small}
+        className="pg-select"
       >
         <option value="all">{t(M.colorAll)}</option>
         {COLOR_LABELS.map((c) => (
@@ -387,13 +377,8 @@ export function ColorLabelPicker({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value as ColorLabel)}
-      style={{
-        ...small,
-        width: 18,
-        padding: 0,
-        border: `1px solid ${color.border}`,
-        background: LABEL_SWATCH[value],
-      }}
+      className="pg-select"
+      style={{ width: 18 }}
       {...testAttr}
     >
       {COLOR_LABELS.map((c) => (
@@ -505,7 +490,6 @@ export function ActiveLayerStrip({
             data-image-layer-unlink
             disabled={disabled}
             onClick={onUnlink}
-            style={small}
           >
             {t(M.unlink)}
           </button>
@@ -515,7 +499,6 @@ export function ActiveLayerStrip({
             data-image-layer-link
             disabled={disabled || !below}
             onClick={onLink}
-            style={small}
           >
             {t(M.link)}
           </button>
@@ -525,7 +508,6 @@ export function ActiveLayerStrip({
           data-image-open-blending-options
           disabled={disabled}
           onClick={onBlendingOptions}
-          style={small}
         >
           {t(M.blendingOptions)}
         </button>
@@ -535,7 +517,7 @@ export function ActiveLayerStrip({
             data-image-open-layer-style
             disabled={disabled}
             onClick={onLayerStyle}
-            style={small}
+
             aria-label={t(M.layerStyleTitle)}
             title={t(M.layerStyleTitle)}
           >
@@ -548,7 +530,6 @@ export function ActiveLayerStrip({
             data-image-layer-rasterize
             disabled={disabled}
             onClick={onRasterize}
-            style={small}
           >
             {t(M.rasterize)}
           </button>
@@ -600,7 +581,6 @@ export function LayerVerbs({
       data-image-layer-verb={v}
       disabled={disabled || extra}
       onClick={() => onVerb(v)}
-      style={small}
     >
       {label}
     </button>
@@ -613,7 +593,7 @@ export function LayerVerbs({
       data-image-layer-align={e}
       disabled={disabled}
       onClick={() => onAlign(e)}
-      style={{ ...small, minWidth: 22 }}
+      style={{ minWidth: 22 }}
     >
       {glyph}
     </button>
@@ -629,7 +609,7 @@ export function LayerVerbs({
           onChange={(e) => {
             if (e.target.value) onNewFill(e.target.value as FillKind);
           }}
-          style={small}
+          className="pg-select"
         >
           <option value="">{t(M.newFill)}</option>
           <option value="solid">{t(M.solid)}</option>
@@ -645,7 +625,7 @@ export function LayerVerbs({
             if (e.target.value)
               onNewAdjustment(e.target.value as AdjustmentKind);
           }}
-          style={small}
+          className="pg-select"
         >
           <option value="">{t(M.newAdjustment)}</option>
           {ADJUSTMENT_KINDS.map((k) => (
@@ -679,7 +659,6 @@ export function LayerVerbs({
           data-image-layer-distribute="horizontal"
           disabled={disabled}
           onClick={() => onDistribute("horizontal")}
-          style={small}
         >
           ⋯
         </button>
@@ -690,7 +669,6 @@ export function LayerVerbs({
           data-image-layer-distribute="vertical"
           disabled={disabled}
           onClick={() => onDistribute("vertical")}
-          style={small}
         >
           ⋮
         </button>
@@ -700,7 +678,7 @@ export function LayerVerbs({
           value={alignTo}
           disabled={disabled}
           onChange={(e) => onAlignTo(e.target.value as AlignTo)}
-          style={small}
+          className="pg-select"
         >
           <option value="canvas">{t(M.toCanvas)}</option>
           <option value="selection">{t(M.toSelection)}</option>
@@ -934,7 +912,7 @@ function PartPicker({
         aria-label={label}
         value={value}
         onChange={(e) => onPick(Number(e.target.value))}
-        style={small}
+        className="pg-select"
         {...{ [testAttr]: "" }}
       >
         {parts.map((p, i) => (
@@ -1009,7 +987,6 @@ function StopsEditor({
             aria-label={t(M.removeStop)}
             data-image-prop-stop-remove={k}
             onClick={() => write(stops.filter((_, j) => j !== k))}
-            style={small}
           >
             ✕
           </button>
@@ -1026,7 +1003,6 @@ function StopsEditor({
             { at: 0.5, rgb: last ? last.rgb : [128, 128, 128] },
           ]);
         }}
-        style={small}
       >
         {t(M.addStop)}
       </button>
@@ -1105,7 +1081,6 @@ function CurvesPoints({
                 shown.filter((_, j) => j !== k),
               )
             }
-            style={small}
           >
             ✕
           </button>
@@ -1121,7 +1096,6 @@ function CurvesPoints({
           );
           write(channel, next);
         }}
-        style={small}
       >
         {t(M.addPoint)}
       </button>
@@ -1215,7 +1189,7 @@ export function LayerPropertiesSection({
                 next[0] = Number(e.target.value);
                 set(next);
               }}
-              style={small}
+              className="pg-select"
             >
               {[M.linear, M.radial, M.angle, M.reflected, M.diamond].map(
                 (m, i) => (
@@ -1539,30 +1513,25 @@ export function LayerPropertiesSection({
             <div style={note} data-image-prop-look>
               {params.label ? t(M.look, { name: params.label }) : t(M.noLook)}
             </div>
-            <label style={{ ...small, display: "block", marginTop: space[1] }}>
-              {t(M.loadCube)}
-              <input
-                type="file"
-                accept=".cube"
-                data-image-prop-cube
-                disabled={disabled}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  void file.text().then((text) => {
-                    try {
-                      const cube = Array.from(toKernelCube(parseCube(text)));
-                      setCubeError(null);
-                      onAdjust([], cube, file.name.replace(/\.cube$/i, ""));
-                    } catch (err) {
-                      setCubeError(
-                        err instanceof Error ? err.message : String(err),
-                      );
-                    }
-                  });
-                }}
-              />
-            </label>
+            <FileChoice
+              label={t(M.loadCube)}
+              accept=".cube"
+              disabled={disabled}
+              data-image-prop-cube
+              onFile={(file) => {
+                void file.text().then((text) => {
+                  try {
+                    const cube = Array.from(toKernelCube(parseCube(text)));
+                    setCubeError(null);
+                    onAdjust([], cube, file.name.replace(/\.cube$/i, ""));
+                  } catch (err) {
+                    setCubeError(
+                      err instanceof Error ? err.message : String(err),
+                    );
+                  }
+                });
+              }}
+            />
             {cubeError ? <div style={note}>{cubeError}</div> : null}
           </>
         );
@@ -1643,14 +1612,14 @@ export function LayerCompsSection({
               disabled={disabled}
               data-image-comp-name={c.id}
               onChange={(e) => onRename(c.id, e.target.value)}
-              style={{ ...small, flex: 1, minWidth: 0 }}
+              className="pg-input"
+              style={{ flex: 1, minWidth: 0 }}
             />
             <button
               type="button"
               data-image-comp-apply={c.id}
               disabled={disabled}
               onClick={() => onApply(c.id)}
-              style={small}
             >
               {t(M.apply)}
             </button>
@@ -1659,7 +1628,6 @@ export function LayerCompsSection({
               data-image-comp-update={c.id}
               disabled={disabled}
               onClick={() => onUpdate(c.id)}
-              style={small}
             >
               {t(M.update)}
             </button>
@@ -1668,7 +1636,6 @@ export function LayerCompsSection({
               data-image-comp-delete={c.id}
               disabled={disabled}
               onClick={() => onDelete(c.id)}
-              style={small}
             >
               {t(M.remove)}
             </button>
@@ -1682,7 +1649,8 @@ export function LayerCompsSection({
           value={name}
           data-image-comp-new-name
           onChange={(e) => setName(e.target.value)}
-          style={{ ...small, flex: 1, minWidth: 60 }}
+          className="pg-input"
+          style={{ flex: 1, minWidth: 60 }}
         />
         {check("visibility", t(M.recordVisibility))}
         {check("position", t(M.recordPosition))}
@@ -1695,7 +1663,6 @@ export function LayerCompsSection({
             onNew(name, record);
             setName("");
           }}
-          style={small}
         >
           {t(M.newComp)}
         </button>
@@ -1829,7 +1796,7 @@ export function BlendingOptionsDialog({
           disabled={disabled || layer.kind === "adjustment"}
           data-image-blending-knockout
           onChange={(e) => onKnockout(e.target.value as Knockout)}
-          style={small}
+          className="pg-select"
         >
           <option value="none">{t(M.knockoutNone)}</option>
           <option value="shallow">{t(M.knockoutShallow)}</option>
@@ -1852,16 +1819,10 @@ export function BlendingOptionsDialog({
           data-image-blend-if-reset
           disabled={disabled || layer.blendIf === null}
           onClick={() => onBlendIf(null)}
-          style={small}
         >
           {t(M.resetBlendIf)}
         </button>
-        <button
-          type="button"
-          data-image-blending-close
-          onClick={onClose}
-          style={small}
-        >
+        <button type="button" data-image-blending-close onClick={onClose}>
           {t(M.close)}
         </button>
       </div>

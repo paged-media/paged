@@ -6,7 +6,7 @@ import type { ImageSession } from "../../session";
 import { Slider } from "@paged-media/panel-kit";
 import { defineMessages, t, formatFixed } from "@paged-media/strings";
 
-import { mono, note, row, sectionTitle } from "./styles";
+import { mono, note, sectionTitle } from "./styles";
 
 const M = defineMessages("image.pattern", {
   title: "Pattern",
@@ -44,7 +44,7 @@ export function PatternSection({
   return (
     <>
       <div style={sectionTitle}>{t(M.title)}</div>
-      <div style={row}>
+      <div className="pg-row">
         <button
           type="button"
           data-image-define-pattern
@@ -57,7 +57,7 @@ export function PatternSection({
           {pattern ? `${pattern.width}×${pattern.height}` : t(M.none)}
         </span>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-pattern-scale">{t(M.scale)}</label>
         <Slider
           id="pg-image-pattern-scale"
@@ -77,7 +77,7 @@ export function PatternSection({
           {t(M.fill)}
         </button>
       </div>
-      <div style={row}>
+      <div className="pg-row">
         <label htmlFor="pg-image-shape-blur">{t(M.shapeBlur)}</label>
         <Slider
           id="pg-image-shape-blur"

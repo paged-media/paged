@@ -49,7 +49,7 @@ export function PictureSection() {
         data-adjust-crop=""
         disabled={one === null}
         title={strings.t(M.adjustCropHint)}
-        className="h-[28px] rounded-[6px] border border-input text-xs font-semibold disabled:opacity-50"
+        className="pg-outline-button"
         onClick={() => {
           if (one) void enterFrameLevel(one, "content");
         }}

@@ -119,7 +119,7 @@ export default function ViewPreferencesForm() {
       <ModalDialogTitle id="view-preferences-title" style={titleStyle}>
         {strings.t(M.title)}
       </ModalDialogTitle>
-      <h3 style={sectionStyle}>{strings.t(M.grid)}</h3>
+      <h3 className="pg-panel-heading">{strings.t(M.grid)}</h3>
       <Row label={strings.t(M.gridEvery)}>
         <input
           type="text"
@@ -135,7 +135,8 @@ export default function ViewPreferencesForm() {
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
           }}
-          style={inputStyle}
+          className="pg-input"
+          style={{ width: 96 }}
         />
       </Row>
       <Row label={strings.t(M.subdivisions)}>
@@ -164,7 +165,7 @@ export default function ViewPreferencesForm() {
         />
       </Row>
       {check("gridsInBack", strings.t(M.gridsInBack))}
-      <h3 style={sectionStyle}>{strings.t(M.smartGuides)}</h3>
+      <h3 className="pg-panel-heading">{strings.t(M.smartGuides)}</h3>
       {check("angleGuides", strings.t(M.angleGuides))}
       <Row label={strings.t(M.customAngle)}>
         <NumberInput
@@ -197,12 +198,12 @@ export default function ViewPreferencesForm() {
           }}
         />
       </Row>
-      <div style={footerStyle}>
+      <div className="pg-row pg-row-end">
         <button
           type="button"
           data-view-preferences-done=""
           onClick={close}
-          style={buttonStyle}
+          className="pg-outline-button pg-primary-button"
         >
           {strings.t(M.done)}
         </button>
@@ -219,18 +220,12 @@ const dialogStyle: CSSProperties = {
   background: color.elevated,
   color: color.fg,
   boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const titleStyle: CSSProperties = {
   margin: "0 0 12px",
-  fontSize: 14,
-  fontWeight: 600,
-};
-
-const sectionStyle: CSSProperties = {
-  margin: "12px 0 6px",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   fontWeight: 600,
 };
 
@@ -256,21 +251,5 @@ const inputStyle: CSSProperties = {
   border: `1px solid ${color.border}`,
   background: color.bg,
   color: color.fg,
-  fontSize: 12,
-};
-
-const footerStyle: CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  marginTop: 14,
-};
-
-const buttonStyle: CSSProperties = {
-  padding: "6px 14px",
-  borderRadius: 7,
-  fontSize: 12,
-  cursor: "pointer",
-  border: `1px solid ${color.border}`,
-  background: color.primary,
-  color: color.primaryFg,
+  fontSize: "var(--dock-text)",
 };

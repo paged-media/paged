@@ -815,7 +815,7 @@ export function LayersView(props: { query?: string }) {
       {armed !== null && (
         <div
           data-layer-remove-confirm={armed.replace(REMOVAL_KEY, "")}
-          className="border-b border-input p-2"
+          className="pg-rule-bottom p-2"
         >
           {confirmRemoval.dialogFor(armed)}
           {armed.startsWith("retry:") && (

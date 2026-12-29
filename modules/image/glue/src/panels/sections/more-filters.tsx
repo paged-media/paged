@@ -76,8 +76,10 @@ export function MoreFilters({
         if (items.length === 0) return null;
         const id = `pg-more-filters-${group.replace(/\s/g, "-")}`;
         return (
-          <div key={group} style={row}>
-            <label htmlFor={id}>{t(label)}</label>
+          <div key={group} className="pg-field">
+            <label className="pg-field-name" htmlFor={id}>
+              {t(label)}
+            </label>
             <FieldSelect
               id={id}
               data-image-more-filters-group={group}
@@ -97,7 +99,7 @@ export function MoreFilters({
           </div>
         );
       })}
-      <div style={row}>
+      <div className="pg-row">
         <span>{t(M.blurGallery)}</span>
         <span>
           {BLUR_KINDS.map((k) => (

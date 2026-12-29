@@ -100,7 +100,7 @@ function SecretPrompt({ pending }: { pending: PendingSecret }) {
       dismissOnOutside
       data-testid="secret-dialog"
       style={{
-        font: `13px/1.5 ${font.sans}`,
+        font: `var(--dock-text)/1.5 ${font.sans}`,
         width: "min(460px, 92vw)",
         maxHeight: "82vh",
         overflow: "auto",
@@ -114,7 +114,7 @@ function SecretPrompt({ pending }: { pending: PendingSecret }) {
     >
       <ModalDialogTitle
         id="secret-title"
-        style={{ margin: "0 0 4px", fontSize: 15 }}
+        style={{ margin: "0 0 4px", fontSize: "var(--dock-text)" }}
       >
         {strings.t(M.title)}
       </ModalDialogTitle>
@@ -123,7 +123,7 @@ function SecretPrompt({ pending }: { pending: PendingSecret }) {
         <code
           data-testid="secret-ref"
           style={{
-            font: `12px ${font.mono}`,
+            font: `var(--dock-text) ${font.mono}`,
             color: color.fg,
           }}
         >
@@ -148,18 +148,8 @@ function SecretPrompt({ pending }: { pending: PendingSecret }) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && value.length > 0) save();
           }}
-          style={{
-            display: "block",
-            width: "100%",
-            marginTop: 6,
-            padding: "8px 10px",
-            borderRadius: 7,
-            border: `1px solid ${color.border}`,
-            background: color.bg,
-            color: color.fg,
-            font: `12px ${font.mono}`,
-            boxSizing: "border-box",
-          }}
+          className="pg-input font-mono"
+          style={{ width: "100%", marginTop: 6 }}
         />
       </label>
 
@@ -167,7 +157,7 @@ function SecretPrompt({ pending }: { pending: PendingSecret }) {
         data-testid="secret-tier-note"
         style={{
           margin: "8px 0 16px",
-          fontSize: 12,
+          fontSize: "var(--dock-text-2)",
           color: color.mutedFg,
         }}
       >
@@ -201,7 +191,7 @@ function btnStyle(primary: boolean, disabled = false): CSSProperties {
   return {
     padding: "7px 14px",
     borderRadius: 7,
-    fontSize: 13,
+    fontSize: "var(--dock-text)",
     cursor: disabled ? "not-allowed" : "pointer",
     opacity: disabled ? 0.5 : 1,
     border: `1px solid ${color.border}`,

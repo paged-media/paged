@@ -1474,7 +1474,7 @@ export {
 // Editor-side BindingsSurface for host-owned schema panels (demo /
 // consumer-proof panels, specs).
 export { createLocalBindingsSurface } from "./catalog/local-bindings";
-export { TogglePill, displayName } from "./catalog/leaves";
+export { displayName } from "./catalog/leaves";
 export type {
   ListLeafAction,
   ListLeafTree,

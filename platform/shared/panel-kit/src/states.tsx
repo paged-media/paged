@@ -54,7 +54,7 @@ const M = defineMessages("panelState", {
 });
 
 const button: React.CSSProperties = {
-  font: `12px/1.4 ${font.sans}`,
+  font: `var(--dock-text, 14px)/1.4 ${font.sans}`,
   color: color.fg,
   background: "transparent",
   border: `1px solid ${color.border}`,
@@ -65,7 +65,7 @@ const button: React.CSSProperties = {
 
 const note: React.CSSProperties = {
   margin: 0,
-  font: `12px/1.4 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.4 ${font.sans}`,
   color: color.mutedFg,
 };
 
@@ -213,7 +213,7 @@ export function EmptyCollection(props: {
           type="button"
           data-empty-route=""
           onClick={() => route.run()}
-          style={button}
+          className="pg-outline-button"
         >
           {route.label}
         </button>
@@ -266,7 +266,7 @@ export function NoResults(props: {
           props.onClear();
           search?.current?.focus();
         }}
-        style={button}
+        className="pg-outline-button"
       >
         {strings.t(M.clearFilters)}
       </button>

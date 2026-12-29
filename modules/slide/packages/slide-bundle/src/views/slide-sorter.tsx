@@ -210,7 +210,7 @@ export function makeSlideSorter(
           display: "flex",
           alignItems: "center",
           gap: 6,
-          fontSize: 12,
+          fontSize: "var(--dock-text, 14px)",
           borderBottom: `1px solid ${color.border}`,
           paddingBottom: 4,
         }}
@@ -298,7 +298,13 @@ export function makeSlideSorter(
           <button type="button" data-sorter="normal" onClick={close}>
             {t(SHOW.normalView)}
           </button>
-          <span style={{ flex: 1, fontSize: 12, opacity: 0.7 }}>
+          <span
+            style={{
+              flex: 1,
+              fontSize: "var(--dock-text-2, 13px)",
+              opacity: 0.7,
+            }}
+          >
             {chosen.length > 0
               ? t(SHOW.selected, { count: chosen.length })
               : ""}
@@ -336,7 +342,7 @@ export function makeSlideSorter(
           >
             {t(allHidden ? SHOW.unhide : SHOW.hide)}
           </button>
-          <label style={{ fontSize: 12 }}>
+          <label style={{ fontSize: "var(--dock-text, 14px)" }}>
             {t(SHOW.transition)}{" "}
             <FieldSelect
               data-sorter="transition"
@@ -442,7 +448,7 @@ export function makeSlideSorter(
                     style={{
                       display: "flex",
                       gap: 6,
-                      fontSize: 12,
+                      fontSize: "var(--dock-text, 14px)",
                       padding: "4px 2px",
                     }}
                   >

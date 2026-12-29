@@ -674,7 +674,7 @@ const tabButtonStyle: CSSProperties = {
   color: "inherit",
   font: "inherit",
   fontFamily: "var(--font-sans)",
-  fontSize: 13.5,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
   touchAction: "none",
 };
@@ -744,5 +744,5 @@ const itemStateStyle: CSSProperties = {
   marginLeft: "auto",
   paddingLeft: 16,
   color: "var(--pg-text-secondary)",
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
 };

@@ -311,7 +311,7 @@ export class ShowView {
           position: "absolute",
           left: "16px",
           bottom: "12px",
-          font: "13px system-ui, sans-serif",
+          font: "var(--dock-text, 14px) system-ui, sans-serif",
           color: "#ccc",
           background: "rgba(0,0,0,.6)",
           padding: "4px 8px",
@@ -610,7 +610,7 @@ export function renderGrid(
       position: "absolute",
       left: "4px",
       bottom: "2px",
-      font: "12px system-ui, sans-serif",
+      font: "var(--dock-text, 14px) system-ui, sans-serif",
       textShadow: "0 0 3px #000",
     });
     cell.appendChild(num);
@@ -683,7 +683,7 @@ export function mountShow(
     position: "absolute",
     right: "16px",
     bottom: "12px",
-    font: "14px system-ui, sans-serif",
+    font: "var(--dock-text, 14px) system-ui, sans-serif",
     color: "#ccc",
   });
   el.appendChild(status);

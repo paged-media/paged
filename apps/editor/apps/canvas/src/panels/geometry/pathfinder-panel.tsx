@@ -72,7 +72,7 @@ export function PathfinderPanel() {
     <div className="p-3 flex flex-col gap-2" data-pathfinder-panel="ready">
       <TabList
         label={strings.t(M.sections)}
-        className="flex gap-1"
+
         data-pathfinder-sections=""
       >
         {SECTIONS.map(([id, label]) => (
@@ -81,18 +81,6 @@ export function PathfinderPanel() {
             selected={section === id}
             data-pathfinder-section={id}
             onClick={() => setSection(id)}
-            style={{
-              height: 26,
-              padding: "0 9px",
-              borderRadius: "var(--radius-md)",
-              border: "none",
-              background:
-                section === id ? "var(--pg-selected-ref)" : "transparent",
-              color:
-                section === id ? "var(--pg-selected-ref-fg)" : "var(--pg-fg)",
-              fontSize: 12,
-              fontWeight: section === id ? 600 : 500,
-            }}
           >
             {strings.t(label)}
           </Tab>
@@ -105,7 +93,7 @@ export function PathfinderPanel() {
               edits, close / join, outline stroke, offset, faces, type on a
               path, opacity masks, step and repeat. Each opens the generated
               form prefilled from the selection; Run = one undo step. */}
-          <div className="pg-label">{strings.t(M.paths)}</div>
+          <div className="pg-panel-heading">{strings.t(M.paths)}</div>
           <div className="flex flex-wrap gap-[5px]" data-path-commands="">
             {PATH_ENTRIES.map((e) => (
               <CoreCommandButton

@@ -134,11 +134,13 @@ export function AnchorPointsSection({
       data-points-kind={summary.kind}
       className="flex flex-col gap-2"
     >
-      <div className="pg-label">
+      <div className="pg-panel-heading">
         {strings.t(M.count, { count: summary.count })}
       </div>
       <div className="grid grid-cols-[24px_1fr_24px_1fr] items-center gap-2">
-        <span className="text-xs text-muted-foreground">{strings.t(M.x)}</span>
+        <span className="text-note text-muted-foreground">
+          {strings.t(M.x)}
+        </span>
         <span data-points-x>
           <LengthInput
             aria-label={strings.t(M.x)}
@@ -147,7 +149,9 @@ export function AnchorPointsSection({
             onCommitPt={(v) => moveTo(0, v)}
           />
         </span>
-        <span className="text-xs text-muted-foreground">{strings.t(M.y)}</span>
+        <span className="text-note text-muted-foreground">
+          {strings.t(M.y)}
+        </span>
         <span data-points-y>
           <LengthInput
             aria-label={strings.t(M.y)}
@@ -162,7 +166,7 @@ export function AnchorPointsSection({
         role="group"
         aria-label={strings.t(M.type)}
       >
-        <span className="text-xs text-muted-foreground flex-1">
+        <span className="text-note text-muted-foreground flex-1">
           {strings.t(M.type)}
           {summary.kind === "mixed" ? ` · ${strings.t(M.mixed)}` : ""}
         </span>
@@ -216,14 +220,14 @@ export function AnchorPointsSection({
         </PointButton>
       </div>
       <div
-        className="text-xs text-muted-foreground"
+        className="text-note text-muted-foreground"
         style={{ lineHeight: 1.5 }}
       >
         {strings.t(M.note)}
       </div>
       {status ? (
         <div
-          className="text-xs"
+          className="text-ui"
           data-points-error
           style={{ color: "var(--status-error)" }}
         >
@@ -255,11 +259,7 @@ function PointButton({
       aria-pressed={pressed}
       title={title}
       onClick={onClick}
-      className="h-[26px] px-[10px] rounded-[6px] border border-input text-xs"
-      style={{
-        background: pressed ? "var(--selected-bg)" : "var(--pg-bg)",
-        color: pressed ? "var(--pg-primary)" : "var(--pg-fg)",
-      }}
+      className="pg-outline-button"
     >
       {children}
     </button>

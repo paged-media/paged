@@ -151,7 +151,7 @@ export function FieldFit({
   return (
     <div
       data-field-fit={row.field.name}
-      style={{ display: "grid", gap: space[1], fontSize: 11.5 }}
+      style={{ display: "grid", gap: space[1], fontSize: "var(--dock-text-2)" }}
     >
       {first ? (
         <StatusLine tone="warn" attr="data-field-overset">

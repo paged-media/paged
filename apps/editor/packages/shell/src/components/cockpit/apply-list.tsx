@@ -142,10 +142,19 @@ export function ApplyList({
             onClick={() => onApply?.(it.selfId)}
             className="pg-panel-row pg-style-row"
           >
-            <span aria-hidden="true" className="pg-style-glyph">
+            <span
+              aria-hidden="true"
+              className="pg-style-glyph"
+              data-look-content=""
+            >
               {glyph}
             </span>
-            <span className="pg-style-name" data-apply-name="" style={it.look}>
+            <span
+              className="pg-style-name"
+              data-apply-name=""
+              data-look-content=""
+              style={it.look}
+            >
               {name}
             </span>
             {it.override && (

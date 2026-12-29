@@ -40,15 +40,6 @@ import type { Output } from "../output/output.js";
 import { slideTitles } from "../slide-titles.js";
 import type { SlidesStore } from "../slides-model.js";
 
-const row: React.CSSProperties = {
-  display: "flex",
-  gap: 6,
-  alignItems: "center",
-  fontSize: 12,
-};
-
-const small: React.CSSProperties = { fontSize: 11, padding: "1px 6px" };
-
 /** "New show N" with the first N no show in `shows` is named (outside the
  *  component: the React Compiler does not lower a counter a lambda
  *  updates). */
@@ -205,25 +196,23 @@ export function makeCustomShowsPanel(
     };
 
     return (
-      <div
-        data-custom-shows="ready"
-        style={{ padding: 8, display: "grid", gap: 8 }}
-      >
+      <div data-custom-shows="ready" className="pg-panel-body">
         {visible.length === 0 && (
-          <div style={{ fontSize: 12, opacity: 0.7 }}>
+          <div style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}>
             {t(OUTPUT.showsEmpty)}
           </div>
         )}
-        <div style={row}>
+        <div className="pg-row">
           {visible.length > 0 && (
-            <label style={{ ...row, flex: 1 }}>
-              {t(OUTPUT.show)}
+            <label className="pg-field">
+              <span className="pg-field-name">{t(OUTPUT.show)}</span>
               <FieldSelect
                 data-custom-show-pick
                 value={show ? String(show.id) : ""}
                 onChange={(e) =>
                   pick(e.target.value === "" ? null : Number(e.target.value))
                 }
+                className="pg-select"
                 style={{ flex: 1, minWidth: 0 }}
               >
                 <option value="">—</option>
@@ -250,8 +239,8 @@ export function makeCustomShowsPanel(
         </div>
         {show && (
           <div data-custom-show-editor style={{ display: "grid", gap: 6 }}>
-            <label style={row}>
-              {t(OUTPUT.showName)}
+            <label className="pg-field">
+              <span className="pg-field-name">{t(OUTPUT.showName)}</span>
               <input
                 value={name ?? show.name}
                 data-custom-show-name
@@ -271,19 +260,16 @@ export function makeCustomShowsPanel(
                     restoreName();
                   }
                 }}
+                className="pg-input"
                 style={{ flex: 1, minWidth: 0 }}
               />
             </label>
             {nameError && (
-              <div
-                role="alert"
-                data-custom-show-name-error
-                style={{ ...row, color: "var(--pg-warning-fg, inherit)" }}
-              >
+              <div role="alert" data-custom-show-name-error className="pg-row">
                 <span style={{ flex: 1 }}>{nameError}</span>
                 <button
                   type="button"
-                  style={small}
+
                   data-custom-show-name-cancel
                   onClick={restoreName}
                 >
@@ -291,7 +277,7 @@ export function makeCustomShowsPanel(
                 </button>
               </div>
             )}
-            <div style={{ fontSize: 12, opacity: 0.7 }}>
+            <div style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}>
               {t(OUTPUT.playbackOrder)}
             </div>
             <ol
@@ -307,7 +293,7 @@ export function makeCustomShowsPanel(
               {show.pages.map((p, i) => (
                 <li
                   key={`${p}-${i}`}
-                  style={row}
+                  className="pg-row"
                   data-custom-show-slide={numberOf.get(p)}
                   data-custom-show-visit={visits[i] || undefined}
                 >
@@ -322,7 +308,7 @@ export function makeCustomShowsPanel(
                   </span>
                   <button
                     type="button"
-                    style={small}
+
                     title={t(OUTPUT.moveUp)}
                     aria-label={`${t(OUTPUT.moveUp)} · ${occurrence(p, i)}`}
                     disabled={i === 0}
@@ -332,7 +318,7 @@ export function makeCustomShowsPanel(
                   </button>
                   <button
                     type="button"
-                    style={small}
+
                     title={t(OUTPUT.moveDown)}
                     aria-label={`${t(OUTPUT.moveDown)} · ${occurrence(p, i)}`}
                     disabled={i === show.pages.length - 1}
@@ -342,7 +328,7 @@ export function makeCustomShowsPanel(
                   </button>
                   <button
                     type="button"
-                    style={small}
+
                     data-custom-show-remove={i}
                     title={t(OUTPUT.removeFromShow)}
                     aria-label={`${t(OUTPUT.removeFromShow)} · ${occurrence(p, i)}`}
@@ -353,15 +339,16 @@ export function makeCustomShowsPanel(
                 </li>
               ))}
             </ol>
-            <div style={{ fontSize: 11, opacity: 0.7 }}>
+            <div style={{ fontSize: "var(--dock-text-2, 13px)", opacity: 0.7 }}>
               {t(OUTPUT.deckIntact, { count: slides.length })}
             </div>
-            <div style={row}>
+            <div className="pg-row">
               <FieldSelect
                 data-custom-show-add
                 aria-label={t(OUTPUT.slideToAdd)}
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
+                className="pg-select"
                 style={{ flex: 1, minWidth: 0 }}
               >
                 <option value="">—</option>
@@ -383,7 +370,7 @@ export function makeCustomShowsPanel(
                 {t(OUTPUT.addSlides)}
               </button>
             </div>
-            <div style={{ ...row, justifyContent: "space-between" }}>
+            <div className="pg-row pg-row-apart">
               <button
                 type="button"
                 data-custom-show-delete

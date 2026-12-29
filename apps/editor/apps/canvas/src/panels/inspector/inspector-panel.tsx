@@ -46,6 +46,7 @@
 // right-click menu lands here on that field: its row is the active one,
 // unfiltered, and its control has focus.
 
+import { Tab, TabList } from "@paged-media/panel-kit";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -85,6 +86,7 @@ const M = defineMessages("app.inspectorPanel", {
   empty: "Select an element or text to inspect.",
   loading: "Loading…",
   filter: "Find a field or property path",
+  views: "Inspector views",
   properties: "Properties",
   bindings: "Bindings",
   characterMetrics: "Character metrics",
@@ -118,7 +120,7 @@ const TEXT_ROWS: readonly { path: PropertyPath; label: keyof typeof M }[] = [
   { path: "characterTracking", label: "tracking" },
 ];
 
-type Tab = "properties" | "bindings";
+type InspectorTab = "properties" | "bindings";
 type Active = { path: string; scope: "element" | "content" } | null;
 
 export function InspectorPanel(_: PanelProps) {
@@ -131,7 +133,7 @@ export function InspectorPanel(_: PanelProps) {
   const [props, setProps] = useState<ElementProperties | null>(null);
   // Panel-gallery pass — the raw inspector's filter input.
   const [filter, setFilter] = useState("");
-  const [tab, setTab] = useState<Tab>("properties");
+  const [tab, setTab] = useState<InspectorTab>("properties");
   // The row whose detail shows: the one last clicked or focused.
   const [active, setActive] = useState<Active>(null);
   // ADR 323 — which of the element's paths have a schema row.
@@ -195,7 +197,10 @@ export function InspectorPanel(_: PanelProps) {
 
   if (!target && !text) {
     return (
-      <div className="p-3 text-sm text-muted-foreground" data-inspector="empty">
+      <div
+        className="p-3 text-note text-muted-foreground"
+        data-inspector="empty"
+      >
         {strings.t(M.empty)}
       </div>
     );
@@ -203,7 +208,7 @@ export function InspectorPanel(_: PanelProps) {
   if (target && !props) {
     return (
       <div
-        className="p-3 text-sm text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-inspector="loading"
       >
         {strings.t(M.loading)}
@@ -267,7 +272,7 @@ export function InspectorPanel(_: PanelProps) {
   };
 
   return (
-    <div ref={root} className="p-3 space-y-3 text-sm" data-inspector="ready">
+    <div ref={root} className="p-3 space-y-3 text-ui" data-inspector="ready">
       <LandOnField
         root={root}
         landing={landing}
@@ -275,42 +280,35 @@ export function InspectorPanel(_: PanelProps) {
         onLanded={(serial) => reveal.done(serial)}
       />
       {target && props && <Header kind={props.kind} id={idText} />}
-      <div role="tablist" className="flex gap-1" data-inspector-tabs="">
+      <TabList label={strings.t(M.views)} data-inspector-tabs="">
         {(["properties", "bindings"] as const).map((t) => (
-          <button
+          <Tab
+            selected={tab === t}
             key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
             data-inspector-tab={t}
             onClick={() => setTab(t)}
-            className="h-[24px] rounded-[5px] px-2 text-xs"
-            style={tab === t ? { background: "var(--pg-muted)" } : undefined}
           >
             {strings.t(t === "properties" ? M.properties : M.bindings)}
-          </button>
+          </Tab>
         ))}
-      </div>
+      </TabList>
       {tab === "bindings" ? (
         <BindingsList bindings={bindings} />
       ) : (
         <>
           {/* Gallery filter — narrows the raw property rows. */}
-          <label
-            className="flex items-center gap-2 h-[30px] px-2.5 rounded-[7px] text-muted-foreground"
-            style={{ background: "var(--pg-muted)" }}
-          >
-            <input
-              placeholder={strings.t(M.filter)}
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              data-inspector-filter
-              className="flex-1 bg-transparent outline-none text-xs text-foreground"
-            />
-          </label>
+          <input
+            type="search"
+            placeholder={strings.t(M.filter)}
+            aria-label={strings.t(M.filter)}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            data-inspector-filter
+            className="pg-input w-full"
+          />
           {textRows.length > 0 && (
             <section className="space-y-2" data-inspector-text="">
-              <h3 className="text-[11px] font-medium text-muted-foreground">
+              <h3 className="pg-panel-heading">
                 {strings.t(M.characterMetrics)}
               </h3>
               {textRows.map((r) =>
@@ -408,7 +406,10 @@ function idTextOf(target: ElementId): string {
 function BindingsList({ bindings }: { bindings: BindingsRead }) {
   const strings = useStrings();
   const note = (text: string, hook: string) => (
-    <p className="text-xs text-muted-foreground" data-inspector-bindings={hook}>
+    <p
+      className="text-note text-muted-foreground"
+      data-inspector-bindings={hook}
+    >
       {text}
     </p>
   );
@@ -428,7 +429,7 @@ function BindingsList({ bindings }: { bindings: BindingsRead }) {
       return (
         <ul className="space-y-1" data-inspector-bindings="ready">
           {bindings.list.map((b) => (
-            <li key={b.id} className="text-xs" data-inspector-binding={b.path}>
+            <li key={b.id} className="text-ui" data-inspector-binding={b.path}>
               {strings.t(M.bindingRow, {
                 path: b.path,
                 query: b.query,
@@ -443,11 +444,11 @@ function BindingsList({ bindings }: { bindings: BindingsRead }) {
 
 function Header(props: { kind: string; id: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-input">
+    <div className="flex items-baseline justify-between gap-2 pb-2 pg-rule-bottom">
       <span className="font-medium" data-inspector-kind>
         {props.kind}
       </span>
-      <span className="text-xs text-muted-foreground" data-inspector-id>
+      <span className="text-note text-muted-foreground" data-inspector-id>
         {props.id}
       </span>
     </div>
@@ -466,7 +467,7 @@ function PropertyRow(props: {
       data-property={entry.path}
       data-schema="none"
     >
-      <label className="text-xs text-muted-foreground">
+      <label className="text-note text-muted-foreground">
         {labelForPath(strings, entry.path)}
       </label>
       {entry.value === null || entry.value === undefined ? (
@@ -475,7 +476,7 @@ function PropertyRow(props: {
         // (e.g. a `NodeId::StoryRange` whose `CharacterRun`s carry
         // different values for this path). Render an em-dash so the
         // user sees "mixed" rather than a confusing default.
-        <span className="text-xs text-muted-foreground" data-mixed>
+        <span className="text-note text-muted-foreground" data-mixed>
           —
         </span>
       ) : (
@@ -520,7 +521,7 @@ function ValueEditor(props: { value: Value; onCommit: (v: Value) => void }) {
       return <TransformEditor value={value} onCommit={onCommit} />;
     default:
       return (
-        <span className="text-xs text-muted-foreground">
+        <span className="text-note text-muted-foreground">
           ({strings.t(M.unsupported)})
         </span>
       );

@@ -317,13 +317,13 @@ const ghostStyle: CSSProperties = {
   boxShadow: "var(--shadow-floating)",
   color: "var(--pg-text-primary)",
   fontFamily: "var(--font-sans)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   whiteSpace: "nowrap",
 };
 
 const labelStyle: CSSProperties = {
   color: "var(--pg-link)",
-  fontSize: 11.5,
+  fontSize: "var(--dock-text-2)",
 };
 
 const visuallyHidden: CSSProperties = {

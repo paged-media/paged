@@ -140,16 +140,8 @@ const DOT: Record<JournalSeverity, string> = {
   debug: "var(--pg-muted-fg)",
 };
 
-const kicker: React.CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
-  margin: `0 0 ${space[2]}`,
-};
-
 const mono: React.CSSProperties = {
-  font: `11px/1.5 ${font.mono}`,
+  font: `var(--dock-text-2)/1.5 ${font.mono}`,
   fontVariantNumeric: "tabular-nums",
 };
 
@@ -212,7 +204,7 @@ export function JournalPanel() {
       data-journal-panel
       style={{
         padding: space[3],
-        font: `12px ${font.sans}`,
+        font: `var(--dock-text) ${font.sans}`,
         color: "var(--pg-fg)",
       }}
     >
@@ -228,7 +220,7 @@ export function JournalPanel() {
           gap: 8,
         }}
       >
-        <div style={kicker}>{strings.t(M.journal)}</div>
+        <h2 className="sr-only">{strings.t(M.journal)}</h2>
         <div
           style={{
             display: "flex",
@@ -245,14 +237,7 @@ export function JournalPanel() {
             onChange={(e) =>
               setMinSeverity(e.target.value as JournalSeverity | "all")
             }
-            style={{
-              ...mono,
-              background: "transparent",
-              color: "var(--pg-fg)",
-              border: `1px solid ${color.border}`,
-              borderRadius: radius.sm,
-              padding: "2px 4px",
-            }}
+            className="pg-select"
           >
             <option value="all">{strings.t(M.all)}</option>
             <option value="info">{strings.t(M.infoUp)}</option>
@@ -267,15 +252,7 @@ export function JournalPanel() {
               // render loop's last second.
               void pullWorkerJournal().then(() => setExporting(true));
             }}
-            style={{
-              ...mono,
-              cursor: "pointer",
-              background: "transparent",
-              color: "var(--pg-fg)",
-              border: `1px solid ${color.border}`,
-              borderRadius: radius.sm,
-              padding: "2px 8px",
-            }}
+            className="pg-outline-button"
           >
             {strings.t(M.export)}
           </button>
@@ -348,7 +325,7 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
           transform: "translateY(1px)",
         }}
       />
-      <span style={{ flex: 1, minWidth: 0 }}>
+      <span style={{ flex: "1 1 60%", minWidth: 0, overflowWrap: "anywhere" }}>
         <span title={textFor(entry.code)}>{entry.code}</span>
         {entry.durMs !== undefined && (
           <span style={{ color: "var(--pg-muted-fg)", marginLeft: 6 }}>
@@ -426,7 +403,7 @@ function UncapturedSection({
         borderTop: `1px solid ${color.border}`,
       }}
     >
-      <div style={kicker}>{strings.t(M.cannotSee)}</div>
+      <div className="pg-panel-heading">{strings.t(M.cannotSee)}</div>
 
       {clean && tracingTotal === 0 ? (
         <p style={{ ...mono, margin: "0 0 8px", color: "var(--pg-muted-fg)" }}>
@@ -484,7 +461,7 @@ function UncapturedSection({
             >
               <div style={{ color: "var(--pg-fg)" }}>{spot.what}</div>
               <div style={{ color: "var(--pg-muted-fg)" }}>{spot.why}</div>
-              <div style={{ color: "var(--pg-muted-fg)", fontStyle: "italic" }}>
+              <div style={{ color: "var(--pg-muted-fg)" }}>
                 {strings.t(M.costToFix, { cost: spot.wouldCost })}
               </div>
             </li>
@@ -533,7 +510,7 @@ function ExportDialog({
       dismissOnOutside
       data-journal-export-dialog
       style={{
-        font: `13px/1.5 ${font.sans}`,
+        font: `var(--dock-text)/1.5 ${font.sans}`,
         width: "min(720px, 94vw)",
         maxHeight: "86vh",
         display: "flex",
@@ -548,7 +525,7 @@ function ExportDialog({
     >
       <ModalDialogTitle
         id="journal-export-title"
-        style={{ margin: "0 0 4px", fontSize: 15 }}
+        style={{ margin: "0 0 4px", fontSize: "var(--dock-text)" }}
       >
         {strings.t(M.exportTitle)}
       </ModalDialogTitle>
@@ -620,7 +597,7 @@ function ExportDialog({
           type="button"
           data-journal-export-cancel
           onClick={onClose}
-          style={buttonStyle}
+          className="pg-outline-button"
         >
           {strings.t(M.cancel)}
         </button>
@@ -630,7 +607,7 @@ function ExportDialog({
           onClick={() => {
             void exportJournalBundleAsync(options).then(onClose);
           }}
-          style={{ ...buttonStyle, borderColor: color.primary }}
+          className="pg-outline-button"
         >
           {strings.t(M.saveFile)}
         </button>
@@ -638,16 +615,6 @@ function ExportDialog({
     </ModalDialog>
   );
 }
-
-const buttonStyle: React.CSSProperties = {
-  font: `12px ${font.sans}`,
-  cursor: "pointer",
-  background: "transparent",
-  color: color.fg,
-  border: `1px solid ${color.border}`,
-  borderRadius: radius.sm,
-  padding: "5px 12px",
-};
 
 /** The shell's error boundary keeps the editor's last crash in its debug
  *  handles (the `__pagedCrash` affordance). That is the only stack the app

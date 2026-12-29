@@ -45,7 +45,7 @@ import {
   type EditorScope,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
-import { FieldTextarea } from "@paged-media/panel-kit";
+import { FieldTextarea, Segment, Segments } from "@paged-media/panel-kit";
 
 import {
   anchorDetail,
@@ -88,6 +88,7 @@ const M = defineMessages("app.commentsPanel", {
   emptyBody:
     "Select text or an object and add a comment. Threads from Word, Excel, PowerPoint, InDesign and PDF files appear here.",
   noneMatch: "No comments match this filter.",
+  filter: "Comments to show",
   filterAll: "All",
   filterOpen: "Open",
   filterResolved: "Resolved",
@@ -192,7 +193,7 @@ export function CommentsPanel() {
   if (rows === null) {
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-comments-panel="loading"
       >
         {strings.t(M.loading)}
@@ -254,11 +255,11 @@ export function CommentsPanel() {
     >
       <CockpitPanelHeader title={strings.t(M.title)} />
 
-      <div className="flex flex-col gap-2 border-b border-border p-2">
-        <label className="flex items-center gap-1 text-xs text-muted-foreground">
-          {strings.t(M.as)}
+      <div className="flex flex-col gap-2 pg-rule-bottom px-3 pb-3 pt-0">
+        <label className="pg-field">
+          <span className="pg-field-name">{strings.t(M.as)}</span>
           <input
-            className="min-w-0 flex-1 rounded border border-border bg-background px-1 py-0.5 text-foreground"
+            className="pg-input min-w-0 flex-1"
             data-comments-author
             value={reviewer.name}
             onChange={(e) => setReviewer(e.currentTarget.value)}
@@ -266,19 +267,22 @@ export function CommentsPanel() {
         </label>
         <FieldTextarea
           ref={input}
-          className="min-h-12 rounded border border-border bg-background p-1 text-xs"
+          className="pg-input"
           data-new-comment-input
           placeholder={strings.t(M.newPlaceholder)}
           value={draft}
           onChange={(e) => setDraft(e.currentTarget.value)}
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground" data-new-comment-hint>
+          <span
+            className="text-note text-muted-foreground"
+            data-new-comment-hint
+          >
             {target ? "" : strings.t(M.needsTarget)}
           </span>
           <button
             type="button"
-            className="rounded bg-primary px-2 py-0.5 text-xs text-primary-foreground disabled:opacity-50"
+            className="pg-outline-button pg-primary-button"
             data-new-comment-add
             disabled={!canAdd}
             onClick={add}
@@ -286,7 +290,7 @@ export function CommentsPanel() {
             {strings.t(M.add)}
           </button>
         </div>
-        <div className="flex gap-1" role="group" data-comments-filter>
+        <Segments look="views" label={strings.t(M.filter)} data-comments-filter>
           {(
             [
               ["all", M.filterAll],
@@ -294,18 +298,16 @@ export function CommentsPanel() {
               ["resolved", M.filterResolved],
             ] as const
           ).map(([value, label]) => (
-            <button
+            <Segment
               key={value}
-              type="button"
-              className="rounded border border-border px-2 py-0.5 text-xs aria-pressed:bg-accent"
-              aria-pressed={filter === value}
+              pressed={filter === value}
               data-filter={value}
               onClick={() => setFilter(value)}
             >
               {strings.t(label)}
-            </button>
+            </Segment>
           ))}
-        </div>
+        </Segments>
       </div>
 
       {threads.length === 0 ? (
@@ -313,7 +315,7 @@ export function CommentsPanel() {
           {strings.t(M.emptyBody)}
         </ComingSoon>
       ) : shown.length === 0 ? (
-        <div className="p-3 text-xs text-muted-foreground" data-no-match>
+        <div className="p-3 text-note text-muted-foreground" data-no-match>
           {strings.t(M.noneMatch)}
         </div>
       ) : (
@@ -402,7 +404,7 @@ function ThreadCard({
   return (
     <article
       ref={card}
-      className="border-b border-border p-2 text-xs aria-[current=true]:bg-accent"
+      className="pg-rule-bottom p-3 text-ui aria-[current=true]:bg-accent"
       aria-current={focused ? "true" : undefined}
       onPointerDown={onFocus}
       data-thread={thread.id}
@@ -423,7 +425,7 @@ function ThreadCard({
         <div key={c.id} className="mb-1" data-comment={c.id}>
           <div className="flex items-center gap-1">
             <span
-              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px]"
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent text-note"
               data-initials
             >
               {initialsOf(c)}
@@ -436,7 +438,7 @@ function ThreadCard({
           {editing === c.id ? (
             <div className="mt-1 flex flex-col gap-1">
               <FieldTextarea
-                className="rounded border border-border bg-background p-1"
+                className="pg-input"
                 data-edit-input
                 value={editText}
                 onChange={(e) => setEditText(e.currentTarget.value)}
@@ -488,7 +490,7 @@ function ThreadCard({
       <div className="mt-1 flex items-center gap-1">
         {thread.root.threadKind === "note" ? null : (
           <input
-            className="min-w-0 flex-1 rounded border border-border bg-background px-1 py-0.5"
+            className="pg-input min-w-0 flex-1"
             data-reply-input
             placeholder={strings.t(M.replyPlaceholder)}
             value={reply}

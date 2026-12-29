@@ -183,13 +183,16 @@ export function StoryView({ doors, focus, close }: StoryViewProps) {
       style={shell}
     >
       <header style={bar}>
-        <strong style={{ fontSize: 13 }}>{t(STORY.viewTitle)}</strong>
+        <strong style={{ fontSize: "var(--dock-text, 14px)" }}>
+          {t(STORY.viewTitle)}
+        </strong>
         <FieldSelect
           data-story-view-story
           aria-label={t(STORY.pickStory)}
           value={storyId ?? ""}
           onChange={(e) => focus.set(e.currentTarget.value || null)}
-          style={picker}
+          className="pg-select"
+          style={{ maxWidth: 280 }}
         >
           {stories.map((s) => (
             <option key={s.storyId} value={s.storyId}>
@@ -206,7 +209,7 @@ export function StoryView({ doors, focus, close }: StoryViewProps) {
           data-story-view-close
           title={t(STORY.layoutViewTitle)}
           onClick={close}
-          style={button}
+          className="pg-outline-button"
         >
           {t(STORY.layoutView)}
         </button>
@@ -462,7 +465,8 @@ function Paragraph({
           title={t(STORY.showInLayout)}
           aria-label={t(STORY.showInLayout)}
           onClick={onShowInLayout}
-          style={locate}
+          className="pg-text-button"
+          style={{ minWidth: 24 }}
         >
           ↗
         </button>
@@ -481,7 +485,7 @@ const shell: CSSProperties = {
   flexDirection: "column",
   background: "var(--pg-bg, #ffffff)",
   color: "var(--pg-fg, #1a1a1a)",
-  font: "13px var(--font-sans, sans-serif)",
+  font: "var(--dock-text, 14px) var(--font-sans, sans-serif)",
 };
 const bar: CSSProperties = {
   display: "flex",
@@ -537,34 +541,12 @@ const marker: CSSProperties = {
   paddingTop: 4,
   color: "var(--pg-muted-fg, #5b5b57)",
 };
-const locate: CSSProperties = {
-  border: "none",
-  background: "transparent",
-  color: "var(--pg-muted-fg, #5b5b57)",
-  cursor: "pointer",
-  minWidth: 24,
-  minHeight: 24,
-};
 const oversetRule: CSSProperties = {
   margin: "8px 0",
   padding: "4px 0",
   borderTop: "2px dashed var(--status-error, #c1121f)",
   color: DANGER,
-  fontSize: 12,
-};
-const picker: CSSProperties = {
-  maxWidth: 280,
-  font: "inherit",
-  padding: "2px 4px",
-};
-const button: CSSProperties = {
-  font: "inherit",
-  padding: "3px 10px",
-  borderRadius: 4,
-  border: "1px solid var(--chrome-border, #c9c9c4)",
-  background: "var(--pg-bg, #ffffff)",
-  color: "inherit",
-  cursor: "pointer",
+  fontSize: "var(--dock-text, 14px)",
 };
 const muted: CSSProperties = { color: "var(--pg-muted-fg, #5b5b57)" };
 

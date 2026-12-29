@@ -124,7 +124,7 @@ export function SourceCheck({
             gap: space[2],
             margin: `0 0 ${space[1]}`,
             padding: "4px 8px",
-            font: `10px/1.5 ${font.sans}`,
+            font: `var(--dock-text-3, 12px)/1.5 ${font.sans}`,
             color: "var(--pg-fg)",
             background: "var(--pg-muted)",
             border: "1px solid var(--pg-border)",
@@ -221,7 +221,7 @@ export function SourceCheck({
                   display: "flex",
                   alignItems: "baseline",
                   gap: space[2],
-                  font: `11px/1.6 ${font.mono}`,
+                  font: `var(--dock-text-2, 13px)/1.6 ${font.mono}`,
                   color: "var(--pg-fg)",
                 }}
               >
@@ -265,7 +265,7 @@ export function SourceCheck({
             <div
               data-web-render-report={report.op}
               style={{
-                font: `11px/1.6 ${font.mono}`,
+                font: `var(--dock-text-2, 13px)/1.6 ${font.mono}`,
                 color: "var(--pg-fg)",
               }}
             >
@@ -309,7 +309,7 @@ const resultRow = {
   display: "flex",
   gap: space[2],
   margin: 0,
-  font: `11px/1.6 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.6 ${font.sans}`,
   color: "var(--pg-fg)",
 } as const;
 const resultTerm = { color: "var(--pg-muted-fg)", minWidth: 64 } as const;

@@ -24,10 +24,7 @@ import type { CSSProperties } from "react";
 
 export const kickerStyle: CSSProperties = {
   margin: "4px 0 0",
-  font: "700 10px var(--font-sans)",
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: "600 var(--dock-text) var(--font-sans)",
 };
 
 export const factsStyle: CSSProperties = {
@@ -35,7 +32,7 @@ export const factsStyle: CSSProperties = {
   gridTemplateColumns: "max-content 1fr",
   gap: "4px 12px",
   margin: 0,
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
 };
 
 export const termStyle: CSSProperties = {
@@ -51,7 +48,7 @@ export const defStyle: CSSProperties = {
 
 export const noteStyle: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-muted-fg)",
 };
 
@@ -62,7 +59,7 @@ export const choiceStyle: CSSProperties = {
   padding: "6px 8px",
   borderRadius: 4,
   border: "1px solid var(--pg-border)",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   cursor: "pointer",
 };
 
@@ -74,14 +71,14 @@ export const fieldStyle: CSSProperties = {
   background: "var(--pg-field, var(--pg-bg))",
   color: "inherit",
   font: "inherit",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   minWidth: 0,
   flex: 1,
 };
 
 export const statusStyle: CSSProperties = {
   margin: 0,
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-warning-fg, var(--status-review))",
 };
 

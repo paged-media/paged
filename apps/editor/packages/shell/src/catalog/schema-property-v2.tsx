@@ -122,7 +122,7 @@ export default function SchemaPropertyRowV2({
     control = (
       <LeafRow label={label}>
         <span
-          className="pg-value block truncate text-xs"
+          className="pg-value block truncate text-ui"
           data-readout=""
           aria-readonly="true"
         >
@@ -135,7 +135,7 @@ export default function SchemaPropertyRowV2({
       row.choices ? bindings.get(row.choices.bind) : undefined,
     );
     control = (
-      <LeafRow label={label} stack>
+      <LeafRow label={label}>
         <div
           role="radiogroup"
           aria-label={label}
@@ -173,10 +173,10 @@ export default function SchemaPropertyRowV2({
                     className="aspect-[4/3] w-full rounded-[4px] object-cover"
                   />
                 ) : null}
-                <span className="truncate text-[11.5px]">{c.label}</span>
+                <span className="truncate text-note">{c.label}</span>
                 {c.detail ? (
                   <span
-                    className="truncate text-[10.5px]"
+                    className="truncate text-note"
                     style={{ color: "var(--pg-muted-fg)" }}
                     data-choice-detail=""
                   >

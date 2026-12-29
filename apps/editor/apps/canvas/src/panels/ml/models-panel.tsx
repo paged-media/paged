@@ -168,10 +168,8 @@ function formatBytes(n: number): string {
   return `${formatFixed(v, v >= 100 ? 0 : 1)} ${units[i]}`;
 }
 
-const sectionTitle =
-  "text-[10px] uppercase tracking-wide text-muted-foreground";
-const button =
-  "text-xs border border-input rounded px-2 py-1 disabled:opacity-50";
+const sectionTitle = "pg-panel-heading";
+const button = "pg-outline-button";
 
 /** An `MlImage` drawn at a small size. */
 function ImagePreview({ image, label }: { image: MlImage; label: string }) {
@@ -233,7 +231,7 @@ function TryButton({
     <div className="flex flex-col gap-1">
       <button
         type="button"
-        className={button + " self-start"}
+        className="pg-outline-button self-start"
         data-action="ml-try"
         disabled={disabled || state.kind === "running"}
         onClick={run}
@@ -242,7 +240,7 @@ function TryButton({
       </button>
       {state.kind === "done" && (
         <div
-          className="flex items-center gap-2 text-xs"
+          className="flex items-center gap-2 text-ui"
           data-ml-try-result={state.provider}
         >
           <ImagePreview
@@ -257,7 +255,7 @@ function TryButton({
       {state.kind === "error" && (
         <div
           role="alert"
-          className="text-xs"
+          className="text-ui"
           data-ml-try-error
           style={{ color: "var(--status-error)" }}
         >
@@ -305,7 +303,7 @@ function ConsentPrompt({
       dismissOnOutside
       data-testid="model-consent-dialog"
       style={{
-        font: `13px/1.5 ${font.sans}`,
+        font: `var(--dock-text)/1.5 ${font.sans}`,
         width: "min(440px, 92vw)",
         padding: 20,
         borderRadius: radius.lg,
@@ -316,7 +314,7 @@ function ConsentPrompt({
     >
       <ModalDialogTitle
         id="model-consent-title"
-        style={{ margin: "0 0 8px", fontSize: 15 }}
+        style={{ margin: "0 0 8px", fontSize: "var(--dock-text)" }}
       >
         {strings.t(M.consentTitle, { model: model.entry.title })}
       </ModalDialogTitle>
@@ -336,11 +334,15 @@ function ConsentPrompt({
       <ul style={{ margin: "0 0 8px", paddingLeft: 16 }}>
         {origins.map((o) => (
           <li key={o} data-testid="model-consent-origin">
-            <code style={{ font: `12px ${font.mono}` }}>{o}</code>
+            <code style={{ font: `var(--dock-text) ${font.mono}` }}>{o}</code>
             {!reachableOrigin(o) && (
               <p
                 data-testid="model-consent-blocked"
-                style={{ margin: 0, fontSize: 12, color: color.mutedFg }}
+                style={{
+                  margin: 0,
+                  fontSize: "var(--dock-text-2)",
+                  color: color.mutedFg,
+                }}
               >
                 {strings.t(M.consentBlocked)}
               </p>
@@ -380,7 +382,7 @@ function ConsentPrompt({
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <button
           type="button"
-          className={button}
+          className="pg-outline-button"
           data-testid="model-consent-cancel"
           onClick={onClose}
         >
@@ -388,7 +390,7 @@ function ConsentPrompt({
         </button>
         <button
           type="button"
-          className={button}
+          className="pg-outline-button"
           data-testid="model-consent-install"
           disabled={needsAck && !ack}
           onClick={install}
@@ -411,10 +413,10 @@ function VariantSelect({
 }) {
   const strings = useStrings();
   return (
-    <label className="flex items-center gap-2 text-xs">
-      <span className="text-muted-foreground">{strings.t(M.quantisation)}</span>
+    <label className="pg-field">
+      <span className="pg-field-name">{strings.t(M.quantisation)}</span>
       <FieldSelect
-        className="flex-1 border border-input rounded"
+        className="pg-select flex-1"
         data-setting="ml-variant"
         value={model.variant}
         disabled={disabled}
@@ -447,21 +449,21 @@ function TierAModel({
       data-installed={model.installed ? "true" : "false"}
       data-healthy={model.healthy ? "true" : "false"}
     >
-      <div className="text-xs font-medium" data-ml-task>
+      <div className="text-ui font-medium" data-ml-task>
         {taskOf(strings, entry.capabilities)}
       </div>
-      <div className="text-xs text-muted-foreground" data-ml-where="browser">
+      <div className="text-note text-muted-foreground" data-ml-where="browser">
         {strings.t(M.whereBrowser)}
       </div>
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-2 text-ui">
         {strings.t(M.downloaded, { model: entry.title })}
         {entry.fixture && (
-          <span className="text-[10px] text-muted-foreground border border-input rounded px-1">
+          <span className="text-badge text-muted-foreground border border-input rounded px-1">
             {strings.t(M.fixture)}
           </span>
         )}
       </div>
-      <div className="text-xs text-muted-foreground">
+      <div className="text-note text-muted-foreground">
         {strings.t(M.capabilities, { list: entry.capabilities.join(", ") })}
         {" · "}
         <a href={entry.licence.url} target="_blank" rel="noreferrer noopener">
@@ -473,12 +475,12 @@ function TierAModel({
         service={service}
         disabled={model.progress !== null}
       />
-      <div className="text-xs text-muted-foreground">
+      <div className="text-note text-muted-foreground">
         {model.variantBytes !== null
           ? strings.t(M.size, { size: formatBytes(model.variantBytes) })
           : strings.t(M.sizeUnknown)}
       </div>
-      <div className="text-xs" data-ml-status>
+      <div className="text-ui" data-ml-status>
         {model.installed
           ? strings.t(M.installed, {
               variant: model.installed.variant,
@@ -487,7 +489,7 @@ function TierAModel({
           : strings.t(M.notInstalled)}
       </div>
       {model.progress && (
-        <div className="text-xs text-muted-foreground" data-ml-progress>
+        <div className="text-note text-muted-foreground" data-ml-progress>
           {strings.t(M.downloading, {
             file: model.progress.file,
             loaded: formatBytes(model.progress.loaded),
@@ -498,7 +500,7 @@ function TierAModel({
       {model.error && (
         <div
           role="alert"
-          className="text-xs"
+          className="text-ui"
           data-ml-error
           style={{ color: "var(--status-error)" }}
         >
@@ -509,7 +511,7 @@ function TierAModel({
         {(!model.installed || model.installed.variant !== model.variant) && (
           <button
             type="button"
-            className={button}
+            className="pg-outline-button"
             data-action="ml-install"
             disabled={model.progress !== null}
             onClick={() => setAsking(true)}
@@ -520,7 +522,7 @@ function TierAModel({
         {model.installed && (
           <button
             type="button"
-            className={button}
+            className="pg-outline-button"
             data-action="ml-remove"
             onClick={() => void service.remove(entry.id)}
           >
@@ -565,10 +567,10 @@ function TierBModel({
   const sizeOf = (bytes: number | null) =>
     bytes !== null ? formatBytes(bytes) : strings.t(M.sizeByDownload);
   const field = (key: keyof typeof paths, label: string) => (
-    <label className="flex flex-col gap-0.5 text-xs">
+    <label className="flex flex-col gap-0.5 text-ui">
       <span className="text-muted-foreground">{label}</span>
       <input
-        className="border border-input rounded px-1 font-mono"
+        className="pg-input font-mono"
         data-setting={`ml-path-${key}`}
         value={paths[key]}
         spellCheck={false}
@@ -576,20 +578,20 @@ function TierBModel({
       />
     </label>
   );
-  const row = "flex items-center justify-between gap-2 text-xs";
+  const row = "flex items-center justify-between gap-2 text-ui";
   return (
     <li
       className="flex flex-col gap-1 border border-input rounded p-2"
       data-ml-model={entry.id}
       data-healthy={model.healthy ? "true" : "false"}
     >
-      <div className="text-xs font-medium" data-ml-task>
+      <div className="text-ui font-medium" data-ml-task>
         {taskOf(strings, entry.capabilities)}
       </div>
-      <div className="text-xs text-muted-foreground" data-ml-where="local">
+      <div className="text-note text-muted-foreground" data-ml-where="local">
         {strings.t(M.whereLocal)}
       </div>
-      <div className="text-xs">
+      <div className="text-ui">
         {strings.t(M.userSupplied, { model: entry.title })}
       </div>
       <div className={row}>
@@ -612,10 +614,10 @@ function TierBModel({
                 })}
         </span>
       </div>
-      <label className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">{strings.t(M.variant)}</span>
+      <label className="pg-field">
+        <span className="pg-field-name">{strings.t(M.variant)}</span>
         <FieldSelect
-          className="flex-1 border border-input rounded"
+          className="pg-select flex-1"
           data-setting="ml-variant"
           value={model.variant}
           onChange={(e) =>
@@ -632,18 +634,21 @@ function TierBModel({
           ))}
         </FieldSelect>
       </label>
-      <div className="text-xs text-muted-foreground" data-ml-estimate>
+      <div className="text-note text-muted-foreground" data-ml-estimate>
         {model.variantBytes !== null
           ? strings.t(M.size, { size: formatBytes(model.variantBytes) })
           : strings.t(M.sizeUnknown)}
       </div>
       <div className={row}>
         <span className="text-muted-foreground">{strings.t(M.source)}</span>
-        <code data-ml-source style={{ font: `11px ${font.mono}` }}>
+        <code
+          data-ml-source
+          style={{ font: `var(--dock-text-2) ${font.mono}` }}
+        >
           {source}
         </code>
       </div>
-      <div className="text-xs">
+      <div className="text-ui">
         <a
           href={entry.licence.url}
           target="_blank"
@@ -655,7 +660,7 @@ function TierBModel({
         {entry.licence.summary ? ` — ${entry.licence.summary}` : ""}
       </div>
       <KitCheckbox
-        className="flex items-center gap-2 text-xs"
+        className="flex items-center gap-2 text-ui"
         data-setting="ml-acknowledge"
         checked={model.acknowledged}
         onChange={(e) => service.acknowledgeLicence(entry.id, e.target.checked)}
@@ -665,14 +670,14 @@ function TierBModel({
       {!health?.ready && (
         <div
           role="note"
-          className="text-xs"
+          className="text-ui"
           data-ml-host-hint
           style={{ color: "var(--status-warning)" }}
         >
           {strings.t(M.hostDownHint)}
         </div>
       )}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className={button}
@@ -684,7 +689,7 @@ function TierBModel({
         </button>
         <button
           type="button"
-          className={button}
+          className="pg-outline-button"
           data-action="ml-check-host"
           onClick={() => void service.refreshHost()}
         >
@@ -692,7 +697,7 @@ function TierBModel({
         </button>
       </div>
       {guide && (
-        <ol className="text-xs m-0 pl-4 flex flex-col gap-1" data-ml-setup>
+        <ol className="text-ui m-0 pl-4 flex flex-col gap-1" data-ml-setup>
           <li>{strings.t(M.setupStart)}</li>
           <li>
             {strings.t(M.setupFiles, { source })}
@@ -712,7 +717,7 @@ function TierBModel({
         </ol>
       )}
       <details data-ml-technical>
-        <summary className="text-xs">
+        <summary className="text-ui">
           {strings.t(M.technical)}
           <span className="text-muted-foreground">
             {" · "}
@@ -721,7 +726,7 @@ function TierBModel({
         </summary>
         <div className="flex flex-col gap-1 pt-1">
           <div
-            className="text-xs text-muted-foreground"
+            className="text-note text-muted-foreground"
             data-ml-not-redistributed
           >
             {strings.t(M.notRedistributed, { source })}
@@ -733,7 +738,7 @@ function TierBModel({
           <div className="flex gap-2">
             <button
               type="button"
-              className={button}
+              className="pg-outline-button"
               data-action="ml-save-host"
               disabled={!model.acknowledged}
               title={
@@ -753,7 +758,7 @@ function TierBModel({
       {snapshot?.host.error && (
         <div
           role="alert"
-          className="text-xs"
+          className="text-ui"
           data-ml-host-error
           style={{ color: "var(--status-error)" }}
         >
@@ -776,7 +781,7 @@ export function ModelsPanel() {
   if (!service || !snapshot)
     return (
       <div
-        className="p-3 text-xs text-muted-foreground"
+        className="p-3 text-note text-muted-foreground"
         data-models-panel="none"
       >
         {strings.t(M.noService)}
@@ -787,7 +792,7 @@ export function ModelsPanel() {
   const { gpu, host } = snapshot;
   const health = host.health;
   return (
-    <div className="p-3 text-sm flex flex-col gap-3" data-models-panel="ready">
+    <div className="p-3 text-ui flex flex-col gap-3" data-models-panel="ready">
       {tierB.length > 0 && (
         <section
           className="flex flex-col gap-2"
@@ -795,7 +800,7 @@ export function ModelsPanel() {
           aria-label={strings.t(M.localImage)}
         >
           <div className={sectionTitle}>{strings.t(M.localImage)}</div>
-          <p className="text-xs text-muted-foreground m-0">
+          <p className="text-note text-muted-foreground m-0">
             {strings.t(M.tierBIntro)}
           </p>
           <ul className="flex flex-col gap-2 m-0 p-0 list-none">
@@ -818,20 +823,19 @@ export function ModelsPanel() {
       >
         <div
           className={
-            sectionTitle +
-            (tierB.length > 0 ? " border-t border-input pt-2" : "")
+            sectionTitle + (tierB.length > 0 ? " pg-rule-top pt-2" : "")
           }
         >
           {strings.t(M.inBrowser)}
         </div>
-        <p className="text-xs text-muted-foreground m-0">
+        <p className="text-note text-muted-foreground m-0">
           {strings.t(M.tierAIntro)}
         </p>
-        <div className="text-xs text-muted-foreground">
+        <div className="text-note text-muted-foreground">
           {strings.t(M.where)}
         </div>
         <div
-          className="text-xs"
+          className="text-ui"
           data-ml-gpu={gpu ? (gpu.webgpu ? "webgpu" : "wasm") : "checking"}
         >
           {!gpu
@@ -842,7 +846,7 @@ export function ModelsPanel() {
                 : strings.t(M.webgpuUnnamed)
               : strings.t(M.wasm, { reason: gpu.reason ?? "" })}
         </div>
-        <div className="text-xs" data-ml-disk={snapshot.diskTotal}>
+        <div className="text-ui" data-ml-disk={snapshot.diskTotal}>
           {strings.t(M.disk, { size: formatBytes(snapshot.diskTotal) })}
         </div>
         {snapshot.tierA ? (
@@ -852,12 +856,12 @@ export function ModelsPanel() {
             ))}
           </ul>
         ) : (
-          <p className="text-xs m-0" data-ml-tier-a="unavailable">
+          <p className="text-ui m-0" data-ml-tier-a="unavailable">
             {strings.t(M.tierANone)}
           </p>
         )}
       </section>
-      <p className="text-xs text-muted-foreground m-0" data-ml-separate>
+      <p className="text-note text-muted-foreground m-0" data-ml-separate>
         {strings.t(M.separateService)}
       </p>
     </div>

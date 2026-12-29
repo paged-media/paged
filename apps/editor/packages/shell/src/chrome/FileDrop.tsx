@@ -55,7 +55,7 @@ export function FileDrop(props: FileDropProps) {
       style={
         props.hidden
           ? { display: "none" }
-          : { marginLeft: props.compact ? 0 : 8, fontSize: 12 }
+          : { marginLeft: props.compact ? 0 : 8, fontSize: "var(--dock-text)" }
       }
     />
   );

@@ -30,17 +30,14 @@ export const sectionStyle: CSSProperties = {
 
 export const kickerStyle: CSSProperties = {
   margin: 0,
-  font: "700 10px var(--font-sans)",
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: "600 var(--dock-text) var(--font-sans)",
 };
 
 export const rowStyle: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
 };
 
 export const labelStyle: CSSProperties = {
@@ -76,7 +73,7 @@ export function segmentStyle(active: boolean, divider: boolean): CSSProperties {
     border: "none",
     borderRight: divider ? "1px solid var(--pg-border)" : "none",
     fontFamily: "var(--font-sans)",
-    fontSize: 12,
+    fontSize: "var(--dock-text)",
     cursor: "pointer",
     background: active ? "var(--pg-selected-ref)" : "transparent",
     color: active ? "var(--pg-selected-ref-fg)" : "var(--pg-text-primary)",
@@ -88,7 +85,7 @@ export const checkStyle: CSSProperties = {
   alignItems: "baseline",
   gap: 8,
   padding: "3px 0",
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
   lineHeight: 1.45,
 };
 
@@ -124,7 +121,7 @@ export const factsStyle: CSSProperties = {
   gridTemplateColumns: "120px 1fr",
   gap: "4px 8px",
   margin: 0,
-  fontSize: 12.5,
+  fontSize: "var(--dock-text)",
 };
 
 export const barTrackStyle: CSSProperties = {

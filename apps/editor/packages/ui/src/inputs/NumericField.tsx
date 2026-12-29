@@ -1225,7 +1225,7 @@ export function NumericField(props: NumericFieldProps) {
           <span
             data-badge="mixed"
             title={stateText}
-            className="inline-flex items-center px-[4px] text-[10px]"
+            className="inline-flex items-center px-[4px] text-note"
             style={{
               color: "var(--pg-muted-fg)",
               fontVariantNumeric: "tabular-nums",
@@ -1283,8 +1283,8 @@ export function NumericField(props: NumericFieldProps) {
             : strings.t(FIELD_STATE.reset)
         }
         disabled={disabled}
-        className="inline-flex items-center px-[4px] bg-transparent"
-        style={{ color: "var(--pg-muted-fg)", border: "none" }}
+        className="pg-text-button"
+
         onClick={() => props.onReset?.()}
       >
         <Icon name="ui-return" size={11} />
@@ -1302,7 +1302,7 @@ export function NumericField(props: NumericFieldProps) {
           : strings.t(INPUT.relativeEntry)
       }
       disabled={disabled}
-      className="inline-flex items-center px-[5px] bg-transparent text-[11px]"
+      className="inline-flex items-center px-[5px] bg-transparent text-note"
       style={{
         border: "none",
         color: relativeMode ? "var(--pg-primary)" : "var(--pg-muted-fg)",
@@ -1331,7 +1331,7 @@ export function NumericField(props: NumericFieldProps) {
   const message = errorText ? (
     <span
       data-numeric-message=""
-      className="text-[10.5px] inline-flex items-center gap-2"
+      className="text-note inline-flex items-center gap-2"
       style={{
         ...floating,
         whiteSpace: "nowrap",
@@ -1373,7 +1373,7 @@ export function NumericField(props: NumericFieldProps) {
         data-numeric-paste-readings=""
         role="group"
         aria-label={strings.t(INPUT.pasteReading)}
-        className="text-[10.5px] inline-flex items-center gap-2"
+        className="text-note inline-flex items-center gap-2"
         style={{
           ...floating,
           whiteSpace: "nowrap",
@@ -1415,7 +1415,7 @@ export function NumericField(props: NumericFieldProps) {
     <span
       id={draftId}
       data-numeric-conflict=""
-      className="text-[10.5px]"
+      className="text-note"
       style={{
         ...floating,
         display: "block",
@@ -1472,7 +1472,7 @@ export function NumericField(props: NumericFieldProps) {
     <span
       id={draftId}
       data-numeric-saved=""
-      className="text-[10.5px]"
+      className="text-note"
       style={{
         ...floating,
         whiteSpace: "nowrap",
@@ -1491,7 +1491,7 @@ export function NumericField(props: NumericFieldProps) {
       <span
         id={previewId}
         data-numeric-preview=""
-        className="text-[10.5px]"
+        className="text-note"
         style={{
           ...floating,
           display: "block",
@@ -1583,7 +1583,7 @@ export function NumericField(props: NumericFieldProps) {
         <span
           data-scrub-readout=""
           aria-hidden="true"
-          className="text-[10.5px]"
+          className="text-note"
           style={scrubReadout}
         >
           {strings.t(INPUT.scrubChange, {
@@ -1614,7 +1614,7 @@ export function NumericField(props: NumericFieldProps) {
         {input}
         {showUnit && unitText ? (
           <span
-            className="text-[10px]"
+            className="text-note"
             style={{ color: "var(--pg-muted-fg)" }}
             data-numeric-unit
           >
@@ -1851,7 +1851,7 @@ const barBox: CSSProperties = {
 const barLabel: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  fontSize: 13,
+  fontSize: "var(--dock-text-2)",
   color: "var(--pg-text-secondary)",
   whiteSpace: "nowrap",
 };
@@ -1864,8 +1864,7 @@ const barInput: CSSProperties = {
   background: "transparent",
   fontFamily: "var(--font-value, var(--font-sans))",
   fontVariantNumeric: "tabular-nums",
-  fontSize: 14,
-  fontWeight: 500,
+  fontSize: "var(--dock-text)",
   lineHeight: "18px",
   textAlign: "start",
   padding: 0,
@@ -1892,11 +1891,11 @@ const barStepper: CSSProperties = {
 
 // What a panel's field has of its own: it takes its row's width, and its
 // text is the dock's.
-const PANEL_FONT = "var(--dock-text, 13px)";
+const PANEL_FONT = "var(--dock-text)";
 
 const panelBox: CSSProperties = {
   position: "relative",
-  height: "var(--density-control-h, 32px)",
+  height: "var(--control-h, 32px)",
   flexShrink: 1,
 };
 
@@ -1938,11 +1937,10 @@ const inlineInput: CSSProperties = {
   outline: "none",
   padding: "1px 4px",
   fontFamily: "var(--font-mono)",
-  fontSize: 12,
+  fontSize: "var(--dock-text)",
 };
 
 const barUnit: CSSProperties = {
-  fontSize: 14,
-  fontWeight: 500,
+  fontSize: "var(--dock-text)",
   color: "inherit",
 };

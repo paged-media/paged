@@ -95,26 +95,23 @@ const GRID_PANEL_ID = "media.paged.sheet.panel.grid";
 // ---------------------------------------------------------------- styles
 
 const kicker: CSSProperties = {
-  font: `700 10px ${font.sans}`,
-  letterSpacing: font.trackingWide,
-  textTransform: "uppercase",
-  color: "var(--pg-muted-fg)",
+  font: `600 var(--dock-text, 14px) ${font.sans}`,
   margin: `${space[3]} 0 ${space[1]}`,
 };
 
 const body: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
 };
 
 const note: CSSProperties = {
   margin: `${space[1]} 0 0`,
-  font: `11px/1.5 ${font.sans}`,
+  font: `var(--dock-text-2, 13px)/1.5 ${font.sans}`,
   color: "var(--pg-muted-fg)",
 };
 
 const input: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   fontFamily: font.mono,
   color: "var(--pg-fg)",
   background: "var(--pg-bg)",
@@ -124,19 +121,9 @@ const input: CSSProperties = {
   minWidth: 0,
 };
 
-const primaryButton: CSSProperties = {
-  font: `500 12px ${font.sans}`,
-  color: color.primaryFg,
-  background: "var(--pg-primary)",
-  border: "none",
-  borderRadius: radius.md,
-  padding: "6px 12px",
-  cursor: "pointer",
-};
-
 /** A quieter button for the structure verbs. */
 const secondaryButton: CSSProperties = {
-  font: `12px ${font.sans}`,
+  font: `var(--dock-text, 14px) ${font.sans}`,
   padding: "3px 8px",
   color: "var(--pg-fg)",
   background: color.muted,
@@ -169,7 +156,7 @@ const sectionStyle: CSSProperties = {
 };
 
 const summaryStyle: CSSProperties = {
-  font: `600 12px ${font.sans}`,
+  font: `600 var(--dock-text, 14px) ${font.sans}`,
   color: "var(--pg-fg)",
   cursor: "pointer",
 };
@@ -448,25 +435,18 @@ export function makeWorkbookPanel(
 
     return (
       <SectionFilter value={{ group, query }}>
-        <div
-          data-sheet-panel="workbook"
-          style={{
-            padding: space[3],
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
+        <div data-sheet-panel="workbook" className="pg-panel-body">
           <div style={{ ...kicker, marginTop: 0 }}>{t(M.kicker)}</div>
           {/* S-11 RESOLVED: the host file picker is the primary path; the
            *  panel's own `<input>` is the honest fallback when no picker is
            *  wired (headless / a host that predates the door). */}
-          <div style={{ ...row, marginTop: 0, marginBottom: space[2] }}>
+          <div className="pg-row">
             {pickerSupported ? (
               <button
                 data-sheet-pick
                 type="button"
                 onClick={() => void onPick()}
-                style={primaryButton}
+                className="pg-outline-button pg-primary-button"
               >
                 {t(M.open)}
               </button>
@@ -495,7 +475,7 @@ export function makeWorkbookPanel(
                   });
                 else run();
               }}
-              style={secondaryButton}
+              className="pg-outline-button"
             >
               {t(M.newWorkbook)}
             </button>
@@ -531,7 +511,8 @@ export function makeWorkbookPanel(
                   type="button"
                   data-sheet-save-copy
                   onClick={() => void onSaveCopy()}
-                  style={{ ...secondaryButton, alignSelf: "flex-start" }}
+                  className="pg-outline-button"
+                  style={{ alignSelf: "flex-start" }}
                 >
                   {t(PLACE.saveCopy, { name: importFailed.open })}
                 </button>
@@ -578,13 +559,14 @@ export function makeWorkbookPanel(
 
           {sheets.length > 0 && (
             <>
-              <div style={kicker}>{t(M.sheetKicker)}</div>
+              <div className="pg-panel-heading">{t(M.sheetKicker)}</div>
               <FieldSelect
                 data-sheet-select
                 value={st.activeSheet ?? sheets[0].id}
                 aria-label={t(M.activeSheet)}
                 onChange={(e) => session.setActiveSheet(Number(e.target.value))}
-                style={input}
+                className="pg-select font-mono"
+                style={{ minWidth: 0 }}
               >
                 {sheets.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -595,11 +577,11 @@ export function makeWorkbookPanel(
                 ))}
               </FieldSelect>
 
-              <div style={row}>
+              <div className="pg-row">
                 <button
                   type="button"
                   data-sheet-add
-                  style={secondaryButton}
+                  className="pg-outline-button"
                   onClick={() =>
                     reportSheet(session.addSheet(), t(M.sheetAdded))
                   }
@@ -613,12 +595,13 @@ export function makeWorkbookPanel(
                   onChange={(e) => setRenameTo(e.target.value)}
                   placeholder={t(M.newName)}
                   aria-label={t(M.newNameAria)}
-                  style={{ ...input, width: 110, marginTop: 0 }}
+                  className="pg-input font-mono"
+                  style={{ minWidth: 0, width: 110, marginTop: 0 }}
                 />
                 <button
                   type="button"
                   data-sheet-rename
-                  style={secondaryButton}
+                  className="pg-outline-button"
                   disabled={renameTo.trim().length === 0}
                   title={renameTo.trim() ? undefined : t(M.typeNameFirst)}
                   onClick={() =>
@@ -634,7 +617,7 @@ export function makeWorkbookPanel(
                   type="button"
                   data-sheet-delete
                   data-armed={armed === "sheet" ? "" : undefined}
-                  style={secondaryButton}
+                  className="pg-outline-button"
                   disabled={sheets.length <= 1}
                   title={
                     sheets.length <= 1
@@ -688,32 +671,29 @@ export function makeWorkbookPanel(
                     value={st.selectedRange ?? ""}
                     onChange={(e) => session.setRange(e.target.value)}
                     placeholder="A1:D20"
-                    style={input}
+                    className="pg-input font-mono"
+                    style={{ minWidth: 0 }}
                   />
                 </label>
-                <div style={{ ...row, marginTop: space[2] }}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-sheet-lower
                     onClick={onPlace}
                     disabled={!hasRange}
                     title={hasRange ? t(M.placeTitle) : t(M.rangeFirst)}
-                    style={{
-                      ...primaryButton,
-                      opacity: hasRange ? 1 : 0.5,
-                      cursor: hasRange ? "pointer" : "not-allowed",
-                    }}
+                    className="pg-outline-button pg-primary-button"
                   >
                     {t(M.place)}
                   </button>
                 </div>
-                <div style={row}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-sheet-paginate
                     onClick={() => void onPaginate()}
                     disabled={!hasRange}
-                    style={secondaryButton}
+                    className="pg-outline-button"
                     title={hasRange ? t(M.chainFirst) : t(M.rangeFirst)}
                   >
                     {t(M.paginate)}
@@ -764,11 +744,11 @@ export function makeWorkbookPanel(
 
               <Section id="structure" title={t(M.structureSection)}>
                 <p style={{ ...note, marginTop: 0 }}>{t(M.structureNote)}</p>
-                <div style={row}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-sheet-insert-rows
-                    style={secondaryButton}
+                    className="pg-outline-button"
                     onClick={() =>
                       report(
                         session.structuralEdit("insertRows"),
@@ -781,7 +761,7 @@ export function makeWorkbookPanel(
                   <button
                     type="button"
                     data-sheet-delete-rows
-                    style={secondaryButton}
+                    className="pg-outline-button"
                     data-armed={armed === "rows" ? "" : undefined}
                     title={t(M.deleteRowsTitle)}
                     onClick={() =>
@@ -805,7 +785,7 @@ export function makeWorkbookPanel(
                   <button
                     type="button"
                     data-sheet-insert-cols
-                    style={secondaryButton}
+                    className="pg-outline-button"
                     onClick={() =>
                       report(
                         session.structuralEdit("insertCols"),
@@ -818,7 +798,7 @@ export function makeWorkbookPanel(
                   <button
                     type="button"
                     data-sheet-delete-cols
-                    style={secondaryButton}
+                    className="pg-outline-button"
                     data-armed={armed === "cols" ? "" : undefined}
                     title={t(M.deleteColsTitle)}
                     onClick={() =>
@@ -871,16 +851,9 @@ export function makeWorkbookPanel(
                *  values-only honest subset; a formula range refuses and the
                *  engine's message shows verbatim). */}
               <Section id="sort" title={t(M.sortSection)}>
-                <div style={{ ...row, marginTop: 0 }}>
-                  <label
-                    style={{
-                      ...body,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 4,
-                    }}
-                  >
-                    {t(M.keyColumn)}
+                <div className="pg-row">
+                  <label className="pg-field">
+                    <span className="pg-field-name">{t(M.keyColumn)}</span>
                     <span
                       data-sheet-sort-key
                       title={t(M.keyColumnTitle)}
@@ -901,7 +874,8 @@ export function makeWorkbookPanel(
                     value={sortAsc ? "asc" : "desc"}
                     aria-label={t(M.sortDirection)}
                     onChange={(e) => setSortAsc(e.target.value === "asc")}
-                    style={input}
+                    className="pg-select font-mono"
+                    style={{ minWidth: 0 }}
                   >
                     <option value="asc">{t(M.ascending)}</option>
                     <option value="desc">{t(M.descending)}</option>
@@ -921,18 +895,14 @@ export function makeWorkbookPanel(
                     inputProps={{ "data-sheet-sort-header": true }}
                   />
                 </div>
-                <div style={row}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-sheet-sort
                     onClick={onSort}
                     disabled={!hasRange}
                     title={hasRange ? undefined : t(M.rangeFirst)}
-                    style={{
-                      ...primaryButton,
-                      opacity: hasRange ? 1 : 0.5,
-                      cursor: hasRange ? "pointer" : "not-allowed",
-                    }}
+                    className="pg-outline-button pg-primary-button"
                   >
                     {t(M.sort)}
                   </button>
@@ -958,14 +928,15 @@ export function makeWorkbookPanel(
                   onChange={(e) => setStyleName(e.target.value)}
                   placeholder={t(M.styleName)}
                   aria-label={t(M.styleName)}
-                  style={input}
+                  className="pg-input font-mono"
+                  style={{ minWidth: 0 }}
                 />
-                <div style={row}>
+                <div className="pg-row">
                   <button
                     type="button"
                     data-sheet-cellstyle-new
                     onClick={() => void onNewCellStyle()}
-                    style={secondaryButton}
+                    className="pg-outline-button"
                   >
                     {t(M.newStyle)}
                   </button>
@@ -978,7 +949,7 @@ export function makeWorkbookPanel(
                     {styleMsg}
                   </p>
                 )}
-                <p data-sheet-cellstyle-note style={note}>
+                <p data-sheet-cellstyle-note className="pg-panel-note">
                   {t(M.styleNote)}
                 </p>
               </Section>
@@ -998,13 +969,14 @@ export function makeWorkbookPanel(
                *  never hard-coded here: which kinds exist is a Rust decision,
                *  so the panel cannot offer one the engine refuses. */}
               <Section id="charts" title={t(M.chartsSection)}>
-                <div style={{ ...row, marginTop: 0 }}>
+                <div className="pg-row">
                   <FieldSelect
                     data-sheet-chart-kind
                     value={chartKind}
                     aria-label={t(M.chartType)}
                     onChange={(e) => setChartKind(e.target.value)}
-                    style={input}
+                    className="pg-select font-mono"
+                    style={{ minWidth: 0 }}
                   >
                     {chartKinds.map((k) => (
                       <option key={k} value={k}>
@@ -1020,13 +992,14 @@ export function makeWorkbookPanel(
                     onChange={(e) => setChartSeriesIn(e.target.value)}
                     title={t(M.seriesInTitle)}
                     aria-label={t(M.seriesIn)}
-                    style={input}
+                    className="pg-select font-mono"
+                    style={{ minWidth: 0 }}
                   >
                     <option value="columns">{t(M.seriesInColumns)}</option>
                     <option value="rows">{t(M.seriesInRows)}</option>
                   </FieldSelect>
                 </div>
-                <div style={row}>
+                <div className="pg-row">
                   <input
                     data-sheet-chart-values
                     type="text"
@@ -1034,7 +1007,8 @@ export function makeWorkbookPanel(
                     onChange={(e) => setChartValues(e.target.value)}
                     placeholder={t(M.valuesPlaceholder)}
                     aria-label={t(M.valuesAria)}
-                    style={{ ...input, flex: "1 1 110px" }}
+                    className="pg-input font-mono"
+                    style={{ minWidth: 0, flex: "1 1 110px" }}
                   />
                   <input
                     data-sheet-chart-cats
@@ -1043,10 +1017,11 @@ export function makeWorkbookPanel(
                     onChange={(e) => setChartCats(e.target.value)}
                     placeholder={t(M.labelsPlaceholder)}
                     aria-label={t(M.labelsAria)}
-                    style={{ ...input, flex: "1 1 110px" }}
+                    className="pg-input font-mono"
+                    style={{ minWidth: 0, flex: "1 1 110px" }}
                   />
                 </div>
-                <div style={row}>
+                <div className="pg-row">
                   <input
                     data-sheet-chart-title
                     type="text"
@@ -1054,13 +1029,14 @@ export function makeWorkbookPanel(
                     onChange={(e) => setChartTitle(e.target.value)}
                     placeholder={t(M.titlePlaceholder)}
                     aria-label={t(M.titleAria)}
-                    style={{ ...input, flex: "1 1 110px" }}
+                    className="pg-input font-mono"
+                    style={{ minWidth: 0, flex: "1 1 110px" }}
                   />
                   <button
                     type="button"
                     data-sheet-chart-author
                     onClick={onAuthorChart}
-                    style={secondaryButton}
+                    className="pg-outline-button"
                   >
                     {t(M.createChart)}
                   </button>
@@ -1113,7 +1089,7 @@ export function makeWorkbookPanel(
                             type="button"
                             data-sheet-chart-lower={c.index}
                             onClick={() => void session.lowerChart(c.index)}
-                            style={secondaryButton}
+                            className="pg-outline-button"
                           >
                             {t(M.place)}
                           </button>
@@ -1150,7 +1126,8 @@ export function makeWorkbookPanel(
                   onChange={(e) => setFnFilter(e.target.value)}
                   placeholder={t(M.filterFunctions)}
                   aria-label={t(M.filterFunctions)}
-                  style={input}
+                  className="pg-input font-mono"
+                  style={{ minWidth: 0 }}
                 />
                 {fnMsg && (
                   <p
@@ -1191,7 +1168,7 @@ export function makeWorkbookPanel(
                       <div key={family}>
                         <div
                           style={{
-                            font: `600 11px ${font.sans}`,
+                            font: `600 var(--dock-text-2, 13px) ${font.sans}`,
                             color: "var(--pg-muted-fg)",
                             margin: `${space[1]} 0 2px`,
                           }}
@@ -1229,7 +1206,7 @@ export function makeWorkbookPanel(
                               background: "none",
                               cursor: "pointer",
                               padding: "1px 0",
-                              fontSize: 11,
+                              fontSize: "var(--dock-text-2, 13px)",
                               fontFamily: font.mono,
                               color: "var(--pg-fg)",
                             }}

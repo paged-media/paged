@@ -271,7 +271,7 @@ export function importBar(
               : undefined
         }
         onClick={() => void flow.place()}
-        style={primary}
+        className="pg-outline-button"
       >
         {strings.t(
           state.busy
@@ -292,7 +292,7 @@ export function importBar(
         data-pdf-bar="cancel"
         title={strings.t(M.cancelTitle)}
         onClick={() => flow.reset()}
-        style={button}
+        className="pg-outline-button"
       >
         {strings.t(M.cancel)}
       </button>
@@ -406,26 +406,9 @@ const row: CSSProperties = {
 };
 
 const readout: CSSProperties = {
-  fontSize: 14,
+  fontSize: "var(--dock-text, 14px)",
   whiteSpace: "nowrap",
   color: "var(--pg-text-primary)",
 };
 
 const warning: CSSProperties = { color: "var(--pg-warning-fg)" };
-
-const button: CSSProperties = {
-  height: "var(--bar-control-h, 32px)",
-  padding: "0 10px",
-  border: "1px solid var(--pg-field-outline)",
-  borderRadius: "var(--density-field-radius, 4px)",
-  background: "var(--pg-field)",
-  color: "var(--pg-text-primary)",
-  fontSize: 14,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const primary: CSSProperties = {
-  ...button,
-  fontWeight: 600,
-};

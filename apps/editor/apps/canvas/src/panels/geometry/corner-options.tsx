@@ -28,6 +28,7 @@
 
 // The fields are plain controls, not the bindable PropertyFields: the
 // panel lays those out below, one per path (ADR 323).
+import { SwitchRow } from "@paged-media/panel-kit";
 import {
   mutateReported,
   useCanvasClient,
@@ -90,10 +91,10 @@ const word = (value: string): Value => ({ type: "text", value }) as Value;
 
 /** Where each corner's pick sits on the drawing. */
 const PLACE: Record<CornerSuffix, React.CSSProperties> = {
-  TopLeft: { top: -6, left: -6 },
-  TopRight: { top: -6, right: -6 },
-  BottomRight: { bottom: -6, right: -6 },
-  BottomLeft: { bottom: -6, left: -6 },
+  TopLeft: { top: -12, left: -12 },
+  TopRight: { top: -12, right: -12 },
+  BottomRight: { bottom: -12, right: -12 },
+  BottomLeft: { bottom: -12, left: -12 },
 };
 
 const RADIUS_CSS: Record<CornerSuffix, string> = {
@@ -130,7 +131,7 @@ export function CornerOptions() {
   ) {
     return (
       <p
-        className="py-1 text-xs"
+        className="py-1 text-note"
         style={{ color: "var(--pg-muted-fg)" }}
         data-corner-options="none"
       >
@@ -215,7 +216,7 @@ export function CornerOptions() {
       <div className="flex items-center gap-3">
         <div
           className="relative shrink-0"
-          style={{ width: 72, height: 52, margin: 6 }}
+          style={{ width: 72, height: 52, margin: 12 }}
           data-corner-diagram=""
           data-corner-preview={pending ? "" : undefined}
         >
@@ -242,18 +243,23 @@ export function CornerOptions() {
                 aria-pressed={picked}
                 aria-label={strings.t(CORNER_NAMES[c.suffix])}
                 title={strings.t(CORNER_NAMES[c.suffix])}
-                className="absolute h-[12px] w-[12px] rounded-full border"
-                style={{
-                  ...PLACE[c.suffix],
-                  background: picked ? "var(--pg-primary)" : "var(--pg-bg)",
-                  borderColor: picked ? "var(--pg-primary)" : "var(--pg-fg)",
-                }}
+                className="absolute flex h-[24px] w-[24px] items-center justify-center border-0 bg-transparent p-0"
+                style={PLACE[c.suffix]}
                 onClick={() => setEdit(c.suffix)}
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-[12px] w-[12px] rounded-full border"
+                  style={{
+                    background: picked ? "var(--pg-primary)" : "var(--pg-bg)",
+                    borderColor: picked ? "var(--pg-primary)" : "var(--pg-fg)",
+                  }}
+                />
+              </button>
             );
           })}
         </div>
-        <div className="flex min-w-0 flex-col gap-0.5 text-xs">
+        <div className="flex min-w-0 flex-col gap-0.5 text-ui">
           <span style={{ color: "var(--pg-muted-fg)" }}>
             {strings.t(M.editCorner)}
           </span>
@@ -288,25 +294,15 @@ export function CornerOptions() {
           />
         </div>
       </div>
-      <label className="flex items-center justify-between text-xs">
-        <span>{strings.t(M.linkCorners)}</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={linked}
-          aria-label={strings.t(M.linkCorners)}
-          data-link-corners={linked ? "true" : "false"}
-          className="h-[18px] w-[30px] rounded-full border border-input"
-          style={{
-            background:
-              linked || pending ? "var(--pg-primary)" : "var(--pg-muted)",
-          }}
-          onClick={toggleLink}
-        />
-      </label>
+      <SwitchRow
+        label={strings.t(M.linkCorners)}
+        checked={linked || pending}
+        onChange={toggleLink}
+        data-link-corners={linked ? "true" : "false"}
+      />
       {pending && (
         <div
-          className="flex flex-col gap-1.5 rounded-[6px] p-2 text-xs"
+          className="flex flex-col gap-1.5 rounded-[6px] p-2 text-note"
           style={{ background: "var(--pg-muted)" }}
           data-corner-link-preview=""
           role="status"
@@ -325,7 +321,7 @@ export function CornerOptions() {
             <button
               type="button"
               data-corner-link-cancel=""
-              className="h-[24px] rounded-[6px] border border-input px-2"
+              className="pg-outline-button"
               onClick={() => setPending(false)}
             >
               {strings.t(M.cancel)}
@@ -333,11 +329,8 @@ export function CornerOptions() {
             <button
               type="button"
               data-corner-link-apply=""
-              className="h-[24px] rounded-[6px] border-0 px-2 font-semibold"
-              style={{
-                background: "var(--pg-primary)",
-                color: "var(--pg-primary-fg)",
-              }}
+              className="pg-outline-button pg-primary-button"
+
               onClick={applyLink}
             >
               {strings.t(M.apply)}

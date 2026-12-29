@@ -227,7 +227,7 @@ export function Label({ children }: { children: ReactNode }) {
 export const valueText: CSSProperties = {
   fontFamily: "var(--font-value, var(--font-sans))",
   fontVariantNumeric: "tabular-nums",
-  fontSize: 14,
+  fontSize: "var(--dock-text)",
   color: "var(--pg-text-primary)",
   whiteSpace: "nowrap",
 };
