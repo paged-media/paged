@@ -280,8 +280,16 @@ pub fn contract_findings(
                 ),
             );
             f.page = off.first().copied();
+            // Each page's own size with it: an exception made for one size
+            // does not let another pass.
+            let rounded = |v: f32| (f64::from(v) * 100.0).round() / 100.0;
+            let sizes: Vec<[f64; 2]> = off
+                .iter()
+                .map(|n| pages[n - 1].size_pt.map(rounded))
+                .collect();
             f.detail = Some(serde_json::json!({
-                "pages": off, "widthPt": want.width_pt, "heightPt": want.height_pt,
+                "pages": off, "sizesPt": sizes,
+                "widthPt": want.width_pt, "heightPt": want.height_pt,
             }));
             out.push(f);
         }
@@ -617,6 +625,29 @@ mod tests {
         let r = contract_profile(&promise(9.0, by_ada(serde_json::Value::Null)));
         assert_eq!(found(&r).severity, FindingSeverity::Error);
         assert!(r.findings.iter().any(|f| f.rule == "contract.exceptions"));
+    }
+
+    /// The page rule measures too: two wrong sizes are two findings.
+    #[test]
+    fn a_page_of_another_wrong_size_is_another_finding() {
+        let size = CanvasModel::pages(&with_contract(serde_json::json!({})))[0].size_pt;
+        let mut m = with_contract(serde_json::json!({
+            "page": { "widthPt": size[0], "heightPt": size[1] },
+        }));
+        let page = CanvasModel::pages(&m)[0].self_id.clone();
+        let mut key_at = |width: f32| {
+            m.apply_mutation(&paged_canvas::Mutation::ResizePage {
+                page_id: paged_canvas::PageId(page.clone()),
+                bounds: (0.0, 0.0, width, size[1]),
+            })
+            .expect("resize");
+            let r = contract_profile(&m);
+            let f = r.findings.iter().find(|f| f.rule == "contract.page");
+            f.expect("a page finding").key.clone().unwrap()
+        };
+        let (first, second) = (key_at(size[0] + 100.0), key_at(size[0] + 200.0));
+        assert_ne!(first, second);
+        assert_eq!(first, key_at(size[0] + 100.0));
     }
 
     #[test]
