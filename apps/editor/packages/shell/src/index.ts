@@ -1073,11 +1073,20 @@ export * from "./export-pdf";
 // The check results (Direct Layout plan §3): layout, PDF and file claims,
 // each with its job, revision, run time and findings (checks.ts).
 export * from "./checks";
+// The engine's preflight, as every check of the editor runs it.
+export {
+  elementOfItem,
+  preflightOnEngine,
+  type EngineContractCheck,
+  type EngineFinding,
+  type PreflightOptions,
+  type PrintSpec,
+} from "./lib/engine-preflight";
 // Editor ADR 1221 — the guided export's readiness check and preview facts.
 export {
   exportAllowed,
   fixCommandOf,
-  LOW_RES_PPI,
+  outputProblems,
   pageSpan,
   pdfPreviewFacts,
   pdfReadiness,

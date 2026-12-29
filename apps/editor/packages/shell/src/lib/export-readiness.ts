@@ -29,7 +29,7 @@
 //     never written as if it were met), a page range outside the document,
 //     a custom bleed that is no length.
 //   · A WARNING is said and the export may go ahead: missing fonts (a
-//     substitute is embedded), missing links, pictures below 150 ppi,
+//     substitute is embedded), missing links, pictures too coarse to print,
 //     overset text. Each names the panel that fixes it.
 //   · The FACTS are what the file will be: pages, page size, bleed, colour
 //     (standard, output intent, colour policy), fonts, transparency and
@@ -41,7 +41,12 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { PAGED_FILE_PUBLICATION_SETUP } from "../state/commands/new-document";
 
-import type { ExportPdfWireOptions } from "@paged-media/client";
+import type {
+  ExportPdfWireOptions,
+  FontSummary,
+  LinkSummary,
+} from "@paged-media/client";
+import { LOW_PPI } from "@paged-media/helpers";
 
 import {
   isPdfX,
@@ -96,7 +101,7 @@ export interface PdfDocumentFacts {
   fonts: ReadonlyArray<{ family: string; isMissing?: boolean }> | null;
   links: ReadonlyArray<{
     status?: string | null;
-    effectivePpi?: number | null;
+    belowPpi?: number | null;
   }> | null;
   oversetStories: number | null;
   /** Whether any text is set. The engine lists only the families the text
@@ -143,9 +148,26 @@ export interface PreviewFact {
   value: string;
 }
 
-/** Below this, a placed picture is flagged everywhere: too low for print,
- *  the `errorPpi` of the engine's print specification. */
-export const LOW_RES_PPI = 150;
+/** How many fonts, linked files and pictures the engine found missing or
+ *  too coarse to print; null for a list that has not arrived. */
+export function outputProblems(doc: {
+  fonts?: readonly Pick<FontSummary, "isMissing">[] | null;
+  links?: readonly Pick<LinkSummary, "status" | "belowPpi">[] | null;
+}): {
+  missingFonts: number | null;
+  missingLinks: number | null;
+  lowRes: number | null;
+} {
+  const count = <T>(
+    list: readonly T[] | null | undefined,
+    is: (item: T) => boolean,
+  ) => (list ? list.filter(is).length : null);
+  return {
+    missingFonts: count(doc.fonts, (f) => f.isMissing === true),
+    missingLinks: count(doc.links, (l) => l.status === "missing"),
+    lowRes: count(doc.links, (l) => l.belowPpi != null),
+  };
+}
 
 const M = defineMessages("shell.exportReadiness", {
   noDocument: "No document is open.",
@@ -328,7 +350,8 @@ export function pdfReadiness(
   if (!plan.useDocumentBleed && customBleedPt(plan) === null)
     out.push({ id: "bleed", level: "blocker", text: t(M.bleedInvalid) });
 
-  const missingFonts = (doc.fonts ?? []).filter((f) => f.isMissing).length;
+  const problems = outputProblems(doc);
+  const missingFonts = problems.missingFonts ?? 0;
   if (missingFonts > 0)
     out.push({
       id: "fonts",
@@ -340,7 +363,7 @@ export function pdfReadiness(
     out.push({ id: "fonts", level: "ok", text: t(M.fontsOk) });
 
   const links = doc.links ?? [];
-  const missingLinks = links.filter((l) => l.status === "missing").length;
+  const missingLinks = problems.missingLinks ?? 0;
   if (missingLinks > 0)
     out.push({
       id: "links",
@@ -350,14 +373,12 @@ export function pdfReadiness(
     });
   else if (doc.links && links.length > 0)
     out.push({ id: "links", level: "ok", text: t(M.linksOk) });
-  const lowRes = links.filter(
-    (l) => l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI,
-  ).length;
+  const lowRes = problems.lowRes ?? 0;
   if (lowRes > 0)
     out.push({
       id: "resolution",
       level: "warning",
-      text: t(M.lowRes, { count: lowRes, ppi: LOW_RES_PPI }),
+      text: t(M.lowRes, { count: lowRes, ppi: LOW_PPI }),
       fix: { label: t(M.linksPanel), panel: "paged.links" },
     });
   if ((doc.oversetStories ?? 0) > 0)

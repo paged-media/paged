@@ -31,19 +31,17 @@ import {
   CockpitSection,
   createValueStore,
   documentScoped,
+  elementOfItem,
+  preflightOnEngine,
   useCanvasClient,
   useScoped,
   type CheckFinding,
+  type EngineContractCheck,
+  type EngineFinding,
 } from "@paged-media/shell";
 import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import {
-  elementOfItem,
-  preflightOnEngine,
-  type EngineContractCheck,
-  type EngineFinding,
-} from "../../contract/engine-check";
 import { FindingGroup } from "./finding-group";
 import { useRevealFinding } from "./job-check";
 import { useObjectNames } from "./object-names";
@@ -243,7 +241,7 @@ export function PrintCheck({ loaded }: { loaded: boolean }) {
     setRunning(true);
     setCursor(-1);
     const asked = client.documentRevision?.revision ?? null;
-    const next = await preflightOnEngine(client, "print").catch(
+    const next = await preflightOnEngine(client, { profile: "print" }).catch(
       (e: unknown) => ({ error: String(e) }),
     );
     store.set({ check: next, revision: asked });

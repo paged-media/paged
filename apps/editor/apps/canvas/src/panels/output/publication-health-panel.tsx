@@ -30,7 +30,7 @@
 // PDF was ready above an overset issue (amends editor ADR 266, 1223).
 
 import {
-  LOW_RES_PPI,
+  outputProblems,
   CHECK,
   CockpitPanelHeader,
   CockpitSection,
@@ -117,15 +117,10 @@ export function PublicationHealthPanel() {
   const { view } = check;
   const loaded = meta != null && meta.pageCount > 0;
 
-  const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
-  const missingLinks = links
-    ? links.filter((l) => l.status === "missing").length
-    : null;
-  const lowRes = links
-    ? links.filter(
-        (l) => l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI,
-      ).length
-    : null;
+  const { missingFonts, missingLinks, lowRes } = outputProblems({
+    fonts,
+    links,
+  });
   const oversetStories =
     stats && stats.overset_stories != null ? stats.overset_stories : null;
   const { errors, warnings } = findingCounts(view.result?.findings ?? null);

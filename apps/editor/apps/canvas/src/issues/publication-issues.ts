@@ -58,7 +58,6 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
-  LOW_RES_PPI,
   rememberReturnView,
   setIssueActivator,
   setPublicationIssues,
@@ -148,8 +147,7 @@ interface Pending extends PublicationIssue {
  *  the layout reads see too. */
 export function causeOf(code: string): IssueKind | null {
   if (code.startsWith("overset")) return "overset";
-  if (code.startsWith("image_link_missing") || code === "missing_link")
-    return "missing-link";
+  if (code.startsWith("image_link_missing")) return "missing-link";
   return null;
 }
 
@@ -282,12 +280,15 @@ export function usePublicationIssuesSource(): void {
         element,
         sources: ["layout"],
       });
-    if (l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI)
+    if (l.belowPpi != null)
       pending.push({
         id: `low-res:${l.hostSelfId}`,
         kind: "low-res",
         severity: "warning",
-        label: strings.t(M.lowRes, { name, ppi: Math.round(l.effectivePpi) }),
+        label: strings.t(M.lowRes, {
+          name,
+          ppi: Math.round(l.effectivePpi ?? 0),
+        }),
         element,
       });
     if (cmyk && (l.colorspace ?? "").toUpperCase() === "RGB")
@@ -304,7 +305,7 @@ export function usePublicationIssuesSource(): void {
     pending.push({
       id: `overset:${s.selfId}`,
       kind: "overset",
-      severity: "warning",
+      severity: "error",
       label: strings.t(M.overset),
       storyId: s.selfId,
       sources: ["layout"],

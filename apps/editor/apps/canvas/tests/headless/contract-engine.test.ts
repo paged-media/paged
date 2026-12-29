@@ -27,12 +27,12 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { gestureFixture } from "@paged-media/test-kit";
 
 import { assessContract } from "../../src/contract/assess";
-import { preflightOnEngine } from "../../src/contract/engine-check";
 import {
   contractMutation,
   type PublicationContract,
 } from "../../src/contract/model";
 import { createHeadlessEditor, type HeadlessEditor } from "./harness";
+import { preflightOnEngine } from "@paged-media/shell";
 
 let ed: HeadlessEditor | null = null;
 afterEach(async () => {

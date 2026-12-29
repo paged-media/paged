@@ -43,8 +43,9 @@ import {
 } from "@paged-media/client";
 import {
   createValueStore,
-  printOutputFacts,
   documentScoped,
+  preflightOnEngine,
+  printOutputFacts,
   setPublicationIssues,
   setPublicationReadiness,
   setReadinessOpener,
@@ -56,6 +57,7 @@ import {
   useEditorScope,
   useScoped,
   type EditorScope,
+  type EngineContractCheck,
   type PublicationIssue,
 } from "@paged-media/shell";
 
@@ -68,7 +70,6 @@ import {
   type ContractFacts,
   type DetectedValues,
 } from "./assess";
-import { preflightOnEngine, type EngineContractCheck } from "./engine-check";
 import { contractOfMeta, type PublicationContract } from "./model";
 
 /** The panel the badge and the issues open. */

@@ -53,3 +53,8 @@ export function pageSize(name: string): [number, number] {
   if (!size) throw new Error(`no page size ${name}`);
   return [size.width, size.height];
 }
+
+/** Below this a placed picture is too coarse to print, in pixels per inch.
+ *  For the words of a check: whether a picture is below it is the engine's
+ *  answer (`LinkSummary.belowPpi`, engine ADR 1533). */
+export const LOW_PPI: number = tables.lowPpi;

@@ -17,46 +17,33 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The design constraints, evaluated continuously (editor ADR 1233): when the
-// document changes (an edit, an undo, a gesture's commit, a load), after
-// a short pause, the constraints standing on the pages in view are measured
-// and published first, the rest when the editor is idle. A constraint that
-// does not hold joins the publication's issues (editor ADR 1223), where its
-// fix waits for the user. Mounted once, by the canvas app.
+// The design constraints, measured continuously (editor ADR 1233): when the
+// document changes (an edit, an undo, a gesture's commit, a load), after a
+// short pause, the engine measures them (the lookup `constraints`, engine
+// ADR 1533). One that does not hold joins the publication's issues (editor
+// ADR 1223), where its fix waits for the user. Mounted once, by the canvas
+// app.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   changesTheDocument,
-  viewportToDoc,
+  type CanvasClient,
+  type ConstraintResult,
   type ElementId,
-  type PageSummary,
-  type StorySummary,
 } from "@paged-media/client";
 import {
-  editorRootOf,
-  queryEditor,
-  scopeOf,
   setPublicationIssues,
   useCanvasClient,
-  useCollection,
+  useDocument,
   useDocumentMeta,
   useEditorScope,
-  usePaged,
   type EditorScope,
-  type PagedEditor,
   type PublicationIssue,
 } from "@paged-media/shell";
 
-import { layoutPages } from "../ui/layout";
-import {
-  evaluateConstraints,
-  type ConstraintResult,
-  type PageFacts,
-} from "./evaluate";
 import { issueLabel } from "./describe";
-import { measureFacts, pageFactsOf, readGeometry, membersOf } from "./measure";
-import { constraintsOfMeta, memberKey, type Constraint } from "./model";
+import { constraintsOfMeta, type Constraint } from "./model";
 import { constraintStateOf, setConstraintState } from "./store";
 
 /** The pause after the last change before measuring, ms. */
@@ -68,42 +55,7 @@ export const CONSTRAINT_ISSUES = "constraints";
 /** The id of a constraint's issue. */
 export const constraintIssueId = (id: string): string => `constraint:${id}`;
 
-/** The pages in the editor's view, by id; null when the view is unknown
- *  (every page counts as in view then). */
-export function pagesInView(paged: PagedEditor): Set<string> | null {
-  const handle = paged.document.handle;
-  const cam = paged.camera.camera;
-  if (!handle || !(cam.scale > 0)) return null;
-  const viewport = queryEditor(
-    editorRootOf(scopeOf(paged)),
-    "[data-paged-viewport]",
-  );
-  const r = viewport?.getBoundingClientRect();
-  if (!r || !(r.width > 0) || !(r.height > 0)) return null;
-  const corners = [
-    viewportToDoc(cam, 0, 0),
-    viewportToDoc(cam, r.width, 0),
-    viewportToDoc(cam, r.width, r.height),
-    viewportToDoc(cam, 0, r.height),
-  ];
-  const xs = corners.map((c) => c[0]);
-  const ys = corners.map((c) => c[1]);
-  const [x0, x1, y0, y1] = [
-    Math.min(...xs),
-    Math.max(...xs),
-    Math.min(...ys),
-    Math.max(...ys),
-  ];
-  const rects = layoutPages(handle.pageSizesPt, handle.pageOriginsPt);
-  const out = new Set<string>();
-  rects.forEach((p, i) => {
-    if (p.x <= x1 && p.x + p.w >= x0 && p.y <= y1 && p.y + p.h >= y0)
-      out.add(handle.pageIds[i]!);
-  });
-  return out;
-}
-
-/** The issues of the constraints that do not hold, or cannot be read
+/** The issues of the constraints that do not hold, or cannot be measured
  *  because an item they name is gone. */
 export function constraintIssues(
   constraints: readonly Constraint[],
@@ -118,7 +70,7 @@ export function constraintIssues(
     const broken = r.status === "broken";
     const gone = r.status === "unknown" && r.reason === "missing-member";
     if (!broken && !gone) continue;
-    const at = r.boxes.find((b) => b !== null) ?? null;
+    const at = r.boxes.find((b) => b) ?? null;
     const element = c.members.find((_, i) => r.boxes[i]) as
       ElementId | undefined;
     const issue: PublicationIssue = {
@@ -138,103 +90,42 @@ export function constraintIssues(
   return out;
 }
 
-/** Measure `constraints` (those on `inView` first) and publish each pass.
- *  `live()` says whether this run is still the newest. */
+/** Have the engine measure the document's constraints, and publish what it
+ *  found and the issues. `live` false drops an answer that came too late. */
 export async function runConstraintPass(
   scope: EditorScope,
-  client: Parameters<typeof measureFacts>[0] &
-    Parameters<typeof readGeometry>[0],
+  client: Pick<CanvasClient, "lookup">,
   constraints: readonly Constraint[],
-  pages: ReadonlyMap<string, PageFacts>,
-  stories: readonly StorySummary[] | null,
-  inView: ReadonlySet<string> | null,
+  pageIds: readonly string[],
   live: () => boolean,
-  idle: () => Promise<void> = () =>
-    new Promise((resolve) => setTimeout(resolve, 0)),
 ): Promise<void> {
-  const publish = (
-    results: Map<string, ConstraintResult>,
-    pending: boolean,
-  ) => {
-    setConstraintState(scope, { constraints, results, pending });
-    const index = (id: string) => pages.get(id)?.index ?? -1;
-    setPublicationIssues(
-      scope,
-      constraintIssues(constraints, results, index),
-      CONSTRAINT_ISSUES,
-    );
-  };
-  if (constraints.length === 0) {
-    publish(new Map(), false);
-    return;
+  let measured: readonly ConstraintResult[] = [];
+  if (constraints.length > 0) {
+    const { results } = constraintStateOf(scope);
+    setConstraintState(scope, { constraints, results, pending: true });
+    const reply = await client.lookup({ kind: "constraints" });
+    if (!live()) return;
+    if (reply.kind === "constraints") measured = reply.answer;
   }
-  const previous = constraintStateOf(scope).results;
-  setConstraintState(scope, { constraints, results: previous, pending: true });
-  const geometry = await readGeometry(client, membersOf(constraints));
-  if (!live()) return;
-  const onView = (c: Constraint) => {
-    if (!inView) return true;
-    const g = geometry.get(memberKey(c.members[0]!));
-    return Boolean(g?.pageId && inView.has(g.pageId));
-  };
-  const first = constraints.filter(onView);
-  const rest = constraints.filter((c) => !onView(c));
-  const results = new Map<string, ConstraintResult>();
-  // Results of the last measurement stand in for the rest until measured.
-  for (const c of rest) {
-    const r = previous.get(c.id);
-    if (r) results.set(c.id, r);
-  }
-  const firstFacts = await measureFacts(client, first, pages, stories, {
-    geometry,
-  });
-  if (!live()) return;
-  for (const r of evaluateConstraints(first, firstFacts)) results.set(r.id, r);
-  if (rest.length === 0) {
-    publish(results, false);
-    return;
-  }
-  publish(results, true);
-  await idle();
-  if (!live()) return;
-  const restFacts = await measureFacts(client, rest, pages, stories, {
-    geometry,
-  });
-  if (!live()) return;
-  for (const r of evaluateConstraints(rest, restFacts)) results.set(r.id, r);
-  publish(new Map(results), false);
+  const results = new Map(measured.map((r) => [r.id, r]));
+  setConstraintState(scope, { constraints, results, pending: false });
+  setPublicationIssues(
+    scope,
+    constraintIssues(constraints, results, (id) => pageIds.indexOf(id)),
+    CONSTRAINT_ISSUES,
+  );
 }
 
-const idleTick = (): Promise<void> =>
-  new Promise((resolve) => {
-    const ric = (
-      globalThis as {
-        requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void;
-      }
-    ).requestIdleCallback;
-    if (ric) ric(() => resolve(), { timeout: 500 });
-    else setTimeout(resolve, 0);
-  });
-
-/** Evaluate this editor's design constraints whenever the document changes.
- *  Mounted once, by the canvas app. */
+/** Measure this editor's design constraints whenever the document changes. */
 export function useDesignConstraintsSource(): void {
   const scope = useEditorScope();
   const client = useCanvasClient();
-  const paged = usePaged();
   const meta = useDocumentMeta();
-  const pages = useCollection<PageSummary>("pages");
-  const stories = useCollection<StorySummary>("stories");
+  const { handle } = useDocument();
   // The inputs as data: the effect runs again when one of them changes.
   const inputs = JSON.stringify({
     constraints: constraintsOfMeta(meta),
-    pages: [...pageFactsOf(pages ?? []).values()],
-    stories:
-      stories?.map((s) => ({
-        selfId: s.selfId,
-        overset: Boolean(s.overset),
-        characterCount: s.characterCount,
-      })) ?? null,
+    pageIds: (handle?.pageIds ?? []).map(String),
   });
   const [revision, setRevision] = useState(0);
   useEffect(
@@ -244,30 +135,14 @@ export function useDesignConstraintsSource(): void {
       }),
     [client],
   );
-  // The live editor, for the camera at the time a run starts (ADR 229: the
-  // latest value written in a layout effect, read in the effect).
-  const editor = useRef(paged);
-  useLayoutEffect(() => {
-    editor.current = paged;
-  });
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
-      const parsed = JSON.parse(inputs) as {
+      const { constraints, pageIds } = JSON.parse(inputs) as {
         constraints: Constraint[];
-        pages: PageFacts[];
-        stories: StorySummary[] | null;
+        pageIds: string[];
       };
-      void runConstraintPass(
-        scope,
-        client,
-        parsed.constraints,
-        new Map(parsed.pages.map((p) => [p.id, p])),
-        parsed.stories,
-        pagesInView(editor.current),
-        () => live,
-        idleTick,
-      );
+      void runConstraintPass(scope, client, constraints, pageIds, () => live);
     }, CONSTRAINT_DEBOUNCE_MS);
     return () => {
       live = false;

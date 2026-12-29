@@ -427,6 +427,7 @@ fn a_placed_picture_says_its_effective_resolution_and_a_masters_is_listed() {
     // 5 down; the larger is the placement's scale.
     let ppi = pic.effective_ppi.expect("worked out");
     assert!((ppi - 72.0 / 5.0).abs() < 0.01, "{ppi}");
+    assert_eq!(pic.below_ppi, Some(150.0), "too coarse to print");
     assert_eq!(pic.master, None);
     let mimg = links
         .iter()

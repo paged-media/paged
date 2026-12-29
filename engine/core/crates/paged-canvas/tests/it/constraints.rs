@@ -124,7 +124,7 @@ fn each_kind_says_how_far_it_is_off_and_what_would_mend_it() {
     let rows = [
         (
             measured("align", rects(&["a", "b", "c"]), json!({ "edge": "top" })),
-            json!({ "kind": "align", "edge": "top", "offsets": [0.0, 4.5, 0.0], "worst": 4.5 }),
+            json!({ "kind": "align", "edge": "top", "at": 100.0, "offsets": [0.0, 4.5, 0.0], "worst": 4.5 }),
             json!([["b", 0.0, -4.5]]),
         ),
         // The even gap keeps the first and the last where they are, in
@@ -163,7 +163,7 @@ fn each_kind_says_how_far_it_is_off_and_what_would_mend_it() {
         // First baselines, one size of type three points lower.
         (
             measured("align", text(&["h", "t"]), json!({ "edge": "baseline" })),
-            json!({ "kind": "align", "edge": "baseline", "offsets": [0.0, 3.0], "worst": 3.0 }),
+            json!({ "kind": "align", "edge": "baseline", "at": 361.63_f32, "offsets": [0.0, 3.0], "worst": 3.0 }),
             json!([["t", 0.0, -3.0]]),
         ),
         (

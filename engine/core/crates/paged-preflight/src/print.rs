@@ -368,29 +368,10 @@ fn pictures(model: &CanvasModel, spec: &PrintSpec, out: &mut Vec<Finding>) {
         if ppi + 0.5 >= spec.min_ppi {
             continue;
         }
-        let severity = if ppi + 0.5 < spec.error_ppi {
-            FindingSeverity::Error
-        } else {
-            FindingSeverity::Warning
-        };
-        let mut f = finding(
-            "print.ppi",
-            severity,
-            format!(
-                "{} is {} ppi, below {} ppi",
-                l.uri,
-                ppi.round(),
-                spec.min_ppi
-            ),
-        );
-        // A link names its host's kind as the file does (`Rectangle`).
-        let mut kind = l.host_kind.clone();
-        if let Some(first) = kind.get_mut(..1) {
-            first.make_ascii_lowercase();
+        let mut f = crate::coarse_picture("print.ppi", &l, ppi, spec.min_ppi);
+        if ppi + 0.5 < spec.error_ppi {
+            f.severity = FindingSeverity::Error;
         }
-        f.item = Some(format!("{kind}:{}", l.host_self_id));
-        f.subject = Some(l.uri.clone());
-        f.detail = Some(json!({ "ppi": ppi.round(), "min": spec.min_ppi }));
         out.push(f);
     }
     if unknown > 0 {

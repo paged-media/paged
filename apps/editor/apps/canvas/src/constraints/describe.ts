@@ -21,10 +21,10 @@
 // keeps, whether it holds and by how much it misses, and what its fix will
 // do — said before the fix runs. Lengths in the document's unit.
 
+import type { ConstraintFix, ConstraintResult } from "@paged-media/client";
 import { formatLength } from "@paged-media/ui";
 import { defineMessages, t } from "@paged-media/strings";
 
-import type { ConstraintResult, FixPlan } from "./evaluate";
 import type {
   AlignEdge,
   Constraint,
@@ -74,6 +74,7 @@ export const CONSTRAINT_WORDS = defineMessages("app.constraints", {
   noPage: "An item it names is on the pasteboard",
   differentPages: "Its items are on different pages",
   notText: "It needs text frames",
+  noLines: "A text frame it names has no text",
   unread: "Not measured yet",
   fixAlign: "Align to the key object",
   fixSpace: "Space evenly",
@@ -190,6 +191,8 @@ export function resultText(
         return t(W.differentPages);
       case "not-text":
         return t(W.notText);
+      case "no-lines":
+        return t(W.noLines);
       default:
         return t(W.unread);
     }
@@ -238,7 +241,7 @@ export function issueLabel(
 /** A move fix's label and what it will do. */
 export function moveFixWords(
   c: Constraint,
-  plan: Extract<FixPlan, { kind: "move" }>,
+  plan: Extract<ConstraintFix, { kind: "move" }>,
   len: (pt: number) => string = (pt) => formatLength(pt, "pt"),
 ): { label: string; preview: string } {
   const label =

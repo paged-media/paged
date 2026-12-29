@@ -41,6 +41,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use paged_canvas::channel::LinkSummary;
 use paged_canvas::CanvasModel;
 use paged_host_api::reports::{model_fonts, model_links};
 use paged_host_api::{
@@ -63,7 +64,8 @@ pub const PROFILES: &[(&str, &str)] = &[
     (
         "basic",
         "InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, \
-         unresolved variables) and the engine's own render findings and a template's findings",
+         unresolved variables), pictures too coarse to print, and the engine's own render \
+         findings and a template's findings",
     ),
     (
         "contract",
@@ -288,6 +290,7 @@ const RULES: &[&str] = &[
     "images.undecodable",
     "images.unrenderable",
     "images.preview",
+    "images.resolution",
     "footnotes.overflow",
     "template",
 ];
@@ -490,6 +493,25 @@ pub(crate) fn preflight_with_data(
             exception: None,
         });
     }
+    // Pictures too coarse for the size they are placed at (engine ADR 1533),
+    // unless the profile holds them to a resolution of its own.
+    let own_resolution = profile == "print"
+        || profile == "contract"
+            && matches!(contract::contract_of(model), Ok(Some(c)) if c.min_image_ppi.is_some());
+    if own_resolution {
+        unavailable(
+            "images.resolution",
+            "this profile holds pictures to a resolution of its own",
+        );
+    } else {
+        for l in model.links() {
+            if let (Some(ppi), Some(min)) = (l.effective_ppi, l.below_ppi) {
+                let mut f = coarse_picture("images.resolution", &l, ppi, min);
+                f.page = drawn_on.get(l.host_self_id.as_str()).copied();
+                findings.push(f);
+            }
+        }
+    }
     // A template's own findings (engine ADR 1001).
     for t in paged_template::preflight(model.scene()) {
         findings.push(Finding {
@@ -547,6 +569,25 @@ pub(crate) fn preflight_with_data(
     Ok(report)
 }
 
+/// A picture whose resolution at the size it is placed, `ppi`, is below
+/// `min`.
+pub(crate) fn coarse_picture(rule: &str, link: &LinkSummary, ppi: f32, min: f32) -> Finding {
+    let mut f = contract::finding(
+        rule,
+        FindingSeverity::Warning,
+        format!("{} is {} ppi, below {min} ppi", link.uri, ppi.round()),
+    );
+    // A link names its host's kind as the file does (`Rectangle`).
+    let mut kind = link.host_kind.clone();
+    if let Some(first) = kind.get_mut(..1) {
+        first.make_ascii_lowercase();
+    }
+    f.item = Some(format!("{kind}:{}", link.host_self_id));
+    f.subject = Some(link.uri.clone());
+    f.detail = Some(serde_json::json!({ "ppi": ppi.round(), "min": min }));
+    f
+}
+
 impl PreflightReport {
     /// Count the errors and warnings again, and whether it is ok.
     pub fn recount(&mut self) {
@@ -593,6 +634,38 @@ mod tests {
             .rules
             .iter()
             .any(|x| x.rule == "links.modified" && x.state == "unavailable"));
+    }
+
+    #[test]
+    fn a_picture_is_judged_at_the_size_it_is_placed() {
+        let m = load("images");
+        let rule = |m: &CanvasModel, profile: &str| {
+            let options = PreflightOptions {
+                profile: Some(profile.into()),
+                ..Default::default()
+            };
+            let r = preflight(m, &options, &Reports::of_model(m)).unwrap();
+            let found = r
+                .findings
+                .into_iter()
+                .filter(|f| f.rule == "images.resolution");
+            (found.collect::<Vec<_>>(), r.rules)
+        };
+        let of_links = |m: &CanvasModel| -> Vec<String> {
+            let coarse = m.links().into_iter().filter(|l| l.below_ppi.is_some());
+            coarse.map(|l| l.uri).collect()
+        };
+        let (found, _) = rule(&m, "basic");
+        let subjects =
+            |f: &[Finding]| -> Vec<String> { f.iter().filter_map(|f| f.subject.clone()).collect() };
+        assert_eq!(subjects(&found), of_links(&m));
+        assert!(!found.is_empty(), "the sample has a coarse picture");
+        // The print profile has its own floor.
+        let (found, rules) = rule(&m, "print");
+        assert!(found.is_empty());
+        assert!(rules
+            .iter()
+            .any(|r| r.rule == "images.resolution" && r.state == "unavailable"));
     }
 
     #[test]

@@ -29,9 +29,9 @@
 // dashed boxes show where it would move what it moves. Gesture feedback,
 // not document state: nothing is sent to the engine until the fix runs.
 
+import type { ConstraintBox, ConstraintResult } from "@paged-media/client";
 import type { OverlayContribution, OverlayProps } from "@paged-media/shell";
 
-import type { Box, ConstraintResult } from "./evaluate";
 import type { Constraint } from "./model";
 import { useConstraintState, useFixPreview } from "./store";
 
@@ -43,7 +43,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 
 function onPage(
   props: OverlayProps,
-  at: { pageId: string; box: Box } | null,
+  at: ConstraintBox | null | undefined,
 ): Rect | null {
   if (!at) return null;
   const pr = props.pageRects.get(at.pageId);

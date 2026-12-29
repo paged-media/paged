@@ -140,9 +140,11 @@ pub enum UnmeasuredReason {
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[serde(rename_all = "kebab-case", tag = "kind")]
 pub enum ConstraintMeasure {
-    /// How far each member is from the first, and the furthest.
+    /// Where the first member's edge is on its page, how far each member is
+    /// from it, and the furthest.
     Align {
         edge: ConstraintEdge,
+        at: f32,
         offsets: Vec<f32>,
         worst: f32,
     },
@@ -481,6 +483,7 @@ fn judge(
             };
             let measure = ConstraintMeasure::Align {
                 edge,
+                at: round(values[0]),
                 offsets,
                 worst,
             };

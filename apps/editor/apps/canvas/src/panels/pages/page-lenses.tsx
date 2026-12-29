@@ -49,7 +49,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
-  LOW_RES_PPI,
   capitalise,
   elementOfPlacement,
   useCanvasClient,
@@ -834,12 +833,7 @@ export function linkProblemHosts(links: ReadonlyArray<LinkSummary>): {
     if (!kind || !l.hostSelfId) continue;
     const id = { kind, id: l.hostSelfId } as ElementId;
     if (l.status === "missing") missing.push(id);
-    else if (
-      typeof l.effectivePpi === "number" &&
-      l.effectivePpi > 0 &&
-      l.effectivePpi < LOW_RES_PPI
-    )
-      lowRes.push(id);
+    else if (l.belowPpi != null) lowRes.push(id);
   }
   return { missing, lowRes };
 }

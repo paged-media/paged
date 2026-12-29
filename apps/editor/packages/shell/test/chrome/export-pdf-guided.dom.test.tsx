@@ -95,6 +95,7 @@ function fakeClient(over: Partial<Record<string, unknown>> = {}): Fake {
         uri: "b.jpg",
         status: "ok",
         effectivePpi: 90,
+        belowPpi: 150,
       },
     ],
   };

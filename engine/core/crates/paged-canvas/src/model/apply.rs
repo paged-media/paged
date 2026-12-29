@@ -593,7 +593,9 @@ impl CanvasModel {
         // its two spellings (`Set`, or the setting's own mutation) wrote it.
         if let Some(prev) = self.app_state_snapshot(mutation) {
             let outcome = self.write_app_state(mutation)?;
-            if prev == *mutation {
+            // One that wrote what stood there already is none.
+            let written = |m: &Mutation| serde_json::to_value(m).ok();
+            if written(&prev) == written(mutation) {
                 return Ok(outcome);
             }
             self.push_applied(AppliedRecord {

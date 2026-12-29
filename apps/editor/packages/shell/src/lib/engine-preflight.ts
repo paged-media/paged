@@ -17,20 +17,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The publication contract checked by the engine (editor ADR 1244): the
-// worker's own preflight under the `contract` profile (engine ADR 1384),
-// the one the command line, a script and a production run read. The editor
-// words its findings from their `detail`; it checks nothing of these itself.
+// The engine's preflight (engine ADRs 1352, 1384, 1511 and 1533), run in the
+// worker: the one the command line, a script and a production run read. The
+// editor words its findings from their `detail` and checks nothing itself
+// (editor ADRs 1233, 1241, 1244 and 1258).
 
 import type { CanvasClient, ElementId } from "@paged-media/client";
 
-/** One finding of the engine's `contract` profile: its contract rules
- *  (`contract.*`) and the basic ones. */
+/** One finding of the engine's preflight. */
 export interface EngineFinding {
   rule: string;
   severity: "error" | "warning" | "info";
   message: string;
   item?: string;
+  /** The story it is about (overset text). */
+  story?: string;
   page?: number;
   subject?: string;
   detail?: Record<string, unknown>;
@@ -56,18 +57,35 @@ export interface PrintSpec {
 export type EngineContractCheck =
   { findings: EngineFinding[]; print?: PrintSpec } | { error: string };
 
-/** The source the worker runs: the engine's preflight under a profile. */
-export const checkSource = (profile: "contract" | "print") =>
-  `paged.preflight({ profile: "${profile}" })`;
-export const CONTRACT_CHECK_SOURCE = checkSource("contract");
+/** What the `design` profile holds text to (engine ADR 1533); the engine's
+ *  own values for what is left out. */
+export interface DesignSpec {
+  /** The smallest size allowed, pt. */
+  minTextPt?: number;
+  /** Only paragraphs whose style's name contains this. */
+  styleContains?: string;
+}
 
-/** Ask the worker's engine to check the open document under `profile`: its
+/** The engine's preflight profiles. */
+export type PreflightProfile = "basic" | "contract" | "print" | "design";
+
+/** What `paged.preflight` takes. */
+export interface PreflightOptions {
+  profile: PreflightProfile;
+  design?: DesignSpec;
+}
+
+/** The source the worker runs: the engine's preflight with `options`. */
+const checkSource = (options: PreflightOptions) =>
+  `paged.preflight(${JSON.stringify(options)})`;
+
+/** Ask the worker's engine to check the open document under a profile: its
  *  findings and the basic ones it includes. */
 export async function preflightOnEngine(
   client: Pick<CanvasClient, "executeScript">,
-  profile: "contract" | "print" = "contract",
+  options: PreflightOptions = { profile: "contract" },
 ): Promise<EngineContractCheck> {
-  const reply = await client.executeScript(checkSource(profile));
+  const reply = await client.executeScript(checkSource(options));
   if (reply.error) return { error: reply.error };
   const raw = reply.output[0];
   try {

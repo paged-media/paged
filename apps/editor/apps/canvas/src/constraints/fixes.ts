@@ -17,30 +17,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A design constraint's suggested fix, applied (editor ADR 1233): the moves
-// the evaluation planned, written as the nudge and the Transform panel
-// write theirs (`moveItems`), sent as ONE batch — one undo step. Only ever
-// on the user's click: the evaluation plans, it never applies.
+// A design constraint's repair (editor ADR 1233, engine ADR 1533): the
+// engine moves what its measurement found out of place, one undo step. Only
+// ever on the user's click.
 
-import type { Mutation } from "@paged-media/client";
 import type { PagedEditor } from "@paged-media/shell";
 
-import { asOneMutation, moveItems } from "../commands/object";
-import type { FixPlan } from "./evaluate";
-
-/** The ops of a move fix. */
-const moveFixOps = (plan: Extract<FixPlan, { kind: "move" }>): Mutation[] =>
-  plan.moves
-    .filter((m) => m.dx !== 0 || m.dy !== 0)
-    .map((m) => moveItems([m.member], m.dx, m.dy));
-
-/** Apply a move fix as one undo step. True when the engine took it. */
-export async function applyMoveFix(
+/** Repair the constraint `id`. True when the engine moved something. */
+export async function repairConstraint(
   paged: PagedEditor,
-  plan: Extract<FixPlan, { kind: "move" }>,
+  id: string,
 ): Promise<boolean> {
-  const ops = moveFixOps(plan);
-  if (ops.length === 0) return false;
-  const reply = await paged.client.mutate(asOneMutation(ops));
+  const reply = await paged.client.mutate({
+    op: "repairConstraint",
+    args: { constraintId: id },
+  });
   return reply.kind === "mutationApplied";
 }

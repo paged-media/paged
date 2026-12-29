@@ -32,6 +32,7 @@ import {
   currentLibraryDocument,
   getLibrary,
   operationFeedbackOf,
+  preflightOnEngine,
   type PagedEditor,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
@@ -39,7 +40,6 @@ import { defineMessages, t } from "@paged-media/strings";
 import { commitToLibrary } from "../app/library-save";
 import { keepCheckpoint } from "../checkpoints/checkpoints";
 import { documentRevision } from "../embed/revision";
-import { preflightOnEngine } from "./engine-check";
 import { writeContract } from "./actions";
 import {
   contractOfMeta,

@@ -66,8 +66,8 @@ const doc: PdfDocumentFacts = {
   fonts: [{ family: "Plex" }, { family: "Gone", isMissing: true }],
   links: [
     { status: "missing" },
-    { status: "ok", effectivePpi: 96 },
-    { status: "ok", effectivePpi: 300 },
+    { status: "ok", belowPpi: 150 },
+    { status: "ok" },
   ],
   oversetStories: 2,
   documentName: "Annual",

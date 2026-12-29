@@ -28,19 +28,17 @@
 
 import type { ElementId } from "@paged-media/client";
 import {
+  elementOfItem,
+  outputIntentLabel,
   PAGED_FILE_PUBLICATION_SETUP,
   pdfReadiness,
-  outputIntentLabel,
+  type EngineContractCheck,
+  type EngineFinding,
   type PrintOutputFacts,
   type ReadinessFix,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import {
-  elementOfItem,
-  type EngineContractCheck,
-  type EngineFinding,
-} from "./engine-check";
 import {
   groupsToReview,
   type PublicationContract,

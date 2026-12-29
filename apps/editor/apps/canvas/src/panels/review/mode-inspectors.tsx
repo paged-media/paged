@@ -26,7 +26,7 @@
 import { Suspense, useState } from "react";
 import { CommentsPanel } from "../lazy-panels";
 import {
-  LOW_RES_PPI,
+  outputProblems,
   chooseOutputJob,
   isPdfX,
   useOutputColour,
@@ -49,6 +49,7 @@ import {
   useScreenMode,
   outputIntentLabel,
 } from "@paged-media/shell";
+import { LOW_PPI } from "@paged-media/helpers";
 import type { ElementId, FontSummary, LinkSummary } from "@paged-media/client";
 import { KitSelect, formatLength, useDocumentUnit } from "@paged-media/ui";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -202,15 +203,10 @@ export function OutputReadinessPanel(_props: PanelProps) {
   const standard = formStandardLabel(job.form);
   const pdfx = isPdfX(job.form.standard);
 
-  const missingFonts = fonts ? fonts.filter((f) => f.isMissing).length : null;
-  const missingLinks = links
-    ? links.filter((l) => l.status === "missing").length
-    : null;
-  const lowRes = links
-    ? links.filter(
-        (l) => l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI,
-      ).length
-    : null;
+  const { missingFonts, missingLinks, lowRes } = outputProblems({
+    fonts,
+    links,
+  });
   // A picture whose pixels the engine does not know (a file only the host
   // resolves; the rest it measures, engine ADR 1397) has an UNKNOWN
   // resolution. Counting only the known-low ones read "ok" for a document
@@ -293,7 +289,7 @@ export function OutputReadinessPanel(_props: PanelProps) {
     },
     {
       key: "ppi",
-      label: strings.t(M.ppi, { ppi: LOW_RES_PPI }),
+      label: strings.t(M.ppi, { ppi: LOW_PPI }),
       pass:
         lowRes == null || ppiUnknown == null
           ? null

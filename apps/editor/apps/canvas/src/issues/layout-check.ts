@@ -18,9 +18,9 @@
  */
 
 // The layout check (the brief's chapter 02, "Approve a publication for
-// output", and 07.11): after every change the publication's own reads —
-// overset text, missing links and fonts, low-resolution pictures — are
-// taken again and recorded in the check-result store as a LAYOUT result,
+// output", and 07.11): after every change the engine preflights the
+// document under its `basic` profile, as `paged preflight` does, and the
+// findings are recorded in the check-result store as a LAYOUT result,
 // stamped with the revision they read. It claims nothing about a PDF: a
 // PDF is checked by exporting it (Preflight).
 //
@@ -34,33 +34,35 @@ import { useEffect } from "react";
 import {
   onDocumentChange,
   type CanvasClient,
-  type FontSummary,
-  type LinkSummary,
+  type ElementId,
   type PreflightFinding,
-  type StorySummary,
 } from "@paged-media/client";
 import {
-  LOW_RES_PPI,
   attachCheckResults,
   beginCheckRun,
   checkJob,
+  elementOfItem,
   failCheckRun,
+  preflightOnEngine,
   recordCheckRun,
   setActiveCheckJob,
   useCanvasClient,
   useDocument,
   useEditorScope,
   type EditorScope,
+  type EngineFinding,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
-
-import { hostElement } from "./publication-issues";
 
 const M = defineMessages("app.layoutCheck", {
   overset: "Overset text",
   missingLink: "Missing link: {name}",
   lowRes: "Low-resolution picture: {name} ({ppi} ppi)",
   missingFont: "Missing font: {family}",
+  undecodable: "Picture that cannot be drawn: {name}",
+  unrenderable: "Picture not drawn in full: {name}",
+  fromPreview: "Picture drawn from its preview: {name}",
+  footnote: "A footnote does not fit its page",
 });
 
 /** The layout check's job: the whole document, as laid out. */
@@ -68,7 +70,7 @@ export const LAYOUT_JOB = checkJob("layout");
 
 const fileName = (uri: string) => uri.slice(uri.lastIndexOf("/") + 1) || uri;
 
-/** Take the publication's reads and record them as a layout result.
+/** Preflight the publication and record the findings as a layout result.
  *  Resolves to whether the result landed (false: a newer run overtook it,
  *  or another document was opened). */
 export async function runLayoutCheck(
@@ -78,55 +80,63 @@ export async function runLayoutCheck(
 ): Promise<boolean> {
   const run = beginCheckRun(scope, "layout", LAYOUT_JOB);
   try {
-    const [stories, links, fonts] = await Promise.all([
-      client.collection<StorySummary>("stories"),
-      client.collection<LinkSummary>("links"),
-      client.collection<FontSummary>("fonts"),
-    ]);
+    const check = await preflightOnEngine(client, { profile: "basic" });
+    if ("error" in check) throw new Error(check.error);
     const findings: PreflightFinding[] = [];
-    for (const s of stories) {
-      if (!s.overset) continue;
-      const chain = await client.frameChain(s.selfId).catch(() => []);
-      const tail = chain.find((l) => l.overflow) ?? chain.at(-1);
+    for (const f of check.findings) {
+      if (f.severity === "info") continue;
+      // Overset text is found at the frame its story runs out of.
+      const item =
+        f.rule === "text.overset" && f.story
+          ? await lastFrameOf(client, f.story)
+          : elementOfItem(f.item);
       findings.push({
-        code: "overset_text",
-        severity: "warning",
-        message: t(M.overset),
-        ...(tail ? { item: { kind: "textFrame", id: tail.frameId } } : {}),
+        code: f.rule,
+        severity: f.severity,
+        message: wordsOf(f),
+        ...(item ? { item } : {}),
+        ...(f.page ? { pageIndex: f.page - 1 } : {}),
       } as PreflightFinding);
     }
-    for (const l of links) {
-      const item = hostElement(l) ?? undefined;
-      if (l.status === "missing")
-        findings.push({
-          code: "missing_link",
-          severity: "error",
-          message: t(M.missingLink, { name: fileName(l.uri) }),
-          ...(item ? { item } : {}),
-        } as PreflightFinding);
-      else if (l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI)
-        findings.push({
-          code: "low_resolution",
-          severity: "warning",
-          message: t(M.lowRes, {
-            name: fileName(l.uri),
-            ppi: Math.round(l.effectivePpi),
-          }),
-          ...(item ? { item } : {}),
-        } as PreflightFinding);
-    }
-    for (const f of fonts)
-      if (f.isMissing)
-        findings.push({
-          code: "missing_font",
-          severity: "error",
-          message: t(M.missingFont, { family: f.family }),
-        } as PreflightFinding);
     await pageOfItems(client, pageIds, findings);
     return recordCheckRun(scope, run, { findings });
   } catch (err) {
     failCheckRun(scope, run, err instanceof Error ? err.message : String(err));
     return false;
+  }
+}
+
+async function lastFrameOf(
+  client: CanvasClient,
+  story: string,
+): Promise<ElementId | null> {
+  const chain = await client.frameChain(story).catch(() => []);
+  const tail = chain.find((l) => l.overflow) ?? chain.at(-1);
+  return tail ? { kind: "textFrame", id: tail.frameId } : null;
+}
+
+/** A finding in the editor's language, or as the engine words it. */
+function wordsOf(f: EngineFinding): string {
+  const name = fileName(f.subject ?? "");
+  switch (f.rule) {
+    case "text.overset":
+      return t(M.overset);
+    case "links.missing":
+      return t(M.missingLink, { name });
+    case "images.resolution":
+      return t(M.lowRes, { name, ppi: Number(f.detail?.["ppi"] ?? 0) });
+    case "fonts.missing":
+      return t(M.missingFont, { family: f.subject ?? "" });
+    case "images.undecodable":
+      return t(M.undecodable, { name });
+    case "images.unrenderable":
+      return t(M.unrenderable, { name });
+    case "images.preview":
+      return t(M.fromPreview, { name });
+    case "footnotes.overflow":
+      return t(M.footnote);
+    default:
+      return f.message;
   }
 }
 

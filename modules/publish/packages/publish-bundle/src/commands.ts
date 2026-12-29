@@ -39,9 +39,10 @@
 // page with the defaults); an absent optional field means "not set", never a
 // stand-in value. `PDF_EXPORT_DEFAULTS` is read from the schema file.
 //
-// `preflight` runs the PDF exporter with the same options and answers its
-// findings without the bytes: what the editor's Preflight panel shows, and
-// `ok` when none of them is an error.
+// `preflight` answers what the engine's preflight finds in the document
+// (`paged.preflight`, engine ADR 1352: what `paged preflight` reports) and
+// what the PDF exporter adds with the same options, without the bytes; `ok`
+// when none of them is an error.
 
 import type {
   BundleHost,
@@ -448,22 +449,76 @@ export interface PreflightResult {
   findings: ExportDiagnostic[];
 }
 
-/** Preflight the active document: the PDF exporter's findings for `args`,
- *  without the bytes. */
+/** What the exporter reports of the layout, which the engine's preflight
+ *  has judged under its own rules. */
+const JUDGED = new Set([
+  "overset_text_dropped",
+  "image_link_missing",
+  "image_decode_failed",
+  "image_content_unrenderable",
+  "image_drawn_from_preview",
+  "footnote_overflow",
+  "font_substituted",
+]);
+
+/** What the engine's `basic` preflight finds on the pages `args` export. */
+async function documentFindings(
+  host: BundleHost,
+  args: PdfExportArgs,
+): Promise<ExportDiagnostic[]> {
+  const { pageFrom, pageTo } = pdfWireOptions(args);
+  const reply = await host.editor.client.send({
+    kind: "executeScript",
+    payload: { source: "paged.preflight()" },
+  });
+  if (reply.kind !== "scriptResult" || reply.payload.error)
+    throw new Error(
+      `failed: ${reply.kind === "scriptResult" ? reply.payload.error : reply.kind}`,
+    );
+  const report = JSON.parse(reply.payload.output[0] ?? "{}") as {
+    findings?: {
+      rule: string;
+      severity: string;
+      message: string;
+      item?: string;
+      page?: number;
+    }[];
+  };
+  return (report.findings ?? [])
+    .filter(
+      ({ page }) =>
+        page === undefined ||
+        (page > (pageFrom ?? 0) && page <= (pageTo ?? Infinity) + 1),
+    )
+    .map((f) => ({
+      severity: severityOf(f.severity),
+      code: f.rule,
+      message: f.message,
+      page: f.page ?? 0,
+      ...(f.item ? { items: [f.item.slice(f.item.indexOf(":") + 1)] } : {}),
+    }));
+}
+
+/** Preflight the active document for a PDF with `args`: what stands wrong
+ *  in it, and what the exporter adds, without the bytes. */
 export async function preflight(
   host: BundleHost,
   args: PdfExportArgs,
 ): Promise<PreflightResult> {
   const out = await exportPdf(host, args);
+  const findings = [
+    ...(await documentFindings(host, args)),
+    ...out.diagnostics.filter((d) => !JUDGED.has(d.code)),
+  ];
   const count = (s: ExportDiagnostic["severity"]) =>
-    out.diagnostics.filter((d) => d.severity === s).length;
+    findings.filter((d) => d.severity === s).length;
   const errors = count("error");
   return {
     ok: errors === 0,
     pageCount: out.pageCount,
     errors,
     warnings: count("warning"),
-    findings: out.diagnostics,
+    findings,
   };
 }
 

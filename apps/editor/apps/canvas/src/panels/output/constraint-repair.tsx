@@ -32,13 +32,12 @@ import {
   useEditorScope,
   usePaged,
 } from "@paged-media/shell";
-import type { ElementId } from "@paged-media/client";
+import type { ConstraintResult, ElementId } from "@paged-media/client";
 import { color, font } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { moveFixWords } from "../../constraints/describe";
-import { edgeValue, type ConstraintResult } from "../../constraints/evaluate";
-import { applyMoveFix } from "../../constraints/fixes";
+import { repairConstraint } from "../../constraints/fixes";
 import type { Constraint } from "../../constraints/model";
 import { constraintIssueId } from "../../constraints/source";
 import { setFixPreview, useFixPreview } from "../../constraints/store";
@@ -61,20 +60,15 @@ export const repairPreviewId = (c: Pick<Constraint, "id">) =>
   constraintIssueId(c.id);
 
 /** The deviation an align repair corrects: the first moved item's edge
- *  and the reference's. Null for another kind, or a baseline. */
+ *  and the reference's. Null for another kind. */
 function alignDeviation(
-  c: Constraint,
   r: ConstraintResult,
   first: ElementId,
 ): { actual: number; target: number } | null {
-  if (c.kind !== "align" || r.measure?.kind !== "align") return null;
-  const edge = c.params.edge;
-  const ref = r.boxes[0];
-  if (!edge || edge === "baseline" || !ref) return null;
-  const at = c.members.findIndex((m) => itemKey(m) === itemKey(first));
-  if (at < 1) return null;
-  const target = edgeValue(ref.box, edge);
-  return { actual: target + r.measure.offsets[at]!, target };
+  if (r.measure?.kind !== "align") return null;
+  const { at: target, offsets } = r.measure;
+  const at = r.members.findIndex((m) => itemKey(m) === itemKey(first));
+  return at < 1 ? null : { actual: target + offsets[at]!, target };
 }
 
 export function ConstraintRepair({
@@ -99,14 +93,22 @@ export function ConstraintRepair({
   const nameOf = (item: ElementId) =>
     names.get(itemKey(item)) ?? kindWords(strings, item);
   const moved = plan.moves.map((m) => nameOf(m.member));
-  const deviation = alignDeviation(c, r, plan.moves[0]!.member);
+  const deviation = alignDeviation(r, plan.moves[0]!.member);
   const words = moveFixWords(c, plan, len);
 
   const togglePreview = () =>
-    setFixPreview(scope, previewing ? null : { id, ghosts: plan.ghosts });
+    setFixPreview(
+      scope,
+      previewing
+        ? null
+        : {
+            id,
+            ghosts: plan.moves.map((m) => m.ghost),
+          },
+    );
   const apply = () => {
     setFixPreview(scope, null);
-    void applyMoveFix(paged, plan).then((ok) => {
+    void repairConstraint(paged, c.id).then((ok) => {
       const feedback = operationFeedbackOf(scope);
       if (ok)
         feedback.report({

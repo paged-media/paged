@@ -1014,7 +1014,6 @@ struct ArticlePlan {
 /// A `Figure` element: an item with an alternative text (engine ADR 1532),
 /// or an article's graphic (ADR 1500).
 struct FigureElement {
-    item: String,
     alt: Option<String>,
     reference: Ref,
     /// What draws it: page and MCID.
@@ -1050,7 +1049,6 @@ impl Figures {
         let i = *self.by_item.entry(item.to_string()).or_insert(next);
         if i == next {
             self.list.push(FigureElement {
-                item: item.to_string(),
                 alt,
                 reference: refs.alloc(),
                 marks: Vec::new(),

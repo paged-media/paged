@@ -276,7 +276,7 @@ fn a_setting_is_one_undo_step_however_it_is_written() {
         Mutation::SetUseStandardLabForSpots { enabled: true },
         Mutation::SetProofSetup {
             profile_name: None,
-            simulate_paper_white: false,
+            simulate_paper_white: true,
             intent: None,
         },
         Mutation::SetColorSettings {

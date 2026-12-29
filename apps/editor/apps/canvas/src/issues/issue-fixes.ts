@@ -24,7 +24,11 @@
 // engine has no operation, the fix is the panel that handles it, never a
 // button that pretends.
 
-import type { ElementId, PageSummary } from "@paged-media/client";
+import type {
+  ConstraintBox,
+  ElementId,
+  PageSummary,
+} from "@paged-media/client";
 import {
   documentUnitStore,
   fixCommandOf,
@@ -36,8 +40,7 @@ import { defineMessages, t } from "@paged-media/strings";
 
 import { relinkFromPicker } from "../document/relink";
 import { moveFixWords, CONSTRAINT_WORDS } from "../constraints/describe";
-import type { Box } from "../constraints/evaluate";
-import { applyMoveFix } from "../constraints/fixes";
+import { repairConstraint } from "../constraints/fixes";
 import { constraintStateOf } from "../constraints/store";
 import {
   CONTRACT_PANEL,
@@ -70,7 +73,7 @@ export interface IssueFix {
   preview?: string;
   /** Where it would put what it moves or grows, page-local: drawn on the
    *  canvas while the fix has the pointer or the focus (editor ADR 1233). */
-  ghosts?: ReadonlyArray<{ pageId: string; box: Box }>;
+  ghosts?: readonly ConstraintBox[];
   /** A document change (one undo step), a panel to open, or advice only
    *  (what the user has to do; the editor has no change to offer). */
   run:
@@ -90,7 +93,7 @@ export async function expandFramePlan(
   grow: number;
   /** The frame as it would be, page-local `[x, y, w, h]`, and its page. */
   pageId: string;
-  box: Box;
+  box: ConstraintBox["box"];
 } | null> {
   const [g] = await paged.client.elementGeometry([frame]);
   if (!g?.pageId || g.bounds.length < 4) return null;
@@ -171,8 +174,8 @@ async function constraintFixes(
           id: "constraint-move",
           label: words.label,
           preview: words.preview,
-          ghosts: plan.ghosts,
-          run: { kind: "mutate", apply: (p) => applyMoveFix(p, plan) },
+          ghosts: plan.moves.map((m) => m.ghost),
+          run: { kind: "mutate", apply: (p) => repairConstraint(p, c.id) },
         },
       ];
     }

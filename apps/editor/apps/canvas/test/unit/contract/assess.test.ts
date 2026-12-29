@@ -24,16 +24,16 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { PrintOutputFacts } from "@paged-media/shell";
+import {
+  type EngineContractCheck,
+  type EngineFinding,
+  type PrintOutputFacts,
+} from "@paged-media/shell";
 
 import {
   assessContract,
   type ContractFacts,
 } from "../../../src/contract/assess";
-import type {
-  EngineContractCheck,
-  EngineFinding,
-} from "../../../src/contract/engine-check";
 import {
   CONTRACT_LABEL,
   contractMutation,

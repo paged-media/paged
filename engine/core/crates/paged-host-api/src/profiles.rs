@@ -294,6 +294,7 @@ pub fn tables_json() -> String {
         "pdfProfiles": profiles,
         "pdfOptions": names,
         "pageSizes": sizes,
+        "lowPpi": paged_canvas::channel::LOW_PPI,
     });
     let mut out = serde_json::to_string_pretty(&tables).unwrap_or_default();
     out.push('\n');
