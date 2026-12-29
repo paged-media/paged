@@ -193,6 +193,12 @@ pub(super) fn apply_release_anchored_frame(
             return Err(e);
         }
     };
+    // It keeps what it shows, in words; the item's removal takes that along.
+    if let Some(text) = frame.alt_text {
+        if let Some(spread) = super::helpers::find_spread_mut(doc, spread_id) {
+            spread.spread.alt_texts.insert(self_id.to_string(), text);
+        }
+    }
     let mut invalidation = removed.invalidation;
     invalidation.merge(inserted.invalidation);
     Ok(AppliedOperation {

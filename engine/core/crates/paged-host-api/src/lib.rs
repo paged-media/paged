@@ -63,9 +63,9 @@ pub mod xpath;
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, FontBinding,
-    OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions, PrintSpec,
-    RenderOptions, SignOffOptions,
+    DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, DesignSpec,
+    FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions,
+    PrintSpec, RenderOptions, SignOffOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;

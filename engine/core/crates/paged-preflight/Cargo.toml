@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 paged-canvas = { path = "../paged-canvas" }
+# WCAG's luminance.
+paged-colour-math = { path = "../paged-colour-math" }
 # A profile's own description.
 paged-color = { path = "../paged-color" }
 # The page as drawn, which the print rules measure.
@@ -21,6 +23,10 @@ paged-export-pdf = { path = "../paged-export-pdf" }
 # The options, and the host's link report and missing-font report (engine
 # ADRs 1330, 1331) the link and font checks read.
 paged-host-api = { path = "../paged-host-api" }
+# The text and its cascade, which the design rules read.
+paged-model = { path = "../paged-model" }
+paged-scene = { path = "../paged-scene" }
+paged-wire = { path = "../paged-wire" }
 # The stable hash a finding is named by.
 paged-pixel = { path = "../paged-pixel" }
 paged-renderer = { path = "../paged-renderer", default-features = false }

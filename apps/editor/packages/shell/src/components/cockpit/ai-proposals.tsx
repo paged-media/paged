@@ -101,11 +101,8 @@ export function useProposalDoors(): {
     },
     apply: {
       objects: model.objects,
-      mutate: (m, o) => client.mutate(m as never, o),
       beginUndoGroup: (o) => client.beginUndoGroup(o),
       endUndoGroup: () => client.endUndoGroup(),
-      elementIdOf: (a) => model.elementIdOf?.(a) ?? null,
-      undoTo: (seq) => client.undoTo(seq),
     },
     addressOf: (id) => model.addressOf(id as never),
   };

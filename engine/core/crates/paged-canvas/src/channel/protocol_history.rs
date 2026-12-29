@@ -1080,3 +1080,7 @@
 //     on the word a caret touches. `WordBounds.word`.
 //   - `FindSpec.replace` and `FindHit.replacement`; `findReplace.at` and
 //     `findReplace.eligibleOnly`. Additive.
+// v93 — alternative text is an item property (engine ADR 1532), riding the v93 bump:
+//   - Property path `itemAltText`. Additive.
+// v93 — design constraints are measured by the engine (engine ADR 1533), riding the v93 bump:
+//   - Lookup `constraints` and Mutation `repairConstraint`. Additive.

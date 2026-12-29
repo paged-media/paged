@@ -62,6 +62,7 @@ mod decorations;
 mod deltas;
 mod direction;
 mod equations;
+mod figures;
 mod font_table;
 mod footnotes;
 pub mod geom;

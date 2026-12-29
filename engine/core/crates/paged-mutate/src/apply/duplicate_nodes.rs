@@ -710,6 +710,9 @@ impl Cloner<'_> {
             if let Some(meta) = spread.image_metadata.get(&source_id).cloned() {
                 spread.image_metadata.insert(new_id.clone(), meta);
             }
+            if let Some(text) = spread.alt_texts.get(&source_id).cloned() {
+                spread.alt_texts.insert(new_id.clone(), text);
+            }
             if let Some(children) = spread.nested_children.get(&source_id).cloned() {
                 let cloned: Vec<FrameRef> = children
                     .iter()
@@ -1016,6 +1019,7 @@ pub(super) fn remove_minted(
         // Engine ADR 1036 — a pasted mask relation goes with its target.
         spread.opacity_masks.remove(id);
         spread.item_names.remove(id);
+        spread.alt_texts.remove(id);
     }
     for parsed in doc
         .stories

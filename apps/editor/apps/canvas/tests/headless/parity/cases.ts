@@ -868,6 +868,32 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: (a) => `paged.distributeColumns(${q(a.tableId)})`,
   },
   {
+    op: "repairConstraint",
+    setup: [
+      () => ({
+        op: "setDocumentMetadata",
+        args: {
+          key: "x-paged:constraints",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              constraints: [
+                {
+                  id: "row",
+                  kind: "align",
+                  members: ITEM_SET,
+                  params: { edge: "top" },
+                },
+              ],
+            },
+          }),
+        },
+      }),
+    ],
+    args: { constraintId: "row" },
+    boa: (a) => `paged.repairConstraint(${q(a.constraintId)})`,
+  },
+  {
     op: "createCellStyleFrom",
     setup: [TABLE_SETUP],
     args: (pre) => {

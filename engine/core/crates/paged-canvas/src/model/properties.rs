@@ -498,6 +498,11 @@ impl CanvasModel {
                 value: Some(Value::Bool(s.lock_position)),
             },
         ];
+        // Engine ADR 1532 — what it shows, in words.
+        entries.push(PropertyEntry {
+            path: PropertyPath::ItemAltText,
+            value: Some(text(&frame.alt_text)),
+        });
         // Engine ADR 1045 (amendment 2026-11-02) — a picture frame lists
         // its image placement, the path a crop is set through.
         if frame.image_link.is_some() || frame.image_bytes.is_some() {

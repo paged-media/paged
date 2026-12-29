@@ -50,10 +50,11 @@ use paged_host_api::{
 use paged_renderer::{DiagnosticCode, Severity};
 use serde::{Deserialize, Serialize};
 
-pub use paged_host_api::{PreflightOptions, PrintSpec, SignOffOptions};
+pub use paged_host_api::{DesignSpec, PreflightOptions, PrintSpec, SignOffOptions};
 
 pub mod contract;
 pub mod data;
+pub mod design;
 pub mod print;
 pub mod sign_off;
 
@@ -74,6 +75,12 @@ pub const PROFILES: &[(&str, &str)] = &[
         "basic, and what a printer asks for (PrintSpec; by default the bleed, output intent and \
          resolution of the publication contract, else sheet-fed offset on coated paper): output intent, bleed and art that fills it, safety margin, resolution, ink \
          limit, thin lines, spot and RGB colour, overprinting white",
+    ),
+    (
+        "design",
+        "basic, and how the document keeps to its own design and reads (DesignSpec): its design \
+         constraints, text below a size, text too faint on its frame, text that departs from its \
+         style's size, pictures without an alternative text",
     ),
 ];
 
@@ -266,6 +273,9 @@ pub struct PreflightReport {
     /// What the `print` profile held the document to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub print: Option<PrintSpec>,
+    /// What the `design` profile held its text to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design: Option<DesignSpec>,
 }
 
 /// The rules of `basic`, in report order.
@@ -284,15 +294,23 @@ const RULES: &[&str] = &[
 
 /// The profile `options` name, or why there is none.
 fn profile_of(options: &PreflightOptions) -> Result<&str, String> {
-    let profile = match (&options.profile, &options.print) {
-        (Some(p), Some(_)) if p != "print" => {
+    // A specification is for one profile, and names it.
+    let given = [
+        (options.print.is_some(), "print"),
+        (options.design.is_some(), "design"),
+    ];
+    let mut given = given.iter().filter(|(is, _)| *is).map(|(_, name)| *name);
+    let profile = match (options.profile.as_deref(), given.next()) {
+        (_, Some(_)) if given.next().is_some() => {
+            return Err("a print and a design specification are for two profiles".into())
+        }
+        (Some(p), Some(name)) if p != name => {
             return Err(format!(
-                "a print specification is for the print profile, not {p:?}"
+                "a {name} specification is for the {name} profile, not {p:?}"
             ))
         }
-        (Some(p), _) => p.as_str(),
-        (None, Some(_)) => "print",
-        (None, None) => "basic",
+        (Some(p), _) => p,
+        (None, name) => name.unwrap_or("basic"),
     };
     if PROFILES.iter().any(|(name, _)| *name == profile) {
         return Ok(profile);
@@ -507,6 +525,7 @@ pub(crate) fn preflight_with_data(
         findings,
         rules,
         print: None,
+        design: None,
     };
     if profile == "contract" {
         contract::add_contract(&mut report, model, reports, data_errors);
@@ -518,6 +537,11 @@ pub(crate) fn preflight_with_data(
             .unwrap_or_else(|| print::spec_of(model));
         print::add_print(&mut report, model, &spec);
         report.print = Some(spec);
+    }
+    if profile == "design" {
+        let spec = options.design.clone().unwrap_or_default();
+        design::add_design(&mut report, model, &spec);
+        report.design = Some(spec);
     }
     report.recount();
     Ok(report)

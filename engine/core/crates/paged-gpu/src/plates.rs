@@ -276,6 +276,7 @@ impl<'a> Rewriter<'a> {
             glyph_runs: None,
             link_regions: None,
             symbol_forms: src.symbol_forms.clone(),
+            figures: src.figures.clone(),
             overprint_black: Default::default(),
         };
         Self {
@@ -803,7 +804,9 @@ impl<'a> Rewriter<'a> {
                 | DisplayCommand::GradientFeather { .. }
                 | DisplayCommand::BeginFeatheredObject { .. }
                 | DisplayCommand::BeginSymbol { .. }
-                | DisplayCommand::EndSymbol(_) => self.out.commands.push(cmd.clone()),
+                | DisplayCommand::EndSymbol(_)
+                | DisplayCommand::BeginFigure { .. }
+                | DisplayCommand::EndFigure(_) => self.out.commands.push(cmd.clone()),
                 DisplayCommand::BeginSoftMask { .. }
                 | DisplayCommand::BeginMaskedContent(_)
                 | DisplayCommand::EndSoftMask(_) => unreachable!("handled above"),

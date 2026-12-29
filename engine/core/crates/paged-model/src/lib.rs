@@ -31,6 +31,7 @@
 //! compile unchanged.
 
 pub mod affine;
+pub mod alt_text;
 mod anchored;
 pub mod appearance;
 mod canvas_layout;
@@ -8168,6 +8169,9 @@ pub struct AnchoredFrame {
     /// Children of an anchored Group, in z-order. Empty for non-Group
     /// anchored frames.
     pub children: Vec<AnchoredFrame>,
+    /// What the frame shows, in words; see [`Spread::alt_texts`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alt_text: Option<String>,
     /// `GradientFillLength`; see [`Rectangle::gradient_fill_length`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gradient_fill_length: Option<f32>,
@@ -9949,6 +9953,13 @@ pub struct Spread {
     #[serde(default, skip_serializing_if = "order::empty")]
     #[serde(serialize_with = "order::sorted")]
     pub item_names: std::collections::HashMap<String, String>,
+    /// Engine ADR 1532 — what a page item shows, in words, keyed by the
+    /// item's `Self` id: a tagged PDF's `/Alt`, IDML's
+    /// `ObjectExportOption@CustomAltText`. Side map like
+    /// [`Spread::item_names`]; absent from the native encoding when empty.
+    #[serde(default, skip_serializing_if = "order::empty")]
+    #[serde(serialize_with = "order::sorted")]
+    pub alt_texts: std::collections::HashMap<String, String>,
     /// B-18 nested content (InDesign **paste-into**). Child page
     /// items keyed by the HOST container's `Self` id (Rectangle /
     /// Oval / Polygon). The children live in the spread's backing

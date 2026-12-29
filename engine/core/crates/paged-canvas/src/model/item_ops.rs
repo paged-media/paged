@@ -211,6 +211,19 @@ fn holder(spread: &Spread, r: FrameRef) -> Option<FrameRef> {
     slots(spread).find(|s| self_id(spread, *s) == Some(host))
 }
 
+/// The alternative text `r` is described by: its own, or that of the
+/// nearest thing that holds it.
+pub(super) fn description_of(spread: &Spread, r: FrameRef) -> Option<&str> {
+    let mut at = r;
+    for _ in 0..=slots(spread).count() {
+        if let Some(text) = self_id(spread, at).and_then(|id| spread.alt_texts.get(id)) {
+            return Some(text);
+        }
+        at = holder(spread, at)?;
+    }
+    None
+}
+
 /// Whether something that holds `r` is one of `named`.
 fn held_by(spread: &Spread, r: FrameRef, named: &[FrameRef]) -> bool {
     let mut at = r;

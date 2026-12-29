@@ -488,7 +488,8 @@ pub(crate) fn pdf_articles(doc: &paged_scene::Document) -> Vec<paged_export_pdf:
                 || s.groups.iter().any(|g| g.self_id.as_deref() == Some(id));
             if graphic {
                 return Some(PdfArticleMember::Figure {
-                    alt: s.item_names.get(id).cloned().filter(|n| !n.is_empty()),
+                    item: id.to_string(),
+                    alt: s.alt_texts.get(id).or(s.item_names.get(id)).cloned(),
                 });
             }
         }

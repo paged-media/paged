@@ -30,8 +30,7 @@
 //                  frame's fill (3:1 at 18 pt and up, WCAG 2.2): the darker
 //                  or lighter of Black and Paper, whichever reads better;
 //   altText        a placed image without alternative text: the user writes
-//                  it (the item needs a value), kept as the frame's
-//                  `x-paged:alt` label;
+//                  it (the item needs a value), the frame's `itemAltText`;
 //   sizeOverrides  consistency: text whose size overrides its paragraph
 //                  style's: clear the override, so the style governs.
 
@@ -329,9 +328,6 @@ async function contrast(
   return items;
 }
 
-/** The label the alternative text is kept in. */
-export const ALT_TEXT_LABEL = "x-paged:alt";
-
 async function altText(
   doors: InspectDoors,
   scope: CheckScope,
@@ -351,22 +347,17 @@ async function altText(
   for (const address of candidates) {
     const uri = plain(await doors.objects.get(address, "imageUri"));
     if (typeof uri !== "string" || uri.length === 0) continue;
-    const labels = plain(await doors.objects.get(address, "labels"));
-    const existing =
-      labels && typeof labels === "object"
-        ? (labels as Record<string, unknown>)[ALT_TEXT_LABEL]
-        : undefined;
+    const existing = plain(await doors.objects.get(address, "itemAltText"));
     if (typeof existing === "string" && existing.length > 0) continue;
     items.push({
       id: itemId(),
       address,
-      path: ALT_TEXT_LABEL,
+      path: "itemAltText",
       subject: words.image(uri.split(/[\\/]/).pop() ?? address),
       before: null,
       after: "",
       reason: words.noAltText(),
       rule: "altText",
-      write: { kind: "label", key: ALT_TEXT_LABEL },
       needsValue: true,
     });
   }

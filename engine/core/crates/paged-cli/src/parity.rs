@@ -846,7 +846,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
     OptionMap {
         flags: "preflight",
         host_type: "PreflightOptions",
-        fields: &[("profile", &["profile"]), ("spec", &["print"])],
+        fields: &[("profile", &["profile"]), ("spec", &["print", "design"])],
         unflagged: &[],
         not_options: &[
             ("doc", "the document: paged.open's path"),

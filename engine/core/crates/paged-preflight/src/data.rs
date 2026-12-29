@@ -281,6 +281,7 @@ mod tests {
             )],
             rules: Vec::new(),
             print: None,
+            design: None,
         };
         add_data(&mut report, &apply());
         assert!(!report.ok);

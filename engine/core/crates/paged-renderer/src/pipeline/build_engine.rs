@@ -2192,6 +2192,8 @@ pub(super) fn build_document_inner(
                             if clip.is_some() && Some(m) == clip_member {
                                 continue;
                             }
+                            let figure =
+                                super::figures::begin(spread, m, &mut pages[range.clone()]);
                             emit_one(
                                 m,
                                 spread,
@@ -2210,6 +2212,7 @@ pub(super) fn build_document_inner(
                                 auto_sized_bounds,
                                 symbols,
                             );
+                            super::figures::end(figure, &mut pages[range.clone()]);
                         }
                         if clip.is_some() {
                             for &local_idx in &clip_pages {
@@ -2277,6 +2280,7 @@ pub(super) fn build_document_inner(
                     .push(paged_compose::DisplayCommand::PushClip { path_id, transform });
             }
             for &child in children {
+                let figure = super::figures::begin(spread, child, &mut pages[range.clone()]);
                 emit_one(
                     child,
                     spread,
@@ -2295,6 +2299,7 @@ pub(super) fn build_document_inner(
                     auto_sized_bounds,
                     symbols,
                 );
+                super::figures::end(figure, &mut pages[range.clone()]);
             }
             for &local_idx in host_local_indices {
                 let page_idx = range.start + local_idx;
@@ -2463,6 +2468,7 @@ pub(super) fn build_document_inner(
             {
                 continue;
             }
+            let figure = super::figures::begin(spread, fr, &mut pages[range.clone()]);
             emit_masked(
                 fr,
                 spread,
@@ -2481,6 +2487,7 @@ pub(super) fn build_document_inner(
                 &auto_sized_bounds,
                 &symbol_lists,
             );
+            super::figures::end(figure, &mut pages[range.clone()]);
         }
         spread_frame_spans.push(frame_spans);
     }
@@ -3903,7 +3910,9 @@ pub(super) fn build_document_inner(
     // captures (master frames currently never carry anchored
     // images, but the queue is unified for symmetry).
     for entry in anchored_image_queue {
-        let before = pages[entry.target_page].list.commands.len();
+        let list = &mut pages[entry.target_page].list;
+        let before = list.commands.len();
+        let figure = entry.figure.and_then(|f| list.begin_figure(&f));
         emit_anchored_rect_image(
             &mut pages[entry.target_page],
             &entry.af,
@@ -3920,6 +3929,7 @@ pub(super) fn build_document_inner(
             &mut page_image_caches[entry.target_page],
             decoded_image_cache,
         );
+        pages[entry.target_page].list.end_figure(figure);
         // Engine ADR 1050 — a behind-text float's picture goes under
         // everything on its page, the text blocks waiting for their z-slot
         // moving past it.
@@ -4795,6 +4805,9 @@ pub(super) struct StoryEmitter<'a> {
     /// Engine ADR 1050 — the story's floats (wrapping, behind-text and
     /// non-overlapping anchored objects).
     pub(super) floats: anchored::FloatState,
+    /// Engine ADR 1532 — the figure of the anchored group being drawn, for
+    /// the member that is next.
+    pub(super) group_figure: Option<paged_compose::Figure>,
     /// The footnotes of the paragraph being emitted that no line has
     /// carried yet: `(the anchor's byte in the paragraph's text, the
     /// note)`, in text order. See [`capture_footnotes`].
@@ -5107,6 +5120,7 @@ impl<'a> StoryEmitter<'a> {
             anchored_image_queue: Vec::new(),
             inline_objects: None,
             floats: anchored::FloatState::default(),
+            group_figure: None,
             pending_footnotes: Vec::new(),
             in_segments: false,
             footnote_counter: 0,
@@ -5226,12 +5240,17 @@ impl<'a> StoryEmitter<'a> {
 
     pub(super) fn tag_glyphs(&self, list: &mut DisplayList, on: bool) {
         if let Some(runs) = list.glyph_runs.as_mut() {
-            runs.current = on.then_some(paged_compose::StructKey {
-                story: self.story_ordinal,
-                paragraph: self.paragraph_idx,
-                sub: self.struct_sub,
-                cell: None,
-            });
+            runs.current = on.then(|| self.structure_key());
+        }
+    }
+
+    /// ADR 182 — the paragraph being emitted, in a tagged PDF's structure.
+    pub(super) fn structure_key(&self) -> paged_compose::StructKey {
+        paged_compose::StructKey {
+            story: self.story_ordinal,
+            paragraph: self.paragraph_idx,
+            sub: self.struct_sub,
+            cell: None,
         }
     }
 

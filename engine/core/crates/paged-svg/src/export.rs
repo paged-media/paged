@@ -1162,7 +1162,9 @@ impl<'a> Writer<'a> {
                         i = symbol_end(&list.commands, i);
                     }
                 }
-                DisplayCommand::EndSymbol(_) => {}
+                DisplayCommand::EndSymbol(_)
+                | DisplayCommand::BeginFigure { .. }
+                | DisplayCommand::EndFigure(_) => {}
                 DisplayCommand::DropShadow {
                     path_id,
                     transform,

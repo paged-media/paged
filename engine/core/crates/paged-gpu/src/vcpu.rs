@@ -1290,7 +1290,10 @@ impl Raster<'_> {
                 }
                 // Engine ADR 1039 — a symbol copy draws as the commands
                 // between the markers; the markers draw nothing.
-                DisplayCommand::BeginSymbol { .. } | DisplayCommand::EndSymbol(_) => {}
+                DisplayCommand::BeginSymbol { .. }
+                | DisplayCommand::EndSymbol(_)
+                | DisplayCommand::BeginFigure { .. }
+                | DisplayCommand::EndFigure(_) => {}
                 DisplayCommand::PopClip(_) | DisplayCommand::EndSoftMask(_) => {
                     let floor = self.clip_floor();
                     let surface = self.active();

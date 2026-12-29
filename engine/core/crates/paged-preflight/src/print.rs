@@ -129,7 +129,7 @@ fn sides(r: Rect) -> [f32; 4] {
     [r.y, r.x, r.y + r.h, r.x + r.w]
 }
 
-fn address(id: &ElementId) -> Option<String> {
+pub(crate) fn address(id: &ElementId) -> Option<String> {
     let v = serde_json::to_value(id).ok()?;
     Some(format!("{}:{}", v["kind"].as_str()?, v["id"].as_str()?))
 }
@@ -546,6 +546,7 @@ DocumentBleedInsideOrLeftOffset="8.504" DocumentBleedOutsideOrRightOffset="8.504
         let options = PreflightOptions {
             profile: Some("print".into()),
             print: spec,
+            design: None,
         };
         let r = preflight(&m, &options, &Reports::of_model(&m)).expect("preflight");
         assert_eq!(r.profile, "print");
@@ -599,6 +600,7 @@ DocumentBleedInsideOrLeftOffset="8.504" DocumentBleedOutsideOrRightOffset="8.504
             let options = PreflightOptions {
                 profile: Some("print".into()),
                 print,
+                design: None,
             };
             preflight(&m, &options, &Reports::of_model(&m)).expect("preflight")
         };
@@ -855,6 +857,7 @@ StrokeWeight="0.1" ItemTransform="1 0 0 1 0 0"/>"#;
                     output_intent: want.into(),
                     ..PrintSpec::default()
                 }),
+                design: None,
             };
             let r = preflight(&m, &options, &Reports::of_model(&m)).unwrap();
             r.findings
@@ -876,6 +879,7 @@ StrokeWeight="0.1" ItemTransform="1 0 0 1 0 0"/>"#;
                 &PreflightOptions {
                     profile: profile.map(Into::into),
                     print: Some(PrintSpec::default()),
+                    design: None,
                 },
                 &Reports::of_model(&m),
             )

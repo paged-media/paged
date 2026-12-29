@@ -92,4 +92,10 @@ pub struct LinkSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub master: Option<String>,
+    /// Engine ADR 1532 — what describes the picture: its own alternative
+    /// text, or that of what holds it (a group, the item it is pasted
+    /// into).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub alt_text: Option<String>,
 }

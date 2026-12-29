@@ -471,6 +471,9 @@ impl<'a> Graft<'a> {
             if let Some(name) = src.item_names.get(&source_id).cloned() {
                 dst.item_names.insert(new_id.clone(), name);
             }
+            if let Some(text) = src.alt_texts.get(&source_id).cloned() {
+                dst.alt_texts.insert(new_id.clone(), text);
+            }
             if let Some(children) = src.nested_children.get(&source_id).cloned() {
                 let cloned: Vec<FrameRef> = children
                     .iter()

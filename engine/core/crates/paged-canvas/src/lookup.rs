@@ -137,6 +137,13 @@ pub enum LookupQuery {
     PathCut {
         cut: paged_wire::composite_ops::CutPathAt,
     },
+    /// Engine ADR 1533 — the document's design constraints, measured:
+    /// whether each holds, what was measured on which boxes, and the fix
+    /// that would make it hold. `ids` keeps those.
+    Constraints {
+        #[serde(default)]
+        ids: Option<Vec<String>>,
+    },
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -161,6 +168,7 @@ pub enum LookupAnswer {
     GuideGrid(Option<Vec<paged_wire::composite_ops::PlannedGuide>>),
     ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
     PathCut(Option<[f32; 2]>),
+    Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
 impl CanvasModel {
@@ -204,6 +212,9 @@ impl CanvasModel {
                 self.artboard_grid(*columns, *spacing).unwrap_or_default(),
             ),
             LookupQuery::PathCut { cut } => LookupAnswer::PathCut(self.path_cut_point(cut)),
+            LookupQuery::Constraints { ids } => {
+                LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))
+            }
         }
     }
 }

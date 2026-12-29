@@ -282,6 +282,7 @@ mutation_vocabulary! {
     DeleteItems,
     MergeCells,
     DistributeColumns,
+    RepairConstraint,
     CreateCellStyleFrom,
     CreateGuides,
     MoveSwatchesToGroup,

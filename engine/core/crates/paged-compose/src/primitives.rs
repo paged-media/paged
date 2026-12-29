@@ -380,6 +380,8 @@ mod tests {
             DisplayCommand::BeginSoftMask { transform, .. } => *transform,
             DisplayCommand::BeginSymbol { transform, .. } => *transform,
             DisplayCommand::EndSymbol(transform) => *transform,
+            DisplayCommand::BeginFigure { transform, .. } => *transform,
+            DisplayCommand::EndFigure(transform) => *transform,
             DisplayCommand::BeginMaskedContent(transform) => *transform,
             DisplayCommand::EndSoftMask(transform) => *transform,
         };

@@ -2802,6 +2802,8 @@ pub fn parse_spread_with_provenance(xml: &[u8]) -> Result<(Spread, SpreadProvena
     crate::frame_fitting::crops_to_frame_space(&mut out);
     out.item_names = item_names.clone();
     provenance.item_names = item_names;
+    out.alt_texts = crate::alt_text::texts(xml)?;
+    paged_model::alt_text::lift(&mut out);
     for (guide, page, ours) in page_guides {
         crate::ruler_guide::onto_page(&mut out.guides[guide], &out.pages, page, ours);
     }

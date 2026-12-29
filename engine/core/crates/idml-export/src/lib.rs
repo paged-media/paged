@@ -80,6 +80,7 @@ use std::io::{Cursor, Read, Write};
 
 use paged_scene::{Document, ParsedStory};
 
+mod alt_text;
 pub mod based_on;
 pub mod cell_insets;
 mod clip_groups;
@@ -1393,6 +1394,35 @@ pub(crate) fn write_package(
             })?;
         if new != orig.as_slice() {
             patched.insert(STYLES_SRC.to_string(), new);
+        }
+    }
+
+    // Engine ADR 1532 — the items' alternative texts, over each part as it
+    // stands by now: the source's, a patched or a new one.
+    let spreads = (doc.spreads.iter().map(|s| (&s.src, &s.spread)))
+        .chain(doc.master_spreads.values().map(|m| (&m.src, &m.spread)))
+        .map(|(entry, spread)| (entry.clone(), alt_text::of_spread(spread)));
+    let stories =
+        (doc.stories.iter()).map(|s| (story_entry_src(s), alt_text::of_story(&s.story.paragraphs)));
+    for (entry, texts) in spreads.chain(stories) {
+        let minted = new_entries.iter_mut().find(|(name, _)| *name == entry);
+        let part = match (&minted, patched.get(&entry)) {
+            (Some((_, body)), _) | (None, Some(body)) => body.clone(),
+            (None, None) => match entry_bytes(&mut src, &entry)? {
+                Some(body) => body,
+                None => continue,
+            },
+        };
+        let new = alt_text::rewrite(&part, &texts).map_err(|source| WriteError::Rewrite {
+            entry: entry.clone(),
+            source,
+        })?;
+        match (new, minted) {
+            (Some(new), Some((_, body))) => *body = new,
+            (Some(new), None) => {
+                patched.insert(entry, new);
+            }
+            (None, _) => {}
         }
     }
 

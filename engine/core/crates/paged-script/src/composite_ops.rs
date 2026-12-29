@@ -34,10 +34,11 @@ use paged_wire::{Address, PageId, TextCellAddr};
 /// The functions here, by their name in the `paged` namespace.
 pub(crate) fn functions(
     on_document: fn(Native) -> boa_engine::NativeFunction,
-) -> [(&'static str, boa_engine::NativeFunction, usize); 21] {
+) -> [(&'static str, boa_engine::NativeFunction, usize); 22] {
     [
         ("mergeCells", on_document(merge_cells), 6),
         ("distributeColumns", on_document(distribute_columns), 1),
+        ("repairConstraint", on_document(repair_constraint), 1),
         (
             "createCellStyleFrom",
             on_document(create_cell_style_from),
@@ -100,6 +101,13 @@ fn merge_cells(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult
 fn distribute_columns(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     apply_items(&Mutation::DistributeColumns {
         table_id: read(args, 0, "tableId", ctx)?,
+    })
+}
+
+/// `paged.repairConstraint(constraintId)`.
+fn repair_constraint(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    apply_items(&Mutation::RepairConstraint {
+        constraint_id: read(args, 0, "constraintId", ctx)?,
     })
 }
 

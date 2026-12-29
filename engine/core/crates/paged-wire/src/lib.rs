@@ -2619,6 +2619,12 @@ pub enum Mutation {
     DistributeColumns {
         table_id: String,
     },
+    /// v93 (engine ADR 1533) — move what a design constraint's fix moves
+    /// (the lookup `constraints` shows it first). Refused when no move makes
+    /// it hold: its text has to change, or its frame.
+    RepairConstraint {
+        constraint_id: String,
+    },
     /// v93 (engine ADR 1529) — a cell style from a cell's own formatting.
     CreateCellStyleFrom(composite_ops::CreateCellStyleFrom),
     /// v93 (engine ADR 1529) — a grid of ruler guides on a page.

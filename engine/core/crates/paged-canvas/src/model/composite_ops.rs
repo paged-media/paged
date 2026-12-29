@@ -20,8 +20,8 @@
 //! columns, a guide grid, a guide to another page, swatches into a group,
 //! another master, clipping masks, clear overrides, a live polygon, edits of
 //! several anchors, a cut path, a barcode, styles from a text, a
-//! selection's formatting, the artboard grid, and a template field with its
-//! tag.
+//! selection's formatting, the artboard grid, a template field with its tag,
+//! and what a design constraint's fix moves.
 //!
 //! Each reads the document when it applies and answers the wire operations it
 //! is made of; [`CanvasModel::apply_mutation`] applies those as one batch, so
@@ -39,6 +39,7 @@ use paged_wire::composite_ops::{
     MergeCells, MergedText, MoveSwatchesToGroup, PlacedPage, PlannedGuide, ReplaceMaster,
     SetTemplateField,
 };
+use paged_wire::item_ops::{ItemChange, TransformItems};
 use paged_wire::{Address, TextCellAddr};
 
 use super::item_ops::{self_id, stack_of};
@@ -182,6 +183,7 @@ impl CanvasModel {
             _ if master.is_some() => return None,
             Mutation::MergeCells(m) => self.merge_cells(m),
             Mutation::DistributeColumns { table_id } => self.distribute_columns(table_id),
+            Mutation::RepairConstraint { constraint_id } => self.repair_constraint(constraint_id),
             Mutation::CreateCellStyleFrom(c) => self.create_cell_style_from(c),
             Mutation::CreateGuides(g) => self.create_guides(g),
             Mutation::MoveGuide {
@@ -216,6 +218,34 @@ impl CanvasModel {
                 })
                 .collect()
         }))
+    }
+
+    fn repair_constraint(&self, id: &str) -> Ops {
+        use crate::constraints::{measure, ConstraintFix, ConstraintStatus};
+        let ids = [id.to_string()];
+        let found = measure(self, Some(&ids)).pop();
+        let found = found.ok_or_else(|| format!("repairConstraint: no constraint {id}"))?;
+        match found.fix {
+            Some(ConstraintFix::Move { moves }) => Ok(moves
+                .into_iter()
+                .map(|m| {
+                    let translate = Some([m.dx, m.dy]);
+                    Mutation::TransformItems(TransformItems {
+                        items: vec![m.member],
+                        change: ItemChange {
+                            translate,
+                            ..ItemChange::default()
+                        },
+                        about: None,
+                        each: false,
+                        random: None,
+                    })
+                })
+                .collect()),
+            None if found.status == ConstraintStatus::Holds => Ok(Vec::new()),
+            None => Err(format!("repairConstraint: {id} cannot be measured")),
+            Some(_) => Err(format!("repairConstraint: no move makes {id} hold")),
+        }
     }
 
     // ------------------------------------------------------------ tables

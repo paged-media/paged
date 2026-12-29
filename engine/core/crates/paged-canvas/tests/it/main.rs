@@ -4,6 +4,7 @@
 //! its own process. A new test file goes here and gets a `mod` line below.
 
 mod address_grammar;
+mod alt_text;
 mod amend_mutation;
 mod anchored_effects;
 mod anchored_floats;
@@ -33,6 +34,7 @@ mod clip_groups;
 mod color_settings;
 mod composite_ops;
 mod composition_part;
+mod constraints;
 mod content_controls;
 mod content_gesture;
 mod core_gaps;

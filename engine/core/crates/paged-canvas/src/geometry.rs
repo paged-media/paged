@@ -42,7 +42,7 @@ use crate::SelectionRect;
 /// story's body lines when `cell` is `None`, or one cell's lines when
 /// `cell` is `Some`. Routing both bounds / caret / selection queries
 /// through this keeps the cell path from forking the query machinery.
-fn stream_lines<'a>(
+pub(crate) fn stream_lines<'a>(
     built: &'a BuiltDocument,
     story_id: &str,
     cell: &Option<TextCellAddr>,

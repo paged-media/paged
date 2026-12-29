@@ -311,6 +311,20 @@ fn table_cases(c: &mut Vec<Case>) {
         }
         Mutation::DistributeColumns { table_id }
     }));
+    c.push(paints("RepairConstraint", "geometry", |m| {
+        let label = serde_json::json!({ "v": 1, "data": { "constraints": [{
+            "id": "row", "kind": "align", "members": two(m), "params": { "edge": "left" },
+        }] } });
+        m.apply_mutation(&Mutation::SetDocumentMetadata {
+            key: paged_canvas::constraints::LABEL.into(),
+            value: Some(label.to_string()),
+            caller: None,
+        })
+        .expect("the label");
+        Mutation::RepairConstraint {
+            constraint_id: "row".into(),
+        }
+    }));
     c.push(inert(
         "CreateCellStyleFrom",
         "tables",

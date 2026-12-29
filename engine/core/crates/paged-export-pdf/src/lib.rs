@@ -461,8 +461,9 @@ pub enum PdfArticleMember {
     /// structure key's `story`). A story an earlier member placed is not
     /// placed again.
     Story(u32),
-    /// A graphic: a `Figure` element, with its name as `/Alt`.
-    Figure { alt: Option<String> },
+    /// A graphic: a `Figure` element, with its alternative text, else its
+    /// name, as `/Alt`.
+    Figure { item: String, alt: Option<String> },
 }
 
 /// One PDF bookmark: an outline item going to a page, as InDesign 20.0.1

@@ -30,19 +30,11 @@
 import { formatFixed } from "@paged-media/strings";
 import type { ShellObjectsSurface } from "../catalog/object-model-types";
 
-/** How an item is written. */
-export type ChangeWrite =
-  /** `host.objects` `set` of `path` on `address`. */
-  | { kind: "set" }
-  /** The engine's `setPluginMetadata` on the element (an `x-paged:` label
-   *  the editor owns, such as the alternative text). */
-  | { kind: "label"; key: string };
-
 export interface ChangeItem {
   id: string;
   /** The object it changes (ADR 131). */
   address: string;
-  /** The property path, or the label key for a label write. */
+  /** The property path. */
   path: string;
   /** What it is, in words: a text's first words, an object's kind. */
   subject: string;
@@ -52,7 +44,6 @@ export interface ChangeItem {
   reason: string;
   /** The rule or the source that proposed it. */
   rule: string;
-  write?: ChangeWrite;
   /** The user supplies the value (alternative text): Approve refuses the
    *  item while `after` is empty. */
   needsValue?: boolean;
@@ -70,22 +61,12 @@ export interface ChangeSet {
 /** What applying needs: the object model and the client's write doors. */
 export interface ApplyDoors {
   objects: Pick<ShellObjectsSurface, "batch">;
-  /** A raw write (a label): the client's `mutate`. */
-  mutate(
-    mutation: unknown,
-    options?: { label?: string },
-  ): Promise<{ kind: string }>;
   beginUndoGroup?(options?: { continueSeq?: number | null }): void;
   endUndoGroup?(): Promise<{
     steps: number;
     writes: number;
     lastSeq: number | null;
   } | null>;
-  /** The element a label is written on, from its address. */
-  elementIdOf(address: string): unknown;
-  /** Undo down to the step `seq` (a refused label after the batch applied:
-   *  the approval is all or nothing). */
-  undoTo?(seq: number): Promise<unknown>;
 }
 
 export interface ApplyResult {
@@ -112,9 +93,8 @@ export function applicableItems(
 }
 
 /**
- * Apply the approved items as ONE undo step. The object-model writes are
- * one batch (validated and planned before anything applies: all or
- * nothing); label writes join it through the client's undo group.
+ * Apply the approved items as ONE undo step: one batch of the object model,
+ * validated and planned before anything applies (all or nothing).
  */
 export async function applyChangeSet(
   items: readonly ChangeItem[],
@@ -123,52 +103,18 @@ export async function applyChangeSet(
 ): Promise<ApplyResult> {
   if (items.length === 0)
     return { applied: 0, undoSteps: 0, lastSeq: null, refused: null };
-  const sets = items.filter((i) => (i.write?.kind ?? "set") === "set");
-  const labels = items.filter((i) => i.write?.kind === "label");
   doors.beginUndoGroup?.({});
-  let refused: string | null = null;
-  if (sets.length > 0) {
-    const result = await doors.objects.batch(
-      sets.map((i) => ({
-        op: "set" as const,
-        address: i.address,
-        path: i.path,
-        value: i.after,
-      })),
-      { label },
-    );
-    if (!result.applied) refused = result.reason ?? "refused";
-  }
-  const batchApplied = sets.length > 0 && !refused;
-  if (!refused) {
-    for (const i of labels) {
-      const elementId = doors.elementIdOf(i.address);
-      if (!elementId) {
-        refused = `${i.address}: not an element`;
-        break;
-      }
-      const reply = await doors.mutate(
-        {
-          op: "setPluginMetadata",
-          args: {
-            elementId,
-            key: (i.write as { key: string }).key,
-            value: JSON.stringify({ v: 1, data: { text: String(i.after) } }),
-          },
-        },
-        { label },
-      );
-      if (reply.kind !== "mutationApplied") {
-        refused = `${i.address}: ${reply.kind}`;
-        break;
-      }
-    }
-  }
+  const result = await doors.objects.batch(
+    items.map((i) => ({
+      op: "set" as const,
+      address: i.address,
+      path: i.path,
+      value: i.after,
+    })),
+    { label },
+  );
   const group = (await doors.endUndoGroup?.()) ?? null;
-  // All or nothing: a label refused after the batch landed takes the batch
-  // back (it is the group's one step).
-  if (refused && batchApplied && group?.lastSeq != null && group.steps === 1)
-    await doors.undoTo?.(group.lastSeq);
+  const refused = result.applied ? null : (result.reason ?? "refused");
   return {
     applied: refused ? 0 : items.length,
     undoSteps: group?.steps ?? (refused ? 0 : 1),

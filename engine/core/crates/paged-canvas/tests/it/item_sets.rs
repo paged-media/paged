@@ -47,9 +47,15 @@ const SPREAD: &str = r#"
       <Rectangle Self="n" GeometricBounds="0 0 30 30" ItemTransform="1 0 0 1 5 5"/>
     </Rectangle>"#;
 
-/// A document of these IDML parts: each is a `designmap.xml` content line's
-/// name and body, the namespace said once.
+/// A document of these IDML parts ([`idml_of`]).
 pub(crate) fn package(parts: &[(&str, &str, &str)]) -> CanvasModel {
+    let idml = idml_of(parts);
+    CanvasModel::load("item-sets", &idml, CanvasOptions::default()).expect("load")
+}
+
+/// An IDML of these parts: each is a `designmap.xml` content line's name and
+/// body, the namespace said once.
+pub(crate) fn idml_of(parts: &[(&str, &str, &str)]) -> Vec<u8> {
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
     let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
@@ -70,8 +76,7 @@ pub(crate) fn package(parts: &[(&str, &str, &str)]) -> CanvasModel {
     for (root, src, body) in parts {
         file(src, &format!("<idPkg:{root} {ns}>{body}</idPkg:{root}>"));
     }
-    let idml = zip.finish().unwrap().into_inner();
-    CanvasModel::load("item-sets", &idml, CanvasOptions::default()).expect("load")
+    zip.finish().unwrap().into_inner()
 }
 
 fn load() -> CanvasModel {

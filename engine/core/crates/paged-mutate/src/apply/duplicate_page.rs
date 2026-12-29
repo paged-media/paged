@@ -563,6 +563,7 @@ pub(super) fn fresh_ids(
     rekey(&mut spread.labels, &renamed);
     rekey(&mut spread.page_margins, &renamed);
     rekey(&mut spread.image_metadata, &renamed);
+    rekey(&mut spread.alt_texts, &renamed);
     rekey(&mut spread.nested_children, &renamed);
     rekey(&mut spread.opacity_masks, &renamed);
     for mask in spread.opacity_masks.values_mut() {

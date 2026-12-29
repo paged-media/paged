@@ -437,6 +437,8 @@ pub(crate) fn splice(page: &mut BuiltPage, sym: &BuiltSymbol, place: Transform) 
         transform: place,
     });
     let cmd_base = dst.commands.len() as u32;
+    let figures = dst.figures.len() as u32;
+    dst.figures.extend(src.figures.iter().cloned());
     for cmd in &src.commands {
         let mut c = cmd.clone();
         super::deltas::rebase_path_ids(&mut c, path_base);
@@ -452,6 +454,7 @@ pub(crate) fn splice(page: &mut BuiltPage, sym: &BuiltSymbol, place: Transform) 
             | DisplayCommand::FillPathOverprint { paint, .. }
             | DisplayCommand::StrokePathOverprint { paint, .. } => *paint = remap(*paint),
             DisplayCommand::Image { image_id, .. } => image_id.0 += img,
+            DisplayCommand::BeginFigure { figure, .. } => *figure += figures,
             DisplayCommand::BeginBlendGroup { bounds, .. }
             | DisplayCommand::PushLayer { bounds, .. } => *bounds = rect_through(&place, *bounds),
             _ => {}

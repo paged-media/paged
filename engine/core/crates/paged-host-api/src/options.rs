@@ -848,6 +848,38 @@ pub struct PreflightOptions {
     /// What the printer asks for, for the `print` profile; absent, sheet-fed
     /// offset on coated paper ([`PrintSpec::default`]).
     pub print: Option<PrintSpec>,
+    /// What text is held to, for the `design` profile (absent:
+    /// [`DesignSpec::default`]).
+    pub design: Option<DesignSpec>,
+}
+
+/// What the `design` preflight profile holds text to (engine ADR 1533). A
+/// field left out keeps its default.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DesignSpec {
+    /// Text below this size is found, in points.
+    pub min_text_pt: f32,
+    /// Look for small text only in paragraphs whose style has this in its
+    /// name, in either case.
+    pub style_contains: String,
+    /// The least contrast of text with what is behind it (WCAG 2.2).
+    pub min_contrast: f32,
+    /// From this size on, `large_contrast` is enough.
+    pub large_text_pt: f32,
+    pub large_contrast: f32,
+}
+
+impl Default for DesignSpec {
+    fn default() -> DesignSpec {
+        DesignSpec {
+            min_text_pt: 8.0,
+            style_contains: String::new(),
+            min_contrast: 4.5,
+            large_text_pt: 18.0,
+            large_contrast: 3.0,
+        }
+    }
 }
 
 /// A printer's specification: what the `print` preflight profile checks a

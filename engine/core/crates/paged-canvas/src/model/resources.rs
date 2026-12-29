@@ -20,6 +20,7 @@
 //! coverage and the document meta.
 
 use super::*;
+use paged_model::FrameRef;
 
 impl CanvasModel {
     /// SDK Phase 5 (v1 sweep) — list every placed-image link in the
@@ -45,7 +46,8 @@ impl CanvasModel {
                        meta: Option<&paged_model::ImageMetadata>,
                        image_transform: Option<[f32; 6]>,
                        effective_ppi: Option<f32>,
-                       master: Option<&str>| {
+                       master: Option<&str>,
+                       alt_text: Option<String>| {
             LinkSummary {
                 status: if missing.contains(&self_id) {
                     "missing"
@@ -67,6 +69,7 @@ impl CanvasModel {
                 image_transform,
                 embedded,
                 master: master.map(str::to_string),
+                alt_text,
             }
         };
         // Engine ADR 1313 (UX audit F-43) — a picture whose bytes live in
@@ -92,34 +95,35 @@ impl CanvasModel {
             let frames = spread
                 .rectangles
                 .iter()
-                .map(|f| {
+                .enumerate()
+                .map(|(i, f)| {
                     let p = (
                         &f.self_id,
                         &f.image_link,
                         &f.image_bytes,
                         f.image_item_transform,
                     );
-                    (p, f.bounds, f.item_transform, "Rectangle")
+                    (p, f.bounds, f.item_transform, FrameRef::Rectangle(i))
                 })
-                .chain(spread.ovals.iter().map(|f| {
+                .chain(spread.ovals.iter().enumerate().map(|(i, f)| {
                     let p = (
                         &f.self_id,
                         &f.image_link,
                         &f.image_bytes,
                         f.image_item_transform,
                     );
-                    (p, f.bounds, f.item_transform, "Oval")
+                    (p, f.bounds, f.item_transform, FrameRef::Oval(i))
                 }))
-                .chain(spread.polygons.iter().map(|f| {
+                .chain(spread.polygons.iter().enumerate().map(|(i, f)| {
                     let p = (
                         &f.self_id,
                         &f.image_link,
                         &f.image_bytes,
                         f.image_item_transform,
                     );
-                    (p, f.bounds, f.item_transform, "Polygon")
+                    (p, f.bounds, f.item_transform, FrameRef::Polygon(i))
                 }));
-            for ((self_id, link, bytes, image_t), bounds, item_t, kind) in frames {
+            for ((self_id, link, bytes, image_t), bounds, item_t, slot) in frames {
                 let Some(self_id) = self_id.clone() else {
                     continue;
                 };
@@ -130,8 +134,14 @@ impl CanvasModel {
                         .is_none()
                         .then(|| self.placed_ppi(&self_id, bounds, item_t, image_t))
                         .flatten();
+                    let kind = match slot {
+                        FrameRef::Oval(_) => "Oval",
+                        FrameRef::Polygon(_) => "Polygon",
+                        _ => "Rectangle",
+                    };
+                    let alt = super::item_ops::description_of(spread, slot).map(str::to_string);
                     out.push(summary(
-                        self_id, kind, uri, embedded, meta, image_t, ppi, master,
+                        self_id, kind, uri, embedded, meta, image_t, ppi, master, alt,
                     ));
                 }
             }
@@ -142,9 +152,14 @@ impl CanvasModel {
         // it under the frame's own id, so it is listed with the same
         // status. Left out, a placeholder painted in the text never
         // reached the Links or Publication health panels.
-        type Anchored = (String, String, bool, Option<[f32; 6]>);
-        fn anchored_links(frames: &[paged_model::AnchoredFrame], out: &mut Vec<Anchored>) {
+        type Anchored = (String, String, bool, Option<[f32; 6]>, Option<String>);
+        fn anchored_links(
+            frames: &[paged_model::AnchoredFrame],
+            around: Option<&str>,
+            out: &mut Vec<Anchored>,
+        ) {
             for af in frames {
+                let alt = af.alt_text.as_deref().or(around);
                 if let Some(id) = af.self_id.clone() {
                     let found = match (&af.image_link, &af.image_bytes) {
                         (Some(uri), bytes) => Some((uri.clone(), bytes.is_some())),
@@ -152,14 +167,15 @@ impl CanvasModel {
                         (None, None) => None,
                     };
                     if let Some((uri, embedded)) = found {
-                        out.push((id, uri, embedded, af.image_item_transform));
+                        let alt = alt.map(str::to_string);
+                        out.push((id, uri, embedded, af.image_item_transform, alt));
                     }
                 }
-                anchored_links(&af.children, out);
+                anchored_links(&af.children, alt, out);
             }
         }
         fn walk(para: &paged_model::Paragraph, out: &mut Vec<Anchored>) {
-            anchored_links(&para.anchored_frames, out);
+            anchored_links(&para.anchored_frames, None, out);
             for cell in para.table.iter().flat_map(|t| t.cells.iter()) {
                 for inner in &cell.paragraphs {
                     walk(inner, out);
@@ -172,7 +188,7 @@ impl CanvasModel {
                 walk(para, &mut anchored);
             }
         }
-        for (id, uri, embedded, transform) in anchored {
+        for (id, uri, embedded, transform, alt) in anchored {
             out.push(summary(
                 id,
                 "Rectangle",
@@ -182,6 +198,7 @@ impl CanvasModel {
                 transform,
                 None,
                 None,
+                alt,
             ));
         }
         out

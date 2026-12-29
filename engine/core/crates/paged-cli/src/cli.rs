@@ -184,21 +184,25 @@ pub enum Command {
     /// links, missing fonts, overset text, unresolved variables) and the
     /// engine's own render findings and a template's findings; `print`,
     /// those and what a printer asks for (output intent, bleed, safety
-    /// margin, resolution, ink limit, thin lines) — and print the
-    /// findings. A rule this document cannot be checked by is listed as
+    /// margin, resolution, ink limit, thin lines); `design`, those and
+    /// the document's own design constraints, small and faint text, sizes
+    /// that depart from their style and pictures without an alternative
+    /// text — and print the findings. A rule this document cannot be checked by is listed as
     /// unavailable, with why. A finished PDF is read back instead: its
     /// boxes, fonts, picture resolution and output intent, and where it
     /// breaks the PDF/X level it declares.
     Preflight {
         /// IDML or `.paged` document, or a finished PDF.
         doc: PathBuf,
-        /// The profile: basic, contract or print (default `basic`; `print`
-        /// with `--spec`).
+        /// The profile: basic, contract, print or design (default `basic`;
+        /// `print` with `--spec`).
         #[arg(long)]
         profile: Option<String>,
         /// The printer's specification, a JSON file: outputIntent, bleedPt,
         /// safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors.
         /// What it leaves out is as for sheet-fed offset on coated paper.
+        /// With `--profile design`, what text is held to: minTextPt,
+        /// styleContains, minContrast, largeTextPt, largeContrast.
         #[arg(long, value_name = "FILE")]
         spec: Option<PathBuf>,
         /// Fail (exit 1) when there is an error.

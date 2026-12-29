@@ -90,6 +90,34 @@ fn distribute_columns() {
 }
 
 #[test]
+fn repair_constraint() {
+    covers!("script:paged.repairConstraint");
+    let (mut m, pid, _, _) = with_story("Row");
+    let [a, b] = <[String; 2]>::try_from(rectangles(&mut m, &pid, 2)).unwrap();
+    let members = [&a, &b].map(|at| at.split_once(':').expect("an address").1);
+    let label = serde_json::json!({ "v": 1, "data": { "constraints": [{
+        "id": "row", "kind": "align", "params": { "edge": "left" },
+        "members": members.map(|id| serde_json::json!({ "kind": "rectangle", "id": id })),
+    }] } });
+    let key = paged_canvas::constraints::LABEL;
+    m.apply_mutation(&paged_canvas::channel::Mutation::SetDocumentMetadata {
+        key: key.into(),
+        value: Some(label.to_string()),
+        caller: None,
+    })
+    .expect("the label");
+    let read = |m: &mut CanvasModel| {
+        let all = json_of(&ok(m, "paged.lookup({ kind: 'constraints' })"));
+        all["answer"][0]["status"].as_str().map(str::to_string)
+    };
+    assert_eq!(read(&mut m).as_deref(), Some("broken"));
+    writes(&mut m, "paged.repairConstraint('row')", "true");
+    assert_eq!(read(&mut m).as_deref(), Some("holds"));
+    refuses(&mut m, "paged.repairConstraint('row')", "true");
+    throws(&mut m, "paged.repairConstraint('none')", "repairConstraint");
+}
+
+#[test]
 fn create_cell_style_from() {
     covers!("script:paged.createCellStyleFrom");
     let (mut m, _, tid) = table();
