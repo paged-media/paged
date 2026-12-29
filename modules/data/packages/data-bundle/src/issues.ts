@@ -14,6 +14,7 @@ import type {
   DataIssue,
   Diagnostic,
   ElementId,
+  LinkSummary,
 } from "@paged-media/plugin-api";
 import { t as tr } from "@paged-media/strings";
 

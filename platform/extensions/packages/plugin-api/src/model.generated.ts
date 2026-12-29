@@ -990,6 +990,7 @@ export interface ModelFrameProperties {
   elementVisible: boolean;
   elementLocked: boolean;
   itemName: string | null;
+  itemAltText: string | null;
   imageUri: string;
   label: string;
   groupTransform: [number, number, number, number, number, number] | null;
@@ -1407,6 +1408,7 @@ export interface ModelFrameWrites {
   elementVisible: boolean;
   elementLocked: boolean;
   itemName: string | null;
+  itemAltText: string | null;
   imageUri: ModelObjectArgument;
   label: string;
   groupTransform: [number, number, number, number, number, number] | null;

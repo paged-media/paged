@@ -99,10 +99,7 @@ export interface PdfDocumentFacts {
   print: PrintOutputFacts;
   pages: readonly PdfPageFacts[] | null;
   fonts: ReadonlyArray<{ family: string; isMissing?: boolean }> | null;
-  links: ReadonlyArray<{
-    status?: string | null;
-    belowPpi?: number | null;
-  }> | null;
+  links: ReadonlyArray<Pick<LinkSummary, "status" | "belowPpi">> | null;
   oversetStories: number | null;
   /** Whether any text is set. The engine lists only the families the text
    *  names: text without one is set in the default font, which the list
@@ -501,7 +498,7 @@ export function pdfPreviewFacts(
       : t(M.colorPlain, { standard, policy }),
   });
   const fonts = doc.fonts;
-  const missing = (fonts ?? []).filter((f) => f.isMissing).length;
+  const missing = outputProblems({ fonts }).missingFonts ?? 0;
   facts.push({
     id: "fonts",
     label: t(M.fonts),

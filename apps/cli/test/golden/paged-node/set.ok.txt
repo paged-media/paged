@@ -17,6 +17,12 @@ $ paged-node set <TMP>/fixture.paged rectangle:urect frameStrokeWeight 2mm -o <T
         "usp"
       ],
       "minted": [],
+      "changedIds": [
+        {
+          "kind": "rectangle",
+          "id": "urect"
+        }
+      ],
       "appliedSeq": 1
     }
   },

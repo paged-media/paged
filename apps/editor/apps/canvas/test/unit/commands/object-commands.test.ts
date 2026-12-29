@@ -527,25 +527,23 @@ describe("Make / release clipping mask, edit its contents", () => {
     ),
   ];
 
-  test("Make: ONE clip group of the selection, the topmost clipping, and the group is selected", async () => {
+  test("Make: ONE operation on the selection, and the clip group is selected", async () => {
     covers("command:paged.object.makeClippingMask");
     const h = objects({
       tree: flat(),
       selection: [A, C, B],
-      mutate: (m) => (m.op === "createGroup" ? appliedWith(G) : undefined),
+      mutate: (m) => (m.op === "makeClippingMask" ? appliedWith(G) : undefined),
     });
     await h.invoke("paged.object.makeClippingMask");
+    // Which one clips (the topmost) is the engine's to say.
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "createGroup",
-        args: { memberIds: [A, B, C], clip: true },
-      },
+      { op: "makeClippingMask", args: { items: [A, C, B] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([G]);
   });
 
-  test("Make: a group can be clipped; a grouped object, one object or a text frame on top are refused", async () => {
+  test("Make: a group can be clipped; what the engine refuses is said and the selection stays", async () => {
     covers("command:paged.object.makeClippingMask");
     const withGroup = objects({
       tree: [
@@ -555,32 +553,19 @@ describe("Make / release clipping mask, edit its contents", () => {
     });
     await withGroup.invoke("paged.object.makeClippingMask");
     expect(withGroup.fake.mutations()).toEqual([
-      { op: "createGroup", args: { memberIds: [G, C], clip: true } },
+      { op: "makeClippingMask", args: { items: [G, C] } },
     ]);
-    const cases: Array<[ElementId[], RegExp, ReturnType<typeof flat>]> = [
-      [[A], /needs two or more objects/, flat()],
-      [
-        [A, T],
-        /the topmost object, text frame uT, cannot be a clipping path/,
-        [spread(page(leaf("rectangle", "uA"), leaf("textFrame", "uT")))],
-      ],
-      [
-        [A, C],
-        /rectangle uA is inside group uG/,
-        [
-          spread(
-            page(group("uG", leaf("rectangle", "uA")), leaf("oval", "uC")),
-          ),
-        ],
-      ],
-    ];
-    for (const [selection, reason, tree] of cases) {
-      const h = objects({ tree, selection });
-      await h.invoke("paged.object.makeClippingMask");
-      expect(h.fake.mutations()).toEqual([]);
-      expect(h.reports).toHaveLength(1);
-      expect(h.reports[0][1]).toMatch(reason);
-    }
+    // One object, a path no engine clips with, a grouped object: the engine
+    // refuses them (engine ADR 1529) and its reason is said.
+    const h = objects({
+      tree: flat(),
+      selection: [A, T],
+      mutate: () => refused("text frame uT cannot be a clipping path"),
+    });
+    await h.invoke("paged.object.makeClippingMask");
+    expect(h.reports).toHaveLength(1);
+    expect(h.reports[0]![1]).toMatch(/text frame uT cannot be a clipping path/);
+    expect(h.selection()).toEqual([A, T]);
   });
 
   test("Make: the empty selection and content addresses do nothing", async () => {
@@ -599,14 +584,14 @@ describe("Make / release clipping mask, edit its contents", () => {
       const h = objects({ tree: clipped(), selection });
       await h.invoke("paged.object.releaseClippingMask");
       expect(h.fake.mutations()).toEqual([
-        { op: "dissolveGroup", args: { groupId: "uG" } },
+        { op: "releaseClippingMask", args: { items: selection } },
       ]);
       expectOneCommit(h.fake);
       expect(h.selection()).toEqual([A, B, C]);
     }
   });
 
-  test("Release: a frame's pasted-in content pops out beneath it, in ONE batch", async () => {
+  test("Release: a frame's pasted-in content pops out beneath it, in ONE operation", async () => {
     covers("command:paged.object.releaseClippingMask");
     const inside = id("rectangle", "uIn");
     const tree = [
@@ -620,20 +605,7 @@ describe("Make / release clipping mask, edit its contents", () => {
     const h = objects({ tree, selection: [C] });
     await h.invoke("paged.object.releaseClippingMask");
     expect(h.fake.mutations()).toEqual([
-      {
-        op: "batch",
-        args: {
-          ops: [
-            { op: "releaseFrom", args: { childId: inside } },
-            // C sat at index 2 of [A, B, C]: the released item lands at 2,
-            // directly beneath it.
-            {
-              op: "reorderElement",
-              args: { elementId: inside, to: { index: 2 } },
-            },
-          ],
-        },
-      },
+      { op: "releaseClippingMask", args: { items: [C] } },
     ]);
     expectOneCommit(h.fake);
     expect(h.selection()).toEqual([inside, C]);

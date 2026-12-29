@@ -229,21 +229,8 @@ describe("a guide on a spread", () => {
     };
     expect(await drag((gd) => gd.beginMove(placed), x, 100)).toEqual([
       {
-        op: "batch",
-        args: {
-          ops: [
-            {
-              op: "insertGuide",
-              args: {
-                spreadId: "s2",
-                pageIndex: 1,
-                orientation: "vertical",
-                position: 72,
-              },
-            },
-            { op: "deleteGuide", args: { guideId: "Guide/s2/0" } },
-          ],
-        },
+        op: "moveGuide",
+        args: { guideId: "Guide/s2/0", position: 72, page: "p3" },
       },
     ]);
   });

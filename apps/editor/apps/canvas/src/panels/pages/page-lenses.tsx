@@ -62,6 +62,7 @@ import {
   usePublicationIssues,
   type PageNoun,
   type PublicationIssue,
+  outputProblems,
 } from "@paged-media/shell";
 import type {
   ElementId,
@@ -930,7 +931,7 @@ export function IssuesLens({ query, actions }: LensProps) {
   ).filter((p) =>
     matches(query, String(p.pageIndex + 1), pages[p.pageIndex]?.name),
   );
-  const missingFonts = fonts.filter((f) => f.isMissing).length;
+  const missingFonts = outputProblems({ fonts }).missingFonts ?? 0;
   const summary = (p: PageIssues) =>
     [
       p.missingLinks.length > 0

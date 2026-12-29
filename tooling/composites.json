@@ -153,12 +153,6 @@
       "why": "wraps one operation as one named undo step (the object model's batch)"
     },
     {
-      "file": "apps/editor/apps/canvas/src/constraints/fixes.ts",
-      "in": "applyMoveFix",
-      "kind": "ui",
-      "why": "each member of the plan by its own distance"
-    },
-    {
       "file": "apps/editor/apps/canvas/src/control-bar/contexts/cell-range.tsx",
       "in": "CellWeight",
       "kind": "ui",

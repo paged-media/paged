@@ -589,6 +589,9 @@ export function coversDoor(
         case "reorderElement":
           covers("script:paged.reorderElement");
           return;
+        case "repairConstraint":
+          covers("script:paged.repairConstraint");
+          return;
         case "replaceFont":
           covers("script:paged.replaceFont");
           return;

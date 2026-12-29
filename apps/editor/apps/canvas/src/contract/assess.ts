@@ -36,6 +36,7 @@ import {
   type EngineFinding,
   type PrintOutputFacts,
   type ReadinessFix,
+  outputProblems,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
@@ -146,7 +147,8 @@ export interface ContractFacts {
   }> | null;
   fonts: ReadonlyArray<{ family: string; isMissing?: boolean }> | null;
   links: ReadonlyArray<{
-    status?: string | null;
+    status?: string;
+    belowPpi?: number;
     effectivePpi?: number | null;
     colorspace?: string | null;
     element?: ElementId | null;
@@ -455,7 +457,7 @@ export function detectedValues(
     rgbImages: (facts.links ?? []).filter((l) =>
       /rgb/i.test(l.colorspace ?? ""),
     ).length,
-    missingFonts: (facts.fonts ?? []).filter((f) => f.isMissing).length,
+    missingFonts: outputProblems({ fonts: facts.fonts }).missingFonts ?? 0,
     emptyRequiredFields: facts.emptyRequiredFields,
     dataIssues: facts.dataIssues,
   };

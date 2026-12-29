@@ -266,9 +266,9 @@ describe("Find → Results: scope and eligibility", () => {
     await h.click(replace);
     await until(h, () => q("[data-replace-review]") === null, "the replace");
 
-    // One batch, five replacements; the three passed by are as they were.
+    // One operation, five replacements; the three passed by are as they were.
     const written = h.mutations(from);
-    expect(written.map((m) => m.op)).toEqual(["batch"]);
+    expect(written.map((m) => m.op)).toEqual(["findReplace"]);
     expect(await storyText(h, h.scene.thread)).toBe(
       [
         "Press the crease flat",

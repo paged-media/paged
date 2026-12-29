@@ -51,15 +51,16 @@ describe("Links panel: states", () => {
     expect(seamButtons(h.root)).toEqual([]);
   });
 
-  test("a missing link: the file name, its page, its state and resolution, the missing badge", async () => {
+  test("a missing link: the file name, its page, its state, the missing badge", async () => {
     covers("panel:paged.links");
     const h = await mount();
     expect(rows(h.root)).toEqual([
       {
         key: STRUCTURE.imageFrame.id,
         primary: "photo.jpg",
-        // The fixture names its pages by their ids.
-        secondary: "p. sp1 · File missing · 72 ppi",
+        // The fixture names its pages by their ids. Nothing measured the
+        // picture: its file is missing and carries no resolution.
+        secondary: "p. sp1 · File missing",
         badge: "missing",
         selected: false,
       },

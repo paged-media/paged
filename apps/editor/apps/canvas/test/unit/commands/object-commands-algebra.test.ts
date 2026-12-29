@@ -263,6 +263,7 @@ describe("paged.object — delete, against a recorded client", () => {
           sent.push(m);
           return { kind: "mutationApplied", payload: {} };
         },
+        sceneTree: async () => [],
       },
       getSelection: () => [rect("x"), g("g1"), cell],
       setSelection: async (ids: ElementId[]) => {

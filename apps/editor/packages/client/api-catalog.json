@@ -210,7 +210,7 @@
         {
           "name": "CanvasClient.newBlankDocument",
           "kind": "method",
-          "signature": "async newBlankDocument(widthPt: number, heightPt: number, font?: Uint8Array, layout?: { pages?: number; facingPages?: boolean }): Promise<DocumentHandle>",
+          "signature": "async newBlankDocument(widthPt: number, heightPt: number, font?: Uint8Array, layout?: { pages?: number; facingPages?: boolean; setup?: PageSetup }): Promise<DocumentHandle>",
           "summary": "File ▸ New — replace the active document with a freshly-minted EMPTY one at `widthPt` × `heightPt` (points)."
         },
         {
@@ -1325,6 +1325,24 @@
           "summary": null
         },
         {
+          "name": "ConstraintBox",
+          "kind": "type",
+          "signature": "ConstraintBox",
+          "summary": null
+        },
+        {
+          "name": "ConstraintFix",
+          "kind": "type",
+          "signature": "ConstraintFix",
+          "summary": null
+        },
+        {
+          "name": "ConstraintResult",
+          "kind": "type",
+          "signature": "ConstraintResult",
+          "summary": null
+        },
+        {
           "name": "Constraints",
           "kind": "type",
           "signature": "Constraints",
@@ -2051,9 +2069,75 @@
           "summary": null
         },
         {
+          "name": "BoxAnchor",
+          "kind": "type",
+          "signature": "BoxAnchor",
+          "summary": null
+        },
+        {
           "name": "BreakKind",
           "kind": "type",
           "signature": "BreakKind",
+          "summary": null
+        },
+        {
+          "name": "CreateParagraphStyleFrom",
+          "kind": "type",
+          "signature": "CreateParagraphStyleFrom",
+          "summary": null
+        },
+        {
+          "name": "CutPathAt",
+          "kind": "type",
+          "signature": "CutPathAt",
+          "summary": null
+        },
+        {
+          "name": "FindReplace",
+          "kind": "type",
+          "signature": "FindReplace",
+          "summary": null
+        },
+        {
+          "name": "FormatText",
+          "kind": "type",
+          "signature": "FormatText",
+          "summary": null
+        },
+        {
+          "name": "InsertBarcode",
+          "kind": "type",
+          "signature": "InsertBarcode",
+          "summary": null
+        },
+        {
+          "name": "AnchorEdit",
+          "kind": "type",
+          "signature": "AnchorEdit",
+          "summary": null
+        },
+        {
+          "name": "ItemPolicy",
+          "kind": "type",
+          "signature": "ItemPolicy",
+          "summary": null
+        },
+        {
+          "name": "PageSetup",
+          "kind": "type",
+          "signature": "PageSetup",
+          "summary": null
+        },
+        {
+          "name": "PlannedGuide",
+          "kind": "type",
+          "signature": "PlannedGuide",
+          "summary": null
+        },
+        {
+          "name": "RedefineStyle",
+          "kind": "type",
+          "signature": "RedefineStyle",
           "summary": null
         },
         {

@@ -26,7 +26,10 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "bun:test";
 
-import type { DocumentChangeEvent } from "@paged-media/plugin-api";
+import type {
+  DocumentChangeEvent,
+  MutationInput,
+} from "@paged-media/plugin-api";
 
 import {
   anchorGeometry,
@@ -473,9 +476,9 @@ function world(initial: CellThreadInfo[], real?: SheetEngine) {
         }
         return out as readonly unknown[] as readonly T[];
       },
-      mutate: async (m: Mutation) => {
+      mutate: async (m: MutationInput) => {
         try {
-          applyOne(m);
+          applyOne(m as Mutation);
         } catch (err) {
           return { applied: false, error: String(err) };
         }
