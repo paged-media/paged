@@ -38,6 +38,26 @@ use crate::edit::{CellRunEdit, EditSet, ParaEdit, RunEdit, RunFormat, RunPiece, 
 
 /// Diff two lowerings into the edits needed to turn `base` into `edited`.
 pub fn diff(base: &LoweredDoc, edited: &LoweredDoc, bindings: &DocxBindings) -> EditSet {
+    let keys =
+        |doc: &LoweredDoc| -> Vec<String> { doc.story.blocks.iter().map(block_key).collect() };
+    let steps = lcs_align(&keys(base), &keys(edited));
+    diff_along(base, edited, steps, bindings)
+}
+
+/// [`diff`] for two lowerings whose blocks are the same ones, one by one
+/// (the line-up, [`crate::lineup`], has said which is which).
+pub fn diff_in_place(base: &LoweredDoc, edited: &LoweredDoc, bindings: &DocxBindings) -> EditSet {
+    let blocks = base.story.blocks.len().min(edited.story.blocks.len());
+    let steps = (0..blocks).map(|b| Align::Match(b, b)).collect();
+    diff_along(base, edited, steps, bindings)
+}
+
+fn diff_along(
+    base: &LoweredDoc,
+    edited: &LoweredDoc,
+    steps: Vec<Align>,
+    bindings: &DocxBindings,
+) -> EditSet {
     let mut runs = Vec::new();
     let mut structural: Vec<StructuralEdit> = Vec::new();
     let mut cells: Vec<CellRunEdit> = Vec::new();
@@ -48,11 +68,9 @@ pub fn diff(base: &LoweredDoc, edited: &LoweredDoc, bindings: &DocxBindings) -> 
     // survivors' own `<w:p>` nodes intact; index-pairing would rewrite the wrong
     // node and destroy the trailing one (its `<w:pPr>`, rsids and unmodelled
     // children) — correct text, wrong source node.
-    let bkeys: Vec<String> = base.story.blocks.iter().map(block_key).collect();
-    let ekeys: Vec<String> = edited.story.blocks.iter().map(block_key).collect();
     let mut pairs: Vec<(usize, usize)> = Vec::new();
     let mut anchor: Option<usize> = None;
-    for step in lcs_align(&bkeys, &ekeys) {
+    for step in steps {
         match step {
             Align::Match(bi, ei) => {
                 anchor = Some(bi);
@@ -78,11 +96,13 @@ pub fn diff(base: &LoweredDoc, edited: &LoweredDoc, bindings: &DocxBindings) -> 
                             )
                         })
                         .unwrap_or_default();
+                    let token = ep.para_style_id.as_deref();
+                    let (_, para_style) = effective_para_props(token, edited, bindings);
                     structural.push(StructuralEdit::InsertParagraph {
                         block: a,
                         text,
                         props,
-                        para_style: ep.para_style_id.clone(),
+                        para_style,
                         rstyle,
                     });
                 }
@@ -320,13 +340,11 @@ pub(crate) fn effective_para_props(
     if let Some(style_id) = bindings.para_token_to_style_id.get(token) {
         return (docx_core::ParaProps::default(), Some(style_id.clone()));
     }
+    // A part of a paragraph with a break in it stands on the paragraph's own
+    // synthesized style.
     if let Some(style) = doc.styles.iter().find(|s| s.id == token) {
-        let props = invert_para_props(&style.props);
-        let pstyle = style
-            .based_on
-            .as_deref()
-            .and_then(|b| bindings.para_token_to_style_id.get(b).cloned());
-        return (props, pstyle);
+        let (props, pstyle) = down_to_word(style, doc, &bindings.para_token_to_style_id);
+        return (invert_para_props(&props), pstyle);
     }
     (docx_core::ParaProps::default(), None)
 }
@@ -1061,14 +1079,34 @@ fn effective_props_at(
             apply_overrides(&mut props, &style.props, size_pt, doc);
             return (props, rstyle);
         }
-        let props = invert_props(&style.props, size_pt, doc);
-        let rstyle = style
-            .based_on
-            .as_deref()
-            .and_then(|b| bindings.char_token_to_style_id.get(b).cloned());
-        return (props, rstyle);
+        let (props, rstyle) = down_to_word(style, doc, &bindings.char_token_to_style_id);
+        return (invert_props(&props, size_pt, doc), rstyle);
     }
     (RunProps::default(), None)
+}
+
+/// The properties of a synthesized style with those of the synthesized ones
+/// it stands on, the nearest last, and the Word style under them.
+fn down_to_word(
+    style: &docx_lower::ir::LoweredStyle,
+    doc: &LoweredDoc,
+    word: &HashMap<String, String>,
+) -> (Vec<StyleProp>, Option<String>) {
+    let mut chain = vec![style];
+    let mut under = style.based_on.as_deref();
+    while let Some(token) = under.filter(|_| chain.len() < doc.styles.len()) {
+        if let Some(id) = word.get(token) {
+            let props = chain.iter().rev().flat_map(|s| s.props.iter().cloned());
+            return (props.collect(), Some(id.clone()));
+        }
+        let Some(style) = doc.styles.iter().find(|s| s.id == token) else {
+            break;
+        };
+        chain.push(style);
+        under = style.based_on.as_deref();
+    }
+    let props = chain.iter().rev().flat_map(|s| s.props.iter().cloned());
+    (props.collect(), None)
 }
 
 /// The token prefix of the character styles the overlay makes for a run

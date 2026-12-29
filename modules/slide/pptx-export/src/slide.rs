@@ -135,7 +135,7 @@ pub struct Shared<'a> {
     /// The document's media parts (`paged/core/media/…`, engine ADR 1027),
     /// by container path: a movie or sound made in the editor is written
     /// from them (slide ADR 718).
-    pub doc_media: Option<&'a BTreeMap<String, Vec<u8>>>,
+    pub doc_media: Option<&'a paged_store::BlobParts>,
     /// Media parts written for them, by container path, and the last
     /// `mediaN` number.
     pub media_files: RefCell<(BTreeMap<String, String>, u32)>,
@@ -2089,7 +2089,7 @@ impl<'a> Writer<'a, '_> {
                             .unwrap_or("bin");
                         let p = format!("ppt/media/media{}.{ext}", f.1);
                         f.0.insert(path.clone(), p.clone());
-                        self.media.borrow_mut().push((p.clone(), bytes.clone()));
+                        self.media.borrow_mut().push((p.clone(), bytes.to_vec()));
                         p
                     }
                 };

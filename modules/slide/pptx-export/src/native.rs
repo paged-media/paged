@@ -53,7 +53,7 @@ pub fn read(paged: &[u8]) -> Result<Document, String> {
 pub struct Held {
     pub document: Document,
     /// By container path ([`media_parts`]).
-    pub media: BTreeMap<String, Vec<u8>>,
+    pub media: paged_store::BlobParts,
 }
 
 impl Held {
@@ -68,21 +68,8 @@ impl Held {
 
 /// A `.paged` container's media parts (`paged/core/media/…`, engine ADR
 /// 1027), by container path. Empty when the container does not read.
-pub fn media_parts(paged: &[u8]) -> BTreeMap<String, Vec<u8>> {
-    let Ok(entries) = paged_ooxml::opc::read_zip(paged, 2 << 30) else {
-        return BTreeMap::new();
-    };
-    entries
-        .into_iter()
-        .filter_map(|e| match e {
-            paged_ooxml::opc::ZipEntry::File { name, bytes }
-                if name.starts_with(paged_model::media::MEDIA_PART_PREFIX) =>
-            {
-                Some((name, bytes))
-            }
-            _ => None,
-        })
-        .collect()
+pub fn media_parts(paged: &[u8]) -> paged_store::BlobParts {
+    paged_store::package::parts_below(paged, paged_model::media::MEDIA_PART_PREFIX)
 }
 
 /// A shape's click action as the importer labelled it.

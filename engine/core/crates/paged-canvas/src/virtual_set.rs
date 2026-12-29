@@ -1793,15 +1793,7 @@ impl CanvasModel {
                     // The cell's text, read-only, as a story's `text`
                     // reads: its paragraphs joined by `\n`, the separator
                     // a cell-addressed `insertText` splits on.
-                    "text" => {
-                        return Ok(Value::Text(
-                            c.paragraphs
-                                .iter()
-                                .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect::<String>())
-                                .collect::<Vec<_>>()
-                                .join("\n"),
-                        ))
-                    }
+                    "text" => return Ok(Value::Text(paged_wire::content::cell_text(c))),
                     // The cell's paragraphs as the story-content read gives
                     // a story's (`StoryContent.paragraphs`: each paragraph's
                     // style and runs, a run's text, character style and
@@ -1811,7 +1803,7 @@ impl CanvasModel {
                         let paras: Vec<_> = c
                             .paragraphs
                             .iter()
-                            .map(crate::model::paragraph_content)
+                            .map(paged_wire::content::paragraph_content)
                             .collect();
                         return Ok(Value::Text(
                             serde_json::to_string(&paras).unwrap_or_else(|_| "[]".into()),

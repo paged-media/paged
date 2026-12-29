@@ -38,19 +38,9 @@ use paged_model::{Change, ChangeKind, Paragraph};
 use paged_mutate::{ChangeSpec, ChangeSpecKind};
 use paged_scene::Document;
 
-use crate::channel::{ChangeContent, CommentSummary, Mutation, TrackedChangeSummary};
+use crate::channel::{CommentSummary, Mutation, TrackedChangeSummary};
 use crate::mutate::{char_to_content_offset, content_offset_to_char};
 use crate::selection::TextCellAddr;
-
-/// A change as the reads name it.
-pub(crate) fn change_content(c: &Change) -> ChangeContent {
-    ChangeContent {
-        id: c.id.clone(),
-        kind: c.kind.as_str().to_string(),
-        author: c.author.clone(),
-        date: c.date.clone(),
-    }
-}
 
 /// Take the insertion or deletion off story chars `[start, end)`: text the
 /// untracked lane typed into a changed run.
@@ -379,59 +369,31 @@ pub(crate) fn change_rows(story_id: &str, paragraphs: &[Paragraph]) -> Vec<Track
 
 /// A story's comments, each thread's root followed by its replies.
 pub(crate) fn comment_rows(story_id: &str, story: &paged_model::Story) -> Vec<CommentSummary> {
-    let range = |id: &str| -> Option<(u32, u32, String)> {
-        let mut pos = 0u32;
-        let mut out: Option<(u32, u32, String)> = None;
-        for p in &story.paragraphs {
-            for r in &p.runs {
-                let n = r.text.chars().count() as u32;
-                if r.comments.iter().any(|c| c == id) {
-                    let e = out.get_or_insert((pos, pos + n, String::new()));
-                    e.1 = pos + n;
-                    e.2.push_str(&r.text);
-                }
-                pos += n;
-            }
-        }
-        out
-    };
-    let row = |c: &paged_model::Comment, root: &str| {
-        let r = range(root);
-        CommentSummary {
-            id: c.id.clone(),
+    paged_wire::content::comments(story)
+        .into_iter()
+        .map(|c| CommentSummary {
+            id: c.comment.id.clone(),
             story_id: story_id.to_string(),
-            parent_id: c.parent.clone(),
-            start: r.as_ref().map(|r| r.0),
-            end: r.as_ref().map(|r| r.1),
-            anchor_text: r.map(|r| r.2).unwrap_or_default(),
-            text: c.text.clone(),
-            author: c.author.clone(),
-            initials: c.initials.clone(),
-            date: c.date.clone(),
-            resolved: c.resolved,
+            parent_id: c.comment.parent.clone(),
+            start: c.range.map(|r| r.0),
+            end: c.range.map(|r| r.1),
+            anchor_text: c.anchor_text,
+            text: c.comment.text.clone(),
+            author: c.comment.author.clone(),
+            initials: c.comment.initials.clone(),
+            date: c.comment.date.clone(),
+            resolved: c.comment.resolved,
             thread_id: None,
             anchor: None,
             thread_kind: None,
-            person: c.person.clone(),
-            modified: c.modified.clone(),
+            person: c.comment.person.clone(),
+            modified: c.comment.modified.clone(),
             orphaned: false,
             source: None,
             page: None,
             at: None,
-        }
-    };
-    let mut out = Vec::new();
-    for root in story.comments.iter().filter(|c| c.parent.is_none()) {
-        out.push(row(root, &root.id));
-        for reply in story
-            .comments
-            .iter()
-            .filter(|c| c.parent.as_deref() == Some(root.id.as_str()))
-        {
-            out.push(row(reply, &root.id));
-        }
-    }
-    out
+        })
+        .collect()
 }
 
 /// A story's editorial notes (engine ADRs 172 and 1055) as comment rows of

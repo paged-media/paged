@@ -43,59 +43,83 @@ pub(crate) struct Read {
     pub lost: Vec<Notice>,
 }
 
+const OLD_OFFICE: &str = "is in the binary format Office wrote before 2007, which Paged does not \
+     read: open it in Word, PowerPoint or Excel and save it as .docx, .pptx or .xlsx";
+
 /// Read the file `bytes` into the document `name`; `None` for a package the
 /// engine loads itself.
 pub(crate) fn read(bytes: &[u8], name: &str) -> Result<Option<Read>> {
     match document_file(bytes) {
-        Some(DocumentFile::Presentation) => presentation(bytes, name).map(Some),
+        Some(DocumentFile::Presentation) => read_presentation(bytes, name).map(Some),
+        _ if is_word(bytes) => read_word(bytes, name).map(Some),
+        Some(DocumentFile::OldOffice) => Err(Error::invalid(format!("{name} {OLD_OFFICE}"))),
         _ => Ok(None),
     }
 }
 
-fn presentation(bytes: &[u8], name: &str) -> Result<Read> {
+/// Whether the file is text the Word reader takes.
+pub(crate) fn is_word(bytes: &[u8]) -> bool {
+    matches!(
+        document_file(bytes),
+        Some(DocumentFile::Word | DocumentFile::OpenText | DocumentFile::Rtf)
+    )
+}
+
+/// What a reader or writer of `format` said it lost, as notices.
+fn lost(format: ExportFormat, losses: Vec<paged_model::report::LossEntry>) -> Vec<Notice> {
+    let said = losses.into_iter().map(|loss| Notice::FileLoss {
+        format,
+        message: loss.message,
+    });
+    said.collect()
+}
+
+fn read_presentation(bytes: &[u8], name: &str) -> Result<Read> {
     let deck = slide_file::open(bytes, name)
         .map_err(|e| Error::engine(format!("read the presentation {name}: {e}")))?;
-    let lost = deck.report.diagnostics.into_iter();
     Ok(Read {
         paged: deck.paged,
         template: deck.template,
-        lost: lost
-            .map(|loss| Notice::FileLoss {
-                format: ExportFormat::Pptx,
-                message: loss.message,
-            })
-            .collect(),
+        lost: lost(ExportFormat::Pptx, deck.report.diagnostics),
+    })
+}
+
+/// A Word file, or a text file its reader takes.
+fn read_word(bytes: &[u8], name: &str) -> Result<Read> {
+    let word = doc_file::open(bytes, name)
+        .map_err(|e| Error::engine(format!("read the document {name}: {e}")))?;
+    Ok(Read {
+        paged: word.paged,
+        template: word.report.file.untitled,
+        lost: lost(ExportFormat::Docx, word.report.losses),
     })
 }
 
 /// The faces the source file of the container `paged` embeds, of a document
 /// saved before its container carried them itself.
 pub(crate) fn uncarried_faces(paged: &[u8]) -> Vec<paged_store::fonts::CarriedFace> {
-    let mut deck = false;
+    let (mut deck, mut word) = (false, false);
     for name in zip_names(paged) {
         if name == paged_store::fonts::FONT_INDEX_PART.as_bytes() {
             return Vec::new();
         }
         deck |= name == slide_file::parts::SOURCE.as_bytes();
+        word |= name.starts_with(doc_file::parts::PREFIX.as_bytes());
     }
-    if deck {
-        slide_file::embedded_faces(paged)
-    } else {
-        Vec::new()
+    match (deck, word) {
+        (true, _) => slide_file::embedded_faces(paged),
+        (_, true) => doc_file::embedded_faces(paged),
+        _ => Vec::new(),
     }
 }
 
-/// The session's document as the Office file `format`. What the file cannot
-/// carry is said as notices.
-pub(crate) fn write(session: &mut DocSession, format: ExportFormat) -> Result<Vec<u8>> {
-    let kind = match format {
-        ExportFormat::Pptx => slide_file::Format::Pptx,
-        ExportFormat::Potx => slide_file::Format::Potx,
-        ExportFormat::Ppsx => slide_file::Format::Ppsx,
-        ExportFormat::Pdf | ExportFormat::Idml | ExportFormat::Paged => {
-            unreachable!("the engine writes {format}")
-        }
-    };
+/// The session's document as a PowerPoint file. What the file cannot carry
+/// is said as notices.
+pub(crate) fn presentation_bytes(
+    session: &mut DocSession,
+    format: ExportFormat,
+    kind: slide_file::Format,
+) -> Result<Vec<u8>> {
     let paged = crate::export::export_paged(session)?;
     if !slide_file::is_deck(&paged) {
         return Err(Error::invalid(slide_file::NOT_FROM_A_DECK));
@@ -116,11 +140,39 @@ pub(crate) fn write(session: &mut DocSession, format: ExportFormat) -> Result<Ve
         }
         out = export(&rasters)?;
     }
-    for loss in out.diagnostics.into_iter().chain(out.not_exported) {
-        session.notice(Notice::FileLoss {
-            format,
-            message: loss.message,
-        });
+    for notice in lost(format, out.diagnostics) {
+        session.notice(notice);
+    }
+    for notice in lost(format, out.not_exported) {
+        session.notice(notice);
     }
     Ok(out.bytes)
+}
+
+/// The session's document as a Word file. What the file cannot carry is
+/// said as notices.
+pub(crate) fn word_bytes(
+    session: &mut DocSession,
+    format: ExportFormat,
+    kind: doc_file::Format,
+) -> Result<Vec<u8>> {
+    let paged = crate::export::export_paged(session)?;
+    let shown = shown_colors(session.model()?);
+    let out = doc_file::export(&paged, kind, None, &shown).map_err(Error::invalid)?;
+    for notice in lost(format, out.losses) {
+        session.notice(notice);
+    }
+    Ok(out.bytes)
+}
+
+/// The sRGB (`RRGGBB`) every swatch shows as, by swatch id: how a file whose
+/// colours are RGB says the document's.
+fn shown_colors(model: &paged_canvas::CanvasModel) -> BTreeMap<String, String> {
+    let swatches = model.swatches().into_iter();
+    swatches
+        .filter_map(|s| {
+            let hex = model.color_preview(&s.self_id)?.rgb_hex;
+            Some((s.self_id, hex.trim_start_matches('#').to_uppercase()))
+        })
+        .collect()
 }

@@ -43,7 +43,7 @@ use docx_core::Block;
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn};
 use docx_import::import_docx;
 use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredParagraph, PropValue};
-use paged_canvas::{CanvasModel, CanvasOptions, Mutation};
+use paged_canvas::{CanvasModel, CanvasOptions};
 use paged_ooxml::OpcPackage;
 
 fn word_map() -> serde_json::Value {
@@ -140,84 +140,30 @@ fn one_word_paragraph_is_one_native_paragraph_and_blank_lines_are_styled() {
     }
 }
 
-/// The engine's own layout of `line_breaks_docx()`, opened the way the
-/// bundle's standalone open does (`packages/doc-bundle/src/open.ts`,
-/// `openStandalone`): the prefilled skeleton (`DocSession::skeleton_prefilled`,
-/// the wasm door `skeleton_paged_prefilled`) loaded by the editor's engine
-/// model (`CanvasModel::load`, what `host.nativeDocument.open` runs), then
-/// every section story's grow rule as one batch, spelled as `growRuleOp` and
-/// `storySections` spell it. The body is in the skeleton, so the bundle
-/// pours nothing after that.
+/// The engine's own layout of `line_breaks_docx()`: the document it opens as
+/// (`doc_file::open`), loaded and laid out, its pages grown.
 ///
 /// Returns, per page, each visible line's label (its first word) and its
 /// line on the 12 pt grid below the page's first visible line: the measure
 /// `line-breaks.word.json` records for Word. Every visible line is Inter
 /// 10 pt, so baselines step as the line tops Word's PDF gives.
 fn engine_layout() -> Vec<Vec<(String, u32)>> {
-    let session = DocSession::load(&line_breaks_docx()).expect("load");
-    let skeleton = session
-        .skeleton_prefilled("line-breaks.docx")
-        .expect("skeleton")
-        .expect("the native builder takes the fixture whole (no pour)");
-    let stories = session.skeleton_stories();
+    let opened = doc_file::open(&line_breaks_docx(), "line-breaks.docx").expect("open");
+    let stories = opened.report.stories;
     let inter = std::fs::read(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../engine/core/corpus/fonts/Inter.ttf"),
     )
     .expect("engine/core/corpus/fonts/Inter.ttf");
-    let mut model = CanvasModel::load(
+    let model = CanvasModel::load(
         "line-breaks",
-        &skeleton.paged,
+        &opened.paged,
         CanvasOptions {
             fonts: vec![inter],
             ..CanvasOptions::default()
         },
     )
-    .expect("the engine opens the skeleton");
-    // `storySections`: the section that opens each story.
-    let ir = serde_json::to_value(session.lowered()).expect("the lowering as JSON");
-    let sections = match ir["sections"].as_array() {
-        Some(s) if !s.is_empty() => s.clone(),
-        _ => vec![ir["section"].clone()],
-    };
-    let mut opening: Vec<Option<&serde_json::Value>> = vec![None; stories.len()];
-    for s in &sections {
-        let k = s["story"].as_u64().unwrap_or(0) as usize;
-        if k < opening.len() && opening[k].is_none() {
-            opening[k] = Some(s);
-        }
-    }
-    // `growRuleOp`, per story.
-    let ops: Vec<serde_json::Value> = stories
-        .iter()
-        .zip(&opening)
-        .map(|(id, section)| {
-            let mut args = serde_json::json!({
-                "storyId": id,
-                "grow": true,
-                "maxPages": null,
-                "copyFrameOptions": true,
-            });
-            let masters = section.map(|s| &s["masters"]);
-            for key in ["master", "firstMaster", "evenMaster"] {
-                if let Some(m) = masters.and_then(|m| m[key].as_str()) {
-                    args[key] = m.into();
-                }
-            }
-            if let Some(start) = section.and_then(|s| s["sectionStart"].as_str()) {
-                if start != "newPage" {
-                    args["sectionStart"] = start.into();
-                }
-            }
-            serde_json::json!({ "op": "setFlowGrowRule", "args": args })
-        })
-        .collect();
-    let batch: Mutation =
-        serde_json::from_value(serde_json::json!({ "op": "batch", "args": { "ops": ops } }))
-            .expect("the grow rules on the wire");
-    model
-        .apply_mutation(&batch)
-        .expect("the engine takes the grow rules");
+    .expect("the engine opens the document");
 
     let texts: HashMap<(&str, u32), String> = model
         .scene()

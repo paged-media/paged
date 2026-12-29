@@ -37,16 +37,17 @@ pub fn is_marker(c: char) -> bool {
     c == Run::FOOTNOTE_MARKER || c == Run::ENDNOTE_MARKER
 }
 
-fn strip(text: &mut String) {
-    if text.chars().any(is_marker) {
-        text.retain(|c| !is_marker(c));
+fn strip(text: &mut String, marker: fn(char) -> bool) {
+    if text.chars().any(marker) {
+        text.retain(|c| !marker(c));
     }
 }
 
-fn strip_paragraph(p: &mut LoweredParagraph) {
+/// Take the characters `marker` names out of the paragraph; how many.
+fn strip_paragraph(p: &mut LoweredParagraph, marker: fn(char) -> bool) -> usize {
     let before: Vec<usize> = p.runs.iter().map(|r| r.text.chars().count()).collect();
     for r in p.runs.iter_mut() {
-        strip(&mut r.text);
+        strip(&mut r.text, marker);
     }
     // Pictures and break segments are addressed by char offset: move the
     // ones after a marker back by it.
@@ -63,8 +64,9 @@ fn strip_paragraph(p: &mut LoweredParagraph) {
         out
     };
     p.runs.retain(|r| !r.text.is_empty());
-    if removed.is_empty() {
-        return;
+    let count = removed.iter().map(|(_, n)| n).sum();
+    if count == 0 {
+        return 0;
     }
     let shift = |offset: u32| -> u32 {
         let gone: usize = removed
@@ -80,13 +82,33 @@ fn strip_paragraph(p: &mut LoweredParagraph) {
     for seg in p.segments.iter_mut() {
         seg.at = shift(seg.at);
     }
+    count
+}
+
+/// Take the endnote references out of the body, as they are for a document
+/// placed in another (its endnotes stay in its Word file); how many.
+pub fn leave_out_endnotes(ir: &mut LoweredDoc) -> usize {
+    let mut paragraph = |p: &mut LoweredParagraph| {
+        for r in p.runs.iter_mut() {
+            r.note = r.note.take_if(|n| !n.endnote);
+        }
+        strip_paragraph(p, |c| c == Run::ENDNOTE_MARKER)
+    };
+    let mut count = 0;
+    for block in ir.story.blocks.iter_mut() {
+        count += match block {
+            LoweredBlock::Paragraph(p) => paragraph(p),
+            LoweredBlock::Table(t) => t.flow.iter_mut().map(&mut paragraph).sum(),
+        };
+    }
+    count
 }
 
 /// `ir` without note markers in its body runs.
 pub fn strip_lowered(mut ir: LoweredDoc) -> LoweredDoc {
     for block in ir.story.blocks.iter_mut() {
         if let LoweredBlock::Paragraph(p) = block {
-            strip_paragraph(p);
+            strip_paragraph(p, is_marker);
         }
     }
     ir
@@ -97,7 +119,7 @@ pub fn strip_content(content: &StoryContentIn) -> StoryContentIn {
     let mut out = content.clone();
     for p in out.paragraphs.iter_mut() {
         for r in p.runs.iter_mut() {
-            strip(&mut r.text);
+            strip(&mut r.text, is_marker);
         }
     }
     out

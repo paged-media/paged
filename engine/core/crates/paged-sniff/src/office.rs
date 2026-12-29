@@ -33,6 +33,9 @@ pub enum DocumentFile {
     /// Rich Text Format.
     Rtf,
     Pdf,
+    /// Office's binary format before 2007 (`.doc`, `.ppt`, `.xls`), which no
+    /// reader takes.
+    OldOffice,
 }
 
 /// The document file the bytes are, if they are one another application
@@ -46,6 +49,9 @@ pub fn document_file(bytes: &[u8]) -> Option<DocumentFile> {
     if head.windows(5).any(|w| w == b"%PDF-") {
         return Some(DocumentFile::Pdf);
     }
+    if bytes.starts_with(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1") {
+        return Some(DocumentFile::OldOffice);
+    }
     if !bytes.starts_with(b"PK") {
         return None;
     }
@@ -55,7 +61,10 @@ pub fn document_file(bytes: &[u8]) -> Option<DocumentFile> {
         match name {
             b"[Content_Types].xml" => open_packaging = true,
             b"ppt/presentation.xml" => kind = Some(DocumentFile::Presentation),
-            b"word/document.xml" => kind = Some(DocumentFile::Word),
+            // Word names it `document2.xml` in a file it recovered.
+            _ if name.starts_with(b"word/document") && name.ends_with(b".xml") => {
+                kind = Some(DocumentFile::Word);
+            }
             b"xl/workbook.xml" => kind = Some(DocumentFile::Workbook),
             _ => {}
         }
@@ -140,6 +149,7 @@ mod tests {
         let of = |main| document_file(&zip(&["[Content_Types].xml", "_rels/.rels", main]));
         assert_eq!(of("ppt/presentation.xml"), Some(DocumentFile::Presentation));
         assert_eq!(of("word/document.xml"), Some(DocumentFile::Word));
+        assert_eq!(of("word/document2.xml"), Some(DocumentFile::Word));
         assert_eq!(of("xl/workbook.xml"), Some(DocumentFile::Workbook));
         assert_eq!(of("other.xml"), None);
     }
@@ -157,6 +167,10 @@ mod tests {
         assert_eq!(
             document_file(b"\xEF\xBB\xBF\n%PDF-1.4"),
             Some(DocumentFile::Pdf)
+        );
+        assert_eq!(
+            document_file(b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1\0\0"),
+            Some(DocumentFile::OldOffice)
         );
         assert_eq!(document_file(b"plain text"), None);
         assert_eq!(document_file(b""), None);

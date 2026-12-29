@@ -162,62 +162,20 @@ impl CanvasModel {
     pub fn endnotes(&self) -> Vec<crate::channel::EndnoteSummary> {
         let scene = &self.scene;
         let options = scene.designmap.endnote_options.clone().unwrap_or_default();
-        let separator = options
-            .separator_text
-            .clone()
-            .unwrap_or_else(|| "\t".to_string());
         let ordinals = scene.endnote_ordinals();
-        // Each range's text, by its source endnote.
-        let mut texts: HashMap<String, String> = HashMap::new();
-        for s in scene.stories.iter().filter(|s| s.story.is_endnote_story) {
-            for p in &s.story.paragraphs {
-                let text: String = p.runs.iter().map(|r| r.text.as_str()).collect();
-                for (k, piece) in text
-                    .split(paged_model::ENDNOTE_NUMBER_MARKER)
-                    .skip(1)
-                    .enumerate()
-                {
-                    let body = piece.split('\u{FEFF}').next().unwrap_or("");
-                    let body = body.strip_prefix(separator.as_str()).unwrap_or(body);
-                    if let Some(source) = p.endnote_ranges.get(k).and_then(|r| r.source.clone()) {
-                        texts.insert(source, body.to_string());
-                    }
-                }
-            }
-        }
-        let mark = paged_model::ENDNOTE_REFERENCE_MARKER;
-        let mut out = Vec::new();
-        for story in &scene.stories {
-            let mut start = 0u32;
-            for para in &story.story.paragraphs {
-                let markers: Vec<u32> = para
-                    .runs
-                    .iter()
-                    .flat_map(|r| r.text.chars())
-                    .enumerate()
-                    .filter(|(_, c)| *c == mark)
-                    .map(|(i, _)| i as u32)
-                    .collect();
-                for (k, r) in para.endnote_references.iter().enumerate() {
-                    out.push(crate::channel::EndnoteSummary {
-                        id: r.self_id.clone(),
-                        story_id: story.self_id.clone(),
-                        offset: start + markers.get(k).copied().unwrap_or(0),
-                        range_id: r.text_range.clone(),
-                        label: ordinals
-                            .get(&r.self_id)
-                            .map(|n| options.reference_label(*n)),
-                        text: texts.get(&r.self_id).cloned().unwrap_or_default(),
-                    });
-                }
-                start += para
-                    .runs
-                    .iter()
-                    .map(|r| r.text.chars().count() as u32)
-                    .sum::<u32>();
-            }
-        }
-        out
+        paged_wire::content::endnotes(scene)
+            .into_iter()
+            .map(|n| crate::channel::EndnoteSummary {
+                label: ordinals
+                    .get(&n.self_id)
+                    .map(|n| options.reference_label(*n)),
+                id: n.self_id,
+                story_id: n.story_id,
+                offset: n.offset,
+                range_id: n.range_id,
+                text: n.text,
+            })
+            .collect()
     }
 
     /// The `Operation`s an endnote insert lowers to (ADR 174): the endnote
@@ -724,7 +682,6 @@ impl CanvasModel {
 
     pub fn footnotes(&self) -> Vec<crate::channel::FootnoteSummary> {
         use crate::channel::FootnoteSummary;
-        let mark = paged_model::FOOTNOTE_REFERENCE_MARKER;
         let options = &self.scene.designmap.footnote_options;
         let laid_out: HashMap<&str, (u32, u32)> = self
             .built()
@@ -740,55 +697,20 @@ impl CanvasModel {
                     })
             })
             .collect();
-        let mut out = Vec::new();
-        for story in &self.scene.stories {
-            let mut start = 0u32;
-            for para in &story.story.paragraphs {
-                let markers: Vec<u32> = para
-                    .runs
-                    .iter()
-                    .flat_map(|r| r.text.chars())
-                    .enumerate()
-                    .filter(|(_, c)| *c == mark)
-                    .map(|(i, _)| i as u32)
-                    .collect();
-                let one_each = markers.len() == para.footnotes.len();
-                for (k, note) in para.footnotes.iter().enumerate() {
-                    let Some(self_id) = note.self_id.clone() else {
-                        continue;
-                    };
-                    let local = if one_each {
-                        markers[k]
-                    } else {
-                        note.anchor.unwrap_or(0)
-                    };
-                    let text: String = note
-                        .paragraphs
-                        .iter()
-                        .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect::<String>())
-                        .collect::<Vec<_>>()
-                        .join("\n");
-                    let separator = options.separator_text.as_deref().unwrap_or("\t");
-                    let text = text.trim_start_matches(mark);
-                    let text = text.strip_prefix(separator).unwrap_or(text).to_string();
-                    let placed = laid_out.get(self_id.as_str()).copied();
-                    out.push(FootnoteSummary {
-                        story_id: story.self_id.clone(),
-                        offset: start + local,
-                        label: placed.map(|(_, n)| options.reference_label(n)),
-                        page_index: placed.map(|(p, _)| p),
-                        text,
-                        self_id,
-                    });
+        paged_wire::content::footnotes(&self.scene)
+            .into_iter()
+            .map(|n| {
+                let placed = laid_out.get(n.self_id.as_str()).copied();
+                FootnoteSummary {
+                    label: placed.map(|(_, number)| options.reference_label(number)),
+                    page_index: placed.map(|(page, _)| page),
+                    self_id: n.self_id,
+                    story_id: n.story_id,
+                    offset: n.offset,
+                    text: n.text,
                 }
-                start += para
-                    .runs
-                    .iter()
-                    .map(|r| r.text.chars().count() as u32)
-                    .sum::<u32>();
-            }
-        }
-        out
+            })
+            .collect()
     }
 
     /// SDK Phase 5 (v1 sweep) — list every `<ConditionSet>` defined.

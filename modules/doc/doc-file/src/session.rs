@@ -26,8 +26,9 @@
 
 use docx_core::DocxDocument;
 use docx_export::{
-    apply_edits, build_bindings, diff, overlay_cells_known, overlay_story_content_with,
-    CellContentIn, CellRunEdit, DocxBindings, EditSet, RunEdit, StoryContentIn, StructuralEdit,
+    apply_edits, build_bindings, diff_in_place, overlay_cells_known, overlay_story_content_with,
+    paragraphs, CellContentIn, CellRunEdit, DocxBindings, EditSet, RunEdit, StoryContentIn,
+    StructuralEdit,
 };
 use docx_import::import_docx_with_package;
 use docx_lower::ir::{LoweredBlock, LoweredDoc};
@@ -56,6 +57,8 @@ pub struct DocSession {
     /// a mid-page column change). The lowering, the skeleton and the
     /// save-back baseline all use it, so they stay aligned.
     options: LowerOptions,
+    /// The document is placed in another ([`crate::place`]).
+    placed: bool,
 }
 
 impl DocSession {
@@ -74,6 +77,7 @@ impl DocSession {
             main_part,
             bindings,
             options: LowerOptions::default(),
+            placed: false,
         })
     }
 
@@ -83,9 +87,8 @@ impl DocSession {
     pub fn open_file(
         bytes: &[u8],
         name: &str,
-        options: crate::files::FileOptions,
     ) -> Result<(DocSession, crate::files::OpenReport), String> {
-        let (docx, report) = crate::files::to_docx(bytes, name, options)?;
+        let (docx, report) = crate::files::to_docx(bytes, name)?;
         Ok((DocSession::load(&docx)?, report))
     }
 
@@ -97,21 +100,23 @@ impl DocSession {
 
     /// Doc ADR 626 — the faces the document embeds, decoded, with what each
     /// licence allows. Reads the retained package; nothing is written.
-    pub fn embedded_fonts(&self) -> crate::fonts::FontsOut {
-        crate::fonts::face_reports(docx_import::fonts::embedded_faces(
-            &self.package,
-            &self.main_part,
-        ))
-    }
-
-    /// [`Self::embedded_fonts`] as JSON (`{ faces, diagnostics }`).
-    pub fn embedded_fonts_json(&self) -> String {
-        serde_json::to_string(&self.embedded_fonts()).unwrap_or_else(|_| "null".to_string())
+    pub fn embedded_fonts(&self) -> crate::fonts::Fonts {
+        docx_import::fonts::embedded_faces(&self.package, &self.main_part).into()
     }
 
     /// The Tier-0 lowering (the IR the host-model turns into mutations).
     pub fn lowered(&self) -> LoweredDoc {
-        lower_with(&self.model, self.options)
+        let mut ir = lower_with(&self.model, self.options);
+        if self.placed {
+            crate::place::placed_form(&mut ir);
+        }
+        ir
+    }
+
+    /// Whether the document is placed in another: how it is lowered from
+    /// now on, to place it and to save what was placed.
+    pub fn set_placed(&mut self, on: bool) {
+        self.placed = on;
     }
 
     /// Lower a mid-page column change to span/split columns (`true`, the
@@ -122,73 +127,24 @@ impl DocSession {
         self.options.mid_page_columns = on;
     }
 
-    /// Whether the lowering uses span/split columns anywhere (the bundle
-    /// only needs to probe the engine then).
-    pub fn uses_mid_page_columns(&self) -> bool {
-        let ir = self.lowered();
-        ir.styles.iter().any(|s| {
-            s.props
-                .iter()
-                .any(|p| p.path == docx_lower::SPAN_COLUMN_TYPE)
-        })
+    /// Whether the document has macros: its file is a `.docm`.
+    pub fn has_macros(&self) -> bool {
+        crate::files::has_macros(&self.package, &self.main_part)
     }
 
-    /// The skeleton's story ids, in story order.
-    pub fn skeleton_stories(&self) -> Vec<String> {
-        docx_skeleton::story_ids_with(&self.model, self.options)
+    /// How the document lowers.
+    pub fn options(&self) -> LowerOptions {
+        self.options
     }
 
-    /// The lowering as a JSON string (the wasm boundary form), with the
-    /// looks the pour sets (doc ADR 600, amendment 2026-11-12b:
-    /// `docx_skeleton::direct::annotate`).
+    /// The lowering as a JSON string (the wasm boundary form).
     pub fn lowered_json(&self) -> String {
-        let mut ir = self.lowered();
-        docx_skeleton::direct::annotate(&mut ir);
-        serde_json::to_string(&ir).unwrap_or_else(|_| "null".to_string())
+        serde_json::to_string(&self.lowered()).unwrap_or_else(|_| "null".to_string())
     }
 
     /// The parsed semantic model (exposed for tests / debugging).
     pub fn model(&self) -> &DocxDocument {
         &self.model
-    }
-
-    /// ADR 029 — the page skeleton for standalone open: `.paged` bytes (a page,
-    /// margin-box frame and empty story per Word section that starts a page;
-    /// continuous sections can join the story before) plus the story ids, in
-    /// order, for the grow rules and the pour.
-    pub fn skeleton(&self, name: &str) -> Result<docx_skeleton::Skeleton, String> {
-        docx_skeleton::skeleton_with(self.model(), name, self.options)
-    }
-
-    /// The skeleton with the body already in its stories (doc ADR 625), or
-    /// `None` when the document is not one the native builder takes whole.
-    pub fn skeleton_prefilled(
-        &self,
-        name: &str,
-    ) -> Result<Option<docx_skeleton::Skeleton>, String> {
-        docx_skeleton::skeleton_prefilled(self.model(), &self.lowered(), name, self.options)
-    }
-
-    /// Doc ADR 625 amendment — the embedded placement of the document as a
-    /// batch of the engine's existing operations, as JSON:
-    /// `{"styleOps":[..],"bodyOps":[..]}`, or `{"reason":".."}` when the
-    /// document holds something the batch builder does not take yet (the
-    /// bundle then places it by the TypeScript pour). The body operations
-    /// address the story `story` (a batch handle on the frame just made).
-    pub fn place_batch_json(&self, story: &str) -> String {
-        // Notes are not placed in an inserted document (doc ADR 603): their
-        // markers and references are left out, as the pour leaves them.
-        let mut ir = docx_export::notes::strip_lowered(self.lowered());
-        for block in ir.story.blocks.iter_mut() {
-            if let docx_lower::ir::LoweredBlock::Paragraph(p) = block {
-                p.runs.iter_mut().for_each(|r| r.note = None);
-            }
-        }
-        let value = match docx_skeleton::place::place_batch(&ir, story) {
-            Ok(b) => serde_json::json!({ "styleOps": b.style_ops, "bodyOps": b.body_ops }),
-            Err(reason) => serde_json::json!({ "reason": reason }),
-        };
-        value.to_string()
     }
 
     /// Number of top-level body blocks.
@@ -465,18 +421,40 @@ impl DocSession {
                 .insert(token.to_string(), id.to_string());
         }
         let created = |t: &str| bindings.para_token_to_style_id.contains_key(t);
-        // Doc ADR 613 — the read-back paragraphs lined up with the blocks
-        // (tracked paragraph marks inserted or removed in paged).
-        let (prepared, review_plan) = docx_export::review::prepare(&marked, content, layout);
+        let mut package = self.package.clone();
+        let main = |package: &OpcPackage| {
+            let part = package.require(&self.main_part);
+            part.map(<[u8]>::to_vec).map_err(|e| e.to_string())
+        };
+        // Doc ADRs 613 and 631 — the read-back paragraphs lined up with the
+        // blocks.
+        let word = docx_export::lineup::WordBody {
+            base: &marked,
+            bindings: &bindings,
+            xml: &main(&package)?,
+        };
+        let mut lined =
+            docx_export::lineup::line_up(&word, content, layout, structure.places.as_ref());
+        let sections = paragraphs::move_sections(&mut package, &self.main_part, &bindings, &lined)
+            .map_err(|e| e.to_string())?;
         // Doc ADR 614: a content control's new value is written into its
         // `w:sdt` (below), not patched as text.
-        let mut prepared = prepared;
-        let control_changes = docx_export::controls::take_control_changes(&mut prepared, &marked);
-        let content = &prepared;
+        let control_changes =
+            docx_export::controls::take_control_changes(&mut lined.content, &marked);
+        let content = &lined.content;
+        let review_plan = &lined.review;
         let mut edited_marked = overlay_story_content_with(&marked, content, layout, &created);
+        let mut added = paragraphs::lowered(
+            &lined,
+            &marked,
+            &mut edited_marked,
+            &bindings,
+            &structure.anchors,
+            &created,
+        );
         // What the canvas put into the text that is not text: notes kept,
         // added and removed; new fields (taken out of the edited runs).
-        let changes = st::extract_structure(&marked, &mut edited_marked);
+        let changes = st::extract_structure(&marked, &mut edited_marked, &lined, &mut added);
         // Save-back works on Word's text, where a note reference is an
         // element, not the engine's marker character.
         let baseline = docx_export::notes::strip_lowered(marked.clone());
@@ -488,27 +466,45 @@ impl DocSession {
         // Doc ADR 613 — the paragraphs whose review markup changed are
         // written whole, before the run patcher; the differ sees them as
         // they were.
-        skips.extend(review_plan.skips.iter().cloned());
-        let dirty = docx_export::review::dirty_blocks(&baseline, &edited, &bindings, &review_plan);
+        skips.extend(lined.skips.iter().cloned());
+        let mut dirty =
+            docx_export::review::dirty_blocks(&baseline, &edited, &bindings, review_plan);
+        // A removed paragraph's comments: what is left of their ranges is
+        // written anew.
+        let taken = lined.removed.iter().copied();
+        for b in taken {
+            if let Some(LoweredBlock::Paragraph(p)) = edited.story.blocks.get_mut(b) {
+                p.runs.clear();
+            }
+        }
+        let ranges = docx_export::review::comment_ranges(&edited, &added);
+        let cut = docx_export::review::cut_comments(&baseline, &ranges, &lined.removed);
+        dirty.extend(cut);
         let para_edits = docx_export::review::para_edits(&baseline, &edited, &bindings, &dirty);
-        let masked = docx_export::review::masked(&baseline, &edited, &dirty, &review_plan);
-        let mut edits = diff(&baseline, &masked, &bindings);
-        let mut package = self.package.clone();
+        let masked = docx_export::review::masked(
+            &baseline,
+            &edited,
+            dirty.iter().chain(&lined.removed),
+            review_plan,
+        );
+        let mut edits = diff_in_place(&baseline, &masked, &bindings);
         let note_plan = st::plan_new_notes(&package, &self.main_part, &changes);
-        let bookmarks = st::new_bookmarks(&marked, content, &structure.anchors, layout);
-        let atoms = st::render_atoms(
+        let anchors = lined.anchors(&structure.anchors);
+        let bookmarks = st::new_bookmarks(&marked, content, &anchors, layout);
+        let mut atoms = st::render_atoms(
             &self.model,
             &baseline,
             &bindings,
             &changes,
             &note_plan,
             &bookmarks,
-            package
-                .require(&self.main_part)
-                .map_err(|e| e.to_string())?,
+            &main(&package)?,
         );
-        let mut atoms = atoms;
-        let _ = docx_export::review::take_dirty(&mut edits, &mut atoms, &dirty);
+        let bookmark = st::max_id(&main(&package)?, b"bookmarkStart") + 1;
+        let bookmark = bookmark + i64::try_from(bookmarks.len()).unwrap_or(0);
+        skips.extend(docx_export::review::take_dirty(
+            &mut edits, &mut atoms, &dirty,
+        ));
         let source_comment_ids: std::collections::BTreeSet<i64> =
             self.model.comments.iter().map(|c| c.id).collect();
         let review = docx_export::review::write_paragraphs(
@@ -518,28 +514,32 @@ impl DocSession {
             &edited,
             &bindings,
             &dirty,
-            &review_plan,
+            review_plan,
             &para_edits,
+            &ranges,
             &source_comment_ids,
         )
         .map_err(|e| e.to_string())?;
         skips.extend(review.skips);
+        let writing = paragraphs::Writing {
+            model: &self.model,
+            base: &baseline,
+            edited: &edited,
+            bindings: &bindings,
+            notes: &note_plan,
+            comments: &review_plan.comments,
+            comment_ids: &review.comment_ids,
+            ranges: &ranges,
+            bookmark,
+            sections: &sections,
+        };
+        skips.extend(
+            paragraphs::write(&mut package, &self.main_part, &lined, &added, &writing)
+                .map_err(|e| e.to_string())?,
+        );
         skips.extend(
             docx_export::apply_edits_with(&mut package, &self.main_part, &bindings, &edits, &atoms)
                 .map_err(|e| e.to_string())?,
-        );
-        docx_export::review::remove_joined(&mut package, &self.main_part)
-            .map_err(|e| e.to_string())?;
-        skips.extend(
-            docx_export::review::save_comments(
-                &mut package,
-                &self.main_part,
-                &marked,
-                &self.model.comments,
-                &review_plan,
-                &review.comment_ids,
-            )
-            .map_err(|e| e.to_string())?,
         );
         skips.extend(
             st::save_notes(
@@ -565,7 +565,7 @@ impl DocSession {
                 &self.main_part,
                 &self.model,
                 &marked,
-                &structure.pictures,
+                &lined.pictures(&structure.pictures),
                 layout,
             )
             .map_err(|e| e.to_string())?,
@@ -617,6 +617,24 @@ impl DocSession {
             );
             package.set_part(&self.main_part, xml);
             skips.extend(control_skips);
+        }
+        // The removed paragraphs go now: until here they kept every pass's
+        // place in the part.
+        paragraphs::finish(&mut package, &self.main_part).map_err(|e| e.to_string())?;
+        skips.extend(
+            docx_export::review::save_comments(
+                &mut package,
+                &self.main_part,
+                &marked,
+                &self.model.comments,
+                review_plan,
+                &review.comment_ids,
+            )
+            .map_err(|e| e.to_string())?,
+        );
+        // Nothing to write: the file as it came, not packed anew.
+        if !package.is_dirty() {
+            return Ok((self.save_verbatim(), skips));
         }
         let bytes = package.write().map_err(|e| e.to_string())?;
         Ok((bytes, skips))

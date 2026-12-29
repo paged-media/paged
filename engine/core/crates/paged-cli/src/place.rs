@@ -41,7 +41,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use paged_host::link::{check_placeable, frame_address, parse_transform};
+use paged_host::link::{check_placeable_file, frame_address, parse_transform};
 use paged_host::{PlaceOptions, Placed};
 
 use crate::engine::Session;
@@ -60,10 +60,10 @@ pub fn run(
     out: Option<&PathBuf>,
     pdf: &PdfOptions,
 ) -> Result<()> {
-    if !layers {
-        check_placeable(image)?;
-    }
     let bytes = std::fs::read(image).with_context(|| format!("read {}", image.display()))?;
+    if !layers {
+        check_placeable_file(image, &bytes)?;
+    }
     // Parsed before the session opens: a typo in the address should
     // cost a message, not a document load.
     frame_address(frame)?;
@@ -91,6 +91,13 @@ pub fn run(
                 eprintln!("svg: {note}");
             }
             format!("SVG, {} items", done.items)
+        }
+        // A Word file's text takes the frame's box; the frame goes.
+        Placed::Word(done) => {
+            for note in &done.notes {
+                eprintln!("word: {note}");
+            }
+            format!("Word document, {} items", done.items)
         }
         Placed::Raster { bytes } => format!("{bytes} bytes"),
     };

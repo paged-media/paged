@@ -62,6 +62,8 @@ mod address;
 mod byte_buf;
 #[cfg(feature = "mutations")]
 pub mod composite_ops;
+#[cfg(feature = "content")]
+pub mod content;
 mod element_id;
 mod find;
 pub mod item_ops;

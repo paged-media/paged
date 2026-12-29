@@ -131,10 +131,7 @@ fn the_manifest_names_every_spread_and_story_in_order() {
 #[test]
 fn one_page_frame_and_story_per_section() {
     let sk = built(&pagination());
-    assert_eq!(
-        sk.stories,
-        vec![section_story_id(0), section_story_id(1)]
-    );
+    assert_eq!(sk.stories, vec![section_story_id(0), section_story_id(1)]);
     let doc = sk.document;
     assert_eq!(doc.spreads.len(), 2);
 
@@ -237,10 +234,7 @@ fn continuous_sections_share_the_story_of_the_page_they_continue() {
     assert_eq!(doc.spreads.len(), 11);
     assert_eq!(spread(&doc, 1).frame.column_count, None);
     assert_eq!(spread(&doc, 2).frame.column_count, Some(2));
-    assert_eq!(
-        sk.stories,
-        docx_skeleton::story_ids_with(&docx, old)
-    );
+    assert_eq!(sk.stories, docx_skeleton::story_ids_with(&docx, old));
 }
 
 /// Doc ADR 611: a document with headers and footers gets its section

@@ -335,19 +335,49 @@ const MAX_ENTRY_BYTES: u64 = 2 << 30;
 /// module that needs the model (an exporter that diffs against it) does not
 /// spell the part paths out. `Err` says why the container does not read.
 pub fn read_document(paged: &[u8]) -> Result<Document, String> {
+    let wanted =
+        |name: &str| name == crate::DOCUMENT_PGM_PATH || crate::blob_name_of(name).is_some();
+    let mut model = None;
+    let mut blobs = std::collections::HashMap::new();
+    for (name, bytes) in read_entries(paged, wanted)? {
+        match crate::blob_name_of(&name) {
+            _ if name == crate::DOCUMENT_PGM_PATH => model = Some(bytes),
+            Some(blob) => {
+                blobs.insert(blob.to_string(), bytes.into());
+            }
+            None => {}
+        }
+    }
+    let model = model.ok_or("the document has no native model part")?;
+    crate::from_parts(&model, blobs).map_err(|e| e.to_string())
+}
+
+/// A `.paged` container's parts whose path starts with `prefix` (a module's
+/// namespace), by path; empty when the container does not read.
+pub fn parts_below(paged: &[u8], prefix: &str) -> crate::BlobParts {
+    read_entries(paged, |name| name.starts_with(prefix))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(name, bytes)| (name, bytes.into()))
+        .collect()
+}
+
+/// The container's entries `wanted` takes, in its order.
+fn read_entries(
+    paged: &[u8],
+    wanted: impl Fn(&str) -> bool,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
     use std::io::Read;
 
     let mut archive = zip::ZipArchive::new(Cursor::new(paged)).map_err(|e| e.to_string())?;
-    let mut model = None;
-    let mut blobs = std::collections::HashMap::new();
+    let mut out = Vec::new();
     for i in 0..archive.len() {
         let entry = archive.by_index(i).map_err(|e| e.to_string())?;
         if entry.is_dir() {
             continue;
         }
         let name = entry.name().map_err(|e| e.to_string())?.into_owned();
-        let is_model = name == crate::DOCUMENT_PGM_PATH;
-        if !is_model && crate::blob_name_of(&name).is_none() {
+        if !wanted(&name) {
             continue;
         }
         let mut bytes = Vec::new();
@@ -360,14 +390,9 @@ pub fn read_document(paged: &[u8]) -> Result<Document, String> {
                 "the part {name} holds more than the {MAX_ENTRY_BYTES} bytes one part may"
             ));
         }
-        if is_model {
-            model = Some(bytes);
-        } else if let Some(blob) = crate::blob_name_of(&name) {
-            blobs.insert(blob.to_string(), bytes.into());
-        }
+        out.push((name, bytes));
     }
-    let model = model.ok_or("the document has no native model part")?;
-    crate::from_parts(&model, blobs).map_err(|e| e.to_string())
+    Ok(out)
 }
 
 /// Wrap `doc` in the `.paged` container. `name` is the document name the

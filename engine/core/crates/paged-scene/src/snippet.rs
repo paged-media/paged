@@ -48,6 +48,10 @@ pub struct ItemSnippet {
     /// The `<Hyperlink>`s the copied stories' sources own.
     #[serde(default)]
     pub hyperlinks: Vec<paged_model::Hyperlink>,
+    /// The addresses those links go to. A link to a page or an anchor of the
+    /// source document has no destination in another.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub destinations: Vec<paged_model::HyperlinkDestination>,
     /// The roots' union box, spread space: `[top, left, bottom, right]`.
     pub bounds: [f32; 4],
     /// The top-left of the page the items were copied from, in its spread:

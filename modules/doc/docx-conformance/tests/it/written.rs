@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The session as the tests use it: `docx_js::DocSession`, with every
+//! The session as the tests use it: `doc_file::DocSession`, with every
 //! `.docx` it writes held to the package check
 //! ([`package_check::assert_written`]) against the file the session patches.
 //! A test file takes `DocSession` from here; everything but the saves is
@@ -29,27 +29,27 @@ pub mod package_check;
 
 use std::collections::BTreeMap;
 
+use doc_file::session::ObjectEdits;
+use doc_file::OpenReport;
 use docx_export::structure::StructureIn;
 use docx_export::{
     CellContentIn, EditSet, StoryContentIn, StyleIn, TableContentIn, TableParagraphs,
 };
-use docx_js::core::ObjectEdits;
-use docx_js::{FileOptions, OpenReport};
 pub use package_check::{assert_written, Kind};
 
 type Saved = Result<(Vec<u8>, Vec<String>), String>;
 
-pub struct DocSession(docx_js::DocSession);
+pub struct DocSession(doc_file::DocSession);
 
 impl std::ops::Deref for DocSession {
-    type Target = docx_js::DocSession;
-    fn deref(&self) -> &docx_js::DocSession {
+    type Target = doc_file::DocSession;
+    fn deref(&self) -> &doc_file::DocSession {
         &self.0
     }
 }
 
 impl std::ops::DerefMut for DocSession {
-    fn deref_mut(&mut self) -> &mut docx_js::DocSession {
+    fn deref_mut(&mut self) -> &mut doc_file::DocSession {
         &mut self.0
     }
 }
@@ -61,18 +61,14 @@ fn package(bytes: &[u8]) -> Option<&[u8]> {
 
 impl DocSession {
     pub fn load(bytes: &[u8]) -> Result<DocSession, String> {
-        docx_js::DocSession::load(bytes).map(DocSession)
+        doc_file::DocSession::load(bytes).map(DocSession)
     }
 
     /// The file the session holds is written when the opened one is a
     /// template, a macro file or another format: it is checked too.
     #[track_caller]
-    pub fn open_file(
-        bytes: &[u8],
-        name: &str,
-        options: FileOptions,
-    ) -> Result<(DocSession, OpenReport), String> {
-        let (session, report) = docx_js::DocSession::open_file(bytes, name, options)?;
+    pub fn open_file(bytes: &[u8], name: &str) -> Result<(DocSession, OpenReport), String> {
+        let (session, report) = doc_file::DocSession::open_file(bytes, name)?;
         assert_written(package(bytes), session.source(), Kind::Word);
         Ok((DocSession(session), report))
     }

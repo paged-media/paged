@@ -82,6 +82,15 @@ pub fn check_placeable(image: &Path) -> Result<()> {
     )))
 }
 
+/// Whether [`place`] takes the file `image`, whose contents are `bytes`: a
+/// picture ([`check_placeable`]) or text the Word reader takes.
+pub fn check_placeable_file(image: &Path, bytes: &[u8]) -> Result<()> {
+    if crate::files::is_word(bytes) {
+        return Ok(());
+    }
+    check_placeable(image)
+}
+
 /// `a,b,c,d,tx,ty`, the spelling of [`PlaceOptions::transform`] on a
 /// command line.
 pub fn parse_transform(spec: &str) -> Result<[f32; 6]> {
@@ -122,11 +131,13 @@ pub enum Placed {
     Svg(PlacedItems),
     /// A PSD's layers as frames, in the frame's place.
     PsdLayers(PlacedItems),
+    /// A Word file's text and floats, in the frame's place.
+    Word(PlacedItems),
 }
 
 impl Placed {
     /// What was placed, as a report: `{ kind: "raster", bytes }` or
-    /// `{ kind: "svg" | "psd", items, notes }`.
+    /// `{ kind: "svg" | "psd" | "word", items, notes }`.
     pub fn report(&self) -> serde_json::Value {
         match self {
             Placed::Raster { bytes } => serde_json::json!({ "kind": "raster", "bytes": bytes }),
@@ -135,6 +146,9 @@ impl Placed {
             }
             Placed::PsdLayers(done) => {
                 serde_json::json!({ "kind": "psd", "items": done.items, "notes": done.notes })
+            }
+            Placed::Word(done) => {
+                serde_json::json!({ "kind": "word", "items": done.items, "notes": done.notes })
             }
         }
     }
@@ -149,10 +163,10 @@ pub fn place_file(
     image: &Path,
     opts: &PlaceOptions,
 ) -> Result<Placed> {
-    if !opts.layers {
-        check_placeable(image)?;
-    }
     let bytes = std::fs::read(image).io_context(|| format!("read {}", image.display()))?;
+    if !opts.layers {
+        check_placeable_file(image, &bytes)?;
+    }
     frame_address(frame)?;
     place(session, frame, image, bytes, opts)
 }
@@ -160,7 +174,7 @@ pub fn place_file(
 /// Put the file `image`, whose contents are `bytes`, into the graphic
 /// frame `frame`: a PSD's layers as frames with `layers`, an SVG as page
 /// items, anything else as the picture in the frame. The checks that
-/// need no document ([`check_placeable`], [`frame_address`]) are the
+/// need no document ([`check_placeable_file`], [`frame_address`]) are the
 /// caller's to make first, so a mistake costs no load.
 pub fn place(
     session: &mut DocSession,
@@ -173,6 +187,8 @@ pub fn place(
         Placed::PsdLayers(place_psd_layers(session, frame, bytes)?)
     } else if is_svg(image) {
         Placed::Svg(place_svg(session, frame, bytes)?)
+    } else if crate::files::is_word(&bytes) {
+        Placed::Word(place_word(session, frame, image, &bytes)?)
     } else {
         let n = bytes.len();
         // The picture keeps the file as its link source, its bytes in the
@@ -486,8 +502,8 @@ fn place_picture(
 /// The page a frame stands on and its box there (page-local pt, `[top,
 /// left, bottom, right]`): the frame's bounds carried through its
 /// transform into its spread, then onto the spread page that holds the
-/// box's centre.
-pub fn frame_box(session: &DocSession, self_id: &str) -> Result<(PageId, [f32; 4])> {
+/// box's centre. With `text`, a text frame is one too.
+pub fn frame_box(session: &DocSession, self_id: &str, text: bool) -> Result<(PageId, [f32; 4])> {
     let model = session.model()?;
     let apply = |t: Option<[f32; 6]>, x: f32, y: f32| match t {
         Some([a, b, c, d, e, f]) => (a * x + c * y + e, b * x + d * y + f),
@@ -524,6 +540,12 @@ pub fn frame_box(session: &DocSession, self_id: &str) -> Result<(PageId, [f32; 4
                     .iter()
                     .find(|p| p.self_id.as_deref() == Some(self_id))
                     .map(|p| spread_box(&p.bounds, p.item_transform))
+            })
+            .or_else(|| {
+                s.text_frames
+                    .iter()
+                    .find(|f| text && f.self_id.as_deref() == Some(self_id))
+                    .map(|f| spread_box(&f.bounds, f.item_transform))
             });
         let Some([t, l, b, r]) = found else { continue };
         let (cx, cy) = ((l + r) / 2.0, (t + b) / 2.0);
@@ -540,7 +562,8 @@ pub fn frame_box(session: &DocSession, self_id: &str) -> Result<(PageId, [f32; 4
         return Ok((PageId(id.clone()), [t - pt, l - pl, b - pt, r - pl]));
     }
     Err(Error::invalid(format!(
-        "no graphic frame {self_id} in the document"
+        "no {} {self_id} in the document",
+        if text { "frame" } else { "graphic frame" }
     )))
 }
 
@@ -555,7 +578,7 @@ pub struct PlacedItems {
 pub fn place_svg(session: &mut DocSession, frame: &str, bytes: Vec<u8>) -> Result<PlacedItems> {
     let element_id = frame_address(frame)?;
     let self_id = element_id.raw_id().to_string();
-    let (page_id, [t, l, b, r]) = frame_box(session, &self_id)?;
+    let (page_id, [t, l, b, r]) = frame_box(session, &self_id, false)?;
     let mut plan = |options: paged_svg::SvgImportOptions| -> Result<paged_svg::SvgImportPlan> {
         match session.send(MainToWorkerKind::RequestSvgImport {
             page_id: page_id.clone(),
@@ -612,6 +635,38 @@ pub fn place_svg(session: &mut DocSession, frame: &str, bytes: Vec<u8>) -> Resul
     })
 }
 
+/// Place the Word file `bytes` (or an RTF or OpenDocument text) as a text
+/// frame with its text in the box of the frame `frame`, which it replaces
+/// (doc ADR 631). One undo step.
+pub fn place_word(
+    session: &mut DocSession,
+    frame: &str,
+    file: &Path,
+    bytes: &[u8],
+) -> Result<PlacedItems> {
+    let self_id = frame_address(frame)?.raw_id().to_string();
+    let (page_id, area) = frame_box(session, &self_id, true)?;
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let word = doc_file::place(bytes, &name, Some(area)).map_err(Error::invalid)?;
+    let ops = vec![
+        Mutation::PasteElements {
+            snippet: word.snippet,
+            page_id,
+            center: None,
+        },
+        Mutation::DeleteFrame {
+            frame_id: self_id,
+            with_story: false,
+        },
+    ];
+    let reply = session.send(MainToWorkerKind::Mutate(Mutation::Batch { ops }))?;
+    applied(reply, "place the Word document")?;
+    Ok(PlacedItems {
+        items: word.items,
+        notes: word.report.losses.iter().map(ToString::to_string).collect(),
+    })
+}
+
 /// Engine ADR 1099 — place the PSD `bytes`' layers as frames, the
 /// canvas's top-left at the frame `frame`'s, then remove that frame.
 pub fn place_psd_layers(
@@ -621,7 +676,7 @@ pub fn place_psd_layers(
 ) -> Result<PlacedItems> {
     let element_id = frame_address(frame)?;
     let self_id = element_id.raw_id().to_string();
-    let (page_id, [t, l, _, _]) = frame_box(session, &self_id)?;
+    let (page_id, [t, l, _, _]) = frame_box(session, &self_id, false)?;
     let plan = match session.send(MainToWorkerKind::RequestPsdLayersPlace {
         page_id,
         bytes: bytes.into(),

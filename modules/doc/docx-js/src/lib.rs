@@ -18,21 +18,167 @@
 
 //! # docx-js — the single wasm-bindgen surface for paged.doc
 //!
-//! Two layers: [`core::DocSession`] is plain Rust (all logic, native-testable);
-//! the `#[wasm_bindgen] DocEngine` below is a pure forwarding shim — nothing
-//! computes here. The bundle boots this module (`--target web`) and drives it.
-
-pub mod core;
-pub mod files;
-pub mod fonts;
-
-pub use crate::core::DocSession;
-pub use crate::files::{FileFormat, FileOptions, OpenReport};
+//! A pure forwarding shim over `doc-file`, which holds the logic: nothing
+//! computes here. The bundle boots this module (`--target web`) and drives
+//! it.
 
 #[cfg(target_arch = "wasm32")]
 mod wasm {
-    use super::DocSession;
+    use doc_file::{DocSession, Format, Opened};
     use wasm_bindgen::prelude::*;
+
+    fn js(e: impl std::fmt::Display) -> JsValue {
+        JsValue::from_str(&e.to_string())
+    }
+
+    fn json(value: &impl serde::Serialize) -> Result<String, JsValue> {
+        serde_json::to_string(value).map_err(js)
+    }
+
+    /// A Word file as a document ([`doc_file::open`]).
+    #[wasm_bindgen]
+    pub struct OpenedDocument {
+        paged: Vec<u8>,
+        report: String,
+    }
+
+    #[wasm_bindgen]
+    impl OpenedDocument {
+        /// The `.paged` container, with the Word package it came from and
+        /// the embedded faces the document may use.
+        #[wasm_bindgen(getter)]
+        pub fn paged(&self) -> Vec<u8> {
+            self.paged.clone()
+        }
+
+        /// [`doc_file::Report`] as JSON.
+        #[wasm_bindgen(getter)]
+        pub fn report(&self) -> String {
+            self.report.clone()
+        }
+    }
+
+    /// A document written as a Word file ([`doc_file::export`]).
+    #[wasm_bindgen]
+    pub struct ExportedDocument {
+        bytes: Vec<u8>,
+        losses: String,
+    }
+
+    #[wasm_bindgen]
+    impl ExportedDocument {
+        #[wasm_bindgen(getter)]
+        pub fn bytes(&self) -> Vec<u8> {
+            self.bytes.clone()
+        }
+
+        /// What the file does not say as the document does: JSON loss
+        /// entries (engine ADR 1097).
+        #[wasm_bindgen(getter)]
+        pub fn losses(&self) -> String {
+            self.losses.clone()
+        }
+    }
+
+    /// A Word file as page items for the engine's `pasteElements`
+    /// ([`doc_file::place`]).
+    #[wasm_bindgen]
+    pub struct PlacedDocument {
+        snippet: String,
+        report: String,
+    }
+
+    #[wasm_bindgen]
+    impl PlacedDocument {
+        #[wasm_bindgen(getter)]
+        pub fn snippet(&self) -> String {
+            self.snippet.clone()
+        }
+
+        /// [`doc_file::PlaceReport`] as JSON.
+        #[wasm_bindgen(getter)]
+        pub fn report(&self) -> String {
+            self.report.clone()
+        }
+    }
+
+    /// Read a file of any format [`DocEngine::open_document`] opens to place
+    /// it on a page, where its own first page has its text.
+    #[wasm_bindgen(js_name = placeDocument)]
+    pub fn place_document(bytes: &[u8], name: &str) -> Result<PlacedDocument, JsValue> {
+        let placed = doc_file::place(bytes, name, None).map_err(js)?;
+        Ok(PlacedDocument {
+            report: json(&placed.report)?,
+            snippet: placed.snippet,
+        })
+    }
+
+    /// Write the document in the container `paged` as `docx` or `docm`: the
+    /// one it was opened from, or the one the frame `of` holds.
+    /// `colors`: the sRGB (`RRGGBB`) each swatch shows as, by swatch id, as
+    /// a JSON object.
+    #[wasm_bindgen(js_name = exportDocument)]
+    pub fn export_document(
+        paged: &[u8],
+        format: &str,
+        of: Option<String>,
+        colors: &str,
+    ) -> Result<ExportedDocument, JsValue> {
+        let format = match format {
+            "docm" => Format::Docm,
+            _ => Format::Docx,
+        };
+        let colors = serde_json::from_str(colors).map_err(js)?;
+        let written = doc_file::export(paged, format, of.as_deref(), &colors).map_err(js)?;
+        Ok(ExportedDocument {
+            losses: json(&written.losses)?,
+            bytes: written.bytes,
+        })
+    }
+
+    /// A Word document's embedded faces a document may use: a JSON list of
+    /// `{ family, style, offset, length }` and their bytes, one after the
+    /// other.
+    #[wasm_bindgen]
+    pub struct DocFonts {
+        faces: String,
+        data: Vec<u8>,
+    }
+
+    #[wasm_bindgen]
+    impl DocFonts {
+        #[wasm_bindgen(getter)]
+        pub fn faces(&self) -> String {
+            self.faces.clone()
+        }
+
+        #[wasm_bindgen(getter)]
+        pub fn data(&self) -> Vec<u8> {
+            self.data.clone()
+        }
+    }
+
+    /// The faces of the Word package a document keeps, for one saved before
+    /// it carried them itself (engine ADR 1535).
+    #[wasm_bindgen(js_name = embeddedFonts)]
+    pub fn embedded_fonts(docx: &[u8]) -> Result<DocFonts, JsValue> {
+        let session = DocSession::load(docx).map_err(js)?;
+        let mut data = Vec::new();
+        let mut faces = Vec::new();
+        for f in session.embedded_fonts().usable {
+            faces.push(serde_json::json!({
+                "family": f.family,
+                "style": f.style,
+                "offset": data.len(),
+                "length": f.bytes.len(),
+            }));
+            data.extend_from_slice(&f.bytes);
+        }
+        Ok(DocFonts {
+            faces: json(&faces)?,
+            data,
+        })
+    }
 
     /// The paged.doc engine handle exposed to the bundle.
     #[wasm_bindgen]
@@ -40,9 +186,6 @@ mod wasm {
         session: Option<DocSession>,
         /// Refusal ledger of the last `save_edited*` (see `last_save_skips`).
         last_skips: std::cell::RefCell<Vec<String>>,
-        /// What the last prefilled skeleton left out for want of a model
-        /// field (see `prefilled_notes`).
-        prefilled_notes: std::cell::RefCell<Vec<String>>,
     }
 
     #[wasm_bindgen]
@@ -52,7 +195,6 @@ mod wasm {
             DocEngine {
                 session: None,
                 last_skips: std::cell::RefCell::new(Vec::new()),
-                prefilled_notes: std::cell::RefCell::new(Vec::new()),
             }
         }
 
@@ -64,21 +206,21 @@ mod wasm {
         }
 
         /// Open a file of any format paged.doc reads (doc ADR 616): the
-        /// bytes decide (`.docx`, a template as a new document, `.docm`,
-        /// RTF, OpenDocument when `odt`); `.doc` is refused. Returns the
-        /// open report as JSON (`format`, `untitled`, `macros`,
-        /// `saveName`, `diagnostics`).
-        pub fn open_file(
+        /// bytes decide. The document it becomes is called `title`; the
+        /// session goes on holding the Word document.
+        pub fn open_document(
             &mut self,
             bytes: &[u8],
             name: &str,
-            odt: bool,
-        ) -> Result<String, JsValue> {
-            let (session, report) =
-                DocSession::open_file(bytes, name, crate::files::FileOptions { odt })
-                    .map_err(|e| JsValue::from_str(&e))?;
+            title: &str,
+        ) -> Result<OpenedDocument, JsValue> {
+            let (session, file) = DocSession::open_file(bytes, name).map_err(js)?;
+            let Opened { paged, report } = session.open(title, file).map_err(js)?;
             self.session = Some(session);
-            serde_json::to_string(&report).map_err(|e| JsValue::from_str(&e.to_string()))
+            Ok(OpenedDocument {
+                paged,
+                report: json(&report)?,
+            })
         }
 
         /// The `.docx` bytes the session works on: the file itself, or the
@@ -90,18 +232,6 @@ mod wasm {
                 .ok_or_else(|| JsValue::from_str("no document loaded"))
         }
 
-        /// "Save as .docx" for a native document (doc ADR 616): the bundle's
-        /// read of the stories, styles, colours and page as JSON; the new
-        /// `.docx` bytes. What it does not carry is `last_save_skips`.
-        pub fn native_docx(&self, input_json: &str) -> Result<Vec<u8>, JsValue> {
-            let input: docx_export::NativeDocIn =
-                serde_json::from_str(input_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let (bytes, left_out) =
-                crate::files::native_docx(&input).map_err(|e| JsValue::from_str(&e))?;
-            *self.last_skips.borrow_mut() = left_out;
-            Ok(bytes)
-        }
-
         /// The Tier-0 lowering as a JSON string (the host-model input).
         pub fn lowered_json(&self) -> Result<String, JsValue> {
             self.session
@@ -110,69 +240,9 @@ mod wasm {
                 .ok_or_else(|| JsValue::from_str("no document loaded"))
         }
 
-        /// Doc ADR 625 amendment — the embedded placement as a batch of the
-        /// engine's existing operations (JSON: `styleOps` and `bodyOps`, or
-        /// the `reason` it is not one the batch builder takes yet).
-        pub fn place_batch(&self, story: &str) -> Result<String, JsValue> {
-            self.session
-                .as_ref()
-                .map(|s| s.place_batch_json(story))
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
         /// Number of top-level body blocks in the loaded document.
         pub fn block_count(&self) -> usize {
             self.session.as_ref().map(|s| s.block_count()).unwrap_or(0)
-        }
-
-        /// ADR 029 — the page skeleton for standalone open, as a native
-        /// `.paged` document (ADR 606).
-        pub fn skeleton_paged(&self, name: &str) -> Result<Vec<u8>, JsValue> {
-            let session = self
-                .session
-                .as_ref()
-                .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            session
-                .skeleton(name)
-                .map(|s| s.paged)
-                .map_err(|e| JsValue::from_str(&e))
-        }
-
-        /// Doc ADR 625 — the skeleton with the body built natively in its
-        /// stories; an empty array when the document is not one the native
-        /// builder takes whole (the caller opens it by [`Self::skeleton_paged`]).
-        pub fn skeleton_paged_prefilled(&self, name: &str) -> Result<Vec<u8>, JsValue> {
-            let session = self
-                .session
-                .as_ref()
-                .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            let skeleton = session
-                .skeleton_prefilled(name)
-                .map_err(|e| JsValue::from_str(&e))?;
-            *self.prefilled_notes.borrow_mut() = skeleton
-                .as_ref()
-                .map(|s| s.notes.clone())
-                .unwrap_or_default();
-            Ok(skeleton.map(|s| s.paged).unwrap_or_default())
-        }
-
-        /// What the last `skeleton_paged_prefilled` left out for want of a
-        /// field in the document model (a language, say), as a JSON array
-        /// of lines: the old pour's engine refused those and the open
-        /// reported it (ADR-007), so the native open reports them too.
-        pub fn prefilled_notes(&self) -> String {
-            serde_json::to_string(&*self.prefilled_notes.borrow()).unwrap_or_else(|_| "[]".into())
-        }
-
-        /// The story ids of the skeleton, in story order, as JSON (sections
-        /// that continue a page share their story, ADR 029).
-        pub fn skeleton_stories(&self) -> Result<String, JsValue> {
-            let session = self
-                .session
-                .as_ref()
-                .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            let ids = session.skeleton_stories();
-            serde_json::to_string(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
         }
 
         /// ADR 029 — lower a mid-page column change to span/split columns
@@ -184,13 +254,6 @@ mod wasm {
                 .as_mut()
                 .map(|s| s.set_mid_page_columns(on))
                 .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
-        /// Whether the lowering uses span/split columns anywhere.
-        pub fn uses_mid_page_columns(&self) -> bool {
-            self.session
-                .as_ref()
-                .is_some_and(|s| s.uses_mid_page_columns())
         }
 
         /// Zero-edit save-back (verbatim carry-through of the retained package).
@@ -236,95 +299,6 @@ mod wasm {
                 .map_err(|e| JsValue::from_str(&e))?;
             *self.last_skips.borrow_mut() = skips;
             Ok(bytes)
-        }
-
-        /// M2 edited save-back driven by the DOC-03 read: forward the host's
-        /// `StoryContent` JSON (`host.document.storyContent(storyId)`), plus
-        /// `cells: [{ block, cell, text, paragraphs? }]` for the native tables'
-        /// cells (`paragraphs`: the cell's styled read, when the host has it),
-        /// `tables: [{ block, rows }]` for the tables whose rows were added or
-        /// removed on the canvas (each live row's cell texts), and `colors`
-        /// (swatch id → `RRGGBB`) for colours the canvas made; it is
-        /// overlaid on the import baseline, diffed, and saved. This is the LIVE
-        /// path — live once the host injects the v54 read backend (gated by the
-        /// bundle on `supports("document.readStory@1")`).
-        pub fn save_edited_from_content(&self, content_json: &str) -> Result<Vec<u8>, JsValue> {
-            let session = self
-                .session
-                .as_ref()
-                .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            let content: docx_export::StoryContentIn = serde_json::from_str(content_json)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
-            // The native tables' cells ride along as `cells` (absent: none).
-            #[derive(serde::Deserialize)]
-            struct Cells {
-                #[serde(default)]
-                cells: Vec<docx_export::CellContentIn>,
-                #[serde(default)]
-                tables: Vec<docx_export::TableContentIn>,
-                #[serde(default)]
-                colors: std::collections::BTreeMap<String, String>,
-                /// Each native table stands in a paragraph of its own (the
-                /// pour's layout); absent on documents poured before.
-                #[serde(default, rename = "tableParagraphs")]
-                table_paragraphs: bool,
-                #[serde(default)]
-                styles: Vec<docx_export::StyleIn>,
-                /// Doc ADRs 611/612: the master stories, the notes and
-                /// the text anchors read back (absent: none).
-                #[serde(default)]
-                structure: docx_export::structure::StructureIn,
-            }
-            let Cells {
-                cells,
-                tables,
-                colors,
-                table_paragraphs,
-                styles,
-                structure,
-            } = serde_json::from_str(content_json)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let layout = if table_paragraphs {
-                docx_export::TableParagraphs::Own
-            } else {
-                docx_export::TableParagraphs::Joined
-            };
-            let (bytes, skips) = session
-                .save_edited_structure(
-                    &content, &cells, &tables, &colors, &styles, layout, &structure,
-                )
-                .map_err(|e| JsValue::from_str(&e))?;
-            *self.last_skips.borrow_mut() = skips;
-            Ok(bytes)
-        }
-
-        /// The tokens of the document's Word styles in paged (a JSON string
-        /// array): the styles the bundle reads back for save-back.
-        pub fn style_tokens(&self) -> String {
-            let tokens = self
-                .session
-                .as_ref()
-                .map(|s| s.style_tokens())
-                .unwrap_or_default();
-            serde_json::to_string(&tokens).unwrap_or_else(|_| "[]".into())
-        }
-
-        /// Doc ADR 626 — the faces the document embeds: the report as JSON
-        /// (`{ faces, diagnostics }`; each face says where its bytes sit)
-        /// and the bytes themselves (`embedded_font_data`).
-        pub fn embedded_fonts(&self) -> Result<String, JsValue> {
-            self.session
-                .as_ref()
-                .map(|s| s.embedded_fonts_json())
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
-        /// The usable embedded faces, one after the other.
-        pub fn embedded_font_data(&self) -> Result<Vec<u8>, JsValue> {
-            self.session
-                .as_ref()
-                .map(|s| s.embedded_fonts().data)
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
         }
 
         /// The refusal ledger of the LAST `save_edited*` call, as a JSON string

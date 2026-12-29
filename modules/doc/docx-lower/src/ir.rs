@@ -33,6 +33,23 @@ use serde::{Deserialize, Serialize};
 
 pub use crate::ir_objects::*;
 
+impl LoweredDoc {
+    /// The index in the story's blocks each native story starts at: a
+    /// section that joins the story before it adds its blocks to that story.
+    pub fn story_starts(&self) -> Vec<usize> {
+        let mut starts = Vec::new();
+        for (k, s) in self.sections.iter().enumerate() {
+            if k == 0 || s.story != self.sections[k - 1].story {
+                starts.push(s.first_block);
+            }
+        }
+        if starts.is_empty() {
+            starts.push(0);
+        }
+        starts
+    }
+}
+
 /// The whole lowering of one Word document body.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

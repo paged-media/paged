@@ -282,8 +282,9 @@ impl OpcPackage {
             .ok_or_else(|| OoxmlError::MissingPart(name.to_string()))
     }
 
-    /// Replace a part's bytes, marking it dirty. If the part does not exist it is
-    /// appended (a new part). Directory entries are ignored as targets.
+    /// Replace a part's bytes, marking it dirty when they are others. If the
+    /// part does not exist it is appended (a new part). Directory entries are
+    /// ignored as targets.
     pub fn set_part(&mut self, name: &str, new_bytes: Vec<u8>) {
         for p in &mut self.parts {
             if let PartEntry::File {
@@ -293,8 +294,8 @@ impl OpcPackage {
             } = p
             {
                 if n == name {
+                    *dirty |= *bytes != new_bytes;
                     *bytes = new_bytes;
-                    *dirty = true;
                     return;
                 }
             }

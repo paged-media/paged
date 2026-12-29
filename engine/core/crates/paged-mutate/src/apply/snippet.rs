@@ -119,6 +119,16 @@ pub fn extract_snippet(doc: &Document, sources: &[NodeId]) -> Result<ItemSnippet
         }
     }
 
+    let goes_to = |id: &String| {
+        hyperlinks
+            .iter()
+            .any(|h| h.destination.as_ref() == Some(id))
+    };
+    let destinations = doc.designmap.hyperlink_destinations.iter().filter(|d| {
+        matches!(d.kind, paged_model::HyperlinkDestinationKind::Url(_)) && goes_to(&d.self_id)
+    });
+    let destinations = destinations.cloned().collect();
+
     let bounds = union_box(&mini, &doc.symbols, &mini.frames_in_order.clone()).unwrap_or([0.0; 4]);
     let (page_id, page_origin) = page_under(src, bounds);
     let resources = collect_resources(doc, &mini, &stories);
@@ -137,6 +147,7 @@ pub fn extract_snippet(doc: &Document, sources: &[NodeId]) -> Result<ItemSnippet
         spread: mini,
         stories,
         hyperlinks,
+        destinations,
         bounds,
         page_origin,
         page_id,
@@ -601,6 +612,26 @@ fn add_resources(doc: &mut Document, res: &SnippetResources) -> Vec<String> {
     added
 }
 
+/// The ids a link of the document may go to.
+fn destinations(doc: &Document) -> BTreeSet<String> {
+    let map = &doc.designmap;
+    let named = map.hyperlink_destinations.iter().map(|d| d.self_id.clone());
+    let linked = map.hyperlinks.iter().filter_map(|h| h.destination.clone());
+    named.chain(linked).collect()
+}
+
+/// Add the addresses the snippet's links go to that the document lacks.
+fn add_destinations(doc: &mut Document, snippet: &ItemSnippet) -> Vec<String> {
+    let known = destinations(doc);
+    let new = snippet.destinations.iter();
+    let new: Vec<_> = new.filter(|d| !known.contains(&d.self_id)).collect();
+    let named = new.iter().map(|d| format!("destination:{}", d.self_id));
+    let added = named.collect();
+    let all = &mut doc.designmap.hyperlink_destinations;
+    all.extend(new.into_iter().cloned());
+    added
+}
+
 fn remove_resources(doc: &mut Document, added: &[String]) {
     for entry in added {
         let Some((kind, id)) = entry.split_once(':') else {
@@ -632,6 +663,10 @@ fn remove_resources(doc: &mut Document, added: &[String]) {
                 doc.styles.conditions.remove(id);
             }
             "symbol" => doc.symbols.retain(|d| d.id != id),
+            "destination" => {
+                let all = &mut doc.designmap.hyperlink_destinations;
+                all.retain(|d| d.self_id != id);
+            }
             _ => {}
         }
     }
@@ -761,18 +796,14 @@ pub(super) fn apply_insert_snippet(
             target.frames_in_order.push(root);
         }
     }
-    let added = add_resources(doc, &snippet.resources);
+    let mut added = add_resources(doc, &snippet.resources);
+    added.extend(add_destinations(doc, &snippet));
     // Hyperlinks: a copied story's sources get fresh ids and the links that
     // owned them are copied onto the new ones (the snippet's links, which
     // are the document's own when the copy came from it). A source whose
     // link points at a destination this document lacks loses the link,
     // not the text.
-    let known_destinations: BTreeSet<String> = doc
-        .designmap
-        .hyperlinks
-        .iter()
-        .filter_map(|h| h.destination.clone())
-        .collect();
+    let known_destinations = destinations(doc);
     for (_, new_sid) in &graft.copied {
         let Some(pos) = doc.stories.iter().position(|s| s.self_id == *new_sid) else {
             continue;

@@ -54,65 +54,32 @@ use quick_xml::Reader;
 use crate::bindings::DocxBindings;
 use crate::diff::{align_chars, effective_props, Align};
 use crate::edit::{AtomInsert, EditSet, ParaEdit, RunFormat, StructuralEdit};
+use crate::lineup::Place;
 use crate::overlay::{
     ChangeContentIn, CommentContentIn, ParagraphContentIn, PropsChangeContentIn, RunContentIn,
-    StoryContentIn, TableParagraphs,
 };
+use crate::paragraphs::{AddedParagraph, NEW, REMOVED};
 use crate::rpr;
 
-/// The attribute that marks a `<w:p>` a join removes once the run patcher
-/// is done (it never reaches a saved file).
-const MERGED_MARK: &str = " paged-review-merged=\"1\"";
-
 /// What the read-back paragraphs say beyond the 1:1 overlay: tracked
-/// paragraph marks inserted (a block poured back as several paragraphs)
-/// and removed (several blocks poured back as one).
+/// paragraph marks inserted (a block read back as several paragraphs)
+/// and removed (several blocks read back as one), as
+/// [`crate::lineup::line_up`] finds them.
 #[derive(Debug, Clone, Default)]
 pub struct ReviewPlan {
-    /// Block → the run boundaries after which a new paragraph starts, each
-    /// with the inserted mark of the paragraph that ends there.
+    /// Block → where a new paragraph starts in it, in characters of its Word
+    /// text, each with the inserted mark of the paragraph that ends there.
     pub splits: BTreeMap<usize, Vec<(usize, LoweredChange)>>,
+    /// The paragraph style read back for each part of a split block.
+    pub split_styles: BTreeMap<usize, Vec<Option<String>>>,
     /// Join head block → the blocks joined into it (their `<w:p>` goes).
     pub merged: BTreeMap<usize, Vec<usize>>,
     /// The read-back comments, every story's.
     pub comments: Vec<CommentContentIn>,
-    /// What could not be lined up; the review pass is off when non-empty.
-    pub skips: Vec<String>,
-    /// The read-back paragraphs line up with the blocks.
-    pub active: bool,
 }
 
-/// One read-back slot of the overlay walk.
-#[derive(Clone, Copy)]
-enum Slot {
-    /// `n` read-back paragraphs taken as they are (a table's, a paragraph
-    /// split by page breaks).
-    Copy(usize),
-    /// One Word paragraph (no break inside).
-    Para(usize),
-}
-
-fn is_insert(kind: &str) -> bool {
+pub(crate) fn is_insert(kind: &str) -> bool {
     matches!(kind, "insert" | "insertMark")
-}
-
-/// The overlay's slots, as `overlay_story_content_with` walks the blocks.
-fn slots(base: &LoweredDoc, tables: TableParagraphs) -> Vec<Slot> {
-    let mut out = Vec::new();
-    for (b, block) in base.story.blocks.iter().enumerate() {
-        match block {
-            LoweredBlock::Paragraph(p) if p.segments.is_empty() => out.push(Slot::Para(b)),
-            LoweredBlock::Paragraph(p) => out.push(Slot::Copy(1 + p.segments.len())),
-            LoweredBlock::Table(t) => {
-                let n: usize = t.flow.iter().map(|p| 1 + p.segments.len()).sum();
-                let n = n + usize::from(t.flow.is_empty() && tables == TableParagraphs::Own);
-                if n > 0 {
-                    out.push(Slot::Copy(n));
-                }
-            }
-        }
-    }
-    out
 }
 
 /// A baseline paragraph as the engine would read it back unchanged (its
@@ -152,235 +119,6 @@ pub fn content_of(p: &LoweredParagraph) -> ParagraphContentIn {
             change: change(&c.change),
             before_paragraph_style: c.before_para_style_id.clone(),
         }),
-    }
-}
-
-fn text_of(runs: &[RunContentIn]) -> String {
-    runs.iter().map(|r| r.text.as_str()).collect()
-}
-
-/// Line the read-back paragraphs up with the blocks, and give the overlay
-/// one read-back paragraph per slot: a block split in paged comes back as
-/// its pieces joined (the split remembered), a block joined in paged gives
-/// the next block's slot that block unchanged (the join remembered).
-pub fn prepare(
-    base: &LoweredDoc,
-    content: &StoryContentIn,
-    tables: TableParagraphs,
-) -> (StoryContentIn, ReviewPlan) {
-    let mut plan = ReviewPlan {
-        comments: content.comments.clone(),
-        ..ReviewPlan::default()
-    };
-    let slots = slots(base, tables);
-    let paragraph = |b: usize| match &base.story.blocks[b] {
-        LoweredBlock::Paragraph(p) => Some(p),
-        LoweredBlock::Table(_) => None,
-    };
-    let base_marks: BTreeSet<&str> = base
-        .story
-        .blocks
-        .iter()
-        .filter_map(|b| match b {
-            LoweredBlock::Paragraph(p) => p.mark_change.as_ref().map(|c| c.id.as_str()),
-            LoweredBlock::Table(_) => None,
-        })
-        .collect();
-    let read_marks: BTreeSet<&str> = content
-        .paragraphs
-        .iter()
-        .filter_map(|p| p.mark_change.as_ref().map(|c| c.id.as_str()))
-        .collect();
-    let new_split = |p: &ParagraphContentIn| {
-        p.mark_change
-            .as_ref()
-            .is_some_and(|c| is_insert(&c.kind) && !base_marks.contains(c.id.as_str()))
-    };
-    // Blocks whose mark change is gone from the read-back and that a
-    // paragraph follows: the joins to choose from.
-    let candidates: Vec<usize> = slots
-        .windows(2)
-        .filter_map(|w| match (w[0], w[1]) {
-            (Slot::Para(a), Slot::Para(b)) if b == a + 1 => paragraph(a)
-                .and_then(|p| p.mark_change.as_ref())
-                .filter(|c| !read_marks.contains(c.id.as_str()))
-                .map(|_| a),
-            _ => None,
-        })
-        .collect();
-    let expected: usize = slots
-        .iter()
-        .map(|s| match s {
-            Slot::Copy(n) => *n,
-            Slot::Para(_) => 1,
-        })
-        .sum();
-    let n = content.paragraphs.len();
-    let splits = content
-        .paragraphs
-        .iter()
-        .take(n.saturating_sub(1))
-        .filter(|p| new_split(p))
-        .count();
-    let joins = expected as i64 + splits as i64 - n as i64;
-    let walk = |merges: &BTreeSet<usize>| -> Option<(Vec<ParagraphContentIn>, ReviewPlan, i64)> {
-        let mut out = Vec::new();
-        let mut p = ReviewPlan::default();
-        let mut j = 0usize;
-        let mut score = 0i64;
-        let mut absorbed: BTreeSet<usize> = BTreeSet::new();
-        for (k, slot) in slots.iter().enumerate() {
-            match *slot {
-                Slot::Copy(c) => {
-                    if j + c > n {
-                        return None;
-                    }
-                    out.extend(content.paragraphs[j..j + c].iter().cloned());
-                    j += c;
-                }
-                Slot::Para(b) if absorbed.contains(&b) => {
-                    out.push(content_of(paragraph(b)?));
-                }
-                Slot::Para(b) => {
-                    if j >= n {
-                        return None;
-                    }
-                    let mut group = vec![&content.paragraphs[j]];
-                    j += 1;
-                    let mut cuts = Vec::new();
-                    while new_split(group[group.len() - 1]) && j < n {
-                        let runs: usize = group.iter().map(|g| g.runs.len()).sum();
-                        let mark = group[group.len() - 1]
-                            .mark_change
-                            .as_ref()
-                            .map(|c| c.lowered(true))
-                            .unwrap_or_default();
-                        cuts.push((runs, mark));
-                        group.push(&content.paragraphs[j]);
-                        j += 1;
-                    }
-                    let mut joined = ParagraphContentIn {
-                        paragraph_style: group[0].paragraph_style.clone(),
-                        runs: group.iter().flat_map(|g| g.runs.iter().cloned()).collect(),
-                        mark_change: group[group.len() - 1].mark_change.clone(),
-                        props_change: group[0].props_change.clone(),
-                    };
-                    let mut base_text: String =
-                        paragraph(b)?.runs.iter().map(|r| r.text.as_str()).collect();
-                    if merges.contains(&b) {
-                        let mut tail = Vec::new();
-                        let mut at = k;
-                        let mut cur = b;
-                        while merges.contains(&cur) {
-                            match slots.get(at + 1) {
-                                Some(Slot::Para(next)) if *next == cur + 1 => {
-                                    tail.push(*next);
-                                    absorbed.insert(*next);
-                                    base_text.extend(
-                                        paragraph(*next)?.runs.iter().map(|r| r.text.as_str()),
-                                    );
-                                    cur = *next;
-                                    at += 1;
-                                }
-                                _ => return None,
-                            }
-                        }
-                        // The joined paragraph ends in the last one's mark.
-                        joined.mark_change = group[group.len() - 1].mark_change.clone();
-                        p.merged.insert(b, tail);
-                    }
-                    if !cuts.is_empty() {
-                        p.splits.insert(b, cuts);
-                    }
-                    let read_text = text_of(&joined.runs);
-                    score +=
-                        (read_text.chars().count() as i64 - base_text.chars().count() as i64).abs();
-                    let head = |s: &str| s.chars().take(24).collect::<String>();
-                    if head(&read_text) != head(&base_text) {
-                        score += 8;
-                    }
-                    out.push(joined);
-                }
-            }
-        }
-        (j == n).then_some((out, p, score))
-    };
-    let fail = |plan: &mut ReviewPlan, why: String| {
-        plan.skips.push(why);
-        plan.active = false;
-    };
-    let mut best: Option<(Vec<ParagraphContentIn>, ReviewPlan, i64)> = None;
-    if joins < 0 || joins as usize > candidates.len() {
-        if splits > 0 || !candidates.is_empty() {
-            fail(
-                &mut plan,
-                format!(
-                    "tracked changes not saved: the {n} read-back paragraph(s) do not line up with the document's {expected}"
-                ),
-            );
-        }
-        plan.active = plan.skips.is_empty() && n == expected;
-        let mut c = content.clone();
-        c.comments.clear();
-        return (c, plan);
-    }
-    let k = joins as usize;
-    if candidates.len() > 16 && k > 0 && k < candidates.len() {
-        fail(
-            &mut plan,
-            "tracked changes not saved: too many paragraph joins to line up".into(),
-        );
-        return (content.clone(), plan);
-    }
-    // Every choice of `k` joins among the candidates (k = 0 or all: one).
-    let mut choose = |set: &BTreeSet<usize>| {
-        if let Some(found) = walk(set) {
-            if best.as_ref().is_none_or(|b| found.2 < b.2) {
-                best = Some(found);
-            }
-        }
-    };
-    if k == 0 {
-        choose(&BTreeSet::new());
-    } else if k == candidates.len() {
-        choose(&candidates.iter().copied().collect());
-    } else {
-        let m = candidates.len();
-        for mask in 0u32..(1u32 << m) {
-            if mask.count_ones() as usize == k {
-                let set = (0..m)
-                    .filter(|i| mask & (1 << i) != 0)
-                    .map(|i| candidates[i])
-                    .collect();
-                choose(&set);
-            }
-        }
-    }
-    match best {
-        Some((paragraphs, p, _)) => {
-            plan.splits = p.splits;
-            plan.merged = p.merged;
-            plan.active = true;
-            (
-                StoryContentIn {
-                    self_id: content.self_id.clone(),
-                    paragraphs,
-                    comments: content.comments.clone(),
-                },
-                plan,
-            )
-        }
-        None => {
-            if splits > 0 || !candidates.is_empty() {
-                fail(
-                    &mut plan,
-                    "tracked changes not saved: the read-back paragraphs do not line up with the document"
-                        .into(),
-                );
-            }
-            plan.active = false;
-            (content.clone(), plan)
-        }
     }
 }
 
@@ -454,9 +192,6 @@ pub fn dirty_blocks(
     plan: &ReviewPlan,
 ) -> BTreeSet<usize> {
     let mut out = BTreeSet::new();
-    if !plan.active {
-        return out;
-    }
     out.extend(plan.splits.keys().copied());
     out.extend(plan.merged.keys().copied());
     let base_threads = threads_of(
@@ -508,19 +243,17 @@ pub fn dirty_blocks(
 
 /// `edited` with every block this pass writes (and every block a join
 /// takes) as it was: the differ then neither edits nor realigns around them.
-pub fn masked(
+pub fn masked<'a>(
     base: &LoweredDoc,
     edited: &LoweredDoc,
-    dirty: &BTreeSet<usize>,
-    plan: &ReviewPlan,
+    written: impl Iterator<Item = &'a usize>,
+    plan: &'a ReviewPlan,
 ) -> LoweredDoc {
     let mut out = edited.clone();
-    let joined: BTreeSet<usize> = plan.merged.values().flatten().copied().collect();
-    for (b, block) in out.story.blocks.iter_mut().enumerate() {
-        if dirty.contains(&b) || joined.contains(&b) {
-            if let Some(orig) = base.story.blocks.get(b) {
-                *block = orig.clone();
-            }
+    for b in written.chain(plan.merged.values().flatten()) {
+        if let (Some(block), Some(was)) = (out.story.blocks.get_mut(*b), base.story.blocks.get(*b))
+        {
+            *block = was.clone();
         }
     }
     out
@@ -556,13 +289,13 @@ pub fn para_edits(
     out
 }
 
-/// `edits` without what targets a block this pass writes, and the
-/// paragraph edits of those blocks (merged into their `w:pPr` here).
+/// Take what targets a block this pass writes out of `edits` and `atoms`;
+/// what is not written then.
 pub fn take_dirty(
     edits: &mut EditSet,
     atoms: &mut Vec<AtomInsert>,
     dirty: &BTreeSet<usize>,
-) -> Vec<ParaEdit> {
+) -> Option<String> {
     edits.runs.retain(|e| !dirty.contains(&e.block));
     edits.structural.retain(|s| match s {
         StructuralEdit::DeleteRun { block, .. }
@@ -571,12 +304,40 @@ pub fn take_dirty(
         | StructuralEdit::DeleteParagraph { block } => !dirty.contains(block),
         _ => true,
     });
+    edits.paragraphs.retain(|p| !dirty.contains(&p.block));
+    let all = atoms.len();
     atoms.retain(|a| !dirty.contains(&a.block));
-    let (mine, rest): (Vec<ParaEdit>, Vec<ParaEdit>) = std::mem::take(&mut edits.paragraphs)
-        .into_iter()
-        .partition(|p| dirty.contains(&p.block));
-    edits.paragraphs = rest;
-    mine
+    let left = all - atoms.len();
+    (left > 0).then(|| {
+        format!(
+            "{left} note(s), field(s) or bookmark(s) added in a paragraph with tracked changes \
+             or comments are not written: save them before or after those"
+        )
+    })
+}
+
+/// The blocks where the range of a comment starts or ends whose range the
+/// line-up changed: a removed paragraph held an end of it, or an added one
+/// holds one now. `now`: the ranges in the edited story.
+pub fn cut_comments(
+    base: &LoweredDoc,
+    now: &CommentRanges,
+    removed: &BTreeSet<usize>,
+) -> BTreeSet<usize> {
+    let was = comment_ranges(base, &[]);
+    let blocks = base.story.blocks.len();
+    let mut out = BTreeSet::new();
+    for (id, range) in now {
+        let old = was.get(id);
+        let here = |b: &usize| *b < blocks && !removed.contains(b);
+        let ends = [range.0 .0, range.1 .0].into_iter();
+        let ends = ends.chain(old.into_iter().flat_map(|r| [r.0 .0, r.1 .0]));
+        let ends: Vec<usize> = ends.collect();
+        if !ends.iter().all(here) {
+            out.extend(ends.into_iter().filter(here));
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -780,7 +541,7 @@ fn esc_text(s: &str) -> String {
 }
 
 /// `w:id="…" w:author="…" w:date="…"` of a change written as Word's.
-fn change_attrs(id: i64, c: &LoweredChange) -> String {
+pub(crate) fn change_attrs(id: i64, c: &LoweredChange) -> String {
     let mut s = format!(
         " w:id=\"{id}\" w:author=\"{}\"",
         esc(c.author.as_deref().unwrap_or("Unknown"))
@@ -793,7 +554,7 @@ fn change_attrs(id: i64, c: &LoweredChange) -> String {
 
 /// A run's text as WordprocessingML: tabs, breaks and hyphens as their
 /// elements, the rest in `w:t` (`w:delText` for a deleted run).
-fn render_text(text: &str, deleted: bool) -> String {
+pub(crate) fn render_text(text: &str, deleted: bool) -> String {
     let tag = if deleted { "w:delText" } else { "w:t" };
     let mut out = String::new();
     let mut buf = String::new();
@@ -827,7 +588,7 @@ fn render_text(text: &str, deleted: bool) -> String {
 }
 
 /// `rpr` with `change` (a `w:rPrChange` element) as its last child.
-fn with_rpr_change(rpr: Option<Vec<u8>>, change: &str) -> Vec<u8> {
+pub(crate) fn with_rpr_change(rpr: Option<Vec<u8>>, change: &str) -> Vec<u8> {
     match rpr {
         None => format!("<w:rPr>{change}</w:rPr>").into_bytes(),
         Some(r) if r.ends_with(b"/>") => {
@@ -853,7 +614,7 @@ fn with_rpr_change(rpr: Option<Vec<u8>>, change: &str) -> Vec<u8> {
 /// A `w:pPr` with its review markup set: the mark's insertion or deletion
 /// (`mark`), the property change (`props`, a whole `w:pPrChange`), and
 /// without its `w:sectPr` unless `keep_sect`.
-fn ppr_with_review(
+pub(crate) fn ppr_with_review(
     ppr: Option<&[u8]>,
     mark: Option<String>,
     props: Option<String>,
@@ -969,7 +730,7 @@ fn source_ppr_change(ppr: Option<&[u8]>) -> Option<Vec<u8>> {
 }
 
 /// The highest `w:id` of the revision elements in `xml`.
-fn max_revision_id(xml: &[u8]) -> i64 {
+pub(crate) fn max_revision_id(xml: &[u8]) -> i64 {
     const REVISIONS: [&[u8]; 10] = [
         b"ins",
         b"del",
@@ -1032,7 +793,7 @@ impl WordCommentIds {
         WordCommentIds { map }
     }
 
-    fn get(&self, id: &str) -> Option<i64> {
+    pub(crate) fn get(&self, id: &str) -> Option<i64> {
         self.map.get(id).copied()
     }
 }
@@ -1051,25 +812,32 @@ fn body_paragraphs(xml: &[u8]) -> Vec<Span> {
     kids.into_iter().filter(|s| s.local == "p").collect()
 }
 
-/// Where each comment's range starts and ends among the edited body's
-/// runs: `(block, run)` of its first and last run.
-type Bounds = BTreeMap<String, ((usize, usize), (usize, usize))>;
+/// The first and the last run of each comment's range, each as its
+/// paragraph and its place among the paragraph's runs. A paragraph is named
+/// by its block, an added one by the block count and its index among those.
+pub type CommentRanges = BTreeMap<String, ((usize, usize), (usize, usize))>;
 
-fn comment_bounds(edited: &LoweredDoc) -> Bounds {
-    let mut out: Bounds = BTreeMap::new();
-    for (b, block) in edited.story.blocks.iter().enumerate() {
-        let LoweredBlock::Paragraph(p) = block else {
-            continue;
-        };
+/// The [`CommentRanges`] of the edited story with the paragraphs `added`
+/// to it.
+pub fn comment_ranges(edited: &LoweredDoc, added: &[AddedParagraph]) -> CommentRanges {
+    let blocks = &edited.story.blocks;
+    let mut out = CommentRanges::new();
+    let mut take = |at: usize, p: &LoweredParagraph| {
         for (k, r) in p.runs.iter().enumerate() {
-            if r.text.is_empty() {
-                continue;
-            }
-            for id in &r.comments {
+            for id in r.comments.iter().filter(|_| !r.text.is_empty()) {
                 out.entry(id.clone())
-                    .and_modify(|e| e.1 = (b, k))
-                    .or_insert(((b, k), (b, k)));
+                    .and_modify(|e| e.1 = (at, k))
+                    .or_insert(((at, k), (at, k)));
             }
+        }
+    };
+    for (b, block) in blocks.iter().enumerate() {
+        for place in [Place::Before(b), Place::After(b)] {
+            if let (Place::After(_), LoweredBlock::Paragraph(p)) = (place, block) {
+                take(b, p);
+            }
+            let here = added.iter().enumerate().filter(|(_, a)| a.at == place);
+            here.for_each(|(k, a)| take(blocks.len() + k, &a.paragraph));
         }
     }
     out
@@ -1095,6 +863,7 @@ pub fn write_paragraphs(
     dirty: &BTreeSet<usize>,
     plan: &ReviewPlan,
     para_edits: &[ParaEdit],
+    ranges: &CommentRanges,
     source_comment_ids: &BTreeSet<i64>,
 ) -> Result<ReviewSave, OoxmlError> {
     let mut save = ReviewSave {
@@ -1107,7 +876,6 @@ pub fn write_paragraphs(
     let src = pkg.require(main_part)?.to_vec();
     let paras = body_paragraphs(&src);
     let mut next_rev = max_revision_id(&src) + 1;
-    let bounds = comment_bounds(edited);
     let mut threads: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for c in &plan.comments {
         match &c.parent_id {
@@ -1233,12 +1001,7 @@ pub fn write_paragraphs(
         };
         let props_id = fresh();
         let mark_id = fresh();
-        let final_ppr = ppr_with_review(
-            ppr.as_deref(),
-            ep.mark_change.as_ref().map(|c| mark_el(c, mark_id)),
-            props_el(props_id),
-            true,
-        );
+        let props_change = props_el(props_id);
 
         // Map the edited runs onto the Word runs their text came from (a
         // join's: every joined paragraph's).
@@ -1310,30 +1073,49 @@ pub fn write_paragraphs(
         // Each paragraph piece's pPr: a piece a tracked Enter ended carries
         // the inserted mark (and no section); the last one is the Word
         // paragraph's own.
-        let mut piece_pprs: Vec<Option<Vec<u8>>> = cuts_here
-            .iter()
-            .filter(|(at, _)| *at > 0)
-            .map(|(_, mark)| {
-                ppr_with_review(
-                    source.ppr.as_deref(),
-                    Some(mark_el(mark, fresh())),
-                    None,
-                    false,
-                )
-            })
-            .collect();
-        piece_pprs.push(final_ppr.clone());
+        let styles = plan.split_styles.get(&b).map_or(&[][..], Vec::as_slice);
+        // A part with a paragraph style of its own (Enter in a heading gives
+        // the next style).
+        let part_ppr = |k: usize| -> Option<Vec<u8>> {
+            let own = styles.get(k).filter(|s| Some(*s) != styles.first());
+            let token = own.and_then(|s| s.as_deref());
+            let known = token.is_some_and(|t| bindings.para_token_to_style_id.contains_key(t));
+            if !known {
+                return ppr.clone();
+            }
+            let (props, pstyle) = crate::diff::effective_para_props(token, edited, bindings);
+            let own = rpr::render_ppr(&props, pstyle.as_deref());
+            Some(rpr::merge_ppr(ppr.as_deref(), &own))
+        };
+        let mut piece_pprs: Vec<Option<Vec<u8>>> = Vec::new();
+        for (k, (_, mark)) in cuts_here.iter().enumerate() {
+            let mark = Some(mark_el(mark, fresh()));
+            piece_pprs.push(ppr_with_review(part_ppr(k).as_deref(), mark, None, false));
+        }
+        let last = part_ppr(cuts_here.len());
+        piece_pprs.push(ppr_with_review(
+            last.as_deref(),
+            ep.mark_change.as_ref().map(|c| mark_el(c, mark_id)),
+            props_change,
+            true,
+        ));
         let mut piece = 0usize;
+        // The parts that start at or before `pos`.
+        let next_pieces = |body: &mut String, piece: &mut usize, pos: usize| {
+            while cuts_here.get(*piece).is_some_and(|(at, _)| *at <= pos) {
+                *piece += 1;
+                body.push_str(&format!("</w:p><w:p{NEW}>"));
+                if let Some(Some(p)) = piece_pprs.get(*piece) {
+                    body.push_str(&String::from_utf8_lossy(p));
+                }
+            }
+        };
         let comment_id = |id: &str| save.comment_ids.get(id);
         for (j, run) in ep.runs.iter().enumerate() {
             // A tracked paragraph mark inserted in paged ends a paragraph here.
-            if cuts_here.iter().any(|(at, _)| *at == j && j > 0) {
+            if cuts_here.get(piece).is_some_and(|(at, _)| *at <= pos) {
                 close(&mut body, &mut open);
-                piece += 1;
-                body.push_str("</w:p><w:p>");
-                if let Some(p) = piece_pprs.get(piece).cloned().flatten() {
-                    body.push_str(&String::from_utf8_lossy(&p));
-                }
+                next_pieces(&mut body, &mut piece, pos);
             }
             let n = run.text.chars().count();
             while next_bookmark < bookmarks.len() && bookmarks[next_bookmark].0 <= pos {
@@ -1345,7 +1127,7 @@ pub fn write_paragraphs(
                 continue;
             }
             // Comment ranges starting here.
-            for (id, ((sb, sk), _)) in &bounds {
+            for (id, ((sb, sk), _)) in ranges {
                 if (*sb, *sk) == (b, j) {
                     close(&mut body, &mut open);
                     for m in threads
@@ -1438,7 +1220,7 @@ pub fn write_paragraphs(
             body.push_str("</w:r>");
             pos += n;
             // Comment ranges ending here, then their references.
-            for (id, (_, (eb, ek))) in &bounds {
+            for (id, (_, (eb, ek))) in ranges {
                 if (*eb, *ek) == (b, j) {
                     close(&mut body, &mut open);
                     let members = threads
@@ -1461,6 +1243,7 @@ pub fn write_paragraphs(
             }
         }
         close(&mut body, &mut open);
+        next_pieces(&mut body, &mut piece, usize::MAX);
         for (_, bytes) in &bookmarks[next_bookmark..] {
             body.push_str(&String::from_utf8_lossy(bytes));
         }
@@ -1475,7 +1258,7 @@ pub fn write_paragraphs(
             // Marked for removal once the run patcher is done.
             let mut tag = s.start_tag.clone();
             let at = tag.len() - 1;
-            tag.splice(at..at, MERGED_MARK.bytes());
+            tag.splice(at..at, REMOVED.bytes());
             cuts.push((
                 sp.start,
                 sp.start + s.start_tag.len().min(sp.end - sp.start),
@@ -1499,48 +1282,6 @@ pub fn write_paragraphs(
         pkg.set_part(main_part, out);
     }
     Ok(save)
-}
-
-/// Remove the paragraphs a join took into the one before (after the run
-/// patcher, which addressed them by their ordinals).
-pub fn remove_joined(pkg: &mut OpcPackage, main_part: &str) -> Result<(), OoxmlError> {
-    let src = pkg.require(main_part)?;
-    let marker = MERGED_MARK.trim().as_bytes();
-    if !src.windows(marker.len()).any(|w| w == marker) {
-        return Ok(());
-    }
-    let src = src.to_vec();
-    let mut r = Reader::from_reader(src.as_slice());
-    r.config_mut().trim_text(false);
-    let mut cut: Vec<(usize, usize)> = Vec::new();
-    loop {
-        let start = r.buffer_position() as usize;
-        match r.read_event() {
-            Ok(Event::Start(e)) => {
-                let end = r.buffer_position() as usize;
-                let tag = &src[start..end];
-                if local(e.name().as_ref()) == b"p"
-                    && tag.windows(marker.len()).any(|w| w == marker)
-                {
-                    let name = e.name().as_ref().to_vec();
-                    if r.read_to_end(quick_xml::name::QName(&name)).is_ok() {
-                        cut.push((start, r.buffer_position() as usize));
-                    }
-                }
-            }
-            Ok(Event::Eof) | Err(_) => break,
-            _ => {}
-        }
-    }
-    let mut out = Vec::with_capacity(src.len());
-    let mut at = 0usize;
-    for (s, e) in cut {
-        out.extend_from_slice(&src[at..s]);
-        at = e;
-    }
-    out.extend_from_slice(&src[at..]);
-    pkg.set_part(main_part, out);
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1793,9 +1534,6 @@ pub fn save_comments(
     ids: &WordCommentIds,
 ) -> Result<Vec<String>, OoxmlError> {
     let mut skips = Vec::new();
-    if !plan.active {
-        return Ok(skips);
-    }
     let read = &plan.comments;
     let same = read.len() == base.comments.len()
         && read.iter().all(|c| {

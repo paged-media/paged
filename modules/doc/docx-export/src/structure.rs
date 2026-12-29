@@ -40,7 +40,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::bindings::build_bindings;
 use crate::edit::AtomInsert;
+use crate::lineup::{LineUp, Place};
 use crate::overlay::{overlay_story_content_with, StoryContentIn, TableParagraphs};
+use crate::paragraphs::AddedParagraph;
 use crate::{apply_edits, diff, DocxBindings};
 
 const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -78,6 +80,10 @@ pub struct StructureIn {
     /// not read them back.
     #[serde(default)]
     pub shapes: Vec<crate::shapes::ShapeFrameIn>,
+    /// Doc ADR 631: where the body's stories and tables stand among the
+    /// read-back paragraphs.
+    #[serde(default)]
+    pub places: Option<crate::lineup::PlacesIn>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -135,7 +141,7 @@ pub struct StructureChanges {
     pub skips: Vec<String>,
 }
 
-fn marker_kind(c: char) -> Option<bool> {
+pub(crate) fn marker_kind(c: char) -> Option<bool> {
     match c {
         Run::FOOTNOTE_MARKER => Some(false),
         Run::ENDNOTE_MARKER => Some(true),
@@ -175,10 +181,31 @@ fn marked(p: &LoweredParagraph, new_field: &dyn Fn(&LoweredRun) -> bool) -> Mark
 /// Take the note markers and the new fields out of `edited` (overlaid on
 /// `baseline`, both lowered WITH markers) and say what changed (doc ADRs
 /// 611/612). `edited` is left without new field runs; its markers stay for
-/// [`crate::notes::strip_lowered`].
-pub fn extract_structure(baseline: &LoweredDoc, edited: &mut LoweredDoc) -> StructureChanges {
+/// [`crate::notes::strip_lowered`]. The notes of the paragraphs in `added`
+/// count where they stand; those of a removed paragraph (`lined`) go with
+/// it, and one that stays in the file as it was is left out of it all.
+pub fn extract_structure(
+    baseline: &LoweredDoc,
+    edited: &mut LoweredDoc,
+    lined: &LineUp,
+    added: &mut [AddedParagraph],
+) -> StructureChanges {
     let mut out = StructureChanges::default();
     let mut ordinals = [0usize, 0usize];
+    let mut added_at = |at: Place, out: &mut StructureChanges, ordinals: &mut [usize; 2]| {
+        for a in added.iter_mut().filter(|a| a.at == at) {
+            for end in marks_of(&a.paragraph) {
+                a.notes.push((end, ordinals[usize::from(end)]));
+                ordinals[usize::from(end)] += 1;
+                let list = if end {
+                    &mut out.endnotes
+                } else {
+                    &mut out.footnotes
+                };
+                list.push(NoteMark::New);
+            }
+        }
+    };
     for (block, (b, e)) in baseline
         .story
         .blocks
@@ -186,6 +213,20 @@ pub fn extract_structure(baseline: &LoweredDoc, edited: &mut LoweredDoc) -> Stru
         .zip(edited.story.blocks.iter_mut())
         .enumerate()
     {
+        if block > 0 {
+            added_at(Place::After(block - 1), &mut out, &mut ordinals);
+        }
+        added_at(Place::Before(block), &mut out, &mut ordinals);
+        if lined.kept.contains(&block) {
+            continue;
+        }
+        if lined.removed.contains(&block) {
+            if let LoweredBlock::Paragraph(p) = b {
+                let notes = p.runs.iter().filter_map(|r| r.note.as_ref());
+                out.removed.extend(notes.map(|n| (n.endnote, n.id)));
+            }
+            continue;
+        }
         let (LoweredBlock::Paragraph(bp), LoweredBlock::Paragraph(ep)) = (b, e) else {
             continue;
         };
@@ -287,7 +328,20 @@ pub fn extract_structure(baseline: &LoweredDoc, edited: &mut LoweredDoc) -> Stru
         }
         ep.runs.retain(|r| !is_new(r));
     }
+    let blocks = baseline.story.blocks.len();
+    added_at(
+        Place::After(blocks.saturating_sub(1)),
+        &mut out,
+        &mut ordinals,
+    );
     out
+}
+
+/// The note markers in a paragraph's text, each an endnote's or not.
+fn marks_of(p: &LoweredParagraph) -> impl Iterator<Item = bool> + '_ {
+    p.runs
+        .iter()
+        .flat_map(|r| r.text.chars().filter_map(marker_kind))
 }
 
 /// The run of `p` (Word text, markers out) an atom at char `at` goes into:
@@ -342,7 +396,7 @@ fn style_named(model: &DocxDocument, name: &str, kind: StyleKind) -> Option<Stri
 }
 
 /// The reference run Word writes for a note.
-fn reference_run(model: &DocxDocument, endnote: bool, id: i64) -> String {
+pub(crate) fn reference_run(model: &DocxDocument, endnote: bool, id: i64) -> String {
     let (style, element) = if endnote {
         ("endnote reference", "endnoteReference")
     } else {
@@ -397,7 +451,7 @@ fn note_xml(model: &DocxDocument, endnote: bool, id: i64, text: &str) -> String 
 
 /// A new field as Word writes a complex field: begin, its instruction,
 /// separate, its result in the run's look, end.
-fn field_xml(code: &str, result: &str, rpr: &str) -> String {
+pub(crate) fn field_xml(code: &str, result: &str, rpr: &str) -> String {
     let r = |inner: &str| format!("<w:r>{rpr}{inner}</w:r>");
     format!(
         "{}{}{}{}{}",
@@ -479,7 +533,7 @@ fn notes_in(xml: &[u8], name: &[u8]) -> Vec<(i64, usize, usize, u32)> {
 }
 
 /// The highest `w:id` of `local` elements in `xml` (bookmarks, notes).
-fn max_id(xml: &[u8], local: &[u8]) -> i64 {
+pub fn max_id(xml: &[u8], local: &[u8]) -> i64 {
     let mut reader = Reader::from_reader(xml);
     let mut best = 0i64;
     loop {

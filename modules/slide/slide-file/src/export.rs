@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine as _;
 use paged_scene::Document;
+use paged_store::BlobParts;
 use pptx_export::native::{self, Held};
 use pptx_export::presentation::{CustomShowPlan, Format, SectionPlan};
 use pptx_export::{ChartPlan, ExportPlan, SlidePlan};
@@ -69,7 +70,7 @@ fn base64(bytes: &[u8]) -> String {
 
 /// What `doc` says about its slides and about the deck as a whole.
 /// `parts` are the module's parts of its container.
-pub fn plan(doc: &Document, parts: &BTreeMap<String, Vec<u8>>) -> ExportPlan {
+pub fn plan(doc: &Document, parts: &BlobParts) -> ExportPlan {
     let mut by_page = comments::by_page(doc);
     if let Some(old) = parts.get(comments::OLD_PART) {
         for (page, list) in comments::old(old) {
@@ -166,7 +167,7 @@ fn custom_shows(doc: &Document, pages: &BTreeSet<&str>) -> Vec<CustomShowPlan> {
 }
 
 /// The charts whose workbooks the document edited.
-fn charts(parts: &BTreeMap<String, Vec<u8>>) -> Vec<ChartPlan> {
+fn charts(parts: &BlobParts) -> Vec<ChartPlan> {
     let index = parts
         .get(parts::CHARTS)
         .and_then(|b| serde_json::from_slice::<parts::Charts>(b).ok());

@@ -16,12 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The embedded faces of a document, as the bundle reads them (doc ADR 626):
-//! the report as JSON and the usable faces' bytes one after the other. The
-//! same shape as paged.slide's `DeckFonts`, so both bundles hand them to the
-//! host's document-font door alike.
+//! The faces a Word document embeds (doc ADR 626): what the report lists,
+//! and the ones the document may use.
 
 use docx_import::fonts::EmbeddedFaces;
+use paged_store::fonts::CarriedFace;
 use serde::Serialize;
 
 /// One embedded face: a style of a typeface the document embeds.
@@ -42,47 +41,42 @@ pub struct FaceReport {
     pub fs_type: Option<u16>,
     /// The face holds only the glyphs the document uses.
     pub subset: bool,
-    /// Where the face sits in the data (`length` 0 when it is not used).
-    pub offset: usize,
-    pub length: usize,
 }
 
-/// What the bundle receives: the faces, one line per face not used, and the
-/// bytes the faces' offsets point into.
-#[derive(Debug, Serialize, PartialEq, Eq)]
-pub struct FontsOut {
+/// The embedded faces.
+#[derive(Debug, Default)]
+pub struct Fonts {
     pub faces: Vec<FaceReport>,
+    /// The faces an editable document may use.
+    pub usable: Vec<CarriedFace>,
+    /// One line per face not used.
     pub diagnostics: Vec<String>,
-    #[serde(skip)]
-    pub data: Vec<u8>,
 }
 
-/// The faces as the bundle's report lists them, with their bytes.
-pub fn face_reports(faces: EmbeddedFaces) -> FontsOut {
-    let mut data = Vec::new();
-    let reports = faces
-        .faces
-        .into_iter()
-        .map(|f| {
-            let offset = data.len();
-            if let Some(sfnt) = &f.sfnt {
-                data.extend_from_slice(sfnt);
+impl From<EmbeddedFaces> for Fonts {
+    fn from(read: EmbeddedFaces) -> Fonts {
+        let mut fonts = Fonts {
+            diagnostics: read.diagnostics,
+            ..Fonts::default()
+        };
+        for f in read.faces {
+            let use_ = f.use_.name();
+            if let Some(sfnt) = f.sfnt.filter(|b| use_ == "editable" && !b.is_empty()) {
+                fonts.usable.push(CarriedFace {
+                    family: f.typeface.clone(),
+                    style: Some(f.style.to_string()),
+                    bytes: sfnt.into(),
+                });
             }
-            FaceReport {
+            fonts.faces.push(FaceReport {
                 family: f.typeface,
                 style: f.style.to_string(),
                 part: f.part,
-                use_: f.use_.name(),
+                use_,
                 fs_type: f.fs_type,
                 subset: f.subset,
-                offset,
-                length: data.len() - offset,
-            }
-        })
-        .collect();
-    FontsOut {
-        faces: reports,
-        diagnostics: faces.diagnostics,
-        data,
+            });
+        }
+        fonts
     }
 }

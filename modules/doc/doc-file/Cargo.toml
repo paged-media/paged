@@ -1,0 +1,34 @@
+[package]
+name = "doc-file"
+workspace = "../../../engine/core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "paged.doc: a Word document (and RTF, OpenDocument text) as a Paged document, and back."
+
+[lints]
+workspace = true
+
+[dependencies]
+docx-core.workspace = true
+docx-export.workspace = true
+docx-import.workspace = true
+docx-lower.workspace = true
+docx-odt.workspace = true
+docx-rtf.workspace = true
+docx-skeleton.workspace = true
+paged-model.workspace = true
+paged-mutate = { path = "../../../engine/core/crates/paged-mutate" }
+paged-ooxml = { path = "../../../platform/shared/ooxml", features = ["dom", "deflate-flate2"] }
+paged-preset-geom = { path = "../../../engine/core/crates/paged-preset-geom" }
+paged-scene.workspace = true
+paged-store.workspace = true
+# The content reads alone: what a host reads of a story, off the model.
+paged-wire = { path = "../../../engine/core/crates/paged-wire", default-features = false, features = ["content"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true

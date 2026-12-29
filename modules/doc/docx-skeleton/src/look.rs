@@ -237,11 +237,7 @@ fn stack_entry(e: &NativeEffect, needs: &mut LookNeeds) -> Option<EffectEntry> {
         } else {
             None
         },
-        opacity_pct: if stack_only {
-            pct(e.opacity_pct)
-        } else {
-            None
-        },
+        opacity_pct: if stack_only { pct(e.opacity_pct) } else { None },
         convention: None,
         effect,
     })

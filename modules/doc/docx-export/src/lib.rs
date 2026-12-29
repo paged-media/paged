@@ -31,9 +31,11 @@ pub mod controls;
 pub mod crop;
 mod diff;
 mod edit;
+pub mod lineup;
 mod native;
 pub mod notes;
 pub mod overlay;
+pub mod paragraphs;
 pub mod review;
 mod rpr;
 pub mod shapes;
@@ -44,7 +46,7 @@ pub mod textbox;
 mod write;
 
 pub use bindings::{build_bindings, BlockBinding, DocxBindings, ParaUse, RunBinding, RunLock};
-pub use diff::diff;
+pub use diff::{diff, diff_in_place};
 pub use edit::{
     AtomInsert, CellRunEdit, EditSet, ParaEdit, RunEdit, RunFormat, RunPiece, StructuralEdit,
 };

@@ -183,7 +183,7 @@ fn save_back_writes_the_result_and_keeps_the_field_code__feat__plugin_doc_object
 
 #[test]
 fn object_edits_address_a_merge_field_by_occurrence__feat__plugin_doc_object_model() {
-    use docx_js::core::{MergeFieldEdit, ObjectEdits, RunTextEdit};
+    use doc_file::session::{MergeFieldEdit, ObjectEdits, RunTextEdit};
     let session = DocSession::load(&merge_field_docx()).unwrap();
     let edits = ObjectEdits {
         runs: vec![RunTextEdit {
@@ -261,8 +261,8 @@ fn object_edits_address_a_merge_field_by_occurrence__feat__plugin_doc_object_mod
 
 #[test]
 fn object_edits_write_a_table_cells_runs_and_merge_fields__feat__plugin_doc_object_model() {
+    use doc_file::session::{MergeFieldEdit, ObjectEdits, RunTextEdit};
     use docx_conformance::cell_fields_docx;
-    use docx_js::core::{MergeFieldEdit, ObjectEdits, RunTextEdit};
     let session = DocSession::load(&cell_fields_docx()).unwrap();
     // Block 1 is the table; cell 2 is row 1's first cell ("App" + "les"),
     // cell 5 row 2's second (text, then the merge field).

@@ -29,20 +29,13 @@
 //! - `.rtf` (also an RTF file named `.doc`): read onto docx-core
 //!   (`docx-rtf`) and written as a new `.docx` (`docx_export::write_docx`).
 //! - `.odt` / `.ott`: read onto docx-core (`docx-odt`) and written the
-//!   same way, when the caller turns it on (`FileOptions::odt`).
+//!   same way.
 //! - `.doc` (Word 97–2003 binary): refused with what to do instead.
 //!
 //! [`DocSession`]: crate::DocSession
 
 use paged_ooxml::{sniff_legacy, ContentTypes, LegacyContainer, OpcPackage};
 use serde::Serialize;
-
-/// What the caller allows.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct FileOptions {
-    /// Read OpenDocument text (behind a flag while it is new).
-    pub odt: bool,
-}
 
 /// The format a file was opened as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -56,7 +49,7 @@ pub enum FileFormat {
     Odt,
 }
 
-/// What opening a file did, for the bundle: the format, whether it opened
+/// What reading a file did: the format, whether it opened
 /// as a new untitled document, the name to save under, and the notes to
 /// show (diagnostics).
 #[derive(Debug, Clone, Serialize)]
@@ -75,7 +68,7 @@ pub struct OpenReport {
 }
 
 /// The `.doc` refusal.
-pub const LEGACY_DOC: &str = "This is a Word 97–2003 document (.doc), which paged.doc does not open. Open it in Word and save it as a Word Document (.docx) (File ▸ Save As ▸ Word Document), then open the .docx.";
+pub const LEGACY_DOC: &str = "This is a Word 97–2003 document (.doc), which Paged does not open. Open it in Word and save it as a Word Document (.docx) (File ▸ Save As ▸ Word Document), then open the .docx.";
 
 const DOCUMENT_MAIN: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
@@ -86,7 +79,7 @@ const MACRO_TEMPLATE_MAIN: &str = "application/vnd.ms-word.template.macroEnabled
 
 /// The macros note.
 pub const MACROS_KEPT: &str =
-    "This document contains macros. They are kept in the file and saved with it, but paged.doc never runs them.";
+    "This document contains macros. They are kept in the file and saved with it, but Paged never runs them.";
 
 /// The name of a file without its extension.
 fn stem(name: &str) -> &str {
@@ -97,12 +90,17 @@ fn stem(name: &str) -> &str {
     }
 }
 
+impl OpenReport {
+    /// The notes as diagnostics.
+    pub(crate) fn notes(&self) -> Vec<docx_lower::ir::Diagnostic> {
+        let said = self.diagnostics.iter();
+        said.map(|m| docx_lower::ir::diag::info(m.clone(), 0))
+            .collect()
+    }
+}
+
 /// Turn `bytes` (named `name`) into the `.docx` package to open.
-pub fn to_docx(
-    bytes: &[u8],
-    name: &str,
-    options: FileOptions,
-) -> Result<(Vec<u8>, OpenReport), String> {
+pub fn to_docx(bytes: &[u8], name: &str) -> Result<(Vec<u8>, OpenReport), String> {
     match sniff_legacy(bytes) {
         Some(LegacyContainer::Cfb | LegacyContainer::WinWord2) => return Err(LEGACY_DOC.into()),
         Some(LegacyContainer::Rtf) => return from_rtf(bytes, name),
@@ -112,7 +110,7 @@ pub fn to_docx(
         return from_rtf(bytes, name);
     }
     if is_opendocument(bytes) {
-        return from_odt(bytes, name, options);
+        return from_odt(bytes, name);
     }
     from_opc(bytes, name)
 }
@@ -147,15 +145,7 @@ fn from_rtf(bytes: &[u8], name: &str) -> Result<(Vec<u8>, OpenReport), String> {
     ))
 }
 
-#[cfg(feature = "odt")]
-fn from_odt(
-    bytes: &[u8],
-    name: &str,
-    options: FileOptions,
-) -> Result<(Vec<u8>, OpenReport), String> {
-    if !options.odt {
-        return Err(ODT_OFF.into());
-    }
+fn from_odt(bytes: &[u8], name: &str) -> Result<(Vec<u8>, OpenReport), String> {
     let read = docx_odt::read_odt(bytes)?;
     let (docx, left_out) = written(&read.doc)?;
     let mut diagnostics = read.diagnostics;
@@ -177,14 +167,24 @@ fn from_odt(
     ))
 }
 
-#[cfg(not(feature = "odt"))]
-fn from_odt(_: &[u8], _: &str, _: FileOptions) -> Result<(Vec<u8>, OpenReport), String> {
-    Err(ODT_OFF.into())
+/// Whether the package carries a VBA project.
+fn has_vba(package: &OpcPackage) -> bool {
+    package.file_names().any(|n| {
+        n.rsplit('/')
+            .next()
+            .is_some_and(|f| f.eq_ignore_ascii_case("vbaProject.bin"))
+    })
 }
 
-/// The OpenDocument refusal while the reader is off.
-pub const ODT_OFF: &str =
-    "OpenDocument text (.odt) is not turned on in this paged.doc. Save it as .docx and open that.";
+/// Whether the package is a document with macros: it carries a VBA project,
+/// or its main part says it is one.
+pub(crate) fn has_macros(package: &OpcPackage, main: &str) -> bool {
+    let types = package.part(paged_ooxml::CONTENT_TYPES_PART);
+    let types = types.and_then(|t| ContentTypes::parse(t).ok());
+    has_vba(package)
+        || types
+            .is_some_and(|t| t.content_type_of(&format!("/{main}")) == Some(MACRO_DOCUMENT_MAIN))
+}
 
 fn from_opc(bytes: &[u8], name: &str) -> Result<(Vec<u8>, OpenReport), String> {
     let mut package = OpcPackage::read(bytes).map_err(|e| e.to_string())?;
@@ -200,11 +200,7 @@ fn from_opc(bytes: &[u8], name: &str) -> Result<(Vec<u8>, OpenReport), String> {
         .and_then(|t| t.content_type_of(&format!("/{main}")))
         .unwrap_or(DOCUMENT_MAIN)
         .to_string();
-    let vba = package.file_names().any(|n| {
-        n.rsplit('/')
-            .next()
-            .is_some_and(|f| f.eq_ignore_ascii_case("vbaProject.bin"))
-    });
+    let vba = has_vba(&package);
     let (format, new_type) = match main_type.as_str() {
         TEMPLATE_MAIN => (FileFormat::Dotx, Some(DOCUMENT_MAIN)),
         MACRO_TEMPLATE_MAIN => (FileFormat::Dotm, Some(MACRO_DOCUMENT_MAIN)),

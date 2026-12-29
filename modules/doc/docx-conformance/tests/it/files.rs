@@ -26,16 +26,14 @@
 use std::io::Write;
 
 use crate::written::DocSession;
+use doc_file::files::{to_docx, LEGACY_DOC, MACROS_KEPT};
+use doc_file::session::{ObjectEdits, RunTextEdit};
+use doc_file::FileFormat;
 use docx_conformance::{
     hyperlink_docx, image_docx, list_docx, table_docx, template_docx, zip_parts,
 };
 use docx_core::{Block, DocxDocument, ListKind, Paragraph, StyleKind, VMerge};
-use docx_js::core::{ObjectEdits, RunTextEdit};
-use docx_js::files::{to_docx, LEGACY_DOC, MACROS_KEPT, ODT_OFF};
-use docx_js::{FileFormat, FileOptions};
 use paged_ooxml::OpcPackage;
-
-const ODT_ON: FileOptions = FileOptions { odt: true };
 
 fn paragraphs(doc: &DocxDocument) -> Vec<&Paragraph> {
     doc.body
@@ -184,8 +182,7 @@ fn a_dotx_opens_as_a_new_untitled_document_that_saves_as_a_docx__feat__plugin_do
         "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
         &[],
     );
-    let (session, report) =
-        DocSession::open_file(&dotx, "Letterhead.dotx", FileOptions::default()).unwrap();
+    let (session, report) = DocSession::open_file(&dotx, "Letterhead.dotx").unwrap();
     assert_eq!(report.format, FileFormat::Dotx);
     assert!(report.untitled);
     assert_eq!(report.save_name, "Untitled.docx");
@@ -216,8 +213,7 @@ fn a_docm_keeps_its_macros_through_save_back_and_says_so__feat__plugin_doc_file_
             ("word/_rels/vbaProject.bin.rels", rels),
         ],
     );
-    let (session, report) =
-        DocSession::open_file(&docm, "Budget.docm", FileOptions::default()).unwrap();
+    let (session, report) = DocSession::open_file(&docm, "Budget.docm").unwrap();
     assert_eq!(report.format, FileFormat::Docm);
     assert!(report.macros);
     assert!(!report.untitled);
@@ -251,8 +247,7 @@ fn a_docm_keeps_its_macros_through_save_back_and_says_so__feat__plugin_doc_file_
         "application/vnd.ms-word.template.macroEnabledTemplate.main+xml",
         &[("word/vbaProject.bin", vba)],
     );
-    let (session, report) =
-        DocSession::open_file(&dotm, "Form.dotm", FileOptions::default()).unwrap();
+    let (session, report) = DocSession::open_file(&dotm, "Form.dotm").unwrap();
     assert_eq!(report.format, FileFormat::Dotm);
     assert!(report.untitled && report.macros);
     assert_eq!(report.save_name, "Untitled.docm");
@@ -267,7 +262,7 @@ fn an_rtf_opens_as_a_word_document__feat__plugin_doc_file_entry() {
 \trowd\cellx3000\cellx6000\pard\intbl A1\cell B1\cell\row
 \pard After the table.\par}";
     for name in ["report.rtf", "report.doc"] {
-        let (session, report) = DocSession::open_file(rtf, name, FileOptions::default()).unwrap();
+        let (session, report) = DocSession::open_file(rtf, name).unwrap();
         assert_eq!(report.format, FileFormat::Rtf);
         assert_eq!(report.save_name, "report.docx");
         let doc = session.model();
@@ -297,7 +292,7 @@ fn an_rtf_opens_as_a_word_document__feat__plugin_doc_file_entry() {
 #[test]
 fn a_binary_doc_is_refused_with_what_to_do__feat__plugin_doc_file_entry() {
     let cfb = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1rest of an old Word file";
-    let err = to_docx(cfb, "old.doc", ODT_ON).unwrap_err();
+    let err = to_docx(cfb, "old.doc").unwrap_err();
     assert_eq!(err, LEGACY_DOC);
     assert!(err.contains("save it as a Word Document (.docx)"));
 }
@@ -328,15 +323,9 @@ fn odt_bytes() -> Vec<u8> {
 }
 
 #[test]
-fn an_odt_opens_behind_its_flag__feat__plugin_doc_file_entry() {
+fn an_odt_opens_as_a_new_document__feat__plugin_doc_file_entry() {
     let odt = odt_bytes();
-    assert_eq!(
-        DocSession::open_file(&odt, "minutes.odt", FileOptions::default())
-            .err()
-            .as_deref(),
-        Some(ODT_OFF)
-    );
-    let (session, report) = DocSession::open_file(&odt, "minutes.odt", ODT_ON).unwrap();
+    let (session, report) = DocSession::open_file(&odt, "minutes.odt").unwrap();
     assert_eq!(report.format, FileFormat::Odt);
     assert_eq!(report.save_name, "minutes.docx");
     let doc = session.model();
@@ -377,7 +366,7 @@ fn a_native_document_saves_as_a_docx_that_reads_back_equal__feat__plugin_doc_fil
         "page": { "widthPt": 595.0, "heightPt": 842.0, "marginTopPt": 72.0, "marginLeftPt": 54.0 }
     }))
     .unwrap();
-    let (bytes, _) = docx_js::files::native_docx(&input).unwrap();
+    let (bytes, _) = doc_file::files::native_docx(&input).unwrap();
     crate::written::assert_written(None, &bytes, crate::written::Kind::Word);
     let doc = docx_import::import_docx(&bytes).unwrap();
     assert_eq!(texts(&doc), vec!["Plan", "Ship it now", "One"]);
@@ -402,8 +391,7 @@ fn a_native_document_saves_as_a_docx_that_reads_back_equal__feat__plugin_doc_fil
     assert_eq!((s.page_width, s.page_height), (11900, 16840));
     assert_eq!((s.margin_top, s.margin_left), (1440, 1080));
     // And it opens as a session (the round trip the bundle makes).
-    let (session, report) =
-        DocSession::open_file(&bytes, "Plan.docx", FileOptions::default()).unwrap();
+    let (session, report) = DocSession::open_file(&bytes, "Plan.docx").unwrap();
     assert_eq!(report.format, FileFormat::Docx);
     assert_eq!(texts(session.model()), texts(&doc));
 }

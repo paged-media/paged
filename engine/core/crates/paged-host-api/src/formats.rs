@@ -167,17 +167,24 @@ pub enum ExportFormat {
     Potx,
     /// The same as a show: it opens playing.
     Ppsx,
+    /// A Word document (doc ADR 631): the one the document was opened from
+    /// with what changed since, or a new one of its text.
+    Docx,
+    /// The same with the macros its file came with.
+    Docm,
 }
 
 impl ExportFormat {
     /// Every format, the ones every document has first.
-    pub const ALL: [ExportFormat; 6] = [
+    pub const ALL: [ExportFormat; 8] = [
         ExportFormat::Pdf,
         ExportFormat::Idml,
         ExportFormat::Paged,
         ExportFormat::Pptx,
         ExportFormat::Potx,
         ExportFormat::Ppsx,
+        ExportFormat::Docx,
+        ExportFormat::Docm,
     ];
 
     /// The name every surface spells it with, and its files' extension.
@@ -189,6 +196,8 @@ impl ExportFormat {
             ExportFormat::Pptx => "pptx",
             ExportFormat::Potx => "potx",
             ExportFormat::Ppsx => "ppsx",
+            ExportFormat::Docx => "docx",
+            ExportFormat::Docm => "docm",
         }
     }
 
@@ -207,14 +216,11 @@ impl ExportFormat {
             ExportFormat::Ppsx => {
                 "application/vnd.openxmlformats-officedocument.presentationml.slideshow"
             }
+            ExportFormat::Docx => {
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            }
+            ExportFormat::Docm => "application/vnd.ms-word.document.macroEnabled.12",
         }
-    }
-
-    /// Another application's format, which only a document opened from one of
-    /// its files is written back to.
-    pub fn is_office(self) -> bool {
-        use ExportFormat::*;
-        matches!(self, Pptx | Potx | Ppsx)
     }
 
     /// The format [`Self::as_str`] names, letter case aside.
@@ -243,8 +249,10 @@ impl std::fmt::Display for ExportFormat {
 
 /// The extensions of the files a person means as a document: those the host
 /// opens, and InDesign's own (which it refuses, naming IDML).
-pub const DOCUMENT_EXTENSIONS: [&str; 7] =
-    ["paged", "idml", "pptx", "potx", "ppsx", "indd", "indt"];
+pub const DOCUMENT_EXTENSIONS: [&str; 14] = [
+    "paged", "idml", "pptx", "potx", "ppsx", "docx", "dotx", "docm", "dotm", "rtf", "odt", "ott",
+    "indd", "indt",
+];
 
 #[cfg(test)]
 mod tests {
@@ -257,7 +265,7 @@ mod tests {
             assert_eq!(serde_json::json!(f), serde_json::json!(f.as_str()));
             assert_eq!(ImageFormat::parse(f.as_str()), None);
         }
-        assert_eq!(ExportFormat::parse("docm"), None);
+        assert_eq!(ExportFormat::parse("dotx"), None);
     }
 
     #[test]

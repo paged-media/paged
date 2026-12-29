@@ -35,7 +35,7 @@ use crate::diff::{Align, EDIT_STYLE_PREFIX};
 use serde::{Deserialize, Serialize};
 
 /// Plugin-local twin of the core `StoryContent` wire struct (camelCase JSON).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StoryContentIn {
     pub self_id: String,
@@ -329,6 +329,36 @@ fn synthesized_chain<'a>(
     }
     let props = chain.iter().rev().flat_map(|s| s.props.iter()).collect();
     (at, props)
+}
+
+/// The Word style a paragraph style token of the lowering stands on: the
+/// token itself, or the one under a style synthesized for direct
+/// formatting. It is what the canvas names the paragraph's style.
+pub(crate) fn word_style<'a>(doc: &'a LoweredDoc, token: Option<&'a str>) -> Option<&'a str> {
+    synthesized_chain(&doc.styles, token).0
+}
+
+/// A paragraph added on the canvas in the lowering's form, its runs' looks
+/// as edit styles of `edited`. `like`: the token of the Word paragraph it is
+/// like, which it takes with the direct formatting that has; else the style
+/// it was read back with, when the lowering or `created` knows it.
+pub(crate) fn overlay_added(
+    edited: &mut LoweredDoc,
+    read: &ParagraphContentIn,
+    like: Option<String>,
+    created: &dyn Fn(&str) -> bool,
+) -> LoweredParagraph {
+    let own = read.paragraph_style.as_deref();
+    let own = own.filter(|t| known_para_style(&edited.styles, t) || created(t));
+    let mut out = LoweredParagraph {
+        para_style_id: like.or(own.map(str::to_owned)),
+        mark_change: read.mark_change.as_ref().map(|c| c.lowered(true)),
+        ..LoweredParagraph::default()
+    };
+    let filled = read.runs.iter().filter(|r| !r.text.is_empty());
+    let filled: Vec<RunContentIn> = filled.cloned().collect();
+    overlay_runs(&mut edited.styles, &mut out.runs, &filled);
+    out
 }
 
 impl RunContentIn {

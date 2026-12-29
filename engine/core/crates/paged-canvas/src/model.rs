@@ -81,7 +81,6 @@ use self::color::*;
 pub use self::fonts::*;
 pub use self::history::*;
 use self::property_entries::*;
-pub(crate) use self::resources::*;
 pub(crate) use self::scene_geometry::*;
 pub(crate) use self::translate::element_to_node_id;
 

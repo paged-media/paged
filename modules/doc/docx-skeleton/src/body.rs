@@ -42,6 +42,7 @@ use docx_lower::ir::{
     Diagnostic, LoweredBlock, LoweredDoc, LoweredGroup, LoweredParagraph, LoweredPiece,
     LoweredStyle, LoweredTable, PropValue, StyleProp,
 };
+use paged_loss::LossLog;
 use paged_model::equation::Equation;
 use paged_model::script::{CharacterDirection, FontHint};
 use paged_model::text_warp::TextWarp;
@@ -50,7 +51,6 @@ use paged_model::{
     CharacterRun, Justification, Paragraph, PathAnchor, Table, TableCell, TableColumn, TableRow,
     TableWidth, TextWrap, TextWrapMode, TextWrapSide, WordField, WordTableLayout,
 };
-use paged_loss::LossLog;
 use paged_model::{Change, ChangeKind, Comment, FormatChange, ParaPropsChange};
 use paged_model::{
     EndnoteReference, Footnote, StartParagraph, StoryDestination, ENDNOTE_REFERENCE_MARKER,
@@ -165,10 +165,7 @@ struct Direct<'a> {
 /// The most synthesized styles one stands on (the lowering makes two).
 const MAX_CHAIN: usize = 16;
 
-fn split_style<'a>(
-    styles: &HashMap<&'a str, &'a LoweredStyle>,
-    id: Option<&'a str>,
-) -> Direct<'a> {
+fn split_style<'a>(styles: &HashMap<&'a str, &'a LoweredStyle>, id: Option<&'a str>) -> Direct<'a> {
     let mut chain: Vec<&'a LoweredStyle> = Vec::new();
     let mut at = id;
     let mut base = None;
@@ -625,7 +622,11 @@ impl Minted {
     /// `build` with its paragraphs standing in `place`.
     fn within<T>(&mut self, place: Place, build: impl FnOnce(&mut Self) -> T) -> T {
         // A table in a header is still in the header.
-        let place = if self.place == Place::Aside { Place::Aside } else { place };
+        let place = if self.place == Place::Aside {
+            Place::Aside
+        } else {
+            place
+        };
         let before = std::mem::replace(&mut self.place, place);
         let built = build(self);
         self.place = before;
@@ -662,7 +663,10 @@ fn aside_paragraphs(
     minted: &mut Minted,
 ) -> Vec<Paragraph> {
     minted.within(Place::Aside, |minted| {
-        if from.iter().any(|p| p.bookmarks.iter().any(|n| n != LAST_EDIT)) {
+        if from
+            .iter()
+            .any(|p| p.bookmarks.iter().any(|n| n != LAST_EDIT))
+        {
             minted.losses.dropped(
                 "docx.aside.bookmark",
                 "a bookmark in a header, a footer or a text box is not a destination",
@@ -728,7 +732,10 @@ fn build_parts(
     let mut at = 0;
     for r in &whole.runs {
         let end = at + r.text.chars().count() as u32;
-        for cut in cuts.iter_mut().filter(|c| r.field.is_some() && c.0 > at && c.0 < end) {
+        for cut in cuts
+            .iter_mut()
+            .filter(|c| r.field.is_some() && c.0 > at && c.0 < end)
+        {
             cut.0 = end;
         }
         at = end;
@@ -1693,21 +1700,6 @@ pub struct NativeStories {
     pub losses: Vec<Diagnostic>,
 }
 
-/// The index in the story's blocks each native story starts at: a section
-/// that joins the story before it adds its blocks to that story.
-pub fn story_starts(doc: &LoweredDoc) -> Vec<usize> {
-    let mut starts = Vec::new();
-    for (k, s) in doc.sections.iter().enumerate() {
-        if k == 0 || s.story != doc.sections[k - 1].story {
-            starts.push(s.first_block);
-        }
-    }
-    if starts.is_empty() {
-        starts.push(0);
-    }
-    starts
-}
-
 /// The body's native stories, one per skeleton story and in its order.
 pub fn native_stories(doc: &LoweredDoc) -> NativeStories {
     let NativeBody {
@@ -1735,7 +1727,7 @@ pub fn native_stories(doc: &LoweredDoc) -> NativeStories {
     }
     first.push(paras.len());
     let last = first.len() - 1;
-    let starts = story_starts(doc);
+    let starts = doc.story_starts();
     let mut out = Vec::with_capacity(starts.len());
     let mut destinations = Vec::with_capacity(starts.len());
     let mut named = std::collections::BTreeSet::new();

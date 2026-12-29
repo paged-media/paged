@@ -265,6 +265,7 @@ pub fn place(bytes: &[u8], req: &PlaceRequest) -> Result<PlaceResult, PlaceError
         spread,
         stories,
         hyperlinks: Vec::new(),
+        destinations: Vec::new(),
         bounds,
         page_origin: Some([0.0, 0.0]),
         page_id: None,

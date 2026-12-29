@@ -1478,6 +1478,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "doc-file"
+version = "0.0.0"
+dependencies = [
+ "bytes",
+ "docx-core",
+ "docx-export",
+ "docx-import",
+ "docx-lower",
+ "docx-odt",
+ "docx-rtf",
+ "docx-skeleton",
+ "paged-model",
+ "paged-mutate",
+ "paged-ooxml",
+ "paged-preset-geom",
+ "paged-scene",
+ "paged-store",
+ "paged-wire",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "document-features"
 version = "0.2.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1492,10 +1515,10 @@ version = "0.0.0"
 dependencies = [
  "dml-geom",
  "dml-native",
+ "doc-file",
  "docx-core",
  "docx-export",
  "docx-import",
- "docx-js",
  "docx-lower",
  "docx-skeleton",
  "flate2",
@@ -1556,14 +1579,7 @@ name = "docx-js"
 version = "0.0.0"
 dependencies = [
  "console_error_panic_hook",
- "docx-core",
- "docx-export",
- "docx-import",
- "docx-lower",
- "docx-odt",
- "docx-rtf",
- "docx-skeleton",
- "paged-ooxml",
+ "doc-file",
  "serde",
  "serde-wasm-bindgen",
  "serde_json",
@@ -4735,6 +4751,7 @@ dependencies = [
  "anyhow",
  "base64",
  "bytes",
+ "doc-file",
  "idml-import",
  "paged-canvas",
  "paged-canvas-wasm",

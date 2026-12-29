@@ -731,28 +731,24 @@ impl CanvasModel {
                 .find(|c| c.coords() == Some((cell.col, cell.row)))?;
             return Some(crate::channel::StoryContent {
                 self_id: s.self_id.clone(),
-                paragraphs: c.paragraphs.iter().map(paragraph_content).collect(),
+                paragraphs: c
+                    .paragraphs
+                    .iter()
+                    .map(paged_wire::content::paragraph_content)
+                    .collect(),
                 text_anchors: Vec::new(),
                 comments: Vec::new(),
             });
         }
         Some(crate::channel::StoryContent {
             self_id: s.self_id.clone(),
-            paragraphs: s.story.paragraphs.iter().map(paragraph_content).collect(),
-            text_anchors: s
+            paragraphs: s
                 .story
-                .destinations
+                .paragraphs
                 .iter()
-                .filter(|d| !d.paragraph_destination)
-                .filter_map(|d| {
-                    Some(crate::channel::TextAnchorContent {
-                        self_id: d.self_id.clone(),
-                        name: d.name.clone()?,
-                        paragraph: d.paragraph,
-                        offset: d.offset,
-                    })
-                })
+                .map(paged_wire::content::paragraph_content)
                 .collect(),
+            text_anchors: paged_wire::content::text_anchors(&s.story),
             comments: crate::review::comment_rows(&s.self_id, &s.story),
         })
     }
@@ -1035,131 +1031,6 @@ impl CanvasModel {
             ),
         }
     }
-}
-
-/// DOC-03 — one paragraph as the content read gives it: its applied style
-/// and its runs, each with its text, applied character style and direct
-/// character overrides. A story's paragraphs (`story_content`) and a table
-/// cell's (the cell's `paragraphs` read) read the same.
-pub(crate) fn paragraph_content(para: &paged_model::Paragraph) -> crate::channel::ParagraphContent {
-    crate::channel::ParagraphContent {
-        paragraph_style: para.paragraph_style.clone(),
-        runs: para.runs.iter().map(run_content).collect(),
-        toc: para.toc.clone(),
-        direction: para.direction.map(|d| d.as_name().to_string()),
-        mark_change: para
-            .mark_revision
-            .as_ref()
-            .map(crate::review::change_content),
-        props_change: para
-            .props_change
-            .as_ref()
-            .map(|pc| crate::channel::PropsChangeContent {
-                change: crate::review::change_content(&pc.change),
-                before_paragraph_style: pc.before.paragraph_style.clone(),
-            }),
-        pictures: picture_contents(para),
-    }
-}
-
-/// Engine ADR 1045 (amendment 2026-11-02) — the pictures anchored in
-/// `para`: its anchored frames that hold an image, by anchor offset (frames
-/// at one offset keep the order they were anchored in).
-fn picture_contents(para: &paged_model::Paragraph) -> Vec<crate::channel::PictureContent> {
-    let mut out: Vec<crate::channel::PictureContent> = para
-        .anchored_frames
-        .iter()
-        .enumerate()
-        .filter(|(_, f)| f.image_link.is_some())
-        .filter_map(|(i, f)| {
-            Some(crate::channel::PictureContent {
-                frame_id: f.self_id.clone()?,
-                offset: para.anchored_frame_offsets.get(i).copied().unwrap_or(0),
-                placement: f.image_item_transform,
-                adjustments: f.image_adjustments.clone(),
-            })
-        })
-        .collect();
-    out.sort_by_key(|p| p.offset);
-    out
-}
-
-/// DOC-03 — one run as the content read gives it.
-pub(crate) fn run_content(run: &paged_model::CharacterRun) -> crate::channel::RunContent {
-    crate::channel::RunContent {
-        text: run.text.clone(),
-        character_style: run.character_style.clone(),
-        font: run.font.clone(),
-        font_style: run.font_style.clone(),
-        point_size: run.point_size,
-        fill_color: run.fill_color.clone(),
-        underline: run.underline,
-        strikethru: run.strikethru,
-        capitalization: run.capitalization.clone(),
-        baseline_shift: run.baseline_shift,
-        position: run.position.clone(),
-        tracking: run.tracking,
-        text_variable: run.text_variable.clone(),
-        field_code: run.field.as_ref().map(|f| f.code.clone()),
-        change: run.revision.as_ref().map(crate::review::change_content),
-        format_change: run
-            .format_change
-            .as_ref()
-            .map(|fc| crate::channel::FormatChangeContent {
-                change: crate::review::change_content(&fc.change),
-                before: Box::new(run_content(&fc.before)),
-            }),
-        comments: run.comments.clone(),
-        script: script_content(&run.script),
-        control: run.control.as_ref().map(control_content),
-    }
-}
-
-/// Engine ADR 1052 — a content control as the story read gives it.
-fn control_content(c: &paged_model::ContentControl) -> crate::channel::ContentControlContent {
-    use paged_model::ContentControlKind as K;
-    let (items, value, date_format) = match &c.kind {
-        K::DropDown { items, value, .. } => (
-            items
-                .iter()
-                .map(|i| crate::channel::ContentControlItem {
-                    display: i.display.clone(),
-                    value: i.value.clone(),
-                })
-                .collect(),
-            value.clone(),
-            None,
-        ),
-        K::Date { format, value } => (Vec::new(), value.clone(), format.clone()),
-        _ => (Vec::new(), None, None),
-    };
-    crate::channel::ContentControlContent {
-        id: c.id.clone(),
-        kind: c.kind_name().to_string(),
-        tag: c.tag.clone(),
-        alias: c.alias.clone(),
-        lock: c.lock.clone(),
-        showing_placeholder: c.showing_placeholder,
-        checked: c.checked(),
-        items,
-        value,
-        date_format,
-    }
-}
-
-/// Engine ADR 1051 — a run's script properties as the story read gives
-/// them; `None` when it sets none.
-fn script_content(s: &paged_model::ScriptProperties) -> Option<crate::channel::RunScriptContent> {
-    (!s.is_unset()).then(|| crate::channel::RunScriptContent {
-        direction: s.direction.map(|d| d.as_name().to_string()),
-        east_asian_font: s.east_asian_font.clone(),
-        complex_font: s.complex_font.clone(),
-        complex_point_size: s.complex_point_size,
-        complex_bold: s.complex_bold,
-        complex_italic: s.complex_italic,
-        complex: s.complex,
-        hint: s.hint.map(|h| h.as_name().to_string()),
-    })
 }
 
 /// The pixel size of the picture a `data:` link carries in itself (no

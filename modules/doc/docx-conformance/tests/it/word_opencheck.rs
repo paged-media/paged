@@ -126,7 +126,7 @@ fn native() -> Vec<u8> {
         "page": { "widthPt": 595.0, "heightPt": 842.0, "marginTopPt": 72.0, "marginLeftPt": 54.0 }
     }))
     .unwrap();
-    docx_js::files::native_docx(&input).unwrap().0
+    doc_file::files::native_docx(&input).unwrap().0
 }
 
 /// The cases Word cannot open for what their fixture is made of, by design:

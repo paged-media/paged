@@ -23,7 +23,7 @@
 use docx_core::DocxDocument;
 use docx_lower::ir::{
     LoweredBlock, LoweredChange, LoweredDoc, LoweredField, LoweredNoteNumbering, LoweredNoteRef,
-    LoweredPropsChange, LoweredParagraph, LoweredRun, LoweredSectionMasters, LoweredSegment,
+    LoweredParagraph, LoweredPropsChange, LoweredRun, LoweredSectionMasters, LoweredSegment,
 };
 use docx_skeleton::body::{native_body, NativeBlock, NativeBody};
 use docx_skeleton::Built;
@@ -302,7 +302,11 @@ fn a_header_with_a_comment_a_note_and_a_bookmark_is_built() {
     codes.dedup();
     assert_eq!(
         codes,
-        ["docx.aside.bookmark", "docx.aside.comment", "docx.note.place"]
+        [
+            "docx.aside.bookmark",
+            "docx.aside.comment",
+            "docx.note.place"
+        ]
     );
 }
 

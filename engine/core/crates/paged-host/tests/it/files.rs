@@ -19,6 +19,7 @@
 //! Engine ADR 1535 — another application's file opens as a document through
 //! the host's one door, carries its fonts, and is written back.
 
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use paged_host::export::ExportFormat;
@@ -26,10 +27,17 @@ use paged_host::links::{fonts, FontOrigin, FontStatus};
 use paged_host::{
     App, AppOptions, ErrorKind, MadeFrom, Notice, NoticeSink, OpenOptions, PdfExportOptions,
 };
+use paged_host_api::DocumentHost;
 
 fn deck(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../modules/slide/slide-conformance/fixtures")
+        .join(name)
+}
+
+fn word(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/doc/packages/doc-bundle/test/fixtures")
         .join(name)
 }
 
@@ -205,4 +213,173 @@ fn without_fonts(paged: &[u8]) -> Vec<u8> {
         }
     }
     to.finish().unwrap().into_inner()
+}
+
+/// A Word document opens by its content, unedited it is written back as it
+/// came, and an edit is written into it.
+#[test]
+fn a_word_document_opens_and_is_written_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = std::fs::read(word("structure.docx")).unwrap();
+    let file = dir.path().join("Report.bin");
+    std::fs::write(&file, &source).unwrap();
+
+    let mut app = app();
+    let options = PdfExportOptions::default();
+    let doc = app.open_file(&file, &OpenOptions::default()).unwrap();
+    assert_eq!(app.session(doc).unwrap().made_from(), MadeFrom::File);
+    assert!(!app.modified(doc).unwrap());
+    let back = app.export_bytes(doc, ExportFormat::Docx, &options).unwrap();
+    assert!(back == source, "an unedited document is written as it came");
+
+    // Saved as .paged it is still that Word document.
+    let own = dir.path().join("report.paged");
+    app.save_file(doc, Some(&own), false).unwrap();
+    let again = app.open_file(&own, &OpenOptions::default()).unwrap();
+    let back = app
+        .export_bytes(again, ExportFormat::Docx, &options)
+        .unwrap();
+    assert!(back == source, "so is one that was saved in between");
+
+    let e = app
+        .export_bytes(again, ExportFormat::Docm, &options)
+        .unwrap_err();
+    assert_eq!(e.kind(), ErrorKind::Invalid);
+    assert!(e.to_string().contains("no macros"), "{e}");
+}
+
+/// Every document with text can be written as a Word document.
+#[test]
+fn a_document_with_text_is_written_as_a_new_word_document() {
+    let mut app = app();
+    let empty = app.create_document(&Default::default()).unwrap();
+    let options = PdfExportOptions::default();
+    let e = app
+        .export_bytes(empty, ExportFormat::Docx, &options)
+        .unwrap_err();
+    assert_eq!(e.kind(), ErrorKind::Invalid);
+    assert!(e.to_string().contains("no text"), "{e}");
+}
+
+/// A template, an RTF and an OpenDocument text open as new documents.
+#[test]
+fn a_word_template_and_rich_text_open_as_new_documents() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app();
+    let rtf = dir.path().join("memo.rtf");
+    std::fs::write(&rtf, br"{\rtf1\ansi\pard Hello \b bold\b0\par}").unwrap();
+    let doc = app.open_file(&rtf, &OpenOptions::default()).unwrap();
+    assert_eq!(app.session(doc).unwrap().made_from(), MadeFrom::File);
+    let info = app.info(doc).unwrap();
+    assert_eq!((info.name.as_str(), info.path), ("memo", None));
+    let out = app
+        .export_bytes(doc, ExportFormat::Docx, &PdfExportOptions::default())
+        .unwrap();
+    assert!(out.starts_with(b"PK"));
+
+    let dotx = dir.path().join("letterhead.dotx");
+    std::fs::write(&dotx, as_template(&word("structure.docx"))).unwrap();
+    let doc = app.open_file(&dotx, &OpenOptions::default()).unwrap();
+    assert_eq!(app.session(doc).unwrap().made_from(), MadeFrom::Template);
+    let info = app.info(doc).unwrap();
+    assert!(info.name.starts_with("Untitled"), "{}", info.name);
+}
+
+/// The Word document at `path` as a template: the same package with the
+/// main part's type said to be one.
+fn as_template(path: &Path) -> Vec<u8> {
+    let source = std::fs::File::open(path).unwrap();
+    let mut from = zip::ZipArchive::new(source).unwrap();
+    let mut to = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..from.len() {
+        let mut entry = from.by_index(i).unwrap();
+        let name = entry.name().unwrap().into_owned();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).unwrap();
+        if name == "[Content_Types].xml" {
+            let types = String::from_utf8(bytes).unwrap();
+            assert!(types.contains("document.main+xml"));
+            bytes = types
+                .replace("document.main+xml", "template.main+xml")
+                .into_bytes();
+        }
+        let options = zip::write::SimpleFileOptions::default();
+        to.start_file(name, options).unwrap();
+        to.write_all(&bytes).unwrap();
+    }
+    to.finish().unwrap().into_inner()
+}
+
+#[test]
+fn an_old_binary_office_file_says_what_to_do() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = dir.path().join("letter.doc");
+    std::fs::write(&old, b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 rest").unwrap();
+    let e = app().open_file(&old, &OpenOptions::default()).unwrap_err();
+    assert!(e.to_string().contains("save it as .docx"), "{e}");
+}
+
+/// Opening is no edit: there is nothing to undo, and nothing to save.
+#[test]
+fn a_file_of_another_application_opens_unchanged() {
+    for file in ["structure.docx", "price-table.docx", "two-columns.docx"] {
+        let path = word(file);
+        let mut app = app();
+        let doc = app.open_file(&path, &OpenOptions::default()).unwrap();
+        let model = app.session(doc).unwrap().model_mut().unwrap();
+        assert!(!model.document_meta().dirty, "{file}");
+    }
+}
+
+/// A Word file placed in a document takes a frame's place, is one undo step,
+/// and is written back from there.
+#[test]
+fn a_word_document_is_placed_in_a_frame_s_place() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let frame = {
+        let model = app.session(doc).unwrap().model_mut().unwrap();
+        let page = model.pages()[0].self_id.clone();
+        let made = model
+            .apply_mutation(
+                &serde_json::from_value(serde_json::json!({
+                    "op": "insertTextFrame",
+                    "args": { "pageId": page, "bounds": [100.0, 50.0, 400.0, 350.0] }
+                }))
+                .unwrap(),
+            )
+            .unwrap();
+        made.created_id.unwrap().raw_id().to_string()
+    };
+    for (file, kind) in [("hyperlink-body.docx", 1), ("endnote-body.docx", 1)] {
+        let options = Default::default();
+        let placed = app
+            .place_file(doc, &format!("textFrame:{frame}"), &word(file), &options)
+            .unwrap();
+        assert_eq!(placed.report()["kind"], "word");
+        assert_eq!(placed.report()["items"], kind);
+        let model = app.session(doc).unwrap().model_mut().unwrap();
+        let frames = |m: &paged_canvas::CanvasModel| -> Vec<paged_model::TextFrame> {
+            m.scene().spreads[0].spread.text_frames.clone()
+        };
+        let now = frames(model);
+        assert_eq!(now.len(), 1, "{file}: the frame is replaced");
+        assert_ne!(now[0].self_id.as_deref(), Some(frame.as_str()));
+        let b = now[0].bounds;
+        assert_eq!(
+            [b.top, b.left, b.bottom, b.right],
+            [100.0, 50.0, 400.0, 350.0]
+        );
+
+        let source = std::fs::read(word(file)).unwrap();
+        let pdf = PdfExportOptions::default();
+        let back = app.export_bytes(doc, ExportFormat::Docx, &pdf).unwrap();
+        assert!(back == source, "{file}: unedited, it is written as it came");
+
+        let model = app.session(doc).unwrap().model_mut().unwrap();
+        model.undo().unwrap();
+        assert_eq!(frames(model)[0].self_id.as_deref(), Some(frame.as_str()));
+        assert!(model.scene().designmap.hyperlinks.is_empty());
+        assert!(model.scene().designmap.hyperlink_destinations.is_empty());
+    }
 }

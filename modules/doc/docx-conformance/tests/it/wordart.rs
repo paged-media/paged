@@ -97,7 +97,7 @@ fn a_turned_wordart_box_lowers_and_builds_turned__feat__doc_wordart() {
 
     // The anchored frame turns by its linear part about the box it is
     // placed in (engine ADR 1050, amendment).
-    let stories = docx_skeleton::body::native_stories(&ir).expect("the whole body is native");
+    let stories = docx_skeleton::body::native_stories(&ir);
     let frames: Vec<_> = stories.stories[0]
         .iter()
         .flat_map(|p| p.anchored_frames.iter())

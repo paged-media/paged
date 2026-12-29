@@ -91,15 +91,11 @@ fn every_slot_is_unlocked_and_held_to_its_licence__feat__doc_embedded_fonts() {
         out.faces.iter().map(|f| f.subset).collect::<Vec<_>>(),
         [false, true, false, false]
     );
-    // The usable faces' bytes are the original files, back to back; a face
-    // that may not be used has none.
-    assert_eq!(out.faces[0].offset, 0);
-    assert_eq!(out.faces[0].length, fonts[0].len());
-    assert_eq!(out.faces[1].offset, fonts[0].len());
-    assert_eq!(out.faces[1].length, fonts[1].len());
-    assert_eq!(out.faces[2].length, 0);
-    assert_eq!(out.faces[3].length, 0);
-    assert_eq!(out.data, [fonts[0].clone(), fonts[1].clone()].concat());
+    // The usable faces are the original files; a face that may not be used
+    // is not among them.
+    let usable: Vec<_> = out.usable.iter().map(|f| f.bytes.to_vec()).collect();
+    assert_eq!(usable, fonts[..2]);
+    assert_eq!(out.usable[1].style.as_deref(), Some("Bold"));
     assert_eq!(out.diagnostics.len(), 2);
     assert!(out.diagnostics[0].contains("preview and print"));
     assert!(out.diagnostics[1].contains("not licensed for embedding"));
@@ -120,7 +116,7 @@ fn a_wrong_key_or_a_missing_part_is_told_never_used__feat__doc_embedded_fonts() 
     let out = session.embedded_fonts();
     assert_eq!(out.faces[0].use_, "editable");
     assert_eq!(out.faces[1].use_, "unreadable");
-    assert_eq!(out.faces[1].length, 0);
+    assert_eq!(out.usable.len(), 1);
 
     // A relationship whose part is gone.
     let mut pkg = OpcPackage::read(&bytes).unwrap();
@@ -138,7 +134,7 @@ fn a_wrong_key_or_a_missing_part_is_told_never_used__feat__doc_embedded_fonts() 
 fn a_document_without_embedded_fonts_has_none__feat__doc_embedded_fonts() {
     let session = DocSession::load(&docx_conformance::memo_docx()).expect("load");
     let out = session.embedded_fonts();
-    assert!(out.faces.is_empty() && out.diagnostics.is_empty() && out.data.is_empty());
+    assert!(out.faces.is_empty() && out.diagnostics.is_empty() && out.usable.is_empty());
 }
 
 #[test]
@@ -171,5 +167,5 @@ fn the_font_parts_are_byte_identical_after_an_edit__feat__doc_embedded_fonts() {
     );
     // And the saved file still carries the same faces.
     let again = DocSession::load(&edited).unwrap().embedded_fonts();
-    assert_eq!(again.data, session.embedded_fonts().data);
+    assert_eq!(again.usable, session.embedded_fonts().usable);
 }

@@ -3916,41 +3916,6 @@ pub struct CommentSummary {
     pub at: Option<[f64; 2]>,
 }
 
-/// Engine ADR 1040 — a tracked change as the content read names it.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct ChangeContent {
-    pub id: String,
-    /// `insert`, `delete`, `format` or `paraProps`.
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub author: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub date: Option<String>,
-}
-
-/// Engine ADR 1040 — a run's tracked formatting change: the change and the
-/// run's formatting before it (`before.text` is empty).
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FormatChangeContent {
-    pub change: ChangeContent,
-    pub before: Box<RunContent>,
-}
-
-/// Engine ADR 1040 — a paragraph's tracked formatting change: the change
-/// and the paragraph style it had before.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct PropsChangeContent {
-    pub change: ChangeContent,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub before_paragraph_style: Option<String>,
-}
-
 /// SDK Phase 5 (v1 sweep) — one `<ConditionSet>` definition. Backs
 /// `documentCollection:conditionSets` per §5.1. Each entry is a
 /// named grouping of Condition self_ids; the editor's Conditions
@@ -4064,6 +4029,12 @@ pub struct GradientSummary {
     pub kind: String,
 }
 
+pub use paged_wire::content::{
+    ChangeContent, ContentControlContent, ContentControlItem, FormatChangeContent,
+    ParagraphContent, PictureContent, PropsChangeContent, RunContent, RunScriptContent,
+    TextAnchorContent,
+};
+
 /// DOC-03 (v54) — a story's full CONTENT: its paragraphs, each with its runs'
 /// text + applied styles + direct character overrides. Where `StorySummary` gives
 /// counts, this gives the text and formatting a content plugin needs to read an
@@ -4088,203 +4059,6 @@ pub struct StoryContent {
     /// Additive on 77.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comments: Vec<CommentSummary>,
-}
-
-/// Engine ADR 1022 — one named text anchor of a story (a
-/// `HyperlinkTextDestination` in its text).
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TextAnchorContent {
-    pub self_id: String,
-    pub name: String,
-    /// Index of the paragraph it stands in.
-    pub paragraph: u32,
-    /// Its character offset in that paragraph.
-    pub offset: u32,
-}
-
-/// DOC-03 — one paragraph's applied style + its runs.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct ParagraphContent {
-    /// The applied paragraph style id, if any (`w:pStyle` equivalent).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub paragraph_style: Option<String>,
-    pub runs: Vec<RunContent>,
-    /// Engine ADR 1022 — the table of contents style this paragraph is an
-    /// entry of (`Paragraph.toc`), when it is one. Additive on 77.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub toc: Option<String>,
-    /// Engine ADR 1040 — the paragraph mark's tracked insertion or
-    /// deletion. Additive on 77.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mark_change: Option<ChangeContent>,
-    /// Engine ADR 1040 — the paragraph's tracked formatting change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub props_change: Option<PropsChangeContent>,
-    /// Engine ADR 1051 — the paragraph's own base direction (`ltr`, `rtl`,
-    /// `auto`), when it sets one. Additive on 78.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub direction: Option<String>,
-    /// Engine ADR 1045 (amendment 2026-11-02) — the pictures anchored in this
-    /// paragraph (anchored frames that hold an image), in the order of their
-    /// anchor characters, each with the placement of its image in the frame. A
-    /// content plugin reads a crop back from it. Additive on 78.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub pictures: Vec<PictureContent>,
-}
-
-/// Engine ADR 1045 (amendment 2026-11-02) — one picture anchored in a
-/// paragraph, as the content read gives it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct PictureContent {
-    /// The anchored frame's own id (the id `imageContentTransform` and the
-    /// anchored-object paths address it by).
-    pub frame_id: String,
-    /// The character offset of its anchor in the paragraph (Unicode scalars,
-    /// counted contiguously over the paragraph's runs).
-    pub offset: u32,
-    /// The inner image transform `[a, b, c, d, e, f]` of the frame
-    /// (`imageContentTransform`), in the frame's own box; absent while the
-    /// picture fills its frame.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub placement: Option<[f32; 6]>,
-    /// Engine ADR 1037 (amendment 2026-11-11) — the picture's filter stack
-    /// (`frameImageAdjustments`), always listed, so a save path tells a
-    /// cleared stack from a host that does not read one.
-    #[serde(default)]
-    pub adjustments: Vec<paged_model::RasterOp>,
-}
-
-/// Engine ADR 1051 — a run's own script slots and direction, as the
-/// property paths spell them. Each field absent = inherit.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct RunScriptContent {
-    /// `ltr` or `rtl`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub direction: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub east_asian_font: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub complex_font: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub complex_point_size: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub complex_bold: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub complex_italic: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub complex: Option<bool>,
-    /// `default`, `eastAsia` or `cs`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hint: Option<String>,
-}
-
-/// DOC-03 — one run's text + its applied character style + its DIRECT character
-/// overrides (each `None` = inherit). A run styled only through an applied style
-/// carries just `character_style`; direct editor formatting shows in the override
-/// fields. Field names mirror `paged_model::CharacterRun`.
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct RunContent {
-    pub text: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub character_style: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub font: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub font_style: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub point_size: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fill_color: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub underline: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub strikethru: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub capitalization: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub baseline_shift: Option<f32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub position: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tracking: Option<f32>,
-    /// The text variable this run is an instance of (`TextVariable/<id>`),
-    /// when it is one; the run's `text` is the variable's current value.
-    /// Additive on 76 (governance rule 1): data ADR 564 finds every story a
-    /// data field's text variable is in, a copy pasted by hand included.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub text_variable: Option<String>,
-    /// Engine ADR 1022 — the Word field this run is the result of (its
-    /// instruction, `PAGEREF _Ref1 \h`), when it is one; the run's `text`
-    /// is the field's result. Additive on 77.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub field_code: Option<String>,
-    /// Engine ADR 1040 — the tracked insertion or deletion this run is.
-    /// Additive on 77.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub change: Option<ChangeContent>,
-    /// Engine ADR 1040 — the run's tracked formatting change.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub format_change: Option<FormatChangeContent>,
-    /// Engine ADR 1020 — the comment threads whose range covers the run.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub comments: Vec<String>,
-    /// Engine ADR 1051 — the run's own script slots and direction, when it
-    /// sets any. Additive on 78.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub script: Option<RunScriptContent>,
-    /// Engine ADR 1052 — the content control this run is text of. Additive
-    /// on 78.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub control: Option<ContentControlContent>,
-}
-
-/// Engine ADR 1052 — a content control as the story read gives it.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct ContentControlContent {
-    pub id: String,
-    /// `plainText`, `richText`, `checkbox`, `dropDown`, `comboBox`, `date`.
-    pub kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tag: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub alias: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lock: Option<String>,
-    #[serde(default)]
-    pub showing_placeholder: bool,
-    /// A checkbox's state.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub checked: Option<bool>,
-    /// A drop-down's or combo box's items.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub items: Vec<ContentControlItem>,
-    /// The chosen item's value, or a date's `YYYY-MM-DD`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
-    /// A date's Word picture.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub date_format: Option<String>,
-}
-
-/// Engine ADR 1052 — one item of a drop-down or combo box.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct ContentControlItem {
-    pub display: String,
-    pub value: String,
 }
 
 /// Inspector P1 — one node in the scene tree. Children are nested

@@ -137,6 +137,7 @@ members = [
     "../../modules/doc/docx-export",
     "../../modules/doc/docx-rtf",
     "../../modules/doc/docx-odt",
+    "../../modules/doc/doc-file",
     "../../modules/doc/docx-js",
     "../../modules/doc/docx-skeleton",
     "../../modules/doc/docx-conformance",
@@ -307,6 +308,7 @@ web-sys = "0.3"
 getrandom = { version = "0.4", features = ["wasm_js"] }
 zune-png = "0.5"
 # paged.doc (modules/doc)
+doc-file = { path = "../../modules/doc/doc-file" }
 docx-core = { path = "../../modules/doc/docx-core" }
 docx-import = { path = "../../modules/doc/docx-import" }
 docx-lower = { path = "../../modules/doc/docx-lower" }

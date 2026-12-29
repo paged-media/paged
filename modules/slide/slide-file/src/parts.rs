@@ -64,18 +64,8 @@ pub fn workbook(chart_part: &str) -> String {
 
 /// The module's parts of the container `paged`, by full path; empty when it
 /// does not read.
-pub fn of(paged: &[u8]) -> BTreeMap<String, Vec<u8>> {
-    use paged_ooxml::opc::{read_zip, ZipEntry};
-    /// The most a document unpacks to: the bound the engine reads with.
-    const MAX_BYTES: u64 = 2 << 30;
-    read_zip(paged, MAX_BYTES)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|entry| match entry {
-            ZipEntry::File { name, bytes } if name.starts_with(PREFIX) => Some((name, bytes)),
-            _ => None,
-        })
-        .collect()
+pub fn of(paged: &[u8]) -> paged_store::BlobParts {
+    paged_store::package::parts_below(paged, PREFIX)
 }
 
 #[cfg(test)]

@@ -334,7 +334,6 @@ pub fn patch_document_xml_cols(
     let mut open_para: Option<(u32, ResolvedParaTarget)> = None;
     let mut prepended = false;
     // Whether the open paragraph's `<w:pPr>` action has been discharged.
-    let mut ppr_done = false;
     // Wrapper locator (`<w:hyperlink>` / `<w:fldSimple>` children of a body
     // paragraph, and the `<w:r>` index inside the open wrapper).
     let mut hl_ord: i64 = -1;
@@ -374,6 +373,11 @@ pub fn patch_document_xml_cols(
                 let ln = local_name(&name).to_vec();
                 let parent = stack.last().map(Vec::as_slice);
                 if ln == b"p" && parent == Some(b"body".as_ref()) {
+                    // One this save put in: complete, and not counted.
+                    if crate::paragraphs::is_new(&e) {
+                        let _ = reader.read_to_end(QName(&name));
+                        continue;
+                    }
                     p_ord += 1;
                     r_ord = -1;
                     hl_ord = -1;
@@ -395,7 +399,15 @@ pub fn patch_document_xml_cols(
                         }
                         open_para = Some((p_ord as u32, pt.clone()));
                         prepended = false;
-                        ppr_done = false;
+                        // A paragraph without properties takes its own at
+                        // once: they are its first child.
+                        let after = reader.buffer_position() as usize;
+                        if let Some(ppr) = pt.new_ppr.as_deref().filter(|_| !has_ppr(&src[after..]))
+                        {
+                            out.extend_from_slice(&src[cursor..after]);
+                            out.extend_from_slice(ppr);
+                            cursor = after;
+                        }
                     } else {
                         open_para = None;
                     }
@@ -455,7 +467,6 @@ pub fn patch_document_xml_cols(
                                 &ppr,
                             ));
                             cursor = end;
-                            ppr_done = true;
                             continue;
                         }
                     }
@@ -669,17 +680,8 @@ pub fn patch_document_xml_cols(
                 }
                 if ln == b"r" && at_body_para(&stack) {
                     r_ord += 1;
-                    // A pending pPr insert + prepends land before the first run.
+                    // The prepends land before the first run.
                     if let Some((_, pt)) = open_para.as_ref() {
-                        if !ppr_done {
-                            if let Some(ppr) = pt.new_ppr.as_deref() {
-                                let at = event_start;
-                                out.extend_from_slice(&src[cursor..at]);
-                                out.extend_from_slice(ppr);
-                                cursor = at;
-                            }
-                            ppr_done = true;
-                        }
                         if !prepended && !pt.prepend_runs.is_empty() {
                             let at = event_start;
                             out.extend_from_slice(&src[cursor..at]);
@@ -762,6 +764,24 @@ pub fn patch_document_xml_cols(
                     hl_ord = -1;
                     fld_ord = -1;
                     open_wrapper = None;
+                    // `<w:p …/>`: it opens for what it takes.
+                    if let Some(pt) = paras.get(&(p_ord as u32)) {
+                        let end = reader.buffer_position() as usize;
+                        out.extend_from_slice(&src[cursor..event_start]);
+                        cursor = end;
+                        if !pt.delete {
+                            let inner: Vec<&[u8]> = pt
+                                .new_ppr
+                                .iter()
+                                .chain(&pt.prepend_runs)
+                                .map(Vec::as_slice)
+                                .collect();
+                            open_empty(&src[event_start..end], e.name().as_ref(), &inner, &mut out);
+                        }
+                        for frag in &pt.insert_after {
+                            out.extend_from_slice(frag);
+                        }
+                    }
                 }
                 // An empty `<w:r/>` has no text/rPr to patch, but it counts,
                 // as it does in the import; so does an empty wrapper.
@@ -803,23 +823,9 @@ pub fn patch_document_xml_cols(
                             out.extend_from_slice(frag);
                         }
                         if !a.delete {
-                            if a.append_runs.is_empty() {
-                                out.extend_from_slice(&src[event_start..end]);
-                            } else {
-                                // `<w:p …/>` opens instead, takes the runs
-                                // and closes under its own name.
-                                let tag = &src[event_start..end];
-                                let open = tag.strip_suffix(b"/>").unwrap_or(tag);
-                                let open = open.strip_suffix(b" ").unwrap_or(open);
-                                out.extend_from_slice(open);
-                                out.push(b'>');
-                                for frag in &a.append_runs {
-                                    out.extend_from_slice(frag);
-                                }
-                                out.extend_from_slice(b"</");
-                                out.extend_from_slice(e.name().as_ref());
-                                out.push(b'>');
-                            }
+                            let inner: Vec<&[u8]> =
+                                a.append_runs.iter().map(Vec::as_slice).collect();
+                            open_empty(&src[event_start..end], e.name().as_ref(), &inner, &mut out);
                         }
                         for frag in &a.insert_after {
                             out.extend_from_slice(frag);
@@ -880,6 +886,15 @@ pub fn patch_document_xml_cols(
                 // follow it (the reader is positioned just past `</w:p>`).
                 if ln == b"p" && stack.last().map(Vec::as_slice) == Some(b"body".as_ref()) {
                     if let Some((_, pt)) = open_para.take() {
+                        // No run came before which its new ones go.
+                        if !prepended && !pt.prepend_runs.is_empty() {
+                            out.extend_from_slice(&src[cursor..event_start]);
+                            for frag in &pt.prepend_runs {
+                                out.extend_from_slice(frag);
+                            }
+                            cursor = event_start;
+                            prepended = true;
+                        }
                         if !pt.insert_after.is_empty() {
                             let after = reader.buffer_position() as usize;
                             out.extend_from_slice(&src[cursor..after]);
@@ -908,6 +923,39 @@ pub fn patch_document_xml_cols(
         }
     }
     (out, refusals)
+}
+
+/// Whether the element whose content `body` starts with begins with a
+/// `<w:pPr>`, which is a paragraph's first child.
+fn has_ppr(body: &[u8]) -> bool {
+    let mut reader = Reader::from_reader(body);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) => {
+                return local_name(e.name().as_ref()) == b"pPr";
+            }
+            Ok(Event::End(_)) | Ok(Event::Eof) | Err(_) => return false,
+            Ok(_) => {}
+        }
+    }
+}
+
+/// Write the element `tag` (`<w:p …/>`) with `inner` in it, or as it is when
+/// there is nothing to hold.
+fn open_empty(tag: &[u8], name: &[u8], inner: &[&[u8]], out: &mut Vec<u8>) {
+    if inner.is_empty() {
+        out.extend_from_slice(tag);
+        return;
+    }
+    let open = tag.strip_suffix(b"/>").unwrap_or(tag);
+    out.extend_from_slice(open.strip_suffix(b" ").unwrap_or(open));
+    out.push(b'>');
+    for part in inner {
+        out.extend_from_slice(part);
+    }
+    out.extend_from_slice(b"</");
+    out.extend_from_slice(name);
+    out.push(b'>');
 }
 
 /// A new `<w:p>` like the body paragraph `para_ord` of `src`: its `<w:pPr>`
@@ -2272,6 +2320,31 @@ mod tests {
             "new paragraph appended after p1:\n{out}"
         );
         assert!(out.contains("</w:body>"), "document structure intact");
+    }
+
+    #[test]
+    fn text_and_properties_go_into_a_paragraph_without_a_run() {
+        let doc = br#"<w:document xmlns:w="urn:w"><w:body><w:p w:rsidR="1"/><w:p><w:pPr><w:shd w:val="clear"/></w:pPr></w:p><w:p><w:bookmarkStart w:id="1"/></w:p><w:p/></w:body></w:document>"#;
+        let mut paras = BTreeMap::new();
+        for ord in 0..3 {
+            let pt = ResolvedParaTarget {
+                prepend_runs: vec![b"<w:r><w:t>new</w:t></w:r>".to_vec()],
+                new_ppr: Some(b"<w:pPr><w:jc w:val=\"center\"/></w:pPr>".to_vec()),
+                ..ResolvedParaTarget::default()
+            };
+            paras.insert(ord, pt);
+        }
+        let out = patch_document_xml_all(doc, &[], &paras, &[]);
+        let run = "<w:r><w:t>new</w:t></w:r>";
+        let jc = r#"<w:jc w:val="center"/>"#;
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            format!(
+                "<w:document xmlns:w=\"urn:w\"><w:body><w:p w:rsidR=\"1\"><w:pPr>{jc}</w:pPr>{run}\
+                 </w:p><w:p><w:pPr><w:shd w:val=\"clear\"/>{jc}</w:pPr>{run}</w:p><w:p><w:pPr>{jc}</w:pPr>\
+                 <w:bookmarkStart w:id=\"1\"/>{run}</w:p><w:p/></w:body></w:document>"
+            )
+        );
     }
 
     #[test]

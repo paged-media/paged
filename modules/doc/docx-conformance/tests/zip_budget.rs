@@ -57,7 +57,7 @@ fn a_zip_bomb_is_refused_within_the_budget_at_every_docx_entry_point__feat__plug
         "typed budget error, got {err}"
     );
     // The wasm session's door reports the same, as text.
-    let msg = docx_js::core::DocSession::load(&bomb)
+    let msg = doc_file::session::DocSession::load(&bomb)
         .err()
         .expect("DocSession::load must refuse a bomb");
     assert!(msg.contains("budget"), "budget error, got {msg}");
@@ -77,7 +77,7 @@ fn an_entry_claiming_4_gib_is_not_allocated__feat__plugin_doc_opc_foundation() {
     PeakAlloc::reset();
     // Ok or a typed error (it is not a Word document); never the claim.
     let _ = docx_import::import_docx(&lying);
-    let _ = docx_js::core::DocSession::load(&lying);
+    let _ = doc_file::session::DocSession::load(&lying);
     let peak = PeakAlloc::largest();
     assert!(
         peak < CEILING,

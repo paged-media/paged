@@ -26,12 +26,14 @@
 
 use std::path::Path;
 
+use doc_file::Format as Word;
 use paged_canvas::channel::{
     ExportPdfWireOptions, ExportedLinkWire, MainToWorkerKind, PreflightFinding, WorkerToMainKind,
 };
 pub use paged_host_api::options::{PdfExportOptions, DEFAULT_PDF_STANDARD};
 pub use paged_host_api::ExportFormat;
 use paged_model::report::LossEntry;
+use slide_file::Format as Deck;
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::expect_reply;
@@ -171,9 +173,11 @@ fn export_wire(
             idml.bytes
         }
         ExportFormat::Paged => export_paged(session)?,
-        ExportFormat::Pptx | ExportFormat::Potx | ExportFormat::Ppsx => {
-            crate::files::write(session, format)?
-        }
+        ExportFormat::Pptx => crate::files::presentation_bytes(session, format, Deck::Pptx)?,
+        ExportFormat::Potx => crate::files::presentation_bytes(session, format, Deck::Potx)?,
+        ExportFormat::Ppsx => crate::files::presentation_bytes(session, format, Deck::Ppsx)?,
+        ExportFormat::Docx => crate::files::word_bytes(session, format, Word::Docx)?,
+        ExportFormat::Docm => crate::files::word_bytes(session, format, Word::Docm)?,
         ExportFormat::Pdf => {
             session.notice_web_frames();
             let out = export_pdf(session, pdf)?;

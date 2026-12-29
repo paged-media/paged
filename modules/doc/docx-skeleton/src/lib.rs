@@ -282,9 +282,12 @@ pub fn document(
             destination: Some(l.destination_id),
         });
     }
-    let starts = body::story_starts(lowered);
-    for (k, ((paragraphs, comments), destinations)) in
-        stories.into_iter().zip(comments).zip(destinations).enumerate()
+    let starts = lowered.story_starts();
+    for (k, ((paragraphs, comments), destinations)) in stories
+        .into_iter()
+        .zip(comments)
+        .zip(destinations)
+        .enumerate()
     {
         let Some(page) = pages.get(k) else {
             debug_assert!(false, "a story for every page");
