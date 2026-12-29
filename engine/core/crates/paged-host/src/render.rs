@@ -16,10 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Pages, spreads and items to PNG and JPEG images, the way the editor
-//! rasterises them (engine ADR 1356): the CPU rasteriser draws each page
+//! Pages, spreads and items to image files, the way the editor draws them
+//! (engine ADRs 1356, 1534): the CPU rasteriser draws each page
 //! (`RequestSnapshot` as raw pixels), the pages of a spread are laid side
-//! by side, and `paged_raster::encode` writes the file.
+//! by side, and `paged_raster` writes the file; an SVG is the engine's own
+//! (`ExportSvg`).
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -29,11 +30,13 @@ use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::snapshot::{SnapshotBackground, SnapshotClip, SnapshotFormat, SnapshotPng};
 use paged_canvas::{DocumentHandle, ElementId, PageId, MAX_SNAPSHOT_SIDE_PX};
 pub use paged_host_api::options::{RenderOptions, DEFAULT_DPI, DEFAULT_PAGE};
+pub use paged_host_api::ImageFormat;
+use paged_svg::{SvgExportOptions, SvgTextMode};
 
-use crate::error::{Error, ErrorKind, Result};
+use crate::error::{Error, Result};
 use crate::expect_reply;
 use crate::output;
-use crate::session::DocSession;
+use crate::session::{DocSession, Notice};
 use crate::whole::write_whole;
 
 /// A page named as a 1-based number or a literal page id, resolved
@@ -142,56 +145,27 @@ pub struct RenderedPage {
     pub path: PathBuf,
     /// 0-based: the image's (first) page.
     pub index: usize,
+    /// An SVG's size in points: at 72 dpi one pixel is one point.
     pub width_px: u32,
     pub height_px: u32,
 }
 
-/// The encodings an image takes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ImageFormat {
-    Png,
-    Jpeg,
-}
-
-impl ImageFormat {
-    /// The options' `format`, else the one the extension of the file `out`
-    /// names (`.png`, `.jpg`, `.jpeg`), else PNG for a name without one. A
-    /// name another format's files have is refused (engine ADR 1526).
-    pub fn of(options: &RenderOptions, out: &Path) -> Result<Self> {
-        let named = match crate::link::extension(out).as_str() {
-            "png" => Some(ImageFormat::Png),
-            "jpg" | "jpeg" => Some(ImageFormat::Jpeg),
-            _ => None,
-        };
-        let asked = match options.format.as_deref() {
-            Some("png") => ImageFormat::Png,
-            Some("jpeg" | "jpg") => ImageFormat::Jpeg,
-            Some(other) => {
-                return Err(Error::new(
-                    ErrorKind::Output,
-                    format!("format {other:?}: an image is png or jpeg"),
-                ))
-            }
-            // A folder takes a file per image, named by the format.
-            None if out.is_dir() || out.extension().is_none() => ImageFormat::Png,
-            None => return named.ok_or_else(|| output::not_written(out, ".png or .jpg")),
-        };
-        if !out.is_dir() {
-            let (format, own): (_, &[&str]) = match asked {
-                ImageFormat::Png => ("png", &["png"]),
-                ImageFormat::Jpeg => ("jpeg", &["jpg", "jpeg"]),
-            };
-            output::check_file(out, format, own)?;
-        }
-        Ok(asked)
+/// The format an image is written in: the options' `format`, else the one the
+/// extension of the file `out` names, else PNG for a name without one. A name
+/// another format's files have is refused (engine ADR 1526).
+pub fn image_format(options: &RenderOptions, out: &Path) -> Result<ImageFormat> {
+    let asked = match options.format.as_deref() {
+        Some(name) => ImageFormat::parse(name)
+            .ok_or_else(|| output::unknown_format(name, &ImageFormat::names()))?,
+        // A folder takes a file per image, named by the format.
+        None if out.is_dir() || out.extension().is_none() => ImageFormat::Png,
+        None => ImageFormat::parse(&crate::link::extension(out))
+            .ok_or_else(|| output::not_written(out, &ImageFormat::file_names()))?,
+    };
+    if !out.is_dir() {
+        output::check_file(out, asked.name(), asked.extensions())?;
     }
-
-    fn extension(self) -> &'static str {
-        match self {
-            ImageFormat::Png => "png",
-            ImageFormat::Jpeg => "jpg",
-        }
-    }
+    Ok(asked)
 }
 
 /// What one image shows: pages side by side (one, or a spread's), or an
@@ -223,7 +197,7 @@ pub fn render_pages(
     out: &Path,
     mut written: impl FnMut(&RenderedPage),
 ) -> Result<()> {
-    let format = ImageFormat::of(opts, out)?;
+    let format = image_format(opts, out)?;
     let dpi = opts.dpi;
     if !(dpi.is_finite() && dpi > 0.0) {
         return Err(Error::invalid("the resolution is a positive number"));
@@ -270,19 +244,29 @@ pub fn render_pages(
             .unwrap_or(format.extension());
         out.with_file_name(format!("{stem}-{}.{ext}", index + 1))
     };
-    let finish = |image: Pixels, path: PathBuf, index: usize| -> Result<RenderedPage> {
-        let bytes = encode(image, format, opts)?;
-        write_whole(&path, &bytes.data)?;
+    let finish = |image: Drawn, path: PathBuf, index: usize| -> Result<RenderedPage> {
+        let file = match image {
+            Drawn::Pixels(image) => encode(image, format, opts)?,
+            Drawn::File(file) => file,
+        };
+        write_whole(&path, &file.data)?;
         Ok(RenderedPage {
             path,
             index,
-            width_px: bytes.width,
-            height_px: bytes.height,
+            width_px: file.width,
+            height_px: file.height,
         })
     };
     let mut draw = |subject: &Subject| match subject {
-        Subject::Pages(pages) => draw_pages(session, handle, pages, dpi, opts, bleed),
-        Subject::Item(id, page) => draw_item(session, handle, id, *page, dpi),
+        _ if format.is_vector() => {
+            draw_svg(session, handle, subject, opts, bleed).map(Drawn::File)
+        }
+        Subject::Pages(pages) => {
+            draw_pages(session, handle, pages, dpi, opts, bleed).map(Drawn::Pixels)
+        }
+        Subject::Item(id, page) => {
+            draw_item(session, handle, id, *page, dpi).map(Drawn::Pixels)
+        }
     };
     if let [subject] = &subjects[..] {
         let index = subject.first_page();
@@ -347,9 +331,13 @@ fn check_options(opts: &RenderOptions, format: ImageFormat) -> Result<()> {
             "antiAlias false is not offered: the rasteriser always smooths edges",
         ));
     }
-    if opts.transparent && format == ImageFormat::Jpeg {
-        return Err(Error::invalid("a JPEG has no transparency: name a PNG"));
+    if opts.transparent && !format.keeps_alpha() {
+        return Err(Error::invalid(format!(
+            "a {} has no transparency: name a PNG",
+            format.label()
+        )));
     }
+    check_svg_options(opts, format)?;
     match opts.color_space.as_deref() {
         None | Some("rgb" | "gray") => {}
         Some("cmyk") => {
@@ -384,6 +372,46 @@ fn check_options(opts: &RenderOptions, format: ImageFormat) -> Result<()> {
         plate_settings(opts)?;
     }
     Ok(())
+}
+
+/// What only an SVG takes, and what an SVG has not (engine ADR 1534).
+fn check_svg_options(opts: &RenderOptions, format: ImageFormat) -> Result<()> {
+    let wrong = |what: &str| Err(Error::invalid(what.to_string()));
+    if !format.is_vector() {
+        return match (&opts.svg_text, opts.minify, opts.precision) {
+            (None, false, None) => Ok(()),
+            _ => wrong("svgText, minify and precision are an SVG's"),
+        };
+    }
+    svg_text(opts)?;
+    if opts.precision.is_some_and(|p| p > 6) {
+        return wrong("precision is 0 to 6");
+    }
+    if opts.color_space.as_deref() == Some("gray") {
+        return wrong("an SVG is written in colour: gray is a pixel format's");
+    }
+    if opts.quality.is_some() {
+        return wrong("an SVG has no quality: it is not compressed");
+    }
+    if opts.spreads {
+        return wrong("an SVG is one page: no spreads");
+    }
+    if opts.plates.is_some() || opts.plate_mode.is_some() {
+        return wrong("plates are drawn as pixels: name a PNG");
+    }
+    Ok(())
+}
+
+/// The options' `svgText`.
+fn svg_text(opts: &RenderOptions) -> Result<Option<SvgTextMode>> {
+    match opts.svg_text.as_deref() {
+        None => Ok(None),
+        Some("outlines") => Ok(Some(SvgTextMode::Outlines)),
+        Some("text") => Ok(Some(SvgTextMode::Text)),
+        Some(other) => Err(Error::invalid(format!(
+            "svgText {other:?}: outlines or text"
+        ))),
+    }
 }
 
 /// Engine ADR 1391 — the plate view `plates` and `plateMode` ask for.
@@ -495,11 +523,83 @@ struct Bleed {
     facing: bool,
 }
 
+impl Bleed {
+    /// The left, right, top and bottom bleed of an image: around the outer
+    /// edges of a spread's pages, or around a page alone.
+    fn around(this: Option<Self>, spread: bool) -> (f32, f32, f32, f32) {
+        match this {
+            None => (0.0, 0.0, 0.0, 0.0),
+            // In a spread of facing pages the first page's left edge and the
+            // last page's right edge are the outside ones.
+            Some(b) if b.facing && spread => (b.outside, b.outside, b.top, b.bottom),
+            Some(b) => (b.inside, b.outside, b.top, b.bottom),
+        }
+    }
+}
+
+/// An image before it is a file, or, for an SVG, the file.
+enum Drawn {
+    Pixels(Pixels),
+    File(Encoded),
+}
+
 /// Straight-alpha RGBA8 pixels.
 struct Pixels {
     width: u32,
     height: u32,
     rgba: Vec<u8>,
+}
+
+/// The page or the item `subject` as an SVG: the engine's own export, the one
+/// the editor writes. What it approximated or left out is said as notices.
+fn draw_svg(
+    session: &mut DocSession,
+    handle: &DocumentHandle,
+    subject: &Subject,
+    opts: &RenderOptions,
+    bleed: Option<Bleed>,
+) -> Result<Encoded> {
+    let page = subject.first_page();
+    let (element_ids, region) = match subject {
+        Subject::Item(id, _) => (vec![id.clone()], None),
+        Subject::Pages(_) => {
+            let (w, h) = page_size(handle, page)?;
+            let (left, right, top, bottom) = Bleed::around(bleed, false);
+            let region = [-left, -top, w + left + right, h + top + bottom];
+            (Vec::new(), bleed.is_some().then_some(region))
+        }
+    };
+    let reply = session.send(MainToWorkerKind::ExportSvg {
+        page_id: handle.page_ids[page].clone(),
+        element_ids,
+        options: SvgExportOptions {
+            text: svg_text(opts)?,
+            minify: opts.minify.then_some(true),
+            precision: opts.precision,
+            region,
+        },
+    })?;
+    let (svg, report) = expect_reply!(reply,
+        WorkerToMainKind::SvgExported { svg, report } => (svg, report),
+        &format!("export page {} as svg", page + 1))?;
+    for loss in report.losses {
+        session.notice(Notice::SvgLoss {
+            message: loss.message,
+        });
+    }
+    let (width, height) = paged_svg::root_size(&svg).unwrap_or_default();
+    let px = |pt: f32| pt.round().max(1.0) as u32;
+    Ok(Encoded {
+        data: svg.into_bytes(),
+        width: px(width),
+        height: px(height),
+    })
+}
+
+/// The size of the page `index`, in points.
+fn page_size(handle: &DocumentHandle, index: usize) -> Result<(f32, f32)> {
+    let size = handle.page_sizes_pt.get(index).copied();
+    size.ok_or_else(|| Error::invalid("page size"))
 }
 
 /// The pages `pages`, side by side (a spread's, left to right) with the
@@ -512,23 +612,10 @@ fn draw_pages(
     opts: &RenderOptions,
     bleed: Option<Bleed>,
 ) -> Result<Pixels> {
-    let size = |i: usize| -> Result<(f32, f32)> {
-        handle
-            .page_sizes_pt
-            .get(i)
-            .copied()
-            .ok_or_else(|| Error::invalid("page size"))
-    };
+    let size = |i: usize| page_size(handle, i);
     let scale = dpi / 72.0;
     let last = pages.len() - 1;
-    // A lone page of a facing document is a right-hand page: its inside
-    // edge is its left; in a spread the first page's left edge and the
-    // last page's right edge are the outside ones.
-    let (left, right, top, bottom) = match bleed {
-        None => (0.0, 0.0, 0.0, 0.0),
-        Some(b) if b.facing && pages.len() > 1 => (b.outside, b.outside, b.top, b.bottom),
-        Some(b) => (b.inside, b.outside, b.top, b.bottom),
-    };
+    let (left, right, top, bottom) = Bleed::around(bleed, pages.len() > 1);
     let mut widths = Vec::with_capacity(pages.len());
     let mut height_pt: f32 = 0.0;
     for &p in pages {
@@ -716,74 +803,23 @@ struct Encoded {
     height: u32,
 }
 
-/// `image` as the file `format` names, through `paged_raster::encode`:
-/// paper under a JPEG and under an opaque PNG, grey by Rec. 601 luma
-/// for `gray`, the sRGB profile embedded in an RGB file, the resolution
-/// written.
+/// `image` as the file `format` names (`paged_raster::encode_picture`): on
+/// paper unless `transparent` keeps what nothing covers.
 fn encode(image: Pixels, format: ImageFormat, opts: &RenderOptions) -> Result<Encoded> {
-    use paged_raster::{Alpha, ColorModel, EncodeFormat, EncodeOptions, Metadata, Samples};
     let Pixels {
         width,
         height,
-        mut rgba,
+        rgba,
     } = image;
-    let keep_alpha = opts.transparent && format == ImageFormat::Png;
-    if !keep_alpha {
-        for px in rgba.as_chunks_mut::<4>().0 {
-            let a = u32::from(px[3]);
-            if a != 255 {
-                for c in &mut px[..3] {
-                    *c = ((u32::from(*c) * a + 255 * (255 - a) + 127) / 255) as u8;
-                }
-                px[3] = 255;
-            }
-        }
-    }
-    let gray = opts.color_space.as_deref() == Some("gray");
-    let channels = usize::from(if gray { 1u8 } else { 3 }) + usize::from(keep_alpha);
-    let mut samples = Vec::with_capacity(width as usize * height as usize * channels);
-    for px in rgba.as_chunks::<4>().0 {
-        if gray {
-            let y =
-                (299 * u32::from(px[0]) + 587 * u32::from(px[1]) + 114 * u32::from(px[2]) + 500)
-                    / 1000;
-            samples.push(y as u8);
-        } else {
-            samples.extend_from_slice(&px[..3]);
-        }
-        if keep_alpha {
-            samples.push(px[3]);
-        }
-    }
-    let image = paged_raster::RasterImage::from_samples(
-        width,
-        height,
-        if gray {
-            ColorModel::Gray
-        } else {
-            ColorModel::Rgb
-        },
-        if keep_alpha {
-            Alpha::Unassociated
-        } else {
-            Alpha::None
-        },
-        Samples::U8(samples),
-    );
-    let options = EncodeOptions {
-        quality: opts.quality.unwrap_or(90).clamp(1, 100),
-        ppi: Some((f64::from(opts.dpi), f64::from(opts.dpi))),
-        metadata: Metadata {
-            icc: (!gray).then(paged_raster::srgb_icc),
-            ..Metadata::default()
-        },
-        ..EncodeOptions::default()
+    let encoder = paged_raster::EncodeFormat::from_name(format.name())
+        .ok_or_else(|| Error::engine(format!("no encoder writes {format}")))?;
+    let options = paged_raster::PictureOptions {
+        quality: opts.quality.unwrap_or(90),
+        ppi: Some(f64::from(opts.dpi)),
+        gray: opts.color_space.as_deref() == Some("gray"),
+        alpha: opts.transparent,
     };
-    let encoder = match format {
-        ImageFormat::Png => EncodeFormat::Png,
-        ImageFormat::Jpeg => EncodeFormat::Jpeg,
-    };
-    let data = paged_raster::encode(&image, encoder, &options)
+    let data = paged_raster::encode_picture(rgba, width, height, encoder, &options)
         .map_err(|e| Error::engine(format!("encode the image: {e}")))?;
     Ok(Encoded {
         data,
@@ -795,6 +831,7 @@ fn encode(image: Pixels, format: ImageFormat, opts: &RenderOptions) -> Result<En
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorKind;
 
     #[test]
     fn a_page_is_a_number_from_one_or_an_id() {
@@ -821,11 +858,11 @@ mod tests {
     fn the_format_follows_the_options_then_the_path() {
         let opts = RenderOptions::default();
         assert_eq!(
-            ImageFormat::of(&opts, Path::new("a.JPG")).unwrap(),
+            image_format(&opts, Path::new("a.JPG")).unwrap(),
             ImageFormat::Jpeg
         );
         assert_eq!(
-            ImageFormat::of(&opts, Path::new("a.png")).unwrap(),
+            image_format(&opts, Path::new("a.png")).unwrap(),
             ImageFormat::Png
         );
         let jpeg = RenderOptions {
@@ -833,15 +870,29 @@ mod tests {
             ..RenderOptions::default()
         };
         assert_eq!(
-            ImageFormat::of(&jpeg, Path::new("a")).unwrap(),
+            image_format(&jpeg, Path::new("a")).unwrap(),
             ImageFormat::Jpeg
         );
         assert_eq!(
-            ImageFormat::of(&opts, Path::new("a")).unwrap(),
+            image_format(&opts, Path::new("a")).unwrap(),
             ImageFormat::Png
         );
+        for f in ImageFormat::ALL {
+            for ext in f.extensions() {
+                let out = format!("a.{ext}");
+                assert_eq!(image_format(&opts, Path::new(&out)).unwrap(), f);
+            }
+        }
+        let unknown = RenderOptions {
+            format: Some("avif".into()),
+            ..RenderOptions::default()
+        };
+        assert_eq!(
+            image_format(&unknown, Path::new("a")).unwrap_err().to_string(),
+            "unsupported format \"avif\" (png, jpeg, webp, tiff, gif, bmp, tga, jxl, svg)"
+        );
         for (options, out) in [(&jpeg, "a.png"), (&jpeg, "a.pdf"), (&opts, "a.pdf")] {
-            let e = ImageFormat::of(options, Path::new(out)).unwrap_err();
+            let e = image_format(options, Path::new(out)).unwrap_err();
             assert_eq!(e.kind(), ErrorKind::Output, "{e}");
         }
         assert!(check_options(

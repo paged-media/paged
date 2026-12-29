@@ -42,6 +42,7 @@
 //! is used from one thread (the script engine's), and nothing here is
 //! `Send`.
 
+mod formats;
 mod fs;
 pub mod merge;
 pub mod options;
@@ -61,6 +62,7 @@ pub mod xpath;
 
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;
+pub use formats::ImageFormat;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
     DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, DesignSpec,

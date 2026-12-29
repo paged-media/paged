@@ -335,9 +335,29 @@ fn a_model_makes_a_document_from_nothing_and_exports_it() {
         .as_str()
         .unwrap()
         .ends_with("exports/poster.idml"));
-    assert!(mcp
-        .tool("export_document", json!({ "format": "png" }))
-        .is_err());
+    // Engine ADR 1534 — a page as a picture, with the render's options.
+    for (args, start) in [
+        (json!({ "format": "svg", "svgText": "text" }), &b"<svg "[..]),
+        (json!({ "format": "png", "dpi": 18 }), b"\x89PNG"),
+    ] {
+        let made = mcp.tool("export_document", args).unwrap();
+        let bytes = std::fs::read(made["files"][0]["path"].as_str().unwrap()).unwrap();
+        assert!(bytes.starts_with(start), "{made}");
+    }
+    for args in [
+        json!({ "format": "avif" }),
+        json!({ "format": "png", "standard": "pdf17" }),
+    ] {
+        assert!(mcp.tool("export_document", args).is_err());
+    }
+    // `paged-mcp` lists the formats by hand: it depends on no engine crate.
+    let listed = mcp.rpc("tools/list", json!({}));
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let export = tools.iter().find(|t| t["name"] == "export_document");
+    let formats = &export.unwrap()["inputSchema"]["properties"]["format"]["enum"];
+    let images = paged_host::render::ImageFormat::ALL.map(|f| f.name());
+    let all: Vec<&str> = ["pdf", "idml", "paged"].into_iter().chain(images).collect();
+    assert_eq!(*formats, json!(all));
     drop(mcp);
     let _ = std::fs::remove_dir_all(&dir);
 }

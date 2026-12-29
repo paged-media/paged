@@ -754,6 +754,9 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("transparent", &["transparent"]),
             ("plates", &["plates"]),
             ("plate-mode", &["plateMode"]),
+            ("svg-text", &["svgText"]),
+            ("minify", &["minify"]),
+            ("precision", &["precision"]),
         ],
         unflagged: &[],
         not_options: &[

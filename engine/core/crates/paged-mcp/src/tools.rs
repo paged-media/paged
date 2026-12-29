@@ -297,12 +297,13 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "export_document",
             title: "Export a file",
-            description: "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML or .paged. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
+            description: "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
             input_schema: host_options(
                 json!({
-                    "format": { "type": "string", "enum": ["pdf", "idml", "paged"] },
+                    "format": { "type": "string", "enum": ["pdf", "idml", "paged", "png", "jpeg", "webp", "tiff", "gif", "bmp", "tga", "jxl", "svg"] },
                     "file": file("The file's name without extension. Default: the document's name"),
-                    "pages": { "type": "string", "description": "PDF only: a page or a range, counted from 1, like 3 or 1-9. Default: all." },
+                    "pages": { "type": "string", "description": "PDF or image: a page or a range, counted from 1, like 3 or 1-9. Default: all in a PDF, the first as an image." },
+                    "dpi": { "type": "number", "description": "Image only: the resolution. Default: 144." },
                     "profile": { "type": "string", "description": "PDF only: an export profile the other options start from." },
                     "standard": { "type": "string", "enum": ["pdf17", "pdfx4", "pdfx1a", "pdfx3"], "description": "PDF only. Default: pdf17. Every PDF/X level needs an output intent." },
                     "flattener": { "type": "string", "enum": ["vector", "raster"], "description": "PDF/X-1a and X-3 only: how transparency is flattened. Without one a document that holds transparency is refused, naming its pages and objects." },

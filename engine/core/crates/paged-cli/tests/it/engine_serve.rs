@@ -107,6 +107,15 @@ fn one_call_loads_scripts_renders_and_exports() {
         "the script's frame is in the export"
     );
 
+    // Engine ADR 1534 — an image comes back under its format's name.
+    for (format, start) in [("svg", &b"<svg "[..]), ("webp", b"RIFF")] {
+        let ask = json!({ "file": file, "render": { "format": format } });
+        let (status, out) = call(port, &ask);
+        assert_eq!(status, 200, "{out}");
+        let image = b64.decode(out[format].as_str().unwrap()).unwrap();
+        assert!(image.starts_with(start), "{format}");
+    }
+
     let (status, _) = call(port, &json!({ "script": "1" }));
     assert_eq!(status, 422, "a call without a document is refused");
     let _ = child.kill();

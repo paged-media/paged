@@ -52,7 +52,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Rasterise a page to PNG.
+    /// Draw pages, spreads or an item as pictures: PNG, JPEG, SVG and more.
     Render {
         /// IDML or `.paged` document.
         doc: PathBuf,
@@ -62,12 +62,13 @@ pub enum Command {
         /// Render every page; `-o` must then be a directory.
         #[arg(long)]
         all: bool,
-        /// Resolution. 72 makes one pixel one point.
+        /// Resolution. 72 makes one pixel one point; an SVG has none.
         #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
         dpi: f32,
         #[command(flatten)]
         image: ImageArgs,
-        /// Output PNG or JPEG (or directory, with `--all`).
+        /// Output file, its extension naming the format (or directory, with
+        /// `--all`).
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -1917,7 +1918,8 @@ pub struct ImageArgs {
     /// An item by id: the image is that item alone, cropped to what it draws.
     #[arg(long, value_name = "ID")]
     pub item: Option<String>,
-    /// `png` or `jpeg` (default: `-o`'s extension, else PNG).
+    /// `png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg`
+    /// (default: `-o`'s extension, else PNG).
     #[arg(long, value_name = "FORMAT")]
     pub format: Option<String>,
     /// JPEG quality, 1 to 100 (default 90).
@@ -1932,7 +1934,8 @@ pub struct ImageArgs {
     /// The document's bleed around the page.
     #[arg(long)]
     pub bleed: bool,
-    /// A PNG's uncovered pixels transparent instead of paper white.
+    /// What nothing covers transparent instead of paper white (not a JPEG;
+    /// an SVG has no paper either way).
     #[arg(long)]
     pub transparent: bool,
     /// Separations plates instead of the composite, as the press prints
@@ -1942,6 +1945,16 @@ pub struct ImageArgs {
     /// How the plates show: `color` (each in its ink, the default) or `gray`.
     #[arg(long, value_name = "MODE")]
     pub plate_mode: Option<String>,
+    /// An SVG's text: `outlines` (the default: the same everywhere) or
+    /// `text`, naming its font.
+    #[arg(long, value_name = "MODE")]
+    pub svg_text: Option<String>,
+    /// An SVG without line breaks, with two decimal places.
+    #[arg(long)]
+    pub minify: bool,
+    /// An SVG's decimal places, 0 to 6 (default 3, or 2 with `--minify`).
+    #[arg(long, value_name = "N")]
+    pub precision: Option<u8>,
 }
 
 impl ImageArgs {
@@ -1962,6 +1975,9 @@ impl ImageArgs {
             transparent: self.transparent,
             plates: self.plates.clone(),
             plate_mode: self.plate_mode.clone(),
+            svg_text: self.svg_text.clone(),
+            minify: self.minify,
+            precision: self.precision,
         }
     }
 }

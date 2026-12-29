@@ -332,6 +332,7 @@ is not written yet.
 | [1531](1531-pdf-profiles-and-page-sizes-of-one-table.md) | PDF profiles and page sizes of one table: the Export dialog offers the engine's profiles, a preset saved there is a profile file `--profile` reads, and every page-size list reads the engine's (applies PM-0026, extends 1323, 1327 and 1328) | Accepted 2026-12-29 |
 | [1532](1532-alternative-text-is-a-property.md) | Alternative text is a property of a page item (`itemAltText`), free or anchored; InDesign's own `ObjectExportOption` in IDML, a `Figure` with `/Alt` in a tagged PDF; the assistant's old label is read once (extends 182 and 1500) | Accepted 2026-12-29 |
 | [1533](1533-the-engine-judges-a-design.md) | The engine judges a design: constraints measured by a lookup and repaired by an operation, the `design` preflight profile for small and faint text, size overrides and undescribed pictures (applies PM-0026, extends 1352) | Accepted 2026-12-29 |
+| [1534](1534-one-list-of-image-formats.md) | One list of image formats: a page renders to PNG, JPEG, WebP, TIFF, GIF, BMP, TGA, JPEG XL and SVG on every surface (extends 1356, applies PM-0026) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

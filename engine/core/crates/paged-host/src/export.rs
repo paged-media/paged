@@ -69,8 +69,20 @@ impl ExportFormat {
     /// The format a path's extension names, so naming the output file
     /// is enough.
     pub fn for_path(path: &Path) -> Result<Self> {
-        Self::parse(&crate::link::extension(path))
-            .ok_or_else(|| output::not_written(path, ".pdf, .idml or .paged"))
+        let ext = crate::link::extension(path);
+        if let Some(image) = paged_host_api::ImageFormat::parse(&ext) {
+            // Pages, resolution and paper are a render's to say.
+            return Err(Error::new(
+                ErrorKind::Output,
+                format!(
+                    "{} is a picture of a page: render it (`paged render`), or name a document's \
+                     file .pdf, .idml or .paged, not .{}",
+                    path.display(),
+                    image.extension()
+                ),
+            ));
+        }
+        Self::parse(&ext).ok_or_else(|| output::not_written(path, ".pdf, .idml or .paged"))
     }
 
     /// The format `out` is written in: the one `asked` for, else the one
@@ -289,7 +301,7 @@ mod tests {
         );
         let err = ExportFormat::for_path(Path::new("out.png")).unwrap_err();
         assert_eq!(err.kind(), ErrorKind::Output);
-        assert!(err.to_string().contains("name it .pdf, .idml or .paged"));
+        assert!(err.to_string().contains("`paged render`"), "{err}");
         for f in [ExportFormat::Idml, ExportFormat::Paged, ExportFormat::Pdf] {
             assert_eq!(ExportFormat::parse(f.as_str()), Some(f));
         }

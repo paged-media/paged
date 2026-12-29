@@ -56,11 +56,13 @@ export {
   dataUrlBytes,
 } from "./base64.ts";
 export {
+  IMAGE_FORMATS,
   LOW_PPI,
   PAGE_SIZES,
   PDF_OPTION_NAMES,
   PDF_PROFILES,
   pageSize,
+  type ImageFormat,
   type PageSize,
   type PdfProfile,
 } from "./host-tables.ts";

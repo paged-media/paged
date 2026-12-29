@@ -528,6 +528,10 @@ fn every_operation_runs() {
             json!({ "document": doc, "format": "png", "dpi": 18, "pages": "1" }),
         ),
         (
+            "export",
+            json!({ "document": doc, "format": "svg", "pages": "1", "render": { "minify": true } }),
+        ),
+        (
             "dataMerge",
             json!({ "document": doc, "source": "single-record.csv", "format": "pdf" }),
         ),

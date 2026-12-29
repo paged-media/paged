@@ -4,5 +4,6 @@ $ paged preflight blank.paged --spec spec.json
 preflight print: 1 error(s), 0 warning(s)
 error	print.outputIntent	the printer needs an output intent and none is loaded
 unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
+unchecked	images.resolution	this profile holds pictures to a resolution of its own
 --- stderr
 (empty)

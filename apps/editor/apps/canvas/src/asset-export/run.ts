@@ -43,12 +43,12 @@ import { itemKey } from "@paged-media/shell";
 import { objectNames } from "../panels/output/object-names";
 import { elementKey } from "../panels/structure/layer-objects";
 import {
-  MIME,
-  RASTER_FORMATS,
+  assetFormat,
   planFiles,
   type Asset,
   type AssetExportState,
   type PlannedFile,
+  type RasterFormat,
 } from "./model";
 
 /** The `pages` collection fields the collector reads. */
@@ -210,8 +210,7 @@ async function raster(
   file: PlannedFile,
 ): Promise<Uint8Array | AssetProblem> {
   const { asset, setting, fileName } = file;
-  const format = setting.format as
-    "png" | "jpeg" | "webp" | "tiff" | "gif" | "bmp" | "tga" | "jxl";
+  const format = setting.format as RasterFormat;
   const dpi = 72 * setting.scale;
   const common = {
     format,
@@ -277,9 +276,9 @@ export async function exportAssets(
   deps.onProgress?.(0, plan.length);
   for (const [i, file] of plan.entries()) {
     const { asset, setting, fileName } = file;
-    const mimeType = MIME[setting.format];
+    const { mime: mimeType, vector } = assetFormat(setting.format);
     try {
-      if (RASTER_FORMATS.has(setting.format)) {
+      if (!vector) {
         const out = await raster(deps, state, file);
         if (out instanceof Uint8Array) {
           files.push({ fileName, bytes: out, mimeType });

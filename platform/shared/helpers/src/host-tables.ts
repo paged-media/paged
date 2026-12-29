@@ -16,7 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The engine's PDF export profiles and page sizes (engine ADR 1531):
+// The engine's PDF export profiles, page sizes and image formats (engine
+// ADRs 1531, 1534):
 // `host-tables.json` is written by `paged-host-api`, whose test holds it to
 // the engine's own tables. What a dialog offers under a name is what the
 // command line, a script and a job get under it.
@@ -53,6 +54,24 @@ export function pageSize(name: string): [number, number] {
   if (!size) throw new Error(`no page size ${name}`);
   return [size.width, size.height];
 }
+
+/** A format an image of a page is written in, on every surface (engine ADR
+ *  1534). */
+export interface ImageFormat {
+  /** Its name (`paged render --format jpeg`). */
+  readonly name: string;
+  /** Its name in a menu. */
+  readonly label: string;
+  /** The extension its files are written with. */
+  readonly extension: string;
+  readonly mime: string;
+  /** What nothing covers can stay transparent. */
+  readonly alpha: boolean;
+  /** Drawn as vectors: no resolution. */
+  readonly vector: boolean;
+}
+
+export const IMAGE_FORMATS: readonly ImageFormat[] = tables.imageFormats;
 
 /** Below this a placed picture is too coarse to print, in pixels per inch.
  *  For the words of a check: whether a picture is below it is the engine's

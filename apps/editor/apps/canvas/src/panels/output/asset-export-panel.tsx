@@ -63,9 +63,9 @@ import {
   ASSET_EXPORT,
   ASSET_FORMATS,
   PAGED_ELEMENTS_MIME,
-  RASTER_FORMATS,
   SCALE_PRESETS,
   addSetting,
+  assetFormat,
   clampScale,
   formatScale,
   nameClashes,
@@ -117,29 +117,6 @@ const M = defineMessages("app.assetExportPanel", {
   vectorNote: "SVG and PDF ignore the scale.",
   vector: "Vector",
 });
-
-/** Formats that keep a transparent ground (JPEG and BMP have no alpha). */
-const ALPHA_FORMATS: ReadonlySet<AssetFormat> = new Set([
-  "png",
-  "webp",
-  "tiff",
-  "gif",
-  "tga",
-  "jxl",
-]);
-
-const FORMAT_LABEL: Record<AssetFormat, string> = {
-  png: "PNG",
-  jpeg: "JPEG",
-  webp: "WebP",
-  tiff: "TIFF",
-  gif: "GIF",
-  bmp: "BMP",
-  tga: "TGA",
-  jxl: "JPEG XL",
-  svg: "SVG",
-  pdf: "PDF",
-};
 
 /** The panel's view of the store. */
 function useAssetExport() {
@@ -233,7 +210,9 @@ export function AssetExportPanel() {
   // that keeps one.
   const transparencyApplies =
     state.assets.some((a) => a.kind !== "object") &&
-    state.settings.some((s) => ALPHA_FORMATS.has(s.format));
+    state.settings
+      .map((s) => assetFormat(s.format))
+      .some((f) => f.alpha && !f.vector);
   const canCollect = hasDocument && paged.selection.elementSelection.length > 0;
 
   return (
@@ -400,7 +379,7 @@ export function AssetExportPanel() {
           >
             {strings.t(M.addScale)}
           </button>
-          {state.settings.some((s) => !RASTER_FORMATS.has(s.format)) ? (
+          {state.settings.some((s) => assetFormat(s.format).vector) ? (
             <div
               className="pg-ui-xs text-muted-foreground"
               data-asset-vector-note
@@ -549,7 +528,7 @@ function SettingRow({
   const preset = SCALE_PRESETS.includes(setting.scale)
     ? String(setting.scale)
     : "custom";
-  const vector = !RASTER_FORMATS.has(setting.format);
+  const { vector } = assetFormat(setting.format);
   return (
     <div
       className="flex items-center gap-1 pg-ui-xs"
@@ -613,8 +592,8 @@ function SettingRow({
           onChange={(e) => onPatch({ format: e.target.value as AssetFormat })}
         >
           {ASSET_FORMATS.map((f) => (
-            <option key={f} value={f}>
-              {FORMAT_LABEL[f]}
+            <option key={f.name} value={f.name}>
+              {f.label}
             </option>
           ))}
         </KitSelect>

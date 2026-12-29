@@ -160,10 +160,11 @@ pub fn content_type(name: &str) -> &'static str {
         .rsplit_once('.')
         .map(|(_, e)| e.to_ascii_lowercase())
         .unwrap_or_default();
+    if let Some(image) = paged_host_api::ImageFormat::parse(&ext) {
+        return image.mime();
+    }
     match ext.as_str() {
         "pdf" => "application/pdf",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
         "json" => "application/json",
         "txt" | "log" => "text/plain; charset=utf-8",
         "csv" => "text/csv",

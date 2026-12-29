@@ -43,6 +43,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use paged_host::render::ImageFormat;
 use paged_host::{App, ExportFormat, PdfExportOptions, RenderOptions};
 use paged_host_api::{
     DataApplyOptions, DataMergeOptions, DocHandle, DocumentHost, FontStatus, HostError,
@@ -274,7 +275,8 @@ pub enum Numbering {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct WriteParams {
-    /// `pdf`, `png`, `jpeg`, `idml` or `paged`.
+    /// `pdf`, `idml`, `paged`, or an image format (`png`, `jpeg`, `webp`,
+    /// `tiff`, `gif`, `bmp`, `tga`, `jxl`, `svg`).
     #[serde(default)]
     format: Option<String>,
     /// The file in the output folder; by default the document's name with
@@ -283,7 +285,7 @@ struct WriteParams {
     to: Option<String>,
     #[serde(default)]
     pdf: Option<PdfExportOptions>,
-    /// `RenderOptions` of a `png` or `jpeg` export, as an object.
+    /// `RenderOptions` of an image export, as an object.
     #[serde(default)]
     render: Option<Value>,
     /// The 1-based pages (`3`, `1-3, 5`); all by default.
@@ -499,7 +501,7 @@ pub fn run(cx: &mut OpContext<'_>, operation: &str, p: &Value) -> Result<Value, 
                 return Err(invalid("relink: `relink` names at least one link"));
             }
             if operation == "export" && w.format.is_none() {
-                return Err(invalid("export: `format` is pdf, png, jpeg, idml or paged"));
+                return Err(invalid(format!("export: `format` is {}", formats())));
             }
             let (doc, relinked) = cx.open(&d)?;
             // A relinked document is written in its own format by default;
@@ -741,13 +743,14 @@ fn spread_files(
     to: &str,
     numbering: Numbering,
 ) -> Result<Vec<Value>, JobError> {
-    // The scratch file's extension follows the job's format (`render.format`
-    // is set for a JPEG), so the host encodes what the job asked for.
-    let ext = if base.get("format") == Some(&json!("jpeg")) {
-        "jpg"
-    } else {
-        "png"
-    };
+    // The scratch file's extension follows the job's format, so the host
+    // encodes what the job asked for.
+    let ext = base
+        .get("format")
+        .and_then(Value::as_str)
+        .and_then(ImageFormat::parse)
+        .unwrap_or(ImageFormat::Png)
+        .extension();
     let list: Vec<String> = pages.iter().map(u32::to_string).collect();
     base.insert("pages".into(), json!(list.join(",")));
     base.insert("all".into(), json!(false));
@@ -777,6 +780,11 @@ fn spread_files(
     Ok(files)
 }
 
+/// What an `export` writes, as a refusal lists it.
+fn formats() -> String {
+    format!("pdf, idml, paged, {}", ImageFormat::names())
+}
+
 /// Write the document out as `w` says.
 fn write_out(
     cx: &mut OpContext<'_>,
@@ -785,12 +793,14 @@ fn write_out(
     w: &WriteParams,
 ) -> Result<Value, JobError> {
     let format = w.format.clone().unwrap_or_default().to_ascii_lowercase();
-    let (format, ext) = match format.as_str() {
-        "pdf" | "idml" | "paged" | "png" => (format.clone(), format.clone()),
-        "jpeg" | "jpg" => ("jpeg".to_string(), "jpg".to_string()),
-        other => {
+    let image = ImageFormat::parse(&format);
+    let (format, ext) = match (image, ExportFormat::parse(&format)) {
+        (Some(f), _) => (f.name().to_string(), f.extension()),
+        (None, Some(f)) => (f.to_string(), f.as_str()),
+        (None, None) => {
             return Err(invalid(format!(
-                "`format` {other:?} is not pdf, png, jpeg, idml or paged"
+                "`format` {format:?} is not {}",
+                formats()
             )))
         }
     };
@@ -801,8 +811,7 @@ fn write_out(
             .unwrap_or_else(|| format!("{}.{ext}", stem_of(document))),
     )?;
     let count = DocumentHost::info(&*cx.app, doc).map_err(host_error)?.pages;
-    let raster = format == "png" || format == "jpeg";
-    if raster {
+    if image.is_some() {
         if w.pdf.is_some() || w.separate {
             return Err(invalid("`pdf` and `separate` are for a pdf export"));
         }
@@ -850,13 +859,13 @@ fn write_out(
         return Ok(json!({ "format": format, "files": files, "pages": count }));
     }
     if w.render.is_some() || w.dpi.is_some() {
-        return Err(invalid("`render` and `dpi` are for a png or jpeg export"));
+        return Err(invalid("`render` and `dpi` are for an image export"));
     }
     let kind = ExportFormat::parse(&format).expect("pdf, idml or paged");
     if format != "pdf" {
         if w.pdf.is_some() || w.pages.is_some() || w.separate {
             return Err(invalid(
-                "`pdf`, `pages` and `separate` are for a pdf (or raster) export",
+                "`pdf`, `pages` and `separate` are for a pdf (or image) export",
             ));
         }
         let native = cx.out_file(&to)?;

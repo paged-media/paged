@@ -20,7 +20,7 @@
 //! A surface names a file, and may name its format beside it. The two must
 //! agree: `c.docx` is not written as a PDF, and a package, which is a
 //! folder, is not called `x.zip`. The rule is here, behind every surface
-//! that writes ([`crate::ExportFormat`], [`crate::render::ImageFormat`],
+//! that writes ([`crate::ExportFormat`], [`crate::render::image_format`],
 //! [`crate::package::check_folder`]); its refusals are
 //! [`ErrorKind::Output`].
 
@@ -33,10 +33,10 @@ use crate::link::extension;
 /// that sit beside a publication. An extension not listed (`book.v2`,
 /// `Report 1.5`) is part of a name.
 const FILE_FORMATS: &[&str] = &[
-    "7z", "ai", "bmp", "csv", "doc", "docm", "docx", "dotx", "eps", "epub", "gif", "gz", "heic",
-    "htm", "html", "icml", "idml", "idms", "indd", "indt", "jpeg", "jpg", "json", "key", "md",
+    "7z", "ai", "avif", "bmp", "csv", "doc", "docm", "docx", "dotx", "eps", "epub", "gif", "gz", "heic",
+    "htm", "html", "icml", "idml", "idms", "indd", "indt", "jpeg", "jpg", "json", "jxl", "key", "md",
     "numbers", "odp", "ods", "odt", "paged", "pages", "pdf", "png", "pot", "potx", "ppt", "pptx",
-    "ps", "psb", "psd", "rar", "rtf", "svg", "svgz", "tar", "tgz", "tif", "tiff", "txt", "webp",
+    "ps", "psb", "psd", "rar", "rtf", "svg", "svgz", "tar", "tga", "tgz", "tif", "tiff", "txt", "webp",
     "xls", "xlsm", "xlsx", "xml", "zip",
 ];
 

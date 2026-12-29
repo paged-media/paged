@@ -57,7 +57,7 @@ use crate::meta::{
 };
 use crate::{
     encode_tiff, Alpha, ColorModel, Error, Format, RasterImage, RasterInfo, Result, SampleFormat,
-    Samples, TiffEncodeOptions,
+    Samples, TiffCompression, TiffEncodeOptions,
 };
 
 /// The formats [`encode`] writes.
@@ -215,6 +215,90 @@ pub fn encode(img: &RasterImage, format: EncodeFormat, opts: &EncodeOptions) -> 
             encode_tiff(&page, opts.tiff)
         }
     }
+}
+
+/// How [`encode_picture`] writes rendered pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PictureOptions {
+    /// JPEG quality, 1 to 100 (other formats ignore it).
+    pub quality: u8,
+    /// The resolution written, pixels per inch.
+    pub ppi: Option<f64>,
+    /// Grey, by Rec. 601 luma.
+    pub gray: bool,
+    /// Keep the transparency (JPEG has none).
+    pub alpha: bool,
+}
+
+/// Rendered pixels (straight-alpha sRGB RGBA8) as a file of `format`: on
+/// white where they are transparent unless `alpha` keeps it, with the sRGB
+/// profile in a colour file, the resolution, and LZW in a TIFF. The one way
+/// a drawn page becomes an image file (engine ADR 1534).
+pub fn encode_picture(
+    mut rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+    format: EncodeFormat,
+    opts: &PictureOptions,
+) -> Result<Vec<u8>> {
+    let alpha = opts.alpha && format != EncodeFormat::Jpeg;
+    if !alpha {
+        for px in rgba.as_chunks_mut::<4>().0 {
+            let a = u32::from(px[3]);
+            if a != 255 {
+                for c in &mut px[..3] {
+                    *c = ((u32::from(*c) * a + 255 * (255 - a) + 127) / 255) as u8;
+                }
+                px[3] = 255;
+            }
+        }
+    }
+    let samples = if alpha && !opts.gray {
+        rgba
+    } else {
+        let channels = if opts.gray { 1 } else { 3 } + usize::from(alpha);
+        let mut samples = Vec::with_capacity(rgba.len() / 4 * channels);
+        for px in rgba.as_chunks::<4>().0 {
+            if opts.gray {
+                let [r, g, b] = [px[0], px[1], px[2]].map(u32::from);
+                samples.push(((299 * r + 587 * g + 114 * b + 500) / 1000) as u8);
+            } else {
+                samples.extend_from_slice(&px[..3]);
+            }
+            if alpha {
+                samples.push(px[3]);
+            }
+        }
+        samples
+    };
+    let image = RasterImage::from_samples(
+        width,
+        height,
+        if opts.gray {
+            ColorModel::Gray
+        } else {
+            ColorModel::Rgb
+        },
+        if alpha {
+            Alpha::Unassociated
+        } else {
+            Alpha::None
+        },
+        Samples::U8(samples),
+    );
+    let options = EncodeOptions {
+        quality: opts.quality.clamp(1, 100),
+        ppi: opts.ppi.map(|p| (p, p)),
+        metadata: Metadata {
+            icc: (!opts.gray).then(crate::srgb_icc),
+            ..Metadata::default()
+        },
+        tiff: TiffEncodeOptions {
+            compression: TiffCompression::Lzw,
+            ..TiffEncodeOptions::default()
+        },
+    };
+    encode(&image, format, &options)
 }
 
 impl RasterImage {

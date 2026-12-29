@@ -61,6 +61,8 @@ pub enum Notice {
     IdmlLoss { message: String },
     /// A line the PDF writer reported.
     PdfDiagnostic { line: String },
+    /// One thing an SVG export approximated or left out.
+    SvgLoss { message: String },
     /// The PDF export's preflight found this many problems.
     PdfFindings { count: usize },
     /// These frames hold HTML, which only the editor renders (engine ADR
@@ -92,6 +94,7 @@ impl std::fmt::Display for Notice {
             ),
             Notice::IdmlLoss { message } => write!(f, "lost in translation to IDML: {message}"),
             Notice::PdfDiagnostic { line } => write!(f, "pdf: {line}"),
+            Notice::SvgLoss { message } => write!(f, "svg: {message}"),
             Notice::PdfFindings { count } => write!(f, "pdf: {count} preflight finding(s)"),
             Notice::WebFrames { frames } => write!(
                 f,

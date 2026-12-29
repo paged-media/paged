@@ -1,7 +1,7 @@
 $ paged render --help
 --- exit: 0
 --- stdout
-Rasterise a page to PNG
+Draw pages, spreads or an item as pictures: PNG, JPEG, SVG and more
 
 Usage: paged render [OPTIONS] --out <OUT> <DOC>
 
@@ -17,7 +17,7 @@ Options:
           Render every page; `-o` must then be a directory
 
       --dpi <DPI>
-          Resolution. 72 makes one pixel one point
+          Resolution. 72 makes one pixel one point; an SVG has none
           
           [default: 144]
 
@@ -31,7 +31,7 @@ Options:
           An item by id: the image is that item alone, cropped to what it draws
 
       --format <FORMAT>
-          `png` or `jpeg` (default: `-o`'s extension, else PNG)
+          `png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg` (default: `-o`'s extension, else PNG)
 
       --quality <N>
           JPEG quality, 1 to 100 (default 90)
@@ -46,7 +46,7 @@ Options:
           The document's bleed around the page
 
       --transparent
-          A PNG's uncovered pixels transparent instead of paper white
+          What nothing covers transparent instead of paper white (not a JPEG; an SVG has no paper either way)
 
       --plates <LIST>
           Separations plates instead of the composite, as the press prints them: `cyan,magenta,yellow,black` or spot swatch ids (`Color/<id>`)
@@ -54,8 +54,17 @@ Options:
       --plate-mode <MODE>
           How the plates show: `color` (each in its ink, the default) or `gray`
 
+      --svg-text <MODE>
+          An SVG's text: `outlines` (the default: the same everywhere) or `text`, naming its font
+
+      --minify
+          An SVG without line breaks, with two decimal places
+
+      --precision <N>
+          An SVG's decimal places, 0 to 6 (default 3, or 2 with `--minify`)
+
   -o, --out <OUT>
-          Output PNG or JPEG (or directory, with `--all`)
+          Output file, its extension naming the format (or directory, with `--all`)
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

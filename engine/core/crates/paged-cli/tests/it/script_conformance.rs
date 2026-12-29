@@ -132,6 +132,27 @@ fn render_png() {
         r#"paged.open("doc.paged").render("script.png", { dpi: 36, page: 1 });"#,
     );
     same_file(&fx, "cli.png", "script.png");
+    // Engine ADR 1534 — the other formats, by the render and by the export.
+    for (ext, flags, options) in [
+        ("svg", &["--svg-text", "text"][..], r#"{ svgText: "text" }"#),
+        ("webp", &["--dpi", "36", "--transparent"][..], "{ dpi: 36, transparent: true }"),
+        ("tif", &["--dpi", "36", "--color-space", "gray"][..], r#"{ dpi: 36, colorSpace: "gray" }"#),
+    ] {
+        let cli = format!("cli.{ext}");
+        let mut args = vec!["render", "doc.paged", "-o", &cli];
+        args.extend(flags);
+        fx.run(&args).code(0);
+        script(
+            &fx,
+            &format!(
+                r#"const d = paged.open("doc.paged");
+                   d.render("render.{ext}", {options});
+                   d.export("export.{ext}", {options});"#
+            ),
+        );
+        same_file(&fx, &cli, &format!("render.{ext}"));
+        same_file(&fx, &cli, &format!("export.{ext}"));
+    }
 }
 
 #[test]

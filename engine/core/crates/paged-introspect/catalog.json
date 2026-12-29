@@ -575,6 +575,13 @@
       "summary": "Give every column of a table their mean width."
     },
     {
+      "name": "paged.repairConstraint",
+      "params": "(constraintId)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move the items a broken design constraint's fix moves (paged.lookup({ kind: \"constraints\" }) lists the constraints with their fixes)."
+    },
+    {
       "name": "paged.createCellStyleFrom",
       "params": "(cell, name, applyTo?)",
       "returns": "bool",
@@ -2035,7 +2042,7 @@
       "params": "(options?)",
       "returns": "{profile, ok, errors, warnings, findings, rules} JSON",
       "kind": "document",
-      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic, print or contract; print, a printer's specification — PrintSpec: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors — for the print profile; basic is InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
+      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic, contract, print or design; print, a printer's specification — PrintSpec: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors — for the print profile; design, what text is held to — DesignSpec: minTextPt, styleContains, minContrast, largeTextPt, largeContrast — for the design profile, which finds broken design constraints, small and faint text, sizes that depart from the style and pictures without an alternative text, each with the address, property and value that would settle it; basic is InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
     },
     {
       "name": "paged.signOff",
@@ -2189,7 +2196,7 @@
       "params": "(query)",
       "returns": "LookupAnswer JSON | null",
       "kind": "read",
-      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. alignMoves { align }: what an alignItems with these arguments would move, each item with its dx and dy on its spread; empty when nothing moves or it would be refused. guideGrid { grid }: the guides a createGuides with these arguments would make, each with its orientation and position on the page; null when the gutters leave no room. artboardGrid { columns, spacing }: where an arrangeArtboards with these arguments would put every page, each with its originPt; empty when it would be refused. pathCut { cut }: the point of the page a cutPathAt with these arguments would cut at; null where it cuts nothing. A read: the document is untouched."
+      "summary": "Ask one of the direct editor's lookups; query.kind names it, the answer ({ kind, answer }) says which. glyphCoverage { family, style?, text }: the characters the face sets in has no glyph for (missing), whether a face answered and whether it is a substitute. numbering { storyId, start?, end? }: per paragraph the range touches its list type, NumberingList, level and the label the page prints (a list continued across stories counts on from the stories before). table { tableId, storyId? }: rows, columns, header, footer and body rows, the table style, and per cell its span, cell style, the region cell style the table style gives it and the properties set on the cell itself, the paragraph and character styles its text holds as style: addresses, and its plain text. conditionUsage: per condition its runs, characters and stories. swatchUsage: per swatch and gradient its references from page items, text, styles and gradient stops. textFields { storyId? }: the text variables, Word fields and placeholders in the text, each with its field address, stored value and page, and printed: every page it prints on with the text it prints there (a master's running header, page by page). crossReferences { storyId? }: per cross-reference its source (story, start, end, page), format, destination (its story, page id and page name), the text it says now, outOfDate (Update would write other words) and unresolved. wrapContour { itemId }: a page item's text wrap in force (mode, side, offsets, invert) and the outline it keeps text out of in page coordinates (a box's corners or a contour's paths, with the reach past them), which paths are holes and whether text stands in them, the contour type and where it comes from (frame, clippingPath, alphaChannel or notAvailable), and whether invert applies (not round a picture's contour). exportTags: each paragraph style's PDF tag and each character style's tags by export type, with an EPUB class. declaredFonts: the fonts the document declares (Resources/Fonts.xml): family, style, PostScript name, the status InDesign saved, and whether this editor has the family. masterItems { pageId }: the master items a document page shows, each with its address on its master (master:<id> > rectangle:<id>, what an edit on the master names), its master, its box on the page and whether the page overrides it. alignMoves { align }: what an alignItems with these arguments would move, each item with its dx and dy on its spread; empty when nothing moves or it would be refused. guideGrid { grid }: the guides a createGuides with these arguments would make, each with its orientation and position on the page; null when the gutters leave no room. artboardGrid { columns, spacing }: where an arrangeArtboards with these arguments would put every page, each with its originPt; empty when it would be refused. pathCut { cut }: the point of the page a cutPathAt with these arguments would cut at; null where it cuts nothing. constraints { ids? }: the document's design constraints, each with its members, status (holds, broken, unknown with a reason), what was measured, the members' boxes on their pages and the fix that would make it hold (repairConstraint does a move). A read: the document is untouched."
     },
     {
       "name": "paged.pageDeleteConsequences",
@@ -2840,6 +2847,7 @@
     "paragraphBulletsCharacterStyle",
     "paragraphNumberingCharacterStyle",
     "itemName",
+    "itemAltText",
     "paragraphComposer",
     "paragraphAutoLeading",
     "paragraphSingleWordJustification",
@@ -3086,6 +3094,7 @@
     "deleteItems",
     "mergeCells",
     "distributeColumns",
+    "repairConstraint",
     "createCellStyleFrom",
     "createGuides",
     "moveSwatchesToGroup",
@@ -10329,6 +10338,24 @@
         {
           "element": "Group",
           "attribute": "Name",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "frame",
+      "path": "itemAltText",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "readWrite",
+      "bindable": true,
+      "idml": [
+        {
+          "element": "ObjectExportOption",
+          "attribute": "CustomAltText",
           "kind": "attr"
         }
       ]
@@ -28501,6 +28528,24 @@
           {
             "element": "Group",
             "attribute": "Name",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "frame",
+        "path": "itemAltText",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "ObjectExportOption",
+            "attribute": "CustomAltText",
             "kind": "attr"
           }
         ]

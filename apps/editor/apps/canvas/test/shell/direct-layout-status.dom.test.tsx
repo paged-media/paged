@@ -157,7 +157,7 @@ describe("the shelf's check status", () => {
     expect(words).not.toMatch(/ready to export/i);
   });
 
-  test("an overset story found by the layout check is a warning, and stays the previous result after an edit", async () => {
+  test("an overset story found by the layout check is an error, and stays the previous result after an edit", async () => {
     const shell = await mount();
     const status = () => shell.q("[data-dl-preflight]")!;
     await act(async () => {
@@ -167,8 +167,8 @@ describe("the shelf's check status", () => {
       } as never);
     });
     await shell.check();
-    expect(status().getAttribute("data-dl-preflight")).toBe("warning");
-    expect(status().textContent).toContain("1 warning");
+    expect(status().getAttribute("data-dl-preflight")).toBe("error");
+    expect(status().textContent).toContain("1 error");
     await act(async () => {
       await shell.client.mutate({
         op: "insertText",
@@ -178,7 +178,7 @@ describe("the shelf's check status", () => {
     await settle();
     expect(status().getAttribute("data-dl-preflight")).toBe("stale");
     expect(status().getAttribute("data-dl-check-detail")).toContain(
-      "Previous results: 1 warning",
+      "Previous results: 1 error",
     );
   });
 });

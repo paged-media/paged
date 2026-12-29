@@ -41,8 +41,8 @@ use paged_host::{
     PdfExportOptions, RenderOptions,
 };
 use paged_host_api::{
-    DataApplyOptions, DocHandle, DocumentHost as _, NewDocument, PreflightOptions, SaveChoice,
-    SignOffOptions, VPath,
+    DataApplyOptions, DocHandle, DocumentHost as _, ImageFormat, NewDocument, PreflightOptions,
+    SaveChoice, SignOffOptions, VPath,
 };
 use paged_jobs::fetch::FetchPolicy;
 use paged_mcp::{tools, Content, Host, Outcome};
@@ -466,11 +466,11 @@ impl LocalHost {
             "export_document" => {
                 let doc = self.current()?;
                 let format = args["format"].as_str().unwrap_or("");
-                let kind = match format {
-                    "pdf" => ExportFormat::Pdf,
-                    "idml" => ExportFormat::Idml,
-                    "paged" => ExportFormat::Paged,
-                    _ => bail!("format is pdf, idml or paged"),
+                if let Some(image) = ImageFormat::parse(format) {
+                    return self.export_image(app, args, image);
+                }
+                let Some(kind) = ExportFormat::parse(format) else {
+                    bail!("format is pdf, idml, paged, {}", ImageFormat::names());
                 };
                 let mut pdf: PdfExportOptions = options(args, &["format", "file", "pages"])?;
                 if let Some(pages) = args["pages"].as_str() {
@@ -565,6 +565,34 @@ impl LocalHost {
             }
             other => bail!("no tool {other}"),
         }
+    }
+
+    /// `export_document` of an image: a page (the first by default), the
+    /// pages named, or an item, with the render's own options.
+    fn export_image(
+        &self,
+        app: &mut App,
+        args: &Value,
+        image: ImageFormat,
+    ) -> anyhow::Result<Outcome> {
+        let doc = self.current()?;
+        let mut render: RenderOptions = options(args, &["format", "file"])?;
+        if render.all {
+            bail!("name the pages: \"pages\": \"all\" writes a file each");
+        }
+        render.format = Some(image.name().into());
+        let out = self.export_path(args, "", Some(image.extension()))?;
+        let mut files = Vec::new();
+        app.render_file(doc, &out, &render, |page| {
+            files.push(json!({ "path": page.path, "page": page.index + 1,
+                               "width": page.width_px, "height": page.height_px }));
+        })?;
+        Ok(Outcome::json(with_diagnostics(
+            app,
+            doc,
+            json!({ "path": out, "url": format!("file://{}", out.display()),
+                    "format": image.name(), "files": files }),
+        )?))
     }
 
     /// Where a tool writes: `<library>/exports/<file>[.ext]`, `file` the

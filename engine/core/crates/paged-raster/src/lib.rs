@@ -146,8 +146,8 @@ pub use eps::bounding_box as eps_bounding_box;
 
 pub use convert::{to_rgba8, ColourConvert, NaiveColour, PagedColour};
 pub use encode::{
-    encode, encode_rgba8_png, resize, rgb_to_cmyk, srgb8_to_cmyk8, srgb_icc, EncodeFormat,
-    EncodeOptions, WEBP_LOSSY,
+    encode, encode_picture, encode_rgba8_png, resize, rgb_to_cmyk, srgb8_to_cmyk8, srgb_icc,
+    EncodeFormat, EncodeOptions, PictureOptions, WEBP_LOSSY,
 };
 pub use icc::extract_icc;
 pub use jpeg::{jpeg_header, JpegHeader};

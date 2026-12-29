@@ -16,8 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! `paged render` — a page to a PNG, the way the editor rasterises it,
-//! through the host's render (engine ADR 1317).
+//! `paged render` — pages as pictures, the way the editor draws them,
+//! through the host's render (engine ADRs 1317, 1534).
 
 use std::path::Path;
 

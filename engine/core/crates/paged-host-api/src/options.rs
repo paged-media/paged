@@ -485,8 +485,8 @@ pub const DEFAULT_PAGE: &str = "1";
 /// fill it, and a script's option object deserialises into it (`page` — a
 /// 1-based number or a page id —, `all`, `dpi`, engine ADR 1356's
 /// `pages`, `spreads`, `item`, `format`, `quality`, `colorSpace`,
-/// `antiAlias`, `bleed`, `transparent`, and engine ADR 1391's `plates` and
-/// `plateMode`).
+/// `antiAlias`, `bleed`, `transparent`, engine ADR 1391's `plates` and
+/// `plateMode`, and engine ADR 1534's `svgText`, `minify` and `precision`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct RenderOptions {
@@ -508,9 +508,10 @@ pub struct RenderOptions {
     /// An item (its id): the image is that item alone, cropped to what it
     /// draws.
     pub item: Option<String>,
-    /// `png` or `jpeg`; `None`: what the path's extension names (`.png`,
-    /// `.jpg`, `.jpeg`), PNG for a path without one. A format that
-    /// contradicts the extension is refused.
+    /// An [`ImageFormat`](crate::ImageFormat)'s name: `png`, `jpeg`,
+    /// `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg`; `None`: what
+    /// the path's extension names, PNG for a path without one. A format
+    /// that contradicts the extension is refused.
     pub format: Option<String>,
     /// JPEG quality, 1 to 100; `None`: 90.
     pub quality: Option<u8>,
@@ -521,7 +522,8 @@ pub struct RenderOptions {
     /// The document's bleed around the page (around a spread's outer
     /// edges).
     pub bleed: bool,
-    /// A PNG's uncovered pixels transparent instead of paper white.
+    /// What nothing covers transparent instead of paper white, in a format
+    /// that keeps transparency. An SVG has no paper either way.
     pub transparent: bool,
     /// Engine ADR 1391 — draw these separations plates instead of the
     /// composite, as the press prints them: `cyan`, `magenta`, `yellow`,
@@ -531,6 +533,13 @@ pub struct RenderOptions {
     /// Engine ADR 1391 — `color` (each plate in its ink, the default) or
     /// `gray`.
     pub plate_mode: Option<String>,
+    /// Engine ADR 1534 — an SVG's text: `outlines` (the default: the same
+    /// everywhere) or `text` (`<text>` naming its font).
+    pub svg_text: Option<String>,
+    /// An SVG without line breaks, with two decimal places.
+    pub minify: bool,
+    /// An SVG's decimal places, 0 to 6; `None`: 3, or 2 with `minify`.
+    pub precision: Option<u8>,
 }
 
 impl Default for RenderOptions {
@@ -550,6 +559,9 @@ impl Default for RenderOptions {
             transparent: false,
             plates: None,
             plate_mode: None,
+            svg_text: None,
+            minify: false,
+            precision: None,
         }
     }
 }

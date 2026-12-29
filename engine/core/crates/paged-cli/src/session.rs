@@ -169,11 +169,16 @@ enum Request {
     Pages,
     Digest,
     Describe,
+    /// A page to the file `out`, in the format its name says (engine ADR
+    /// 1534), with the options a script's render takes beside the page and
+    /// the resolution.
     Render {
         page: Value,
         #[serde(default = "default_dpi")]
         dpi: f32,
         out: String,
+        #[serde(default)]
+        options: Option<RenderOptions>,
         /// Accepted so a host can ASK for the GPU backend and get a
         /// straight answer rather than CPU pixels labelled as GPU
         /// ones. Core's native vello-backend is a stub, so anything
@@ -523,6 +528,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             page,
             dpi,
             out,
+            options,
             backend,
         } => {
             // Refuse rather than downgrade: answering a `"vello"` (GPU)
@@ -543,8 +549,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             let options = RenderOptions {
                 page: Some(page_id.0.clone()),
                 dpi,
-                format: Some("png".into()),
-                ..RenderOptions::default()
+                ..options.unwrap_or_default()
             };
             let mut size = (0, 0);
             live.app

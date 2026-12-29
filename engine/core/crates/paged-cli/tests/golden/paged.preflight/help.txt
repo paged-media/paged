@@ -1,7 +1,7 @@
 $ paged preflight --help
 --- exit: 0
 --- stdout
-Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings; `print`, those and what a printer asks for (output intent, bleed, safety margin, resolution, ink limit, thin lines) — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why. A finished PDF is read back instead: its boxes, fonts, picture resolution and output intent, and where it breaks the PDF/X level it declares
+Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings; `print`, those and what a printer asks for (output intent, bleed, safety margin, resolution, ink limit, thin lines); `design`, those and the document's own design constraints, small and faint text, sizes that depart from their style and pictures without an alternative text — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why. A finished PDF is read back instead: its boxes, fonts, picture resolution and output intent, and where it breaks the PDF/X level it declares
 
 Usage: paged preflight [OPTIONS] <DOC>
 
@@ -11,10 +11,10 @@ Arguments:
 
 Options:
       --profile <PROFILE>
-          The profile: basic, contract or print (default `basic`; `print` with `--spec`)
+          The profile: basic, contract, print or design (default `basic`; `print` with `--spec`)
 
       --spec <FILE>
-          The printer's specification, a JSON file: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors. What it leaves out is as for sheet-fed offset on coated paper
+          The printer's specification, a JSON file: outputIntent, bleedPt, safetyPt, minPpi, errorPpi, inkLimitPct, minLinePt, spotColors. What it leaves out is as for sheet-fed offset on coated paper. With `--profile design`, what text is held to: minTextPt, styleContains, minContrast, largeTextPt, largeContrast
 
       --strict
           Fail (exit 1) when there is an error

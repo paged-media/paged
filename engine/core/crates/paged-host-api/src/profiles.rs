@@ -267,7 +267,7 @@ fn message_json(options: &PdfExportOptions) -> serde_json::Value {
 }
 
 /// The PDF profiles with the options each one sets, the names of every
-/// option, and the page sizes, as the JSON the editor reads (engine ADR
+/// option, the page sizes and the image formats, as the JSON the editor reads (engine ADR
 /// 1531).
 pub fn tables_json() -> String {
     let profiles: Vec<serde_json::Value> = PDF_PROFILES
@@ -290,7 +290,21 @@ pub fn tables_json() -> String {
             serde_json::json!({ "name": name, "width": pt(w), "height": pt(h) })
         })
         .collect();
+    let images: Vec<serde_json::Value> = crate::ImageFormat::ALL
+        .iter()
+        .map(|f| {
+            serde_json::json!({
+                "name": f.name(),
+                "label": f.label(),
+                "extension": f.extension(),
+                "mime": f.mime(),
+                "alpha": f.keeps_alpha(),
+                "vector": f.is_vector(),
+            })
+        })
+        .collect();
     let tables = serde_json::json!({
+        "imageFormats": images,
         "pdfProfiles": profiles,
         "pdfOptions": names,
         "pageSizes": sizes,

@@ -233,7 +233,7 @@ pub enum ExportRequest {
         pages: PageRange,
         to: VPath,
     },
-    /// Engine ADR 1356 — pages, spreads or an item as PNG or JPEG images,
+    /// Engine ADR 1356 — pages, spreads or an item as images,
     /// as [`DocumentHost::render`](crate::DocumentHost::render) writes
     /// them: one file per image, the host naming all but the first after
     /// `to`.
