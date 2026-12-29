@@ -33,7 +33,6 @@
 //! library's owner merges them (the editor, or `paged`).
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use anyhow::{anyhow, bail};
