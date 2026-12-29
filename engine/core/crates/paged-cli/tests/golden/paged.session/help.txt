@@ -19,6 +19,11 @@ Options:
       --allow-origin <ORIGIN>
           An origin a script's data apply may fetch pictures from, repeatable. Without any there is no network
 
+      --role <ROLE>
+          The session's role (engine ADR 1001): `author` may write a template's policy, `filler` is bound by it. Default: `editor`
+          
+          [possible values: author, editor, filler, viewer]
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

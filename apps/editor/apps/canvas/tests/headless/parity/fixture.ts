@@ -57,11 +57,20 @@ export const P = {
   story2: "ust2",
   /** A story no frame shows (text on a path takes one). */
   looseStory: "ust3",
+  /** A story no frame shows, with a tracked deletion at `TRACKED_AT`. */
+  trackedStory: "ust4",
   frameOnPage2: "up2",
   masterItem: "umast",
+  /** A condition that shows, and a set that hides it. */
+  condition: "Condition/Parity",
+  conditionSet: "ConditionSet/Parity",
 } as const;
 
 export const STORY_TEXT = ["Hello parity world.", "Second paragraph here."];
+
+const TRACKED_TEXT = "Kept words.";
+/** Where the tracked deletion stands: after the story's text. */
+export const TRACKED_AT = TRACKED_TEXT.length;
 
 let bytes: Uint8Array | null = null;
 
@@ -112,6 +121,23 @@ export function parityFixture(): Uint8Array {
       { id: P.story, paragraphs: STORY_TEXT },
       { id: P.story2, paragraphs: ["Thread target."] },
       { id: P.looseStory, paragraphs: ["Text on a path."] },
+      {
+        id: P.trackedStory,
+        paragraphs: [
+          {
+            text: TRACKED_TEXT,
+            after:
+              `<Change Date="2026-01-02T03:04:05" ChangeType="DeletedText" UserName="Author A">` +
+              `<Content> Gone.</Content></Change>`,
+          },
+        ],
+      },
+    ],
+    documentItems: [
+      `<Condition Self="${P.condition}" Name="Parity" IndicatorMethod="UseHighlight" UnderlineIndicatorAppearance="Wavy" Visible="true"/>`,
+      `<ConditionSet Self="${P.conditionSet}" Name="Parity"><Properties><SetConditions type="list">` +
+        `<VisibilityPair Condition="${P.condition}" Visibility="false"/>` +
+        `</SetConditions></Properties></ConditionSet>`,
     ],
   });
   return bytes.slice();

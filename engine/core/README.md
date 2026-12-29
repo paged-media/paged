@@ -168,7 +168,7 @@ paged export  <doc> -o <file.pdf|.idml|.paged> [--format idml|paged|pdf]
 paged new     [--size letter|a4|WxH] -o <file>
 paged diff    <reference.png> <candidate.png> [--json] [--heatmap f.png]
 paged gen     emit --sample NAME | emit-all [--out DIR]
-paged session [--mount VPATH=DIR]…   # the paged-run NDJSON protocol
+paged session [--mount VPATH=DIR]… [--role R]   # the paged-run NDJSON protocol
 ```
 
 Document commands share `--fonts`, `--font-family`, `--font` and

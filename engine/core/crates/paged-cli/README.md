@@ -51,7 +51,9 @@ paged read    <question> <doc> [args]     # the engine's diagnostic reads
 paged parts   list|read|write <doc> …     # a .paged container's content parts
 paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
-paged session [--mount VPATH=DIR]…   # the paged-run NDJSON protocol
+paged session [--mount VPATH=DIR]… [--role R]   # the paged-run NDJSON protocol
+paged invoke  <doc> <op> [args] [--role R] -o <file>   # any wire operation of `paged ops`
+paged mcp     [--library DIR] [--role R]   # the MCP tools over stdio, for an agent
 paged serve   [--port N] [--instances N] [--queue N] [--queue-bytes N]   # paged's HTTP API (also: engine-serve)
 paged links   list <doc> [--json] | relink <doc> <link> <file> -o <f> | embed <doc> [link]… -o <f>
 paged sign-off <doc> --by NAME [--note T] [--json] -o <f>   # approve the publication contract
@@ -266,6 +268,25 @@ can do was the one thing the CLI could not tell you.
 already shows the per-page digests as a column of a human table; this
 prints `{pageDigests, combined, stateHash}`, byte-identical to the
 session's `{"cmd":"digest"}` because both call the same function.
+
+## The session's role
+
+`paged script`, `paged invoke`, `paged session` and `paged mcp` take `--role
+author|editor|filler|viewer` (engine ADR 1001; default `editor`). An author
+writes a template's policy and tags its fields, a filler changes what the
+template permits, a viewer changes nothing.
+
+```bash
+paged invoke brochure.paged tagItem '{"item":"u12","tag":"Logo"}' --role author -o tagged.paged
+paged mcp --role filler
+```
+
+Whoever starts the command chooses it, and it is the most the run can have: it
+holds for every document of the run, those a script opens or makes included; no
+tool takes a role, no script can read or change it, and a session's `template`
+request may only lower it. It binds what the engine
+does to a document. `commit_parts` edits a version's parts without the engine, on
+the agent's own branch, which the library's owner reviews and merges.
 
 ## `paged library`
 

@@ -26,6 +26,7 @@ import { join } from "node:path";
 import type { BundleHost } from "@paged-media/plugin-api";
 import {
   dumpDiff,
+  MODEL_DUMP_COLLECTIONS,
   rebootHeadlessEngine,
   type ModelDump,
   type ModelDumpOptions,
@@ -33,7 +34,7 @@ import {
 
 import { createHeadlessEditor, type HeadlessEditor } from "../harness";
 import type { ParityCase } from "./cases";
-import { parityFixture } from "./fixture";
+import { P, parityFixture } from "./fixture";
 import { cliOps, pagedBinary, type DoorContext } from "./doors";
 
 export const ROOT = new URL("../../../../../../../", import.meta.url).pathname;
@@ -72,6 +73,11 @@ for (const row of CATALOG.propertySchemas) {
 }
 
 export const DUMP_OPTIONS: ModelDumpOptions = {
+  // Comments, the theme and the symbols beside the dump's own.
+  collections: [...MODEL_DUMP_COLLECTIONS, "comments", "theme", "symbols"],
+  // The text the story cases write: its paragraph and character attributes
+  // (a list level, say) are no part of the story's content.
+  objectAddresses: [`storyRange:${P.story}@0..5`],
   objectPaths(address) {
     const leaf = address.split(" > ").pop() ?? address;
     const kind = leaf.slice(
@@ -82,6 +88,21 @@ export const DUMP_OPTIONS: ModelDumpOptions = {
     return PATHS.get(kind) ?? [];
   },
 };
+
+/** The model as a case is compared by. */
+export async function caseDump(
+  ed: HeadlessEditor,
+  c: ParityCase,
+): Promise<ModelDump> {
+  const dump = await ed.dump(DUMP_OPTIONS);
+  if (!c.stateHash) return dump;
+  const read = await ed.script("console.log(paged.digest())");
+  if (read.error) throw new Error(`paged.digest: ${read.error}`);
+  const { stateHash } = JSON.parse(
+    (read.output[0] ?? "").replace(/^\[log\] /, ""),
+  ) as { stateHash: string };
+  return { ...dump, objects: { ...dump.objects, state: { stateHash } } };
+}
 
 export type Status =
   | { status: "parity"; door: string }

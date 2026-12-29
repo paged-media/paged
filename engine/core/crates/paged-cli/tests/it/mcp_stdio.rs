@@ -26,7 +26,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
 use serde_json::{json, Value};
 
-struct Mcp {
+pub(crate) struct Mcp {
     child: Child,
     stdin: ChildStdin,
     stdout: BufReader<ChildStdout>,
@@ -35,9 +35,15 @@ struct Mcp {
 
 impl Mcp {
     fn spawn(library: &std::path::Path) -> Mcp {
+        Mcp::spawn_with(library, &[])
+    }
+
+    /// `paged mcp` with the start options `args`.
+    pub(crate) fn spawn_with(library: &std::path::Path, args: &[&str]) -> Mcp {
         let mut child = Command::new(env!("CARGO_BIN_EXE_paged"))
             .args(["mcp", "--library"])
             .arg(library)
+            .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -57,7 +63,7 @@ impl Mcp {
         self.stdin.flush().unwrap();
     }
 
-    fn rpc(&mut self, method: &str, params: Value) -> Value {
+    pub(crate) fn rpc(&mut self, method: &str, params: Value) -> Value {
         self.next += 1;
         self.send(json!({ "jsonrpc": "2.0", "id": self.next, "method": method, "params": params }));
         let mut line = String::new();
@@ -65,7 +71,7 @@ impl Mcp {
         serde_json::from_str(&line).unwrap()
     }
 
-    fn tool(&mut self, name: &str, args: Value) -> Result<Value, String> {
+    pub(crate) fn tool(&mut self, name: &str, args: Value) -> Result<Value, String> {
         let r = self.rpc("tools/call", json!({ "name": name, "arguments": args }));
         let res = &r["result"];
         if res["isError"] == true {

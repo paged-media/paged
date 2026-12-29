@@ -91,7 +91,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use anyhow::{anyhow, Context as _, Result};
+use anyhow::{anyhow, bail, Context as _, Result};
 use paged_canvas::PageId;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -153,9 +153,10 @@ enum Request {
         path: String,
     },
     /// Fill template fields (editor plan F7, engine ADR 1001): the session
-    /// takes `role` (`filler` by default) and applies `values` as one batch,
-    /// checked against the template's policy. A value that does not fit its
-    /// field answers `problems`; the engine's refusal answers `error`.
+    /// takes `role` (`filler` by default), no higher than the one it was
+    /// started in, and applies `values` as one batch, checked against the
+    /// template's policy. A value that does not fit its field answers
+    /// `problems`; the engine's refusal answers `error`.
     Template {
         values: Vec<paged_canvas::template::TemplateFieldValue>,
         #[serde(default)]
@@ -205,6 +206,8 @@ pub struct SessionOptions {
     pub mounts: Vec<Mount>,
     /// The origins a data apply may fetch pictures from.
     pub allow_origins: Vec<String>,
+    /// The role its documents are worked on in; absent, an editor's.
+    pub role: Option<paged_template::Role>,
 }
 
 /// Run the session until `quit` or EOF. `paged-run` and
@@ -284,6 +287,7 @@ impl Live {
         app.set_fetch(Some(paged_jobs::fetch::within(
             FetchPolicy::from_flags(&options.allow_origins).map_err(|e| anyhow!(e))?,
         )));
+        app.set_role(options.role.unwrap_or_default());
         Ok(Live {
             app,
             doc: None,
@@ -452,7 +456,16 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
         }
         Request::Template { values, role } => {
             let doc = live.current()?;
-            let role = role.unwrap_or(paged_template::Role::Filler);
+            let start = live.app.role();
+            let role = match role {
+                None => start.at_most(paged_template::Role::Filler),
+                Some(role) if start.at_most(role) == role => role,
+                Some(role) => bail!(
+                    "a session started as {} fills no template as {}: --role is the most it can have",
+                    json!(start),
+                    json!(role)
+                ),
+            };
             Ok(
                 match paged_host::template::fill_as(live.app.session(doc)?, values, role)? {
                     Filled::Applied => json!({ "ok": true }),

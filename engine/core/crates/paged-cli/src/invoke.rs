@@ -122,6 +122,7 @@ pub fn mutation(op: &str, args: Value) -> Result<Mutation> {
 pub fn run(
     doc: &Path,
     assets: &DocumentOptions,
+    role: Option<paged_template::Role>,
     op: &str,
     args: Option<&str>,
     out: Option<&PathBuf>,
@@ -130,6 +131,9 @@ pub fn run(
     let mutation = mutation(op, read_args(args)?)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
+    if let Some(role) = role {
+        session.set_role(role)?;
+    }
     let reply = session.send(MainToWorkerKind::Mutate(mutation))?;
     let applied = match reply {
         WorkerToMainKind::MutationApplied {

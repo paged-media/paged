@@ -100,7 +100,8 @@ repository of versions and branches (`list_documents`, `describe_document`, `rea
 scripts, `render_page` as a PNG, `save_document`); a new document with a blank page of a
 given size (`create_document`) and the open document written to a PDF, IDML or `.paged` file
 in the library's `exports/` folder (`export_document`); and `lookup_api` over the capability
-catalog. An agent's writes land on `agent/<run>/…` branches with provenance, for the
+catalog. `--role author|editor|filler|viewer` sets who the agent works as in a template
+(default `editor`); only whoever starts the server chooses it. An agent's writes land on `agent/<run>/…` branches with provenance, for the
 library's owner to merge.
 
 ## `paged-node`: the Node command line, for plugins

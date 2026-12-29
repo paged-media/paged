@@ -90,7 +90,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
                 "paged.stories",
                 "paged.digest",
             ],
-            None,
+            Some("inspect"),
             "a report of the document's info, pages, stories and page digests, each a script read",
         ),
     ),
@@ -142,50 +142,92 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     ("read collection", script(READ, Some("reads"))),
     ("read frame-chain", script(READ, Some("reads"))),
     ("read story-content", script(READ, Some("reads"))),
-    ("read style-properties", script(READ, None)),
-    ("read placeholders", script(READ, None)),
-    ("read color-preview", script(READ, None)),
-    ("read color-compute", script(READ, None)),
-    ("read gradient-detail", script(READ, None)),
+    (
+        "read style-properties",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    (
+        "read placeholders",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    (
+        "read color-preview",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    (
+        "read color-compute",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    (
+        "read gradient-detail",
+        script(READ, Some("reads_of_the_model")),
+    ),
     ("read element-properties", script(READ, Some("reads"))),
-    ("read snippet", script(READ, None)),
+    ("read snippet", script(READ, Some("reads_of_the_model"))),
     ("read element-geometry", script(READ, Some("reads"))),
-    ("read group-leaves", script(READ, None)),
-    ("read path-anchors", script(READ, None)),
-    ("read text-outlines", script(READ, None)),
+    (
+        "read group-leaves",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    (
+        "read path-anchors",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    (
+        "read text-outlines",
+        script(READ, Some("reads_of_the_model")),
+    ),
     (
         "read snap-point",
         noted(
             READ,
-            None,
+            Some("reads_of_the_model"),
             "--grid first turns the session's grid snapping on (SetSnapSettings), a setting \
              rather than a read",
         ),
     ),
-    ("read planar-regions", script(READ, None)),
-    ("read measure-text", script(READ, None)),
-    ("read placed-asset", script(READ, None)),
-    ("read font-face", script(READ, None)),
-    ("read swatch-library", script(READ, None)),
+    (
+        "read planar-regions",
+        script(READ, Some("reads_of_the_model")),
+    ),
+    ("read measure-text", script(READ, Some("reads_with_a_font"))),
+    ("read placed-asset", script(READ, Some("reads_of_bytes"))),
+    ("read font-face", script(READ, Some("reads_of_bytes"))),
+    ("read swatch-library", script(READ, Some("reads_of_bytes"))),
     (
         "read provenance",
-        script(&["paged.provenance", "paged.read", "document.read"], None),
+        script(
+            &["paged.provenance", "paged.read", "document.read"],
+            Some("reads_with_a_function"),
+        ),
     ),
     (
         "read style-impact",
-        script(&["paged.styleImpact", "paged.read", "document.read"], None),
+        script(
+            &["paged.styleImpact", "paged.read", "document.read"],
+            Some("reads_with_a_function"),
+        ),
     ),
     (
         "read explain",
-        script(&["paged.explain", "paged.read", "document.read"], None),
+        script(
+            &["paged.explain", "paged.read", "document.read"],
+            Some("reads_with_a_function"),
+        ),
     ),
     (
         "read ink-at",
-        script(&["paged.inkAt", "paged.read", "document.read"], None),
+        script(
+            &["paged.inkAt", "paged.read", "document.read"],
+            Some("reads_with_a_function"),
+        ),
     ),
     (
         "read lookup",
-        script(&["paged.lookup", "paged.read", "document.read"], None),
+        script(
+            &["paged.lookup", "paged.read", "document.read"],
+            Some("reads_with_a_function"),
+        ),
     ),
     (
         "read page-delete-consequences",
@@ -195,7 +237,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
                 "paged.read",
                 "document.read",
             ],
-            None,
+            Some("reads_with_a_function"),
         ),
     ),
     (
@@ -203,12 +245,12 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         script(&["frame.place", "paged.placeFile"], Some("place_file")),
     ),
     ("set", script(&["paged.set"], Some("set_property"))),
-    ("get", script(&["paged.get"], None)),
+    ("get", script(&["paged.get"], Some("get_property"))),
     (
         "invoke",
         noted(
             &["paged.batch"],
-            None,
+            Some("invoke_operation"),
             "a wire operation by name and arguments: what paged.batch applies (scripts also \
              call each by its named paged.* function)",
         ),
@@ -235,7 +277,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         "sign-off",
         noted(
             &["document.signOff", "paged.signOff"],
-            None,
+            Some("sign_off__feat__data_sign_off"),
             "the command line writes the document after; a script saves it (doc.save)",
         ),
     ),
@@ -278,7 +320,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         "data override",
         noted(
             &["document.dataOverride", "paged.dataOverride"],
-            None,
+            Some("data_override"),
             "the command line writes the document after; a script saves it (doc.save)",
         ),
     ),
@@ -286,7 +328,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         "data compose",
         noted(
             &["document.dataCompose", "paged.dataCompose"],
-            None,
+            Some("data_compose"),
             "the command line writes the document after; a script saves it (doc.save)",
         ),
     ),
@@ -294,7 +336,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         "data publish",
         noted(
             &["document.dataPublish", "paged.dataPublish"],
-            None,
+            Some("data_publish"),
             "the command line writes the released document and its manifest; a script saves \
              the released document itself (doc.save)",
         ),
@@ -306,8 +348,8 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
             Some("data_merge"),
         ),
     ),
-    ("parts list", script(READ, None)),
-    ("parts read", script(READ, None)),
+    ("parts list", script(READ, Some("parts"))),
+    ("parts read", script(READ, Some("parts"))),
     (
         "parts write",
         Counterpart::Pending {
@@ -454,12 +496,12 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
                 "xmlElement.importXml",
                 "paged.importXml",
             ],
-            None,
+            Some("xml_import"),
         ),
     ),
     (
         "xml place",
-        script(&["xmlElement.place", "paged.placeXml"], None),
+        script(&["xmlElement.place", "paged.placeXml"], Some("xml_place")),
     ),
     (
         "xml export",
@@ -469,7 +511,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
                 "xmlElement.exportXml",
                 "paged.exportXml",
             ],
-            None,
+            Some("xml_export"),
         ),
     ),
     (
@@ -480,7 +522,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
                 "xmlElement.evaluateXPath",
                 "paged.evaluateXPath",
             ],
-            None,
+            Some("xml_xpath"),
         ),
     ),
     (
@@ -498,7 +540,7 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         "template check",
         noted(
             &["paged.open", "document.fillTemplate", "paged.digest"],
-            None,
+            Some("template_check"),
             "a verdict the command composes: the template refilled with the submission's values, \
              compared page by page; a script composes it from the same three",
         ),
