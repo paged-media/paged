@@ -26,11 +26,12 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
 import { useEffect, type ReactNode } from "react";
 
-import type {
-  Camera,
-  CanvasClient,
-  DocumentHandle,
-  Mutation,
+import {
+  docToViewport,
+  type Camera,
+  type CanvasClient,
+  type DocumentHandle,
+  type Mutation,
 } from "@paged-media/client";
 import { createDocumentUnitStore, DocumentUnitProvider } from "@paged-media/ui";
 
@@ -262,6 +263,33 @@ describe("a guide on a spread", () => {
             },
             { op: "deleteGuide", args: { guideId: "Guide/s2/0" } },
           ],
+        },
+      },
+    ]);
+  });
+
+  test("in a turned view it lands under the pointer", async () => {
+    // The view a quarter turn round: the guide is drawn across the screen.
+    const turned: Camera = {
+      scale: 0.5,
+      tx: 700,
+      ty: 40,
+      rotation: Math.PI / 2,
+    };
+    const [x, y] = docToViewport(turned, 720 + 145, 384 + 100);
+    const { mutations } = await during(
+      (gd) => gd.beginCreate("vertical"),
+      [pointer("pointermove", x, y), pointer("pointerup", x, y)],
+      turned,
+    );
+    expect(mutations).toEqual([
+      {
+        op: "insertGuide",
+        args: {
+          spreadId: "s2",
+          pageIndex: 1,
+          orientation: "vertical",
+          position: 144,
         },
       },
     ]);
