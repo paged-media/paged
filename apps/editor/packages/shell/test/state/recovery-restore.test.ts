@@ -32,12 +32,17 @@ import {
   type RepoFs,
 } from "@paged-media/repository";
 
-import { createEditorScope } from "../../src/state/editor-scope";
+import {
+  createEditorScope,
+  type EditorScope,
+} from "../../src/state/editor-scope";
 import { operationFeedbackOf } from "../../src/state/operation-feedback";
 import {
   attachRecovery,
   keepRestoredCopy,
+  recoveryGap,
   recoveryOffers,
+  recoveryUnavailable,
   writeCheckpoint,
 } from "../../src/state/recovery";
 import { saveStateOf } from "../../src/state/save-status";
@@ -76,7 +81,9 @@ async function crashed(fs: RepoFs) {
 
 /** An editor whose open document is the restored copy of the crashed
  *  session's checkpoint; `fs` may refuse writes. */
-async function restored(options: { refuseWrites?: boolean } = {}) {
+async function restored(
+  options: { refuseWrites?: boolean; maxCheckpointBytes?: number } = {},
+) {
   const disk = memoryFs();
   await crashed(disk);
   const state = { refuse: options.refuseWrites ?? false };
@@ -88,7 +95,11 @@ async function restored(options: { refuseWrites?: boolean } = {}) {
         : disk.write(path, bytes),
   };
   const liveness = memoryLiveness();
-  const journal = new RecoveryJournal(fs, { liveness });
+  const { maxCheckpointBytes } = options;
+  const journal = new RecoveryJournal(fs, {
+    liveness,
+    ...(maxCheckpointBytes === undefined ? {} : { maxCheckpointBytes }),
+  });
   const session = await journal.begin();
   const offers: { checkpoint: RecoveryCheckpoint; release(): void }[] = [];
   for (const checkpoint of await journal.sweep()) {
@@ -181,7 +192,8 @@ describe("a checkpoint that cannot be written", () => {
     expect(await write(2)).toBeNull();
     const snap = feedback.snapshot();
     expect(snap.toasts).toHaveLength(1);
-    expect(snap.toasts[0]!.count).toBe(2);
+    // The second refusal is no news: a dismissed notice stays dismissed.
+    expect(snap.toasts[0]!.count).toBe(1);
     expect(snap.toasts[0]!.text.headline).toContain(
       "Could not keep a recovery copy",
     );
@@ -254,5 +266,86 @@ describe("an editor whose engine stopped", () => {
     expect(await new RecoveryJournal(fresh, { liveness }).orphans()).toEqual(
       [],
     );
+  });
+});
+
+describe("unsaved work without a recovery copy", () => {
+  /** Edits up to `mark`, then the checkpoint that would follow. */
+  const attempt = (
+    r: { scope: EditorScope; client: Parameters<typeof writeCheckpoint>[1] },
+    mark: number,
+  ) =>
+    writeCheckpoint(
+      r.scope,
+      { ...r.client, editMark: mark },
+      { reason: "idle", name: "Annual", pages: 12 },
+    );
+
+  test("a document too large for a copy: said once, and over when a copy is kept again", async () => {
+    const r = await restored({ maxCheckpointBytes: 3 });
+    let bytes = 4;
+    let exports = 0;
+    const client = {
+      ...r.client,
+      exportPaged: async () => {
+        exports++;
+        return new Uint8Array(bytes);
+      },
+    };
+    const feedback = operationFeedbackOf(r.scope);
+    const gap = recoveryGap(r.scope);
+    let changes = 0;
+    gap.subscribe(() => changes++);
+    expect(gap.current()).toBeNull();
+    expect(await attempt({ ...r, client }, 1)).toBeNull();
+    expect(gap.current()).toBe("too-large");
+    expect(changes).toBeGreaterThan(0);
+    // Written out again only once it is edited again, and not said again.
+    await attempt({ ...r, client }, 1);
+    expect(exports).toBe(1);
+    await attempt({ ...r, client }, 2);
+    expect(exports).toBe(2);
+    expect(feedback.snapshot().log).toHaveLength(1);
+    expect(feedback.snapshot().problems).toHaveLength(1);
+    expect(feedback.snapshot().toasts[0]!.report.reason).toContain("too large");
+
+    bytes = 2;
+    expect(await attempt({ ...r, client }, 3)).not.toBeNull();
+    expect(gap.current()).toBeNull();
+    expect(feedback.snapshot().problems).toEqual([]);
+  });
+
+  test("a browser that lets the page keep none: said once, when there is unsaved work", async () => {
+    const scope = createEditorScope();
+    const r = {
+      scope,
+      client: {
+        editMark: 0,
+        exportPaged: async () => new Uint8Array(1),
+        documentMeta: async () => {
+          throw new Error("not used");
+        },
+      },
+    };
+    recoveryUnavailable(scope);
+    expect(recoveryGap(scope).current()).toBe("unavailable");
+    const log = () => operationFeedbackOf(scope).snapshot().log;
+    saveStateOf(scope).dispatch({
+      type: "opened",
+      origin: { kind: "opened", name: "Annual" },
+      at: 1,
+    });
+    await attempt(r, 1);
+    expect(log()).toEqual([]);
+    saveStateOf(scope).dispatch({ type: "dirty", dirty: true });
+    await attempt(r, 2);
+    await attempt(r, 3);
+    expect(log()).toHaveLength(1);
+  });
+
+  test("an editor that keeps no journal by choice says nothing", async () => {
+    const scope = createEditorScope();
+    saveStateOf(scope).dispatch({ type: "dirty", dirty: true });
+    expect(recoveryGap(scope).current()).toBeNull();
   });
 });
