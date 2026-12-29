@@ -1,0 +1,2157 @@
+{
+  "$comment": [
+    "Every place in first-party TypeScript that builds a batch of document mutations, and why.",
+    "Checked by tooling/ci/composites.mjs, whose header explains the kinds. The list is to get shorter:",
+    "a core entry goes when its builder calls the function it names. A function marked missing is not in",
+    "the scripting catalog yet; its name is a proposal."
+  ],
+  "builders": [
+    {
+      "file": "apps/cli/src/data.ts",
+      "in": "applyBindings",
+      "kind": "core",
+      "function": "paged.dataApply",
+      "why": "resolves a bindings file's field bindings at one record and writes them itself"
+    },
+    {
+      "file": "apps/cli/src/data.ts",
+      "in": "defineQuery",
+      "kind": "door",
+      "why": "defines the data session's query, one object in one batch"
+    },
+    {
+      "file": "apps/cli/src/verbs.ts",
+      "in": "batch",
+      "kind": "door",
+      "why": "the batch command: runs the operations file it is given"
+    },
+    {
+      "file": "apps/cli/src/verbs.ts",
+      "in": "create",
+      "kind": "door",
+      "why": "the command's one write, through the object model's batch"
+    },
+    {
+      "file": "apps/cli/src/verbs.ts",
+      "in": "del",
+      "kind": "door",
+      "why": "the command's one write, through the object model's batch"
+    },
+    {
+      "file": "apps/cli/src/verbs.ts",
+      "in": "run",
+      "kind": "door",
+      "why": "hands a script the object model's batch"
+    },
+    {
+      "file": "apps/cli/src/verbs.ts",
+      "in": "set",
+      "kind": "door",
+      "why": "the command's one write, through the object model's batch"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/app/publication-setup/draft-objects.ts",
+      "in": "createDraftObjects",
+      "count": 2,
+      "kind": "door",
+      "why": "the object model of a draft setup: passes on what its panels write"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/align-plan.ts",
+      "in": "runAlign",
+      "kind": "core",
+      "function": "paged.align",
+      "missing": true,
+      "why": "align and distribute: the page, margins, spread and key-object scopes and the spacing arithmetic (paged.distribute with it)"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/appearance-commands.ts",
+      "in": "editAppearance",
+      "kind": "ui",
+      "why": "writes each selected item's edited appearance, one step for the selection"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/barcode-commands.ts",
+      "in": "barcodeBatch",
+      "kind": "core",
+      "function": "paged.insertBarcode",
+      "missing": true,
+      "why": "draws the bars, fills and groups them; paged.barcode only answers their geometry"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/clipboard-commands.ts",
+      "in": "pasteClipboard",
+      "kind": "ui",
+      "why": "pasted plain text becomes a frame and its text"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/corner-commands.ts",
+      "in": "applyCornerPreset",
+      "kind": "ui",
+      "why": "one corner style and radius on the four corners of each selected item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/effect-menu.ts",
+      "in": "planAddEffect",
+      "kind": "ui",
+      "why": "adds the effect to each selected item, one step for the selection"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/insert/pages.ts",
+      "in": "deletePages",
+      "kind": "ui",
+      "why": "one deletePage per selected page"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/insert/place-image.ts",
+      "in": "placeFile",
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "makes the frame and puts the picture in it; the core function takes an existing frame only"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/insert/table.ts",
+      "in": "insertTable",
+      "kind": "ui",
+      "why": "a table with no text frame selected brings its own frame"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/report.ts",
+      "in": "asOneMutation",
+      "kind": "helper",
+      "why": "wraps the operations a command planned"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/arrange.ts",
+      "in": "arrangeSelection",
+      "kind": "core",
+      "function": "paged.arrange",
+      "missing": true,
+      "why": "restacks several items at once and keeps their order; paged.reorderElement moves one"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/clip.ts",
+      "in": "makeClippingMask",
+      "kind": "core",
+      "function": "paged.makeClippingMask",
+      "missing": true,
+      "why": "restacks the selection under its top item and groups it as a clip group"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/clip.ts",
+      "in": "releaseClippingMask",
+      "kind": "core",
+      "function": "paged.releaseClippingMask",
+      "missing": true,
+      "why": "dissolves clip groups, and puts pasted-in content back right beneath its frame"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/delete.ts",
+      "in": "deleteSelection",
+      "kind": "core",
+      "function": "paged.deleteElements",
+      "missing": true,
+      "why": "a group goes with its members and a frame with its pasted-in content; paged.deleteElement deletes one item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/flags.ts",
+      "in": "clearFlagOnSpread",
+      "kind": "ui",
+      "why": "unlocks or shows each item of the spread"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/flags.ts",
+      "in": "flagSelection",
+      "kind": "ui",
+      "why": "locks or hides each selected item, a group through its members"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/group.ts",
+      "in": "ungroupSelection",
+      "kind": "ui",
+      "why": "one dissolveGroup per selected group"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/object/run/nudge.ts",
+      "in": "applyNudge",
+      "kind": "core",
+      "function": "paged.transformItem",
+      "why": "translates each item by its own plan of matrices; the core function moves one item in spread coordinates"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/reflect-commands.ts",
+      "in": "buildReflectCommands",
+      "kind": "door",
+      "why": "hands the reflect plan the object model's batch"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/reflect-commands.ts",
+      "in": "runTransformRecord",
+      "kind": "core",
+      "function": "paged.transformItems",
+      "missing": true,
+      "why": "reflect and transform again, over a selection about one point; paged.transformItem changes one item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/stroke-dash-commands.ts",
+      "in": "applyDashLengths",
+      "kind": "ui",
+      "why": "one dash pattern on each selected item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/target-commands/picture.ts",
+      "in": "removePictures",
+      "kind": "ui",
+      "why": "one removal per selected picture"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/target-commands/table.ts",
+      "in": "distributeColumns",
+      "kind": "core",
+      "function": "paged.distributeColumns",
+      "missing": true,
+      "why": "gives every column the mean width"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/target-commands/text.ts",
+      "in": "clearLocalOverrides",
+      "kind": "core",
+      "function": "paged.clearOverrides",
+      "missing": true,
+      "why": "reads each value's provenance and clears the local ones; paged.clearProperty clears one"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/text-format-commands.ts",
+      "in": "textDoorOf",
+      "kind": "undecided",
+      "why": "the rule which paragraphs and characters a format write covers; the plugin SDK's host holds a second copy of it. Whether the engine should own the rule is open"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/transform-commands.ts",
+      "in": "buildTransformCommands",
+      "count": 3,
+      "kind": "door",
+      "why": "hands the align, transform-each and transform-selection plans the object model's batch"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/transform-each-plan.ts",
+      "in": "runTransformEach",
+      "kind": "core",
+      "function": "paged.transformEach",
+      "missing": true,
+      "why": "scales, rotates and moves every item about its own reference point"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/commands/transform-selection-plan.ts",
+      "in": "runTransformSelection",
+      "kind": "core",
+      "function": "paged.transformItems",
+      "missing": true,
+      "why": "moves, scales, rotates and resizes a selection as one box; paged.transformItem changes one item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/constraints/fixes.ts",
+      "in": "applyMoveFix",
+      "kind": "core",
+      "function": "paged.transformItem",
+      "why": "moves items by the same plan of matrices as the nudge"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/control-bar/contexts/cell-range.tsx",
+      "in": "CellWeight",
+      "kind": "ui",
+      "why": "one stroke weight on the edges of the selected cells"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/control-bar/contexts/defaults.tsx",
+      "in": "Restore",
+      "kind": "ui",
+      "why": "sets the listed defaults back"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/control-bar/contexts/defaults.tsx",
+      "in": "useDefaults",
+      "kind": "ui",
+      "why": "a bar field's write on the document defaults"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/control-bar/contexts/text-frame.tsx",
+      "in": "SwapFramePaints",
+      "kind": "ui",
+      "why": "fill and stroke trade places"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/document/object-model.ts",
+      "in": "historyOrdered",
+      "kind": "door",
+      "why": "the object model itself: keeps batches in the order of the history"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/find/find-state.ts",
+      "in": "replaceAll",
+      "kind": "core",
+      "function": "paged.findReplace",
+      "why": "replaces the hits when some may not be replaced (locked, hidden); else it already calls the engine"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/find/find-state.ts",
+      "in": "replaceCurrent",
+      "kind": "core",
+      "function": "paged.findReplace",
+      "why": "replaces the hit shown, with the editor's own reading of the pattern and the replacement"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/ml/generate-image.ts",
+      "in": "placeGeneratedImage",
+      "kind": "ui",
+      "why": "the generated picture and its provenance, in the frame it was asked for"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/overlays/live-shape-handles.tsx",
+      "in": "cornerRadiusMutation",
+      "kind": "ui",
+      "why": "a corner handle's drag: one radius on the four corners"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/overlays/live-shape-handles.tsx",
+      "in": "polygonCornerCycleMutation",
+      "kind": "ui",
+      "why": "a click on a corner handle: the next corner style"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/overlays/live-shape-handles.tsx",
+      "in": "polygonCornerMutation",
+      "kind": "ui",
+      "why": "a corner handle's drag on a live polygon"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/appearance/picture-adjust-each.tsx",
+      "in": "useEachStack",
+      "kind": "ui",
+      "why": "writes each picture's adjustment stack, one step for the selection"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/color/harmony-model.ts",
+      "in": "addHarmonyMutation",
+      "kind": "ui",
+      "why": "adds the harmony's swatches, as the wheel shows them"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/color/harmony-model.ts",
+      "in": "harmonyMutation",
+      "kind": "ui",
+      "why": "the harmony's swatches and their group, as the wheel shows them"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/color/ink-manager-panel.tsx",
+      "in": "InkManagerPanel",
+      "kind": "ui",
+      "why": "one setting on each selected ink"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/color/swatch-model.ts",
+      "in": "moveToGroup",
+      "kind": "core",
+      "function": "paged.moveSwatchToGroup",
+      "missing": true,
+      "why": "a colour belongs to one group: takes it out of the old one, puts it in the new one"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/color/swatches-panel.tsx",
+      "in": "SwatchBrowser",
+      "kind": "core",
+      "function": "paged.moveSwatchToGroup",
+      "missing": true,
+      "why": "a new group from the selected swatches takes them out of their old groups"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/color/swatches-panel.tsx",
+      "in": "SwatchBrowser",
+      "kind": "ui",
+      "why": "one delete per selected swatch"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/data/generated-provenance.ts",
+      "in": "clearProvenanceMutation",
+      "kind": "ui",
+      "why": "takes the generated mark off each item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/data/template/template-panel.tsx",
+      "in": "AlternatesMaker",
+      "kind": "core",
+      "function": "paged.setTemplateField",
+      "missing": true,
+      "why": "declares alternates of a template field, each an item with its label"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/data/template/template-panel.tsx",
+      "in": "FieldEditor",
+      "kind": "core",
+      "function": "paged.setTemplateField",
+      "missing": true,
+      "why": "declares a template field: the policy label, the item's name and the XML tag; paged.templateFields only reads them"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/dev/schema-list-demo-panel.tsx",
+      "in": "SchemaListDemoPanel",
+      "kind": "ui",
+      "why": "the developer demo of a list field"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/geometry/corner-options.tsx",
+      "in": "CornerOptions",
+      "kind": "ui",
+      "why": "one corner style and radius on the linked corners of each selected item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/geometry/object-shape-section.tsx",
+      "in": "ObjectShapeSection",
+      "kind": "ui",
+      "why": "a live shape's parameters, one field writing several properties"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/geometry/object-transform-panel.tsx",
+      "in": "ObjectTransformPanel",
+      "kind": "ui",
+      "why": "resets each selected item's scale property"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/geometry/page-position.ts",
+      "in": "usePagePosition",
+      "kind": "core",
+      "function": "paged.transformItem",
+      "why": "moves, resizes, rotates and shears each selected item by its own plan of matrices"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/geometry/picture-fit.tsx",
+      "in": "PictureFit",
+      "kind": "ui",
+      "why": "one fitting on each selected picture frame"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/inspector/anchor-points-section.tsx",
+      "in": "AnchorPointsSection",
+      "kind": "core",
+      "function": "paged.alignAnchors",
+      "missing": true,
+      "why": "aligns anchors on their average line, and moves, converts and removes them; the engine has only the single anchor writes"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/inspector/anchor-points.ts",
+      "in": "pointBatch",
+      "kind": "helper",
+      "why": "wraps the anchor operations a panel planned"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/inspector/shape-suggestions-section.tsx",
+      "in": "ShapeSuggestionsSection",
+      "kind": "ui",
+      "why": "smooths each corner anchor of the shape, on the user's click"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/pages/create-guides-form.tsx",
+      "in": "CreateGuidesForm",
+      "kind": "core",
+      "function": "paged.createGuides",
+      "missing": true,
+      "why": "rows, columns and gutters fitted to the page or the margins"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/pages/delete-pages-dialog.tsx",
+      "in": "DeletePagesDialog",
+      "kind": "ui",
+      "why": "one deletePage per page the dialog names"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/pages/module/MasterDetails.tsx",
+      "in": "MasterDetails",
+      "kind": "core",
+      "function": "paged.replaceMaster",
+      "missing": true,
+      "why": "puts another master wherever this one is applied, then deletes it; paged.deleteMaster refuses a master in use"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/pages/module/MastersModule.tsx",
+      "in": "ApplyMaster",
+      "kind": "ui",
+      "why": "one master on each selected page"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/pages/module/page-verbs.ts",
+      "in": "insertPagesAfter",
+      "kind": "ui",
+      "why": "the same insertPage as often as asked"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/articles-panel.tsx",
+      "in": "ArticleEdits",
+      "kind": "ui",
+      "why": "adds each selected item to the article"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
+      "in": "BookmarkDetail",
+      "kind": "core",
+      "function": "paged.setBookmarkDestination",
+      "why": "deletes the bookmark and makes it again on the new page, and so only one with nothing under it; the engine re-aims any bookmark in place"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
+      "in": "BookmarkDetail",
+      "count": 2,
+      "kind": "ui",
+      "why": "one rename or one delete"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
+      "in": "BookmarkThisView",
+      "kind": "ui",
+      "why": "one createBookmark"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/bookmarks-panel.tsx",
+      "in": "apply",
+      "kind": "helper",
+      "why": "wraps the panel's operations"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/cross-references-panel.tsx",
+      "in": "ReferTo",
+      "kind": "ui",
+      "why": "the words before the reference and the reference, from one form"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/hyperlinks-panel.tsx",
+      "in": "LinkDetail",
+      "count": 2,
+      "kind": "ui",
+      "why": "the new destination on each link of the group, or one delete"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/hyperlinks-panel.tsx",
+      "in": "NewLink",
+      "kind": "ui",
+      "why": "one insertHyperlink"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/hyperlinks-panel.tsx",
+      "in": "apply",
+      "kind": "helper",
+      "why": "wraps the panel's operations"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/layer-objects.tsx",
+      "in": "dropMutation",
+      "kind": "ui",
+      "why": "a drop in the tree: the layer of each dragged item and its place in the stack"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/layer-objects.tsx",
+      "in": "flagMutation",
+      "kind": "ui",
+      "why": "locks or hides each item under a row"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/structure/layers-panel.tsx",
+      "in": "LayersView",
+      "kind": "ui",
+      "why": "one write per layer the gesture covers"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/styles/cell-styles-panel.tsx",
+      "in": "CellStylesPanel",
+      "kind": "core",
+      "function": "paged.createStyleFromSelection",
+      "missing": true,
+      "why": "makes a cell style from the cell's look and applies it"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/styles/staged-style-model.tsx",
+      "in": "stagedHost",
+      "kind": "door",
+      "why": "the object model of the style options: passes on what its fields write"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/styles/table-style-apply.tsx",
+      "in": "applyTableStyleOps",
+      "kind": "ui",
+      "why": "applies the style and clears the overrides the user listed"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/tables/table-merge.tsx",
+      "in": "mergeMutation",
+      "kind": "core",
+      "function": "paged.mergeCells",
+      "missing": true,
+      "why": "joins the cells' texts in the first cell, then sets the span; paged.setCellSpan only sets the span"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/type/bullets-panel.tsx",
+      "in": "assignmentMutation",
+      "kind": "ui",
+      "why": "one list assignment on each paragraph of the selection"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/type/text-fields-panel.tsx",
+      "in": "SourceRule",
+      "kind": "ui",
+      "why": "a running header's source rule, the form's fields as one step"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/type/text-variables-panel.tsx",
+      "in": "definitionMutation",
+      "kind": "ui",
+      "why": "a text variable's definition, the form's fields as one step"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/panels/type/wrap-consequence.ts",
+      "in": "revertMutation",
+      "kind": "ui",
+      "why": "sets each item's earlier text wrap back"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/search/styles.ts",
+      "in": "applyStyleMutation",
+      "kind": "ui",
+      "why": "applies the style found to each selected item"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/style-review/review-host.ts",
+      "in": "reviewHost",
+      "kind": "door",
+      "why": "passes on the changes the style review approved"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/ui/useTextEditing.ts",
+      "in": "insertAt",
+      "kind": "ui",
+      "why": "typing over a selection: the delete and the insert"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/ui/useTextEditing.ts",
+      "in": "insertStyled",
+      "kind": "ui",
+      "why": "typing with a style chosen at the caret: the insert and the style"
+    },
+    {
+      "file": "apps/editor/apps/canvas/src/variants/variants.ts",
+      "in": "writePlan",
+      "kind": "ui",
+      "why": "the shared style and picture changes the user approved for a variant"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/actions/actions-context.tsx",
+      "in": "ActionsProvider",
+      "kind": "door",
+      "why": "the recorder's copy of the object model: passes on and records"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/actions/actions-context.tsx",
+      "in": "playerDeps",
+      "kind": "ui",
+      "why": "a recorded property write on each of its targets"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/actions/actions-door.ts",
+      "in": "toPagedScript",
+      "kind": "door",
+      "why": "writes the text of a script; builds no batch itself"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/ai/change-set.ts",
+      "in": "applyChangeSet",
+      "kind": "ui",
+      "why": "the proposed changes the user approved, one step"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/catalog/binding-hook.ts",
+      "in": "buildResolved",
+      "kind": "ui",
+      "why": "a field's value on each selected item"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/catalog/binding-hook.ts",
+      "in": "makeOnCommitMany",
+      "kind": "ui",
+      "why": "a field's value on each selected item"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/catalog/binding-hook.ts",
+      "in": "sendAsOne",
+      "kind": "helper",
+      "why": "wraps the writes a field planned"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/catalog/binding-providers.tsx",
+      "in": "useProviderFirstMutate",
+      "kind": "door",
+      "why": "passes on the operations its caller names"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/catalog/object-model.tsx",
+      "in": "useObjectProperty",
+      "count": 2,
+      "kind": "ui",
+      "why": "a field's value on each address it is bound to"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/catalog/property-provenance.ts",
+      "in": "clearPropertyMutation",
+      "kind": "ui",
+      "why": "one clear per property the field stands for"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/chrome/FillStrokeCluster.tsx",
+      "in": "FillStrokeCluster",
+      "kind": "ui",
+      "why": "fill and stroke trade places on each selected item"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/cockpit/canvas-frame/GuideDragController.tsx",
+      "in": "GuideDragController",
+      "kind": "core",
+      "function": "paged.moveGuideToPage",
+      "missing": true,
+      "why": "a guide dragged onto another page is inserted there and deleted here; paged.moveGuide stays on the page"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/demo/object-automation.ts",
+      "in": "buildObjectAutomation",
+      "kind": "door",
+      "why": "the automation surface: passes on the batch it is given"
+    },
+    {
+      "file": "apps/editor/packages/shell/src/state/commands/new-document.ts",
+      "in": "setupMutations",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.create",
+      "why": "builds the new document's pages, margins and columns from mutations; the engine has its own builder"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/artboards/model.ts",
+      "in": "rearrangeMutation",
+      "kind": "core",
+      "function": "paged.arrangeArtboards",
+      "missing": true,
+      "why": "lays the artboards out in rows with a gap"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/artboards/model.ts",
+      "in": "resizeArtboardMutation",
+      "kind": "core",
+      "function": "paged.resizeArtboard",
+      "missing": true,
+      "why": "resizes the page and puts it where the dragged edge asks"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/eyedropper-tool.ts",
+      "in": "createEyedropperHandler",
+      "kind": "ui",
+      "why": "the sampled look on what was clicked, with the tool's options"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/frame-options.ts",
+      "in": "withFrameFitting",
+      "count": 2,
+      "kind": "ui",
+      "why": "the frame tool's fitting option rides along with the frame it draws"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/free-transform-box.ts",
+      "in": "liveDistortBatchFor",
+      "kind": "ui",
+      "why": "the distort gesture: each item's matrix as dragged"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/gradient-feather-tool.ts",
+      "in": "createGradientFeatherHandler",
+      "kind": "ui",
+      "why": "the drag's angle and length on each selected item"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/gradient-tool.ts",
+      "in": "createGradientSwatchHandler",
+      "kind": "ui",
+      "why": "the drag's angle and length on each selected item"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/pencil-tool.ts",
+      "in": "createPencilHandler",
+      "kind": "ui",
+      "why": "the drawn path and its stroke"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/polygon-tool.ts",
+      "in": "livePolygonInsert",
+      "kind": "core",
+      "function": "paged.insertPolygon",
+      "missing": true,
+      "why": "a live polygon or star: the outline and its parameters"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/handlers/rectangle-tool.ts",
+      "in": "createRectangleHandler",
+      "kind": "ui",
+      "why": "a grid of frames drawn in one drag"
+    },
+    {
+      "file": "apps/editor/packages/tools/src/path-edit/direct-select-session.ts",
+      "in": "DirectSelectSession",
+      "kind": "ui",
+      "why": "the anchors and handles one drag moved"
+    },
+    {
+      "file": "modules/data/packages/data-bundle/src/doc-label.ts",
+      "in": "labelRider",
+      "kind": "door",
+      "why": "adds the session's label to the write it passes on"
+    },
+    {
+      "file": "modules/data/packages/data-bundle/src/object-model.ts",
+      "in": "defineBinding",
+      "kind": "door",
+      "why": "creates one binding through the object model"
+    },
+    {
+      "file": "modules/data/packages/data-bundle/src/panels/binding-inspector.tsx",
+      "in": "BindingInspector",
+      "kind": "ui",
+      "why": "deletes the binding shown"
+    },
+    {
+      "file": "modules/data/packages/data-bundle/src/property-session.ts",
+      "in": "propertyMethods",
+      "kind": "ui",
+      "why": "the bindings' labels, one per element, as the session holds them"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/files.ts",
+      "in": "pasteLowered",
+      "kind": "core",
+      "function": "paged.insertFormattedText",
+      "missing": true,
+      "why": "pours pasted RTF at the caret: its styles, its text and its formats"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/object-model.ts",
+      "in": "typedCommands",
+      "kind": "core",
+      "function": "paged.fillMergeFields",
+      "missing": true,
+      "why": "one value per merge field name on each of its uses"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/open.ts",
+      "in": "setFootnoteOptions",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all (the footnote options)"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/open.ts",
+      "in": "setGrowRules",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all (the pages that grow with the text)"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/place.ts",
+      "in": "placeInOneBatch",
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "places a Word or RTF file as text frames; the core function places pictures only"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/pour.ts",
+      "in": "applyStyleOpsReporting",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all (its styles)"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/pour.ts",
+      "in": "pourSteps",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/story/story-model.ts",
+      "in": "paragraphWrite",
+      "kind": "ui",
+      "why": "a paragraph field's value on each paragraph of the selection"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/template-fields.ts",
+      "in": "docTemplateFields",
+      "kind": "core",
+      "function": "paged.fillMergeFields",
+      "missing": true,
+      "why": "one value per merge field name on each of its uses"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/commands.ts",
+      "in": "runWordCommand",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.redefineStyle",
+      "missing": true,
+      "why": "Update to Match Selection and New Style from Selection: writes the text's format into a style"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/references.ts",
+      "in": "referencesActions",
+      "kind": "core",
+      "function": "paged.setPageSetup",
+      "missing": true,
+      "why": "a section's page size, margins and columns, and its text frame with them"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/review.tsx",
+      "in": "reviewCommands",
+      "kind": "ui",
+      "why": "Track Changes on, with the reviewer's name it needs"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
+      "in": "blankMasterLike",
+      "kind": "core",
+      "function": "paged.setSectionHeaders",
+      "missing": true,
+      "why": "a section's own first-page or even-page master, with empty header and footer frames"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
+      "in": "breakAtCaret",
+      "kind": "core",
+      "function": "paged.insertBreak",
+      "missing": true,
+      "why": "a new paragraph at the caret and its page, column or section break"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/word/structure.ts",
+      "in": "toggleOddEven",
+      "kind": "core",
+      "function": "paged.setSectionHeaders",
+      "missing": true,
+      "why": "different odd and even pages: the masters and the grow rule of each section"
+    },
+    {
+      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
+      "in": "anchoredFloat",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
+    },
+    {
+      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
+      "in": "buildDocumentMutations",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
+    },
+    {
+      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
+      "in": "buildTableCells",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
+    },
+    {
+      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
+      "in": "buildTextPour",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
+    },
+    {
+      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
+      "in": "textBoxOps",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/bar/anchor-bar.tsx",
+      "in": "moveAnchor",
+      "kind": "ui",
+      "why": "an anchor and its handles move together"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/bar/repeat-bar.tsx",
+      "in": "updateSelectedRepeat",
+      "kind": "ui",
+      "why": "the repeat's parameters the bar changed"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/appearance-legacy.ts",
+      "in": "releaseBatchFor",
+      "kind": "core",
+      "function": "paged.expandAppearance",
+      "why": "releases a stack kept in an older file's label"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/appearance-migrate.ts",
+      "in": "migrateAppearanceStacks",
+      "count": 2,
+      "kind": "undecided",
+      "why": "moves the appearance stacks of older files out of their labels, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/appearance.ts",
+      "in": "commitAppearance",
+      "kind": "ui",
+      "why": "one item's edited appearance"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/appearance.ts",
+      "in": "commitAppearancePlans",
+      "kind": "helper",
+      "why": "wraps the appearance writes it is given"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/batch-handles.ts",
+      "in": "batchMutationFor",
+      "kind": "helper",
+      "why": "the module's batch wrapper"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/batch-handles.ts",
+      "in": "oneBatchFor",
+      "kind": "helper",
+      "why": "the module's batch wrapper, nested batches flattened"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/blend.ts",
+      "in": "blendBatchFor",
+      "kind": "core",
+      "function": "paged.makeBlend",
+      "missing": true,
+      "why": "inserts the steps between two objects, links and groups them"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/blend.ts",
+      "in": "blendExpandBatchFor",
+      "kind": "core",
+      "function": "paged.releaseBlend",
+      "missing": true,
+      "why": "keeps the steps as artwork and drops the links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/blend.ts",
+      "in": "blendReleaseBatchFor",
+      "kind": "core",
+      "function": "paged.releaseBlend",
+      "missing": true,
+      "why": "removes the steps and the links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/brushes.ts",
+      "in": "rewriteStacks",
+      "kind": "ui",
+      "why": "writes each selected item's stroke stack, one step for the selection"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
+      "in": "makeCompoundBatchFor",
+      "kind": "core",
+      "function": "paged.makeCompoundPath",
+      "missing": true,
+      "why": "joins the selected outlines into one path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
+      "in": "releaseBatchForAll",
+      "kind": "core",
+      "function": "paged.releaseCompoundPath",
+      "missing": true,
+      "why": "the pieces and their look, for every selected compound"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
+      "in": "releaseInsertBatchFor",
+      "kind": "core",
+      "function": "paged.releaseCompoundPath",
+      "missing": true,
+      "why": "one path per contour"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
+      "in": "releasePaintBatchFor",
+      "kind": "core",
+      "function": "paged.releaseCompoundPath",
+      "missing": true,
+      "why": "the compound's look on each piece"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/create-outlines.ts",
+      "in": "applyCreateOutlines",
+      "kind": "core",
+      "function": "paged.createOutlines",
+      "missing": true,
+      "why": "every selected text frame, one step"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/create-outlines.ts",
+      "in": "createOutlinesBatchFor",
+      "kind": "core",
+      "function": "paged.createOutlines",
+      "missing": true,
+      "why": "a frame's glyphs as paths, grouped, in the frame's place; paged.read(\"text-outlines\") only answers them"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/distort-shared.ts",
+      "in": "writeDistorted",
+      "kind": "core",
+      "function": "paged.distortPath",
+      "missing": true,
+      "why": "writes the outlines puppet warp and liquify computed"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
+      "in": "expandAppearance",
+      "kind": "ui",
+      "why": "one expandAppearance per selected item"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
+      "in": "expandEnvelope",
+      "kind": "core",
+      "function": "paged.expandAppearance",
+      "why": "expands the envelope only and keeps the item's other effects; the core function expands all"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
+      "in": "makeWithMesh",
+      "kind": "ui",
+      "why": "the same flat mesh on each selected item"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
+      "in": "makeWithTopObject",
+      "kind": "core",
+      "function": "paged.makeEnvelope",
+      "missing": true,
+      "why": "bends the selection into the outline of its top item, which it takes away"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
+      "in": "makeWithWarp",
+      "kind": "ui",
+      "why": "the same warp on each selected item"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
+      "in": "send",
+      "kind": "helper",
+      "why": "wraps the envelope operations it is given"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/fill-gradient.ts",
+      "in": "applyFillGradientPreset",
+      "kind": "ui",
+      "why": "the preset's swatches and gradient, and the fill of each selected item"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/generative.ts",
+      "in": "textToVectorByImage",
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "makes the frame and puts the generated picture in it, before it is traced"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
+      "in": "applyGraphicStyleBatchFor",
+      "kind": "core",
+      "function": "paged.applyGraphicStyle",
+      "missing": true,
+      "why": "the style's look and its link on an item; the styles live in the module's part"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
+      "in": "commitStyleLinks",
+      "kind": "helper",
+      "why": "wraps the style links it is given"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
+      "in": "linkAll",
+      "kind": "core",
+      "function": "paged.applyGraphicStyle",
+      "missing": true,
+      "why": "every item given takes the style's look and link"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
+      "in": "linkGraphicStyle",
+      "kind": "core",
+      "function": "paged.applyGraphicStyle",
+      "missing": true,
+      "why": "one item takes the style's look and link"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
+      "in": "traceBatchFor",
+      "kind": "core",
+      "function": "paged.traceImage",
+      "missing": true,
+      "why": "the whole trace, or a new trace in the old one's place"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
+      "in": "traceFinishBatchFor",
+      "kind": "core",
+      "function": "paged.traceImage",
+      "missing": true,
+      "why": "the regions' fills, record and group"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
+      "in": "traceInsertBatchFor",
+      "kind": "core",
+      "function": "paged.traceImage",
+      "missing": true,
+      "why": "the traced regions as paths"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/insert-shapes.ts",
+      "in": "insertTablesMutationFor",
+      "kind": "ui",
+      "why": "a grid tool's lines, one insertPath each"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/join-average.ts",
+      "in": "applyClosePath",
+      "kind": "ui",
+      "why": "one closePath per selected path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/join-average.ts",
+      "in": "endpointMovesMutationFor",
+      "kind": "core",
+      "function": "paged.averageAnchors",
+      "missing": true,
+      "why": "brings end points together"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/knife.ts",
+      "in": "applyKnife",
+      "kind": "core",
+      "function": "paged.cutPath",
+      "missing": true,
+      "why": "takes the measuring strip out when it could not be undone"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/knife.ts",
+      "in": "knifeBatchFor",
+      "kind": "core",
+      "function": "paged.cutPath",
+      "missing": true,
+      "why": "cuts every item under the drawn line; paged.splitPath takes the finished pieces"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/knife.ts",
+      "in": "knifeStripBatchFor",
+      "kind": "core",
+      "function": "paged.cutPath",
+      "missing": true,
+      "why": "the strip that measures where the knife cuts, undone again"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-corners.ts",
+      "in": "cornerStyleMutationFor",
+      "kind": "ui",
+      "why": "one corner style and radius on the four corners"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint-gaps.ts",
+      "in": "applyCloseLivePaintGap",
+      "kind": "core",
+      "function": "paged.makeLivePaint",
+      "missing": true,
+      "why": "closes a gap with an invisible path and adds it to the group"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
+      "in": "livePaintBatchFor",
+      "kind": "core",
+      "function": "paged.makeLivePaint",
+      "missing": true,
+      "why": "the whole fill, or a new one in the old one's place"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
+      "in": "livePaintDeleteBatchFor",
+      "kind": "core",
+      "function": "paged.releaseLivePaint",
+      "missing": true,
+      "why": "deletes the painted faces"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
+      "in": "livePaintFinishBatchFor",
+      "kind": "core",
+      "function": "paged.makeLivePaint",
+      "missing": true,
+      "why": "the faces' fills, records and group"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
+      "in": "livePaintInsertBatchFor",
+      "kind": "core",
+      "function": "paged.makeLivePaint",
+      "missing": true,
+      "why": "the painted faces as paths"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
+      "in": "livePaintMemberBatchFor",
+      "kind": "core",
+      "function": "paged.makeLivePaint",
+      "missing": true,
+      "why": "the group's record on each member"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/live-paint.ts",
+      "in": "livePaintReleaseBatchFor",
+      "kind": "core",
+      "function": "paged.releaseLivePaint",
+      "missing": true,
+      "why": "drops the group's records"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/objects-on-path.ts",
+      "in": "objectsOnPathBatchFor",
+      "kind": "core",
+      "function": "paged.putObjectsOnPath",
+      "missing": true,
+      "why": "spaces the objects along a path and links them to it"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/objects-on-path.ts",
+      "in": "objectsOnPathExpandBatchFor",
+      "kind": "core",
+      "function": "paged.releaseObjectsFromPath",
+      "missing": true,
+      "why": "keeps the objects in place and drops the links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/objects-on-path.ts",
+      "in": "objectsOnPathReleaseBatchFor",
+      "kind": "core",
+      "function": "paged.releaseObjectsFromPath",
+      "missing": true,
+      "why": "puts the objects back where they were"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/path-ops.ts",
+      "in": "commitEach",
+      "kind": "ui",
+      "why": "one engine operation per selected path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/path-ops.ts",
+      "in": "oneMutationFor",
+      "kind": "helper",
+      "why": "wraps one operation per selected path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/path-ops.ts",
+      "in": "simplifyMutationFor",
+      "kind": "ui",
+      "why": "one simplifyPath per selected path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/path-tools.ts",
+      "in": "applyJoinScrub",
+      "kind": "core",
+      "function": "paged.joinPathsAt",
+      "missing": true,
+      "why": "trims two path ends to where they cross and joins them; paged.joinPaths joins the ends as they are"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/path-tools.ts",
+      "in": "applyPathErase",
+      "kind": "core",
+      "function": "paged.erasePath",
+      "missing": true,
+      "why": "cuts away what the brush passed over"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/path-tools.ts",
+      "in": "applyReshapeTable",
+      "kind": "ui",
+      "why": "the anchors one drag moved"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
+      "in": "patternBatchFor",
+      "kind": "core",
+      "function": "paged.makePattern",
+      "missing": true,
+      "why": "the pattern's copies, links and group"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
+      "in": "patternDeleteBatchFor",
+      "kind": "core",
+      "function": "paged.releasePattern",
+      "missing": true,
+      "why": "deletes the pattern's copies"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
+      "in": "patternReleaseBatchFor",
+      "kind": "core",
+      "function": "paged.releasePattern",
+      "missing": true,
+      "why": "drops the pattern's links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
+      "in": "insertOnPlane",
+      "kind": "core",
+      "function": "paged.setPerspective",
+      "missing": true,
+      "why": "a shape drawn on a plane of the grid"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
+      "in": "runReleaseFromPerspective",
+      "kind": "core",
+      "function": "paged.releasePerspective",
+      "missing": true,
+      "why": "drops the plane's links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/perspective.ts",
+      "in": "writeOnPlane",
+      "kind": "core",
+      "function": "paged.setPerspective",
+      "missing": true,
+      "why": "projects artwork onto a plane of the grid"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/rasterize.ts",
+      "in": "rasterizeBatchFor",
+      "kind": "core",
+      "function": "paged.rasterizeItems",
+      "missing": true,
+      "why": "puts a picture of the selection in the selection's place"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/recolor.ts",
+      "in": "recolorBatchFor",
+      "kind": "core",
+      "function": "paged.recolorArtwork",
+      "missing": true,
+      "why": "new colours for every paint of the selection, gradients and stacks included"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/repeat.ts",
+      "in": "repeatBatchFor",
+      "kind": "core",
+      "function": "paged.makeRepeat",
+      "missing": true,
+      "why": "a radial, grid or mirror repeat: the copies, links, clip and group"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/repeat.ts",
+      "in": "repeatExpandBatchFor",
+      "kind": "core",
+      "function": "paged.releaseRepeat",
+      "missing": true,
+      "why": "keeps the copies as artwork and drops the links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/repeat.ts",
+      "in": "repeatReleaseBatchFor",
+      "kind": "core",
+      "function": "paged.releaseRepeat",
+      "missing": true,
+      "why": "deletes the copies and the links"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/reverse-path.ts",
+      "in": "reversePathBatchFor",
+      "kind": "core",
+      "function": "paged.reversePath",
+      "missing": true,
+      "why": "writes the path's anchors back in the other direction"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/shape-build.ts",
+      "in": "shapeBuildBatchFor",
+      "kind": "core",
+      "function": "paged.buildShapes",
+      "missing": true,
+      "why": "the shape builder: cuts, unites and deletes the faces the user drew over"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/star-flare.ts",
+      "in": "flareBatchFor",
+      "kind": "core",
+      "function": "paged.insertFlare",
+      "missing": true,
+      "why": "a flare's halo, rays, rings and centre as paths"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/symbolism.ts",
+      "in": "symbolismBatchFor",
+      "kind": "core",
+      "function": "paged.editSymbolSet",
+      "missing": true,
+      "why": "what the symbol tools sprayed, moved, tinted or removed"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-engine.ts",
+      "in": "engineBreakSymbolLinks",
+      "kind": "ui",
+      "why": "one breakSymbolLink per selected instance"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-engine.ts",
+      "in": "engineReplaceSymbol",
+      "kind": "core",
+      "function": "paged.replaceSymbol",
+      "missing": true,
+      "why": "another symbol in each selected instance's place"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-engine.ts",
+      "in": "engineResetSymbolTransforms",
+      "kind": "ui",
+      "why": "one transform write per selected instance"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-migrate.ts",
+      "in": "migrateSymbolLibrary",
+      "count": 2,
+      "kind": "undecided",
+      "why": "turns the symbols older files keep in the module's part into engine symbols, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/symbols.ts",
+      "in": "symbolFinishBatchFor",
+      "kind": "undecided",
+      "why": "paints the pieces of an older file's symbol; belongs to the migration of the symbol library"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/text-on-path.ts",
+      "in": "textOnPathAttachBatchFor",
+      "kind": "core",
+      "function": "paged.attachTextToPath",
+      "why": "attaches the text and writes the module's copy of the link into the label"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/text-on-path.ts",
+      "in": "textOnPathDetachBatchFor",
+      "kind": "core",
+      "function": "paged.detachTextFromPath",
+      "why": "detaches the text and clears the module's copy of the link"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/commands/width-profile.ts",
+      "in": "applyWidthProfile",
+      "kind": "ui",
+      "why": "the engine's variable-width outline on each selected path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/anchors.ts",
+      "in": "mutationFor",
+      "kind": "ui",
+      "why": "the anchor tool's click: the new point, with the curve kept"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
+      "in": "commitBlobBrush",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.paintStroke",
+      "missing": true,
+      "why": "the same, united with the selected item of the same fill"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
+      "in": "commitEraserBrush",
+      "kind": "core",
+      "function": "paged.eraseStroke",
+      "missing": true,
+      "why": "subtracts the brushed band from each selected path"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
+      "in": "commitLiveStroke",
+      "kind": "ui",
+      "why": "the drawn path with a live brush stroke"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
+      "in": "commitPaintbrush",
+      "kind": "core",
+      "function": "paged.paintStroke",
+      "missing": true,
+      "why": "the drawn path outlined at the pen's widths and filled"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
+      "in": "mutateBatch",
+      "kind": "helper",
+      "why": "wraps the brush operations it is given"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/envelope-mesh.ts",
+      "in": "createEnvelopeMeshHandler",
+      "kind": "ui",
+      "why": "the envelope's mesh as dragged"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/oval-stand-ins.ts",
+      "in": "ovalStandInBatchFor",
+      "kind": "core",
+      "function": "paged.convertToPath",
+      "missing": true,
+      "why": "paths in place of ovals for the planar read, undone again"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/oval-stand-ins.ts",
+      "in": "ovalStandIns",
+      "kind": "core",
+      "function": "paged.convertToPath",
+      "missing": true,
+      "why": "takes the stand-ins out when they could not be undone"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/handlers/repeat.ts",
+      "in": "commitRepeatSteer",
+      "kind": "ui",
+      "why": "the repeat's parameters the handle changed"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/io/vector-files.ts",
+      "in": "epsPlacementFor",
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "makes the frame and puts the EPS picture in it"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/object-model/template-fields.ts",
+      "in": "graphicStyleKind",
+      "kind": "ui",
+      "why": "one style on each item of the template field"
+    },
+    {
+      "file": "modules/draw/packages/draw-bundle/src/object-model/typed-commands.ts",
+      "in": "TWINS",
+      "count": 2,
+      "kind": "ui",
+      "why": "deletes the one item the command names"
+    },
+    {
+      "file": "modules/image/glue/src/object-model/contribute.ts",
+      "in": "nativeHandlers",
+      "count": 5,
+      "kind": "ui",
+      "why": "one layer, mask, smart object or adjustment through the module's object model"
+    },
+    {
+      "file": "modules/image/glue/src/object-model/template-fields.ts",
+      "in": "adjustmentPresetKind",
+      "count": 2,
+      "kind": "ui",
+      "why": "a preset's values on the field's adjustment layer"
+    },
+    {
+      "file": "modules/image/glue/src/session-store.ts",
+      "in": "commitRevision",
+      "kind": "core",
+      "function": "paged.commitImageEdit",
+      "missing": true,
+      "why": "the baked pixels and the marker that names the stored session"
+    },
+    {
+      "file": "modules/publish/packages/pdf-bundle/src/io/comments.ts",
+      "in": "importPdfComments",
+      "kind": "core",
+      "function": "paged.open",
+      "why": "a PDF's comments, placed on the imported pages; the engine opens no PDF yet"
+    },
+    {
+      "file": "modules/publish/packages/pdf-bundle/src/vectors/place-page.ts",
+      "in": "placePage",
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "makes the frame and puts one page of a PDF in it"
+    },
+    {
+      "file": "modules/publish/packages/pdf-bundle/src/vectors/place.ts",
+      "in": "commit",
+      "kind": "helper",
+      "why": "wraps the operations it is given"
+    },
+    {
+      "file": "modules/publish/packages/pdf-bundle/src/vectors/place.ts",
+      "in": "pasteLowered",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "puts a PDF page in as vectors and text; the core function places it as a picture only"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/comments-model.ts",
+      "in": "createSheetComments",
+      "kind": "ui",
+      "why": "mirrors the workbook's comment threads into the document"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
+      "in": "lowerChartToFrame",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.placeSheetChart",
+      "missing": true,
+      "why": "draws a workbook's chart as page items, or draws it again in the old one's place"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
+      "in": "pourLabels",
+      "kind": "core",
+      "function": "paged.placeSheetChart",
+      "missing": true,
+      "why": "the chart's texts, for a host that cannot name what a batch makes"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
+      "in": "removePlacedChart",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.placeSheetChart",
+      "missing": true,
+      "why": "deletes the placed chart's elements"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "applyTableRefresh",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.refreshSheetTables",
+      "missing": true,
+      "why": "writes what changed in the workbook into the placed table"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "deleteTables",
+      "kind": "core",
+      "function": "paged.refreshSheetTables",
+      "missing": true,
+      "why": "deletes the tables a shorter range no longer needs"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "lowerAreasToFrames",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "several ranges, a frame each"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "lowerPhased",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding, for a host that cannot name what a batch makes"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "lowerSelectionToFrame",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "paginateInOneCall",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "a long range as one table per frame of the chain"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "placeInOneCall",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "pourCellContent",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
+      "in": "replaceLoweredTable",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.refreshSheetTables",
+      "missing": true,
+      "why": "a new table in the place of one that cannot be refreshed"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/panels/chart-style-section.tsx",
+      "in": "commit",
+      "kind": "ui",
+      "why": "the chart style fields the user changed"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/session.ts",
+      "in": "createWorkbookSession",
+      "kind": "ui",
+      "why": "creates the paragraph styles the workbook's cell styles map to, on the user's command"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/template-fields.ts",
+      "in": "contributeSheetTemplateFields",
+      "kind": "ui",
+      "why": "the cells of one template field"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-bundle/src/version-commit.ts",
+      "in": "commitVersion",
+      "kind": "core",
+      "function": "paged.setSheetCells",
+      "missing": true,
+      "why": "a workbook edit: the placed tables it changes and the label naming the stored version"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-host-model/src/chart.ts",
+      "in": "chartGeometryToMutations",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.placeSheetChart",
+      "missing": true,
+      "why": "the chart's shapes as page items"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-host-model/src/lower-to-mutations.ts",
+      "in": "lowerToMutations",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "a sheet range as tabbed text with drawn rules"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-host-model/src/lower-to-table.ts",
+      "in": "tableCellOps",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "the cells' texts"
+    },
+    {
+      "file": "modules/sheet/packages/sheet-host-model/src/lower-to-table.ts",
+      "in": "tableContentBatch",
+      "kind": "core",
+      "function": "paged.placeSheetRange",
+      "missing": true,
+      "why": "the cells' texts, spans, fills and edges"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/charts-model.ts",
+      "in": "redrawChart",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.redrawSlideChart",
+      "missing": true,
+      "why": "draws a chart again after its data changed, in every place it is shown"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/comments-model.ts",
+      "in": "CommentsStore",
+      "count": 2,
+      "kind": "core",
+      "function": "paged.insertCommentThread",
+      "why": "the imported comments, and a new one, as threads on their slides"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/comments-model.ts",
+      "in": "migrate",
+      "kind": "undecided",
+      "why": "moves an older deck's comments out of the module's part, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/design.ts",
+      "in": "DesignStore",
+      "kind": "core",
+      "function": "paged.applySlideTheme",
+      "missing": true,
+      "why": "the theme's colours and fonts through swatches, styles, masters and slides; paged.setTheme writes the theme only"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/format-painter.ts",
+      "in": "pasteFormat",
+      "kind": "ui",
+      "why": "the copied look on what was clicked"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
+      "in": "changeLayoutMutation",
+      "kind": "core",
+      "function": "paged.setSlideLayout",
+      "missing": true,
+      "why": "moves the slide's placeholders to the new layout's and adds the missing ones"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
+      "in": "deletePlaceholderMutation",
+      "kind": "core",
+      "function": "paged.deletePlaceholder",
+      "missing": true,
+      "why": "every element the placeholder is drawn as"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
+      "in": "insertPlaceholderMutation",
+      "kind": "core",
+      "function": "paged.insertPlaceholder",
+      "missing": true,
+      "why": "a frame, its prompt and its label on a layout"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
+      "in": "newSlideMutation",
+      "kind": "core",
+      "function": "paged.newSlide",
+      "missing": true,
+      "why": "a page of a layout with its placeholders ready to fill"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
+      "in": "placeholderStyleMutation",
+      "kind": "core",
+      "function": "paged.setPlaceholderStyle",
+      "missing": true,
+      "why": "a layout placeholder's text format, and the slides that still inherit it"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/masters-model.ts",
+      "in": "resetSlideMutation",
+      "kind": "core",
+      "function": "paged.resetSlide",
+      "missing": true,
+      "why": "puts the placeholders back where the layout has them"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/media.ts",
+      "in": "insertMedia",
+      "kind": "core",
+      "function": "paged.insertMedia",
+      "missing": true,
+      "why": "a sound or video with its poster, centred at its size"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/object-model.ts",
+      "in": "contributeSlideObjectModel",
+      "kind": "core",
+      "function": "paged.duplicatePage",
+      "why": "duplicates the page and moves the copy behind its source, where the engine already puts it"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/pictures.ts",
+      "in": "insertPicture",
+      "kind": "core",
+      "function": "paged.placeFile",
+      "why": "makes the frame at the picture's size and puts the picture in it"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/preset-migration.ts",
+      "in": "liftMutation",
+      "kind": "undecided",
+      "why": "lifts the shape presets of older decks out of their labels, on opening in the editor. No other surface migrates them; whether the engine's loader should is open"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/sections.ts",
+      "in": "removeSectionMutation",
+      "kind": "core",
+      "function": "paged.removeSlideSection",
+      "missing": true,
+      "why": "a section with its slides; without them its slides join the section before"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/show/contribute.ts",
+      "in": "timingsMutation",
+      "kind": "ui",
+      "why": "the rehearsed time on each slide"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/slides-model.ts",
+      "in": "deleteMutation",
+      "kind": "core",
+      "function": "paged.deleteSlide",
+      "missing": true,
+      "why": "hands the section a slide starts to the next slide; paged.deletePage loses it"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/smartart.ts",
+      "in": "setPointText",
+      "kind": "core",
+      "function": "paged.setSmartArtText",
+      "missing": true,
+      "why": "one point's text in every shape that shows it, its paragraph count kept"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/views/slide-sorter.tsx",
+      "in": "makeSlideSorter",
+      "kind": "ui",
+      "why": "one write per selected slide"
+    },
+    {
+      "file": "modules/slide/packages/slide-bundle/src/views/slide-sorter.tsx",
+      "in": "moveManyMutation",
+      "kind": "ui",
+      "why": "one movePage per slide of the dragged block"
+    },
+    {
+      "file": "modules/web/packages/web-bundle/src/bake-to-document.ts",
+      "in": "applyBake",
+      "kind": "core",
+      "function": "paged.bakeWebFrame",
+      "missing": true,
+      "why": "a web page as native text, shapes, pictures and swatches"
+    },
+    {
+      "file": "modules/web/packages/web-bundle/src/insert.ts",
+      "in": "insertWebFrame",
+      "kind": "core",
+      "function": "paged.insertWebFrame",
+      "missing": true,
+      "why": "a frame and the label that carries its source"
+    },
+    {
+      "file": "modules/web/packages/web-bundle/src/object-model.ts",
+      "in": "typedCommands",
+      "kind": "core",
+      "function": "paged.insertWebFrame",
+      "missing": true,
+      "why": "a frame and the label that carries its source"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/core-objects-v70.ts",
+      "in": "createCoreObjectsV70",
+      "kind": "door",
+      "why": "the object model itself: turns a caller's operations into one batch"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/doors-comments.ts",
+      "in": "createCommentsSurface",
+      "kind": "door",
+      "why": "the host's comments door: one comment operation in a batch that names what it makes"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/host-impl.ts",
+      "in": "createBundleHost",
+      "kind": "door",
+      "why": "the host itself: passes on a plugin's batch"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/host-impl.ts",
+      "in": "createBundleHost",
+      "kind": "undecided",
+      "why": "the rule which paragraphs and characters a format write covers; the editor's format commands hold a second copy of it. Whether the engine should own the rule is open"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/object-registry.ts",
+      "in": "createObjectRegistry",
+      "count": 2,
+      "kind": "door",
+      "why": "the object model itself: passes on a caller's batch"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/script-bridge.ts",
+      "in": "answerHostObjectsRound",
+      "count": 2,
+      "kind": "door",
+      "why": "passes on the batch a script sent"
+    },
+    {
+      "file": "platform/extensions/packages/plugin-sdk/src/value-edit.ts",
+      "in": "editValue",
+      "kind": "door",
+      "why": "one value write through the object model"
+    },
+    {
+      "file": "platform/shared/ai/src/guide.ts",
+      "in": "AUTHORING_GUIDE",
+      "kind": "door",
+      "why": "the text of the authoring guide; builds no batch"
+    },
+    {
+      "file": "platform/shared/ai/src/guide.ts",
+      "in": "ok",
+      "kind": "door",
+      "why": "the text of the authoring guide; builds no batch"
+    },
+    {
+      "file": "platform/shared/helpers/src/graphic-default.ts",
+      "in": "withGraphicPaint",
+      "kind": "ui",
+      "why": "a drawn shape takes the graphic default's paint"
+    },
+    {
+      "file": "platform/shared/helpers/src/sampled-style.ts",
+      "in": "applySampledStyle",
+      "kind": "ui",
+      "why": "the sampled look on each target"
+    },
+    {
+      "file": "platform/shared/vector-geometry/src/star.ts",
+      "in": "liveStarMutationFor",
+      "kind": "core",
+      "function": "paged.insertPolygon",
+      "missing": true,
+      "why": "a live star: the outline and its parameters"
+    },
+    {
+      "file": "platform/shared/vector-tools/src/direct-select-machine.ts",
+      "in": "directSelectMutation",
+      "kind": "ui",
+      "why": "the anchors and handles one drag moved"
+    },
+    {
+      "file": "platform/shared/vector-tools/src/path-edit-ops.ts",
+      "in": "pathEditBatch",
+      "kind": "helper",
+      "why": "wraps the anchor operations of one path"
+    },
+    {
+      "file": "platform/shared/vector-tools/src/path-edit-ops.ts",
+      "in": "targetedPathEditBatch",
+      "kind": "helper",
+      "why": "wraps the anchor operations of one or more paths"
+    },
+    {
+      "file": "platform/shared/vector-tools/src/pen-machine.ts",
+      "in": "penPlanMutation",
+      "kind": "ui",
+      "why": "the pen's click or drag on a path"
+    },
+    {
+      "file": "platform/shared/vector-tools/src/scissors.ts",
+      "in": "scissorsMutation",
+      "kind": "core",
+      "function": "paged.cutPathAt",
+      "missing": true,
+      "why": "a new anchor where the click landed, then the cut; paged.pathOpenAt cuts at an anchor"
+    }
+  ]
+}
