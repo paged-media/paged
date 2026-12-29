@@ -192,6 +192,7 @@ fn an_update_batched_after_an_edit_lists_the_edit() {
                 story_id: toc::story_id("Contents"),
             },
         ],
+        label: None,
     })
     .expect("batch");
     let entries = toc_story(&m);

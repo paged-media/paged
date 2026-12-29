@@ -584,6 +584,6 @@ impl CanvasModel {
                 cell,
             });
         }
-        Some(Ok(Mutation::Batch { ops }))
+        Some(Ok(Mutation::Batch { ops, label: None }))
     }
 }

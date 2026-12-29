@@ -1063,3 +1063,10 @@
 //     Mutation `formatInsertedText` puts the formatting on text just inserted.
 //   - `UndoApplied.textSelection` and `RedoApplied.textSelection`: the text the step changed.
 //   Additive.
+// v93 — a group carries its name (engine ADR 1030, amendment), riding the v93 bump:
+//   - Mutation `batch { ops, label? }`: the name of its undo step, in the caller's words.
+//     Without one the step is named after what the children do together. Additive.
+//   - `WithdrawStep { appliedSeq }`: undo the caller's own last step and drop it from the
+//     history. Reply `UndoApplied` or `MutationFailed { NotAmendable }`. Additive.
+//   - `StartHistory`: the document as it is now is how it was made; every step is dropped.
+//     Reply `UndoLog`, empty. Additive.

@@ -330,6 +330,7 @@ fn batch_mixing_text_and_frame_ops_applies_as_one_undo_step() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect("a mixed batch applies");
 
@@ -374,6 +375,7 @@ fn mixed_batch_rolls_back_when_a_child_fails() {
                     cell: None,
                 },
             ],
+            label: None,
         })
         .expect_err("the batch must fail");
 

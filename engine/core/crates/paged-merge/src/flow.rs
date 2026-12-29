@@ -161,7 +161,7 @@ fn apply(
     what: &str,
 ) -> Result<Vec<MintedElement>, String> {
     model
-        .apply_mutation(&Mutation::Batch { ops })
+        .apply_mutation(&Mutation::Batch { ops, label: None })
         .map(|o| o.minted)
         .map_err(|e| format!("{what}: {e}"))
 }

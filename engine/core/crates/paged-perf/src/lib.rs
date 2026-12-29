@@ -352,7 +352,13 @@ pub fn build(photo_px: u32) -> Workload {
             bytes: Some(photo(i as u32, photo_px, photo_px * 2 / 3).into()),
         })
         .collect();
-    apply(&mut model, Mutation::Batch { ops: photos });
+    apply(
+        &mut model,
+        Mutation::Batch {
+            ops: photos,
+            label: None,
+        },
+    );
 
     Workload {
         model,

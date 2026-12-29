@@ -305,7 +305,7 @@ pub fn plan_import(
     low.report.items = low.items;
     let _ = items;
     SvgImportPlan {
-        mutation: (low.items > 0).then_some(Mutation::Batch { ops }),
+        mutation: (low.items > 0).then_some(Mutation::Batch { ops, label: None }),
         report: low.report,
         width: w,
         height: h,

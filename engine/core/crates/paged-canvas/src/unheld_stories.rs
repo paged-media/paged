@@ -210,7 +210,7 @@ pub(crate) fn stories_deleted_with(doc: &Document, mutation: &Mutation) -> Vec<S
             with_story: true,
         } => stories_of_item(doc, frame_id),
         Mutation::OnMaster { mutation, .. } => stories_deleted_with(doc, mutation),
-        Mutation::Batch { ops } => ops
+        Mutation::Batch { ops, .. } => ops
             .iter()
             .flat_map(|m| stories_deleted_with(doc, m))
             .collect(),

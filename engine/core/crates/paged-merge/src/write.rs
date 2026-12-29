@@ -227,7 +227,7 @@ pub fn merge_batch(plan: &MergePlan, template: &MergeTemplate, o: &WriteOptions<
         }
     }
     ops.extend(content(plan, template, &pages, o));
-    Mutation::Batch { ops }
+    Mutation::Batch { ops, label: None }
 }
 
 /// Every record's frames, text, formatting, images and labels, on
@@ -436,7 +436,7 @@ mod tests {
 
     fn ops(m: Mutation) -> Vec<Mutation> {
         match m {
-            Mutation::Batch { ops } => ops,
+            Mutation::Batch { ops, .. } => ops,
             other => vec![other],
         }
     }

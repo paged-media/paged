@@ -524,6 +524,7 @@ fn a_table_replaced_after_a_paged_reopen_exports_without_loss() {
                     paragraph: None,
                 },
             ],
+            label: None,
         })
         .expect("replace");
     let new = model

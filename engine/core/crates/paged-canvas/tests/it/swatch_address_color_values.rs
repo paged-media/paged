@@ -107,6 +107,7 @@ fn ids_unknown_addresses_and_batches_behave() {
             path: PropertyPath::FrameStrokeColor,
             value: Value::ColorRef(Some("swatch:Color/Black".into())),
         }],
+        label: None,
     })
     .expect("batch");
     assert_eq!(

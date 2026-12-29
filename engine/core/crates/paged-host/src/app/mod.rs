@@ -321,6 +321,10 @@ impl App {
         })?;
         let handle = crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
         apply_layout(&mut session, &handle, spec)?;
+        // How the document was made is no step of its history (engine ADR
+        // 1030, amendment): Undo does not take its margins away.
+        let reply = session.send(MainToWorkerKind::StartHistory)?;
+        crate::expect_reply!(reply, WorkerToMainKind::UndoLog { .. } => (), "start history")?;
         let name = self.untitled_name();
         Ok(self.adopt(session, name, None, assets))
     }

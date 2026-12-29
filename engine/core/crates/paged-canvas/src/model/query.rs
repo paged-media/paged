@@ -203,7 +203,7 @@ impl CanvasModel {
                 path: *path,
                 value,
             }),
-            Mutation::Batch { ops } => {
+            Mutation::Batch { ops, label } => {
                 let fixed: Vec<Option<Mutation>> =
                     ops.iter().map(|m| self.normalize_color_refs(m)).collect();
                 if fixed.iter().all(Option::is_none) {
@@ -215,6 +215,7 @@ impl CanvasModel {
                         .zip(fixed)
                         .map(|(m, f)| f.unwrap_or_else(|| m.clone()))
                         .collect(),
+                    label: label.clone(),
                 })
             }
             _ => None,

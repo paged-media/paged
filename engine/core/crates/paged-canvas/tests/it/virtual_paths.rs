@@ -817,6 +817,7 @@ fn a_set_inside_a_batch_takes_a_handle_and_is_one_undo_step() {
                 value: Value::Text("Batch probe".into()),
             },
         ],
+        label: None,
     };
     let frames_before = m
         .scene()
