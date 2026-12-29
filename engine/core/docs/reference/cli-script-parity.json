@@ -1500,6 +1500,24 @@
             "plateMode"
           ],
           "flag": "plate-mode"
+        },
+        {
+          "fields": [
+            "svgText"
+          ],
+          "flag": "svg-text"
+        },
+        {
+          "fields": [
+            "minify"
+          ],
+          "flag": "minify"
+        },
+        {
+          "fields": [
+            "precision"
+          ],
+          "flag": "precision"
         }
       ],
       "flags": "render",

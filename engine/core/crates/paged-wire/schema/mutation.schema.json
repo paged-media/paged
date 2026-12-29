@@ -8217,6 +8217,31 @@
           ]
         },
         {
+          "description": "v93 (engine ADR 1533) — move what a design constraint's fix moves\n(the lookup `constraints` shows it first). Refused when no move makes\nit hold: its text has to change, or its frame.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "repairConstraint"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "constraintId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "constraintId"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
           "description": "v93 (engine ADR 1529) — a cell style from a cell's own formatting.",
           "type": "object",
           "properties": {
@@ -10607,6 +10632,11 @@
           "description": "ADR 131/132 — a page item's IDML `Name` (`Spread::item_names`), on\nall six page-item kinds. `Value::Text`; `\"\"` removes the name. The\nstable handle a stored selector (`frame[name=\"price\"]`) points at.",
           "type": "string",
           "const": "itemName"
+        },
+        {
+          "description": "Engine ADR 1532 — what a page item shows, in words\n(`Spread::alt_texts`), on all six kinds. `Value::Text`; `\"\"` removes\nit. A tagged PDF's `/Alt`.",
+          "type": "string",
+          "const": "itemAltText"
         },
         {
           "description": "`<FillTransparencySetting><BlendingSetting Opacity>`, percent.\nTextFrame / Rectangle / Oval / Polygon.",

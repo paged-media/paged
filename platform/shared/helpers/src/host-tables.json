@@ -1,4 +1,78 @@
 {
+  "imageFormats": [
+    {
+      "alpha": true,
+      "extension": "png",
+      "label": "PNG",
+      "mime": "image/png",
+      "name": "png",
+      "vector": false
+    },
+    {
+      "alpha": false,
+      "extension": "jpg",
+      "label": "JPEG",
+      "mime": "image/jpeg",
+      "name": "jpeg",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "webp",
+      "label": "WebP",
+      "mime": "image/webp",
+      "name": "webp",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "tif",
+      "label": "TIFF",
+      "mime": "image/tiff",
+      "name": "tiff",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "gif",
+      "label": "GIF",
+      "mime": "image/gif",
+      "name": "gif",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "bmp",
+      "label": "BMP",
+      "mime": "image/bmp",
+      "name": "bmp",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "tga",
+      "label": "TGA",
+      "mime": "image/x-tga",
+      "name": "tga",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "jxl",
+      "label": "JPEG XL",
+      "mime": "image/jxl",
+      "name": "jxl",
+      "vector": false
+    },
+    {
+      "alpha": true,
+      "extension": "svg",
+      "label": "SVG",
+      "mime": "image/svg+xml",
+      "name": "svg",
+      "vector": true
+    }
+  ],
   "lowPpi": 150.0,
   "pageSizes": [
     {

@@ -3,7 +3,7 @@
   "binary": "paged",
   "commands": [
     {
-      "about": "Rasterise a page to PNG",
+      "about": "Draw pages, spreads or an item as pictures: PNG, JPEG, SVG and more",
       "args": [
         {
           "defaults": [],
@@ -51,7 +51,7 @@
           "defaults": [
             "144"
           ],
-          "help": "Resolution. 72 makes one pixel one point",
+          "help": "Resolution. 72 makes one pixel one point; an SVG has none",
           "long": "dpi",
           "name": "dpi",
           "positional": false,
@@ -107,7 +107,7 @@
         },
         {
           "defaults": [],
-          "help": "`png` or `jpeg` (default: `-o`'s extension, else PNG)",
+          "help": "`png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg` (default: `-o`'s extension, else PNG)",
           "long": "format",
           "name": "format",
           "positional": false,
@@ -177,7 +177,7 @@
         },
         {
           "defaults": [],
-          "help": "A PNG's uncovered pixels transparent instead of paper white",
+          "help": "What nothing covers transparent instead of paper white (not a JPEG; an SVG has no paper either way)",
           "long": "transparent",
           "name": "transparent",
           "positional": false,
@@ -219,7 +219,49 @@
         },
         {
           "defaults": [],
-          "help": "Output PNG or JPEG (or directory, with `--all`)",
+          "help": "An SVG's text: `outlines` (the default: the same everywhere) or `text`, naming its font",
+          "long": "svg-text",
+          "name": "svg_text",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "MODE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An SVG without line breaks, with two decimal places",
+          "long": "minify",
+          "name": "minify",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "MINIFY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An SVG's decimal places, 0 to 6 (default 3, or 2 with `--minify`)",
+          "long": "precision",
+          "name": "precision",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Output file, its extension naming the format (or directory, with `--all`)",
           "long": "out",
           "name": "out",
           "positional": false,
