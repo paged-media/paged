@@ -28,9 +28,7 @@ on:
     # Mondays, 04:53 UTC.
     - cron: "53 4 * * 1"
   push:
-    # TEMPORARY: the work branch, until this file is on the default branch
-    # and can be dispatched.
-    branches: [main, wip/one-path-ci]
+    branches: [main]
     paths:
       - "apps/server/server/engine/**"
       - ".github/workflows/server-engine-image.yml"
@@ -68,7 +66,7 @@ jobs:
   image:
     name: build the image, export a PDF through it
     runs-on: ubuntu-latest
-    # A cold release build of the engine, about 20 minutes.
+    # A cold release build of the engine, 13 to 20 minutes.
     timeout-minutes: 75
     env:
       IMAGE: paged-engine
