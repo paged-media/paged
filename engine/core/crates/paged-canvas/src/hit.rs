@@ -49,6 +49,7 @@
 //! the containing group ancestry is reported via `group_chain` so the
 //! UI can support an "enter group" gesture.
 
+use crate::hit_reach::{at_least, within_reach};
 use std::collections::HashMap;
 
 use paged_model::{Bounds, FrameRef, Group, Spread};
@@ -436,6 +437,7 @@ impl CanvasModel {
         // hit it; the point falls through to what lies beneath.
         let selectability = self.selectability();
         let hide_nonprinting = self.view_settings().hide_nonprinting;
+        let reach = self.hit_reach();
         for parsed in &scene.spreads {
             let on_this_spread = parsed
                 .spread
@@ -477,7 +479,8 @@ impl CanvasModel {
                 if hide_nonprinting && c.nonprinting {
                     continue;
                 }
-                if !point_in_oriented_frame(spread_point, c.hit_bounds, c.item_transform) {
+                let hit_box = within_reach(c.hit_bounds, c.item_transform, reach);
+                if !point_in_oriented_frame(spread_point, hit_box, c.item_transform) {
                     continue;
                 }
 
@@ -778,7 +781,7 @@ fn push_frame_ref(
                 out.push(Candidate {
                     element_id: ElementId::GraphicLine(id.clone()),
                     bounds: f.bounds,
-                    hit_bounds: f.bounds,
+                    hit_bounds: at_least(f.bounds, f.stroke_weight.unwrap_or(0.0) * 0.5),
                     item_transform: f.item_transform,
                     item_layer: f.item_layer.clone(),
                     is_text: false,

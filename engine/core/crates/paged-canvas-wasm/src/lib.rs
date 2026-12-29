@@ -62,6 +62,9 @@ mod wasm {
         /// copied: why the drag moves instead.
         #[serde(skip_serializing_if = "Option::is_none")]
         duplicate_refused: Option<paged_canvas::gesture::DuplicateRefusal>,
+        /// Where the gesture's targets lie in this preview (engine ADR
+        /// 1518), for the frame and handles the host draws around them.
+        geometry: Vec<paged_canvas::channel::ElementGeometryItem>,
     }
 
     /// Browser wall-clock in milliseconds — the `Clock` the dispatch
@@ -773,6 +776,9 @@ mod wasm {
             if presenter.lost_reason().is_some() {
                 return Ok(false);
             }
+            if let Some(model) = self.core.model.as_mut() {
+                model.set_view_scale(scale);
+            }
             let Some(model) = self.core.model.as_ref() else {
                 return Ok(false);
             };
@@ -1054,6 +1060,7 @@ mod wasm {
             let scale = (camera_scale.is_finite() && camera_scale > 0.0).then_some(camera_scale);
             match model.update_gesture_with_scale(handle, (dx, dy), modifiers, scale) {
                 Ok(result) => {
+                    let geometry = model.gesture_geometry();
                     #[cfg(feature = "gpu")]
                     if let Some(key) = self.core.active_key() {
                         self.scene_cache.clear_document(key);
@@ -1062,6 +1069,7 @@ mod wasm {
                         page_ids: result.page_ids,
                         snap_lines: result.snap_lines,
                         duplicate_refused: result.duplicate_refused,
+                        geometry,
                     };
                     serde_json::to_string(&outcome).unwrap_or_default()
                 }

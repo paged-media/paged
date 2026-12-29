@@ -28,7 +28,7 @@
     "engine/core/crates/idml-import/src/styles.rs": 3474,
     "modules/sheet/packages/sheet-bundle/src/lower.ts": 3473,
     "engine/core/crates/paged-renderer/src/pipeline/shapes.rs": 3445,
-    "engine/core/crates/paged-canvas/src/gesture.rs": 3433,
+    "engine/core/crates/paged-canvas/src/gesture.rs": 3316,
     "platform/extensions/packages/plugin-api/src/host.ts": 3284,
     "modules/doc/docx-conformance/src/lib.rs": 3256,
     "modules/slide/pptx-export/src/slide.rs": 3068,

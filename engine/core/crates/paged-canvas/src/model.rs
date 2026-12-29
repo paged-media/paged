@@ -40,6 +40,7 @@ mod virtual_set_style_read;
 pub(crate) mod word_structure;
 
 mod apply;
+pub(crate) use self::apply::page_item_element_id;
 mod build;
 mod collections;
 mod color;
@@ -785,6 +786,9 @@ pub struct CanvasModel {
     /// Only one gesture is active at a time; `begin_gesture` errors on
     /// re-entry. None when no drag is happening.
     pub(crate) active_gesture: Option<crate::gesture::GestureSession>,
+    /// The scale the document is on screen at ([`Self::set_view_scale`]);
+    /// `None` when it is on no screen.
+    pub(crate) view_scale: Option<f32>,
     /// Monotone counter for `GestureHandle` allocation. Bumped on
     /// every successful `begin_gesture`. Persists across cancels so a
     /// stale handle from a previous gesture can never collide with a
