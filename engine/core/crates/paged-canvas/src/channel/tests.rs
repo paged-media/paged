@@ -298,6 +298,7 @@ fn w05_mutations_round_trip_through_the_mutate_envelope() {
         Mutation::MoveGuide {
             guide_id: "Guide/Spread/u1/0".into(),
             position: 75.0,
+            page: None,
         },
         Mutation::DeleteGuide {
             guide_id: "Guide/Spread/u1/0".into(),

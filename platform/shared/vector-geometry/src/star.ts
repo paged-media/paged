@@ -229,32 +229,24 @@ const insertPath = (pageId: string, anchors: readonly StarAnchor[]) => ({
   args: { pageId, anchors, open: false },
 });
 
-const setLength = (path: string, value: number) => ({
-  op: "setElementProperty" as const,
-  args: {
-    elementId: { kind: "polygon", id: "$created" },
-    path,
-    value: { type: "length", value },
-  },
-});
-
 /**
- * The LIVE star as ONE batch, or null when the engine's live star cannot be
- * this one (`liveStarInset`). The element is the batch's `$created`
- * polygon, so one undo takes the whole star back.
+ * The LIVE star, or null when the engine's live star cannot be this one
+ * (`liveStarInset`): the engine's polygon on Radius 1, its points and its
+ * inset (`insertPolygon`, engine ADR 1529).
  */
 export function liveStarMutationFor(pageId: string, p: StarParams) {
   const inset = liveStarInset(p);
   if (inset === null) return null;
+  const { cx, cy, radius1: r, points } = p;
+  const bounds: [number, number, number, number] = [
+    cy - r,
+    cx - r,
+    cy + r,
+    cx + r,
+  ];
   return {
-    op: "batch" as const,
-    args: {
-      ops: [
-        insertPath(pageId, polygonAnchors(p.cx, p.cy, p.radius1, p.points)),
-        setLength("frameShapeSides", p.points),
-        setLength("frameShapeStarInset", inset),
-      ],
-    },
+    op: "insertPolygon" as const,
+    args: { pageId, bounds, sides: points, starInset: inset },
   };
 }
 

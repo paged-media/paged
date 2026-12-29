@@ -59,6 +59,9 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 mod address;
+mod byte_buf;
+#[cfg(feature = "mutations")]
+pub mod composite_ops;
 mod element_id;
 mod find;
 pub mod item_ops;
@@ -66,6 +69,7 @@ mod references;
 mod selection;
 mod virtual_target;
 mod vocabulary;
+pub use byte_buf::ByteBuf;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
 pub use references::{CrossReferenceKind, CrossReferenceTarget, SectionStartSpec, TocLevelSpec};
 pub use selection::{ElementSelection, SelectionMode};
@@ -335,35 +339,6 @@ pub enum VirtualTarget {
 /// Deserialisation also takes the protocol-70 `VirtualTarget` object
 /// (`{ "kind": "layer", "layerId": "ua" }`) as a deprecated alias.
 pub mod address_wire;
-
-/// A byte buffer that crosses the message channel. Wraps `Vec<u8>`
-/// so transferable-via-`postMessage` semantics are explicit at call
-/// sites; the wasm crate decides whether to clone or transfer based
-/// on whether the value is the JS-side `Uint8Array` or a Rust-side
-/// `Vec`. The wire form is whatever serde produces for `Vec<u8>` —
-/// JSON renders an array of numbers; future binary protocols (CBOR
-/// / messagepack) render a real bytes blob without code change.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(transparent)]
-pub struct ByteBuf(pub Vec<u8>);
-
-impl ByteBuf {
-    pub fn into_vec(self) -> Vec<u8> {
-        self.0
-    }
-
-    pub fn as_slice(&self) -> &[u8] {
-        &self.0
-    }
-}
-
-impl From<Vec<u8>> for ByteBuf {
-    fn from(v: Vec<u8>) -> Self {
-        Self(v)
-    }
-}
 
 /// A content-space mutation. Phase 1 carries the *envelope* only —
 /// the worker rejects each variant with `WorkerError::NotImplemented`.
@@ -2024,9 +1999,15 @@ pub enum Mutation {
         spread: bool,
     },
     /// W0.5 — move a guide by its `Operation::InsertGuide`-minted id.
+    ///
+    /// v93 (engine ADR 1529) — with `page`, onto that page, at a position on
+    /// it; the guide is then the page's, under another id.
     MoveGuide {
         guide_id: String,
         position: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        page: Option<PageId>,
     },
     /// W0.5 — delete a guide.
     DeleteGuide {
@@ -2724,5 +2705,58 @@ pub enum Mutation {
     /// too. One undo step.
     DeleteItems {
         items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1529) — merge table cells, with what the covered ones
+    /// say or without it.
+    MergeCells(composite_ops::MergeCells),
+    /// v93 (engine ADR 1529) — every column of a table at their mean width.
+    DistributeColumns {
+        table_id: String,
+    },
+    /// v93 (engine ADR 1529) — a cell style from a cell's own formatting.
+    CreateCellStyleFrom(composite_ops::CreateCellStyleFrom),
+    /// v93 (engine ADR 1529) — a grid of ruler guides on a page.
+    CreateGuides(composite_ops::CreateGuides),
+    /// v93 (engine ADR 1529) — swatches into one colour group, or out of all.
+    MoveSwatchesToGroup(composite_ops::MoveSwatchesToGroup),
+    /// v93 (engine ADR 1529) — another master wherever one is used.
+    ReplaceMaster(composite_ops::ReplaceMaster),
+    /// v93 (engine ADR 1529) — a clip group of the items, whose top-most one
+    /// (layer first, then stacking order) is the clipping path.
+    MakeClippingMask {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1529) — dissolve the clip group each item is or is
+    /// in, and take out what is pasted into it, right behind it.
+    ReleaseClippingMask {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1529) — remove what is set on a text range or an item
+    /// itself, so its styles show.
+    ClearOverrides {
+        address: String,
+    },
+    /// v93 (engine ADR 1529) — a live polygon or star.
+    InsertPolygon(composite_ops::InsertPolygon),
+    /// v93 (engine ADR 1529) — move, line up, convert or remove anchors.
+    EditAnchors(composite_ops::EditAnchors),
+    /// v93 (engine ADR 1529) — every artboard in a grid of `columns`,
+    /// `spacing` apart, in page order, from where the first one is.
+    ArrangeArtboards {
+        columns: u32,
+        spacing: f32,
+    },
+    /// v93 (engine ADR 1529) — an artboard at `rect` on the canvas (`[x, y,
+    /// width, height]`); its items stay where they are.
+    ResizeArtboard {
+        page: PageId,
+        rect: [f32; 4],
+    },
+    /// v93 (engine ADR 1529) — an item's template policy, its name and tag.
+    SetTemplateField(composite_ops::SetTemplateField),
+    /// v93 (engine ADR 1529) — the items as one field's alternates, the first shown.
+    MakeAlternates {
+        items: Vec<ElementId>,
+        field: String,
     },
 }

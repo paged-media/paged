@@ -1,0 +1,569 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Engine ADR 1529 — the composite operations: each reads the document when
+//! it applies, and is one undo step or none.
+
+use crate::item_sets::{once, package, refusal, steps, unchanged};
+use paged_canvas::channel::Mutation;
+use paged_canvas::{CanvasModel, ElementId, PageId};
+use paged_mutate::{FieldDef, ItemPolicy, TemplateFieldKind, Value};
+use paged_wire::composite_ops::*;
+use paged_wire::Address;
+
+const PALETTE: &str = r#"
+  <Color Self="Color/r" Name="r" Space="RGB" ColorValue="255 0 0"/>
+  <Color Self="Color/g" Name="g" Space="RGB" ColorValue="0 255 0"/>
+  <Color Self="Color/b" Name="b" Space="RGB" ColorValue="0 0 255"/>
+  <ColorGroup Self="ColorGroup/one" Name="One" ColorGroupSwatches="Color/r Color/g"/>
+  <ColorGroup Self="ColorGroup/two" Name="Two" ColorGroupSwatches="Color/b"/>"#;
+
+const MASTERS: [&str; 3] = [
+    r#"<MasterSpread Self="A" Name="A-Master" PageCount="1"><Page Self="Ap" GeometricBounds="0 0 600 400"/></MasterSpread>"#,
+    r#"<MasterSpread Self="B" Name="B-Master" PageCount="1"><Page Self="Bp" GeometricBounds="0 0 600 400" AppliedMaster="A"/></MasterSpread>"#,
+    r#"<MasterSpread Self="C" Name="C-Master" PageCount="1"><Page Self="Cp" GeometricBounds="0 0 600 400"/></MasterSpread>"#,
+];
+
+const SPREADS: [&str; 2] = [
+    r#"<Spread Self="s1" PageCount="1">
+    <Page Self="p1" GeometricBounds="0 0 600 400" AppliedMaster="A">
+      <MarginPreference Top="20" Bottom="40" Left="30" Right="50" ColumnCount="1" ColumnGutter="12"/>
+    </Page>
+    <TextFrame Self="t" ParentStory="st" GeometricBounds="0 0 300 300" ItemTransform="1 0 0 1 30 20"/>
+    <Rectangle Self="a" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 30 400"/>
+    <Rectangle Self="b" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 60 420"/>
+    <Oval Self="o" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 80 430"/>
+    <Rectangle Self="k" GeometricBounds="0 0 60 60" ItemTransform="1 0 0 1 300 500">
+      <Rectangle Self="n1" GeometricBounds="0 0 30 30" ItemTransform="1 0 0 1 5 5"/>
+      <Rectangle Self="n2" GeometricBounds="0 0 20 20" ItemTransform="1 0 0 1 9 9"/>
+    </Rectangle>
+    <GraphicLine Self="w" GeometricBounds="0 0 10 10" ItemTransform="1 0 0 1 10 10"/>
+  </Spread>"#,
+    r#"<Spread Self="s2" PageCount="1"><Page Self="p2" GeometricBounds="0 0 500 300"/></Spread>"#,
+];
+
+/// A paragraph with a bold run, then a table of two rows and three columns.
+fn story() -> String {
+    let cell = |col: u32, row: u32, text: &str| {
+        format!(
+            r#"<Cell Self="c{col}{row}" Name="{col}:{row}" RowSpan="1" ColumnSpan="1" FillColor="Color/r"><ParagraphStyleRange><CharacterStyleRange><Content>{text}</Content></CharacterStyleRange></ParagraphStyleRange></Cell>"#
+        )
+    };
+    let cells: String = [
+        (0, 0, "é"),
+        (1, 0, "two"),
+        (2, 0, ""),
+        (0, 1, "four"),
+        (1, 1, "five"),
+        (2, 1, "six"),
+    ]
+    .map(|(c, r, t)| cell(c, r, t))
+    .concat();
+    format!(
+        r#"<Story Self="st"><ParagraphStyleRange Justification="CenterAlign"><CharacterStyleRange><Content>Plain </Content></CharacterStyleRange><CharacterStyleRange PointSize="20" FillColor="Color/g"><Content>big</Content></CharacterStyleRange><CharacterStyleRange><Br/>
+    <Table Self="tb" HeaderRowCount="0" FooterRowCount="0" BodyRowCount="2" ColumnCount="3">
+      <Row Self="r0" Name="0" SingleRowHeight="20"/><Row Self="r1" Name="1" SingleRowHeight="20"/>
+      <Column Self="cl0" Name="0" SingleColumnWidth="30"/><Column Self="cl1" Name="1" SingleColumnWidth="60"/><Column Self="cl2" Name="2" SingleColumnWidth="90"/>
+      {cells}
+    </Table></CharacterStyleRange></ParagraphStyleRange></Story>"#
+    )
+}
+
+fn load() -> CanvasModel {
+    package(&[
+        ("Graphic", "Resources/Graphic.xml", PALETTE),
+        ("MasterSpread", "MasterSpreads/A.xml", MASTERS[0]),
+        ("MasterSpread", "MasterSpreads/B.xml", MASTERS[1]),
+        ("MasterSpread", "MasterSpreads/C.xml", MASTERS[2]),
+        ("Spread", "Spreads/1.xml", SPREADS[0]),
+        ("Spread", "Spreads/2.xml", SPREADS[1]),
+        ("Story", "Stories/st.xml", &story()),
+    ])
+}
+
+fn rect(id: &str) -> ElementId {
+    ElementId::Rectangle(id.into())
+}
+
+fn get(m: &CanvasModel, address: &str, path: &str) -> Value {
+    let address = Address::parse(address).expect("an address");
+    let target = m.target_of(&address).expect("names something");
+    m.get_property(&target, path)
+        .unwrap_or_else(|e| panic!("{address:?}.{path}: {e:?}"))
+}
+
+fn text_of(m: &CanvasModel, row: u32, col: u32) -> String {
+    m.cell_text("tb", row, col).expect("a cell").1
+}
+
+fn merge(rows: u32, columns: u32, keep: MergedText) -> Mutation {
+    Mutation::MergeCells(MergeCells {
+        table_id: "tb".into(),
+        row: 0,
+        col: 0,
+        rows,
+        columns,
+        keep,
+    })
+}
+
+#[test]
+fn merged_cells_keep_every_text_or_the_first() {
+    let mut m = load();
+    once(&mut m, merge(2, 3, MergedText::All));
+    // An empty cell adds no paragraph, and "é" is two bytes long.
+    assert_eq!(text_of(&m, 0, 0), "é\ntwo\nfour\nfive\nsix");
+    assert_eq!(text_of(&m, 1, 1), "");
+    let mut m = load();
+    once(&mut m, merge(1, 2, MergedText::First));
+    assert_eq!(
+        (text_of(&m, 0, 0), text_of(&m, 0, 1)),
+        ("é".into(), "two".into())
+    );
+    let mut m = load();
+    let why = refusal(&mut m, merge(3, 1, MergedText::All));
+    assert!(why.contains("not all in the table"), "{why}");
+    refusal(&mut m, merge(0, 1, MergedText::All));
+    refusal(&mut m, merge(u32::MAX, u32::MAX, MergedText::All));
+}
+
+#[test]
+fn columns_take_their_mean_width() {
+    let mut m = load();
+    let op = Mutation::DistributeColumns {
+        table_id: "tb".into(),
+    };
+    once(&mut m, op.clone());
+    for col in 0..3 {
+        let width = get(&m, "table:tb", &format!("columns[{col}].width"));
+        assert_eq!(width, Value::Length(Some(60.0)));
+    }
+    unchanged(&mut m, op);
+}
+
+#[test]
+fn a_cell_style_takes_a_cells_formatting() {
+    let mut m = load();
+    let from = "cell:tb/0,0";
+    once(
+        &mut m,
+        Mutation::CreateCellStyleFrom(CreateCellStyleFrom {
+            cell: from.into(),
+            name: "Red".into(),
+            apply_to: vec!["cell:tb/1,1".into()],
+        }),
+    );
+    let Value::Text(style) = get(&m, "cell:tb/1,1", "appliedCellStyle") else {
+        panic!("no style applied")
+    };
+    let of = |path| get(&m, &format!("style:cell/{style}"), path);
+    assert_eq!(of("cellFillColor"), Value::ColorRef(Some("Color/r".into())));
+    // Only the cells asked for take it.
+    assert_eq!(
+        get(&m, from, "appliedCellStyle"),
+        get(&load(), from, "appliedCellStyle")
+    );
+}
+
+#[test]
+fn guides_stand_on_both_edges_of_a_gutter() {
+    let grid = |fit, gutter| {
+        Mutation::CreateGuides(CreateGuides {
+            page: PageId("p1".into()),
+            rows: 0,
+            row_gutter: 0.0,
+            columns: 2,
+            column_gutter: gutter,
+            fit,
+        })
+    };
+    let at = |m: &CanvasModel| -> Vec<f32> {
+        let guides = &m.scene().spreads[0].spread.guides;
+        guides.iter().map(|g| g.location).collect()
+    };
+    let mut m = load();
+    once(&mut m, grid(GuideFit::Margins, 12.0));
+    // 320 between the margins: 154, the gutter, 154.
+    assert_eq!(at(&m), [184.0, 196.0]);
+    let mut m = load();
+    once(&mut m, grid(GuideFit::Page, 0.0));
+    assert_eq!(at(&m), [200.0]);
+    refusal(&mut m, grid(GuideFit::Page, 400.0));
+}
+
+#[test]
+fn a_guide_moves_to_another_page_and_a_locked_one_stays() {
+    let mut m = load();
+    m.apply_mutation(&Mutation::CreateGuides(CreateGuides {
+        page: PageId("p1".into()),
+        rows: 2,
+        row_gutter: 0.0,
+        columns: 1,
+        column_gutter: 0.0,
+        fit: GuideFit::Page,
+    }))
+    .expect("a guide");
+    let to = |page: &str| Mutation::MoveGuide {
+        guide_id: "Guide/s1/0".into(),
+        position: 77.0,
+        page: Some(PageId(page.into())),
+    };
+    let guides = |m: &CanvasModel| {
+        [0, 1].map(|i| {
+            let g = &m.scene().spreads[i].spread.guides;
+            g.iter().map(|g| g.location).collect::<Vec<_>>()
+        })
+    };
+    let mut same = load();
+    same.apply_mutation(&Mutation::CreateGuides(CreateGuides {
+        page: PageId("p1".into()),
+        rows: 2,
+        row_gutter: 0.0,
+        columns: 1,
+        column_gutter: 0.0,
+        fit: GuideFit::Page,
+    }))
+    .expect("a guide");
+    once(&mut same, to("p1"));
+    assert_eq!(guides(&same), [vec![77.0], vec![]]);
+    once(&mut m, to("p2"));
+    assert_eq!(guides(&m), [vec![], vec![77.0]]);
+    m.undo().expect("undoes");
+    m.apply_mutation(&Mutation::SetGuideLocked {
+        guide_id: "Guide/s1/0".into(),
+        locked: true,
+    })
+    .expect("locks");
+    assert!(refusal(&mut m, to("p2")).contains("locked"));
+}
+
+fn members(m: &CanvasModel) -> Vec<(String, Vec<String>)> {
+    let groups = m.scene().palette.color_groups.values();
+    groups
+        .map(|g| (g.name.clone().unwrap_or_default(), g.members.clone()))
+        .collect()
+}
+
+#[test]
+fn a_swatch_is_in_one_group() {
+    let to = |group: Option<&str>, new: Option<&str>| {
+        Mutation::MoveSwatchesToGroup(MoveSwatchesToGroup {
+            swatches: vec!["Color/g".into(), "Color/b".into()],
+            group: group.map(Into::into),
+            new_group: new.map(Into::into),
+        })
+    };
+    let named = |m: &CanvasModel, name: &str| {
+        let found = members(m).into_iter().find(|(n, _)| n == name);
+        found.expect("the group").1
+    };
+    let mut m = load();
+    once(&mut m, to(Some("ColorGroup/two"), None));
+    assert_eq!(named(&m, "One"), ["Color/r"]);
+    assert_eq!(named(&m, "Two"), ["Color/b", "Color/g"]);
+    unchanged(&mut m, to(Some("ColorGroup/two"), None));
+    once(&mut m, to(None, Some("New")));
+    assert_eq!(named(&m, "New"), ["Color/g", "Color/b"]);
+    assert!(named(&m, "Two").is_empty());
+    once(&mut m, to(None, None));
+    assert!(named(&m, "New").is_empty());
+    refusal(&mut m, to(Some("ColorGroup/none"), None));
+    refusal(&mut m, to(Some("ColorGroup/two"), Some("New")));
+}
+
+#[test]
+fn a_master_is_replaced_wherever_it_is_used() {
+    let replace = |with: Option<&str>, delete| {
+        Mutation::ReplaceMaster(ReplaceMaster {
+            master: "A".into(),
+            with: with.map(Into::into),
+            delete,
+        })
+    };
+    let applied = |m: &CanvasModel| {
+        let page = |p: &paged_model::Page| p.applied_master.clone();
+        let doc = m.scene();
+        (
+            page(&doc.spreads[0].spread.pages[0]),
+            page(&doc.master_spreads["B"].spread.pages[0]),
+        )
+    };
+    let mut m = load();
+    assert!(refusal(&mut m, replace(Some("B"), true)).contains("based on"));
+    refusal(&mut m, replace(Some("none"), false));
+    once(&mut m, replace(Some("C"), true));
+    assert_eq!(applied(&m), (Some("C".into()), Some("C".into())));
+    assert!(!m.scene().master_spreads.contains_key("A"));
+    let mut m = load();
+    once(&mut m, replace(None, false));
+    assert_eq!(applied(&m), (None, None));
+    unchanged(&mut m, replace(None, false));
+}
+
+/// The items on the first spread, back to front.
+fn order(m: &CanvasModel) -> Vec<String> {
+    use paged_model::FrameRef::*;
+    let s = &m.scene().spreads[0].spread;
+    let id = |r: &paged_model::FrameRef| match *r {
+        TextFrame(i) => s.text_frames[i].self_id.clone(),
+        Rectangle(i) => s.rectangles[i].self_id.clone(),
+        Oval(i) => s.ovals[i].self_id.clone(),
+        GraphicLine(i) => s.graphic_lines[i].self_id.clone(),
+        Polygon(i) => s.polygons[i].self_id.clone(),
+        Group(i) => s.groups[i].self_id.clone(),
+        Instance(i) => s.instances[i].self_id.clone(),
+    };
+    s.frames_in_order.iter().filter_map(id).collect()
+}
+
+#[test]
+fn the_top_item_clips_and_a_release_leaves_what_was_clipped() {
+    let mut m = load();
+    let before = order(&m);
+    let make = |items: &[ElementId]| Mutation::MakeClippingMask {
+        items: items.to_vec(),
+    };
+    let oval = ElementId::Oval("o".into());
+    once(&mut m, make(&[oval.clone(), rect("a"), rect("b")]));
+    let group = &m.scene().spreads[0].spread.groups[0];
+    assert!(group.clip);
+    let clipped = order(&m).len();
+    assert_eq!(clipped, before.len() - 2);
+    // Named by one of its members.
+    let release = |items: &[ElementId]| Mutation::ReleaseClippingMask {
+        items: items.to_vec(),
+    };
+    once(&mut m, release(&[rect("a")]));
+    assert_eq!(order(&m), before);
+    refusal(&mut m, make(&[rect("a")]));
+    let line = ElementId::GraphicLine("w".into());
+    refusal(&mut m, make(&[rect("a"), line]));
+    refusal(&mut m, release(&[rect("a")]));
+}
+
+#[test]
+fn what_was_pasted_in_comes_out_right_behind_its_frame() {
+    let mut m = load();
+    // A clipping mask released with it takes its place in the order last.
+    m.apply_mutation(&Mutation::MakeClippingMask {
+        items: vec![rect("a"), rect("b")],
+    })
+    .expect("a mask");
+    once(
+        &mut m,
+        Mutation::ReleaseClippingMask {
+            items: vec![rect("k"), rect("b")],
+        },
+    );
+    assert_eq!(order(&m), ["t", "a", "b", "o", "n1", "n2", "k", "w"]);
+}
+
+#[test]
+fn overrides_go_and_the_styles_show() {
+    let mut m = load();
+    let clear = |address: &str| Mutation::ClearOverrides {
+        address: address.into(),
+    };
+    let range = "storyRange:st@0..9";
+    once(&mut m, clear(range));
+    unchanged(&mut m, clear(range));
+    let runs = &m.scene().stories[0].story.paragraphs[0].runs;
+    assert!(runs.iter().all(|r| r.point_size.is_none()));
+    assert_eq!(m.scene().stories[0].story.paragraphs[0].justification, None);
+    refusal(&mut m, clear("storyRange:none@0..9"));
+}
+
+#[test]
+fn a_live_star_keeps_its_points_and_inset() {
+    let mut m = load();
+    let star = |bounds| {
+        Mutation::InsertPolygon(InsertPolygon {
+            page_id: PageId("p1".into()),
+            bounds,
+            sides: 5,
+            star_inset: 40.0,
+        })
+    };
+    let before = steps(&m);
+    let made = m.apply_mutation(&star([100.0, 100.0, 200.0, 200.0]));
+    let Some(ElementId::Polygon(id)) = made.expect("applies").created_id else {
+        panic!("no polygon")
+    };
+    assert_eq!(steps(&m), before + 1);
+    let of = |path| get(&m, &format!("polygon:{id}"), path);
+    assert_eq!(of("frameShapeSides"), Value::Length(Some(5.0)));
+    assert_eq!(of("frameShapeStarInset"), Value::Length(Some(40.0)));
+    refusal(&mut m, star([200.0, 100.0, 100.0, 200.0]));
+}
+
+#[test]
+fn anchors_move_on_the_page_whatever_the_path_is_turned_by() {
+    let mut m = load();
+    m.apply_mutation(&Mutation::MoveFrame {
+        frame_id: "a".into(),
+        transform: [0.0, 1.0, -1.0, 0.0, 200.0, 100.0],
+    })
+    .expect("turns");
+    let edit = |anchors: &[u32], edit| {
+        Mutation::EditAnchors(EditAnchors {
+            item: rect("a"),
+            anchors: anchors.to_vec(),
+            edit,
+        })
+    };
+    let on_page = |m: &CanvasModel| -> Vec<[f32; 2]> {
+        let path = m.path_anchors(&rect("a")).expect("a path");
+        let [a, b, c, d, x, y] = path.item_transform.expect("turned");
+        let to = |[px, py]: [f32; 2]| [a * px + c * py + x, b * px + d * py + y];
+        path.anchors.iter().map(|p| to(p.anchor)).collect()
+    };
+    let before = on_page(&m);
+    once(&mut m, edit(&[1, 0, 1], AnchorEdit::Move([10.0, 5.0])));
+    let after = on_page(&m);
+    for i in 0..4 {
+        let by = if i < 2 { [10.0, 5.0] } else { [0.0, 0.0] };
+        for k in 0..2 {
+            assert!(
+                (after[i][k] - before[i][k] - by[k]).abs() < 1e-3,
+                "{after:?}"
+            );
+        }
+    }
+    once(
+        &mut m,
+        edit(&[0, 1, 2], AnchorEdit::LineUp(LineUp::Horizontal)),
+    );
+    let lined = on_page(&m);
+    assert!((lined[0][1] - lined[2][1]).abs() < 1e-3 && (lined[0][1] - lined[1][1]).abs() < 1e-3);
+    once(&mut m, edit(&[0, 2], AnchorEdit::Remove));
+    assert_eq!(on_page(&m).len(), 2);
+    assert!(refusal(&mut m, edit(&[9], AnchorEdit::Smooth(true))).contains("no anchor 9"));
+    unchanged(&mut m, edit(&[0], AnchorEdit::Move([0.0, 0.0])));
+}
+
+#[test]
+fn artboards_stand_in_a_grid_and_keep_their_items_in_place() {
+    let mut m = load();
+    let start = m.page_origins_pt()[0];
+    once(
+        &mut m,
+        Mutation::ArrangeArtboards {
+            columns: 2,
+            spacing: 20.0,
+        },
+    );
+    let at = m.page_origins_pt();
+    assert_eq!(at, [start, (start.0 + 420.0, start.1)]);
+    let (x, y) = at[0];
+    let place = |m: &CanvasModel| {
+        let g = m.element_geometry(&[rect("a")]).remove(0);
+        let t = g.item_transform.expect("placed");
+        let (ox, oy) = m.page_origins_pt()[0];
+        [t[4] + ox, t[5] + oy]
+    };
+    let before = place(&m);
+    let op = Mutation::ResizeArtboard {
+        page: PageId("p1".into()),
+        rect: [x - 30.0, y - 10.0, 500.0, 700.0],
+    };
+    once(&mut m, op.clone());
+    assert_eq!(m.page_origins_pt()[0], (x - 30.0, y - 10.0));
+    let b = m.scene().spreads[0].spread.pages[0].bounds;
+    assert_eq!((b.width(), b.height()), (500.0, 700.0));
+    assert_eq!(place(&m), before);
+    unchanged(&mut m, op);
+}
+
+#[test]
+fn a_template_field_brings_its_name_and_tag_and_takes_them_away() {
+    let mut m = load();
+    let field = FieldDef {
+        required: true,
+        ..FieldDef::new("Unit price", TemplateFieldKind::Text)
+    };
+    let set = |policy| {
+        Mutation::SetTemplateField(SetTemplateField {
+            item: ElementId::TextFrame("t".into()),
+            policy,
+        })
+    };
+    let policy = ItemPolicy {
+        field: Some(field),
+        ..ItemPolicy::default()
+    };
+    once(&mut m, set(Some(policy)));
+    assert_eq!(
+        get(&m, "textFrame:t", "itemName"),
+        Value::Text("Unit price".into())
+    );
+    let tags = |m: &CanvasModel| serde_json::to_string(&m.scene().designmap.xml_root).unwrap();
+    assert!(tags(&m).contains("Unit_price"), "{}", tags(&m));
+    once(&mut m, set(None));
+    assert!(!tags(&m).contains("Unit_price"), "{}", tags(&m));
+}
+
+#[test]
+fn alternates_show_the_first_and_hide_the_rest() {
+    let mut m = load();
+    let op = |items: &[&str]| Mutation::MakeAlternates {
+        items: items.iter().map(|i| rect(i)).collect(),
+        field: "badge".into(),
+    };
+    once(&mut m, op(&["a", "b"]));
+    let shown = |id| get(&m, &format!("rectangle:{id}"), "elementVisible");
+    assert_eq!(
+        [shown("a"), shown("b")],
+        [Value::Bool(true), Value::Bool(false)]
+    );
+    assert_eq!(
+        get(&m, "rectangle:b", "itemName"),
+        Value::Text("badge-2".into())
+    );
+    let labels = &m.scene().designmap.labels;
+    let policy = labels.iter().find(|(k, _)| k == "x-paged:template");
+    let policy = &policy.expect("the document's policy").1;
+    assert!(
+        policy.contains(r#""members":["badge-1","badge-2"]"#),
+        "{policy}"
+    );
+    refusal(&mut m, op(&["a"]));
+}
+
+#[test]
+fn a_composite_in_a_batch_sees_what_came_before_it() {
+    let mut m = load();
+    let grid = Mutation::DistributeColumns {
+        table_id: "tb".into(),
+    };
+    let wide = Mutation::SetColumnWidth {
+        story_id: "st".into(),
+        table_id: "tb".into(),
+        col: 0,
+        width: Some(120.0),
+    };
+    once(
+        &mut m,
+        Mutation::Batch {
+            ops: vec![wide, grid],
+        },
+    );
+    assert_eq!(
+        get(&m, "table:tb", "columns[2].width"),
+        Value::Length(Some(90.0))
+    );
+}

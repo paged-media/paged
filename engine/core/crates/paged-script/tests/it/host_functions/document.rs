@@ -492,10 +492,15 @@ fn move_guide() {
     throws(
         &mut m,
         &format!("paged.moveGuide({g:?}, Symbol('p'))"),
-        SYMBOL_TO_STRING,
+        "position:",
     );
     writes(&mut m, &format!("paged.moveGuide({g:?}, 216)"), "true");
     assert!(ok(&mut m, "paged.collection('spreads')").contains("216"));
+    throws(
+        &mut m,
+        &format!("paged.moveGuide({g:?}, 216, 'no-such-page')"),
+        "no page no-such-page",
+    );
 }
 
 #[test]

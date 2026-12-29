@@ -22,11 +22,11 @@
 // edits THOSE points, not the frame around them. One anchor shows its
 // position; several show their bounds, and can be lined up on their
 // average. Corner / Smooth converts them; Delete removes them. Every edit
-// is one batch, one undo step (UXI-DRW-005, UXI-DRW-006).
+// is one `editAnchors`, one undo step (UXI-DRW-005, UXI-DRW-006).
 
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 
-import type { ElementId } from "@paged-media/client";
+import type { AnchorEdit } from "@paged-media/client";
 import {
   useCanvasClient,
   type PathEditSession,
@@ -35,15 +35,8 @@ import {
 import { defineMessages, useStrings } from "@paged-media/strings";
 import { LengthInput } from "@paged-media/ui";
 
-import {
-  alignAnchorsOps,
-  curveTypeOps,
-  moveAnchorsOps,
-  pointBatch,
-  removeAnchorsOps,
-  summarizePoints,
-  type PointOp,
-} from "./anchor-points";
+import { refusalOf } from "../../commands/object/report";
+import { summarizePoints } from "./anchor-points";
 
 const M = defineMessages("app.anchorPoints", {
   count: "{count, plural, one {# anchor selected} other {# anchors selected}}",
@@ -87,44 +80,21 @@ export function AnchorPointsSection({
   const summary = view ? summarizePoints(view.anchors, selected) : null;
   if (!view || !summary) return null;
 
-  /** Send `build(inner table, transform)`'s ops as one batch. */
-  const send = async (
-    build: (
-      inner: ReadonlyArray<{
-        anchor: [number, number];
-        left: [number, number];
-        right: [number, number];
-      }>,
-      transform: [number, number, number, number, number, number] | null,
-    ) => PointOp[],
-  ) => {
+  const send = async (edit: AnchorEdit) => {
     setStatus(null);
-    const target: ElementId = view.target;
-    const reply = await client.pathAnchors(target).catch(() => null);
-    if (!reply) return;
-    const ops = build(reply.anchors, reply.itemTransform ?? null);
-    if (ops.length === 0) return;
-    const result = await client.mutate(pointBatch(target, ops) as never);
-    if (result.kind === "mutationFailed") {
-      const why = (result as { payload?: { error?: { kind?: string } } })
-        .payload?.error?.kind;
-      setStatus(strings.t(M.failed, { reason: why ?? "refused" }));
-    }
+    const result = await client.mutate({
+      op: "editAnchors",
+      args: { item: view.target, anchors: [...selected], edit },
+    });
+    const reason = refusalOf(result);
+    if (reason) setStatus(strings.t(M.failed, { reason }));
   };
 
   const moveTo = (axis: 0 | 1, valuePt: number) => {
     const from = axis === 0 ? summary.x : summary.y;
     const delta = valuePt - from;
     if (!Number.isFinite(delta) || Math.abs(delta) < 1e-6) return;
-    void send((inner, m) =>
-      moveAnchorsOps(
-        inner,
-        m,
-        selected,
-        axis === 0 ? delta : 0,
-        axis === 1 ? delta : 0,
-      ),
-    );
+    void send({ move: axis === 0 ? [delta, 0] : [0, delta] });
   };
 
   return (
@@ -169,14 +139,14 @@ export function AnchorPointsSection({
         <PointButton
           action="corner"
           pressed={summary.kind === "corner"}
-          onClick={() => void send(() => curveTypeOps(selected, false))}
+          onClick={() => void send({ smooth: false })}
         >
           {strings.t(M.corner)}
         </PointButton>
         <PointButton
           action="smooth"
           pressed={summary.kind === "smooth"}
-          onClick={() => void send(() => curveTypeOps(selected, true))}
+          onClick={() => void send({ smooth: true })}
         >
           {strings.t(M.smooth)}
         </PointButton>
@@ -186,32 +156,21 @@ export function AnchorPointsSection({
           <PointButton
             action="align-h"
             title={strings.t(M.alignHTitle)}
-            onClick={() =>
-              void send((inner, m) =>
-                alignAnchorsOps(inner, m, view.anchors, selected, "horizontal"),
-              )
-            }
+            onClick={() => void send({ lineUp: "horizontal" })}
           >
             {strings.t(M.alignH)}
           </PointButton>
           <PointButton
             action="align-v"
             title={strings.t(M.alignVTitle)}
-            onClick={() =>
-              void send((inner, m) =>
-                alignAnchorsOps(inner, m, view.anchors, selected, "vertical"),
-              )
-            }
+            onClick={() => void send({ lineUp: "vertical" })}
           >
             {strings.t(M.alignV)}
           </PointButton>
         </div>
       ) : null}
       <div>
-        <PointButton
-          action="delete"
-          onClick={() => void send(() => removeAnchorsOps(selected))}
-        >
+        <PointButton action="delete" onClick={() => void send("remove")}>
           {strings.t(M.remove)}
         </PointButton>
       </div>

@@ -119,7 +119,12 @@ impl CanvasModel {
                 locked: false,
                 spread: *spread,
             }),
-            Mutation::MoveGuide { guide_id, position } => Some(Operation::MoveGuide {
+            // On another page it is a composite (engine ADR 1529).
+            Mutation::MoveGuide {
+                guide_id,
+                position,
+                page: None,
+            } => Some(Operation::MoveGuide {
                 guide_id: guide_id.clone(),
                 position: *position,
             }),

@@ -2973,6 +2973,7 @@ fn page_cases(c: &mut Vec<Case>) {
         |m| Mutation::MoveGuide {
             guide_id: seed_guide(m),
             position: 300.0,
+            page: None,
         },
     ));
     c.push(inert(

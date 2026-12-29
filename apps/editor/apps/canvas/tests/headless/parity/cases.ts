@@ -693,6 +693,167 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: () => `paged.deleteItems(${ITEM_SET_ADDRESSES})`,
     command: { id: "paged.object.delete", select: ITEM_SET },
   },
+  // ------------------------------------- composite edits (engine ADR 1529)
+  {
+    op: "mergeCells",
+    setup: [TABLE_SETUP],
+    args: (pre) => ({
+      tableId: addressId(pre, "table"),
+      row: 0,
+      col: 0,
+      rows: 2,
+      columns: 2,
+      keep: "first",
+    }),
+    boa: (a) =>
+      `paged.mergeCells(${q(a.tableId)}, 0, 0, 2, 2, { keep: "first" })`,
+  },
+  {
+    op: "distributeColumns",
+    setup: [
+      TABLE_SETUP,
+      (pre) => ({
+        op: "setColumnWidth",
+        args: tableArgs(pre, { col: 0, width: 40 }),
+      }),
+    ],
+    args: (pre) => ({ tableId: addressId(pre, "table") }),
+    boa: (a) => `paged.distributeColumns(${q(a.tableId)})`,
+  },
+  {
+    op: "createCellStyleFrom",
+    setup: [TABLE_SETUP],
+    args: (pre) => {
+      const cell = `cell:${addressId(pre, "table")}/0,0`;
+      return { cell, name: "Head", applyTo: [cell] };
+    },
+    boa: (a) =>
+      `paged.createCellStyleFrom(${q(a.cell)}, "Head", ${q(a.applyTo)})`,
+  },
+  {
+    op: "createGuides",
+    args: {
+      page: P.page,
+      rows: 2,
+      rowGutter: 0,
+      columns: 3,
+      columnGutter: 12,
+      fit: "page",
+    },
+    boa: () =>
+      `paged.createGuides(${q(P.page)}, { rows: 2, columns: 3, columnGutter: 12, fit: "page" })`,
+  },
+  {
+    op: "moveSwatchesToGroup",
+    args: { swatches: ["Color/Gray"], newGroup: "Inks" },
+    boa: () =>
+      `paged.moveSwatchesToGroup(["Color/Gray"], { newGroup: "Inks" })`,
+  },
+  {
+    op: "replaceMaster",
+    setup: [
+      {
+        op: "createMaster",
+        args: { master: "uB", name: "B", widthPt: 612, heightPt: 792 },
+      },
+      { op: "applyMasterToPage", args: { page: P.page2, master: "uB" } },
+    ],
+    args: { master: "uB", with: P.master, delete: true },
+    boa: (a) => `paged.replaceMaster("uB", ${q(a.with)}, { delete: true })`,
+  },
+  {
+    op: "makeClippingMask",
+    args: { items: [E("rectangle", P.frame), E("polygon", P.quad)] },
+    boa: () =>
+      `paged.makeClippingMask([${q(A("rectangle", P.frame))}, ${q(A("polygon", P.quad))}])`,
+    command: {
+      id: "paged.object.makeClippingMask",
+      select: [E("rectangle", P.frame), E("polygon", P.quad)],
+    },
+  },
+  {
+    op: "releaseClippingMask",
+    setup: [
+      {
+        op: "createGroup",
+        args: {
+          memberIds: [E("rectangle", P.frame), E("polygon", P.quad)],
+          clip: true,
+        },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.releaseClippingMask([${q(A("rectangle", P.frame))}])`,
+    command: {
+      id: "paged.object.releaseClippingMask",
+      select: [E("rectangle", P.frame)],
+    },
+  },
+  {
+    op: "clearOverrides",
+    setup: [
+      {
+        op: "set",
+        args: {
+          address: `storyRange:${P.story}@0..5`,
+          path: "characterFontSize",
+          value: { type: "length", value: 33 },
+        },
+      },
+    ],
+    args: { address: `storyRange:${P.story}@0..5` },
+    boa: (a) => `paged.clearOverrides(${q(a.address)})`,
+  },
+  {
+    op: "insertPolygon",
+    args: {
+      pageId: P.page,
+      bounds: [100, 300, 180, 380],
+      sides: 5,
+      starInset: 40,
+    },
+    boa: (a) => `paged.insertPolygon(${q(a.pageId)}, ${q(a.bounds)}, 5, 40)`,
+  },
+  {
+    op: "editAnchors",
+    args: {
+      item: E("polygon", P.quad),
+      anchors: [0, 2],
+      edit: { move: [6, -4] },
+    },
+    boa: (a) =>
+      `paged.editAnchors(${q(A("polygon", P.quad))}, [0, 2], ${q(a.edit)})`,
+  },
+  {
+    op: "arrangeArtboards",
+    args: { columns: 1, spacing: 24 },
+    boa: () => `paged.arrangeArtboards(1, 24)`,
+  },
+  {
+    op: "resizeArtboard",
+    args: { page: P.page2, rect: [700, -10, 500, 600] },
+    boa: (a) => `paged.resizeArtboard(${q(a.page)}, ${q(a.rect)})`,
+  },
+  {
+    op: "setTemplateField",
+    role: "author",
+    args: {
+      item: E("textFrame", P.textFrame),
+      policy: { field: { name: "greeting", kind: "text", label: "Greeting" } },
+    },
+    boa: (a) =>
+      `paged.setTemplateField(${q(A("textFrame", P.textFrame))}, ${q(a.policy)})`,
+  },
+  {
+    op: "makeAlternates",
+    role: "author",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      field: "cover",
+    },
+    boa: (a) =>
+      `paged.makeAlternates([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], ${q(a.field)})`,
+  },
   // ----------------------------------------------------------- groups
   {
     op: "createGroup",
@@ -1025,6 +1186,22 @@ export const PARITY_CASES: readonly ParityCase[] = [
     ],
     args: (pre) => ({ guideId: addressId(pre, "guide"), position: 140 }),
     boa: (a) => `paged.moveGuide(${q(a.guideId)}, ${a.position})`,
+  },
+  {
+    op: "moveGuide",
+    variant: "page",
+    setup: [
+      {
+        op: "insertGuide",
+        args: { spreadId: P.spread, orientation: "vertical", position: 100 },
+      },
+    ],
+    args: (pre) => ({
+      guideId: addressId(pre, "guide"),
+      position: 140,
+      page: P.page2,
+    }),
+    boa: (a) => `paged.moveGuide(${q(a.guideId)}, ${a.position}, ${q(a.page)})`,
   },
   {
     // Engine ADR 1398 — a guide's lock.

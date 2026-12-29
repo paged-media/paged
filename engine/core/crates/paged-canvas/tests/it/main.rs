@@ -31,6 +31,7 @@ mod cell_style_undo;
 mod cell_text;
 mod clip_groups;
 mod color_settings;
+mod composite_ops;
 mod composition_part;
 mod content_controls;
 mod content_gesture;

@@ -31,50 +31,6 @@ export function elementKey(id: ElementId): string {
   return `${id.kind}:${String((id as { id: unknown }).id)}`;
 }
 
-/** One node's place in the engine's stacking model, read off the
- *  scene tree. */
-interface ZSlot {
-  /** The sibling list the node belongs to. `reorderElement` moves it
-   *  only WITHIN this list. */
-  bucket: string;
-  /** Index inside that list — 0 = BACKMOST, matching the engine
-   *  (`ZOrderTarget::Back => 0`, `Front => last`). */
-  siblingIndex: number;
-  /** Position in the whole-document paint walk. Orders the APPLY
-   *  sequence across buckets; monotonic within any one bucket. */
-  rank: number;
-}
-
-/** Derive every addressable node's sibling list + slot from the scene
- *  tree.
- *
- *  The bucket is the nearest ID-BEARING ancestor — a group (its
- *  `members`) or a container frame (its nested children). Spread and
- *  Page rows carry no `ElementId`, and the engine's top-level list is
- *  the SPREAD's `frames_in_order`, not the page's: two pages of one
- *  spread share one stacking list, so they deliberately share one
- *  bucket here even though the tree nests them separately. */
-export function zSlots(roots: readonly SceneTreeNode[]): Map<string, ZSlot> {
-  const out = new Map<string, ZSlot>();
-  const counters = new Map<string, number>();
-  let rank = 0;
-  const walk = (nodes: readonly SceneTreeNode[], bucket: string) => {
-    for (const node of nodes) {
-      let childBucket = bucket;
-      if (node.id) {
-        const key = elementKey(node.id);
-        const siblingIndex = counters.get(bucket) ?? 0;
-        counters.set(bucket, siblingIndex + 1);
-        out.set(key, { bucket, siblingIndex, rank: rank++ });
-        childBucket = key;
-      }
-      if (node.children) walk(node.children, childBucket);
-    }
-  };
-  roots.forEach((root, i) => walk([root], `spread:${i}`));
-  return out;
-}
-
 /** The nearest GROUP ancestor of `target` in the scene tree, or null
  *  when the element is not inside a group (or is not in the tree).
  *

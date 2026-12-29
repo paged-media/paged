@@ -636,6 +636,17 @@ impl CanvasModel {
                 .map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
             return self.apply_mutation(&batch);
         }
+        // Engine ADR 1529 — a composite is the batch of the operations it is
+        // made of, worked out from the document as it is when it applies.
+        if let Some(ops) = self.lower_composite(mutation) {
+            let mut ops =
+                ops.map_err(|what| crate::channel::WorkerError::NotImplemented { what })?;
+            return match ops.len() {
+                0 => Ok(self.outcome_without_step()),
+                1 => self.apply_mutation(&ops.remove(0)),
+                _ => self.apply_mutation(&Mutation::Batch { ops }),
+            };
+        }
         let lowered = match mutation {
             // Reads the layout, so it lowers here, where a build a batch
             // still owes can be settled first.
@@ -1072,9 +1083,11 @@ impl CanvasModel {
         // C-15 — handle resolution is OFF unless the batch binds a
         // name. A batch that binds nothing takes byte-identical
         // decisions to the pre-C-15 path: no rewrite, no re-encode.
-        let uses_handles = ops
-            .iter()
-            .any(|op| matches!(op, Mutation::BindCreated { .. }));
+        // Engine ADR 1529 — nor could a `$created` after a composite that
+        // makes an item resolve otherwise: it has no operation form.
+        let uses_handles = ops.iter().any(|op| {
+            matches!(op, Mutation::BindCreated { .. }) || super::composite_ops::creates(op)
+        });
         let mut scope = HandleScope::default();
 
         for (i, child) in ops.iter().enumerate() {

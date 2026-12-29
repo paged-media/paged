@@ -189,6 +189,11 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "ResizeItems" => "Resize",
         "ArrangeItems" => "Arrange",
         "DeleteItems" => "Delete",
+        "CreateCellStyleFrom" => "Create cell style",
+        "MoveSwatchesToGroup" => "Move swatches",
+        "ClearOverrides" => "Clear overrides",
+        "EditAnchors" => "Edit path",
+        "SetTemplateField" => "Set template field",
         _ => return None,
     })
 }

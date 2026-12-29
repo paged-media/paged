@@ -30,10 +30,7 @@ import {
   artboardFileName,
   artboardNameOf,
   artboardsOf,
-  gridLayout,
-  rearrangeMutation,
   renameArtboardMutation,
-  resizeArtboardMutation,
   snapMove,
 } from "../src/artboards/model";
 import { artboardSelectionOf } from "../src/artboards/selection";
@@ -138,23 +135,11 @@ describe("Artboard tool", () => {
       .click([800, 100])
       .drag({ from: [700, 0], to: [680, -10] })
       .settle();
-    // The top-left moved by (-20, -10): the page grows on its own top and
-    // left and moves by as much, so its content stays where it was.
+    // The board's new rect on the canvas; the engine keeps its content put.
     expect(fake.mutations()).toEqual([
       {
-        op: "batch",
-        args: {
-          ops: [
-            {
-              op: "resizePage",
-              args: { pageId: "page-2", bounds: [-10, -20, 300, 400] },
-            },
-            {
-              op: "placePage",
-              args: { page: "page-2", originPt: [680, -10] },
-            },
-          ],
-        },
+        op: "resizeArtboard",
+        args: { page: "page-2", rect: [680, -10, 420, 310] },
       },
     ]);
     expect(fake.undoDepth()).toBe(1);
@@ -286,29 +271,6 @@ describe("artboard geometry", () => {
     expect(renameArtboardMutation("p", "").args.value).toBeNull();
   });
 
-  it("lays boards out in a grid, rows as tall as their tallest", () => {
-    const list = artboardsOf(
-      [
-        { selfId: "a", sizePt: [100, 50], canvasOriginPt: [10, 20] },
-        { selfId: "b", sizePt: [80, 90], canvasOriginPt: [500, 500] },
-        { selfId: "c", sizePt: [60, 40], canvasOriginPt: [0, 0] },
-      ],
-      String,
-    );
-    expect(gridLayout(list, 2, 10)).toEqual([
-      [10, 20],
-      [120, 20],
-      [10, 120],
-    ]);
-    expect(
-      rearrangeMutation(list, 1, 0).args.ops.map((o) => o.args.originPt),
-    ).toEqual([
-      [10, 20],
-      [10, 70],
-      [10, 160],
-    ]);
-  });
-
   it("snaps a move to another board's edge within the tolerance only", () => {
     const other = { x: 0, y: 0, w: 100, h: 100 };
     expect(snapMove({ x: 103, y: 300, w: 50, h: 50 }, [other], 4).rect.x).toBe(
@@ -317,11 +279,6 @@ describe("artboard geometry", () => {
     expect(snapMove({ x: 110, y: 300, w: 50, h: 50 }, [other], 4).rect.x).toBe(
       110,
     );
-  });
-
-  it("a resize without known page bounds writes nothing", () => {
-    const [b] = artboardsOf([{ selfId: "a", sizePt: [10, 10] }], String);
-    expect(resizeArtboardMutation(b, { x: 0, y: 0, w: 20, h: 20 })).toBeNull();
   });
 
   it("names export files after their boards, unique and safe", () => {

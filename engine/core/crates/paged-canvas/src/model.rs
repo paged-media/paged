@@ -43,6 +43,7 @@ mod apply;
 mod build;
 mod collections;
 mod color;
+mod composite_ops;
 pub(crate) mod content_span;
 mod element_properties;
 mod fonts;

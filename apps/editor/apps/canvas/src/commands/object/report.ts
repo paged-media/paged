@@ -76,6 +76,14 @@ export function blockedByEditContext(
   return true;
 }
 
+/** Whether an applied mutation changed nothing: the engine names no item
+ *  and left no undo step. */
+export function changedNothing(reply: WorkerToMain): boolean {
+  return (
+    reply.kind === "mutationApplied" && reply.payload.changedIds?.length === 0
+  );
+}
+
 /** The engine's own sentence for a refused mutation, or null when it
  *  applied. `client.mutate` RESOLVES on a refusal — this is the reply
  *  inspection that fact demands. */

@@ -324,6 +324,7 @@ is not written yet.
 | [1524](1524-one-client-and-one-set-of-store-tools.md) | `paged_repo::tools` behind every surface's store tools; `paged-sync` in the engine; `paged library push`, `pull` and `clone`; one recorded exchange for both clients (applies PM-0026, extends 180) | Accepted 2026-12-29 |
 | [1525](1525-one-rule-for-the-colours-a-document-opens-in.md) | One rule for the CMYK profile a document opens in, served by the host by name; a missing one is in the import report; the viewer builds what `paged render` builds and lists what it draws otherwise (applies PM-0026, extends 1305, 1330 and 1398) | Accepted 2026-12-29 |
 | [1528](1528-operations-on-a-set-of-page-items.md) | Align, transform, resize, arrange and delete a set of page items: five mutations every surface sends, worked out by the engine when they apply (applies PM-0026, extends 1341 and 1397) | Accepted 2026-12-29 |
+| [1529](1529-composite-edits-are-operations.md) | Merge cells, guide grids, clipping masks, swatch groups, master replacement, template fields and more are operations: fifteen mutations that read the document when they apply (applies PM-0026, extends 1528) | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

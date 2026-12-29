@@ -394,6 +394,15 @@ pub(super) fn apply_tag_item(
     ))
 }
 
+/// Whether an XML tag carries `item`, a page item or the story of one.
+pub fn is_tagged(doc: &Document, item: &str) -> bool {
+    let Ok(Tagged::Story(content) | Tagged::Item(content)) = resolve_item(doc, item) else {
+        return false;
+    };
+    let root = doc.designmap.xml_root.as_ref();
+    root.is_some_and(|r| tagging(r, &content).is_some())
+}
+
 pub(super) fn apply_untag_item(
     doc: &mut Document,
     item: &str,

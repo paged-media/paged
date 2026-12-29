@@ -279,6 +279,21 @@ mutation_vocabulary! {
     ResizeItems,
     ArrangeItems,
     DeleteItems,
+    MergeCells,
+    DistributeColumns,
+    CreateCellStyleFrom,
+    CreateGuides,
+    MoveSwatchesToGroup,
+    ReplaceMaster,
+    MakeClippingMask,
+    ReleaseClippingMask,
+    ClearOverrides,
+    InsertPolygon,
+    EditAnchors,
+    ArrangeArtboards,
+    ResizeArtboard,
+    SetTemplateField,
+    MakeAlternates,
 }
 
 #[cfg(feature = "mutations")]

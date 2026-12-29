@@ -124,6 +124,14 @@ pub enum LookupQuery {
     AlignMoves {
         align: paged_wire::item_ops::AlignItems,
     },
+    /// Engine ADR 1529 — the guides a `createGuides` would make, before it is
+    /// done; none when its gutters leave no room.
+    GuideGrid {
+        grid: paged_wire::composite_ops::CreateGuides,
+    },
+    /// Engine ADR 1529 — where an `arrangeArtboards` would put every page,
+    /// before it is done; empty when it would be refused.
+    ArtboardGrid { columns: u32, spacing: f32 },
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -145,6 +153,8 @@ pub enum LookupAnswer {
     MasterItems(Vec<MasterItemOnPage>),
     DeclaredFonts(Vec<DeclaredFont>),
     AlignMoves(Vec<paged_wire::item_ops::ItemMove>),
+    GuideGrid(Option<Vec<paged_wire::composite_ops::PlannedGuide>>),
+    ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
 }
 
 impl CanvasModel {
@@ -183,6 +193,10 @@ impl CanvasModel {
             LookupQuery::AlignMoves { align } => {
                 LookupAnswer::AlignMoves(self.align_preview(align))
             }
+            LookupQuery::GuideGrid { grid } => LookupAnswer::GuideGrid(self.guide_grid(grid).ok()),
+            LookupQuery::ArtboardGrid { columns, spacing } => LookupAnswer::ArtboardGrid(
+                self.artboard_grid(*columns, *spacing).unwrap_or_default(),
+            ),
         }
     }
 }

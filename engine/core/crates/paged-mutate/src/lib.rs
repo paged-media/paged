@@ -109,7 +109,7 @@ pub use operation::{
 };
 /// Engine ADR 1399 — the remedy a template field's author approves, as
 /// the wire's `applyFieldRemedy` carries it.
-pub use paged_template::OverflowRemedy;
+pub use paged_template::{FieldDef, ItemPolicy, OverflowRemedy, TemplateFieldKind};
 pub use path_math::fit_polyline_to_anchors;
 
 /// The values the operation layer STORES but an authoring surface may not

@@ -18,8 +18,7 @@
  */
 
 // `paged.object.*` — the pure half, tested in the open: the scene tree
-// reads (`zSlots`, `parentGroupOf`, `groupMembersOf`), the clipping plans,
-// what a verb sends, and the guards. These need no browser:
+// reads (`parentGroupOf`, `groupMembersOf`), what a verb sends, and the guards. These need no browser:
 // `commands/object/` imports only TYPES. What an operation does to a
 // document is the engine's (ADR 1528): `paged-canvas`'s `item_sets` tests
 // and `tests/headless/commands-object.test.ts` over the real wasm.
@@ -37,7 +36,6 @@ import {
   arrangeSelection,
   buildObjectCommands,
   canClipBy,
-  clipPlan,
   editClippingContents,
   makeClippingMask,
   OBJECT_KEYBINDINGS,
@@ -46,7 +44,6 @@ import {
   PAGED_OBJECT_MAKE_CLIPPING_MASK,
   PAGED_OBJECT_RELEASE_CLIPPING_MASK,
   releaseClippingMask,
-  releasePlan,
   type ObjectCommandHandlers,
   type PageItemId,
   deleteKeyApplies,
@@ -60,7 +57,6 @@ import {
   objectVerbApplies,
   parentGroupOf,
   ungroupSelection,
-  zSlots,
   type ArrangeTarget,
   type ObjectCommandDeps,
 } from "../../../src/commands/object";
@@ -89,55 +85,6 @@ const spreadOf = (children: SceneTreeNode[]): SceneTreeNode[] => [
     children: [{ kind: "Page", label: "page", children }],
   },
 ];
-
-describe("paged.object — the stacking read", () => {
-  test("AC-OBJ-PURE-1 — zSlots reads the engine's stacking model off the tree @feat:layers.z-ordering @level:happy", () => {
-    const roots = spreadOf([
-      leaf("a"),
-      group("g", [leaf("x"), leaf("y")]),
-      leaf("b"),
-    ]);
-    const slots = zSlots(roots);
-
-    // Index 0 is BACKMOST, matching `ZOrderTarget::Back => 0`.
-    expect(slots.get("rectangle:a")?.siblingIndex).toBe(0);
-    expect(slots.get("group:g")?.siblingIndex).toBe(1);
-    expect(slots.get("rectangle:b")?.siblingIndex).toBe(2);
-    // Top-level items share the SPREAD's list; a group's members are
-    // their own list, which is why a reorder cannot leave the group.
-    expect(slots.get("rectangle:a")?.bucket).toBe("spread:0");
-    expect(slots.get("group:g")?.bucket).toBe("spread:0");
-    expect(slots.get("rectangle:x")?.bucket).toBe("group:g");
-    expect(slots.get("rectangle:y")?.bucket).toBe("group:g");
-    expect(slots.get("rectangle:x")?.siblingIndex).toBe(0);
-    expect(slots.get("rectangle:y")?.siblingIndex).toBe(1);
-  });
-
-  test("AC-OBJ-PURE-2 — two pages of ONE spread share one stacking list @feat:layers.z-ordering @level:edge", () => {
-    // The tree nests Spread → Page → items, but the engine's top-level
-    // list is `Spread::frames_in_order`. A selection spanning both
-    // pages is ONE sibling list, so the plan must order it as one.
-    const roots: SceneTreeNode[] = [
-      {
-        kind: "Spread",
-        label: "spread",
-        children: [
-          { kind: "Page", label: "left", children: [leaf("a"), leaf("b")] },
-          { kind: "Page", label: "right", children: [leaf("c"), leaf("d")] },
-        ],
-      },
-    ];
-    const slots = zSlots(roots);
-    expect([...slots.values()].map((s) => s.bucket)).toEqual([
-      "spread:0",
-      "spread:0",
-      "spread:0",
-      "spread:0",
-    ]);
-    expect(slots.get("rectangle:c")?.siblingIndex).toBe(2);
-    expect(slots.get("rectangle:d")?.siblingIndex).toBe(3);
-  });
-});
 
 describe("paged.object — the parentage + membership reads", () => {
   const roots = spreadOf([
@@ -653,12 +600,9 @@ describe("paged.object — the keyboard guards", () => {
 
 // ── Clipping masks ───────────────────────────────────────────────────
 //
-// Make / Release ride B-18's `pasteInto` / `releaseFrom`. The plan
-// decides WHICH object clips (the topmost, layer first), in WHAT order
-// the content is pasted (back to front), what is refused before the
-// wire, and — for Release — the reorder indices that put the content
-// back beneath its clipping path. The e2e tier proves the engine clips,
-// undoes and releases; this tier proves the plan for every shape.
+// Make and Release are the engine's (`makeClippingMask`,
+// `releaseClippingMask`, ADR 1529: `paged-canvas`'s `composite_ops` tests).
+// This tier proves what is sent, what is selected and what is said.
 
 const ov = (id: string): PageItemId => ({ kind: "oval", id });
 const poly = (id: string): PageItemId => ({ kind: "polygon", id });
@@ -673,161 +617,7 @@ const node = (id: PageItemId): SceneTreeNode => ({
   label: id.id,
 });
 
-/** The engine's list rules, in miniature: a release APPENDS, an index
- *  reorder is remove-then-insert (core `apply_reorder_node`). Replays a
- *  release batch over one spread's top-level list. */
-function replay(list: string[], ops: unknown[]): string[] {
-  const out = [...list];
-  for (const op of ops as Array<{
-    op: string;
-    args: Record<string, unknown>;
-  }>) {
-    if (op.op === "releaseFrom") {
-      out.push(elementKey(op.args.childId as ElementId));
-    } else if (op.op === "reorderElement") {
-      const key = elementKey(op.args.elementId as ElementId);
-      const to = (op.args.to as { index: number }).index;
-      out.splice(out.indexOf(key), 1);
-      out.splice(to, 0, key);
-    }
-  }
-  return out;
-}
-
-describe("paged.object — the clipping-mask plan", () => {
-  test("AC-OBJ-PURE-30 — the TOPMOST clips: ONE clip group of the selection, back to front @feat:frames-paths.clip-groups @feat:frames-paths.path-clipping @level:happy", () => {
-    const roots = spreadOf([
-      node(r("a")),
-      node(ov("o")),
-      node(r("b")),
-      node(poly("p")),
-    ]);
-    // Selection order is NOT paint order — the plan must not care.
-    const plan = clipPlan([r("b"), poly("p"), r("a")], roots);
-    expect(plan.ok).toBe(true);
-    if (!plan.ok) return;
-    expect(plan.clip).toEqual(poly("p"));
-    expect(plan.content).toEqual([r("a"), r("b")]);
-    expect(plan.ops).toEqual([
-      {
-        op: "createGroup",
-        args: { memberIds: [r("a"), r("b"), poly("p")], clip: true },
-      },
-    ]);
-  });
-
-  test("AC-OBJ-PURE-31 — a higher LAYER outranks paint order, as the renderer does @feat:frames-paths.clip-groups @feat:layers.z-ordering @level:edge", () => {
-    const roots = spreadOf([node(r("a")), node(r("b"))]);
-    // `a` paints first, but sits on the upper layer.
-    const plan = clipPlan([r("a"), r("b")], roots, {
-      layerZ: new Map([
-        ["rectangle:a", 1],
-        ["rectangle:b", 0],
-      ]),
-    });
-    expect(plan.ok && plan.clip).toEqual(r("a"));
-    expect(plan.ok && plan.content).toEqual([r("b")]);
-  });
-
-  test("AC-OBJ-PURE-32 — every refusal is made before the wire, in words a user can act on; a group may be clipped @feat:frames-paths.clip-groups @feat:editor-shell.panels.problems @level:edge", () => {
-    const refusal = (sel: ElementId[], roots: SceneTreeNode[]) => {
-      const plan = clipPlan(sel, roots);
-      return plan.ok ? null : plan.reason;
-    };
-    expect(refusal([r("a")], spreadOf([node(r("a"))]))).toBe(
-      "a clipping mask needs two or more objects — the topmost becomes the " +
-        "clipping path and the rest are clipped by it.",
-    );
-    for (const top of [ln("l"), tf("t")]) {
-      expect(refusal([r("a"), top], spreadOf([node(r("a")), node(top)]))).toBe(
-        `the topmost object, ${top.kind === "graphicLine" ? "line" : "text frame"} ` +
-          `${top.id}, cannot be a clipping path; only a ` +
-          "rectangle, an ellipse or a path can. Bring one of those to the front " +
-          "of the selection.",
-      );
-    }
-    const grouped = spreadOf([
-      group("g", [leaf("x"), leaf("y")]),
-      node(r("a")),
-    ]);
-    // Engine ADR 1010: a group is content like any other object.
-    expect(refusal([g("g"), r("a")], grouped)).toBeNull();
-    expect(refusal([rect("x"), r("a")], grouped)).toBe(
-      "rectangle x is inside group g; a clipping mask groups objects of " +
-        "one level. Select group g instead, or ungroup it first.",
-    );
-    // A group on TOP is the clip-kind refusal, not the content one.
-    expect(
-      refusal(
-        [r("a"), g("g")],
-        spreadOf([node(r("a")), group("g", [leaf("x")])]),
-      ),
-    ).toContain("the topmost object, group g, cannot be a clipping path");
-    // An id the tree does not list — gone.
-    expect(refusal([r("a"), r("n")], spreadOf([node(r("a"))]))).toBe(
-      "rectangle n is not a free object on the page (it may already be " +
-        "inside a clipping path).",
-    );
-  });
-
-  test("AC-OBJ-PURE-34 — Release puts pasted-in content back BENEATH its frame, in order @feat:frames-paths.nested-content @feat:layers.z-ordering @level:happy", () => {
-    // One frame between two bystanders.
-    const roots = spreadOf([node(r("x")), node(ov("k")), node(r("y"))]);
-    const ops = releasePlan(
-      [{ container: ov("k"), content: [r("a"), r("b")] }],
-      roots,
-    );
-    expect(ops).toEqual([
-      { op: "releaseFrom", args: { childId: r("a") } },
-      { op: "releaseFrom", args: { childId: r("b") } },
-      { op: "reorderElement", args: { elementId: r("a"), to: { index: 1 } } },
-      { op: "reorderElement", args: { elementId: r("b"), to: { index: 2 } } },
-    ]);
-    expect(replay(["rectangle:x", "oval:k", "rectangle:y"], ops)).toEqual([
-      "rectangle:x",
-      "rectangle:a",
-      "rectangle:b",
-      "oval:k",
-      "rectangle:y",
-    ]);
-
-    // A frame inside a group: a reorder cannot reparent, so the content
-    // lands beneath the GROUP.
-    const inGroup = spreadOf([
-      node(r("x")),
-      group("g", [node(ov("k")), leaf("z")]),
-      node(r("y")),
-    ]);
-    expect(
-      replay(
-        ["rectangle:x", "group:g", "rectangle:y"],
-        releasePlan([{ container: ov("k"), content: [r("a")] }], inGroup),
-      ),
-    ).toEqual(["rectangle:x", "rectangle:a", "group:g", "rectangle:y"]);
-
-    // Two frames in one batch: each index is computed against the list as
-    // the previous reorder left it.
-    const two = spreadOf([node(ov("k1")), node(r("x")), node(ov("k2"))]);
-    expect(
-      replay(
-        ["oval:k1", "rectangle:x", "oval:k2"],
-        releasePlan(
-          [
-            { container: ov("k1"), content: [r("a")] },
-            { container: ov("k2"), content: [r("b")] },
-          ],
-          two,
-        ),
-      ),
-    ).toEqual([
-      "rectangle:a",
-      "oval:k1",
-      "rectangle:x",
-      "rectangle:b",
-      "oval:k2",
-    ]);
-  });
-
+describe("paged.object — what a clipping mask is", () => {
   test("AC-OBJ-PURE-35 — paths clip; a line, a text frame and a group do not @feat:frames-paths.nested-content @level:edge", () => {
     expect(
       [r("a"), ov("o"), poly("p"), ln("l"), tf("t"), g("g")].map(canClipBy),
@@ -896,11 +686,6 @@ describe("paged.object — clipping masks, against a recorded client", () => {
     return { deps, sent, reports, selections };
   }
 
-  const opsOf = (m: { op: string; args: Record<string, unknown> }) =>
-    m.op === "batch"
-      ? (m.args.ops as Array<{ op: string; args: Record<string, unknown> }>)
-      : [m];
-
   /** A clip group g of a and b under the path k. */
   const clipped = () =>
     spreadOf([
@@ -919,10 +704,7 @@ describe("paged.object — clipping masks, against a recorded client", () => {
     });
     await makeClippingMask(ok.deps);
     expect(ok.sent).toEqual([
-      {
-        op: "createGroup",
-        args: { memberIds: [r("a"), ov("k")], clip: true },
-      },
+      { op: "makeClippingMask", args: { items: [r("a"), ov("k")] } },
     ]);
     expect(ok.selections).toEqual([[g("g")]]);
     expect(ok.reports).toEqual([]);
@@ -942,7 +724,7 @@ describe("paged.object — clipping masks, against a recorded client", () => {
     ]);
     expect(refused.selections).toEqual([]);
 
-    // A plan refusal never reaches the wire.
+    // One object alone never reaches the wire.
     const one = clipDeps({ selection: [r("a")], tree });
     await makeClippingMask(one.deps);
     expect(one.sent).toEqual([]);
@@ -955,21 +737,21 @@ describe("paged.object — clipping masks, against a recorded client", () => {
     for (const selection of [[g("g")], [r("b")], [ov("k")]]) {
       const h = clipDeps({ selection, tree: clipped() });
       await releaseClippingMask(h.deps);
-      expect(h.sent).toEqual([{ op: "dissolveGroup", args: { groupId: "g" } }]);
+      expect(h.sent).toEqual([
+        { op: "releaseClippingMask", args: { items: selection } },
+      ]);
       expect(h.selections).toEqual([[r("a"), r("b"), ov("k")]]);
       expect(h.reports).toEqual([]);
     }
-    // A frame's pasted-in content pops out, read off the tree.
+    // A frame's pasted-in content comes out and is selected with it.
     const frame = clipDeps({
       selection: [ov("k")],
       tree: spreadOf([{ ...node(ov("k")), children: [node(r("a"))] }]),
     });
     await releaseClippingMask(frame.deps);
-    expect(
-      opsOf(frame.sent[0])
-        .filter((o) => o.op === "releaseFrom")
-        .map((o) => o.args.childId),
-    ).toEqual([r("a")]);
+    expect(frame.sent).toEqual([
+      { op: "releaseClippingMask", args: { items: [ov("k")] } },
+    ]);
     expect(frame.selections).toEqual([[r("a"), ov("k")]]);
   });
 

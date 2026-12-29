@@ -595,6 +595,7 @@ impl CanvasModel {
             (VirtualTarget::Guide { guide_id }, "moveGuide") => m(Mutation::MoveGuide {
                 guide_id: guide_id.clone(),
                 position: number_of(v).flatten().ok_or_else(bad)?,
+                page: None,
             }),
             (VirtualTarget::Guide { guide_id }, "setGuideLocked") => m(Mutation::SetGuideLocked {
                 guide_id: guide_id.clone(),

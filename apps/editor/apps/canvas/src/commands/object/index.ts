@@ -128,7 +128,7 @@ export {
   PAGED_OBJECT_UNLOCK_ALL_ON_SPREAD,
 } from "./ids";
 export { type ObjectCommandDeps, type ObjectReport } from "./deps";
-export { asOneMutation, refusalOf } from "./report";
+export { asOneMutation, changedNothing, refusalOf } from "./report";
 export {
   type PageItemId,
   describeElement,
@@ -137,18 +137,14 @@ export {
   isPageItem,
   parentGroupOf,
   treePlaces,
-  zSlots,
 } from "./plans/tree";
 export { moveItems, nudgeDelta } from "./plans/move";
 export {
-  type ClipPlan,
   canClipBy,
   clipGroupContent,
   clipGroupFor,
-  clipPlan,
   pastedInContentOf,
 } from "./plans/clip";
-export { type ClipRelease, releasePlan } from "./plans/release";
 export { arrangeSelection } from "./run/arrange";
 export {
   groupSelection,

@@ -130,7 +130,7 @@ fn frame_of(spread: &Spread, r: FrameRef) -> Option<(Option<&str>, Bounds, Optio
     }
 }
 
-fn self_id(spread: &Spread, r: FrameRef) -> Option<&str> {
+pub(super) fn self_id(spread: &Spread, r: FrameRef) -> Option<&str> {
     match r {
         FrameRef::Group(i) => spread.groups.get(i)?.self_id.as_deref(),
         leaf => frame_of(spread, leaf)?.0,
@@ -530,13 +530,13 @@ fn matrix_of(change: &ItemChange, (px, py): (f64, f64), outer: Rect) -> Result<A
 
 /// The list `r` is stacked in.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-enum Stack {
+pub(super) enum Stack {
     Spread,
     Group(usize),
     PastedInto(String),
 }
 
-fn stack_of(spread: &Spread, r: FrameRef) -> (Stack, Vec<FrameRef>) {
+pub(super) fn stack_of(spread: &Spread, r: FrameRef) -> (Stack, Vec<FrameRef>) {
     if let Some(i) = spread.groups.iter().position(|g| g.members.contains(&r)) {
         return (Stack::Group(i), spread.groups[i].members.clone());
     }
@@ -652,7 +652,7 @@ impl CanvasModel {
 
     /// `items` by spread, in the order they are named, each once; refuses one
     /// that is no page item of these spreads.
-    fn named_slots(
+    pub(super) fn named_slots(
         &self,
         items: &[ElementId],
         master: Option<&str>,

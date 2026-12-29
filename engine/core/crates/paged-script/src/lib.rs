@@ -87,6 +87,7 @@ mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
+mod composite_ops;
 mod hyperlinks;
 mod item_ops;
 mod labels;
@@ -785,7 +786,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(guarded(paged_layer_move), js_string!("layerMove"), 2)
         // guides
         .function(guarded(paged_insert_guide), js_string!("insertGuide"), 5)
-        .function(guarded(paged_move_guide), js_string!("moveGuide"), 2)
         .function(guarded(paged_delete_guide), js_string!("deleteGuide"), 1)
         // document defaults & colour management
         .function(
@@ -4956,16 +4956,6 @@ fn paged_insert_guide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> J
         page_index,
         spread: args.get_or_undefined(4).to_boolean(),
     }))
-}
-
-/// `paged.moveGuide(guideId, position)` (`Mutation::MoveGuide`).
-fn paged_move_guide(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let guide_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let position = args.get_or_undefined(1).to_number(ctx)? as f32;
-    Ok(apply_bool(&Mutation::MoveGuide { guide_id, position }))
 }
 
 /// `paged.deleteGuide(guideId)` (`Mutation::DeleteGuide`).

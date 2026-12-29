@@ -57,8 +57,6 @@ import {
   artboardFileName,
   artboardSelectionOf,
   artboardsOf,
-  gridLayout,
-  rearrangeMutation,
   renameArtboardMutation,
   resizeArtboardMutation,
   type Artboard,
@@ -75,6 +73,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { M as PANEL_TITLES } from "../panel-titles";
 
 import { downloadBytes } from "../../document/shell-file-saver";
+import { useLookup } from "../../document/use-engine-read";
 import { fitCamera, layoutPages } from "../../ui/layout";
 import { useAnimatedCamera } from "../../ui/useAnimatedCamera";
 import { runImageExport } from "../output/export-targets";
@@ -152,6 +151,9 @@ export function ArtboardsPanel() {
   // The rearrangement under preview: nothing is written until Rearrange.
   const [previewing, setPreviewing] = useState(false);
   const [artworkMoves, setArtworkMoves] = useState(true);
+  const proposed = useLookup(
+    previewing ? { kind: "artboardGrid", columns, spacing: spacingPt } : null,
+  ).value;
 
   if (boards === null) {
     return (
@@ -225,8 +227,7 @@ export function ArtboardsPanel() {
     at >= 0 && at < boards.length - 1 ? () => move(boards[at + 1]) : undefined;
 
   const resizeTo = (b: Artboard, w: number, h: number) => {
-    const m = resizeArtboardMutation(b, { x: b.x, y: b.y, w, h });
-    if (m) void write(m);
+    void write(resizeArtboardMutation(b, { x: b.x, y: b.y, w, h }));
   };
 
   // The export runs outside the component (editor ADR 229: a `try` with
@@ -299,7 +300,7 @@ export function ArtboardsPanel() {
           <ArtboardMap
             boards={boards}
             proposed={
-              previewing ? gridLayout(boards, columns, spacingPt) : null
+              proposed && new Map(proposed.map((p) => [p.page, p.originPt]))
             }
             artworkMoves={artworkMoves}
             selectedId={selectedId}
@@ -522,7 +523,10 @@ export function ArtboardsPanel() {
             className="h-[28px] flex-1 rounded-[6px] border border-input bg-background hover:bg-muted/60 pg-ui-xs disabled:opacity-50"
             onClick={() => {
               setPreviewing(false);
-              void write(rearrangeMutation(boards, columns, spacingPt));
+              void write({
+                op: "arrangeArtboards",
+                args: { columns, spacing: spacingPt },
+              });
             }}
           >
             {strings.t(M.rearrangeApply)}
@@ -598,7 +602,8 @@ function ArtboardMap({
   onSelect,
 }: {
   boards: readonly Artboard[];
-  proposed: ReadonlyArray<readonly [number, number]> | null;
+  /** Each board's proposed place, by page. */
+  proposed: ReadonlyMap<string, readonly [number, number]> | null | undefined;
   artworkMoves: boolean;
   selectedId: string | null;
   snapshots: ReadonlyMap<unknown, string>;
@@ -608,8 +613,8 @@ function ArtboardMap({
 }) {
   const boxes = boards.map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h }));
   if (proposed)
-    boards.forEach((b, i) => {
-      const at = proposed[i];
+    boards.forEach((b) => {
+      const at = proposed.get(b.pageId);
       if (at) boxes.push({ x: at[0], y: at[1], w: b.w, h: b.h });
     });
   const x0 = Math.min(...boxes.map((r) => r.x));
@@ -640,8 +645,8 @@ function ArtboardMap({
       viewBox={view}
       style={{ width: "100%", height: 140, display: "block" }}
     >
-      {boards.map((b, i) => {
-        const moved = proposed?.[i];
+      {boards.map((b) => {
+        const moved = proposed?.get(b.pageId);
         return (
           <g key={b.pageId}>
             <rect

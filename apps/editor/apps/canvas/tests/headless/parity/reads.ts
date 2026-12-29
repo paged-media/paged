@@ -192,6 +192,12 @@ export const READ_CASES: readonly ReadCase[] = [
           to: "page",
         },
       },
+      // Engine ADR 1529 — the guides and the places a composite would make.
+      {
+        kind: "guideGrid",
+        grid: { page: P.page, columns: 3, columnGutter: 12, fit: "page" },
+      },
+      { kind: "artboardGrid", columns: 1, spacing: 24 },
     ] as const
   ).map((query): ReadCase => ({
     fn: "paged.lookup",

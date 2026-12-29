@@ -43,7 +43,6 @@ import {
   distributeColumns,
   fitRowToContent,
   liveTableCell,
-  localOverridePaths,
   pageOfPayload,
   styleChoices,
   tableCellLabel,
@@ -263,37 +262,6 @@ describe("the text target", () => {
     release();
     expect(registry.offered?.(TEXT_COMMAND_IDS.makeTextEditable)).toBe(false);
   });
-
-  test("the local overrides are the facts set on the text itself, each path once", () => {
-    const fact = (path: string | undefined, kind: string) => ({
-      property: path ?? "x",
-      path,
-      source: { kind },
-    });
-    expect(
-      localOverridePaths({
-        facts: [
-          fact("characterFontStyle", "character"),
-          fact("characterFontSize", "style"),
-          fact("paragraphJustification", "paragraph"),
-          fact(undefined, "character"),
-          fact("characterFillColor", "default"),
-        ] as never,
-        runs: [
-          {
-            properties: [
-              fact("characterFontStyle", "character"),
-              fact("characterTracking", "item"),
-            ] as never,
-          },
-        ],
-      }),
-    ).toEqual([
-      "characterFontStyle",
-      "paragraphJustification",
-      "characterTracking",
-    ]);
-  });
 });
 
 /** A recording client: story content, collections, provenance and values
@@ -301,8 +269,7 @@ describe("the text target", () => {
 function fakeClient(script: {
   paragraphs?: readonly string[];
   collections?: Record<string, Array<{ selfId: string; name?: string }>>;
-  facts?: ReadonlyArray<{ path: string; source: { kind: string } }>;
-  current?: boolean;
+  unchanged?: boolean;
   values?: Record<string, number>;
   refuse?: string;
 }) {
@@ -346,26 +313,14 @@ function fakeClient(script: {
               },
             },
           }
-        : { kind: "mutationApplied", payload: {} };
+        : {
+            kind: "mutationApplied",
+            payload: script.unchanged ? { changedIds: [] } : {},
+          };
     },
     async collection(name: string) {
       return script.collections?.[name] ?? [];
     },
-    async provenance() {
-      return {
-        items: [
-          {
-            found: true,
-            facts: (script.facts ?? []).map((f) => ({
-              property: f.path,
-              ...f,
-            })),
-            runs: [],
-          },
-        ],
-      };
-    },
-    isCurrent: () => script.current ?? true,
   };
   return { client: client as never, mutations };
 }
@@ -383,50 +338,29 @@ const reports = () => {
 describe("Clear local overrides", () => {
   const sel = { storyId: "s1", start: 0, end: 5 } as never;
 
-  test("one batch of clears over the range, one undo step", async () => {
+  test("one operation over the range; a caret takes its paragraph", async () => {
     covers("command:paged.text.clearLocalOverrides");
-    const { client, mutations } = fakeClient({
-      paragraphs: ["Hello world"],
-      facts: [
-        { path: "characterFontStyle", source: { kind: "character" } },
-        { path: "characterFontSize", source: { kind: "character" } },
-      ],
-    });
+    const { client, mutations } = fakeClient({ paragraphs: ["Hello world"] });
     const r = reports();
     expect(await clearLocalOverrides(client, sel, r.report)).toBe(true);
-    expect(mutations).toHaveLength(1);
-    expect(mutations[0]!.op).toBe("batch");
-    const ops = (
-      mutations[0]!.args as {
-        ops: Array<{ op: string; args: { path: string } }>;
-      }
-    ).ops;
-    expect(ops.map((o) => [o.op, o.args.path])).toEqual([
-      ["clearProperty", "characterFontStyle"],
-      ["clearProperty", "characterFontSize"],
+    const caret = { storyId: "s1", start: 3, end: 3 } as never;
+    expect(await clearLocalOverrides(client, caret, r.report)).toBe(true);
+    expect(mutations).toEqual([
+      { op: "clearOverrides", args: { address: "storyRange:s1@0..5" } },
+      { op: "clearOverrides", args: { address: "storyRange:s1@0..11" } },
     ]);
     expect(r.said).toEqual([]);
   });
 
-  test("nothing to clear, a changed document, an unreadable story: said, nothing written", async () => {
+  test("nothing to clear, a refusal, an unreadable story: said", async () => {
     for (const [script, severity] of [
-      [{ paragraphs: ["Hello"], facts: [] }, "info"],
-      [
-        {
-          paragraphs: ["Hello"],
-          facts: [
-            { path: "characterFontStyle", source: { kind: "character" } },
-          ],
-          current: false,
-        },
-        "error",
-      ],
+      [{ paragraphs: ["Hello"], unchanged: true }, "info"],
+      [{ paragraphs: ["Hello"], refuse: "no" }, "error"],
       [{}, "error"],
     ] as const) {
-      const { client, mutations } = fakeClient(script);
+      const { client } = fakeClient(script);
       const r = reports();
       expect(await clearLocalOverrides(client, sel, r.report)).toBe(false);
-      expect(mutations).toEqual([]);
       expect(r.said.map(([s]) => s)).toEqual([severity]);
     }
   });

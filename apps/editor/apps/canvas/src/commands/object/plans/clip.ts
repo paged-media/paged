@@ -17,19 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The clipping mask's plan and what a clip holds (facts 10, 11 and 13).
+// What a clip holds, read off the scene tree (facts 10, 11 and 13). The
+// engine makes and releases one (`makeClippingMask`, `releaseClippingMask`).
 
-import type { ElementId, Mutation, SceneTreeNode } from "@paged-media/client";
-import { t } from "@paged-media/strings";
-import { M } from "../messages";
-import {
-  type PageItemId,
-  describeElement,
-  elementKey,
-  isPageItem,
-  treePlaces,
-  zSlots,
-} from "./tree";
+import type { ElementId, SceneTreeNode } from "@paged-media/client";
+import { type PageItemId, elementKey, isPageItem, treePlaces } from "./tree";
 
 /** The three kinds the engine clips BY (fact 10). */
 const CLIP_PATH_KINDS: ReadonlySet<string> = new Set([
@@ -88,96 +80,4 @@ export function clipGroupContent(
   const place = treePlaces(roots).get(elementKey(group));
   const members = place ? childIds(place.node) : [];
   return { path: members.at(-1) ?? null, content: members.slice(0, -1) };
-}
-
-/** What `clipPlan` hands the runner. */
-export type ClipPlan =
-  | {
-      ok: true;
-      /** The ONE op: `createGroup { clip: true }` over the selection. */
-      ops: Mutation[];
-      /** The topmost selected object — the clipping path. */
-      clip: PageItemId;
-      /** The rest, back to front. */
-      content: PageItemId[];
-    }
-  | { ok: false; reason: string };
-
-/**
- * Turn a selection into the op that makes a clipping mask of it (fact
- * 10): one clip group of the selection, whose topmost member clips.
- *
- * TOPMOST is the renderer's order: layer first (`layerZ`, higher paints
- * later — absent means one layer), then the paint walk of the scene
- * tree (`zSlots` rank). The engine orders a group's members by stacking
- * order itself; the plan names them back to front all the same.
- *
- * Every refusal here is one the engine would make anyway, said in words
- * a user can act on and BEFORE the wire.
- */
-export function clipPlan(
-  selection: readonly ElementId[],
-  roots: readonly SceneTreeNode[],
-  options: {
-    layerZ?: ReadonlyMap<string, number>;
-  } = {},
-): ClipPlan {
-  const targets: PageItemId[] = [];
-  const seen = new Set<string>();
-  for (const id of selection) {
-    if (!isPageItem(id)) continue;
-    const key = elementKey(id);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    targets.push(id);
-  }
-  if (targets.length < 2) {
-    return {
-      ok: false,
-      reason: t(M.clipNeedsTwo),
-    };
-  }
-
-  const places = treePlaces(roots);
-  const slots = zSlots(roots);
-  for (const id of targets) {
-    if (!places.has(elementKey(id)) || !slots.has(elementKey(id))) {
-      return {
-        ok: false,
-        reason: t(M.clipNotFree, { item: describeElement(id) }),
-      };
-    }
-  }
-  const layerOf = (id: PageItemId) => options.layerZ?.get(elementKey(id)) ?? 0;
-  const ordered = [...targets].sort((a, b) => {
-    const byLayer = layerOf(a) - layerOf(b);
-    if (byLayer !== 0) return byLayer;
-    return slots.get(elementKey(a))!.rank - slots.get(elementKey(b))!.rank;
-  });
-  const clip = ordered[ordered.length - 1];
-  const content = ordered.slice(0, -1);
-
-  if (!canClipBy(clip)) {
-    return {
-      ok: false,
-      reason: t(M.clipTopmost, { item: describeElement(clip) }),
-    };
-  }
-  for (const item of ordered) {
-    const parent = places.get(elementKey(item))!.groups.at(-1);
-    if (parent) {
-      return {
-        ok: false,
-        reason: t(M.clipGrouped, {
-          item: describeElement(item),
-          group: describeElement(parent),
-        }),
-      };
-    }
-  }
-
-  const ops: Mutation[] = [
-    { op: "createGroup", args: { memberIds: ordered, clip: true } },
-  ];
-  return { ok: true, ops, clip, content };
 }

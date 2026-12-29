@@ -48,6 +48,7 @@ use paged_canvas::{CanvasModel, CanvasOptions};
 use paged_script::{execute_script, ScriptResult};
 use serde_json::Value;
 
+mod composites;
 mod console;
 mod controls;
 mod direct_layout;

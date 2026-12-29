@@ -47,7 +47,6 @@ export {
   TEXT_COMMAND_IDS,
   applyTextStyle,
   clearLocalOverrides,
-  localOverridePaths,
   mayAuthorTemplates,
   styleChoices,
   type StyleChoice,

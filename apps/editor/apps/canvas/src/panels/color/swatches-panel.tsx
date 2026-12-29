@@ -97,7 +97,6 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { PanelSearch } from "../../ui/panel-search";
 import { appCatalogRegistry } from "../catalog-registry";
 import {
-  moveToGroup,
   type SwatchContext,
   type SwatchView,
   type SwatchWrite,
@@ -391,30 +390,17 @@ function SwatchBrowser({
     if (made) ctx.open({ kind: "definition", id: made.selfId, focus: "name" });
   };
 
-  // A new group takes the picked colours out of the groups they were in:
-  // a colour belongs to one group. One batch, one undo step.
+  // A swatch belongs to one group: the engine takes the picked ones out of
+  // the groups they were in, in the same undo step.
+  const moveTo = (to: { group?: string; newGroup?: string }, what: string) =>
+    write(
+      { op: "moveSwatchesToGroup", args: { swatches: [...selected], ...to } },
+      what,
+    );
+
   const newGroup = async () => {
-    const create = {
-      op: "createColorGroup",
-      args: {
-        spec: { name: strings.t(M.newGroupName), members: [...selected] },
-      },
-    } as Mutation;
-    const leave = moveToGroup(groups, [...selected], null);
-    const out = await write(
-      leave
-        ? ({
-            op: "batch",
-            args: {
-              ops: [
-                create,
-                ...(leave.op === "batch"
-                  ? (leave.args as { ops: Mutation[] }).ops
-                  : [leave]),
-              ],
-            },
-          } as Mutation)
-        : create,
+    const out = await moveTo(
+      { newGroup: strings.t(M.newGroupName) },
       strings.t(M.newGroup),
     );
     if (!out.applied) return;
@@ -425,8 +411,7 @@ function SwatchBrowser({
   };
 
   const move = (target: string | null) => {
-    const mutation = moveToGroup(groups, [...selected], target);
-    if (mutation) void write(mutation, strings.t(M.moveTo));
+    void moveTo(target ? { group: target } : {}, strings.t(M.moveTo));
   };
 
   // "Provided by": which content type the list is, DISPLAY ONLY (ADR

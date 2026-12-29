@@ -26,7 +26,7 @@ use super::*;
 use paged_canvas::element_selection::ElementId;
 use paged_wire::item_ops::{AlignItems, ItemChange, ReferencePoint, ResizeItems, TransformItems};
 
-type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
+pub(super) type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
 
 /// The functions here, by their name in the `paged` namespace.
 pub(crate) fn functions(
@@ -52,12 +52,12 @@ fn js_json(v: &JsValue, ctx: &mut Context) -> JsResult<serde_json::Value> {
     Ok(v.to_json(ctx)?.unwrap_or(serde_json::Value::Null))
 }
 
-fn refuse(message: String) -> boa_engine::JsError {
+pub(super) fn refuse(message: String) -> boa_engine::JsError {
     JsNativeError::typ().with_message(message).into()
 }
 
 /// Argument `i` as `T`; `what` names it when it does not read as one.
-fn read<T: serde::de::DeserializeOwned>(
+pub(super) fn read<T: serde::de::DeserializeOwned>(
     args: &[JsValue],
     i: usize,
     what: &str,
@@ -68,7 +68,7 @@ fn read<T: serde::de::DeserializeOwned>(
 }
 
 /// Argument 0 as page items: an array of addresses, every one of them good.
-fn read_items(args: &[JsValue], ctx: &mut Context) -> JsResult<Vec<ElementId>> {
+pub(super) fn read_items(args: &[JsValue], ctx: &mut Context) -> JsResult<Vec<ElementId>> {
     read::<Vec<String>>(args, 0, "items", ctx)?
         .iter()
         .map(|a| parse_element_id(a).ok_or_else(|| refuse(format!("{a}: not a page item"))))
@@ -88,7 +88,7 @@ fn about_of(json: &serde_json::Value) -> Result<Option<ReferencePoint>, String> 
 
 /// Apply `mutation`. A refusal of what was asked is thrown, in the engine's
 /// words; a lock or a permission answers `false`, as every write does.
-fn apply_items(mutation: &Mutation) -> JsResult<JsValue> {
+pub(super) fn apply_items(mutation: &Mutation) -> JsResult<JsValue> {
     use paged_canvas::channel::WorkerError;
     match with_model(|m| m.apply_mutation(mutation)) {
         Ok(_) => Ok(JsValue::from(true)),

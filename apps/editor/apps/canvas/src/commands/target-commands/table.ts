@@ -201,35 +201,15 @@ export async function tablePartRange(
 /** Every column of the cell's table at their mean width: one undo step.
  *  The refusal in words, or null. */
 export async function distributeColumns(
-  client: Pick<CanvasClient, "send" | "mutate">,
+  client: Pick<CanvasClient, "mutate">,
   cell: TableCellTarget,
 ): Promise<string | null> {
-  const address = formatAddress({ kind: "table", id: cell.tableId });
-  const count = await readNumber(client, address, "tableColumnCount");
-  if (count === null || count < 1) return t(M.noColumns);
-  const n = Math.round(count);
-  const widths: number[] = [];
-  for (let col = 0; col < n; col++) {
-    const w = await readNumber(client, address, `columns[${col}].width`);
-    if (w === null) return t(M.noColumns);
-    widths.push(w);
-  }
-  const each = widths.reduce((a, b) => a + b, 0) / n;
-  const ops = widths.map((_, col) => ({
-    op: "setColumnWidth",
-    args: {
-      storyId: cell.storyId,
-      tableId: cell.tableId,
-      col,
-      width: each,
-    },
-  }));
-  const reply = await client.mutate(
-    (ops.length === 1
-      ? ops[0]
-      : { op: "batch", args: { ops } }) as unknown as Mutation,
+  return refusalOf(
+    await client.mutate({
+      op: "distributeColumns",
+      args: { tableId: cell.tableId },
+    }),
   );
-  return refusalOf(reply);
 }
 
 /** The cell's row back to the height its content takes: the row's own

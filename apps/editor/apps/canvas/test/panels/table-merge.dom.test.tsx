@@ -147,12 +147,10 @@ describe("Table: merge as a named proposal", () => {
       '[data-cockpit-action="merge-cells"]',
     );
     expect(merge.textContent).toBe("Merge Row 3, columns 2–3");
-    expect(q<HTMLSelectElement>(h, "[data-merge-keep]").value).toBe("both");
+    expect(q<HTMLSelectElement>(h, "[data-merge-keep]").value).toBe("all");
     await h.click(merge);
-    // One write: the text moves and the span, as one batch.
-    const sent = h.mutations(before);
-    expect(sent).toHaveLength(1);
-    expect((sent[0] as { op: string }).op).toBe("batch");
+    // One operation: the engine moves the text and sets the span.
+    expect(h.mutations(before).map((m) => m.op)).toEqual(["mergeCells"]);
     expect(await cellText(h, 2, 1)).toBe("120 gsm\n€0.42");
     expect(await cellText(h, 2, 2)).toBe("");
     expect(await span(h, 2, 1)).toEqual([1, 2]);

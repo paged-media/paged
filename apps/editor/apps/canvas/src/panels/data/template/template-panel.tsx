@@ -181,41 +181,6 @@ const EDITED_CONSTRAINTS = [
 
 const envelope = (data: unknown) => JSON.stringify({ v: 1, data });
 
-/** A field's name as an XML tag name: letters, digits, `_`, `-` and `.`,
- *  not starting with a digit, `-`, `.` or "xml". */
-export function tagNameFor(name: string): string {
-  const cleaned = name.trim().replace(/[^\p{L}\p{N}_.-]+/gu, "_");
-  return /^(?:[\p{N}.-]|xml)/iu.test(cleaned) || !cleaned
-    ? `_${cleaned}`
-    : cleaned;
-}
-
-/** Engine ADR 1002 — the mutations that tag a field's item after the field
- *  and mirror its metadata as the attributes derive reads back. */
-export function tagOps(
-  item: string,
-  field: NonNullable<ItemPolicy["field"]>,
-): unknown[] {
-  const attribute = (name: string, value: string | undefined) => ({
-    op: "setXmlAttribute",
-    args: { element: item, name, value: value ?? null },
-  });
-  return [
-    { op: "tagItem", args: { item, tag: tagNameFor(field.name) } },
-    attribute("label", field.label),
-    attribute("maxLength", field.constraints?.maxLength?.toString()),
-    attribute("required", field.required ? "true" : undefined),
-    // Engine ADR 1017: what a styled text field takes.
-    attribute(
-      "allowedStyles",
-      field.constraints?.allowedStyles?.length
-        ? field.constraints.allowedStyles.join(",")
-        : undefined,
-    ),
-    attribute("breaks", field.constraints?.breaks),
-  ];
-}
-
 function parse<T>(raw: unknown): T | null {
   try {
     const value = typeof raw === "string" ? JSON.parse(raw) : raw;
@@ -370,10 +335,12 @@ function FieldEditor({
       "characterStyles",
     ) ?? [];
 
-  const write = async (value: string | null): Promise<string | null> => {
+  const write = async (
+    next: ItemPolicy | undefined,
+  ): Promise<string | null> => {
     const reply = await client.mutate({
-      op: "setPluginMetadata",
-      args: { elementId: id, key: KEY, value },
+      op: "setTemplateField",
+      args: { item: id, policy: next },
     });
     return reply.kind === "mutationFailed"
       ? refusalText(reply.payload.error)
@@ -450,46 +417,13 @@ function FieldEditor({
       ...(allow.length ? { allow: [...allow] } : {}),
       ...(policy?.deny?.length ? { deny: policy.deny } : {}),
     };
-    // One batch, one undo step: the policy; the item's name, as InDesign's
-    // script label would carry it, so the name survives a round trip; and
-    // (engine ADR 1002) a text or picture field's XML tag, named after the
-    // field, with the metadata a tag-based tool reads.
-    const tagged = kind === "text" || kind === "image";
-    const reply = await client.mutate({
-      op: "batch",
-      args: {
-        ops: [
-          {
-            op: "setPluginMetadata",
-            args: { elementId: id, key: KEY, value: envelope(next) },
-          },
-          {
-            op: "setElementProperty",
-            args: {
-              elementId: id,
-              path: "itemName",
-              value: { type: "text", value: trimmed },
-            },
-          },
-          ...(tagged ? tagOps(String(id.id), next.field!) : []),
-        ],
-      },
-    } as never);
-    onDone(
-      reply.kind === "mutationFailed" ? refusalText(reply.payload.error) : null,
-    );
+    // One undo step: the policy, the item's name and a text or picture
+    // field's XML tag (`setTemplateField`, engine ADR 1529).
+    onDone(await write(next));
   };
 
-  const remove = async () => {
-    const refused = await write(null);
-    // The item's tag goes with its field (the tag's definition stays).
-    if (!refused)
-      await client.mutate({
-        op: "untagItem",
-        args: { item: String(id.id) },
-      });
-    onDone(refused);
-  };
+  // The item's tag goes with its field (the tag's definition stays).
+  const remove = async () => onDone(await write(undefined));
 
   // The row's title names its control (the editor sits in the panel's
   // "Field" naming, which would otherwise name every row's control).
@@ -929,72 +863,20 @@ interface DocumentPolicy {
 
 /** Engine ADR 1017: the selected items become the alternates of one field.
  *  Each keeps its name (an unnamed one is named after the field), the first
- *  stays shown and the rest are hidden; one batch, one undo step. */
-function AlternatesMaker({
-  ids,
-  version,
-}: {
-  ids: readonly ElementId[];
-  version: unknown;
-}): ReactElement {
+ *  stays shown and the rest are hidden (`makeAlternates`, engine ADR 1529). */
+function AlternatesMaker({ ids }: { ids: readonly ElementId[] }): ReactElement {
   const strings = useStrings();
   const client = useCanvasClient();
   const asAuthor = useContext(AsAuthorContext);
-  const model = useObjectModel();
-  const raw = useLabel("doc", version);
   const [name, setName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const make = async () => {
     const field = name.trim();
     if (!field) return setMessage(strings.t(PANEL.needsName));
-    const current = parse<DocumentPolicy>(raw) ?? {};
-    const members: string[] = [];
-    const ops: unknown[] = [];
-    for (const [i, id] of ids.entries()) {
-      const address = model?.addressOf(id) ?? null;
-      const got = address
-        ? await model?.objects.get(address, "itemName")
-        : undefined;
-      const had =
-        got && got.kind === "value" && typeof got.value === "string"
-          ? got.value.trim()
-          : "";
-      const member = had || `${field}-${i + 1}`;
-      members.push(member);
-      if (!had)
-        ops.push({
-          op: "setElementProperty",
-          args: {
-            elementId: id,
-            path: "itemName",
-            value: { type: "text", value: member },
-          },
-        });
-      ops.push({
-        op: "setElementProperty",
-        args: {
-          elementId: id,
-          path: "elementVisible",
-          value: { type: "bool", value: i === 0 },
-        },
-      });
-    }
-    const next: DocumentPolicy = {
-      ...current,
-      alternates: {
-        ...(current.alternates ?? {}),
-        [field]: { name: field, kind: "alternates", members },
-      },
-      order: [...(current.order ?? []).filter((n) => n !== field), field],
-    };
-    ops.push({
-      op: "setDocumentMetadata",
-      args: { key: KEY, value: envelope(next) },
-    });
     const reply = await client.mutate({
-      op: "batch",
-      args: { ops },
-    } as never);
+      op: "makeAlternates",
+      args: { items: [...ids], field },
+    });
     setMessage(
       reply.kind === "mutationFailed" ? refusalText(reply.payload.error) : null,
     );
@@ -1325,7 +1207,7 @@ export function TemplatePanel(): ReactElement {
                 />
               </NamedAs>
             ) : elementSelection.length > 1 ? (
-              <AlternatesMaker ids={elementSelection} version={rows} />
+              <AlternatesMaker ids={elementSelection} />
             ) : (
               <div style={{ color: "var(--pg-muted-fg)", fontSize: 11.5 }}>
                 {strings.t(PANEL.selectOne)}

@@ -1059,3 +1059,9 @@
 //   - Mutations `alignItems`, `transformItems`, `resizeItems`, `arrangeItems` and
 //     `deleteItems`: the engine reads where the items are and works out the rest. Each is one
 //     undo step, or none when it changes nothing. Additive.
+// v93 — composite operations (engine ADR 1529), riding the v93 bump:
+//   - Mutations `mergeCells`, `distributeColumns`, `createCellStyleFrom`, `createGuides`,
+//     `moveSwatchesToGroup`, `replaceMaster`, `makeClippingMask`, `releaseClippingMask`,
+//     `clearOverrides`, `insertPolygon`, `editAnchors`, `arrangeArtboards`, `resizeArtboard`,
+//     `setTemplateField` and `makeAlternates`, and `moveGuide.page`. Each reads the document
+//     when it applies and is one undo step, or none when it changes nothing. Additive.

@@ -47,43 +47,44 @@ const SPREAD: &str = r#"
       <Rectangle Self="n" GeometricBounds="0 0 30 30" ItemTransform="1 0 0 1 5 5"/>
     </Rectangle>"#;
 
-fn load() -> CanvasModel {
+/// A document of these IDML parts: each is a `designmap.xml` content line's
+/// name and body, the namespace said once.
+pub(crate) fn package(parts: &[(&str, &str, &str)]) -> CanvasModel {
     use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
     let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     let ns = r#"xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging""#;
-    let mut file = |name: &str, body: String| {
+    let mut file = |name: &str, body: &str| {
         zip.start_file(name, stored).unwrap();
         zip.write_all(body.as_bytes()).unwrap();
     };
-    file(
-        "mimetype",
-        "application/vnd.adobe.indesign-idml-package".into(),
-    );
+    file("mimetype", "application/vnd.adobe.indesign-idml-package");
+    let srcs: String = parts
+        .iter()
+        .map(|(root, src, _)| format!(r#"<idPkg:{root} src="{src}"/>"#))
+        .collect();
     file(
         "designmap.xml",
-        format!(
-            r#"<Document {ns}><idPkg:MasterSpread src="MasterSpreads/m.xml"/><idPkg:Spread src="Spreads/s.xml"/></Document>"#
-        ),
+        &format!("<Document {ns}>{srcs}</Document>"),
     );
-    file(
-        "MasterSpreads/m.xml",
-        format!(
-            r#"<idPkg:MasterSpread {ns}><MasterSpread Self="m" Name="A-Master" PageCount="1">
+    for (root, src, body) in parts {
+        file(src, &format!("<idPkg:{root} {ns}>{body}</idPkg:{root}>"));
+    }
+    let idml = zip.finish().unwrap().into_inner();
+    CanvasModel::load("item-sets", &idml, CanvasOptions::default()).expect("load")
+}
+
+fn load() -> CanvasModel {
+    let master = r#"<MasterSpread Self="m" Name="A-Master" PageCount="1">
     <Page Self="mp" GeometricBounds="0 0 600 600"/>
     <Rectangle Self="ma" GeometricBounds="0 0 10 10" ItemTransform="1 0 0 1 30 40"/>
     <Rectangle Self="mb" GeometricBounds="0 0 10 10" ItemTransform="1 0 0 1 90 80"/>
-  </MasterSpread></idPkg:MasterSpread>"#
-        ),
-    );
-    file(
-        "Spreads/s.xml",
-        format!(
-            r#"<idPkg:Spread {ns}><Spread Self="s" PageCount="2">{SPREAD}</Spread></idPkg:Spread>"#
-        ),
-    );
-    let idml = zip.finish().unwrap().into_inner();
-    CanvasModel::load("item-sets", &idml, CanvasOptions::default()).expect("load")
+  </MasterSpread>"#;
+    let spread = format!(r#"<Spread Self="s" PageCount="2">{SPREAD}</Spread>"#);
+    package(&[
+        ("MasterSpread", "MasterSpreads/m.xml", master),
+        ("Spread", "Spreads/s.xml", &spread),
+    ])
 }
 
 fn id(name: &str) -> ElementId {
@@ -114,12 +115,12 @@ fn at(m: &CanvasModel, name: &str) -> [f32; 4] {
     [lo[1], lo[0], hi[1], hi[0]].map(|v| (v * 1e3).round() / 1e3)
 }
 
-fn steps(m: &CanvasModel) -> usize {
+pub(crate) fn steps(m: &CanvasModel) -> usize {
     m.applied_log_len()
 }
 
 /// Apply it as one undo step that undo takes back whole.
-fn once(m: &mut CanvasModel, mutation: Mutation) {
+pub(crate) fn once(m: &mut CanvasModel, mutation: Mutation) {
     let (before, digest) = (steps(m), m.current_state_hash());
     m.apply_mutation(&mutation).expect("applies");
     assert_eq!(steps(m), before + 1, "one undo step");
@@ -130,14 +131,14 @@ fn once(m: &mut CanvasModel, mutation: Mutation) {
     assert_eq!(m.current_state_hash(), after, "redo is the same again");
 }
 
-fn unchanged(m: &mut CanvasModel, mutation: Mutation) {
+pub(crate) fn unchanged(m: &mut CanvasModel, mutation: Mutation) {
     let (before, digest) = (steps(m), m.current_state_hash());
     let outcome = m.apply_mutation(&mutation).expect("applies");
     assert_eq!((steps(m), m.current_state_hash()), (before, digest));
     assert_eq!(outcome.changed_ids, Some(Vec::new()), "it names no item");
 }
 
-fn refusal(m: &mut CanvasModel, mutation: Mutation) -> String {
+pub(crate) fn refusal(m: &mut CanvasModel, mutation: Mutation) -> String {
     let digest = m.current_state_hash();
     let Err(WorkerError::NotImplemented { what }) = m.apply_mutation(&mutation) else {
         panic!("not refused");

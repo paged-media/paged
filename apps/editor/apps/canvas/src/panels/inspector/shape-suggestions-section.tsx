@@ -33,9 +33,8 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { pointBatch } from "./anchor-points";
 import {
-  smoothCornerOps,
+  cornerAnchors,
   suggestShapeActions,
   type ShapeFacts,
   type ShapeSuggestion,
@@ -144,9 +143,12 @@ export function ShapeSuggestionsSection({
       void commands.invoke(command);
       return;
     }
-    const ops = smoothCornerOps(shape);
-    if (ops.length > 0)
-      void mutateReported(client, pointBatch(id, ops) as never);
+    const anchors = cornerAnchors(shape);
+    if (anchors.length > 0)
+      void mutateReported(client, {
+        op: "editAnchors",
+        args: { item: id, anchors, edit: { smooth: true } },
+      });
   };
 
   return (

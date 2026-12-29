@@ -71,36 +71,5 @@ export function editGroup(
   } as Mutation;
 }
 
-/** Moves `ids` into `target` (`null`: into no group): every group that
- *  holds one of them loses it, the target gains them, as one batch. */
-export function moveToGroup(
-  groups: readonly ColorGroupSummary[],
-  ids: readonly string[],
-  target: string | null,
-): Mutation | null {
-  const moving = new Set(ids);
-  const ops: Mutation[] = [];
-  for (const g of groups) {
-    if (g.selfId === target) {
-      const members = [
-        ...g.members,
-        ...ids.filter((id) => !g.members.includes(id)),
-      ];
-      if (members.length !== g.members.length) ops.push(editGroup(g, members));
-    } else if (g.members.some((m) => moving.has(m))) {
-      ops.push(
-        editGroup(
-          g,
-          g.members.filter((m) => !moving.has(m)),
-        ),
-      );
-    }
-  }
-  if (ops.length === 0) return null;
-  return ops.length === 1
-    ? ops[0]!
-    : ({ op: "batch", args: { ops } } as Mutation);
-}
-
 /** The address the object model gives a swatch. */
 export const swatchAddress = (id: string) => `swatch:${id}`;
