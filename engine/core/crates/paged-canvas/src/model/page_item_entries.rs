@@ -175,14 +175,6 @@ pub(super) fn text_frame_entries(
             value: Some(Value::Length(f.gradient_fill_length)),
         },
         PropertyEntry {
-            path: PropertyPath::FrameGradientFillStart,
-            value: Some(Value::Lengths(
-                f.gradient_fill_start
-                    .map(|p| p.to_vec())
-                    .unwrap_or_default(),
-            )),
-        },
-        PropertyEntry {
             path: PropertyPath::FrameGradientStrokeAngle,
             value: Some(Value::Length(f.gradient_stroke_angle)),
         },
