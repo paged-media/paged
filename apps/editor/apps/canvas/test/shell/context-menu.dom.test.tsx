@@ -85,7 +85,7 @@ function Register({
       ...buildClipboardCommands({
         report: () => {},
         system: { write: async () => false, read: async () => null },
-        deleteSelection: async () => {},
+        deleteItems: async () => {},
       }),
       CANVAS_CONTEXT_MENU_COMMAND,
       {

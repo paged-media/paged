@@ -183,8 +183,7 @@ describe("draw conformance — Scissors at any point", () => {
 
   it("a click ON an anchor cuts there: no point is inserted", async () => {
     const { host, work } = countingHost(h.host);
-    expect(await cutAt(host, SQ, PAGE_ID, [200.5, 100.5]);
-    expect(done).toBe(true);
+    expect(await cutAt(host, SQ, PAGE_ID, [200.5, 100.5])).toBe(true);
     expect(work.mutations).toEqual([{ op: "cutPathAt", ops: 1 }]);
     const after = await tableOf(h, SQ);
     expect(after.anchors).toHaveLength(5);

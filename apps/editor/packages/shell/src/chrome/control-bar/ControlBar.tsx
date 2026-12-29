@@ -41,6 +41,7 @@
 //   shell's own way out, "Review changes", through the context's exit
 //   resolver, whatever the failed strip was.
 
+import { keepFieldKeys } from "@paged-media/panel-kit";
 import type { ControlContribution } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
 import { Icon } from "@paged-media/ui";
@@ -508,7 +509,7 @@ function MorePopover({
         placeholder={strings.t(M.findControl)}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         style={searchStyle}
       />
       {items.length === 0 ? (
@@ -674,7 +675,7 @@ function CustomizePopover({
         placeholder={strings.t(M.findControl)}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         style={searchStyle}
       />
       {found.map((c) => (

@@ -104,6 +104,10 @@ export const RECOVERY = defineMessages("shell.recovery", {
   checkpointAction: "keep a recovery copy",
   checkpointReason:
     "this browser's storage refused it. Unsaved work is not protected against a crash until the document is saved",
+  tooLargeReason:
+    "the document is too large for one. Unsaved work is not protected against a crash until the document is saved",
+  unavailableReason:
+    "this browser does not let Paged keep one, in a private window for example. Unsaved work is not protected against a crash until the document is saved",
 });
 
 /** The actions the shell's own feedback names (editor ADR "Operation

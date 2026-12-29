@@ -28,7 +28,7 @@ import {
 } from "@paged-media/shell";
 import type { CanvasClient, ContentSelection } from "@paged-media/client";
 
-import { insertAt } from "../ui/useTextEditing";
+import { insertAt } from "../ui/text-editing/text-edits";
 import { M } from "./messages";
 
 export const GLYPHS_SEARCH_PROVIDER = "paged.search.glyphs";

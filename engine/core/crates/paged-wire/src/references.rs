@@ -16,8 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! What a section break, a cross-reference and a table of contents say
-//! (engine ADR 1022).
+//! The arguments of Word's document structure (engine ADR 1022): a section's
+//! start, a cross-reference and a table of contents' levels.
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;

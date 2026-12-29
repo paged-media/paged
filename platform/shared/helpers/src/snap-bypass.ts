@@ -22,9 +22,7 @@
 // snap targets, and letting it go snaps again without moving the anchor.
 // The host's tools and paged.draw's Curvature read the same rule here.
 
-const IS_MAC =
-  typeof navigator !== "undefined" &&
-  /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+import { IS_MAC } from "./platform.ts";
 
 /** Is the snapping bypass held? (`cmd` is the Meta key, `ctrl` Control.) */
 export function snapBypassHeld(modifiers: {

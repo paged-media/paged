@@ -23,7 +23,7 @@
 // their signatures and documentation and calls these.
 // Internal to `@paged-media/client`: not exported from the package index.
 
-import type { Mutation, WorkerToMain } from "../protocol";
+import type { MainToWorkerKind, Mutation, WorkerToMain } from "../protocol";
 import type { CanvasClient } from "../client";
 import type { UndoLog, UndoGroupResult } from "./api";
 import type { ClientCore } from "./core";
@@ -90,20 +90,20 @@ export async function mutate(
     typing?: boolean;
   } = {},
 ): Promise<WorkerToMain> {
-  if (options.typing && options.coalesce === undefined && !core.undoGroup) {
-    return core.post({ kind: "mutate", payload: mutation }, { typing: true });
-  }
-  if (options.coalesce !== undefined) {
-    return core.client.send({
-      kind: "mutateCoalesced",
-      payload: {
-        coalesce: options.coalesce,
-        mutation,
-        ...(options.label !== undefined ? { label: options.label } : {}),
-      },
-    });
-  }
-  return core.client.send({ kind: "mutate", payload: mutation });
+  const write: MainToWorkerKind =
+    options.coalesce === undefined
+      ? { kind: "mutate", payload: mutation }
+      : {
+          kind: "mutateCoalesced",
+          payload: {
+            coalesce: options.coalesce,
+            mutation,
+            ...(options.label !== undefined ? { label: options.label } : {}),
+          },
+        };
+  if (options.typing && !core.undoGroup)
+    return core.post(write, { typing: true });
+  return core.client.send(write);
 }
 
 /** `CanvasClient.endCoalesce`. */

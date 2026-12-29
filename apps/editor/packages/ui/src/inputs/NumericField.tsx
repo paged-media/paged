@@ -87,6 +87,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import {
+  keepFieldKeys,
   FIELD_STATE,
   fieldStateText,
   isFieldStateReadOnly,
@@ -929,7 +930,7 @@ export function NumericField(props: NumericFieldProps) {
       stepBy(e, e.key === "ArrowUp" ? 1 : -1);
     }
     // Tool shortcuts must not fire while typing in a field.
-    e.stopPropagation();
+    keepFieldKeys(e);
   };
 
   /** Focus left the field (its input and its own controls: Restore, the

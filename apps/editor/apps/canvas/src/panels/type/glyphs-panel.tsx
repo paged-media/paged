@@ -41,7 +41,7 @@ import { LoadFailed, StatusLine } from "@paged-media/panel-kit";
 import type { FontSummary } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { insertAt } from "../../ui/useTextEditing";
+import { insertAt } from "../../ui/text-editing/text-edits";
 import {
   COMMON_CHARACTERS,
   codePointOf,

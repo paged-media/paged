@@ -19,6 +19,9 @@
 
 import { useEffect } from "react";
 import { useDocumentMeta } from "../catalog/use-collection";
+import { useContextEntered } from "../state/edit-context-stack";
+import { useEditorScope } from "../state/editor-scope";
+import { hasUnfinishedContext } from "../state/replace-guard";
 import { useSaveState } from "../state/save-status";
 
 /** Renderless: warn before the tab closes on an edited document.
@@ -38,8 +41,16 @@ import { useSaveState } from "../state/save-status";
  *  This does not make the document safe, and must not be read as
  *  autosave. It buys a confirmation, nothing more. A document restored
  *  from the recovery journal and not saved since counts as unsaved
- *  (editor ADR 1204). */
+ *  (editor ADR 1204).
+ *
+ *  Work in an entered edit context counts too: an image's painted pixels
+ *  before Apply, a cell or web text still being typed. None of it is in
+ *  the document, so neither its dirty flag nor a recovery copy knows it. A
+ *  context tells nobody when its work begins, so the handler is there while
+ *  one is entered, and asks it. */
 export function UnsavedChangesGuard() {
+  const scope = useEditorScope();
+  const entered = useContextEntered();
   const meta = useDocumentMeta();
   const saveState = useSaveState();
   const dirty =
@@ -47,14 +58,15 @@ export function UnsavedChangesGuard() {
     (saveState.document?.origin.kind === "recovered" &&
       saveState.saved === null);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !entered) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!dirty && !hasUnfinishedContext(scope)) return;
       e.preventDefault();
       // Legacy Chrome still wants the assignment; the string is never shown.
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [dirty]);
+  }, [dirty, entered, scope]);
   return null;
 }

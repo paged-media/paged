@@ -62,6 +62,8 @@ mod documents;
 pub use documents::{DocumentEntry, DocumentRelayout, OpenMode};
 mod host_objects;
 pub use host_objects::{HostObjectAnswer, HostObjectCall, HostObjectError};
+mod hit;
+pub use hit::{FrameBounds, HitResult, TableHitContext};
 mod planar;
 pub use planar::{PlanarEdgeWire, PlanarFaceWire, PlanarGapWire, PlanarRegionsResult};
 
@@ -895,6 +897,17 @@ pub enum MainToWorkerKind {
         #[serde(default)]
         cell: Option<crate::selection::TextCellAddr>,
     },
+    /// Engine ADR 1517 (rides v93) — a range of text as a copy: its plain
+    /// text, and its formatting for a paste inside the editor
+    /// (`Mutation::FormatInsertedText`). Offsets are the caret's; `cell`
+    /// reads a table cell's own text. Pure READ. Reply: `TextExported`.
+    ExportText {
+        story_id: String,
+        start: u32,
+        end: u32,
+        #[serde(default)]
+        cell: Option<crate::selection::TextCellAddr>,
+    },
     /// ADR 193 (rides v74, added before first consumer sync) — take a
     /// copy of page items for the clipboard (Copy, Cut). Pure READ:
     /// `snippet` is the JSON `Mutation::PasteElements` takes back, whole
@@ -1510,68 +1523,6 @@ pub enum HitFilter {
     Any,
 }
 
-/// Hit-test result.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct HitResult {
-    pub frame_id: Option<String>,
-    pub story_id: Option<String>,
-    pub offset_within_story: Option<u32>,
-    /// Selected frame's bounding box in page-local coordinates.
-    /// AABB of the transformed corners. Returned for back-compat with
-    /// callers that only want a quick rectangle.
-    pub frame_bounds: Option<FrameBounds>,
-    /// Phase A — typed element identifier, the new canonical handle.
-    /// `frame_id` is kept as the raw-id alias for back-compat with
-    /// callers that haven't migrated.
-    #[serde(default)]
-    pub element: Option<crate::element_selection::ElementId>,
-    /// Phase A — the element's raw `GeometricBounds` (content-box
-    /// space). Combine with `item_transform` to draw an oriented
-    /// selection chrome on the main thread without re-deriving the
-    /// math. `[top, left, bottom, right]`.
-    #[serde(default)]
-    pub bounds: Option<[f32; 4]>,
-    /// Phase A — composed affine `[a, b, c, d, tx, ty]` on the hit
-    /// element, into the hit page's space like `frame_bounds` (the
-    /// page's origin inside its spread folded in). `None` for an item
-    /// with no `ItemTransform` on a page at its spread's origin.
-    #[serde(default)]
-    pub item_transform: Option<[f32; 6]>,
-    /// Phase A — containing group ancestry, outer-most first. Empty
-    /// when the hit element is not nested in any group.
-    #[serde(default)]
-    pub group_chain: Vec<String>,
-    /// W3.A1 — table cell context when the point landed inside a cell
-    /// of the hit frame's story. `None` for non-table hits. Carries
-    /// `(tableId, row, col)` so the canvas can select / mutate the cell
-    /// without a second query.
-    #[serde(default)]
-    pub table_context: Option<TableHitContext>,
-}
-
-/// W3.A1 — wire shape of [`crate::hit::TableHitContext`]: the table
-/// cell a `HitTest` landed in.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TableHitContext {
-    pub table_id: String,
-    pub row: u32,
-    pub col: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FrameBounds {
-    pub left: f32,
-    pub top: f32,
-    pub right: f32,
-    pub bottom: f32,
-}
-
 /// One message from worker → main.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkerToMain {
@@ -1791,6 +1742,13 @@ pub enum WorkerToMainKind {
         #[serde(default)]
         content: Option<StoryContent>,
     },
+    /// Engine ADR 1517 — `ExportText` reply. `formatting` is `None` (and
+    /// `text` empty) when the range is not in the text.
+    TextExported {
+        text: String,
+        #[serde(default)]
+        formatting: Option<String>,
+    },
     /// ADR 193 — `ExportElements` reply. `snippet` is the copy's JSON, or
     /// `None` with `refused` saying why. `text` is the copied text frames'
     /// text, back to front, a blank line between frames (the plain-text
@@ -1810,6 +1768,12 @@ pub enum WorkerToMainKind {
     UndoApplied {
         undone_seq: u64,
         applied_seq: u64,
+        /// Engine ADR 1517 (rides v93) — the text the step changed, as it
+        /// stands now: where the caret belongs is its end. Absent when the
+        /// step holds no text edit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        text_selection: Option<crate::selection::ContentSelection>,
         page_ids: Vec<PageId>,
         cache_stats: LayoutCacheStats,
         /// v91 (engine ADR 1389) — the document (`DocumentHandle.docId`) and
@@ -1866,6 +1830,12 @@ pub enum WorkerToMainKind {
     RedoApplied {
         redone_seq: u64,
         applied_seq: u64,
+        /// Engine ADR 1517 (rides v93) — the text the step changed, as it
+        /// stands now: where the caret belongs is its end. Absent when the
+        /// step holds no text edit.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        text_selection: Option<crate::selection::ContentSelection>,
         page_ids: Vec<PageId>,
         cache_stats: LayoutCacheStats,
         /// v91 (engine ADR 1389) — the document (`DocumentHandle.docId`) and

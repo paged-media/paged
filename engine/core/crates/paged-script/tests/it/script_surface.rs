@@ -34,10 +34,9 @@
 //! "for content authoring on engines whose `paged.*` Boa lacks the
 //! authoring fns".
 //!
-//! Thirty-one of those are now named. What remains is ONE, and it is
-//! the only entry that was ever unlikely to want a fn: `BindCreated` is
-//! legal only as a batch child, so a standalone call could not mean
-//! anything. The distinction this file exists to keep is between a gap
+//! Thirty-one of those are now named. What remains are the two that mean
+//! something only inside a batch: `BindCreated` names an id the next op
+//! mints, and `FormatInsertedText` (v93) finishes a paste. The distinction this file exists to keep is between a gap
 //! someone can close and a property of the surface — and the list is
 //! now entirely the second kind.
 //!
@@ -57,10 +56,12 @@ use std::collections::BTreeSet;
 const BATCH_ONLY: &[(&str, &str)] = &[
     ("BindCreated",
      "legal only as a BATCH CHILD by construction: it names an id the NEXT op in the same batch will mint, so a standalone `paged.bindCreated()` has nothing to bind and could not be given a meaning. The other thirty-one entries this list once held were gaps; this one is the shape of the surface."),
+    ("FormatInsertedText",
+     "the second half of a paste (engine ADR 1517): its `formatting` is what `ExportText` answered for a caret's or a drag's selection, which a script has none of, and it is refused unless the same text was inserted at the place just before, in the same batch. A script formats what it inserts with `paged.applyStyle` and `paged.set`."),
 ];
 
 /// Pinned so the list cannot grow quietly.
-const BATCH_ONLY_COUNT: usize = 1;
+const BATCH_ONLY_COUNT: usize = 2;
 
 /// The ops the Boa bridge names in its own source. Derived, not listed:
 /// the bridge emits `Mutation::X` at the site that implements the fn,
@@ -177,7 +178,7 @@ fn every_reason_is_a_reason() {
 /// The bridge's own count, so the headline number in the module doc
 /// cannot drift from the code without a failure.
 #[test]
-fn the_script_surface_reaches_all_operations_but_one() {
+fn the_script_surface_reaches_all_operations_but_two() {
     // 144 of 145: v0.71.13 added insertFootnote and deleteFootnote (ADR
     // 163), deleteHyperlink and editHyperlink (ADR 164) and
     // updateTableOfContents (ADR 165); v72 generateIndex (ADR 168),
@@ -211,9 +212,11 @@ fn the_script_surface_reaches_all_operations_but_one() {
     // ADR 1397), setTargetEffectProperty, setGuideLocked and moveFrameToPage
     // (engine ADR 1398), applyFieldRemedy (engine ADR 1399),
     // releaseAnchoredFrame (engine ADR 1500) and splitPath (engine ADR 1506);
-    // the five operations on a set of items (engine ADR 1528).
-    assert_eq!(ops_the_bridge_names().len(), 225);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 226);
+    // the five operations on a set of items (engine ADR 1528) and the nineteen
+    // composites (engine ADR 1529); formatInsertedText (engine ADR 1517) has
+    // no fn.
+    assert_eq!(ops_the_bridge_names().len(), 244);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 246);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

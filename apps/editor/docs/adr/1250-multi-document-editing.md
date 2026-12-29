@@ -509,3 +509,27 @@ The shown document's tab has the panels' background and no underline, up to 260 
 a page before its name, and a "+" after the last tab opens New document. Beside tabs the breadcrumb
 does not repeat the name, and in a row of 1100 px or less it goes as a whole (this replaces the
 720 px of amendment 2): its page and section are on the shelf and in the Pages panel.
+
+## Amendment 4 (2026-12-29): one library document open in two places
+
+Two tabs of the browser, or two editors, may have the same library document open. The library kept
+both saves in order, so nothing was lost from the history, but the second save became the newest
+version without its author knowing of the first.
+
+- **A document remembers the version it was opened at**, and each save moves that on
+  (`library-document.ts`). It is compared per ref: a variant with its own versions, not with main's.
+- **The save asks when the library has a newer one** ("Document changed elsewhere"), in the pattern of
+  the question about a file changed on disk (ADR 1203): *Keep both* saves this work as a document of its
+  own, `Annual-copy`, which the tab then belongs to; *Save anyway* makes it the newest version, over
+  the other one, which stays in the history; *Cancel* writes nothing, to the library or to the file,
+  and the document stays edited. Keep both loses nothing and has the focus.
+- **The comparison is made under the library's lock**, where the version is written: a save that lands
+  while the question is open is asked about in its turn.
+- **Without a dialog to ask with** (a host that draws its own), the library's part of the save fails
+  with its reason and the file is still written.
+- File ▸ Close takes in what is still being typed and what a plugin still holds before it asks, as
+  the close of a tab does. Where some of it could not go in and the person goes on editing, neither
+  closes.
+
+Held by `apps/canvas/test/shell/library-versions.dom.test.tsx`, `documents.dom.test.tsx`,
+`plugin-documents.dom.test.tsx` and `packages/repository/test/library.test.ts`.

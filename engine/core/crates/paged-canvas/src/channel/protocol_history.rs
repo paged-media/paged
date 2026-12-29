@@ -1055,6 +1055,14 @@
 //   - `TextOutlinesResult.overset` and `thread`: text the frame's story has that the
 //     outlines do not. `runs` holds the frame's glyphs by ownership, not by position.
 //   Additive.
+// v93 — text is stepped, copied and undone as a writer sees it (engine ADR 1517), riding the
+// v93 bump:
+//   - `CaretDirection` gains `previousCharacter`, `nextCharacter`, `previousWord`, `nextWord`,
+//     `previousParagraph`, `nextParagraph`, `storyStart` and `storyEnd`.
+//   - `ExportText { storyId, start, end, cell }` answers `TextExported { text, formatting }`;
+//     Mutation `formatInsertedText` puts the formatting on text just inserted.
+//   - `UndoApplied.textSelection` and `RedoApplied.textSelection`: the text the step changed.
+//   Additive.
 // v93 — operations on a set of page items (engine ADR 1528), riding the v93 bump:
 //   - Mutations `alignItems`, `transformItems`, `resizeItems`, `arrangeItems` and
 //     `deleteItems`: the engine reads where the items are and works out the rest. Each is one

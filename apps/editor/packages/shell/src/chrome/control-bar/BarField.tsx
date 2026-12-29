@@ -38,7 +38,7 @@
 // theirs.
 
 import type { ControlContribution } from "@paged-media/plugin-api";
-import { enumMemberLabel } from "@paged-media/panel-kit";
+import { keepFieldKeys, enumMemberLabel } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 import { Icon, NumericField } from "@paged-media/ui";
 
@@ -294,7 +294,7 @@ export function BarPropertyField({
         onChange={(e) => {
           if (e.target.value !== "") void commit?.(e.target.value);
         }}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
       >
         {s.state !== "value" || unresolved ? (
           <option value="" disabled>

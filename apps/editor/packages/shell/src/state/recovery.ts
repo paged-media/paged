@@ -91,11 +91,17 @@ interface JournalState {
   /** The sessions of the open documents. */
   readonly sessions: Set<RecoverySession>;
   offers: { checkpoint: RecoveryCheckpoint; release(): void }[];
+  /** This browser keeps no journal for the page, though one was wanted. */
+  unavailable: boolean;
+  /** The user was told that. */
+  told: boolean;
   readonly listeners: Set<() => void>;
 }
 
 const JOURNAL = scoped("recoveryJournal", (): JournalState => ({
   attachment: null,
+  unavailable: false,
+  told: false,
   spare: false,
   sessions: new Set(),
   offers: [],
@@ -115,8 +121,8 @@ interface RecoveryState {
    *  edits a checkpoint holds count from here. */
   baseMark: number;
   writing: Promise<RecoveryCheckpoint | null> | null;
-  /** The last checkpoint could not be written, and the user was told. */
-  checkpointFailed: boolean;
+  /** Why the newest work has no copy, once the user was told. */
+  gap: Exclude<RecoveryGap, "unavailable"> | null;
   /** The newest checkpoint of the open document the journal confirmed
    *  (Direct Layout 13.25: Editing stopped names it). */
   point: RecoveryPoint | null;
@@ -145,6 +151,7 @@ const STATE = documentScoped("recovery", (scope): RecoveryState => {
     if (opened !== openedAt) {
       openedAt = opened;
       savedAt = saved;
+      scope.get(STATE).gap = null;
       void purgeCheckpoints(scope);
       return;
     }
@@ -158,7 +165,7 @@ const STATE = documentScoped("recovery", (scope): RecoveryState => {
     checkpointMark: null,
     baseMark: 0,
     writing: null,
-    checkpointFailed: false,
+    gap: null,
     point: null,
     generation: 0,
     listeners: new Set(),
@@ -302,6 +309,35 @@ export function recoveryPoint(scope: EditorScope): RecoveryPointView {
   };
 }
 
+/** Why unsaved work has no recovery copy: this browser keeps none for the
+ *  page, the document is larger than a copy may be, or the browser's storage
+ *  refused the last one. */
+export type RecoveryGap = "unavailable" | "too-large" | "refused";
+
+/** This editor was to keep a journal and the browser does not let it (no
+ *  locks, no private file system, storage refused). The user is told once,
+ *  when there is work to protect. */
+export function recoveryUnavailable(scope: EditorScope): void {
+  const journal = scope.get(JOURNAL);
+  journal.unavailable = true;
+  changed(journal);
+}
+
+/** Why the newest unsaved work of `scope`'s document has no recovery copy,
+ *  or null: it has one, none was tried yet, or none is wanted. A
+ *  `useSyncExternalStore` source. */
+export function recoveryGap(scope: EditorScope): {
+  subscribe(listener: () => void): () => void;
+  current(): RecoveryGap | null;
+} {
+  const journal = scope.get(JOURNAL);
+  const st = scope.get(STATE);
+  return {
+    subscribe: recoveryPoint(scope).subscribe,
+    current: () => (journal.unavailable ? "unavailable" : st.gap),
+  };
+}
+
 /** The checkpoints offered for recovery, oldest question first. */
 export interface RecoveryOffers {
   subscribe(listener: () => void): () => void;
@@ -376,8 +412,14 @@ export async function writeCheckpoint(
   const journal = scope.get(JOURNAL);
   const st = scope.get(STATE);
   const attachment = journal.attachment;
-  if (!attachment) return null;
   if (!documentNeedsSave(scope)) return null;
+  if (!attachment) {
+    if (journal.unavailable && !journal.told) {
+      journal.told = true;
+      reportGap(scope, "unavailable");
+    }
+    return null;
+  }
   const mark = client.editMark;
   const revision =
     typeof client.editsSinceOpen === "number" ? client.editsSinceOpen : null;
@@ -387,6 +429,12 @@ export async function writeCheckpoint(
   const run = (async () => {
     const bytes = await client.exportPaged();
     if (st.generation !== generation || !documentNeedsSave(scope)) return null;
+    if (bytes.length > attachment.journal.maxCheckpointBytes) {
+      // Not written out again until it is edited again.
+      st.checkpointMark = mark;
+      noCopy(scope, st, "too-large");
+      return null;
+    }
     const session = await sessionFor(journal, attachment, st);
     if (st.generation !== generation) return null;
     const checkpoint = await session.write({
@@ -405,16 +453,17 @@ export async function writeCheckpoint(
     return checkpoint;
   })().then(
     (checkpoint) => {
-      // A copy is kept again: the failure the user was told of is over.
-      if (checkpoint && st.checkpointFailed) {
-        st.checkpointFailed = false;
+      // A copy is kept again: what the user was told of is over.
+      if (checkpoint && st.gap) {
+        st.gap = null;
+        changed(st);
         operationFeedbackOf(scope).resolve(CHECKPOINT_FAILURE);
       }
       return checkpoint;
     },
     (err: unknown) => {
       console.warn("recovery: could not keep a checkpoint:", err);
-      reportCheckpointFailure(scope, st, err);
+      noCopy(scope, st, "refused", err);
       return null;
     },
   );
@@ -427,21 +476,36 @@ export async function writeCheckpoint(
 /** The repeat key of a checkpoint that could not be written. */
 const CHECKPOINT_FAILURE = "paged.recovery|checkpoint";
 
-/** Tell the user that unsaved work has no recovery copy (the storage is
- *  full or refused, the export failed). One toast and one Problems entry,
- *  whatever the number of attempts; the next checkpoint that lands
- *  resolves it. */
-function reportCheckpointFailure(
+const GAP_REASON: Record<RecoveryGap, string> = {
+  unavailable: RECOVERY.unavailableReason,
+  "too-large": RECOVERY.tooLargeReason,
+  refused: RECOVERY.checkpointReason,
+};
+
+/** The newest work has no copy: the save status says why, and the user is
+ *  told once, however many attempts follow. */
+function noCopy(
   scope: EditorScope,
   st: RecoveryState,
-  err: unknown,
+  gap: Exclude<RecoveryGap, "unavailable">,
+  err?: unknown,
 ): void {
-  st.checkpointFailed = true;
+  if (st.gap === gap) return;
+  st.gap = gap;
+  changed(st);
+  reportGap(scope, gap, err);
+}
+
+/** Tell the user that unsaved work has no recovery copy: one toast and one
+ *  Problems entry, which the next checkpoint that lands resolves. */
+function reportGap(scope: EditorScope, gap: RecoveryGap, err?: unknown): void {
   operationFeedbackOf(scope).report({
     action: t(RECOVERY.checkpointAction),
     outcome: "recoverable-failure",
-    reason: t(RECOVERY.checkpointReason),
-    detail: err instanceof Error ? err.message : String(err),
+    reason: t(GAP_REASON[gap]),
+    ...(err === undefined
+      ? {}
+      : { detail: err instanceof Error ? err.message : String(err) }),
     source: "paged.recovery",
     key: CHECKPOINT_FAILURE,
     persistent: true,

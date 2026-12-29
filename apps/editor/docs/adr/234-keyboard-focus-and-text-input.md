@@ -66,8 +66,8 @@ key could fire a single-key shortcut.
    hands focus back to the surface. Focus that drops to nothing while the caret is live
    returns to the surface.
 5. **The text keys InDesign gives.** Enter is a paragraph break, Shift+Enter a forced line
-   break (U+2028) and Tab a tab character. In a table cell Tab is left to move focus until
-   cell navigation exists (InDesign moves to the next cell there).
+   break (U+2028) and Tab a tab character. In a table cell Tab goes to the next cell
+   ([ADR 1262](1262-text-is-edited-as-in-indesign.md), 2026-12-29).
 
 ## Consequences
 

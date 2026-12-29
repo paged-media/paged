@@ -75,6 +75,7 @@ function el(
   tagName: string,
   options: {
     editable?: boolean;
+    type?: string;
     within?: string[];
     attrs?: Record<string, string>;
   } = {},
@@ -82,6 +83,7 @@ function el(
   const attrs = options.attrs ?? {};
   return {
     tagName,
+    type: options.type,
     isContentEditable: options.editable ?? false,
     getAttribute: (name: string) => attrs[name] ?? null,
     hasAttribute: (name: string) => name in attrs,
@@ -425,7 +427,26 @@ describe("the focused widget keeps the keys it consumes (targetOwnsKey)", () => 
       expect(keyIn("k", field, { ctrlKey: true })).toBe(false);
       // Alt+letter is a chord too (it is not text the field types).
       expect(keyIn("x", field, { altKey: true })).toBe(false);
+      // What Option types on a Mac is text: Ø on O, @ on a German L.
+      const alt = { altKey: true } as const;
+      expect(keyIn("Ø", field, { ...alt, code: "KeyO" })).toBe(true);
+      expect(keyIn("@", field, { ...alt, code: "KeyL" })).toBe(true);
+      expect(keyIn("O", field, { ...alt, code: "KeyO" })).toBe(false);
     }
+  });
+
+  test("a text field answers its own copy, paste, select all and undo; one without text leaves them", () => {
+    const textField = el("INPUT", { type: "text" });
+    const checkbox = el("INPUT", { type: "checkbox" });
+    for (const mod of ["metaKey", "ctrlKey"] as const)
+      for (const key of ["a", "c", "v", "x", "y", "z", "Z"]) {
+        expect(keyIn(key, textField, { [mod]: true })).toBe(true);
+        expect(keyIn(key, el("TEXTAREA"), { [mod]: true })).toBe(true);
+        for (const other of [checkbox, el("SELECT"), el("BUTTON")])
+          expect(keyIn(key, other, { [mod]: true })).toBe(false);
+      }
+    for (const key of ["s", "f", "k", "p"])
+      expect(keyIn(key, textField, { metaKey: true })).toBe(false);
   });
 
   test("a field keeps its editing keys WITH their modifiers", () => {

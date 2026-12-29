@@ -207,6 +207,17 @@ export interface CommitInfo {
   imported_from?: string;
 }
 
+/** What a save came to. */
+export interface LibrarySave {
+  /** The ref's head now. */
+  head: string;
+  /** This save made a new version. */
+  changed: boolean;
+  /** The ref had moved off the version the work was opened from: nothing
+   *  was written. `savedAt` is when its newest version was made. */
+  moved?: { savedAt: number | null };
+}
+
 /** The line of history checkpoints are committed on: a draft ref of the
  *  library's person (`drafts/<owner>/checkpoints`; the repository's ref
  *  families are main, drafts, agents' runs and releases), never main, so
@@ -748,17 +759,30 @@ export class Library {
 
   /** Commits a save on `ref` (main, or the layout variant that is open,
    *  editor ADR 1235). Returns the ref's head and whether this save made a
-   *  commit. */
+   *  commit. `onto` is the version the saved work was opened from: when the
+   *  ref has moved off it (another tab saved), nothing is written and the
+   *  result says so. */
   save(
     id: string,
     bytes: Uint8Array,
     message = "Save",
     ref = MAIN,
-  ): Promise<{ head: string; changed: boolean }> {
+    onto: string | null = null,
+  ): Promise<LibrarySave> {
     return this.exclusive(id, async () => {
       const o = await this.load(id);
       const before =
         (JSON.parse(o.repo.refs()) as Record<string, string>)[ref] ?? null;
+      if (onto !== null && before !== null && before !== onto) {
+        const [newest] = JSON.parse(
+          await this.faulting(o, () => o.repo.log(ref)),
+        ) as CommitInfo[];
+        return {
+          head: before,
+          changed: false,
+          moved: { savedAt: newest?.ts ?? null },
+        };
+      }
       const head = await this.faulting(o, () =>
         o.repo.save(bytes, ref, this.owner, message, this.now()),
       );

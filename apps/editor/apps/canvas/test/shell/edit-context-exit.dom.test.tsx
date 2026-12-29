@@ -305,6 +305,49 @@ describe("one way out of a context (ADR 1214)", () => {
     expect(await s.undoLen()).toBe(undo);
   });
 
+  test("a cell being edited keeps the text keys, and leaves the app's own (Cmd+S, Cmd+K, Cmd+F) to the app unless it takes them (ADR 1262) @feat:plugin-platform.edit-context @level:edge", async () => {
+    const s = await mountShell();
+    const offered: string[] = [];
+    await s.enter(
+      contribution([], {
+        isDirty: () => true,
+        onContentKey: (e) => {
+          offered.push(e.key);
+          if (e.key === "f") e.preventDefault?.();
+        },
+      }),
+      s.a,
+    );
+    const press = (key: string) => {
+      const e = new KeyboardEvent("keydown", {
+        key,
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      // What travels on past the page's body, where the app listens.
+      const { documentElement: page } = document;
+      let reached = false;
+      page.onkeydown = () => {
+        reached = true;
+      };
+      act(() => {
+        document.body.dispatchEvent(e);
+      });
+      page.onkeydown = null;
+      return reached;
+    };
+    expect(["s", "k"].map(press)).toEqual([true, true]);
+    // Taken by the module (its own find), or a key of the text itself.
+    expect(["f", "x", "ArrowLeft", "Backspace"].map(press)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(offered).toEqual(["s", "k", "f", "x", "ArrowLeft", "Backspace"]);
+  });
+
   test("UXI-T42 — a dirty context that asks: the prompt keeps the work unless the user discards it @feat:plugin-platform.edit-context @level:edge", async () => {
     const s = await mountShell();
     const calls: string[] = [];

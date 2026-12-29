@@ -29,17 +29,26 @@
 // story-range write, the same ones `host.text.properties` / `format` make.
 //
 //  1. A COLLAPSED CARET reads the character before it and formats the word
-//     around it (the character paths); between words nothing is written.
+//     it stands inside (the character paths). At a word's edge or between
+//     words the format is held for the text typed next (editor ADR 1262).
 //  2. ONE BATCH per verb: one undo step.
-//  3. A SELECTION IN A TABLE CELL is left alone (cell-local offsets are not
-//     story offsets), as the plugin door leaves it.
+//  3. A SELECTION IN A TABLE CELL formats the cell's own text.
 //  4. THE ENGINE'S REFUSAL is reported in words.
 
-import type {
-  CommandContribution,
-  KeybindingContribution,
+import {
+  heldTypingStyle,
+  type CommandContribution,
+  type HeldFormat,
+  type KeybindingContribution,
+  type PagedEditor,
+  type TypingStyle,
 } from "@paged-media/shell";
-import type { CanvasClient } from "@paged-media/client";
+import type {
+  CanvasClient,
+  ContentSelection,
+  PropertyPath,
+  Value,
+} from "@paged-media/client";
 import {
   TEXT_VERBS,
   runTextVerb,
@@ -49,12 +58,19 @@ import {
 } from "@paged-media/helpers";
 import {
   contentToChar,
-  formatAddress,
-  paragraphTexts,
+  fromElementId,
   wordAroundCaret,
 } from "@paged-media/plugin-sdk";
 import { refusalText } from "@paged-media/panel-kit";
 import { defineMessages, t } from "@paged-media/strings";
+
+import {
+  paragraphSpanAt,
+  readTexts,
+  storyRangeIn,
+  type ParagraphTexts,
+} from "../document/story-range";
+import { rawClient } from "../ui/typing-coalescer";
 
 const M = defineMessages("app.textFormatCommands", {
   bold: "Text: Bold",
@@ -159,15 +175,18 @@ const ENTRIES: readonly Entry[] = [
   },
 ];
 
-/** What a run needs of the app: the client and the live content selection. */
+/** What a run needs of the app: the client, the live content selection, and
+ *  the caret's hold on formatting for the text typed next. */
 export interface TextFormatDeps {
   client: Pick<CanvasClient, "send" | "mutate">;
-  getSelection: () => {
-    storyId: string;
-    start: number;
-    end?: number;
-    cell?: unknown;
-  } | null;
+  getSelection: () =>
+    | (Pick<ContentSelection, "storyId" | "start" | "cell"> & {
+        end?: number;
+      })
+    | null;
+  /** Keep `style` for the caret it names (`setTypingStyle`). Without it a
+   *  caret outside a word has nothing to format. */
+  hold?: (style: TypingStyle) => void;
 }
 
 /** The characters a character path applies to; the rest apply per paragraph. */
@@ -176,90 +195,75 @@ const isCharacterPath = (path: string): boolean =>
 
 type Span = readonly [number, number];
 
-/** The character span of every paragraph (one character per break). */
-function spansOf(paras: readonly string[]): Span[] {
-  const out: Span[] = [];
-  let at = 0;
-  for (const p of paras) {
-    const n = [...p].length;
-    out.push([at, at + n]);
-    at += n + 1;
-  }
-  return out;
-}
-
-/** The paragraph a character offset sits in. */
-function spanAt(spans: readonly Span[], c: number): Span {
-  const hit = spans.find((s) => c <= s[1]);
-  return hit ?? spans[spans.length - 1] ?? [0, 0];
-}
-
 /** The range a read of a collapsed caret looks at: the character before it,
  *  the one after it at a paragraph start, the empty range in an empty one. */
-function caretReadRange(paras: readonly string[], content: number): Span {
-  const spans = spansOf(paras);
+function caretReadRange(paras: ParagraphTexts, content: number): Span {
   const c = contentToChar(paras, content);
-  const [ps, pe] = spanAt(spans, c);
+  const [ps, pe] = paragraphSpanAt(paras, content);
   if (ps === pe) return [ps, ps];
   return c > ps ? [c - 1, c] : [c, c + 1];
 }
 
 /** Every touched paragraph, whole; null when they hold no characters. */
 function paragraphsRange(
-  paras: readonly string[],
+  paras: ParagraphTexts,
   startContent: number,
   endContent: number,
 ): Span | null {
-  const spans = spansOf(paras);
-  const a = spanAt(spans, contentToChar(paras, startContent));
-  const b = spanAt(spans, contentToChar(paras, endContent));
-  return a[0] === b[1] ? null : [a[0], b[1]];
+  const from = paragraphSpanAt(paras, startContent)[0];
+  const to = paragraphSpanAt(paras, endContent)[1];
+  return from === to ? null : [from, to];
 }
 
-/** The story text of the selection's story, or null when unreadable. */
-async function storyParagraphs(
-  deps: TextFormatDeps,
-  storyId: string,
-): Promise<string[] | null> {
-  try {
-    const reply = await deps.client.send({
-      kind: "requestStoryContent",
-      payload: { storyId },
+/** The word a caret stands inside. At a word's edge there is none: what is
+ *  chosen there is for the text typed next, as in InDesign. */
+function wordInside(paras: ParagraphTexts, content: number): Span | null {
+  const word = wordAroundCaret(paras, content);
+  const c = contentToChar(paras, content);
+  return word && word[0] < c && c < word[1] ? word : null;
+}
+
+/** `writes` over what the caret already holds, the newer of a path. */
+function heldWith(
+  held: TypingStyle | null,
+  writes: readonly TextVerbWrite[],
+): HeldFormat[] {
+  const byPath = new Map((held?.formats ?? []).map((f) => [f.path, f]));
+  for (const w of writes)
+    byPath.set(w.path as PropertyPath, {
+      path: w.path as PropertyPath,
+      value: w.value as Value,
     });
-    if (reply.kind !== "storyContentResult" || !reply.payload.content)
-      return null;
-    return paragraphTexts(reply.payload.content);
-  } catch {
-    // The story's text cannot be read: null, and a write is refused with
-    // "the story is not readable" (`format`).
-    return null;
-  }
+  return [...byPath.values()];
 }
 
-/** The verbs' door over the live text selection. */
+/** The verbs' door over the live text selection: a story's body, or a table
+ *  cell's own text. */
 export function textDoorOf(deps: TextFormatDeps): TextDoor {
-  const selection = () => {
+  const selection = (): ContentSelection | null => {
     const sel = deps.getSelection();
-    return sel && !sel.cell
-      ? { storyId: sel.storyId, start: sel.start, end: sel.end ?? sel.start }
-      : null;
+    return sel ? { ...sel, end: sel.end ?? sel.start, affinity: false } : null;
   };
+  const heldAt = (sel: ContentSelection) =>
+    heldTypingStyle(rawClient(deps.client), sel);
   return {
     async read(path) {
       const sel = selection();
       if (!sel) return null;
-      const paras = await storyParagraphs(deps, sel.storyId);
+      const held = heldAt(sel)?.formats?.find((f) => f.path === path);
+      if (held) return (held.value as { value: unknown }).value;
+      const paras = await readTexts(deps.client, sel);
       if (!paras) return null;
-      const [start, end] =
-        sel.start === sel.end
-          ? caretReadRange(paras, sel.start)
-          : [contentToChar(paras, sel.start), contentToChar(paras, sel.end)];
-      const address = formatAddress({
-        kind: "storyRange",
-        story: sel.storyId,
-        start,
-        end,
-      });
+      const range = storyRangeIn(paras, sel);
+      if (sel.start === sel.end) {
+        const [start, end] = caretReadRange(paras, sel.start);
+        range.id.start = start;
+        range.id.end = end;
+        // The character the caret writes after; an empty paragraph is named.
+        if (start !== end) delete range.id.paragraph;
+      }
+      const address = fromElementId(range);
+      if (!address) return null;
       try {
         const reply = await deps.client.send({
           kind: "requestGet",
@@ -286,34 +290,50 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
     async format(writes: readonly TextVerbWrite[]) {
       const sel = selection();
       if (!sel) return { applied: false, error: "no text selection" };
-      const paras = await storyParagraphs(deps, sel.storyId);
+      const paras = await readTexts(deps.client, sel);
       if (!paras) return { applied: false, error: "the story is not readable" };
-      const start = contentToChar(paras, sel.start);
-      const end = contentToChar(paras, sel.end);
-      const word: Span | null =
-        start === end ? wordAroundCaret(paras, sel.start) : [start, end];
+      const whole = storyRangeIn(paras, sel);
+      const { story_id, start, end, cell } = whole.id;
+      const caret = sel.start === sel.end;
+      const word = caret ? wordInside(paras, sel.start) : [start, end];
+      const forNext: TextVerbWrite[] = [];
       const ops: unknown[] = [];
       for (const w of writes) {
-        const r: Span | null = isCharacterPath(w.path)
-          ? w.extent === "paragraphs"
+        const paragraphs = w.extent === "paragraphs";
+        let id = whole.id;
+        if (isCharacterPath(w.path)) {
+          const r = paragraphs
             ? paragraphsRange(paras, sel.start, sel.end)
-            : word
-          : [start, end];
-        if (!r)
+            : word;
+          if (!r) {
+            forNext.push(w);
+            continue;
+          }
+          id = { story_id, start: r[0]!, end: r[1]! };
+          if (cell) id.cell = cell;
+        }
+        ops.push({
+          op: "setElementProperty",
+          args: {
+            elementId: { kind: "storyRange", id },
+            path: w.path,
+            value: w.value,
+          },
+        });
+      }
+      if (forNext.length > 0) {
+        if (!deps.hold)
           return {
             applied: false,
             error: "the caret stands between words: select the text to format",
           };
-        ops.push({
-          op: "setElementProperty",
-          args: {
-            elementId: {
-              kind: "storyRange",
-              id: { story_id: sel.storyId, start: r[0], end: r[1] },
-            },
-            path: w.path,
-            value: w.value,
-          },
+        const held = heldAt(sel);
+        deps.hold({
+          ...held,
+          storyId: sel.storyId,
+          offset: sel.start,
+          ...(sel.cell ? { cell: sel.cell } : {}),
+          formats: heldWith(held, forNext),
         });
       }
       if (ops.length === 0) return { applied: true };
@@ -346,9 +366,14 @@ export function buildTextFormatCommands(
     id: textCommandId(e.verb),
     title: t(e.title),
     category: "Text",
-    handler: async () => {
+    handler: async (paged) => {
       clear();
-      const refusal = await applyTextVerb(deps, e.verb);
+      const hold = (paged as Partial<PagedEditor> | undefined)?.contentSelection
+        ?.setTypingStyle;
+      const refusal = await applyTextVerb(
+        hold ? { ...deps, hold } : deps,
+        e.verb,
+      );
       if (refusal) report(refusal);
     },
   }));

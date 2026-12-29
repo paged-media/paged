@@ -25,10 +25,21 @@
 
 let last: Promise<unknown> = Promise.resolve();
 
+// How often the system clipboard may have got other content: with each copy
+// this page writes, and each time its window loses the focus, since a copy in
+// another application needs it. A copy the browser refused to write is newer
+// than the clipboard's content for as long as this stands still.
+let changes = 0;
+globalThis.addEventListener?.("blur", () => void changes++);
+
+/** How often the system clipboard may have got other content so far. */
+export const clipboardChanges = (): number => changes;
+
 /** Note a write of the system clipboard; answers it. */
 export function copying<T>(write: Promise<T>): Promise<T> {
   // A refused copy is the copy's own answer, not the next paste's.
   last = write.catch(() => undefined);
+  changes++;
   return write;
 }
 

@@ -43,6 +43,7 @@ import {
   EditorScopeProvider,
   type EditorScope,
 } from "../../src/state/editor-scope";
+import { recoveryUnavailable } from "../../src/state/recovery";
 import { setDocumentSaver } from "../../src/state/replace-guard";
 import { SaveStateController } from "../../src/state/save-state-controller";
 import { saveStateOf } from "../../src/state/save-status";
@@ -130,6 +131,27 @@ describe("the save status", () => {
     await settle();
     expect(status()?.dataset.saveState).toBe("editing");
     expect(status()?.getAttribute("aria-label")).toBe("Unsaved changes");
+  });
+
+  test("unsaved work without a recovery copy: the details say so and why", async () => {
+    const scope = createEditorScope();
+    const { client, edit } = fakeClient({ dirty: false });
+    mount(scope, client, "Annual");
+    act(() => recoveryUnavailable(scope));
+    await settle();
+    act(() => fireEvent.click(status()!));
+    const line = () => document.querySelector("[data-save-status-no-copy]");
+    // Nothing is unsaved: nothing to protect.
+    expect(line()).toBeNull();
+    act(() => edit());
+    await settle();
+    expect(line()?.textContent).toBe(
+      "No recovery copy: this browser does not let Paged keep one.",
+    );
+    send(scope, [{ type: "checkpoint", at: 5 }]);
+    expect(line()?.textContent).toBe(
+      "No recovery copy of the changes since: this browser does not let Paged keep one.",
+    );
   });
 
   test("UXI-T67: a local commit whose write-back failed reads not synced, offers Retry, and never Saved", async () => {

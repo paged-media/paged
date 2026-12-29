@@ -81,11 +81,16 @@ export async function dropTargetAt(
     return { target: { kind: "page", pageId }, frame: null };
   const graphic = GRAPHIC.has(element.kind);
   let hasImage = false;
+  let locked = false;
   if (graphic) {
-    const [geometry] = await editor.client
-      .elementGeometry([element])
-      .catch(() => []);
-    hasImage = geometry?.hasImage === true;
+    // Locked as the engine has it: by itself, its group, its layer or the
+    // session's role. One it cannot say is not, and the engine refuses.
+    const [geometries, explained] = await Promise.all([
+      editor.client.elementGeometry([element]).catch(() => []),
+      editor.client.explain(element, { aspect: "overview" }).catch(() => null),
+    ]);
+    hasImage = geometries[0]?.hasImage === true;
+    locked = explained?.lock.locked === true;
   }
   const bounds = reply?.kind === "hitResult" ? reply.payload.frameBounds : null;
   let frame: ResolvedDropTarget["frame"] = null;
@@ -115,7 +120,7 @@ export async function dropTargetAt(
       pageId,
       graphic,
       hasImage,
-      locked: false,
+      locked,
     },
     frame,
   };

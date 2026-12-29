@@ -24,6 +24,7 @@ import { useCanvasClient } from "../../state/canvas-client-context";
 import { useContentSelection } from "../../state/content-selection-context";
 import { useDocument } from "../../state/document-context";
 import { useInstrumentation } from "../../state/instrumentation-context";
+import { caretAfterStep, selectionInText } from "../../state/history-caret";
 import { FEEDBACK_ACTIONS } from "../../state/messages";
 import { useOperationFeedback } from "../../state/operation-feedback";
 
@@ -34,8 +35,12 @@ import { useOperationFeedback } from "../../state/operation-feedback";
 export function useWorkerMessages(setStatus: (s: string) => void): void {
   const client = useCanvasClient();
   const { handle, setHandle, setResolution } = useDocument();
-  const { setCaret, setSelectionRects, contentSelectionRef } =
-    useContentSelection();
+  const {
+    setCaret,
+    setSelectionRects,
+    contentSelectionRef,
+    setContentSelection,
+  } = useContentSelection();
   const { setGpuActive, setLayoutCacheStats } = useInstrumentation();
   const feedback = useOperationFeedback();
 
@@ -140,7 +145,22 @@ export function useWorkerMessages(setStatus: (s: string) => void): void {
         msg.kind === "redoApplied"
       ) {
         const sel = contentSelectionRef.current;
-        if (sel) {
+        // A step of the history takes the caret to the text it changed; one
+        // that only shortened that text brings the caret back inside it.
+        const moved =
+          sel && msg.kind !== "mutationApplied"
+            ? caretAfterStep(sel, msg.payload.textSelection)
+            : null;
+        if (moved) {
+          setContentSelection(moved);
+        } else if (sel) {
+          if (msg.kind !== "mutationApplied")
+            void selectionInText(client, sel)
+              .then((kept) => {
+                if (kept !== sel && contentSelectionRef.current === sel)
+                  setContentSelection(kept);
+              })
+              .catch(() => undefined);
           void client
             .caretGeometry(sel)
             .then(setCaret)
@@ -209,6 +229,7 @@ export function useWorkerMessages(setStatus: (s: string) => void): void {
   }, [
     client,
     contentSelectionRef,
+    setContentSelection,
     feedback,
     setCaret,
     setGpuActive,

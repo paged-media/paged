@@ -23,6 +23,7 @@
 // untouched writes nothing; choosing writes that one property only, one
 // undo step, every other property of every run as it was.
 
+import { keepFieldKeys } from "@paged-media/panel-kit";
 import type { CSSProperties, ReactNode } from "react";
 import {
   BarSelect,
@@ -102,7 +103,7 @@ export function TextSelect(props: {
         onChange={(e) => {
           if (e.target.value !== NONE) void commit?.(e.target.value);
         }}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         width={props.width ?? 140}
       >
         {reading.kind !== "value" ? (

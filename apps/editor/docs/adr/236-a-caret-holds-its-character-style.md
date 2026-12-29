@@ -47,3 +47,7 @@ typed in the cell's own text (`typedTextAddress`, the address grammar's cell par
 insert's one undo step. The cell's offsets become characters as the body's do, over the cell's
 own text (`cellText`, engine ADR 1348), so the style lands on the typed characters past an
 umlaut or a paragraph break too. Evidence: `table-text.dom.test.tsx` (DL-09.21).
+
+Amended 2026-12-29 ([ADR 1262](1262-text-is-edited-as-in-indesign.md)): the caret holds local
+formatting too. Bold, a size or any other character format chosen at a caret outside a word is kept
+in the same place (`TypingStyle.formats`) and carried by the next insert.

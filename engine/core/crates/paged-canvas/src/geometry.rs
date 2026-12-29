@@ -292,6 +292,8 @@ pub fn caret_nav(
             }
             current + 1
         }
+        // Steps along the text need no lines (`caret_step`).
+        _ => return None,
     };
 
     // Source caret x in the current line, then the nearest cluster x
@@ -470,13 +472,27 @@ pub fn paragraph_bounds(text: &str, offset: u32) -> Option<ParagraphBounds> {
     })
 }
 
-/// Direction for [`caret_nav`].
+/// Where `RequestCaretNav` takes the caret: a line up or down
+/// ([`caret_nav`]), or a step along the text
+/// ([`crate::caret_step::caret_step`], engine ADR 1517).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi)]
 #[serde(rename_all = "camelCase")]
 pub enum CaretDirection {
     Up,
     Down,
+    PreviousCharacter,
+    NextCharacter,
+    /// The start of the word at the caret, or of the one before.
+    PreviousWord,
+    /// The start of the next word.
+    NextWord,
+    /// The paragraph's start, or the start of the one before.
+    PreviousParagraph,
+    /// The next paragraph's start; in the last one, the end of the text.
+    NextParagraph,
+    StoryStart,
+    StoryEnd,
 }
 
 /// Line-local byte offset (relative to `byte_range.start`) whose

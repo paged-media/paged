@@ -55,6 +55,7 @@ import {
   useEscapeArbiter,
   useCursorController,
   ownerOfTool,
+  textPlaceOf,
   useInteractionCoordinator,
 } from "@paged-media/shell";
 
@@ -1618,21 +1619,19 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
             if (owned) return;
           }
           // Text tool, 2nd/3rd click on a story offset → granular
-          // selection (word / line) instead of placing a caret.
-          if (
-            isText &&
-            clickCount >= 2 &&
-            hit.storyId &&
-            hit.offsetWithinStory != null
-          ) {
+          // selection (word / paragraph) instead of placing a caret, in a
+          // table cell in the cell's own text.
+          const place = textPlaceOf(hit);
+          if (isText && clickCount >= 2 && place) {
             await applyTextGranularity(
               props.client,
-              hit.storyId,
-              hit.offsetWithinStory,
+              place.storyId,
+              place.offset,
               clickCount,
               (sel) => {
                 if (stillCurrent(token)) setContentSelection(sel);
               },
+              place.cell,
             );
             return;
           }

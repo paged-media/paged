@@ -377,6 +377,19 @@ pub enum Mutation {
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
+    /// Engine ADR 1517 (rides v93) — put a text copy's formatting
+    /// (`TextExported.formatting`) on the same text, just inserted at
+    /// `offset`. A paste is one batch: `insertText`, then this. Letters take
+    /// the copied runs' formatting; a paragraph whose end the copy holds
+    /// takes its attributes too. Styles the document does not have are left
+    /// out. Refused when the text at `offset` is not the copied one.
+    FormatInsertedText {
+        story_id: String,
+        offset: u32,
+        formatting: String,
+        #[serde(default)]
+        cell: Option<TextCellAddr>,
+    },
     /// W0.5 — apply a named paragraph/character style to a story
     /// range. `scope` picks the level; `style` is the style ref
     /// (`ParagraphStyle/<id>` or `CharacterStyle/<id>`). Routes to

@@ -329,6 +329,189 @@ test.describe("text editing keys (film defects)", () => {
   });
 });
 
+/** The live selection set through the editor's own door. */
+const select = (page: Page, sel: Sel & { cell?: unknown }) =>
+  page.evaluate((s) => {
+    (
+      globalThis as unknown as {
+        __canvas: { setContentSelection: (s: unknown) => void };
+      }
+    ).__canvas.setContentSelection(s);
+  }, sel);
+
+test.describe("text editing as in InDesign (editor ADR 1262)", () => {
+  test("ü and an emoji are one Backspace each, a word one undo, and typing goes on after it @feat:stories-text.text.delete @feat:editor-tools.text.caret-typing @level:edge", async ({
+    page,
+  }) => {
+    const { d, storyId } = await docWithText(page, "a");
+    await clickCaret(page, d, storyId, 1);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" für 😀");
+    await expect.poll(() => storyText(page, storyId)).toBe("a für 😀");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => storyText(page, storyId)).toBe("a f");
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(() => storyText(page, storyId)).toBe("a für 😀");
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(() => storyText(page, storyId)).toBe("a für ");
+    await page.keyboard.type("dich");
+    await expect.poll(() => storyText(page, storyId)).toBe("a für dich");
+    // Past the end there is nothing: the next letter still lands.
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type("!");
+    await expect.poll(() => storyText(page, storyId)).toBe("a für dich!");
+  });
+
+  test("the Edit menu copies and pastes text, and the text keeps its bold @feat:stories-text.text.insert @feat:editor-shell.menus @level:happy", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { d, storyId } = await docWithText(page, "bold plain");
+    await clickCaret(page, d, storyId, 2);
+    const run = (id: string) =>
+      page.evaluate(
+        (command) =>
+          (
+            globalThis as unknown as CanvasGlobal
+          ).__canvas.registries.commands.invoke(command),
+        id,
+      );
+    await select(page, { storyId, start: 0, end: 4 });
+    await run("paged.text.bold");
+    await run("paged.edit.copy");
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe("bold");
+    await select(page, { storyId, start: 10, end: 10 });
+    await run("paged.edit.paste");
+    await expect.poll(() => storyText(page, storyId)).toBe("bold plainbold");
+    const styles = await page.evaluate(async (sid) => {
+      const c = (globalThis as unknown as CanvasGlobal).__canvas.client;
+      const r = await c.send({
+        kind: "requestStoryContent",
+        payload: { storyId: sid },
+      });
+      const runs = r.payload.content!.paragraphs[0]!.runs as Array<{
+        text: string;
+        fontStyle?: string | null;
+      }>;
+      return runs.map((x) => [x.text, x.fontStyle === "Bold"]);
+    }, storyId);
+    expect(styles).toEqual([
+      ["bold", true],
+      [" plain", false],
+      ["bold", true],
+    ]);
+  });
+
+  test("Cmd+Z works with a dropdown focused @feat:editor-shell.keyboard-shortcuts @level:edge", async ({
+    page,
+  }) => {
+    const { d, storyId } = await docWithText(page, "one");
+    await clickCaret(page, d, storyId, 3);
+    await page.keyboard.press("End");
+    await page.keyboard.type("two");
+    await expect.poll(() => storyText(page, storyId)).toBe("onetwo");
+    await page.locator('[role="toolbar"] select').first().focus();
+    await page.keyboard.press("ControlOrMeta+Z");
+    await expect.poll(() => storyText(page, storyId)).toBe("one");
+  });
+
+  test("the view follows the caret out of the window, and stays put after a scroll @feat:editor-tools.nav.pan @feat:stories-text.caret-selection @level:edge", async ({
+    page,
+  }) => {
+    const { d, storyId } = await docWithText(page, "x");
+    await clickCaret(page, d, storyId, 1);
+    // The frame scrolled out at the top, the caret with it.
+    const box = await page
+      .locator('[data-canvas-surface="viewport"]')
+      .boundingBox();
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.wheel(0, 900);
+    await page.waitForTimeout(300);
+    const caretY = async () => {
+      const at = await page.evaluate(async () => {
+        const c = (globalThis as unknown as CanvasGlobal).__canvas;
+        return c.client.caretGeometry(c.contentSelection!);
+      });
+      return (await screenPoint(page, at!.xPt, at!.topPt)).y - box!.y;
+    };
+    expect(await caretY()).toBeLessThan(0);
+    await page.keyboard.type("y");
+    await expect.poll(caretY).toBeGreaterThan(0);
+    expect(await caretY()).toBeLessThan(box!.height);
+  });
+
+  test("a drag in a table cell selects the cell's text, and Tab goes to the next cell @feat:stories-text.caret-selection @level:gesture", async ({
+    page,
+  }) => {
+    const { d, storyId } = await docWithText(page, "body");
+    const tableId = await page.evaluate(async (sid) => {
+      const { client } = (
+        globalThis as unknown as {
+          __canvas: {
+            client: {
+              mutate: (m: unknown) => Promise<{
+                payload: { createdId: { id: { table_id: string } } };
+              }>;
+            };
+          };
+        }
+      ).__canvas;
+      const made = await client.mutate({
+        op: "insertTable",
+        args: {
+          storyId: sid,
+          rows: 1,
+          cols: 2,
+          columnWidths: [120, 120],
+        },
+      });
+      const id = made.payload.createdId.id.table_id;
+      await client.mutate({
+        op: "insertText",
+        args: {
+          storyId: sid,
+          offset: 0,
+          text: "Zelle",
+          cell: { tableId: id, row: 0, col: 0 },
+        },
+      });
+      return id;
+    }, storyId);
+    const cell = { tableId, row: 0, col: 0 };
+    const at = async (offset: number) => {
+      const geo = await page.evaluate(
+        (s) =>
+          (globalThis as unknown as CanvasGlobal).__canvas.client.caretGeometry(
+            s as unknown as Sel,
+          ),
+        { storyId, start: offset, end: offset, cell },
+      );
+      return screenPoint(page, geo!.xPt + 0.5, geo!.topPt + geo!.heightPt / 2);
+    };
+    await d.activate("type");
+    const from = await at(1);
+    const to = await at(4);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+    await expect
+      .poll(() => contentSelection(page))
+      .toMatchObject({ storyId, start: 1, end: 4, cell });
+    await page.keyboard.press("Tab");
+    await expect
+      .poll(() => contentSelection(page))
+      .toMatchObject({ start: 0, end: 0, cell: { tableId, row: 0, col: 1 } });
+  });
+});
+
 test.describe("Select All (film defect ED-14)", () => {
   test("ED-14 — Edit ▸ Select All and Cmd+A select every page item on the spread @feat:editor-tools.select.click-marquee @feat:editor-shell.menus @feat:editor-shell.keyboard-shortcuts @level:happy", async ({
     page,

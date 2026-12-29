@@ -41,7 +41,7 @@ import type {
   ControlGroupContribution,
   ControlProps,
 } from "@paged-media/plugin-api";
-import { FieldSelect } from "@paged-media/panel-kit";
+import { keepFieldKeys, FieldSelect } from "@paged-media/panel-kit";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import {
@@ -449,7 +449,7 @@ export function makeSheetBar(
         value={choice.kind}
         disabled={!target}
         onChange={(e) => set({ kind: e.currentTarget.value as FormatKind })}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         style={field}
       >
         {FORMAT_KINDS.map((k) => (
@@ -473,7 +473,7 @@ export function makeSheetBar(
         onChange={(e) =>
           set({ currency: e.currentTarget.value as CurrencyCode })
         }
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepFieldKeys}
         style={field}
       >
         {CURRENCIES.map((c) => (

@@ -175,6 +175,9 @@ export type SaveEvent =
   | { type: "note"; note: SaveNote }
   /** The running save is over: what it stored is what it did. */
   | { type: "save-finished"; at: number }
+  /** The person called the running save off before it stored anything:
+   *  what held before it holds again. */
+  | { type: "save-canceled" }
   /** The running save threw. */
   | {
       type: "save-failed";
@@ -347,6 +350,8 @@ export function reduceSaveState(state: SaveState, event: SaveEvent): SaveState {
     }
     case "save-finished":
       return withKind(finish(s, event.at, null));
+    case "save-canceled":
+      return s.running ? withKind({ ...s, running: null }) : state;
     case "save-failed":
       return withKind(
         finish(s, event.at, {

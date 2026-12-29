@@ -29,7 +29,6 @@
 
 import type { SignOffRequest, SignOffResult } from "@paged-media/plugin-api";
 import {
-  commitSave,
   currentLibraryDocument,
   getLibrary,
   operationFeedbackOf,
@@ -37,6 +36,7 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { commitToLibrary } from "../app/library-save";
 import { keepCheckpoint } from "../checkpoints/checkpoints";
 import { documentRevision } from "../embed/revision";
 import { preflightOnEngine } from "./engine-check";
@@ -298,13 +298,13 @@ async function releaseOf(
   const wanted = name === null ? "" : releaseName(name);
   if (!library || !wanted) return null;
   try {
-    const saved = await commitSave(
+    const saved = await commitToLibrary(
       scope,
       await client.exportPaged(),
       t(M.document),
     );
     const doc = currentLibraryDocument(scope);
-    if (!saved?.head || !doc) return null;
+    if (saved === "canceled" || !saved?.head || !doc) return null;
     await library.release(doc.id, wanted, saved.head);
     return { name: wanted, commit: saved.head };
   } catch (err) {

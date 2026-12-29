@@ -42,6 +42,7 @@ use paged_canvas::{
 };
 
 mod byte_lane;
+mod caret;
 mod documents;
 mod reads;
 mod session;
@@ -192,6 +193,7 @@ pub fn story_id_for_mutation(m: &paged_canvas::channel::Mutation) -> Option<Stri
     match m {
         M::InsertText { story_id, .. } => Some(story_id.clone()),
         M::DeleteRange { story_id, .. } => Some(story_id.clone()),
+        M::FormatInsertedText { story_id, .. } => Some(story_id.clone()),
         M::ApplyStyle { story_id, .. } => Some(story_id.clone()),
         M::InsertField { story_id, .. } => Some(story_id.clone()),
         _ => None,
@@ -859,78 +861,13 @@ impl WorkerCore {
                     }
                 }
             }
-            MainToWorkerKind::RequestSelectionGeometry { selection } => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                let rects = paged_canvas::selection_geometry(model.built(), &selection);
-                WorkerToMainKind::SelectionGeometry { rects }
-            }
-            MainToWorkerKind::RequestCaretGeometry { selection } => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                let caret = paged_canvas::caret_geometry(model.built(), &selection);
-                WorkerToMainKind::CaretGeometry { caret }
-            }
-            MainToWorkerKind::RequestCaretNav {
-                story_id,
-                offset,
-                direction,
-                cell,
-            } => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                let offset =
-                    paged_canvas::caret_nav(model.built(), &story_id, &cell, offset, direction);
-                WorkerToMainKind::CaretNavResult { offset }
-            }
-            MainToWorkerKind::RequestLineBounds {
-                story_id,
-                offset,
-                cell,
-            } => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                let bounds = paged_canvas::line_bounds(model.built(), &story_id, &cell, offset);
-                WorkerToMainKind::LineBoundsResult { bounds }
-            }
-            MainToWorkerKind::RequestWordBounds {
-                story_id,
-                offset,
-                cell,
-            } => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                let bounds = model.word_bounds(&story_id, cell.as_ref(), offset);
-                WorkerToMainKind::WordBoundsResult { bounds }
-            }
-            MainToWorkerKind::RequestParagraphBounds {
-                story_id,
-                offset,
-                cell,
-            } => {
-                let Some(model) = self.model.as_ref() else {
-                    reply!(WorkerToMainKind::MutationFailed {
-                        error: WorkerError::NoDocument,
-                    });
-                };
-                let bounds = model.paragraph_bounds(&story_id, cell.as_ref(), offset);
-                WorkerToMainKind::ParagraphBoundsResult { bounds }
-            }
+            read @ (MainToWorkerKind::RequestSelectionGeometry { .. }
+            | MainToWorkerKind::RequestCaretGeometry { .. }
+            | MainToWorkerKind::RequestCaretNav { .. }
+            | MainToWorkerKind::RequestLineBounds { .. }
+            | MainToWorkerKind::RequestWordBounds { .. }
+            | MainToWorkerKind::RequestParagraphBounds { .. }
+            | MainToWorkerKind::ExportText { .. }) => self.read(|m| caret::answer(m, read)),
             MainToWorkerKind::RequestStoryContent { story_id, cell } => {
                 let Some(model) = self.model.as_ref() else {
                     reply!(WorkerToMainKind::MutationFailed {
@@ -1050,6 +987,7 @@ impl WorkerCore {
                         WorkerToMainKind::UndoApplied {
                             undone_seq: outcome.undone_seq,
                             applied_seq: outcome.applied_seq,
+                            text_selection: outcome.text_selection,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
                             // Engine ADR 1389 — filled by `stamp_revision`.
@@ -2296,6 +2234,7 @@ impl WorkerCore {
                         WorkerToMainKind::RedoApplied {
                             redone_seq: outcome.undone_seq,
                             applied_seq: outcome.applied_seq,
+                            text_selection: outcome.text_selection,
                             page_ids: outcome.page_ids,
                             cache_stats: stats,
                             // Engine ADR 1389 — filled by `stamp_revision`.
@@ -2384,6 +2323,7 @@ impl WorkerCore {
                     WorkerToMainKind::RedoApplied {
                         redone_seq: last.undone_seq,
                         applied_seq: last.applied_seq,
+                        text_selection: last.text_selection.clone(),
                         page_ids,
                         cache_stats: stats,
                         // Engine ADR 1389 — filled by `stamp_revision`.
@@ -2398,6 +2338,7 @@ impl WorkerCore {
                     WorkerToMainKind::UndoApplied {
                         undone_seq: last.undone_seq,
                         applied_seq: last.applied_seq,
+                        text_selection: last.text_selection.clone(),
                         page_ids,
                         cache_stats: stats,
                         // Engine ADR 1389 — filled by `stamp_revision`.

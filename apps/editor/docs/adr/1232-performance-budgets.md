@@ -68,8 +68,9 @@ reached the screen, and kept every tile it ever decoded. Every typed character w
    mutation when the reply comes: one relayout per round trip however fast the keys come.
    Every other request of the text editor (a delete, a caret move, a style, an undo, a read)
    sends what is pending first, so the order is the user's. At a normal pace nothing is ever
-   pending. An insert is one undo step as before; folded keys are one step together, as a
-   held arrow's folded nudges are (ADR 251).
+   pending. Which undo step a key joins is
+   [ADR 1262](1262-text-is-edited-as-in-indesign.md)'s (2026-12-29: a word, not a letter); only
+   keys of one step are folded.
 
 ## Consequences
 

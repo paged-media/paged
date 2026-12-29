@@ -44,7 +44,7 @@ import type { StoryRangeId, StoryRangeResolver } from "@paged-media/shell";
 import { rawClient } from "../ui/typing-coalescer";
 
 /** A story's (or a table cell's) paragraph texts, in order. */
-type ParagraphTexts = readonly string[];
+export type ParagraphTexts = readonly string[];
 
 /** What a selection's offsets count in: a story's body, or a cell. */
 type TextStream = Pick<ContentSelection, "storyId" | "cell">;
@@ -77,7 +77,9 @@ function revisionOf(client: CanvasClient): string | null {
   return r ? `${r.docId}#${r.revision}` : null;
 }
 
-async function readTexts(
+/** The paragraph texts of `stream` as they are now; null when it cannot be
+ *  read. */
+export async function readTexts(
   client: Pick<CanvasClient, "send">,
   stream: TextStream,
 ): Promise<ParagraphTexts | null> {
@@ -161,6 +163,18 @@ function caretParagraph(paras: ParagraphTexts, offset: number): number {
   return Math.max(0, Math.min(paras.length - 1, first + past));
 }
 
+/** The characters `[start, end)` of the paragraph a caret at content `offset`
+ *  stands in. */
+export function paragraphSpanAt(
+  paras: ParagraphTexts,
+  offset: number,
+): readonly [number, number] {
+  const at = caretParagraph(paras, offset);
+  const chars = (text: string | undefined) => [...(text ?? "")].length;
+  const start = paras.slice(0, at).reduce((n, text) => n + chars(text), 0);
+  return [start, start + chars(paras[at])];
+}
+
 /** The story range `selection` covers in a story (or, with its cell, a
  *  table cell) of `paras`: its ends in characters, in order, and for a
  *  caret the paragraph it stands in (at a paragraph's end the character
@@ -227,20 +241,4 @@ export const storyRanges: StoryRangeResolver = {
  *  through the object model, whose grammar has the cell part. */
 export function storyRangeAddress(range: StoryRangeId | null): string | null {
   return range && !range.id.cell ? fromElementId(range) : null;
-}
-
-/** The address of `count` characters typed at the caret `at` (a caret's
- *  story range, `storyRangeOf`): in the story's body, or in the table cell
- *  whose own text `at` is in (09.21: a held character style goes on what
- *  is typed in a cell too). Null for none typed. */
-export function typedTextAddress(
-  at: StoryRangeId,
-  count: number,
-): string | null {
-  if (count <= 0) return null;
-  const { story_id, start, cell } = at.id;
-  return fromElementId({
-    kind: "storyRange",
-    id: { story_id, start, end: start + count, ...(cell ? { cell } : {}) },
-  });
 }

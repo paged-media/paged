@@ -94,3 +94,14 @@ export const UNPREPARED = defineMessages("shell.unprepared", {
   saveCopy: "Save a copy without it",
   switchAnyway: "Switch without it",
 });
+
+export const LIBRARY_MOVED = defineMessages("shell.libraryMoved", {
+  title: "Document changed elsewhere",
+  lead: "{name} has a newer version in this browser's library ({time}). It was saved after you opened the document here, in another tab for example. It was not written over, and nothing has been saved yet.",
+  leadUndated:
+    "{name} has a newer version in this browser's library. It was saved after you opened the document here, in another tab for example. It was not written over, and nothing has been saved yet.",
+  note: "Keep both saves your work as a document of its own, {copy}. Save anyway makes your work the newest version; the other one stays in the history.",
+  cancel: "Cancel",
+  saveAnyway: "Save anyway",
+  keepBoth: "Keep both",
+});

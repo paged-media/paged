@@ -33,6 +33,8 @@ import {
 import { covers } from "@paged-media/test-kit";
 
 import { docBundle } from "../../src";
+import { IS_MAC } from "@paged-media/helpers";
+
 import { WORD_COMMAND, WORD_KEYS } from "../../src/word/commands";
 import {
   docxPresent,
@@ -161,8 +163,40 @@ describe.skipIf(!docxPresent)(
         "keybinding:shift+f9→media.paged.doc.command.word.toggleFieldCodes",
       );
       covers("keybinding:alt+f9→media.paged.doc.command.word.toggleFieldCodes");
-      expect(WORD_KEYS).toHaveLength(32);
+      // The same keys on Ctrl, Word for Windows'; the indents are its own.
+      covers(
+        "keybinding:ctrl+b→media.paged.doc.command.word.bold",
+        "keybinding:ctrl+i→media.paged.doc.command.word.italic",
+        "keybinding:ctrl+u→media.paged.doc.command.word.underline",
+        "keybinding:ctrl+=→media.paged.doc.command.word.subscript",
+        "keybinding:ctrl+shift+a→media.paged.doc.command.word.allCaps",
+        "keybinding:ctrl+shift+k→media.paged.doc.command.word.smallCaps",
+        "keybinding:ctrl+space→media.paged.doc.command.word.clearCharacter",
+        "keybinding:ctrl+shift+>→media.paged.doc.command.word.growFont",
+        "keybinding:ctrl+shift+<→media.paged.doc.command.word.shrinkFont",
+        "keybinding:ctrl+l→media.paged.doc.command.word.alignLeft",
+        "keybinding:ctrl+e→media.paged.doc.command.word.alignCenter",
+        "keybinding:ctrl+r→media.paged.doc.command.word.alignRight",
+        "keybinding:ctrl+j→media.paged.doc.command.word.justify",
+        "keybinding:ctrl+0→media.paged.doc.command.word.spaceBefore",
+        "keybinding:ctrl+alt+1→media.paged.doc.command.word.heading1",
+        "keybinding:ctrl+alt+2→media.paged.doc.command.word.heading2",
+        "keybinding:ctrl+alt+3→media.paged.doc.command.word.heading3",
+        "keybinding:ctrl+shift+l→media.paged.doc.command.word.bullets",
+        "keybinding:ctrl+alt+c→media.paged.doc.command.word.copyFormat",
+        "keybinding:ctrl+alt+v→media.paged.doc.command.word.pasteFormat",
+        "keybinding:ctrl+shift+d→media.paged.doc.command.word.doubleUnderline",
+        "keybinding:ctrl+shift+h→media.paged.doc.command.word.hidden",
+        "keybinding:ctrl+enter→media.paged.doc.command.word.pageBreak",
+        "keybinding:ctrl+alt+f→media.paged.doc.command.word.footnote",
+        "keybinding:ctrl+alt+d→media.paged.doc.command.word.endnote",
+        "keybinding:ctrl+m→media.paged.doc.command.word.increaseIndent",
+        "keybinding:ctrl+shift+m→media.paged.doc.command.word.decreaseIndent",
+      );
+      expect(WORD_KEYS).toHaveLength(59);
+      const here = IS_MAC ? "mac" : "pc";
       for (const k of WORD_KEYS) {
+        if (k.on && k.on !== here) continue;
         expect(bound).toContainEqual(
           expect.objectContaining({
             key: k.key,

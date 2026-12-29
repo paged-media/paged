@@ -863,6 +863,21 @@ impl CanvasModel {
                 keep_run: false,
                 cell: cell.clone(),
             },
+            Mutation::FormatInsertedText {
+                story_id,
+                offset,
+                formatting,
+                cell,
+            } => crate::text_clip::format_op(
+                &self.scene,
+                story_id,
+                cell.as_ref(),
+                *offset,
+                formatting,
+            )
+            .map_err(|why| crate::channel::WorkerError::NotImplemented {
+                what: format!("the formatting of the pasted text: {why}"),
+            })?,
             // C-64 — a duplicate that did not translate was REFUSED by
             // the kernel's validation; say why, in its words, instead of
             // the generic "not implemented" a missing arm would mean.
@@ -950,7 +965,12 @@ impl CanvasModel {
                     text,
                     cell,
                     ..
-                } => sel.shift_for_insert(story_id, cell, *offset, text.chars().count() as u32),
+                } => sel.shift_for_insert(
+                    story_id,
+                    cell,
+                    *offset,
+                    crate::mutate::normalized_len(text),
+                ),
                 crate::mutate::TextOp::DeleteRange {
                     story_id,
                     start,
@@ -958,6 +978,8 @@ impl CanvasModel {
                     cell,
                     ..
                 } => sel.shift_for_delete(story_id, cell, *start, *end),
+                // The letters stand where they stood.
+                crate::mutate::TextOp::PutParagraphs { .. } => sel,
             };
             self.current_selection = Some(shifted);
         }

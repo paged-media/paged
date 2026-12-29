@@ -34,6 +34,7 @@
 // the canvas's double-click, Escape and the breadcrumb move along the same
 // one.
 
+import { keepFieldKeys } from "@paged-media/panel-kit";
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
 import {
   useCanvasClient,
@@ -195,7 +196,7 @@ function NestedTrail() {
           onChange={(e) => {
             if (e.target.value !== "") toLevel(Number(e.target.value));
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
         >
           <option value="" disabled>
             …

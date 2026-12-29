@@ -30,7 +30,9 @@ import {
   TYPING_SETTLE_MS,
   type CaretGeometry,
   type ContentSelection,
+  type PropertyPath,
   type SelectionRect,
+  type Value,
 } from "@paged-media/client";
 
 import { useCanvasClient } from "./canvas-client-context";
@@ -40,6 +42,7 @@ import {
   useDocumentState,
 } from "./document-state";
 import { documentScoped, isActiveDocumentScope, scoped } from "./editor-scope";
+import { sameStream } from "./selection-ends";
 
 interface ContentSelectionContextValue {
   /** Canonical content selection (story + offsets + affinity). */
@@ -68,8 +71,8 @@ interface ContentSelectionContextValue {
    * closing over a stale state snapshot. */
   contentSelectionRef: React.MutableRefObject<ContentSelection | null>;
 
-  /** The character style chosen at a collapsed caret, kept for the text
-   *  typed there (finding PN-152, InDesign's insertion-point style; editor
+  /** The character style, or the character formatting, chosen at a
+   *  collapsed caret, kept for the text typed there (finding PN-152, InDesign's insertion-point style; editor
    *  ADR 236). The engine stores no style on an empty range, so the caret
    *  holds it: the next insert at the caret carries it, and any new
    *  selection drops it. `null` when none was chosen. */
@@ -118,28 +121,34 @@ export interface TypingStyle {
   offset: number;
   cell?: ContentSelection["cell"];
   /** The character style's `Self` id. */
-  characterStyle: string;
+  characterStyle?: string;
+  /** Character properties chosen at the caret (Cmd+B, then type; editor ADR
+   *  1262), as property writes. */
+  formats?: readonly HeldFormat[];
 }
 
-/** The style `held` holds for the caret `sel`, or null: the same story,
- *  offset and cell (none for the body), and a caret, not a range. */
+/** One character property held for the text typed next. */
+export interface HeldFormat {
+  path: PropertyPath;
+  value: Value;
+}
+
+/** What `held` holds for the caret `sel`, or null: the same story, offset
+ *  and cell (none for the body), and a caret, not a range. */
+export function heldAtCaret(
+  held: TypingStyle | null,
+  sel: Pick<ContentSelection, "storyId" | "start" | "end" | "cell"> | null,
+): TypingStyle | null {
+  if (!held || !sel || sel.start !== sel.end) return null;
+  return held.offset === sel.start && sameStream(held, sel) ? held : null;
+}
+
+/** The character style held for the caret `sel`, or null. */
 export function heldStyleAt(
   held: TypingStyle | null,
   sel: Pick<ContentSelection, "storyId" | "start" | "end" | "cell"> | null,
 ): string | null {
-  if (!held || !sel || sel.start !== sel.end) return null;
-  const a = held.cell ?? null;
-  const b = sel.cell ?? null;
-  const sameCell =
-    a === b ||
-    (!!a &&
-      !!b &&
-      a.tableId === b.tableId &&
-      a.row === b.row &&
-      a.col === b.col);
-  return held.storyId === sel.storyId && held.offset === sel.start && sameCell
-    ? held.characterStyle
-    : null;
+  return heldAtCaret(held, sel)?.characterStyle ?? null;
 }
 
 const Context = createContext<ContentSelectionContextValue | null>(null);
@@ -150,14 +159,14 @@ const Context = createContext<ContentSelectionContextValue | null>(null);
 // editor ADR 1250): written only by the provider's setter for it.
 const heldBy = new WeakMap<object, TypingStyle | null>();
 
-/** The character style held for the caret `sel` in `client`'s editor
- *  (finding PN-152), or `null`: what an insert at that caret applies to
- *  the text it adds. */
+/** The formatting held for the caret `sel` in `client`'s editor (finding
+ *  PN-152), or `null`: what an insert at that caret applies to the text it
+ *  adds. */
 export function heldTypingStyle(
   client: object,
   sel: Pick<ContentSelection, "storyId" | "start" | "end" | "cell">,
-): string | null {
-  return heldStyleAt(heldBy.get(client) ?? null, sel);
+): TypingStyle | null {
+  return heldAtCaret(heldBy.get(client) ?? null, sel);
 }
 
 const SELECTION = documentState<ContentSelection | null>(

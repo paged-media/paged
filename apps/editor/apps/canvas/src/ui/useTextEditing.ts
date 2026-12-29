@@ -93,17 +93,11 @@
 // inverse op carries the same `cell` (proven by the cell-text probe).
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
-import type {
-  CanvasClient,
-  CaretDirection,
-  ContentSelection,
-  Mutation,
-} from "@paged-media/client";
+import type { CanvasClient, ContentSelection } from "@paged-media/client";
 import {
   canvasKeyYields,
   canvasSurfaceOf,
   focusCanvasViewport,
-  heldTypingStyle,
   insideKeyOwningContainer,
   isCanvasSurface,
   isEscapeKey,
@@ -117,19 +111,38 @@ import {
   useOptionalTool,
   useEditorKeys,
   useEditorRoot,
+  useEditorScope,
   useEscapeArbiter,
   useRegistries,
 } from "@paged-media/shell";
+import { t } from "@paged-media/strings";
 
-import { copying } from "../commands/clipboard-order";
-import { storyRangeOf, typedTextAddress } from "../document/story-range";
+import {
+  browserClipboard,
+  CLIPBOARD_WORDS,
+} from "../commands/clipboard-commands";
 import { textInputSurface } from "./TextInputSurface";
+import { caretMoveOf, deletionOf } from "./text-editing/caret-keys";
+import { caretInNextCell, inCell } from "./text-editing/cell-step";
+import {
+  TEXT_CLIPBOARD,
+  textClipHtml,
+  textClipOf,
+  type TextClip,
+} from "./text-editing/text-clipboard";
+import {
+  cutRange,
+  eraseAt,
+  insertAt,
+  movedCaret,
+  pasteAt,
+  wholeStorySelection,
+} from "./text-editing/text-edits";
+import { createTypingRuns } from "./text-editing/typing-runs";
 import {
   createTypingCoalescer,
-  rawClient,
   type TypingCoalescer,
 } from "./typing-coalescer";
-import { mutateReported } from "@paged-media/shell";
 
 export interface TextEditingContext {
   client: CanvasClient | null;
@@ -158,17 +171,6 @@ type Task = (
   client: CanvasClient,
 ) => void | Promise<void>;
 
-const utf8 = new TextEncoder();
-
-/** The engine's offsets are UTF-8 bytes. */
-export function byteLength(text: string): number {
-  return utf8.encode(text).length;
-}
-
-/** Past the end of any story: the engine clamps a paragraph query to the
- *  story's last paragraph, whose end is then the story's end. */
-const PAST_THE_END = 0x7fff_ffff;
-
 /** The tools a live caret survives being picked with: the Type tool, the
  *  two selection tools, the tools you look with, and the two that work
  *  ON the text selection (the Eyedropper samples into it, a Note is
@@ -196,13 +198,10 @@ export function toolEndsTextEditing(toolId: string): boolean {
 
 export function useTextEditing(ctx: TextEditingContext) {
   const root = useEditorRoot();
+  const scope = useEditorScope();
   const keys = useEditorKeys();
   const escapeArbiter = useEscapeArbiter();
   const { keybindings } = useRegistries();
-  // Shift-extend anchor: the offset that stays fixed while the focus
-  // end moves. Reset to the caret offset on any non-extending move so a
-  // fresh Shift+arrow grows from the current caret, not a stale anchor.
-  const anchorRef = useRef<number | null>(null);
   // The context of the latest render, read by the listeners when a key
   // arrives (they are attached once, below).
   const latest = useEffectEvent(() => ctx);
@@ -257,6 +256,9 @@ export function useTextEditing(ctx: TextEditingContext) {
       selRef.current = s;
       latest().setSelection(s, { typing: true });
     };
+    // Which undo step a key belongs to (text-editing/typing-runs.ts).
+    const runs = createTypingRuns();
+    const system = browserClipboard();
     // F-56 — keys that outrun the engine fold into one insert per round
     // trip (ui/typing-coalescer.ts); every request of this handler goes
     // through it, so the worker sees them in the order they were made.
@@ -312,6 +314,37 @@ export function useTextEditing(ctx: TextEditingContext) {
     let composition: { session: number } | null = null;
     let committed: string | null = null;
 
+    // Copy the selected range; with `cut` it leaves the text once it is on
+    // the clipboard. A copy the browser refused takes nothing out: that
+    // would be data loss.
+    const copyRange = (cut: boolean) =>
+      enqueue(async (sel, c) => {
+        if (sel.start === sel.end) return;
+        const reply = await c.send({
+          kind: "exportText",
+          payload: {
+            storyId: sel.storyId,
+            start: sel.start,
+            end: sel.end,
+            cell: sel.cell ?? null,
+          },
+        });
+        if (reply.kind !== "textExported" || !reply.payload.text) return;
+        const { text, formatting = null } = reply.payload;
+        const kept = await system.write({
+          text,
+          html: textClipHtml({ text, formatting }),
+        });
+        if (cut && kept && stillAt(sel))
+          cutRange(c, sel, setSel, t(CLIPBOARD_WORDS.cut));
+      });
+    const pasteClip = (clip: TextClip) => {
+      if (clip.text)
+        enqueue((sel, c) =>
+          pasteAt(c, sel, clip, setSel, t(CLIPBOARD_WORDS.paste)),
+        );
+    };
+
     const onKey = (e: KeyboardEvent) => {
       // A field, a dialog, an open menu, a composition: not the text's
       // (R9, R10).
@@ -345,6 +378,7 @@ export function useTextEditing(ctx: TextEditingContext) {
         const redo = chord === "redo";
         after(() => {
           const c = typed(client);
+          runs.end();
           return redo ? c.redo() : c.undo();
         });
         return;
@@ -361,7 +395,6 @@ export function useTextEditing(ctx: TextEditingContext) {
       if (cmd && !e.altKey && !e.shiftKey && (key === "a" || key === "A")) {
         e.preventDefault();
         e.stopPropagation();
-        anchorRef.current = null;
         enqueue(async (sel, c) => {
           const all = await wholeStorySelection(c, sel);
           if (all && stillAt(sel)) setSel(all);
@@ -379,91 +412,18 @@ export function useTextEditing(ctx: TextEditingContext) {
       ) {
         if (held.start === held.end) return;
         e.preventDefault();
-        const cut = letter === "x";
-        enqueue(async (s, c) => {
-          if (s.start === s.end) return;
-          const text = await rangeText(c, s);
-          if (text === null) return;
-          try {
-            await copying(navigator.clipboard.writeText(text));
-          } catch {
-            // Nothing reached the clipboard, so nothing may leave the
-            // story either: a cut that lost the text would be data loss.
-            return;
-          }
-          if (!cut) return;
-          void mutateReported(c, {
-            op: "deleteRange",
-            args: {
-              storyId: s.storyId,
-              start: s.start,
-              end: s.end,
-              cell: s.cell ?? undefined,
-            },
-          });
-          setSel({ ...s, end: s.start, affinity: false });
-        });
+        copyRange(letter === "x");
         return;
       }
 
-      if (key === "Backspace") {
+      // Backspace and Delete take the range, or from a caret the character
+      // or, with Cmd, Ctrl or Option, the word beside it.
+      const taken = deletionOf(e);
+      if (taken) {
         e.preventDefault();
-        anchorRef.current = null;
-        enqueue((sel, c) => {
-          const cell = sel.cell ?? undefined;
-          if (sel.start === sel.end && sel.start === 0) return;
-          if (sel.start === sel.end) {
-            // Caret: delete one character backwards.
-            const start = sel.start - 1;
-            void mutateReported(c, {
-              op: "deleteRange",
-              args: { storyId: sel.storyId, start, end: sel.start, cell },
-            });
-            setSel({ ...sel, start, end: start, affinity: false });
-          } else {
-            void mutateReported(c, {
-              op: "deleteRange",
-              args: {
-                storyId: sel.storyId,
-                start: sel.start,
-                end: sel.end,
-                cell,
-              },
-            });
-            setSel({ ...sel, end: sel.start, affinity: false });
-          }
-        });
-        return;
-      }
-
-      if (key === "Delete") {
-        e.preventDefault();
-        anchorRef.current = null;
-        enqueue(async (sel, c) => {
-          const cell = sel.cell ?? undefined;
-          const [start, end] =
-            sel.start === sel.end
-              ? // Forward delete — defer correct end-of-story handling
-                // (worker will reject if out of range).
-                [sel.start, sel.start + 1]
-              : [sel.start, sel.end];
-          if (sel.start !== sel.end) {
-            setSel({ ...sel, end: sel.start, affinity: false });
-          }
-          // Editor ADR 300 — with Track Changes on (engine ADR 1040) the
-          // deleted text stays in the story, struck through: the caret
-          // then steps PAST it, as Word's does, so the next Delete takes
-          // the next character instead of the struck one again.
-          const stayed = await textStays(c, sel, () =>
-            c.mutate({
-              op: "deleteRange",
-              args: { storyId: sel.storyId, start, end, cell },
-            }),
-          );
-          if (stayed && (current() === sel || current()?.start === start)) {
-            setSel({ ...sel, start: end, end, affinity: false });
-          }
-        });
+        enqueue((sel, c) =>
+          eraseAt(c, sel, taken, runs, setSel, () => stillAt(sel)),
+        );
         return;
       }
 
@@ -475,8 +435,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       if (isPrintable(e)) {
         if (canvasSurfaceOf(e.target) === "text") return;
         e.preventDefault();
-        anchorRef.current = null;
-        enqueue((sel, c) => insertAt(c, sel, key, setTypedSel));
+        enqueue((sel, c) => insertAt(c, sel, key, setTypedSel, runs));
         focusTextSurface(root);
         return;
       }
@@ -485,20 +444,26 @@ export function useTextEditing(ctx: TextEditingContext) {
       if (key === "Enter" && !cmd && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
-        anchorRef.current = null;
         const text = e.shiftKey ? FORCED_LINE_BREAK : "\n";
-        enqueue((sel, c) => insertAt(c, sel, text, setTypedSel));
+        enqueue((sel, c) => insertAt(c, sel, text, setTypedSel, runs));
         return;
       }
 
-      // Tab: a tab character in body text (InDesign). In a table cell it
-      // is left to move focus until cell navigation exists.
-      if (key === "Tab" && !cmd && !e.altKey && !e.shiftKey) {
-        if (held.cell) return;
+      // Tab: a tab character in body text, the next cell in a table;
+      // Shift+Tab the cell before (InDesign's keys).
+      if (key === "Tab" && !cmd && !e.altKey) {
+        const back = e.shiftKey;
+        if (!held.cell && back) return;
         e.preventDefault();
         e.stopPropagation();
-        anchorRef.current = null;
-        enqueue((sel, c) => insertAt(c, sel, "\t", setTypedSel));
+        enqueue(async (sel, c) => {
+          if (!inCell(sel)) {
+            if (!back) await insertAt(c, sel, "\t", setTypedSel, runs);
+            return;
+          }
+          const next = await caretInNextCell(c, sel, back);
+          if (next && stillAt(sel)) setSel(next);
+        });
         return;
       }
 
@@ -514,97 +479,38 @@ export function useTextEditing(ctx: TextEditingContext) {
         return;
 
       // ── Caret navigation ────────────────────────────────────────
-      // The caret offset (the "focus" the user steers) is the end the
-      // last extend moved. For a collapsed selection both ends equal
-      // the caret; for a range we treat `end` as the focus and `start`
-      // as the implicit anchor, falling back to anchorRef when set.
-      const shift = e.shiftKey;
-
-      // Left / Right arrows move the caret by one offset. Cmd+Left /
-      // Cmd+Right jump to the line start / end (macOS line-nav
-      // convention) via lineBounds.
-      if (key === "ArrowLeft" || key === "ArrowRight") {
+      // InDesign's keys (text-editing/caret-keys.ts). Every step is the
+      // engine's: it knows the characters, the words and the lines.
+      // Propagation stops so the page keys (Home and End, on `window` too)
+      // do not run as well.
+      const move = caretMoveOf(e);
+      if (move) {
         e.preventDefault();
         e.stopPropagation();
-        const toLineEdge = cmd; // Cmd+Arrow = line start/end on mac
+        const extend = e.shiftKey;
         enqueue(async (sel, c) => {
-          const caretFocus = focusOffset(sel, anchorRef.current);
-          if (toLineEdge) {
-            await applyLineEdge(
-              c,
-              sel,
-              key === "ArrowLeft" ? "start" : "end",
-              shift,
-              anchorRef,
-              caretFocus,
-              setSel,
-              stillAt,
-            );
-            return;
-          }
-          const delta = key === "ArrowLeft" ? -1 : 1;
-          const newFocus = Math.max(0, caretFocus + delta);
-          applyMove(sel, newFocus, shift, anchorRef, caretFocus, setSel);
+          const next = await movedCaret(c, sel, move, extend);
+          if (next && stillAt(sel)) setSel(next);
         });
-        return;
-      }
-
-      // Up / Down arrows: vertical nav owned by the engine (line
-      // metrics + desired-x). Returned offset is the new focus.
-      if (key === "ArrowUp" || key === "ArrowDown") {
-        e.preventDefault();
-        e.stopPropagation();
-        const direction: CaretDirection = key === "ArrowUp" ? "up" : "down";
-        enqueue(async (sel, c) => {
-          const caretFocus = focusOffset(sel, anchorRef.current);
-          const offset = await c.caretNav(
-            sel.storyId,
-            caretFocus,
-            direction,
-            sel.cell ?? null,
-          );
-          // null = no-op (already at first/last line): keep the caret.
-          if (offset === null || !stillAt(sel)) return;
-          applyMove(sel, offset, shift, anchorRef, caretFocus, setSel);
-        });
-        return;
-      }
-
-      // Home / End: line start / end via lineBounds. Stop propagation
-      // so the page-navigation shortcut (also on window) doesn't also
-      // fire while we own the caret.
-      if (key === "Home" || key === "End") {
-        e.preventDefault();
-        e.stopPropagation();
-        enqueue((sel, c) =>
-          applyLineEdge(
-            c,
-            sel,
-            key === "Home" ? "start" : "end",
-            shift,
-            anchorRef,
-            focusOffset(sel, anchorRef.current),
-            setSel,
-            stillAt,
-          ),
-        );
         return;
       }
     };
 
-    // Paste — the DOM event carries the clipboard's plain text without a
-    // permission prompt. Lands through the same insert as typing; a range
-    // is replaced in ONE batch, so one undo takes the whole paste back.
+    // Paste — the DOM event carries the clipboard without a permission
+    // prompt. A range is replaced in ONE batch, so one undo takes the whole
+    // paste back.
     const onPaste = (e: ClipboardEvent) => {
       if (isFormField(e.target) || insideKeyOwningContainer(e.target)) return;
       if (!current() || leavingRef.current || !latest().client) return;
-      const raw = e.clipboardData?.getData("text/plain") ?? "";
-      if (!raw) return;
+      const text = e.clipboardData?.getData("text/plain") ?? "";
+      if (!text) return;
       e.preventDefault();
-      // Another app's line breaks (CRLF, CR) are each one paragraph break.
-      const text = raw.replace(/\r\n?/g, "\n");
-      anchorRef.current = null;
-      enqueue((sel, c) => insertAt(c, sel, text, setSel));
+      pasteClip(
+        textClipOf({
+          text,
+          html: e.clipboardData?.getData("text/html") ?? "",
+        }),
+      );
     };
 
     // Text input (F-36). Everything the surface's `beforeinput` would put
@@ -622,8 +528,7 @@ export function useTextEditing(ctx: TextEditingContext) {
           e.preventDefault();
           const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
           if (!text || !current() || leavingRef.current) return;
-          anchorRef.current = null;
-          enqueue((sel, c) => insertAt(c, sel, text, setTypedSel));
+          enqueue((sel, c) => insertAt(c, sel, text, setTypedSel, runs));
           return;
         }
         case "insertLineBreak":
@@ -631,8 +536,7 @@ export function useTextEditing(ctx: TextEditingContext) {
           // Keydown takes Enter; this is a soft keyboard's.
           e.preventDefault();
           if (!current() || leavingRef.current) return;
-          anchorRef.current = null;
-          enqueue((sel, c) => insertAt(c, sel, "\n", setSel));
+          enqueue((sel, c) => insertAt(c, sel, "\n", setSel, runs));
           return;
         }
         default:
@@ -665,8 +569,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       if (began && began.session !== caretSessionRef.current) return;
       if (!text || !held || leavingRef.current) return;
       committed = text;
-      anchorRef.current = null;
-      enqueue((sel, c) => insertAt(c, sel, text, setSel));
+      enqueue((sel, c) => insertAt(c, sel, text, setSel, runs));
     };
     // Whatever reached the textarea without a cancellable beforeinput
     // (a browser that commits a composition differently) is typed too,
@@ -686,8 +589,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       if (!text) return;
       area.value = "";
       if (!current() || leavingRef.current) return;
-      anchorRef.current = null;
-      enqueue((sel, c) => insertAt(c, sel, text, setSel));
+      enqueue((sel, c) => insertAt(c, sel, text, setSel, runs));
     };
     // Focus that drops to nothing (a click on a panel's background, a
     // script's blur) comes back to the text while the caret is live, so
@@ -731,13 +633,14 @@ export function useTextEditing(ctx: TextEditingContext) {
         // Set until the queued exit runs, so keys pressed in between (the
         // "v" after Escape) are not typed into the text being left.
         leavingRef.current = true;
-        anchorRef.current = null;
         after(leave);
       },
     });
 
     // Capture phase — preempt the bubble-phase page-nav shortcuts. Only
     // this editor's events (its root's, `useEditorKeys`).
+    const clipboard = scope.get(TEXT_CLIPBOARD);
+    clipboard.verbs = { copy: copyRange, paste: pasteClip };
     const offs = [
       offEscape,
       keys.listen("keydown", onKey, true),
@@ -750,10 +653,11 @@ export function useTextEditing(ctx: TextEditingContext) {
     ];
     return () => {
       for (const off of offs) off();
+      clipboard.verbs = null;
       // Nothing typed is left behind.
       typing?.coalescer.flush();
     };
-  }, [keys, root, keybindings, escapeArbiter]);
+  }, [keys, root, scope, keybindings, escapeArbiter]);
 
   // Keyboard focus follows the caret: a caret placed in a story takes
   // focus for the text input surface when nothing else holds it (the
@@ -786,148 +690,6 @@ export function useTextEditing(ctx: TextEditingContext) {
   }, [hasCaret, ctx.selection, root]);
 }
 
-/** Insert `text` at the caret, or replace the range with it, and move
- *  the caret past it. A replace is one `batch`, so it undoes as one. */
-export function insertAt(
-  client: CanvasClient,
-  sel: ContentSelection,
-  text: string,
-  setSel: (s: ContentSelection | null) => void,
-): void | Promise<void> {
-  const cell = sel.cell ?? undefined;
-  const insert: Mutation = {
-    op: "insertText",
-    args: { storyId: sel.storyId, offset: sel.start, text, cell },
-  };
-  const caret = sel.start + byteLength(text);
-  const moveCaret = () =>
-    setSel({ ...sel, start: caret, end: caret, affinity: false });
-  // Finding PN-152 (ADR 236): a character style chosen at this caret
-  // goes on the text typed there, in the insert's one undo step; in a
-  // table cell on the cell's own text (09.21).
-  const style = heldTypingStyle(rawClient(client), sel);
-  if (style)
-    return insertStyled(client, sel, text, style, insert).then(moveCaret);
-  if (sel.start === sel.end) {
-    void mutateReported(client, insert);
-  } else {
-    void mutateReported(client, {
-      op: "batch",
-      args: {
-        ops: [
-          {
-            op: "deleteRange",
-            args: {
-              storyId: sel.storyId,
-              start: sel.start,
-              end: sel.end,
-              cell,
-            },
-          },
-          insert,
-        ],
-      },
-    });
-  }
-  moveCaret();
-}
-
-/** The insert at a caret and the held character `style` on the text it
- *  adds, as one batch. The style's range counts story characters (a
- *  content offset counts bytes and breaks): from the caret's character,
- *  one per character typed, none for a typed break. Without the story's
- *  text, or with no character typed (a break), the insert goes alone. */
-async function insertStyled(
-  client: CanvasClient,
-  sel: ContentSelection,
-  text: string,
-  style: string,
-  insert: Mutation,
-): Promise<void> {
-  // Read after the inserts already sent (a key typed before this one may
-  // not have its reply yet).
-  const at = await storyRangeOf(
-    client,
-    { ...sel, end: sel.start },
-    { fresh: true },
-  );
-  const typed = [...text].filter((c) => c !== "\n").length;
-  const address = at ? typedTextAddress(at, typed) : null;
-  if (!address) {
-    void mutateReported(client, insert);
-    return;
-  }
-  void mutateReported(client, {
-    op: "batch",
-    args: {
-      ops: [
-        insert,
-        {
-          op: "set",
-          args: {
-            address,
-            path: "appliedCharacterStyle",
-            value: { type: "text", value: style },
-          },
-        },
-      ],
-    },
-  } as Mutation);
-}
-
-/** The selection spanning the whole story (or cell) `sel` is in. */
-/** Run a delete and answer whether the story kept its length: the text
- *  was marked deleted (Track Changes) instead of removed. False when the
- *  story cannot be measured. */
-export async function textStays(
-  client: CanvasClient,
-  sel: ContentSelection,
-  run: () => Promise<unknown>,
-): Promise<boolean> {
-  const before = await wholeStorySelection(client, sel);
-  const reply = (await run()) as { kind?: string } | undefined;
-  // A refused delete (past the story's end) changed nothing either.
-  if (reply?.kind !== "mutationApplied") return false;
-  const after = await wholeStorySelection(client, sel);
-  return !!before && !!after && before.end === after.end;
-}
-
-export async function wholeStorySelection(
-  client: CanvasClient,
-  sel: ContentSelection,
-): Promise<ContentSelection | null> {
-  const last = await client.paragraphBounds(
-    sel.storyId,
-    PAST_THE_END,
-    sel.cell ?? null,
-  );
-  if (!last) return null;
-  return { ...sel, start: 0, end: last.end, affinity: false };
-}
-
-/** The text of a body range, read from the engine. Paragraphs join with
- *  the engine's own "\n" boundary and the offsets are UTF-8 bytes, so the
- *  range is cut from the encoded text. `null` when the story cannot be
- *  read or the range sits in a table cell (whose text the story content
- *  read does not carry). */
-async function rangeText(
-  client: CanvasClient,
-  sel: ContentSelection,
-): Promise<string | null> {
-  if (sel.cell) return null;
-  const reply = await client.send({
-    kind: "requestStoryContent",
-    payload: { storyId: sel.storyId },
-  });
-  if (reply.kind !== "storyContentResult" || !reply.payload.content)
-    return null;
-  const text = reply.payload.content.paragraphs
-    .map((p) => p.runs.map((r) => r.text).join(""))
-    .join("\n");
-  const bytes = utf8.encode(text);
-  return new TextDecoder().decode(bytes.slice(sel.start, sel.end));
-}
-
 /** The frame that holds the caret — where it is laid out, or, for an
  *  overset caret with no geometry, the last frame of the story's thread. */
 export async function frameHoldingCaret(
@@ -946,70 +708,6 @@ export async function frameHoldingCaret(
   } catch {
     return null;
   }
-}
-
-/** The steerable end of the selection. For a collapsed caret both ends
- *  are the focus; for a range, `end` is the focus unless a recorded
- *  anchor says otherwise (an extend that collapsed the focus onto the
- *  anchor's far side). */
-function focusOffset(sel: ContentSelection, anchor: number | null): number {
-  if (sel.start === sel.end) return sel.start;
-  if (anchor === sel.start) return sel.end;
-  if (anchor === sel.end) return sel.start;
-  return sel.end;
-}
-
-/** Apply a focus move. Non-shift collapses to the new focus and clears
- *  the anchor; shift extends from a stable anchor (seeded from the
- *  current caret on the first extend) to the new focus. */
-function applyMove(
-  sel: ContentSelection,
-  newFocus: number,
-  shift: boolean,
-  anchorRef: React.MutableRefObject<number | null>,
-  caretFocus: number,
-  setSelection: (s: ContentSelection | null) => void,
-): void {
-  if (shift) {
-    const anchor = anchorRef.current ?? caretFocus;
-    anchorRef.current = anchor;
-    setSelection({
-      ...sel,
-      start: Math.min(anchor, newFocus),
-      end: Math.max(anchor, newFocus),
-      affinity: false,
-    });
-  } else {
-    anchorRef.current = null;
-    setSelection({
-      ...sel,
-      start: newFocus,
-      end: newFocus,
-      affinity: false,
-    });
-  }
-}
-
-/** Resolve the line containing the caret focus and move/extend to its
- *  start or end. */
-async function applyLineEdge(
-  client: CanvasClient,
-  sel: ContentSelection,
-  edge: "start" | "end",
-  shift: boolean,
-  anchorRef: React.MutableRefObject<number | null>,
-  caretFocus: number,
-  setSelection: (s: ContentSelection | null) => void,
-  stillAt: (sel: ContentSelection) => boolean,
-): Promise<void> {
-  const bounds = await client.lineBounds(
-    sel.storyId,
-    caretFocus,
-    sel.cell ?? null,
-  );
-  if (!bounds || !stillAt(sel)) return;
-  const target = edge === "start" ? bounds.lineStart : bounds.lineEnd;
-  applyMove(sel, target, shift, anchorRef, caretFocus, setSelection);
 }
 
 /** U+2028, the forced line break (InDesign's Shift+Return). */

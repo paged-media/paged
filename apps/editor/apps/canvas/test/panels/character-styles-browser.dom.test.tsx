@@ -30,7 +30,7 @@ import {
   CharacterStylesPanel,
   NO_CHARACTER_STYLE,
 } from "../../src/panels/styles/character-styles-panel";
-import { insertAt } from "../../src/ui/useTextEditing";
+import { insertAt } from "../../src/ui/text-editing/text-edits";
 import {
   apply,
   textScene,

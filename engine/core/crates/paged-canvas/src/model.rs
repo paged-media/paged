@@ -68,6 +68,7 @@ mod snippet_parts;
 pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
 mod target_effects;
+mod text_history;
 pub mod text_units;
 pub use text_units::{TextSpan, TextUnit};
 #[cfg(test)]
@@ -507,6 +508,10 @@ pub struct UndoOutcome {
     /// the op carries no story id (frame moves, page inserts) —
     /// reserved for later mutation types.
     pub affected_story_id: Option<String>,
+    /// Engine ADR 1517 — the text the step changed, as it stands now: the
+    /// text that came back, or the place of the text that went. The caret
+    /// belongs at its end. `None` when the step holds no text edit.
+    pub text_selection: Option<crate::selection::ContentSelection>,
 }
 
 /// A frame mutation the apply layer refused, as a worker error: a target
