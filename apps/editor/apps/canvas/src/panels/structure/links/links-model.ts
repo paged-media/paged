@@ -23,6 +23,7 @@
 // Files view counts what shares a source. PURE: rows in, rows out.
 
 import type { LinkSummary } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 
 /** How a placement's link stands, as the engine's build drew it. */
 export type LinkState = "linked" | "embedded" | "missing" | "undecoded";
@@ -89,17 +90,6 @@ export function effectivePpi(
 /** A resolution as it is read: whole numbers, a tenth below 10. */
 export function ppiNumber(value: number): number {
   return value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
-}
-
-/** The last segment of a link's address: its file name. */
-export function fileNameOf(uri: string): string {
-  const path = uri.split(/[?#]/)[0] ?? uri;
-  const last = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
-  try {
-    return decodeURIComponent(last);
-  } catch {
-    return last;
-  }
 }
 
 /** The placements of the document's links. */

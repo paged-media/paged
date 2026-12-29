@@ -36,6 +36,7 @@
 //                  style's: clear the override, so the style governs.
 
 import { srgbToLinear } from "@paged-media/helpers";
+import { fileNameOf } from "@paged-media/panel-kit";
 
 import type { ShellObjectsSurface } from "../catalog/object-model-types";
 import type { ChangeItem } from "./change-set";
@@ -361,7 +362,7 @@ async function altText(
       id: itemId(),
       address,
       path: ALT_TEXT_LABEL,
-      subject: words.image(uri.split(/[\\/]/).pop() ?? address),
+      subject: words.image(uri ? fileNameOf(uri) : address),
       before: null,
       after: "",
       reason: words.noAltText(),

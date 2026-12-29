@@ -49,6 +49,7 @@ import type {
   SceneTreeNode,
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import { defineMessages, type Strings } from "@paged-media/strings";
 
 import { excerptOf, plainText, readStoryText } from "./story-text";
@@ -197,16 +198,10 @@ export interface RowContext {
   excerpts: ReadonlyMap<string, string>;
 }
 
-/** The file a link's URI names: its last path segment, decoded. Null for a
- *  picture stored in the document: its `inline:` address is the engine's. */
-export function fileNameOf(uri: string): string | null {
-  if (uri.startsWith("inline:")) return null;
-  const tail = uri.split(/[\\/]/).pop() ?? uri;
-  try {
-    return decodeURIComponent(tail);
-  } catch {
-    return tail;
-  }
+/** The file of a link. Null for a picture stored in the document: its
+ *  `inline:` address is the engine's. */
+export function linkedFileOf(uri: string): string | null {
+  return uri.startsWith("inline:") ? null : fileNameOf(uri);
 }
 
 /** The words a row shows for an item: its name (the user's, else what it
@@ -283,7 +278,7 @@ export function useRowContext(
   const pages = useCollection<PageSummary>("pages") ?? [];
   return {
     layers: new Map(layers.map((l) => [l.selfId, l])),
-    files: new Map(links.map((l) => [l.hostSelfId, fileNameOf(l.uri)])),
+    files: new Map(links.map((l) => [l.hostSelfId, linkedFileOf(l.uri)])),
     folios: new Map(
       pages.filter((p) => p.name).map((p) => [p.index, p.name as string]),
     ),

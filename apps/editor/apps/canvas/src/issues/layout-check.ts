@@ -39,6 +39,7 @@ import {
   type PreflightFinding,
   type StorySummary,
 } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import {
   LOW_RES_PPI,
   attachCheckResults,
@@ -65,8 +66,6 @@ const M = defineMessages("app.layoutCheck", {
 
 /** The layout check's job: the whole document, as laid out. */
 export const LAYOUT_JOB = checkJob("layout");
-
-const fileName = (uri: string) => uri.slice(uri.lastIndexOf("/") + 1) || uri;
 
 /** Take the publication's reads and record them as a layout result.
  *  Resolves to whether the result landed (false: a newer run overtook it,
@@ -101,7 +100,7 @@ export async function runLayoutCheck(
         findings.push({
           code: "missing_link",
           severity: "error",
-          message: t(M.missingLink, { name: fileName(l.uri) }),
+          message: t(M.missingLink, { name: fileNameOf(l.uri) }),
           ...(item ? { item } : {}),
         } as PreflightFinding);
       else if (l.effectivePpi != null && l.effectivePpi < LOW_RES_PPI)
@@ -109,7 +108,7 @@ export async function runLayoutCheck(
           code: "low_resolution",
           severity: "warning",
           message: t(M.lowRes, {
-            name: fileName(l.uri),
+            name: fileNameOf(l.uri),
             ppi: Math.round(l.effectivePpi),
           }),
           ...(item ? { item } : {}),

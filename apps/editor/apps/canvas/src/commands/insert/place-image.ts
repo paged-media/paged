@@ -30,6 +30,7 @@ import type { ElementId } from "@paged-media/client";
 import { mutateAndSelect } from "@paged-media/tools";
 import { pickFiles, type PickedFile } from "../../document/shell-file-picker";
 import type { PlaceDropPayload } from "@paged-media/shell";
+import { fileNameOf } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import {
@@ -117,9 +118,7 @@ async function replaceFacts(
   );
   const uri = link?.uri ?? "";
   const current =
-    /^[a-z]+:\/\//i.test(uri) || uri.startsWith("/")
-      ? decodeURIComponent(uri.split(/[\\/]/).pop() ?? "") || null
-      : null;
+    /^[a-z]+:\/\//i.test(uri) || uri.startsWith("/") ? fileNameOf(uri) : null;
   return {
     frame: props?.name || t(M.thisFrame),
     incoming,

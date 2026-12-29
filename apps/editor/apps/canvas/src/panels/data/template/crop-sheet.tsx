@@ -38,7 +38,13 @@ import {
 } from "react";
 
 import type { TemplateFieldSummary } from "@paged-media/client";
-import { Slider, StatusLine, refusalText, space } from "@paged-media/panel-kit";
+import {
+  Slider,
+  StatusLine,
+  fileNameOf,
+  refusalText,
+  space,
+} from "@paged-media/panel-kit";
 import {
   scoped,
   touchTargetStyle,
@@ -368,7 +374,8 @@ export function CropSheet({
       >
         <span style={{ fontWeight: 600 }}>{strings.t(CROP.file)}</span>
         <span data-crop-file-name style={{ flex: 1, minWidth: 0 }}>
-          {file?.name ?? fileNameOf(row)}
+          {file?.name ??
+            (row.value?.kind === "image" ? fileNameOf(row.value.uri) : "")}
         </span>
       </div>
       <label
@@ -505,14 +512,4 @@ export function CropSheet({
       </div>
     </section>
   );
-}
-
-function fileNameOf(row: TemplateFieldSummary): string {
-  const uri = row.value?.kind === "image" ? row.value.uri : "";
-  const tail = uri.split(/[\\/]/).pop() ?? uri;
-  try {
-    return decodeURIComponent(tail);
-  } catch {
-    return tail;
-  }
 }

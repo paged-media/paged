@@ -398,6 +398,27 @@
   :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
   accent-color: var(--pg-primary);
 }
+/* A row of a choice that says with a radio mark that it is chosen
+   (panel-kit's ChoiceRow with `mark`). */
+[data-choice-mark] {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 8px;
+  padding-block: 4px;
+  cursor: pointer;
+}
+[data-choice-mark]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1px solid var(--pg-muted-fg);
+  border-radius: 50%;
+}
+[data-choice-mark][aria-checked="true"]::before {
+  border: 4px solid var(--pg-primary);
+  background: var(--pg-primary-fg);
+}
 [data-panel-host] :is(button, select, input, textarea):disabled {
   opacity: 0.45;
   cursor: default !important;

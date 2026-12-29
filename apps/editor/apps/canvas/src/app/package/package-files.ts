@@ -27,6 +27,7 @@
 // plan's files into the folder the user picked.
 
 import type { PackageContents } from "@paged-media/client";
+import { fileNameOf } from "@paged-media/panel-kit";
 import {
   filesInFolder,
   writeInFolder,
@@ -68,16 +69,7 @@ export async function linkFilesIn(
     .getDirectoryHandle("Links")
     .then(filesInFolder, () => new Map<string, FolderFileHandle>());
   return (uri) => {
-    let name =
-      uri
-        .replace(/^file:(\/\/)?/, "")
-        .split(/[/\\]/)
-        .pop() ?? "";
-    try {
-      name = decodeURIComponent(name);
-    } catch {
-      // A stray `%` is part of the name.
-    }
+    const name = fileNameOf(uri);
     if (!name) return null;
     return links.get(name) ?? here.get(name) ?? null;
   };

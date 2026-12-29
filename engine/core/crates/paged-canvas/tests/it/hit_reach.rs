@@ -107,7 +107,7 @@ fn the_pasteboard_is_hit_from_the_nearest_page() {
     .unwrap();
     m.commit_gesture(h).unwrap();
     assert_eq!(
-        m.element_geometry(&[frame.clone()])[0].page_id,
+        m.element_geometry(std::slice::from_ref(&frame))[0].page_id,
         None,
         "on the pasteboard"
     );

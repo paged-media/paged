@@ -1110,6 +1110,7 @@
   "app.cockpitSeparationsPanel.noPlates": "Ein Profil ist aktiv, aber nichts auf den Seiten trägt Druckfarbe, die der Renderer separieren kann – das Bildmaterial besteht aus RGB, Verläufen oder platzierten Bildern. Solche Inhalte werden im RIP separiert; prüfen Sie das exportierte PDF in der Ausgabevorschau von Acrobat.",
   "app.cockpitSeparationsPanel.noProfile": "Kein CMYK-Arbeitsfarbraumprofil ist aktiv, daher löst der Renderer jedes CMYK- und Volltonfarbfeld direkt in Bildschirm-RGB auf, und es gibt keine Auszüge zu lesen. Das ist nicht dasselbe, als enthielte das Dokument keine Druckfarbe. Fügen Sie in den Farbeinstellungen ein Profil hinzu, dann füllt sich dieser Abschnitt. Die Prüfung der Farbauftragsgrenze der Farbfelder oben ist davon nicht betroffen.",
   "app.cockpitSeparationsPanel.openToSeparate": "Öffnen Sie ein Dokument, um es zu separieren.",
+  "app.cockpitSeparationsPanel.readingPlates": "Die Auszüge werden gelesen …",
   "app.cockpitSeparationsPanel.over": "{count} darüber",
   "app.cockpitSeparationsPanel.page": "Seite {page}",
   "app.cockpitSeparationsPanel.pageStats": "max. {max} · gemessen {measured}",

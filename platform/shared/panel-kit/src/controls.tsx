@@ -198,6 +198,9 @@ export type ChoiceRowProps = {
   checked: boolean;
   /** Choose this row (a click, Enter or Space). */
   onChoose: () => void;
+  /** Whether the row shows a radio mark in front: for rows of text, where
+   *  nothing else says which one is chosen. */
+  mark?: boolean;
 } & Omit<
   React.HTMLAttributes<HTMLDivElement>,
   "role" | "aria-checked" | "onClick"
@@ -221,9 +224,10 @@ function onNestedControl(target: EventTarget, row: Element): boolean {
  *  (focus only: the arrows never choose). A key pressed, or a click, on a
  *  control inside the row stays that control's. */
 export function ChoiceRow(props: ChoiceRowProps): React.ReactElement {
-  const { checked, onChoose, onKeyDown, tabIndex, ...rest } = props;
+  const { checked, onChoose, mark, onKeyDown, tabIndex, ...rest } = props;
   return (
     <div
+      data-choice-mark={mark ? "" : undefined}
       {...rest}
       role="radio"
       aria-checked={checked}

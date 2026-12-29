@@ -32,7 +32,7 @@ import {
   useEscapeHandler,
   usePaged,
 } from "@paged-media/shell";
-import { color, radius } from "@paged-media/panel-kit";
+import { color, fileNameOf, radius } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import type { CompareRequest, CompareSource } from "./compare-dialog";
@@ -369,11 +369,6 @@ function PageView({
   );
 }
 
-const fileName = (uri: string) => {
-  const name = uri.replace(/[?#].*$/, "");
-  return name.slice(name.lastIndexOf("/") + 1) || uri;
-};
-
 function Changes({ diff }: { diff: DocumentDiff }) {
   const strings = useStrings();
   const change = (c: string) =>
@@ -422,8 +417,8 @@ function Changes({ diff }: { diff: DocumentDiff }) {
                 <li key={`${s.frame}${s.to}`} data-compare-change="substituted">
                   {strings.t(M.substituted, {
                     frame: s.frame,
-                    from: fileName(s.from),
-                    to: fileName(s.to),
+                    from: fileNameOf(s.from),
+                    to: fileNameOf(s.to),
                   })}
                 </li>
               ))}

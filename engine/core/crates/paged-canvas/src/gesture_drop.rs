@@ -49,6 +49,9 @@ pub(crate) struct DropTarget {
     pub(crate) offset: (f32, f32),
 }
 
+/// A duplicate's copies, each with the root it is a copy of.
+pub(crate) type Copies = Vec<(NodeId, NodeId)>;
+
 impl CanvasModel {
     /// The commit's op, applied to the scene the gesture started from.
     /// Answers a duplicate's copies, each with the root it is a copy of.
@@ -56,7 +59,7 @@ impl CanvasModel {
         &mut self,
         session: &GestureSession,
         delta: (f32, f32),
-    ) -> Result<(FrameMutationOutcome, Option<Vec<(NodeId, NodeId)>>), GestureError> {
+    ) -> Result<(FrameMutationOutcome, Option<Copies>), GestureError> {
         // Step 2: build the canonical op (Batch when N>1).
         // Phase H — Alt+Translate commits as ONE paste of a copy of the
         // dragged items (`InsertSnippet`, ADR 193); the originals stay put.

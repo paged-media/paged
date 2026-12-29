@@ -126,7 +126,6 @@ const ROUTES: readonly {
 const wayStyle: React.CSSProperties = {
   font: `var(--dock-text-2, 13px) ${font.sans}`,
   opacity: 0.7,
-  paddingLeft: 18,
 };
 
 type Task = "vector" | "recolor";
@@ -215,6 +214,7 @@ export function makeGenerativePanel(host: BundleHost): {
             <ChoiceRow
               key={r.id}
               checked={route === r.id}
+              mark
               data-draw-generative-route-option={r.id}
               onChoose={() => setRoute(r.id)}
             >

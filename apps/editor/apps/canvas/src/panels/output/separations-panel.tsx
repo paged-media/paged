@@ -64,6 +64,7 @@ import {
   useCanvasClient,
   usePageNavigation,
   useCollection,
+  useDocument,
   useScoped,
   type PlateView,
 } from "@paged-media/shell";
@@ -102,6 +103,7 @@ const M = defineMessages("app.cockpitSeparationsPanel", {
     "ink limit cannot be checked before export.",
   plates: "Plates",
   openToSeparate: "Open a document to separate it.",
+  readingPlates: "Reading the plates…",
   noProfile:
     "No CMYK working profile is active, so the renderer resolves every " +
     "CMYK and spot swatch straight to display RGB and there are no plates " +
@@ -226,6 +228,7 @@ export function SeparationsPanel() {
     (s) => s.totalAreaCoveragePct == null,
   );
 
+  const open = useDocument().handle !== null;
   const pages = coverage ?? [];
   const separationAvailable = pages.length > 0 && pages[0].separationAvailable;
 
@@ -387,7 +390,9 @@ export function SeparationsPanel() {
         }
       >
         {pages.length === 0 ? (
-          <span className="pg-ui-xs">{strings.t(M.openToSeparate)}</span>
+          <span className="pg-ui-xs">
+            {strings.t(open ? M.readingPlates : M.openToSeparate)}
+          </span>
         ) : !separationAvailable ? (
           <div
             data-separations-unavailable

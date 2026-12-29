@@ -269,6 +269,47 @@ function useLabel(address: string | null, version: unknown): unknown {
   return address ? raw : null;
 }
 
+/** The name a new field starts with: the item's own, else its kind with a
+ *  number no other field has ("Text 2"), never the item's id. Empty until
+ *  the item was read. */
+function useSuggestedName(
+  id: ElementId | null,
+  address: string | null,
+  rows: readonly TemplateFieldSummary[],
+): string {
+  const strings = useStrings();
+  const objects = useObjectModel()?.objects;
+  const [read, setRead] = useState<{ address: string; name: string } | null>(
+    null,
+  );
+  useEffect(() => {
+    let live = true;
+    if (!address || !objects) return;
+    void objects.get(address, "itemName").then((v) => {
+      const name =
+        v.kind === "value" && typeof v.value === "string" ? v.value.trim() : "";
+      if (live) setRead({ address, name });
+    });
+    return () => {
+      live = false;
+    };
+  }, [address, objects, rows]);
+  if (!id || read?.address !== address) return "";
+  if (read.name) return read.name;
+  const kind = kindFor(id);
+  const word = strings.t(
+    kind === "text"
+      ? PANEL.kindText
+      : kind === "image"
+        ? PANEL.kindPicture
+        : PANEL.field,
+  );
+  const taken = new Set(rows.map((r) => r.field.name));
+  let n = 1;
+  while (taken.has(`${word} ${n}`)) n++;
+  return `${word} ${n}`;
+}
+
 function RoleBar({ role }: { role: Role }): ReactElement {
   const strings = useStrings();
   const setRole = useSetSessionRole();
@@ -312,6 +353,7 @@ function FieldEditor({
   policy,
   kinds,
   sample,
+  suggested,
   onDone,
 }: {
   id: ElementId;
@@ -319,15 +361,16 @@ function FieldEditor({
   kinds: readonly TemplateFieldKindInfo[];
   /** The field's text now, the sample a customer starts from. */
   sample: string | null;
+  /** The name a new field has until the author writes another. */
+  suggested: string;
   onDone(message: string | null): void;
 }): ReactElement {
   const strings = useStrings();
   const client = useCanvasClient();
   const asAuthor = useContext(AsAuthorContext);
   const field = policy?.field;
-  const [name, setName] = useState(
-    field?.name ?? (typeof id.id === "string" ? id.id : ""),
-  );
+  const [written, setName] = useState(field?.name ?? null);
+  const name = written ?? suggested;
   const [label, setLabel] = useState(field?.label ?? "");
   const [group, setGroup] = useState(field?.group ?? "");
   const [help, setHelp] = useState(field?.help ?? "");
@@ -1251,6 +1294,7 @@ export function TemplatePanel(): ReactElement {
   const selected = elementSelection.length === 1 ? elementSelection[0]! : null;
   const address = selected && model ? model.addressOf(selected) : null;
   const policy = parse<ItemPolicy>(useLabel(address, rows));
+  const suggested = useSuggestedName(selected, address, rows);
   // A write needs the author role; the editor takes it up with the write.
   const writes = role === "author" || (role === "editor" && setRole !== null);
 
@@ -1375,6 +1419,7 @@ export function TemplatePanel(): ReactElement {
                   policy={policy}
                   kinds={kinds}
                   sample={sampleOf(rows, selected)}
+                  suggested={suggested}
                   onDone={setMessage}
                 />
               </NamedAs>

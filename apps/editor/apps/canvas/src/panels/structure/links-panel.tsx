@@ -80,6 +80,7 @@ import {
   offersSearch,
   Tab,
   TabList,
+  fileNameOf,
 } from "@paged-media/panel-kit";
 import { useStrings, type Strings } from "@paged-media/strings";
 
@@ -375,7 +376,7 @@ export function LinksBrowser({ pickFile }: { pickFile: LinkFilePicker }) {
   };
 
   const providedRows: ListRowSpec[] = extra.map((row) => {
-    const name = row.uri.split("/").pop() ?? row.uri;
+    const name = fileNameOf(row.uri);
     const missing = row.status === "missing";
     return {
       key: row.hostSelfId,

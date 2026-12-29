@@ -40,6 +40,20 @@ export function humanize(token: string): string {
   return words.length === 0 ? token : words[0]!.toUpperCase() + words.slice(1);
 }
 
+/** The file a link's address names: its last segment, decoded, without the
+ *  scheme ("file:cover.tif" and "file:///a/cover%20one.tif" name "cover.tif"
+ *  and "cover one.tif"). The address itself when it names none. */
+export function fileNameOf(uri: string): string {
+  const path = uri.replace(/[?#].*$/, "").replace(/^file:/i, "");
+  const last = path.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  try {
+    return decodeURIComponent(last) || uri;
+  } catch {
+    // A stray `%` is part of the name.
+    return last;
+  }
+}
+
 /** The engine's node kinds, as a user names them (with the article). */
 const NODE_NAMES = defineMessages("node", {
   Rectangle: "a rectangle",

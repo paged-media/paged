@@ -319,7 +319,7 @@ fn an_end_of_a_level_line_goes_where_it_is_dragged() {
         assert_eq!(now[dragged], there, "{gesture:?} {delta:?}");
         assert_eq!(now[1 - dragged], rest[1 - dragged]);
         // Its box is the line's.
-        let item = &m.element_geometry(&[line.clone()])[0];
+        let item = &m.element_geometry(std::slice::from_ref(&line))[0];
         let [top, left, bottom, right] = item.bounds;
         assert!((bottom - top - (now[0].1 - now[1].1).abs()).abs() < 0.1);
         assert!((right - left - (now[0].0 - now[1].0).abs()).abs() < 0.1);

@@ -161,7 +161,13 @@ export {
   useRowLabelId,
   type FieldName,
 } from "./labels";
-export { humanize, isInternalText, refusalReason, refusalText } from "./text";
+export {
+  fileNameOf,
+  humanize,
+  isInternalText,
+  refusalReason,
+  refusalText,
+} from "./text";
 export { enumMemberLabel, humaniseIdentifier } from "./enum-labels";
 export {
   ColorInput,

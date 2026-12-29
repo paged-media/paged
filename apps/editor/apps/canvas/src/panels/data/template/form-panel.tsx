@@ -47,6 +47,7 @@ import {
   StatusLine,
   refusalText,
   space,
+  fileNameOf,
 } from "@paged-media/panel-kit";
 import {
   chooseFiles,
@@ -86,15 +87,6 @@ const IMAGE_TYPES = [
   ".psd",
   ".webp",
 ];
-
-function fileName(uri: string): string {
-  const tail = uri.split(/[\\/]/).pop() ?? uri;
-  try {
-    return decodeURIComponent(tail);
-  } catch {
-    return tail;
-  }
-}
 
 /** Whether an engine id names the same item: the two replies that carry
  *  ids spell their keys in a different order. */
@@ -448,7 +440,7 @@ function FieldRow({
               textOverflow: "ellipsis",
             }}
           >
-            {current ? fileName(current) : strings.t(FORM.noPicture)}
+            {current ? fileNameOf(current) : strings.t(FORM.noPicture)}
           </span>
           {touch ? (
             <>

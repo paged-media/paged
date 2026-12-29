@@ -57,7 +57,7 @@ import type { LinkSummary } from "@paged-media/client";
 import { LoadFailed } from "@paged-media/panel-kit";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
-import { fileNameOf } from "../../ui/object-tree-model";
+import { linkedFileOf } from "../../ui/object-tree-model";
 import { FindingGroup, GroupKicker } from "./finding-group";
 import { useJobCheck, useRevealFinding } from "./job-check";
 import { useObjectNames } from "./object-names";
@@ -421,7 +421,7 @@ function linkRows(
     { key: string; name: string | null; count: number }
   >();
   for (const l of links) {
-    const name = fileNameOf(l.uri);
+    const name = linkedFileOf(l.uri);
     const key = name === null ? "" : l.uri;
     const row = rows.get(key);
     if (row) row.count++;
@@ -473,7 +473,7 @@ function ImagesCheck({
           className="pg-ui-xs"
           data-preflight-low-res
         >
-          {fileNameOf(l.uri) ?? strings.t(M.embeddedPicture)} ·{" "}
+          {linkedFileOf(l.uri) ?? strings.t(M.embeddedPicture)} ·{" "}
           {Math.round(l.effectivePpi ?? 0)} ppi
         </span>
       ))}
