@@ -31,7 +31,7 @@ and the performance reading are in [`design/analysis-2026-10-05.md`](design/anal
   `importHtml` (a whole file split into its lanes and sanitised) and `makeWebFrame` (an
   existing frame made a web frame), and the derived rows `webFrame.diagnostics` (what the
   source panel lints) and `webFrame.page` (the page number `{{frame.page}}` renders as). Every
-  PDF `paged-node` writes bakes the web frames to native items first and takes the bake back
+  PDF `paged-node --plugins` writes bakes the web frames to native items first and takes the bake back
   afterwards, so a headless PDF shows them (`apps/cli/src/module-content.ts`).
 - **Source panel.** HTML and CSS editors, a sandboxed browser preview at the frame's content
   size (following resizes and undo) refreshed 300 ms after typing stops, an HTML linter, font diagnostics, template variables (`{{name}}` plus four

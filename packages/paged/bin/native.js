@@ -59,7 +59,7 @@ export function nativeBinary() {
   if (!name)
     throw new Error(
       `there is no native paged for ${platform} (it ships for ${Object.keys(PACKAGES).join(", ")}). ` +
-        `${BUILD}; without one, only the verbs of \`paged-node\` that write no .idml or .pdf run here.`,
+        `${BUILD}; without one, only \`paged-node\`'s own verbs run here, and they write no .idml or .pdf.`,
     );
   let dir;
   try {

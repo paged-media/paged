@@ -2968,8 +2968,8 @@ They are now TYPED COMMANDS beside the plugins' own:
   `core.`-prefixed command. `commands()` lists core's first (owner
   `"core"`, static: the vendored wire's).
 - **Surfaces.** Node CLI: `paged-node commands [doc] [--owner core|<id>]` and
-  `paged-node invoke <doc> <commandId> [args.json|{json}]` (saves like every
-  write verb); `paged-node batch` takes `invoke` ops. Boa: every op is already a
+  `paged-node invoke <doc> <commandId> [args.json|{json}]` (with `--plugins`;
+  without, it is `paged invoke`, ADR 1119); `paged-node batch` takes `invoke` ops. Boa: every op is already a
   native `paged.*` fn, and a script's `invoke` and `commands` calls reach
   the host through the bridge: `answerHostObjectsRound` answers `invoke`
   (one batch) and `commands`, and maps a script batch's
@@ -3010,10 +3010,15 @@ beside the contract packages, and not on npm yet: a first publish cannot
 go through trusted publishing, and the loop stops earlier, at the first
 publish of `@paged-media/ai`. Record: [ADR 324](docs/adr/324-node-cli-over-the-headless-host.md).
 
+- **Since 2026-12-29 the native `paged` does what both can do**
+  ([ADR 1119](docs/adr/1119-the-native-paged-does-paged-nodes-work.md)): the
+  verbs it has run there unless a plug-in is asked for, it writes every PDF,
+  IDML, package and preflight report, and a verb writes only with `-o`. What
+  follows describes the JavaScript host.
 - **A host, not a client.** `openSession` boots `createHeadlessHost` on the
   published canvas-wasm (protocol read off the booted wasm), loads its own
   driver bundle (`media.paged.cli`, broad document capabilities) and then
-  every discovered bundle (`--plugins`, else the first-party
+  the bundles asked for (`--plugins <a,b>`, or `auto`: the first-party
   `@paged-media/*` bundles resolvable from the cwd plus any dependency with a
   `"paged"` manifest entry). The build bundles plugin-sdk in, so the bin runs
   on plain Node ≥ 22; the engine and every bundle stay run-time resolved.
@@ -3033,13 +3038,9 @@ publish of `@paged-media/ai`. Record: [ADR 324](docs/adr/324-node-cli-over-the-h
   (`HeadlessHost.runScript`), and `paged-node ai` runs its scripts that way.
 - **Export door:** `HeadlessHost.exportDocument("paged"|"idml"|"pdf")` (new,
   harness.ts) drives the engine's exportPaged / exportIdml / exportPdf loop;
-  plugin formats go through `contribute.exporter` contributions. `export
---format pdf` prefers a TYPED exporter (`media.paged.publish.exportPdf`,
-  else any `*.exportPdf`, or `--via <command>`; `--core` opts out): the CLI
-  sends ONLY the options named (`--pdf-standard`, `--pages`, repeatable
-  `--option key=value`, each typed by its struct field) and `invoke` fills
-  the struct defaults (§21.8); an unknown or missing-required option is a
-  usage error naming the fields.
+  plugin formats go through `contribute.exporter` contributions. The CLI takes
+  the `.paged` from it and hands that to the native `paged export`, with the
+  options given, for a PDF or an IDML (ADR 1119).
 - **Engine range:** the session pins the handshake to the canvas-wasm it
   FINDS (protocol >= 70), not to the vendored wire stamp, because the core
   seam is protocol-aware (§21.9): on 71 core addresses go straight to

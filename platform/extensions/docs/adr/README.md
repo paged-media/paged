@@ -45,7 +45,7 @@ and each one names the plugins that follow it and those that do not.
 | [321](321-host-colour-picker-widget.md) | The host lends its colour picker as a widget; it never writes the document | Accepted 2026-10-04 |
 | [322](322-plugin-hooks-save-entry-tool-settings-undo-labels.md) | Four host hooks for stateful content plugins: will-save, context entry, tool settings, undo labels | Accepted 2026-10-04 |
 | [323](323-page-navigation-and-page-images.md) | Page navigation and page images: go to a page, the active page, a page as a PNG | Accepted 2026-10-06 |
-| [324](324-node-cli-over-the-headless-host.md) | A Node CLI, `@paged-media/cli`, over the headless host | Accepted, recorded retroactively 2026-10-15; moved to `apps/cli` by 331; on npm as the `paged` bin of `@paged-media/paged` (2026-10-19), as its `paged-node` bin since PM-0021 (2026-11-29: npm's `paged` is the Rust CLI) |
+| [324](324-node-cli-over-the-headless-host.md) | A Node CLI, `@paged-media/cli`, over the headless host | Accepted, recorded retroactively 2026-10-15; moved to `apps/cli` by 331; on npm as the `paged` bin of `@paged-media/paged` (2026-10-19), as its `paged-node` bin since PM-0021 (2026-11-29: npm's `paged` is the Rust CLI); amended by 1119 |
 | [325](325-claude-agent-package.md) | Claude for paged is one package: prompt, tools, loop and proxy | Accepted 2026-10-11; moved to `platform/shared/ai` by 331 |
 | [326](326-wasm-resolved-through-the-host.md) | A bundle resolves its wasm through the host, with integrity | Accepted 2026-10-11 |
 | [327](327-every-committed-change-is-reported.md) | Every committed change to the document is reported: gestures and script runs too | Accepted 2026-10-14 |
@@ -90,6 +90,7 @@ and each one names the plugins that follow it and those that do not.
 | [1116](1116-an-edit-context-holds-a-draft.md) | An edit context holds a draft (`exitPolicy: "draft"`, `onApply`, `onSaveCopy`, `pendingWork`; `editContext.draft@1`), starts in inspection (`entryMode`, `enterEditContext(…, { tool })`; `editContext.entryMode@1`), and a panel names the contexts it serves and its home (`contexts`, `home`, `priority`, `minWidth`) | Accepted 2026-12-18 |
 | [1117](1117-a-bundle-under-several-open-documents.md) | A bundle under several open documents: `document.activeId()` and `onDidChangeActive` (`document.active@1`), `onDidOpen` and `onWillSave` for a switch too, `host.forDocument(id)` keeps its doors on one (`document.forDocument@1`), `HeadlessHost.documents` | Accepted 2026-12-19 |
 | [1118](1118-a-document-pixel-is-one-point.md) | A document pixel is one point: `parseLength` and length rows read `10px` as 10 pt, as the engine does; web content keeps the CSS pixel | Accepted 2026-12-29 |
+| [1119](1119-the-native-paged-does-paged-nodes-work.md) | The native `paged` does what `paged-node` can leave to it: shared verbs start it, with plug-ins it writes the files from the document they leave, `mcp` is always its own; a verb writes only with `-o` | Accepted 2026-12-29 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

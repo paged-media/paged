@@ -105,33 +105,41 @@ library's owner to merge.
 
 ## `paged-node`: the Node command line, for plugins
 
-The package also installs `paged-node`, the Node command line of the repository's `apps/cli`
-(bundled into `dist/paged-node.js`), on the package's own wasm engine, under Node 22 or later
-or Bun. It is the command line that runs JavaScript: it hosts extension bundles written with
-`@paged-media/plugin-sdk`, and has the verbs that need Node.
+The package also installs `paged-node`, the command line that runs JavaScript, under Node 22 or
+later or Bun. It hosts extension bundles written with `@paged-media/plugin-sdk`, on the package's
+own wasm engine, and has the verbs that need Node.
 
 ```sh
 npx paged-node --help
 npx paged-node get brochure.idml 'swatch[name=Black]' --plugins ./my-plugin
 npx paged-node invoke brochure.paged com.example.hello.command.report '{}' --plugins ./my-plugin
-npx paged-node ai brochure.idml "set the title in the brand colour"   # needs ANTHROPIC_API_KEY
+npx paged-node export brochure.paged -o brochure.pdf --plugins ./my-plugin
+npx paged-node run brochure.paged ./script.mjs -o changed.paged
+npx paged-node ai brochure.idml "set the title in the brand colour" -o out.paged   # needs ANTHROPIC_API_KEY
 ```
+
+What `paged` can do too, `paged` does. Without a plug-in, `paged-node export`, `get`, `set`,
+`query`, `invoke`, `preflight`, `package`, `template`, `data`, `describe` and `mcp` run the native
+command of that name with the same arguments (`apply` and `merge` are `paged data apply` and
+`paged data merge`). With one, the bundle works on the document in Node, and the native program
+writes the PDF, the IDML, the package or the preflight report from the result; a format of the
+bundle's own is written by the bundle. `mcp` is `paged mcp` in both cases. A verb writes a file
+only with `-o`.
 
 Plugin bundles load only on request, because a bundle is code that runs with the command's
 rights: `--plugins <a,b>` loads exactly those (package names or paths), and `--plugins auto`
 discovers the ones installed in the current directory. `PAGED_PLUGINS` in the environment
 takes the same values. Without either, no bundle is loaded; use `auto` only in a directory
-whose packages you trust. Its verbs read and write any property core or a loaded bundle
-publishes (`get`, `set`, `create`, `delete`, `query`, `schema`, `batch`, `commands`,
-`invoke`), run a Node module against the document (`run`), export through core or a plugin's
-exporter, ask Claude to edit (`ai`) or the local image model to paint (`ml`), and serve the
-same MCP tools (`paged-node mcp`). A verb only `paged-node` has, or `--plugins`, given to
-`paged` is a usage error that names `paged-node`.
+whose packages you trust.
 
-The built-in modules (sheet, draw, image, data, …) are part of the editor and are not on npm,
-so `paged-node apply`, `merge` and `generate`, which need the paged.data module, and
-`preflight`, which needs paged.publish's typed preflight, report that it is not loaded; the
-native `paged data apply` applies a document's bindings without it.
+Only `paged-node` has `create`, `delete`, `batch`, `schema` and `commands` (any object core or a
+loaded bundle publishes), `run` (a Node module against the document), `ai` (Claude edits), `ml`
+(the local image model), `generate` and `plugins`. One of these, or `--plugins`, given to `paged`
+is a usage error that names `paged-node`.
+
+The built-in modules (sheet, draw, image, data, …) are part of the editor and are not on npm.
+`paged-node generate`, which needs the paged.data module, reports that it is not loaded; `paged
+data` applies and merges data without it.
 
 ## Version
 
@@ -146,7 +154,7 @@ npm at their last versions, deprecated.
 The engine's files are built into the workspace package `engine/core/packages/canvas-wasm`
 (private; about a hundred files in the repository import it under that name), and the Node
 CLI lives in `apps/cli`. This directory holds the published package's `package.json`, this
-README, the licence files, `bin/paged.js` (the launcher of the native binary) and
+README, the licence files, `bin/` (the launcher of the native binary and its lookup) and
 `scripts/`; `bun run build` (`scripts/assemble.mjs`) copies the engine's built files here,
 bundles the Node CLI into `dist/` and writes `THIRD-PARTY-NOTICES.md` (which needs cargo).
 Build the engine first:

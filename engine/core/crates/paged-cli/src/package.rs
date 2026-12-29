@@ -42,7 +42,7 @@
 //! out would turn the report's "not carried" list into a loss;
 //! `--no-paged` leaves it out for a printer who wants the IDML alone.
 //! Its links keep the document's own spelling; the IDML's are the ones
-//! pointed into `Links/`. `paged-node package` writes the same folder.
+//! pointed into `Links/`.
 
 use std::path::Path;
 

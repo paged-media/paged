@@ -1,6 +1,7 @@
 # PM-0021 — `paged` on npm is the engine's native command line
 
-- **Status:** Accepted 2026-11-29 (the owner's decision).
+- **Status:** Accepted 2026-11-29 (the owner's decision). Amended 2026-12-29: `paged-node` runs
+  the native `paged` for what both do (the last section).
 - **Amends:** [PM-0008](PM-0008-npm-packages-and-release.md) (amendment 3: "the `paged` bin: the
   Node CLI of `apps/cli` … the Rust CLI is not on npm"; four public packages become nine),
   [extensions ADR 324](../../platform/extensions/docs/adr/324-node-cli-over-the-headless-host.md)
@@ -195,3 +196,13 @@ macOS, before the `npm` job starts. Link-time optimisation is the lever left for
   nightly dry run.
 - Before the first release with the five: the owner's steps in the runbook (a short-lived
   `NPM_TOKEN`, then one Trusted Publisher entry per new name).
+
+## Amendment — 2026-12-29: `paged-node` runs the native `paged`
+
+[Extensions ADR 1119](../../platform/extensions/docs/adr/1119-the-native-paged-does-paged-nodes-work.md)
+replaces the comparison of §5 and the word "unchanged" of §4. A verb both programs have is the
+native one's, from either name, unless a plug-in is asked for; `paged-node mcp` is `paged mcp`;
+with plug-ins the native program writes the PDF, the IDML, the package and the preflight report.
+`paged` still does not forward to `paged-node`. The lookup of the binary moved from
+`bin/paged.js` to `bin/native.js`, which both import, so `paged-node` takes `PAGED_BINARY_PATH`
+too and needs the platform package for those verbs.
