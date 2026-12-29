@@ -121,6 +121,8 @@ A document keeps its pictures as links and draws them from disk (engine ADR 1330
 path, the open options' `linkMap` (`FROM=TO`, and a host's mounts), the document's folder and its
 `Links/`, then `linkFolders`. Its faces come from the open options' faces, the document's
 `Document fonts/`, `fontFolders`, then the system's fonts unless `noSystemFonts` (engine ADR 1331).
+A path in the open options is a sandbox path, as the document's own is: a relative one starts at
+the sandbox's root.
 
 ```js
 const doc = paged.open("jobs/flyer.idml", {

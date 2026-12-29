@@ -19,7 +19,7 @@
 //! The application host (engine ADR 1323): several documents, the sandbox,
 //! the document lifecycle from a script, one undo step per document per run.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use paged_host::{App, AppOptions, ConsoleSink, ExportFormat, Mount, NoticeSink};
 use paged_host_api::{
@@ -157,6 +157,98 @@ fn a_scripts_colour_profile_is_a_file_of_the_sandbox() {
             .open(&p("/in/a.idml"), &with(profile))
             .expect_err(profile);
         assert_eq!(err.kind, kind, "{profile}: {err}");
+    }
+}
+
+/// Every path of a script's open options is one of the sandbox, spelled as
+/// the document's own: a relative one starts at the root, as the same
+/// option's does on a command line run there; none leaves it.
+#[test]
+fn a_relative_path_in_the_open_options_starts_at_the_sandbox_s_root() {
+    use paged_host::links::{fonts, FontOrigin};
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = host(dir.path());
+    let faces = dir.path().join("in/faces");
+    std::fs::create_dir(&faces).unwrap();
+    let open_sans = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/OpenSans.ttf");
+    std::fs::copy(open_sans, faces.join("OpenSans.ttf")).unwrap();
+
+    // Each option with a path below `root`, and where it has Open Sans from.
+    let options = |root: &str| {
+        let folder = PathBuf::from(format!("{root}in/faces"));
+        let file = folder.join("OpenSans.ttf");
+        let quiet = OpenOptions {
+            no_system_fonts: true,
+            ..OpenOptions::default()
+        };
+        [
+            (
+                "fonts",
+                Some(FontOrigin::Registered),
+                OpenOptions {
+                    fonts: vec![file.clone()],
+                    ..quiet.clone()
+                },
+            ),
+            (
+                "fontFamily",
+                Some(FontOrigin::Registered),
+                OpenOptions {
+                    font_family: vec![format!("Open Sans={}", file.display())],
+                    ..quiet.clone()
+                },
+            ),
+            (
+                "fontFolders",
+                Some(FontOrigin::Folder),
+                OpenOptions {
+                    font_folders: vec![folder.clone()],
+                    ..quiet.clone()
+                },
+            ),
+            (
+                "font",
+                Some(FontOrigin::Fallback),
+                OpenOptions {
+                    font: Some(file),
+                    ..quiet.clone()
+                },
+            ),
+            (
+                "linkFolders",
+                None,
+                OpenOptions {
+                    link_folders: vec![folder.clone()],
+                    ..quiet.clone()
+                },
+            ),
+            (
+                "linkMap",
+                None,
+                OpenOptions {
+                    link_map: vec![format!("D:/art={}", folder.display())],
+                    ..quiet
+                },
+            ),
+        ]
+    };
+    for root in ["", "/"] {
+        for (option, origin, opts) in options(root) {
+            let doc = app
+                .open(&p("/in/a.idml"), &opts)
+                .unwrap_or_else(|e| panic!("{option} from {root:?}: {e}"));
+            let Some(origin) = origin else { continue };
+            let rows = fonts(app.session(doc).unwrap()).unwrap();
+            let regular = rows
+                .iter()
+                .find(|r| r.family == "Open Sans" && r.style == "Regular")
+                .unwrap();
+            assert_eq!(regular.origin, Some(origin), "{option} from {root:?}");
+        }
+    }
+    for (option, _, opts) in options("../") {
+        let err = app.open(&p("/in/a.idml"), &opts).expect_err(option);
+        assert_eq!(err.kind, HostErrorKind::Denied, "{option}: {err}");
     }
 }
 

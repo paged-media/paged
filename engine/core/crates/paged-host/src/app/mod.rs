@@ -558,11 +558,12 @@ impl App {
         Ok(native)
     }
 
-    /// A script's open options with their paths mapped from the sandbox.
+    /// A script's open options with their paths mapped from the sandbox: a
+    /// relative one starts at its root, as the document's own path does and
+    /// as the command line's options do in its working folder.
     fn native_options(&self, options: &OpenOptions) -> std::result::Result<OpenOptions, HostError> {
         let map = |p: &PathBuf| -> std::result::Result<PathBuf, HostError> {
-            let v = VPath::parse(&p.to_string_lossy())?;
-            self.readable(&v)
+            self.readable(&VPath::root().join(&p.to_string_lossy())?)
         };
         let mut out = options.clone();
         out.fonts = options
@@ -614,18 +615,14 @@ impl App {
             })
             .transpose()?;
         // The name of an installed profile stays a name; anything else is a
-        // file of the sandbox, a relative one from its root, never one of
-        // the process's working folder (engine ADR 1366).
+        // file of the sandbox, never one of the process's working folder
+        // (engine ADR 1366).
         if let Some(profile) = &options.cmyk_profile {
             let named = !profile.contains(['/', '\\'])
                 && paged_color::profiles::resolve_by_name(profile).is_some();
             if !named {
-                let v = if profile.starts_with('/') {
-                    VPath::parse(profile)?
-                } else {
-                    VPath::root().join(profile)?
-                };
-                out.cmyk_profile = Some(self.readable(&v)?.to_string_lossy().into_owned());
+                let native = map(&PathBuf::from(profile))?;
+                out.cmyk_profile = Some(native.to_string_lossy().into_owned());
             }
         }
         Ok(out)
