@@ -95,7 +95,7 @@ test("a brief becomes a document @feat:editor-shell.ai-new-from-brief @feat:edit
   );
   await expect(panel.locator("[data-ai-step=ok]")).toHaveCount(1);
   expect(sent[0]!.mode).toBe("document");
-  expect(sent[0]!.prompt).toContain("Page size: A4 (595 × 842 pt)");
+  expect(sent[0]!.prompt).toContain("Page size: A4 (595.28 × 841.89 pt)");
 
   const meta = await page.evaluate(() =>
     (

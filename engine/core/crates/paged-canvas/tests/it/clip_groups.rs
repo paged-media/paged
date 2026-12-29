@@ -289,11 +289,19 @@ fn a_clipping_mask_needs_a_closed_outline_on_top__feat__frames_paths_clip_groups
     .expect("to front");
     let err = m
         .apply_mutation(&Mutation::CreateGroup {
-            member_ids: vec![r("b"), inner],
+            member_ids: vec![r("b"), inner.clone()],
             clip: true,
         })
         .expect_err("a group on top cannot clip");
     assert!(format!("{err:?}").contains("top-most"), "{err:?}");
+    // The command names the object that is in the way.
+    let named = format!("the topmost object, group {}, cannot", inner.raw_id());
+    let err = m
+        .apply_mutation(&Mutation::MakeClippingMask {
+            items: vec![r("b"), inner],
+        })
+        .expect_err("a group on top cannot clip");
+    assert!(err.to_string().contains(&named), "{err}");
     m.undo().expect("undo reorder");
     m.undo().expect("undo group");
     assert_eq!(m.scene().canonical_hash(), before);

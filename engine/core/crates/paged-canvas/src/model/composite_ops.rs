@@ -704,6 +704,18 @@ impl CanvasModel {
         // The group clips by its last member in stacking order, which knows
         // no layers: the one on the top layer goes there first.
         let top = *back_to_front.last().expect("two at least");
+        if !matches!(
+            top,
+            FrameRef::Rectangle(_) | FrameRef::Oval(_) | FrameRef::Polygon(_)
+        ) {
+            let item = &member_ids[member_ids.len() - 1];
+            return Err(format!(
+                "the topmost object, {} {}, cannot be a clipping path; only a rectangle, an oval \
+                 or a polygon can. Bring one of those to the front",
+                item.kind_label().to_lowercase(),
+                item.raw_id()
+            ));
+        }
         let front = named
             .iter()
             .filter_map(|r| order.iter().position(|o| o == r))

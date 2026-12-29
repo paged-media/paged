@@ -339,7 +339,7 @@ export function AIAssistant() {
     startAssistantRun({
       client,
       mode: "document",
-      prompt: `${text}\n\nPage size: ${size.label} (${size.pt[0]} × ${size.pt[1]} pt). The document is open with one blank page of that size.`,
+      prompt: `${text}\n\nPage size: ${size.label} (${size.pt.map((n) => +n.toFixed(2)).join(" × ")} pt). The document is open with one blank page of that size.`,
       prepare: async () => {
         if (!(await confirmDiscard(editor, strings.t(M.creatingDocument))))
           return false;

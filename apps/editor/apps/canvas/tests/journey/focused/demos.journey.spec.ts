@@ -387,9 +387,12 @@ test.describe("journey · embedding demos", () => {
       "Submit checks the card and exports it.",
     );
     await page.locator("[data-demo-check]").click();
+    // The form names the field; the file check, the frame its text overflows.
     await expect(
       page.locator('[data-demo-findings] [data-demo-finding="error"]'),
-    ).toContainText("Name does not fit", { timeout: 30_000 });
+    ).toContainText(["Name does not fit", "text overflows the last frame"], {
+      timeout: 30_000,
+    });
 
     await name.fill("Grace Example");
     await name.press("Enter");
