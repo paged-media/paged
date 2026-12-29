@@ -40,7 +40,6 @@ export {
   type HarnessOptions,
   type HeadlessHost,
   type HeadlessHostHandle,
-  type HostFace,
   type RecordedContribution,
   type ContributionCategory,
   type CategoryDrift,
@@ -60,6 +59,7 @@ export {
   type LoadHeadlessEngineOptions,
 } from "./wasm-loader.js";
 export type { HeadlessDocuments } from "./harness-documents.js";
+export type { HostFace } from "./harness-fonts.js";
 export { DisposableStore, toDisposable } from "./disposables.js";
 export {
   englishStrings,

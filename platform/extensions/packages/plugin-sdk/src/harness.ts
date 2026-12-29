@@ -155,6 +155,11 @@ import {
   type HeadlessDocuments,
 } from "./harness-documents.js";
 import {
+  createFontLedger,
+  type HostFace,
+  type LedgerFace,
+} from "./harness-fonts.js";
+import {
   inMemoryBlobStore,
   inMemoryClipboard,
   inMemorySecretStore,
@@ -526,32 +531,14 @@ export type HeadlessHostHandle = HeadlessHost;
 
 let seqCounter = 1;
 
-/** One face in the engine's document font registry, as the harness client
- *  sent it: `owner` is the document it was given for, `null` the session. */
-interface RegistryFace {
-  family: string;
-  style: string | null;
-  bytes: number[] | Uint8Array;
-  owner: string | null;
-}
-
-/** A face the host serves its documents (`HeadlessHost.registerFonts`). */
-export interface HostFace {
-  family: string;
-  /** `null` serves every style no other face of the family does. */
-  style: string | null;
-  /** The font file. */
-  bytes: Uint8Array;
-}
-
 /** ADR 330 — the two halves of every document load: `begin` drops the
  *  open document's faces (and answers them), `end` takes the load's reply
  *  and gives them back when the load failed. */
 interface DocumentLoads {
   /** Give the session a face. Throws when the engine refuses it. */
   face(face: HostFace): void;
-  begin(): RegistryFace[];
-  end(reply: WorkerToMain, dropped: RegistryFace[]): void;
+  begin(): LedgerFace[];
+  end(reply: WorkerToMain, dropped: readonly LedgerFace[]): void;
   shown(docId: string | null): void;
 }
 
@@ -612,94 +599,24 @@ function makeEngineEditor(
     return JSON.parse(raw) as WorkerToMain;
   };
 
-  // ADR 330 — a document face lives as long as its document. The engine
-  // keeps ONE document font registry, seeds every later load from it and
-  // can only empty it whole, so this client keeps what is in it: each face
-  // with the document it belongs to (`null`: the session's, every face not
-  // given through `registerDocumentFont`). Before a load the registry is
-  // rebuilt without the open document's faces, so the next document never
-  // lays out with them; a load that fails gives them back.
-  const registry: RegistryFace[] = [];
+  const fonts = createFontLedger(worker, () => seqCounter++, dispatch);
   let openDocId: string | null = null;
   // Each open document keeps its selection, as the editor's do.
   let elementSelection: ElementId[] = [];
   const selections = new Map<string, ElementId[]>();
-  const documentScope = (payload: unknown): boolean =>
-    ((payload as { scope?: string } | null | undefined)?.scope ??
-      "document") === "document";
-  const sendFace = (face: RegistryFace): WorkerToMain =>
-    face.bytes instanceof Uint8Array && worker.registerFontDirect
-      ? (JSON.parse(
-          worker.registerFontDirect(
-            seqCounter++,
-            face.family,
-            face.style,
-            face.bytes,
-            "document",
-          ),
-        ) as WorkerToMain)
-      : dispatch("registerFont", {
-          family: face.family,
-          style: face.style,
-          bytes: Array.from(face.bytes),
-          scope: "document",
-        });
-  const registerFace = (face: RegistryFace): WorkerToMain | null => {
-    const reply = sendFace(face);
-    if (reply.kind !== "fontRegistered") return null;
-    registry.push(face);
-    return reply;
-  };
-  /** Keep the ledger in step with a message the engine answered. */
-  const note = (kind: string, payload: unknown, reply: WorkerToMain): void => {
-    if (
-      kind === "registerFont" &&
-      reply.kind === "fontRegistered" &&
-      documentScope(payload)
-    ) {
-      const p = payload as {
-        family: string;
-        style?: string | null;
-        bytes: number[];
-      };
-      registry.push({
-        family: p.family,
-        style: p.style ?? null,
-        bytes: p.bytes,
-        owner: null,
-      });
-    } else if (
-      kind === "clearFontRegistry" &&
-      reply.kind === "fontRegistryCleared" &&
-      documentScope(payload)
-    ) {
-      registry.length = 0;
-    }
-  };
   const loads: DocumentLoads = {
     face(face) {
-      const reply = registerFace({ ...face, owner: null });
-      if (!reply)
+      const reply = fonts.add({ ...face, owner: null });
+      if (reply.kind !== "fontRegistered")
         throw new Error(`the engine refused a face of ${face.family}`);
       // An open document was laid out again in it.
       if (openDocId !== null) fanOut(reply);
     },
-    begin() {
-      const dropped = registry.filter((f) => f.owner !== null);
-      if (dropped.length === 0) return dropped;
-      const keep = registry.filter((f) => f.owner === null);
-      registry.length = 0;
-      dispatch("clearFontRegistry");
-      for (const face of keep) registerFace(face);
-      return dropped;
-    },
+    begin: () => fonts.dropDocuments(),
     end(reply, dropped) {
-      if (reply.kind === "documentLoaded") {
-        openDocId = reply.payload.docId;
-        return;
-      }
+      if (reply.kind === "documentLoaded") openDocId = reply.payload.docId;
       // The open document is still open: its faces come back.
-      for (const face of dropped) registerFace(face);
+      else for (const face of dropped) fonts.add(face);
     },
     shown(docId) {
       if (openDocId !== null) selections.set(openDocId, elementSelection);
@@ -818,7 +735,7 @@ function makeEngineEditor(
         return loaded;
       }
       const reply = dispatch(m.kind, m.payload);
-      note(m.kind, m.payload, reply);
+      fonts.note(m.kind, m.payload, reply);
       // A reply that committed a change (a gesture's `gestureCommitted`, a
       // script's `scriptResult` unless it only read, a raw
       // `mutate`/`undo`/`redo`) reaches the subscribers, as the editor's
@@ -834,20 +751,12 @@ function makeEngineEditor(
     async registerDocumentFont(family, bytes, style) {
       if (openDocId === null)
         throw new Error("no document is open to give the face to");
-      const face: RegistryFace = {
+      return fonts.add({
         family,
         style,
         bytes: Array.from(bytes),
         owner: openDocId,
-      };
-      const reply = dispatch("registerFont", {
-        family,
-        style,
-        bytes: face.bytes,
-        scope: "document",
       });
-      if (reply.kind === "fontRegistered") registry.push(face);
-      return reply;
     },
   };
 
