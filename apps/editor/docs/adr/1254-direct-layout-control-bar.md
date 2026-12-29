@@ -429,3 +429,20 @@ taken out, so a control over mixed text turns its feature on and leaves the text
 as they are, and one over text whose style sets other features does not spell those on the run.
 A read lists the features on, ligatures and contextual alternates included, so the Ligatures chip
 shows plain text as set with ligatures.
+
+## Amendment 2026-12-29: paint and Align before rotation, and a name once
+
+At 1440 px two objects had about 380 px free beside More while Align, which needs more in full and
+had no shorter form, was in it; and turning an object put Fill and Stroke in More, because the two
+sizes of a turned object outranked them. The allocator is unchanged; the declarations are:
+
+- **Ranks of the object groups:** Fill 59, Stroke 58, Align 57, Rotation and opacity 56, a turned
+  object's sizes 50. They stay under what a workspace, a picture or a text frame brings (60 and
+  up).
+- **Align has three forms:** in full; without the key object, which is in More; its name.
+- **A name is on the bar once.** Where a control draws its own label (the Bleed switch), the row
+  above it stays empty, as over a command's button; a section of More that holds one field of the
+  section's name has no heading of its own.
+
+Tests: `apps/canvas/test/control-bar/object-contexts.dom.test.tsx` ("at 1440 px …") and
+`control-bar.dom.test.tsx` ("a name is on the bar and in More once").

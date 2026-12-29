@@ -254,6 +254,8 @@ describe("DL-09.06 — Shape selection: the origin and units are the selection's
 describe("DL-09.07 — Rotated selection: both coordinate spaces named; Transform… keeps the pivot", () => {
   test("from 0° to 90° only the page bounds swap; Transform… opens with the centre still the reference point", async () => {
     const h = await mount();
+    // Room for the sizes in full (a 1680 px window: see NARROW).
+    width.set(1800);
     const id = h.scene.rect;
     await setBounds(h, id, [42 * MM, 38 * MM, 62 * MM, 78 * MM]);
     await h.select([id]);
@@ -326,6 +328,62 @@ describe("DL-09.08 — Multiple selection: align to a key object, paused when it
     expect(centre.disabled).toBe(true);
     await h.click(centre);
     expect(h.invoked("paged.align.objects")).toHaveLength(aligned);
+  });
+});
+
+// A window of 1440 px: the target chip, which nothing measures here, counts
+// 220 px where it takes about 100, and labels are estimated.
+const NARROW = 1500;
+
+describe("at 1440 px the bar keeps what a selection is worked on with", () => {
+  const modes = (h: H) =>
+    Object.fromEntries(
+      [...bar(h).querySelectorAll<HTMLElement>("[data-bar-mode]")].map((e) => [
+        e.dataset.barEntry!.replace("paged.layout.", ""),
+        e.dataset.barMode!,
+      ]),
+    );
+
+  test("two objects: the six Align buttons, Fill and Stroke are on it", async () => {
+    const h = await mount();
+    width.set(NARROW);
+    await h.select([h.scene.rect, h.scene.oval]);
+    await h.settle();
+    expect(modes(h)).toMatchObject({ fill: "full", stroke: "full" });
+    for (const kind of ["left", "centerH", "right", "top", "centerV", "bottom"])
+      expect(
+        bar(h).querySelector(`[data-cockpit-action="align-${kind}"]`),
+      ).not.toBeNull();
+    // Narrower, Align keeps its place as its name, which opens it.
+    width.set(1300);
+    await h.settle();
+    expect(modes(h).align).toBe("label");
+  });
+
+  test("a turned object keeps Fill and Stroke; its sizes give way first", async () => {
+    const h = await mount();
+    width.set(NARROW);
+    const id = h.scene.rect;
+    await h.select([id]);
+    await h.settle();
+    const straight = modes(h);
+    expect(straight).toMatchObject({ fill: "full", stroke: "full" });
+    await h.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: id,
+        path: "frameRotationAngle",
+        value: { type: "length", value: 20 },
+      },
+    } as never);
+    await h.select([id]);
+    await h.settle();
+    expect(modes(h)).toMatchObject({
+      fill: "full",
+      stroke: "full",
+      rotationOpacity: "full",
+      size: "label",
+    });
   });
 });
 
