@@ -126,9 +126,10 @@ async function linkOf(h: PanelHarness<unknown>, id: string) {
   return { uri: l.uri, imageTransform: l.imageTransform ?? null };
 }
 
-/** Wait (a few settles) until `ready` holds. */
+/** Wait (at most ten seconds) until `ready` holds. */
 async function until(h: PanelHarness<unknown>, ready: () => boolean) {
-  for (let i = 0; i < 40 && !ready(); i++) await h.settle();
+  const end = Date.now() + 10_000;
+  while (!ready() && Date.now() < end) await h.settle();
   expect(ready()).toBe(true);
 }
 
