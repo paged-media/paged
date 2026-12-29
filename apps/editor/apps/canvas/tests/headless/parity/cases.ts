@@ -68,6 +68,9 @@ export interface ParityCase {
    *  absent): `author` for a case that writes what only a template's author
    *  may: a template policy (engine ADR 1000), the XML structure. */
   role?: "author";
+  /** The op writes what no read answers (the people list): the document's
+   *  state hash is compared as well. */
+  stateHash?: true;
 }
 
 const E = (kind: string, id: string) => ({ kind, id });
@@ -1916,6 +1919,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
   },
   {
     op: "setPerson",
+    stateHash: true,
     args: { person: { id: "p1", name: "Author A", initials: "AA" } },
     boa: (a) => `paged.setPerson(${q(a.person)})`,
   },
@@ -2168,7 +2172,8 @@ export const PARITY_CASES: readonly ParityCase[] = [
     op: "setXmlAttribute",
     role: "author",
     setup: [TAGGED_ITEM],
-    args: { element: "dxLogo", name: "label", value: "Hero" },
+    // Not a template field's metadata (`label`), which only its author writes.
+    args: { element: "dxLogo", name: "source", value: "Hero" },
     boa: (a) =>
       `paged.setXmlAttribute(${q(a.element)}, ${q(a.name)}, ${q(a.value)})`,
   },

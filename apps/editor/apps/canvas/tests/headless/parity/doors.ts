@@ -514,6 +514,8 @@ export const CLI_DOORS: readonly CliDoor[] = [
           "-o",
           outPath,
           ...fontArgs(c),
+          // `paged invoke` and `paged mcp` have no such option (PAR-7).
+          ...(c.role ? ["--role", c.role] : []),
         ]);
         if (!r.ok)
           throw new Error(`refused: paged script: ${r.out.slice(0, 400)}`);

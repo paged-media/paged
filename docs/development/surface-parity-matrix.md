@@ -182,7 +182,7 @@ Doors per surface:
 | `editComment` | 1 | =t | =t | =n | =t | ·n | ·n | – |
 | `insertCommentThread` | 1 | =t | =t | =n | =t | ·n | ·n | – |
 | `setCommentAnchor` | 1 | =t | =t | =n | =t | ·n | ·n | – |
-| `setPerson` | 1 (no-op) | =t | =t | =n | =t | ·n | ·n | – |
+| `setPerson` | 1 | =t | =t | =n | =t | ·n | ·n | – |
 | `setTheme` | 1 | =t | =t | =n | =t | ·n | ·n | – |
 | `setThemeColor` | 1 | =t | =t | =n | =t | ·n | ·n | – |
 | `setThemeFonts` | 1 | =t | =t | =n | =t | ·n | ·n | – |

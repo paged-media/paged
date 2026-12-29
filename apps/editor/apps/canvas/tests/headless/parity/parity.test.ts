@@ -59,6 +59,7 @@ import {
 } from "./reads";
 import { KNOWN_FINDINGS } from "./findings";
 import {
+  caseDump,
   compare,
   compareValues,
   DUMP_OPTIONS,
@@ -83,7 +84,7 @@ async function reference(c: ParityCase): Promise<CaseState> {
   s.lastCase = caseName(c);
   const { ed } = s;
   await precondition(ed, c);
-  const pre = await ed.dump(DUMP_OPTIONS);
+  const pre = await caseDump(ed, c);
   const args =
     typeof c.args === "function"
       ? await c.args(pre, (message) => ed.send(message as never))
@@ -96,11 +97,11 @@ async function reference(c: ParityCase): Promise<CaseState> {
       `the reference (wire) refused ${caseName(c)}: ${JSON.stringify(reply.payload).slice(0, 400)}`,
     );
   }
-  const ref = await ed.dump(DUMP_OPTIONS);
+  const ref = await caseDump(ed, c);
   let refReloaded = null;
   if (s.bin) {
     await ed.load(await ed.client.exportPaged());
-    refReloaded = await ed.dump(DUMP_OPTIONS);
+    refReloaded = await caseDump(ed, c);
   }
   return {
     pre,
@@ -133,7 +134,7 @@ async function runDoor(c: ParityCase, door: Door) {
     record(s, name, { status: "refused", door: door.id, detail });
     throw err;
   }
-  const got = await s.ed.dump(DUMP_OPTIONS);
+  const got = await caseDump(s.ed, c);
   const diff = compare(st.ref, got);
   record(
     s,
@@ -159,7 +160,7 @@ async function runCliDoor(c: ParityCase, door: CliDoor) {
     throw err;
   }
   await s.ed.load(out);
-  const got = await s.ed.dump(DUMP_OPTIONS);
+  const got = await caseDump(s.ed, c);
   const diff = compare(st.refReloaded!, got);
   record(
     s,

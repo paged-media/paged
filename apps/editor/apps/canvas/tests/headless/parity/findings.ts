@@ -50,4 +50,18 @@ export const KNOWN_FINDINGS: Readonly<Record<string, Finding>> = {
       },
     ]),
   ),
+  ...Object.fromEntries(
+    ["tagItem", "untagItem", "tagRange", "untagRange"]
+      .flatMap((op) => [`${op} cli.invoke`, `${op} mcp.run_script`])
+      .map((key) => [
+        key,
+        {
+          id: "PAR-7",
+          actual:
+            "refused, notPermitted template.author: tagging is the template's author's (engine ADR 1002, 1358), and `paged invoke` and `paged mcp` open every document as an editor",
+          expected:
+            "a way to say the session's role, as `paged script --role author` has, or a decision that these two never author a template",
+        },
+      ]),
+  ),
 };

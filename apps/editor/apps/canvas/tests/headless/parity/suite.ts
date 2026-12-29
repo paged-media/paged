@@ -89,6 +89,21 @@ export const DUMP_OPTIONS: ModelDumpOptions = {
   },
 };
 
+/** The model as a case is compared by. */
+export async function caseDump(
+  ed: HeadlessEditor,
+  c: ParityCase,
+): Promise<ModelDump> {
+  const dump = await ed.dump(DUMP_OPTIONS);
+  if (!c.stateHash) return dump;
+  const read = await ed.script("console.log(paged.digest())");
+  if (read.error) throw new Error(`paged.digest: ${read.error}`);
+  const { stateHash } = JSON.parse(
+    (read.output[0] ?? "").replace(/^\[log\] /, ""),
+  ) as { stateHash: string };
+  return { ...dump, objects: { ...dump.objects, state: { stateHash } } };
+}
+
 export type Status =
   | { status: "parity"; door: string }
   | { status: "differs"; door: string; detail: string[] }
