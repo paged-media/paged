@@ -170,7 +170,9 @@ With no editor tab connected, engine tools run headless:
   the document and takes back what the engine made of it.
 - `open_document` reads the version's projection as the agent. `run_script` and
   `render_page` go through the engine. `save_document` commits the working copy as the
-  agent's version on `agent/<run>/headless` (route `commit-file`), so `main` does not move.
+  agent's version over the one it opened (route `commit-file`): on the agent branch it opened,
+  else on a new `agent/<run>/edit-<version>`, so `main` does not move. A branch that has moved
+  since is refused, as the working copy would undo what was written in between.
 - **Locally**, `PAGED_ENGINE_URL` names a `paged engine-serve --port 8793` (core's binary).
 - **In production**, a Cloudflare Container runs `server/engine/Dockerfile`, attached to
   `EngineObject`, with `PAGED_ENGINE_CONTAINER=1`. Add to `wrangler.jsonc` at deploy time:

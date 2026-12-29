@@ -70,6 +70,8 @@ pub(crate) const ACTOR_HEADER: &str = "x-paged-actor";
 /// Which repository and route a forwarded request is for, and its workspace.
 pub(crate) const REPO_HEADER: &str = "x-paged-repo";
 pub(crate) const ROUTE_HEADER: &str = "x-paged-route";
+/// The version a `file/…` answer holds, whatever ref it was asked by.
+pub(crate) const VERSION_HEADER: &str = "x-paged-version";
 pub(crate) const WORKSPACE_HEADER: &str = "x-paged-workspace";
 /// Set only by the MCP host: the agent acts for this person, in this run, via this client.
 pub(crate) const ON_BEHALF_HEADER: &str = "x-paged-on-behalf-of";

@@ -190,6 +190,67 @@ fn a_model_works_on_a_local_document_with_no_server() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Two assistants on one branch: the second save would undo the first, so it
+/// is refused, and main opened again gets a branch of its own.
+#[test]
+fn a_save_never_undoes_what_another_client_saved() {
+    let dir = std::env::temp_dir().join(format!("paged-mcp-stale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let lib = dir.join("library");
+    let connect = || {
+        let mut mcp = Mcp::spawn(&lib);
+        mcp.rpc(
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18", "capabilities": {} }),
+        );
+        mcp
+    };
+    let frame = |mcp: &mut Mcp, x: u32| {
+        let source = format!(
+            "paged.insertFrame(paged.pages()[0].selfId, [{x}, 10, {}, 50]);",
+            x + 40
+        );
+        mcp.tool("run_script", json!({ "source": source })).unwrap();
+    };
+    let mut one = connect();
+    one.tool(
+        "create_document",
+        json!({ "name": "poster", "width": 300, "height": 300 }),
+    )
+    .unwrap();
+    frame(&mut one, 10);
+    let first = one.tool("save_document", json!({})).unwrap();
+    let branch = first["ref"].as_str().unwrap().to_string();
+
+    let mut two = connect();
+    let open = json!({ "document": "poster", "ref": branch });
+    two.tool("open_document", open.clone()).unwrap();
+    frame(&mut one, 60);
+    let second = one.tool("save_document", json!({})).unwrap();
+    assert_eq!(second["ref"], first["ref"]);
+    frame(&mut two, 120);
+    let stale = two.tool("save_document", json!({})).unwrap_err();
+    assert!(stale.contains("moved"), "{stale}");
+    let history = two
+        .tool(
+            "history",
+            json!({ "document": "poster", "ref": branch.clone() }),
+        )
+        .unwrap();
+    assert_eq!(history["versions"][0]["version"], second["at"]);
+
+    one.tool("open_document", json!({ "document": "poster" }))
+        .unwrap();
+    frame(&mut one, 180);
+    let apart = one.tool("save_document", json!({})).unwrap();
+    assert_ne!(
+        apart["ref"], first["ref"],
+        "main opened again: a new branch"
+    );
+    drop((one, two));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_model_makes_a_document_from_nothing_and_exports_it() {
     let dir = std::env::temp_dir().join(format!("paged-mcp-create-{}", std::process::id()));

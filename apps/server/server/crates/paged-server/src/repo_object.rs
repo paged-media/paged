@@ -38,7 +38,7 @@ use crate::store::{DoStore, INLINE_MAX, SCHEMA};
 use crate::workspace_object::INTERNAL_POLICY;
 use crate::{
     ACTOR_HEADER, CLIENT_HEADER, LINK_HEADER, ON_BEHALF_HEADER, REPO_HEADER, ROUTE_HEADER,
-    RUN_HEADER, WORKSPACE_HEADER,
+    RUN_HEADER, VERSION_HEADER, WORKSPACE_HEADER,
 };
 
 /// The route the MCP host notes a headless run's working copy on. The Worker
@@ -777,13 +777,16 @@ impl DurableObject for RepoObject {
                     policy.unwrap_or_else(|| Err(Refusal::PolicyInvalid("none".into()))),
                 );
                 match self
-                    .faulting(&mut repo, |repo| repo.export(&ref_name, &ctx, history))
+                    .faulting(&mut repo, |repo| {
+                        repo.export_commit(head, &ref_name, &ctx, history)
+                    })
                     .await?
                 {
                     Ok(bytes) => {
                         let mut resp = Response::from_bytes(bytes)?;
                         resp.headers_mut()
                             .set("content-type", "application/x-paged+zip")?;
+                        resp.headers_mut().set(VERSION_HEADER, &head.to_hex())?;
                         Ok(resp)
                     }
                     Err(e) => answer(e),
@@ -1061,14 +1064,17 @@ impl DurableObject for RepoObject {
                 )
             }
             (Method::Post, "commit-file") => {
-                // A whole saved file as a version on `branch` (started at `base`
-                // when new): how the headless lane keeps what the engine made.
+                // A whole saved file as a version over `base`, the version it
+                // was opened from by `opened`: how the headless lane keeps what
+                // the engine made (`Repo::save_edit`, as `paged mcp` saves).
                 if !may_write {
                     return problem(403, "Refused", "writing needs write access");
                 }
                 let q: BTreeMap<String, String> = url.query_pairs().into_owned().collect();
-                let branch = q.get("branch").cloned().unwrap_or_default();
-                let base = q.get("base").cloned().unwrap_or_else(|| "main".into());
+                let opened = q.get("opened").cloned().unwrap_or_default();
+                let Some(base) = q.get("base").and_then(|b| parse(b)) else {
+                    return problem(404, "Not found", "no such base");
+                };
                 let message = q.get("message").cloned().unwrap_or_else(|| "Save".into());
                 let file = req.bytes().await?;
                 let snap = match paged_repo::import(&file, "save") {
@@ -1078,16 +1084,6 @@ impl DurableObject for RepoObject {
                 let policy =
                     policy.unwrap_or_else(|| Err(Refusal::PolicyInvalid("no policy".into())));
                 let mut repo = Repo::new(store, policy);
-                if repo.head(&branch).is_none() {
-                    let Some(start) = repo.head(&base).or_else(|| parse(&base)) else {
-                        return problem(404, "Not found", "no such base");
-                    };
-                    if let Err(e) =
-                        repo.receive(BTreeMap::new(), &branch, None, Some(start), &ctx, false)
-                    {
-                        return answer(e);
-                    }
-                }
                 let new = snap
                     .objects
                     .iter()
@@ -1114,11 +1110,11 @@ impl DurableObject for RepoObject {
                 let tree = snap.tree;
                 let r = self
                     .faulting(&mut repo, |r| {
-                        r.commit(small.clone(), tree, &branch, &ctx, &message, None)
+                        r.save_edit(&opened, base, small.clone(), tree, &ctx, &message)
                     })
                     .await?;
                 match r {
-                    Ok(h) => {
+                    Ok((branch, h)) => {
                         let bytes = repo.store.used();
                         self.register(workspace.as_deref(), &name, &principal, bytes)
                             .await;

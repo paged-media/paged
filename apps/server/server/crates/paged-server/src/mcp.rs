@@ -31,7 +31,7 @@ use worker::{Env, Headers, Method, Request, RequestInit, Response, Result};
 use crate::problem::problem;
 use crate::{
     auth, oauth, ACTOR_HEADER, CLIENT_HEADER, ON_BEHALF_HEADER, REPO_HEADER, ROUTE_HEADER,
-    RUN_HEADER, WORKSPACE_HEADER,
+    RUN_HEADER, VERSION_HEADER, WORKSPACE_HEADER,
 };
 
 const SESSION_HEADER: &str = "mcp-session-id";
@@ -78,6 +78,22 @@ fn enc(s: &str) -> String {
     worker::url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
 }
 
+/// What a Durable Object answered; `version` for a document's file.
+struct Answer {
+    status: u16,
+    version: Option<String>,
+    bytes: Vec<u8>,
+}
+
+/// What the run's engine object answered, and the document it holds: the ref
+/// it was opened by and the version it is.
+struct Working {
+    document: String,
+    reference: String,
+    version: String,
+    bytes: Vec<u8>,
+}
+
 impl WorkerHost<'_> {
     fn agent(&self) -> String {
         format!(
@@ -99,7 +115,7 @@ impl WorkerHost<'_> {
         method: Method,
         url: &str,
         body: Option<Value>,
-    ) -> std::result::Result<(u16, Vec<u8>), String> {
+    ) -> std::result::Result<Answer, String> {
         let h = Headers::new();
         for (k, v) in headers {
             h.set(k, v).map_err(|e| e.to_string())?;
@@ -119,9 +135,11 @@ impl WorkerHost<'_> {
             .fetch_with_request(req)
             .await
             .map_err(|e| e.to_string())?;
-        let status = resp.status_code();
-        let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
-        Ok((status, bytes))
+        Ok(Answer {
+            status: resp.status_code(),
+            version: resp.headers().get(VERSION_HEADER).ok().flatten(),
+            bytes: resp.bytes().await.map_err(|e| e.to_string())?,
+        })
     }
 
     async fn repo(
@@ -132,6 +150,19 @@ impl WorkerHost<'_> {
         query: &str,
         body: Option<Value>,
     ) -> std::result::Result<Vec<u8>, String> {
+        self.repo_answer(args, method, route, query, body)
+            .await
+            .map(|a| a.bytes)
+    }
+
+    async fn repo_answer(
+        &self,
+        args: &Value,
+        method: Method,
+        route: &str,
+        query: &str,
+        body: Option<Value>,
+    ) -> std::result::Result<Answer, String> {
         let (ws, name) = document(args)?;
         let agent = self.agent();
         let mut headers = vec![
@@ -146,18 +177,18 @@ impl WorkerHost<'_> {
             headers.push((WORKSPACE_HEADER, ws.as_str()));
         }
         let url = format!("https://repo/mcp?{query}");
-        let (status, bytes) = self
+        let answer = self
             .call_object("REPO", &name, &headers, method, &url, body)
             .await?;
-        if status >= 400 {
-            let p: Value = serde_json::from_slice(&bytes).unwrap_or_default();
+        if answer.status >= 400 {
+            let p: Value = serde_json::from_slice(&answer.bytes).unwrap_or_default();
             return Err(format!(
                 "{} — {}",
                 p["title"].as_str().unwrap_or("refused"),
                 p["detail"].as_str().unwrap_or("")
             ));
         }
-        Ok(bytes)
+        Ok(answer)
     }
 
     async fn repo_json(
@@ -191,8 +222,8 @@ impl WorkerHost<'_> {
             .call_object("WORKSPACE", &object, &headers, Method::Get, &url, None)
             .await
         {
-            Ok((s, b)) if s < 400 => Outcome::json(
-                json!({ "documents": serde_json::from_slice::<Value>(&b).unwrap_or_default() }),
+            Ok(a) if a.status < 400 => Outcome::json(
+                json!({ "documents": serde_json::from_slice::<Value>(&a.bytes).unwrap_or_default() }),
             ),
             Ok(_) => Outcome::error("no such workspace, or you are not a member"),
             Err(e) => Outcome::error(e),
@@ -207,7 +238,7 @@ impl WorkerHost<'_> {
         op: &str,
         extra: &[(&str, &str)],
         body: Option<Vec<u8>>,
-    ) -> std::result::Result<(Option<String>, Option<String>, Vec<u8>), String> {
+    ) -> std::result::Result<Working, String> {
         let h = Headers::new();
         let base = [
             ("x-paged-engine-op", op),
@@ -235,8 +266,12 @@ impl WorkerHost<'_> {
             .fetch_with_request(req)
             .await
             .map_err(|e| e.to_string())?;
-        let doc = resp.headers().get("x-paged-document").ok().flatten();
-        let r = resp.headers().get("x-paged-ref").ok().flatten();
+        let header = |k: &str| resp.headers().get(k).ok().flatten().unwrap_or_default();
+        let (document, reference, version) = (
+            header("x-paged-document"),
+            header("x-paged-ref"),
+            header(VERSION_HEADER),
+        );
         let status = resp.status_code();
         let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
         if status >= 400 {
@@ -247,7 +282,12 @@ impl WorkerHost<'_> {
                 p["detail"].as_str().unwrap_or("")
             ));
         }
-        Ok((doc, r, bytes))
+        Ok(Working {
+            document,
+            reference,
+            version,
+            bytes,
+        })
     }
 
     /// Engine tools with no tab: the run's working copy, in the headless engine.
@@ -256,13 +296,12 @@ impl WorkerHost<'_> {
         match tool {
             "open_document" => {
                 let reference = reference(args, "ref");
-                let file = match self
-                    .repo(args, Method::Get, &format!("file/{reference}"), "", None)
-                    .await
-                {
+                let route = format!("file/{reference}");
+                let file = match self.repo_answer(args, Method::Get, &route, "", None).await {
                     Ok(f) => f,
                     Err(e) => return Outcome::error(e),
                 };
+                let version = file.version.unwrap_or_default();
                 let (_, name) = match document(args) {
                     Ok(d) => d,
                     Err(e) => return Outcome::error(e),
@@ -270,12 +309,16 @@ impl WorkerHost<'_> {
                 match self
                     .engine_op(
                         "open",
-                        &[("x-paged-document", &name), ("x-paged-ref", &reference)],
-                        Some(file),
+                        &[
+                            ("x-paged-document", &name),
+                            ("x-paged-ref", &reference),
+                            (VERSION_HEADER, &version),
+                        ],
+                        Some(file.bytes),
                     )
                     .await
                 {
-                    Ok((_, _, b)) => {
+                    Ok(opened) => {
                         // The repository learns of the run's working copy, so
                         // that erasing the repository removes it. A copy the
                         // repository does not know of is not kept.
@@ -293,7 +336,9 @@ impl WorkerHost<'_> {
                             let _ = self.engine_op("erase", &doc, None).await;
                             return Outcome::error(e);
                         }
-                        Outcome::json(json!({ "opened": json(&b), "engine": "headless" }))
+                        Outcome::json(
+                            json!({ "opened": json(&opened.bytes), "engine": "headless" }),
+                        )
                     }
                     Err(e) => Outcome::error(e),
                 }
@@ -308,8 +353,8 @@ impl WorkerHost<'_> {
                     .engine_op("run", &[], Some(call.to_string().into_bytes()))
                     .await
                 {
-                    Ok((_, _, b)) => {
-                        let out = json(&b);
+                    Ok(ran) => {
+                        let out = json(&ran.bytes);
                         if let Some(png) = out["png"].as_str() {
                             return Outcome {
                                 content: vec![Content::Image {
@@ -331,26 +376,33 @@ impl WorkerHost<'_> {
                 }
             }
             "save_document" => {
-                let (doc, base, file) = match self.engine_op("file", &[], None).await {
-                    Ok((Some(d), Some(r), b)) => (d, r, b),
-                    Ok(_) => return Outcome::error("open a document first"),
+                let w = match self.engine_op("file", &[], None).await {
+                    Ok(w) => w,
                     Err(e) => return Outcome::error(e),
                 };
-                let branch = format!("agent/{}/headless", self.run);
-                let message = args["message"].as_str().unwrap_or("Save");
                 let q = format!(
-                    "branch={}&base={}&message={}",
-                    enc(&branch),
-                    enc(&base),
-                    enc(message)
+                    "opened={}&base={}&message={}",
+                    enc(&w.reference),
+                    enc(&w.version),
+                    enc(args["message"].as_str().unwrap_or("Save"))
                 );
-                match self.repo_bytes(&json!({ "document": doc }), &q, file).await {
-                    Ok(b) => Outcome::json(json!({
-                        "saved": json(&b),
-                        "next": "On your branch; propose_change asks for it to reach main.",
-                    })),
-                    Err(e) => Outcome::error(e),
+                let doc = json!({ "document": w.document });
+                let saved = match self.repo_bytes(&doc, &q, w.bytes).await {
+                    Ok(b) => json(&b),
+                    Err(e) => return Outcome::error(e),
+                };
+                // The working copy is that version now: the next save is over it.
+                let on = [
+                    ("x-paged-ref", saved["ref"].as_str().unwrap_or("")),
+                    (VERSION_HEADER, saved["at"].as_str().unwrap_or("")),
+                ];
+                if let Err(e) = self.engine_op("saved", &on, None).await {
+                    return Outcome::error(e);
                 }
+                Outcome::json(json!({
+                    "saved": saved,
+                    "next": "On your branch; propose_change asks for it to reach main.",
+                }))
             }
             other => Outcome::error(format!("no tool {other}")),
         }

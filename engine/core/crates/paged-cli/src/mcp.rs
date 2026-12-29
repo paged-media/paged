@@ -42,7 +42,8 @@ use crate::session::EngineSession;
 struct Opened {
     document: String,
     version: Hash,
-    branch: Option<String>,
+    /// The ref (or version) it was opened by, then the branch it is saved on.
+    reference: String,
 }
 
 pub struct LocalHost {
@@ -351,11 +352,10 @@ impl LocalHost {
                     let path = self.file("paged");
                     paged_host::write_whole(&path, bytes)?;
                     let loaded = engine.request(json!({ "cmd": "load", "path": path }))?;
-                    let branch = r.starts_with("agent/").then_some(r.clone());
                     *self.opened.borrow_mut() = Some(Opened {
                         document: name.clone(),
                         version: at,
-                        branch,
+                        reference: r,
                     });
                     Ok(Outcome::json(
                         json!({ "document": name, "version": at.to_hex(), "loaded": loaded }),
@@ -399,31 +399,20 @@ impl LocalHost {
                     let lock = self.lib.lock(&o.document)?;
                     let mut repo = self.lib.open_held(&lock)?;
                     let ctx = self.ctx();
-                    let branch = match &o.branch {
-                        Some(b) => b.clone(),
-                        None => {
-                            let b = format!("agent/{}/edit-{}", self.run, &o.version.to_hex()[..8]);
-                            let v = o.version;
-                            self.lib.run(&o.document, &mut repo, |r| {
-                                r.receive(BTreeMap::new(), &b, None, Some(v), &ctx, false)
-                            })?;
-                            o.branch = Some(b.clone());
-                            b
-                        }
-                    };
                     let message = args["message"].as_str().unwrap_or("Save").to_string();
-                    let at = self.lib.run(&o.document, &mut repo, |r| {
-                        r.commit(
+                    let (branch, at) = self.lib.run(&o.document, &mut repo, |r| {
+                        r.save_edit(
+                            &o.reference,
+                            o.version,
                             snap.objects.clone(),
                             snap.tree,
-                            &branch,
                             &ctx,
                             &message,
-                            None,
                         )
                     })?;
                     self.lib.persist(&lock, &mut repo)?;
                     o.version = at;
+                    o.reference.clone_from(&branch);
                     Ok(Outcome::json(json!({ "ref": branch, "at": at.to_hex(),
                         "next": "On your branch; propose_change asks for it to reach main." })))
                 }
@@ -453,7 +442,7 @@ impl LocalHost {
                     *self.opened.borrow_mut() = Some(Opened {
                         document: name.to_string(),
                         version,
-                        branch: None,
+                        reference: "main".into(),
                     });
                     Ok(Outcome::json(
                         json!({ "document": name, "version": head, "pages": 1,
@@ -492,16 +481,14 @@ impl LocalHost {
     }
 }
 
-/// The `export_document` arguments as the engine's PDF options; `marks`
-/// is the full set `paged export --marks` writes.
+/// The `export_document` arguments as the host's PDF options.
 fn pdf_options(args: &Value) -> Value {
-    let marks = args["marks"] == true;
-    let mut o = json!({
-        "standard": args["standard"].as_str().unwrap_or("pdf17"),
-        "cropMarks": marks, "registrationMarks": marks, "colorBars": marks, "pageInfo": marks,
-    });
+    let mut o = json!({ "marks": args["marks"] == true });
+    if let Some(s) = args["standard"].as_str() {
+        o["standard"] = json!(s);
+    }
     if let Some(p) = args["output_intent"].as_str() {
-        o["outputIntentProfile"] = json!(p);
+        o["outputIntent"] = json!(p);
     }
     if let Some(f) = args["flattener"].as_str() {
         o["flattener"] = json!(f);

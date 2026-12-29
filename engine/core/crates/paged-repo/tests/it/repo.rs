@@ -326,6 +326,35 @@ fn an_agent_proposes_on_its_own_branch_and_a_human_merges() {
     assert_eq!(repo.head("main"), Some(head));
 }
 
+/// A whole saved document replaces the version it was opened from, never one
+/// written to the branch since.
+#[test]
+fn a_saved_document_never_undoes_what_was_written_since_it_was_opened() {
+    let mut repo = local();
+    let main = snapshot_commit(&mut repo, &doc(noise(10_000, 1)), "main", &me()).unwrap();
+    let save = |repo: &mut Repo<MemoryStore>, opened: &str, base: Hash, seed: u64| {
+        let s = import(&doc(noise(10_000, seed)), "save").unwrap();
+        repo.save_edit(opened, base, s.objects, s.tree, &claude("r1"), "Save")
+    };
+    // From main: a branch of the run, started at the version opened.
+    let (branch, first) = save(&mut repo, "main", main, 2).unwrap();
+    assert_eq!(branch, format!("agent/r1/edit-{}", &main.to_hex()[..8]));
+    assert_eq!(repo.read_commit(&first).unwrap().parents, vec![main]);
+    assert_eq!(repo.head("main"), Some(main));
+    // The next save continues it.
+    let (same, second) = save(&mut repo, &branch, first, 3).unwrap();
+    assert_eq!(same, branch);
+    assert_eq!(repo.read_commit(&second).unwrap().parents, vec![first]);
+    // Another document opened from the first version is stale now.
+    let stale = save(&mut repo, &branch, first, 4);
+    assert!(matches!(stale, Err(Error::RefConflict { .. })), "{stale:?}");
+    assert_eq!(repo.head(&branch), Some(second));
+    // Main opened again starts another branch; the first keeps its work.
+    let (other, _) = save(&mut repo, "main", main, 5).unwrap();
+    assert_eq!(other, format!("{branch}-2"));
+    assert_eq!(repo.head(&branch), Some(second));
+}
+
 #[test]
 fn an_agent_commit_needs_provenance() {
     let mut repo = local();

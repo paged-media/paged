@@ -25,7 +25,7 @@ use crate::sync::reachable;
 use crate::{
     address, bundle_parts, decode, encode, import, merge_base, merge_trees, project, verify_chain,
     Actor, ActorKind, Commit, Error, EvidenceEntry, Hash, ImportedFrom, Kind, Policy, Provenance,
-    Refusal, Store, Tree,
+    RefKind, Refusal, Store, Tree,
 };
 
 /// Who is acting, when, and for whom if an agent. The host supplies the clock.
@@ -246,6 +246,74 @@ impl<S: Store> Repo<S> {
         imported_from: Option<ImportedFrom>,
     ) -> Result<Hash, Error> {
         let parent = self.store.get_ref(ref_name);
+        self.commit_over(
+            parent,
+            parent,
+            (objects, tree),
+            ref_name,
+            ctx,
+            message,
+            imported_from,
+        )
+    }
+
+    /// Keeps a whole document an agent edited from the version `base` of
+    /// `opened` (a ref or a version), and answers the branch it is on and
+    /// the new version. An agent's branch is continued; from anything else
+    /// a new branch of the agent's run starts at `base`.
+    ///
+    /// The document does not hold what others wrote to the branch since it
+    /// was opened, so its commit would undo that: it is refused with
+    /// [`Error::RefConflict`] instead.
+    pub fn save_edit(
+        &mut self,
+        opened: &str,
+        base: Hash,
+        objects: Objects,
+        tree: Hash,
+        ctx: &Ctx,
+        message: &str,
+    ) -> Result<(String, Hash), Error> {
+        let (branch, expected) = match RefKind::parse(opened) {
+            Ok(RefKind::Agent { .. }) => (opened.to_string(), Some(base)),
+            _ => {
+                let run = &ctx
+                    .provenance
+                    .as_ref()
+                    .ok_or(Refusal::MissingProvenance)?
+                    .run;
+                let first = format!("agent/{run}/edit-{}", &base.to_hex()[..8]);
+                let mut names =
+                    std::iter::once(first.clone()).chain((2..).map(|n| format!("{first}-{n}")));
+                let free = names.find(|n| self.store.get_ref(n).is_none());
+                (free.unwrap_or(first), None)
+            }
+        };
+        let at = self.commit_over(
+            expected,
+            Some(base),
+            (objects, tree),
+            &branch,
+            ctx,
+            message,
+            None,
+        )?;
+        Ok((branch, at))
+    }
+
+    /// Commits a tree with `parent` and moves `ref_name` to it from
+    /// `expected`.
+    #[allow(clippy::too_many_arguments)]
+    fn commit_over(
+        &mut self,
+        expected: Option<Hash>,
+        parent: Option<Hash>,
+        (mut objects, tree): (Objects, Hash),
+        ref_name: &str,
+        ctx: &Ctx,
+        message: &str,
+        imported_from: Option<ImportedFrom>,
+    ) -> Result<Hash, Error> {
         let commit = Commit {
             v: 1,
             parents: parent.into_iter().collect(),
@@ -258,9 +326,8 @@ impl<S: Store> Repo<S> {
         };
         let bytes = encode(&commit);
         let h = address(Kind::Commit, &bytes);
-        let mut objects = objects;
         objects.insert(h, (Kind::Commit, bytes));
-        self.receive(objects, ref_name, parent, Some(h), ctx, false)?;
+        self.receive(objects, ref_name, expected, Some(h), ctx, false)?;
         Ok(h)
     }
 
