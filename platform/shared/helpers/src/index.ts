@@ -238,6 +238,7 @@ export {
   holdDocument,
   type HeldDocument,
 } from "./held-document.ts";
+export { IS_MAC } from "./platform.ts";
 export { snapBypassHeld } from "./snap-bypass.ts";
 export { policyRefusal, type PolicyRefusal } from "./refusal.ts";
 export { isNotAmendable } from "./amend.ts";

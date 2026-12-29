@@ -44,7 +44,9 @@ import {
 } from "react";
 
 import {
+  confirmReplace,
   currentLibraryDocument,
+  documentSessionsOf,
   getLibrary,
   libraryVersion,
   nativeKey,
@@ -75,7 +77,7 @@ import {
   live,
 } from "../../document/live-bridge";
 import { downloadBytes } from "../../document/shell-file-saver";
-import { keepBefore } from "../../checkpoints/checkpoints";
+import { mayReplaceOpen } from "../../checkpoints/checkpoints";
 import { CheckpointTimeline } from "../../checkpoints/timeline";
 import { PAGED_FILE_SAVE_PAGED } from "../../commands/app/ids";
 import {
@@ -336,13 +338,26 @@ export function LibraryPanel() {
     };
   }, [library, current, version, tick, liveVersion]);
 
-  const open = async (entry: DocumentEntry, target = "main") => {
-    if (!library) return;
-    await openLibraryDocument(editor, entry, {
-      action: strings.t(M.opening, { name: entry.name }),
-      target,
-    });
+  const opening = (entry: DocumentEntry) => ({
+    action: strings.t(M.opening, { name: entry.name }),
+  });
+  const open = async (entry: DocumentEntry) => {
+    if (library) await openLibraryDocument(editor, entry, opening(entry));
   };
+
+  /** Show the document's newest version in the place of the one on screen:
+   *  `change` has just made it, and the open one was kept or asked about. */
+  const showNewest = (entry: DocumentEntry) =>
+    openLibraryDocument(editor, entry, {
+      ...opening(entry),
+      confirmed: true,
+      replace: true,
+    });
+  /** The replace question, before the library takes a version from
+   *  elsewhere: none of these keep a copy of what is open. */
+  const mayTake = async (entry: DocumentEntry) =>
+    (await documentSessionsOf(editor.scope).finish()) &&
+    (await confirmReplace(editor.scope, editor.client, opening(entry)));
 
   const act = (f: () => Promise<unknown>) => () => {
     f()
@@ -487,9 +502,14 @@ export function LibraryPanel() {
                 onRestore={(c, _label, n) =>
                   act(async () => {
                     // Editor ADR 1234 — what is open is kept first.
-                    await keepBefore(editor, strings.t(M.beforeRestore, { n }));
+                    const may = await mayReplaceOpen(
+                      editor,
+                      strings.t(M.beforeRestore, { n }),
+                      opening(current).action,
+                    );
+                    if (may === "stay") return;
                     await library.restore(current.id, c.hash);
-                    await open(current);
+                    await showNewest(current);
                   })()
                 }
                 onDownload={(c) =>
@@ -606,6 +626,7 @@ export function LibraryPanel() {
                   style={button}
                   title={strings.t(M.pullTitle)}
                   onClick={act(async () => {
+                    if (!(await mayTake(current))) return;
                     const r = await library.pull(
                       current.id,
                       await remoteFor(current),
@@ -613,7 +634,7 @@ export function LibraryPanel() {
                     setSyncNote(
                       r.changed ? strings.t(M.pulled) : strings.t(M.upToDate),
                     );
-                    if (r.changed) await open(current);
+                    if (r.changed) await showNewest(current);
                   })}
                 >
                   {strings.t(M.pull)}
@@ -849,8 +870,9 @@ export function LibraryPanel() {
                       style={button}
                       title={strings.t(M.mergeTitle)}
                       onClick={act(async () => {
+                        if (!(await mayTake(current))) return;
                         await library.mergeBranch(current.id, b);
-                        await open(current);
+                        await showNewest(current);
                       })}
                     >
                       {strings.t(M.merge)}

@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 4,
     "command": 1068,
-    "keybinding": 228,
+    "keybinding": 259,
     "menu": 747,
     "panel": 141,
     "tool": 123
@@ -5971,6 +5971,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+0→media.paged.doc.command.word.spaceBefore",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+0→paged.view.fitPage",
       "kind": "keybinding",
       "owner": "editor"
@@ -5979,6 +5984,11 @@
       "id": "keybinding:ctrl+1→paged.view.zoom100",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+=→media.paged.doc.command.word.subscript",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+=→paged.view.zoomIn",
@@ -6001,6 +6011,21 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+alt+1→media.paged.doc.command.word.heading1",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+2→media.paged.doc.command.word.heading2",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+3→media.paged.doc.command.word.heading3",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+alt+[→paged.edit.selectBelow",
       "kind": "keybinding",
       "owner": "editor"
@@ -6009,6 +6034,26 @@
       "id": "keybinding:ctrl+alt+]→paged.edit.selectAbove",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+alt+c→media.paged.doc.command.word.copyFormat",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+d→media.paged.doc.command.word.endnote",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+f→media.paged.doc.command.word.footnote",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+alt+m→media.paged.doc.command.review.newComment",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+alt+p→paged.insert.newPage",
@@ -6026,6 +6071,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+alt+v→media.paged.doc.command.word.pasteFormat",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+arrowdown→media.paged.slide.command.moveSlideDown",
       "kind": "keybinding",
       "owner": "media.paged.slide"
@@ -6039,6 +6089,11 @@
       "id": "keybinding:ctrl+a→paged.edit.selectAll",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+b→media.paged.doc.command.word.bold",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+b→paged.text.bold",
@@ -6071,6 +6126,16 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+enter→media.paged.doc.command.word.pageBreak",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+e→media.paged.doc.command.word.alignCenter",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+f6→paged.document.next",
       "kind": "keybinding",
       "owner": "editor"
@@ -6086,6 +6151,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+g→paged.edit.goTo",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+g→paged.object.group",
       "kind": "keybinding",
       "owner": "editor"
@@ -6096,7 +6166,22 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+i→media.paged.doc.command.word.italic",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+i→paged.text.italic",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+j→media.paged.doc.command.word.justify",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+j→paged.edit.goTo",
       "kind": "keybinding",
       "owner": "editor"
     },
@@ -6106,9 +6191,19 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+l→media.paged.doc.command.word.alignLeft",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+l→paged.object.lock",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+m→media.paged.doc.command.word.increaseIndent",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+m→media.paged.slide.command.newSlide",
@@ -6131,9 +6226,24 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+r→media.paged.doc.command.word.alignRight",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+r→media.paged.sheet.command.fillRight",
       "kind": "keybinding",
       "owner": "media.paged.sheet"
+    },
+    {
+      "id": "keybinding:ctrl+shift+<→media.paged.doc.command.word.shrinkFont",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+>→media.paged.doc.command.word.growFont",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+shift+[→paged.object.sendToBack",
@@ -6146,9 +6256,24 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+shift+a→media.paged.doc.command.word.allCaps",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+shift+c→media.paged.slide.command.copyFormat",
       "kind": "keybinding",
       "owner": "media.paged.slide"
+    },
+    {
+      "id": "keybinding:ctrl+shift+d→media.paged.doc.command.word.doubleUnderline",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+e→media.paged.doc.command.review.toggleTrackChanges",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+shift+f6→paged.document.previous",
@@ -6159,6 +6284,26 @@
       "id": "keybinding:ctrl+shift+g→paged.object.ungroup",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+shift+h→media.paged.doc.command.word.hidden",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+k→media.paged.doc.command.word.smallCaps",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+l→media.paged.doc.command.word.bullets",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
+      "id": "keybinding:ctrl+shift+m→media.paged.doc.command.word.decreaseIndent",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+shift+m→media.paged.doc.command.word.increaseIndent",
@@ -6186,9 +6331,19 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:ctrl+space→media.paged.doc.command.word.clearCharacter",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
+    },
+    {
       "id": "keybinding:ctrl+s→paged.file.savePaged",
       "kind": "keybinding",
       "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+u→media.paged.doc.command.word.underline",
+      "kind": "keybinding",
+      "owner": "media.paged.doc"
     },
     {
       "id": "keybinding:ctrl+u→paged.text.underline",

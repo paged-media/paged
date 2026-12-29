@@ -41,10 +41,16 @@
 // used to do nothing at all: a frame pulled out on top of the one the
 // user aimed at would have been worse.)
 
-import type {
-  CanvasPointerEvent,
-  GestureHandler,
-  PagedEditor,
+import {
+  pressSelection,
+  sameStream,
+  selectionEnds,
+  selectionFrom,
+  textPlaceOf,
+  type CanvasPointerEvent,
+  type GestureHandler,
+  type PagedEditor,
+  type TextPlace,
 } from "@paged-media/shell";
 
 import { createDrawPress, drawnBox, sizeOf } from "./draw-press";
@@ -118,14 +124,17 @@ export function createTypeHandler(): GestureHandler {
   let onText: Promise<boolean> | null = null;
   let turn = 0;
   let overExistingText = false;
-  /** The story offset under the press, when it landed on text. */
-  let anchor: { storyId: string; offset: number } | null = null;
+  /** The place under the press, when it landed on text: in the story's
+   *  body, or in a table cell's own text. With Shift, the end of the held
+   *  selection that stays. */
+  let anchor: TextPlace | null = null;
   /** One hit test at a time while a text range is dragged; the latest
    *  pointer waits for it. */
   let rangeBusy = false;
   let rangePending: CanvasPointerEvent | null = null;
 
-  /** Extend the text range to the offset under `e` (same story). */
+  /** Extend the text range to the offset under `e` (the same story, or the
+   *  same cell). */
   const extendRange = (e: CanvasPointerEvent): void => {
     if (!paged || !anchor || !e.pageId || !e.pagePoint) return;
     if (rangeBusy) {
@@ -142,16 +151,11 @@ export function createTypeHandler(): GestureHandler {
       })
       .then((reply) => {
         if (anchor !== from || reply.kind !== "hitResult") return;
-        const hit = reply.payload;
-        if (hit.storyId !== from.storyId || hit.offsetWithinStory == null)
-          return;
-        const to = hit.offsetWithinStory;
-        editor.contentSelection.setContentSelection({
-          storyId: from.storyId,
-          start: Math.min(from.offset, to),
-          end: Math.max(from.offset, to),
-          affinity: false,
-        });
+        const to = textPlaceOf(reply.payload);
+        if (!to || !sameStream(from, to)) return;
+        editor.contentSelection.setContentSelection(
+          selectionFrom(from, from.offset, to.offset),
+        );
       })
       .catch(() => {})
       .then(() => {
@@ -190,6 +194,8 @@ export function createTypeHandler(): GestureHandler {
       // only an existing TEXT frame is the case we decline.
       const { client } = paged;
       const mine = turn;
+      const extend = e.modifiers.shift;
+      const held = paged.contentSelection.contentSelection;
       onText = (async () => {
         try {
           const reply = await client.send({
@@ -203,11 +209,13 @@ export function createTypeHandler(): GestureHandler {
           if (reply.kind !== "hitResult" || !reply.payload.element)
             return false;
           if (turn !== mine) return true;
-          const hit = reply.payload;
           overExistingText = true;
           press.cancel();
-          if (hit.storyId && hit.offsetWithinStory != null)
-            anchor = { storyId: hit.storyId, offset: hit.offsetWithinStory };
+          const place = textPlaceOf(reply.payload);
+          if (place) {
+            const from = selectionEnds(pressSelection(held, place, extend));
+            anchor = { ...place, offset: from.anchor };
+          }
           return true;
         } catch {
           // No answer — treat the canvas as empty. Refusing to create on

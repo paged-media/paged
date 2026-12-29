@@ -37,6 +37,7 @@ import {
   useEditContextStack,
   tableCellElementId,
   type PagedEditor,
+  type PlaceDropPayload,
   type TableCellSelection,
   AI_ASK_COMMAND,
   openAssistant,
@@ -714,6 +715,22 @@ export function registerCanvasCommands({
       problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
       return run(paged);
     };
+  // IMG-2 — Place's errors (a file it cannot read) are reported where the
+  // user sees them, not only into a panel nobody has open. A pasted picture
+  // takes this path too (ADR 231).
+  const place = (p: PagedEditor, dropped?: PlaceDropPayload) => {
+    problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
+    return placeImage(
+      p,
+      (severity, message) => {
+        insertReport(severity, message);
+        if (severity === "error") {
+          void registries.commands.invoke("paged.panel.show.paged.problems");
+        }
+      },
+      dropped,
+    );
+  };
   const insertCommands = buildInsertCommands({
     deletePage: freshInsert((p) => requestDeletePages(p, insertReport)),
     textFrame: freshInsert((p) => insertTextFrame(p, insertReport)),
@@ -722,21 +739,7 @@ export function registerCanvasCommands({
     line: freshInsert((p) => insertLine(p, insertReport)),
     table: (p, payload) =>
       freshInsert((q) => insertTable(q, insertReport, tableSizeOf(payload)))(p),
-    // IMG-2 — Place's errors (a file it cannot read) are reported where
-    // the user sees them, not only into a panel nobody has open.
-    placeImage: (p, dropped) => {
-      problemsSink.clear(INSERT_DIAGNOSTIC_SOURCE);
-      return placeImage(
-        p,
-        (severity, message) => {
-          insertReport(severity, message);
-          if (severity === "error") {
-            void registries.commands.invoke("paged.panel.show.paged.problems");
-          }
-        },
-        dropped,
-      );
-    },
+    placeImage: place,
     // Editor ADR 313 — Generate Image into any image frame; the service
     // is read when the command runs (it is set in another effect).
     generateImage: (p, payload) => {
@@ -849,7 +852,8 @@ export function registerCanvasCommands({
       });
     },
     system: browserClipboard(),
-    deleteSelection: () => deleteSelection(objectDeps),
+    deleteItems: (ids) => deleteSelection(objectDeps, ids),
+    placeImage: place,
     compat: (losses) =>
       recordCompatReport(scope, {
         id: "paged.clipboard|paste",

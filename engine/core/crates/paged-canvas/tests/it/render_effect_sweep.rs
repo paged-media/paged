@@ -1861,6 +1861,33 @@ fn text_cases(c: &mut Vec<Case>) {
             cell: None,
         }
     }));
+    // The second half of a paste: the formatting of a copy put on the same
+    // letters. The copy is taken while they have a size of their own.
+    c.push(paints("FormatInsertedText", "text", |m| {
+        let (story_id, _) = biggest_story(m);
+        let sized = m.apply_mutation(&Mutation::SetElementProperty {
+            element_id: ElementId::StoryRange {
+                story_id: story_id.clone(),
+                start: 0,
+                end: 6,
+                cell: None,
+                paragraph: None,
+            },
+            path: PropertyPath::CharacterFontSize,
+            value: Value::Length(Some(48.0)),
+        });
+        sized.expect("the letters take a size");
+        let (_, formatting) = m
+            .export_text(&story_id, None, 0, 6)
+            .expect("the story's first letters copy");
+        m.undo().expect("the size is taken back");
+        Mutation::FormatInsertedText {
+            story_id,
+            offset: 0,
+            formatting,
+            cell: None,
+        }
+    }));
     c.push(paints("DeleteRange", "text", |m| {
         let (story_id, chars) = biggest_story(m);
         assert!(chars > 10, "story too short to delete a visible range from");

@@ -79,21 +79,16 @@ function selectAllHarness(opts: {
   editContext?: { type: string } | null;
   noDocument?: boolean;
   tree?: ReturnType<typeof spread>[];
-  paragraphEnd?: number | null;
+  storyEnd?: number | null;
 }) {
   const fake = scriptedFake(
     { tree: opts.tree },
     {
       reply: (m) =>
-        m.kind === "requestParagraphBounds"
+        m.kind === "requestCaretNav"
           ? {
-              kind: "paragraphBoundsResult",
-              payload: {
-                bounds:
-                  opts.paragraphEnd == null
-                    ? null
-                    : { start: 0, end: opts.paragraphEnd },
-              },
+              kind: "caretNavResult",
+              payload: { offset: opts.storyEnd ?? null },
             }
           : undefined,
     },
@@ -178,7 +173,7 @@ describe("Select all", () => {
     const h = selectAllHarness({
       tree,
       caret: { storyId: "uS", start: 4, end: 4 },
-      paragraphEnd: 57,
+      storyEnd: 57,
     });
     await h.invoke();
     expect(h.caret()).toEqual({

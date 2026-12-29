@@ -157,17 +157,18 @@ export const WORD_COMMAND = {
 } as const;
 export type WordCommandName = keyof typeof WORD_COMMAND;
 
-/**
- * The shortcuts. A table the surface gate reads through the loop that
- * registers it (`contributeWordKeys`). `list: true` binds only while the
- * caret's paragraph is a list item (Tab and Shift+Tab are a tab and focus
- * otherwise).
- */
-export const WORD_KEYS: ReadonlyArray<{
+/** One shortcut. `list: true` binds only while the caret's paragraph is a
+ *  list item (Tab and Shift+Tab are a tab and focus otherwise); `on` names
+ *  the one platform that has the key. */
+interface WordKey {
   key: string;
   command: string;
   list?: boolean;
-}> = [
+  on?: "mac" | "pc";
+}
+
+/** Word for Mac's shortcuts. */
+const MAC_KEYS: readonly WordKey[] = [
   { key: "cmd+b", command: WORD_COMMAND.bold },
   { key: "cmd+i", command: WORD_COMMAND.italic },
   { key: "cmd+u", command: WORD_COMMAND.underline },
@@ -182,8 +183,6 @@ export const WORD_KEYS: ReadonlyArray<{
   { key: "cmd+r", command: WORD_COMMAND.alignRight },
   { key: "cmd+j", command: WORD_COMMAND.justify },
   { key: "cmd+0", command: WORD_COMMAND.spaceBefore },
-  { key: "ctrl+shift+m", command: WORD_COMMAND.increaseIndent },
-  { key: "cmd+shift+m", command: WORD_COMMAND.decreaseIndent },
   { key: "cmd+alt+1", command: WORD_COMMAND.heading1 },
   { key: "cmd+alt+2", command: WORD_COMMAND.heading2 },
   { key: "cmd+alt+3", command: WORD_COMMAND.heading3 },
@@ -205,6 +204,25 @@ export const WORD_KEYS: ReadonlyArray<{
   { key: "alt+f9", command: WORD_COMMAND.toggleFieldCodes },
 ];
 
+/**
+ * The shortcuts, a table the surface gate reads through the loop that
+ * registers it (`contributeWord`): each Cmd key and the same key on Ctrl,
+ * Word for Windows' (without them Ctrl+R reloads the page). The indents are
+ * the exception: Ctrl+Shift+M indents in Word for Mac and takes the indent
+ * back in Word for Windows, so each platform has its own two keys.
+ */
+export const WORD_KEYS: readonly WordKey[] = [
+  ...MAC_KEYS,
+  ...MAC_KEYS.filter((k) => k.key.startsWith("cmd+")).map((k) => ({
+    key: k.key.replace("cmd+", "ctrl+"),
+    command: k.command,
+  })),
+  { key: "ctrl+shift+m", command: WORD_COMMAND.increaseIndent, on: "mac" },
+  { key: "cmd+shift+m", command: WORD_COMMAND.decreaseIndent, on: "mac" },
+  { key: "ctrl+m", command: WORD_COMMAND.increaseIndent, on: "pc" },
+  { key: "ctrl+shift+m", command: WORD_COMMAND.decreaseIndent, on: "pc" },
+];
+
 /** The host's Find & Replace commands (editor ADR 303). */
 export const HOST_FIND = {
   find: "paged.edit.find",
@@ -214,13 +232,14 @@ export const HOST_FIND = {
 
 /**
  * Word's find keys, scoped to a Word document like the rest, naming the
- * host's commands: Cmd+H Replace, Cmd+G Go To (which inside a Word
- * document takes the key from the host's Group). Cmd+F needs no binding
- * here: the host's own Cmd+F already runs Find in every document.
+ * host's commands: Cmd+H Replace, Cmd+G and Ctrl+G Go To (which inside a
+ * Word document take the key from the host's Group). Cmd+F and Ctrl+H need
+ * no binding here: the host's own run Find and Replace in every document.
  */
 export const WORD_HOST_KEYS: ReadonlyArray<{ key: string; command: string }> = [
   { key: "cmd+h", command: HOST_FIND.replace },
   { key: "cmd+g", command: HOST_FIND.goTo },
+  { key: "ctrl+g", command: HOST_FIND.goTo },
 ];
 
 /** The character paths Copy formatting carries. */

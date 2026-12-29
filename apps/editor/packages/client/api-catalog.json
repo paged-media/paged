@@ -4,7 +4,7 @@
   "protocol": 93,
   "counts": {
     "clientMembers": 135,
-    "wireKinds": 85,
+    "wireKinds": 83,
     "exports": 117
   },
   "wireKinds": [
@@ -33,8 +33,6 @@
     "hostObjectsResult",
     "labelStep",
     "loadDocument",
-    "mutate",
-    "mutateCoalesced",
     "newBlankDocument",
     "openAsTemplate",
     "redo",

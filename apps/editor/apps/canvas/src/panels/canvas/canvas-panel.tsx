@@ -31,6 +31,8 @@ import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import {
   useCanvasClient,
   useCamera,
+  pressSelection,
+  textPlaceOf,
   useContentSelection,
   useDocument,
   useInstrumentation,
@@ -59,7 +61,6 @@ import type {
   GesturePressResult,
   PressTarget,
   SelectionMode,
-  TextCellAddr,
 } from "@paged-media/client";
 import { onDocumentChange, type CanvasClient } from "@paged-media/client";
 import { ViewportCanvas } from "../../ui/ViewportCanvas";
@@ -67,6 +68,7 @@ import { EmptyCanvas } from "./empty-canvas";
 import { useGestureSpine } from "../../ui/useGestureSpine";
 import { cellAabb } from "../tables/cell-geometry";
 import { useCellRangeKeys } from "./cell-range-keys";
+import { useCellFollowsCaret } from "./use-cell-follows-caret";
 
 export function CanvasPanel(_props: PanelProps) {
   // Phase 2 — the gesture spine. `toolGesture` is non-null only while
@@ -113,10 +115,12 @@ export function CanvasPanel(_props: PanelProps) {
     pathEditMode,
     pathEditSession,
   } = useSelection();
-  const { contentSelection, setContentSelection } = useContentSelection();
+  const { contentSelection, contentSelectionRef, setContentSelection } =
+    useContentSelection();
   const tableSelection = useOptionalTableSelection();
   // Direct Layout 09.22 — Shift+arrows grow a cell range.
   useCellRangeKeys();
+  useCellFollowsCaret();
   const { fps, gpuActive, layoutCacheStats } = useInstrumentation();
   const { hitSelection, setHitSelection } = useOverlaySignals();
   // WP4.4 — the Align panel's scope and key object (a click sets the key).
@@ -419,36 +423,20 @@ export function CanvasPanel(_props: PanelProps) {
         setContentSelection(null);
         return;
       }
-      // Text tool — click on text → caret at offset.
-      if (
-        s &&
-        s.hit.storyId &&
-        s.hit.offsetWithinStory !== null &&
-        s.hit.offsetWithinStory !== undefined
-      ) {
-        // W2.11 (tables v2) — a Type-tool click that lands inside a
-        // table cell carries the hit's `tableContext`; the engine
-        // already reports `offsetWithinStory` CELL-LOCAL for an in-cell
-        // hit (proven by the cell-text probe), so we ride the v35 `cell`
-        // qualifier on the selection. The round-tripping setter posts it
-        // to the worker (caret + selection geometry resolve IN the cell)
-        // and `useTextEditing` forwards it onto every insert/delete, so
-        // typing edits the cell's stream. A non-table hit leaves `cell`
-        // undefined — body addressing, byte-identical to before.
-        const tc = s.hit.tableContext ?? null;
-        const cell: TextCellAddr | undefined = tc
-          ? { tableId: tc.tableId, row: tc.row, col: tc.col }
-          : undefined;
-        setContentSelection({
-          storyId: s.hit.storyId,
-          start: s.hit.offsetWithinStory,
-          end: s.hit.offsetWithinStory,
-          affinity: false,
-          cell,
-        });
-      } else {
-        setContentSelection(null);
-      }
+      // Text tool: a click on text puts the caret there, a Shift+click
+      // extends the selection to it. Inside a table cell the place is in
+      // the cell's own text (its offset counts there), and every insert and
+      // deletion that follows carries that cell.
+      const place = s ? textPlaceOf(s.hit) : null;
+      setContentSelection(
+        place
+          ? pressSelection(
+              contentSelectionRef.current,
+              place,
+              modifiers?.shift === true,
+            )
+          : null,
+      );
     },
     [
       activeTool,
@@ -460,6 +448,7 @@ export function CanvasPanel(_props: PanelProps) {
       tableSelection,
       setActiveGroup,
       directSelect,
+      contentSelectionRef,
       setContentSelection,
       setElementGeometry,
       setElementSelection,

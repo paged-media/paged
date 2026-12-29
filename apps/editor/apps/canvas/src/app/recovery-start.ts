@@ -38,6 +38,7 @@ import {
 import {
   attachRecovery,
   flagCodec,
+  recoveryUnavailable,
   storedSetting,
   type EditorScope,
   type RecoveryClose,
@@ -82,9 +83,10 @@ function browserPlatform(): RecoveryPlatform {
 
 /**
  * Begin `scope`'s recovery session and offer what crashed sessions left.
- * Resolves to the clean close, or null when no journal is kept (switched
- * off, no Web Locks, no origin-private file system, or the storage
- * refused). Never throws.
+ * Resolves to the clean close, or null when no journal is kept: switched
+ * off, or the browser does not let it (no Web Locks, no origin-private file
+ * system, the storage refused), which the editor then says when there is
+ * unsaved work. Never throws.
  */
 export async function startRecovery(
   scope: EditorScope,
@@ -94,7 +96,10 @@ export async function startRecovery(
   if (!RECOVERY_SETTING.read(scope)) return null;
   // Without locks a live editor in another tab would read as crashed:
   // keeping no journal is the safe answer.
-  if (!platform.liveness || !platform.fs) return null;
+  if (!platform.liveness || !platform.fs) {
+    recoveryUnavailable(scope);
+    return null;
+  }
   let journal: RecoveryJournal;
   try {
     journal = new RecoveryJournal(await platform.fs(), {
@@ -102,10 +107,12 @@ export async function startRecovery(
     });
   } catch (err) {
     console.warn("recovery: no journal:", err);
+    recoveryUnavailable(scope);
     return null;
   }
   return begin(scope, journal, identify).catch((err: unknown) => {
     console.warn("recovery: the journal did not start:", err);
+    recoveryUnavailable(scope);
     return null;
   });
 }

@@ -444,9 +444,19 @@ export {
   pinToPage,
   useContentSelection,
   useOptionalContentSelection,
+  type HeldFormat,
   type PagePin,
   type TypingStyle,
 } from "./state/content-selection-context";
+export { textEnd } from "./state/history-caret";
+export {
+  pressSelection,
+  sameStream,
+  selectionEnds,
+  selectionFrom,
+  textPlaceOf,
+  type TextPlace,
+} from "./state/selection-ends";
 export {
   StoryRangeProvider,
   unconvertedStoryRange,
@@ -869,6 +879,7 @@ export {
   confirmDiscard,
   confirmClose,
   confirmReplace,
+  resolveContexts,
   isReplaceDeclined,
   replaceConfirmText,
   replaceDeclinedError,
@@ -1016,33 +1027,8 @@ export {
   type PickerImporter,
   type PickerType,
 } from "./state/picker-types";
-// Editor ADR 1204 — the recovery journal, as an editor uses it.
-export {
-  attachRecovery,
-  recoveryCloseFor,
-  discardCheckpoint,
-  postponeCheckpoint,
-  purgeCheckpoints,
-  recoveryAttached,
-  recoveryOffers,
-  recoveryPoint,
-  restoreCheckpoint,
-  savedVersionOf,
-  writeCheckpoint,
-  type RecoveryAttachment,
-  type RecoveryClose,
-  type RecoveryOffers,
-  type RecoveryPoint,
-  type RecoveryPointView,
-  type SavedVersion,
-} from "./state/recovery";
-export {
-  EVERY_OPS as RECOVERY_EVERY_OPS,
-  IDLE_MS as RECOVERY_IDLE_MS,
-  MIN_INTERVAL_MS as RECOVERY_MIN_INTERVAL_MS,
-  RecoveryController,
-} from "./state/recovery-controller";
-export { RecoveryPrompt } from "./chrome/RecoveryPrompt";
+// Editor ADR 1204 — the recovery journal, as an editor uses it (recovery.ts).
+export * from "./recovery";
 export {
   CanvasContextMenu,
   closeCanvasContextMenu,
@@ -1775,8 +1761,19 @@ export {
   type UnpreparedAnswer,
 } from "./state/unprepared";
 export { UnpreparedDialog } from "./chrome/file-dialogs/UnpreparedDialog";
+// Editor ADR 1250, amendment 4 — the library holds a newer version of the
+// document than the one that was opened.
+export {
+  LIBRARY_MOVED_QUESTION,
+  type LibraryMovedAnswer,
+  type LibraryMovedRequest,
+  type PendingLibraryMoved,
+} from "./state/library-moved";
 export { SaveWorkingCopyDialog } from "./chrome/file-dialogs/SaveWorkingCopyDialog";
-export { FileConflictDialog } from "./chrome/file-dialogs/FileConflictDialog";
+export {
+  FileConflictDialog,
+  LibraryMovedDialog,
+} from "./chrome/file-dialogs/conflict-dialogs";
 
 export {
   attachFileSource,
@@ -1801,6 +1798,7 @@ export {
   setCurrentLibraryRef,
   setLibrary,
   subscribeLibrary,
+  type LibraryCommit,
 } from "./state/library-document";
 
 export {

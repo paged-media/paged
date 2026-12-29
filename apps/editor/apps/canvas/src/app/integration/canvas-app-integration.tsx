@@ -52,6 +52,7 @@ import { useOutputWatch } from "../../panels/output/export-center/sources";
 import { useHostWiring } from "./use-host-wiring";
 import { useJournalWiring } from "./use-journal-wiring";
 import { useActivePage } from "./use-active-page";
+import { useCaretInView } from "./use-caret-in-view";
 import { useTextReveal } from "./use-text-reveal";
 import { usePageGoTo } from "./use-page-go-to";
 import { usePageNavigator } from "./use-page-navigator";
@@ -189,6 +190,7 @@ export function CanvasAppIntegration() {
     setContentSelection,
     navigateCamera,
   });
+  useCaretInView({ handle, viewportSize, setCamera, cameraDestination });
   usePageGoTo({ client, peekViewportSize, handle, pages, navigateCamera });
   usePageNavigator({
     instance,

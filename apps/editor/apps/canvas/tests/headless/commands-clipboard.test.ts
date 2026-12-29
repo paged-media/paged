@@ -33,6 +33,8 @@ import {
   covers,
   gestureFixture,
   GESTURE_TARGETS as T,
+  stubGlobal,
+  unstubAllGlobals,
 } from "@paged-media/test-kit";
 import { dumpDiff } from "@paged-media/test-kit/headless";
 
@@ -42,6 +44,7 @@ import { createHeadlessEditor, type HeadlessEditor } from "./harness";
 let ed: HeadlessEditor | null = null;
 afterEach(async () => {
   pageItemClipboard.set(null);
+  unstubAllGlobals();
   await ed?.dispose();
   ed = null;
 });
@@ -87,6 +90,30 @@ async function box(
     ys.push(t[1] * x + t[3] * y + t[5]);
   }
   return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
+}
+
+/** One pixel of PNG. */
+const PIXEL = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+/** Another application copied a picture (the browser says it is 100 × 50
+ *  pixels). */
+function screenshot(e: HeadlessEditor): void {
+  Object.assign(e.hostApp.systemClipboard, {
+    text: "",
+    html: "",
+    svg: "",
+    image: { bytes: PIXEL, mimeType: "image/png" },
+  });
+  stubGlobal("createImageBitmap", async () => ({
+    width: 100,
+    height: 50,
+    close: () => undefined,
+  }));
 }
 
 describe("SH-201 (UX audit F-28): the page-item clipboard", () => {
@@ -137,6 +164,22 @@ describe("SH-201 (UX audit F-28): the page-item clipboard", () => {
     expect(pasted.kind).toBe("rectangle");
     const now = await box(e, pasted);
     for (let i = 0; i < 4; i++) expect(now[i]).toBeCloseTo(where[i], 2);
+  });
+
+  test("Cut deletes what it copied, whatever is selected by the time the copy is done", async () => {
+    covers("command:paged.edit.cut");
+    const e = await targets();
+    await e.select([T.frame.id]);
+    const rects = await keysOf(e, "rectangle");
+    const cut = e.invoke("paged.edit.cut");
+    // The user clicks another object while the copy is still written.
+    await e.select([T.group.id]);
+    await cut;
+    await e.idle();
+    expect(await keysOf(e, "rectangle")).toEqual(
+      rects.filter((k) => k !== "rectangle:uframe"),
+    );
+    expect(e.state.selection.elementSelection).toEqual([T.group.id]);
   });
 
   test("Duplicate (Alt+Shift+Cmd+D) steps 12 pt right and down, one undo step", async () => {
@@ -197,6 +240,71 @@ describe("SH-201 (UX audit F-28): the page-item clipboard", () => {
     await e.invoke("paged.edit.paste");
     await e.idle();
     expect((await keysOf(e, "rectangle")).length).toBe(rects.length + 1);
+  });
+
+  test("a screenshot copied since pastes as a placed picture at the centre of the view, one undo step, not our older copy", async () => {
+    covers("command:paged.edit.paste");
+    const e = await targets();
+    await e.select([T.group.id]);
+    await e.invoke("paged.edit.copy");
+    screenshot(e);
+    const before = await e.dump();
+    const groups = await keysOf(e, "group");
+    const steps = (await e.client.undoLog()).undoLen;
+    await e.invoke("paged.edit.paste");
+    await e.idle();
+    expect(e.problems()).toEqual([]);
+    expect(await keysOf(e, "group")).toEqual(groups);
+    const [placed] = e.state.selection.elementSelection;
+    const [facts] = await e.client.elementGeometry([placed!]);
+    expect(facts!.hasImage).toBe(true);
+    const b = await box(e, placed);
+    expect([b[3] - b[1], b[2] - b[0]]).toEqual([100, 50]);
+    expect((b[1] + b[3]) / 2).toBeCloseTo(600, 0);
+    expect((b[0] + b[2]) / 2).toBeCloseTo(400, 0);
+    expect((await e.client.undoLog()).undoLen).toBe(steps + 1);
+    await e.invoke("paged.editor.undo");
+    await e.idle();
+    expect(dumpDiff(before, await e.dump())).toEqual([]);
+  });
+
+  test("a clipboard that holds something the editor cannot paste says so; our older copy stays out of it", async () => {
+    covers("command:paged.edit.paste");
+    const e = await targets();
+    await e.select([T.frame.id]);
+    await e.invoke("paged.edit.copy");
+    e.hostApp.systemClipboard.text = "";
+    e.hostApp.systemClipboard.html = "<img src='file:///somewhere.pdf'>";
+    e.hostApp.systemClipboard.svg = "";
+    const before = await e.dump();
+    await e.invoke("paged.edit.paste");
+    await e.idle();
+    expect(dumpDiff(before, await e.dump())).toEqual([]);
+    expect(e.problems().map((p) => p.message)).toEqual([
+      "Paste: the clipboard holds something that cannot be pasted here.",
+    ]);
+  });
+
+  test("a copy the browser would not write is newer than the text on the clipboard, until the user has been elsewhere", async () => {
+    covers("command:paged.edit.paste");
+    const e = await targets();
+    e.hostApp.systemClipboard.text = "Copied long ago";
+    e.hostApp.systemClipboard.readOnly = true;
+    await e.select([T.frame.id]);
+    await e.invoke("paged.edit.copy");
+    const rects = await keysOf(e, "rectangle");
+    const frames = await keysOf(e, "textFrame");
+    await e.invoke("paged.edit.paste");
+    await e.idle();
+    expect((await keysOf(e, "rectangle")).length).toBe(rects.length + 1);
+    expect(await keysOf(e, "textFrame")).toEqual(frames);
+
+    // Another application was in front: its copy is as likely the newest.
+    globalThis.dispatchEvent(new Event("blur"));
+    e.hostApp.systemClipboard.text = "Copied there";
+    await e.invoke("paged.edit.paste");
+    await e.idle();
+    expect((await keysOf(e, "textFrame")).length).toBe(frames.length + 1);
   });
 
   test("nothing selected: Copy does not apply; with a caret the keys are the text's", async () => {

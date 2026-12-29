@@ -102,6 +102,7 @@ describe("Find & Replace commands (editor ADR 303)", () => {
     covers("keybinding:cmd+alt+f→paged.edit.replace");
     covers("keybinding:ctrl+h→paged.edit.replace");
     covers("keybinding:cmd+j→paged.edit.goTo");
+    covers("keybinding:ctrl+j→paged.edit.goTo");
     const { e } = await withText();
     const store = findStoreOf(e.editor.scope);
     expect(await e.press("cmd+f")).toBe(true);
@@ -113,7 +114,10 @@ describe("Find & Replace commands (editor ADR 303)", () => {
     store.set({ ...store.get(), dialog: false, goTo: false });
     expect(await e.press("ctrl+h")).toBe(true);
     expect(store.get().dialog).toBe(true);
-    expect(await e.press("cmd+j")).toBe(true);
-    expect(store.get().goTo).toBe(true);
+    for (const key of ["cmd+j", "ctrl+j"]) {
+      store.set({ ...store.get(), goTo: false });
+      expect(await e.press(key)).toBe(true);
+      expect(store.get().goTo).toBe(true);
+    }
   });
 });

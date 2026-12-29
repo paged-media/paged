@@ -44,6 +44,7 @@ export {
   type DocumentEntry,
   type EvidenceInfo,
   type LibraryOptions,
+  type LibrarySave,
   type WasmRepository,
 } from "./library.ts";
 export { connectLibrary, serveLibrary, type LibraryClient } from "./rpc.ts";

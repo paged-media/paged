@@ -54,7 +54,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import "../../src/app/strings";
 import { registerHostControls } from "../../src/control-bar/contributions";
 import { BASELINE_BRACKET_OVERLAY } from "../../src/control-bar/text/leading";
-import { insertAt } from "../../src/ui/useTextEditing";
+import { insertAt } from "../../src/ui/text-editing/text-edits";
 import { apply, newestStory, type SceneBuilder } from "../panels/fixtures";
 import { mountPanel, unmountAll, type PanelHarness } from "../panels/harness";
 

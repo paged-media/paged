@@ -1041,6 +1041,34 @@ const TEXT_PROBES: Probe[] = [
         : null,
   },
   {
+    op: "formatInsertedText",
+    build: async ({ page, fx }) => {
+      const storyId = fx.firstStory?.selfId;
+      if (!storyId || fx.firstStory!.characterCount < 2) return null;
+      const formatting = await page.evaluate(async (sid) => {
+        const { client } = (
+          globalThis as unknown as {
+            __canvas: {
+              client: {
+                send: (m: unknown) => Promise<{
+                  payload: { formatting?: string | null };
+                }>;
+              };
+            };
+          }
+        ).__canvas;
+        const r = await client.send({
+          kind: "exportText",
+          payload: { storyId: sid, start: 0, end: 1, cell: null },
+        });
+        return r.payload.formatting ?? null;
+      }, storyId);
+      return formatting
+        ? { op: "formatInsertedText", args: { storyId, offset: 0, formatting } }
+        : null;
+    },
+  },
+  {
     op: "applyStyle",
     build: async ({ page, fx }) => {
       // v28 shape: a named style ref + scope (range attributes go

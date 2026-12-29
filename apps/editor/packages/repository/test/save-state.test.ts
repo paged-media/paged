@@ -74,6 +74,15 @@ test("saving, then syncing to the file, then synced", () => {
   assert.equal(s.missed, null);
 });
 
+test("a save called off before it wrote is as if it had not begun", () => {
+  const before = run([opened, { type: "dirty", dirty: true }]);
+  const after = run(
+    [{ type: "save-started", at: 2 }, { type: "save-canceled" }],
+    before,
+  );
+  assert.deepEqual(after, before);
+});
+
 test("UXI-T67: the local commit landed, the write-back failed: not synced, never synced", () => {
   const s = run([
     opened,

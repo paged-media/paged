@@ -39,12 +39,15 @@ import { useEffect } from "react";
 
 import type { CheckpointEntry, CheckpointKind } from "@paged-media/repository";
 import {
+  confirmReplace,
   createEmitter,
   currentLibraryDocument,
+  documentSessionsOf,
   getLibrary,
   scoped,
   operationFeedbackOf,
   openLibraryDocument,
+  resolveContexts,
   useEditorScope,
   usePaged,
   type EditorScope,
@@ -142,6 +145,31 @@ export async function keepCheckpointReported(
   }
 }
 
+/** Bring what is still being edited into the open document (a typed field, a
+ *  plugin's pending work, an open edit context), before an operation
+ *  replaces it. False when the person goes on editing. */
+export async function settleOpenWork(paged: PagedEditor): Promise<boolean> {
+  return (
+    (await documentSessionsOf(paged.scope).finish()) &&
+    (await resolveContexts(paged.scope))
+  );
+}
+
+/** May an operation of the library replace the open document? Yes without a
+ *  question once its state is kept as the checkpoint `name`; when it could
+ *  not be kept, the replace question asks. */
+export async function mayReplaceOpen(
+  paged: PagedEditor,
+  name: string,
+  action: string,
+): Promise<"kept" | "confirmed" | "stay"> {
+  if (!(await settleOpenWork(paged))) return "stay";
+  if (await keepBefore(paged, name)) return "kept";
+  return (await confirmReplace(paged.scope, paged.client, { action }))
+    ? "confirmed"
+    : "stay";
+}
+
 /** Keep the open document before an operation replaces it ("Before …").
  *  Quiet; false when it could not be kept (the caller decides whether to
  *  go on). */
@@ -180,6 +208,7 @@ export async function restoreCheckpointAsNew(
     return false;
   }
   const before = t(M.beforeRestore, { name: entry.name });
+  if (!(await settleOpenWork(paged))) return false;
   if (!(await keepBefore(paged, before))) {
     feedback.report({
       action,

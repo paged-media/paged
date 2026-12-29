@@ -25,6 +25,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { Camera } from "@paged-media/client";
+import { listenForEditorKeys, useEditorScope } from "@paged-media/shell";
 
 import { edgePull, sampleOf, type PointerSample } from "./pointer-sample";
 
@@ -84,6 +85,7 @@ export function useHeldEffects(
   },
 ): void {
   const { last, scrolling } = pointer;
+  const scope = useEditorScope();
 
   const onModifier = useEffectEvent((e: KeyboardEvent) => {
     const at = last.current;
@@ -100,13 +102,12 @@ export function useHeldEffects(
   });
   useEffect(() => {
     const on = (e: KeyboardEvent) => onModifier(e);
-    window.addEventListener("keydown", on);
-    window.addEventListener("keyup", on);
-    return () => {
-      window.removeEventListener("keydown", on);
-      window.removeEventListener("keyup", on);
-    };
-  }, []);
+    const release = [
+      listenForEditorKeys(scope, "keydown", on),
+      listenForEditorKeys(scope, "keyup", on),
+    ];
+    return () => release.forEach((off) => off());
+  }, [scope]);
 
   /** Scroll for `ms` milliseconds; stops once there is nothing to scroll. */
   const scroll = useEffectEvent((ms: number) => {

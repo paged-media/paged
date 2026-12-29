@@ -23,6 +23,7 @@
 // a value is read and written through `host.objects`, so a write is one
 // undo step and a refusal is reported where every field reports one.
 
+import { keepFieldKeys } from "@paged-media/panel-kit";
 import type { GradientSummary, SwatchSummary } from "@paged-media/client";
 import {
   BarSelect,
@@ -131,7 +132,7 @@ export function BarChoice<V extends string>({
       onChange={(e) => {
         if (e.target.value !== "") onChange(e.target.value as V);
       }}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={keepFieldKeys}
     >
       {!known ? (
         <option value="" disabled>

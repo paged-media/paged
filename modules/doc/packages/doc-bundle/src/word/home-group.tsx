@@ -30,7 +30,7 @@
 // of running past its end.
 
 import type { ControlBarGroupProps } from "@paged-media/plugin-api";
-import { FieldSelect } from "@paged-media/panel-kit";
+import { keepFieldKeys, FieldSelect } from "@paged-media/panel-kit";
 import { subscribeOf, useLive } from "@paged-media/react-live";
 import { t, useStrings } from "@paged-media/strings";
 import { useEffect, useRef } from "react";
@@ -129,7 +129,7 @@ export function makeHomeGroups(
             if (e.target.value !== MIXED)
               actions.applyParagraphStyle(e.target.value);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 148 }}
         >
           {(typeof style !== "string" || style === "mixed") && (
@@ -158,7 +158,7 @@ export function makeHomeGroups(
             const name = e.target.value as WordCommandName;
             if (name) actions.run(name);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 28, padding: 0 }}
         >
           <option value="">⋯</option>
@@ -193,7 +193,7 @@ export function makeHomeGroups(
           onChange={(e) => {
             if (e.target.value !== MIXED) actions.setFontFamily(e.target.value);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 128 }}
         >
           {(typeof family !== "string" || family === "mixed") && (
@@ -224,7 +224,7 @@ export function makeHomeGroups(
             const n = Number(e.target.value);
             if (Number.isFinite(n)) actions.setFontSize(n);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 58 }}
         >
           {typeof size !== "number" && (
@@ -324,7 +324,7 @@ export function makeHomeGroups(
             const name = e.target.value as WordCommandName;
             if (name) actions.run(name);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 28, padding: 0 }}
         >
           <option value="">▾</option>
@@ -419,7 +419,7 @@ export function makeHomeGroups(
             else if (v === "1.5") actions.run("lineSpacing15");
             else if (v === "2") actions.run("lineSpacing2");
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 82 }}
         >
           {spacing === null && (
@@ -473,7 +473,7 @@ export function makeHomeGroups(
           onChange={(e) => {
             if (e.target.value !== MIXED) actions.setTextColor(e.target.value);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 92 }}
         >
           {(typeof color !== "string" || color === "mixed") && (
@@ -510,7 +510,7 @@ export function makeHomeGroups(
           onChange={(e) => {
             if (e.target.value) actions.setHighlight(e.target.value);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 28, padding: 0 }}
         >
           <option value="">▾</option>
@@ -602,7 +602,7 @@ export function makeHomeGroups(
           onChange={(e) => {
             if (e.target.value) actions.setShading(e.target.value);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 28, padding: 0 }}
         >
           <option value="">▾</option>
@@ -624,7 +624,7 @@ export function makeHomeGroups(
                   : "borderNone",
             );
           }}
-          onKeyDown={(e) => e.stopPropagation()}
+          onKeyDown={keepFieldKeys}
           style={{ ...select, width: 92 }}
         >
           <option value="none">{strings.t(WORD.borderNone)}</option>

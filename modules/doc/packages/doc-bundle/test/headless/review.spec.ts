@@ -128,7 +128,11 @@ describe.skipIf(!docxPresent)(
       covers(
         "keybinding:cmd+shift+e→media.paged.doc.command.review.toggleTrackChanges",
       );
+      covers(
+        "keybinding:ctrl+shift+e→media.paged.doc.command.review.toggleTrackChanges",
+      );
       covers("keybinding:cmd+alt+m→media.paged.doc.command.review.newComment");
+      covers("keybinding:ctrl+alt+m→media.paged.doc.command.review.newComment");
       for (const k of REVIEW_KEYS) {
         expect(bound).toContainEqual(
           expect.objectContaining({

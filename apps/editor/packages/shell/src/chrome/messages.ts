@@ -204,6 +204,11 @@ export const SAVE_STATUS = defineMessages("shell.saveStatus", {
   theServer: "the server",
   checkpoint:
     "A recovery copy was kept in this browser at {time}. It is not a save.",
+  noCheckpoint: "No recovery copy: {reason}.",
+  noNewerCheckpoint: "No recovery copy of the changes since: {reason}.",
+  gapUnavailable: "this browser does not let Paged keep one",
+  gapTooLarge: "the document is too large for one",
+  gapRefused: "this browser's storage refused it",
   libraryFailed: "This browser's library did not keep a version of this save.",
   permissionDenied: "permission to write it was not granted",
   fileMissing: "it was moved or deleted",

@@ -38,7 +38,7 @@ import { placed } from "@paged-media/shell";
 import type { ElementId, SceneTreeNode } from "@paged-media/client";
 
 import { currentPageTarget } from "./insert";
-import { wholeStorySelection } from "../ui/useTextEditing";
+import { wholeStorySelection } from "../ui/text-editing/text-edits";
 import { defineMessages, t } from "@paged-media/strings";
 
 const M = defineMessages("app.selectAll", {

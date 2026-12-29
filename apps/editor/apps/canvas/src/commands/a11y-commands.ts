@@ -142,7 +142,7 @@ export const A11Y_MENU_ITEMS: RouteContribution[] = [
 ];
 
 /** Alt+Shift+O matches by the physical key (Option changes `key` on a
- *  Mac); the brackets likewise (`codeMatches` in the keybinding registry).
+ *  Mac; in text it types Ø there and stays the text's); the brackets likewise (`codeMatches` in the keybinding registry).
  *  InDesign's Select ▸ Next Object Below / Above are ⌥⌘[ and ⌥⌘]. */
 export const A11Y_KEYBINDINGS: KeybindingContribution[] = [
   { key: "alt+shift+o", command: A11Y_TREE_COMMAND },

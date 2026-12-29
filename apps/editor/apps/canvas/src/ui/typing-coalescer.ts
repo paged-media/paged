@@ -36,9 +36,10 @@
 // a collapsed caret, contiguous with the pending one (same story, same
 // cell, its offset where the pending text ends), is folded in.
 //
-// UNDO. An insert is one undo step, as it was; folded keys are one step
-// together (a held key, a burst), as a nudge's folded presses are (ADR
-// 251). Each step still reverses exactly what it inserted.
+// UNDO. A key says which undo step it belongs to (its `coalesce` run,
+// text-editing/typing-runs.ts), and the engine folds a run into one step.
+// Only keys of one run are folded here: a key that starts the next word's
+// step is an insert of its own, however fast it came.
 
 import type { CanvasClient, Mutation } from "@paged-media/client";
 import { reportMutationsAs } from "@paged-media/shell";
@@ -53,13 +54,19 @@ function isInsert(m: Mutation): m is InsertText {
   return (m as { op?: string }).op === "insertText";
 }
 
-/** Whether `mutate`'s options ask for anything: a reported write
- *  (`mutateReported`) passes an empty object when it has none. */
+/** Whether `mutate`'s options ask for nothing but an undo run: a reported
+ *  write (`mutateReported`) passes an empty object when it has none. */
 function plain(options: readonly unknown[]): boolean {
   return options.every(
-    (o) => o == null || Object.values(o).every((v) => v === undefined),
+    (o) =>
+      o == null ||
+      Object.entries(o).every(([k, v]) => k === "coalesce" || v === undefined),
   );
 }
+
+/** The undo run `mutate`'s options name. */
+const runOf = (options: readonly unknown[]): string | undefined =>
+  (options[0] as { coalesce?: string } | undefined)?.coalesce;
 
 /** Whether `next` continues `pending`: the same story and cell, at the
  *  byte offset where `pending`'s text ends. Pure, for the unit test. */
@@ -99,6 +106,8 @@ export interface TypingCoalescer {
 
 interface Pending {
   insert: InsertText;
+  /** The undo step it belongs to. */
+  run: string | undefined;
   waiters: Array<(reply: Reply) => void>;
 }
 
@@ -115,7 +124,10 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
     client
       // Editor ADR 1232 amendment: a typed insert; its change reaches the
       // panels once per burst.
-      .mutate(p.insert, { typing: true })
+      .mutate(p.insert, {
+        typing: true,
+        ...(p.run === undefined ? {} : { coalesce: p.run }),
+      })
       .then(settle, (err: unknown) => {
         settle({
           kind: "mutationFailed",
@@ -136,13 +148,16 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
     if (p) send(p);
   };
 
-  const mutateInsert = (m: InsertText): Promise<Reply> =>
+  const mutateInsert = (
+    m: InsertText,
+    run: string | undefined,
+  ): Promise<Reply> =>
     new Promise<Reply>((resolve) => {
       if (!inFlight && !pending) {
-        send({ insert: m, waiters: [resolve] });
+        send({ insert: m, run, waiters: [resolve] });
         return;
       }
-      if (pending && continues(pending.insert, m)) {
+      if (pending && pending.run === run && continues(pending.insert, m)) {
         const a = pending.insert.args as { text: string };
         pending.insert = {
           ...pending.insert,
@@ -154,7 +169,7 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
       }
       // Not a continuation: what waits goes first, this one waits next.
       flush();
-      pending = { insert: m, waiters: [resolve] };
+      pending = { insert: m, run, waiters: [resolve] };
       if (!inFlight) flush();
     });
 
@@ -165,7 +180,7 @@ export function createTypingCoalescer(client: CanvasClient): TypingCoalescer {
       if (typeof value !== "function") return value;
       if (prop === "mutate") {
         return (m: Mutation, ...rest: unknown[]) => {
-          if (isInsert(m) && plain(rest)) return mutateInsert(m);
+          if (isInsert(m) && plain(rest)) return mutateInsert(m, runOf(rest));
           flush();
           return (value as (...a: unknown[]) => unknown).call(
             target,

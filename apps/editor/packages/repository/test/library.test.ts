@@ -459,6 +459,27 @@ test("a second tab's save builds on the first tab's instead of replacing it", as
   assert.equal((await a.log(id))[0].hash, savedB.head);
 });
 
+test("a save onto the version it was opened at is refused once another tab saved", async () => {
+  const { a, b, fresh } = twoTabs();
+  const entry = await a.importFile(doc(noise(200_000, 40)), "d.paged");
+  const onto = entry.head!;
+  await b.log(entry.id);
+  const theirs = await a.save(entry.id, doc(noise(200_000, 41)), "A");
+  const mine = doc(noise(200_000, 42));
+  const refused = await b.save(entry.id, mine, "B", "main", onto);
+  assert.equal(refused.changed, false);
+  assert.equal(refused.head, theirs.head, "the version it found");
+  assert.equal(typeof refused.moved?.savedAt, "number");
+  assert.equal((await fresh().log(entry.id)).length, 2, "nothing was written");
+  // Onto the version it found, it goes in as a further one.
+  const over = await b.save(entry.id, mine, "B", "main", refused.head);
+  assert.equal(over.moved, undefined);
+  assert.deepEqual(
+    (await fresh().log(entry.id)).map((c) => c.hash),
+    [over.head, theirs.head, onto],
+  );
+});
+
 test("saves started in two tabs at once both land", async () => {
   const { a, b, fresh } = twoTabs();
   const { id } = await a.importFile(doc(noise(200_000, 30)), "d.paged");

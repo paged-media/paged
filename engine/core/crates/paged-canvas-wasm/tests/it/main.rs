@@ -13,3 +13,4 @@ mod package_plan;
 mod registries;
 mod scene_cache;
 mod script_data;
+mod text_steps;

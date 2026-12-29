@@ -150,7 +150,7 @@ pub(crate) fn protocol() -> u64 {
 
 /// Load `small_idml()` into a fresh core and return it ready for the
 /// content-bearing cases. Asserts the load succeeded.
-fn loaded_core() -> WorkerCore {
+pub(crate) fn loaded_core() -> WorkerCore {
     let mut core = WorkerCore::new();
     let reply = roundtrip(&mut core, &load_msg(1));
     assert_eq!(

@@ -263,7 +263,9 @@ describe("the review commands (review.tsx)", () => {
   it("binds Word's keys", () => {
     expect(REVIEW_KEYS).toEqual([
       { key: "cmd+shift+e", command: REVIEW_COMMAND.toggleTrackChanges },
+      { key: "ctrl+shift+e", command: REVIEW_COMMAND.toggleTrackChanges },
       { key: "cmd+alt+m", command: REVIEW_COMMAND.newComment },
+      { key: "ctrl+alt+m", command: REVIEW_COMMAND.newComment },
     ]);
   });
 

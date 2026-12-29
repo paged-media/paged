@@ -39,7 +39,7 @@ import {
   TABLE_COMMAND_IDS,
 } from "../../src/commands/target-commands/table";
 import { registerHostControls } from "../../src/control-bar/contributions";
-import { insertAt } from "../../src/ui/useTextEditing";
+import { insertAt } from "../../src/ui/text-editing/text-edits";
 import {
   apply,
   newestStory,

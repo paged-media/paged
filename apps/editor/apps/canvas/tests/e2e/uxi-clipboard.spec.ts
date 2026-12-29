@@ -36,6 +36,7 @@ type Geometry = {
   pageId?: string | null;
   bounds: number[];
   itemTransform?: number[] | null;
+  hasImage?: boolean;
 };
 
 type Win = {
@@ -192,6 +193,48 @@ test.describe("UXI-T65 — the clipboard", () => {
       );
     await expect.poll(() => modelSnapshot(page)).toBe(model);
     expect((await historyDepth(page)).redo).toBe(2);
+  });
+
+  test("UXI-T65 — a screenshot copied since is placed as a picture, one undo step; our older copy is not @feat:editor-shell.menus @feat:round-tripping.undo-redo @uxi:UXI-CLP-004 @level:happy", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openUxiFixture(page, "A");
+    await select(page, [UXI_A.free.id]);
+    await page.keyboard.press("Meta+KeyC");
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .not.toBe("");
+    // Another application's copy: a 120 × 60 picture, and nothing else.
+    await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(120, 60);
+      const ink = canvas.getContext("2d")!;
+      ink.fillStyle = "teal";
+      ink.fillRect(0, 0, 120, 60);
+      const png = await canvas.convertToBlob({ type: "image/png" });
+      await navigator.clipboard.write([
+        new ClipboardItem({ "image/png": png }),
+      ]);
+    });
+    const before = await itemIds(page);
+    const model = await modelSnapshot(page);
+    await expectUndoSteps(page, 1, async () => {
+      await page.keyboard.press("Meta+KeyV");
+      await expect
+        .poll(async () => (await itemIds(page)).length, { timeout: 10_000 })
+        .toBe(before.length + 1);
+    });
+    const [placed] = await boxes(page, await selected(page));
+    expect(close(placed!.w, 120) && close(placed!.h, 60)).toBe(true);
+    const facts = await page.evaluate(
+      async (ids) =>
+        (globalThis as unknown as Win).__canvas.client.elementGeometry(ids),
+      await selected(page),
+    );
+    expect(facts[0]!.hasImage).toBe(true);
+    await page.keyboard.press("Meta+KeyZ");
+    await expect.poll(() => modelSnapshot(page)).toBe(model);
   });
 
   test("UXI-T65 — inside a text caret the story owns the keys: no object is pasted @feat:editor-shell.menus @uxi:UXI-CLP-001 @uxi:UXI-CLP-005 @level:edge", async ({

@@ -45,6 +45,8 @@ import {
   type RouteContribution,
 } from "@paged-media/shell";
 
+import type { ContentSelection } from "@paged-media/client";
+
 import { textCommandId, textDoorOf } from "./text-format-commands";
 
 type Reads = ReadonlyMap<string, TextRead<unknown>>;
@@ -85,7 +87,9 @@ export function TextFormatState(): null {
   const store = useScoped(TEXT_FORMAT_STATE);
   const client = paged?.client ?? null;
   const selection = paged?.contentSelection.contentSelection ?? null;
-  const key = selection && !selection.cell ? JSON.stringify(selection) : "";
+  const key = selection ? JSON.stringify(selection) : "";
+  // Formatting chosen at the caret for the text typed next.
+  const held = paged?.contentSelection.typingStyle ?? null;
   // Bumped by every change to the document: the same caret may now sit in
   // bold text.
   const [changes, setChanges] = useState(0);
@@ -106,11 +110,7 @@ export function TextFormatState(): null {
       return;
     }
     let live = true;
-    const at = JSON.parse(key) as {
-      storyId: string;
-      start: number;
-      end?: number;
-    };
+    const at = JSON.parse(key) as ContentSelection;
     const door = textDoorOf({ client, getSelection: () => at });
     const timer = setTimeout(() => {
       void Promise.all(
@@ -125,6 +125,6 @@ export function TextFormatState(): null {
       live = false;
       clearTimeout(timer);
     };
-  }, [client, key, changes, store]);
+  }, [client, key, held, changes, store]);
   return null;
 }

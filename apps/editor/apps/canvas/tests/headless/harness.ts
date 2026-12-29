@@ -175,6 +175,7 @@ import {
   CLIPBOARD_DIAGNOSTIC_SOURCE,
   CLIPBOARD_KEYBINDINGS,
   CLIPBOARD_MENU_ITEMS,
+  type ClipboardForms,
   type SystemClipboard,
 } from "../../src/commands/clipboard-commands";
 import {
@@ -672,7 +673,11 @@ export interface FakeSystemClipboard extends SystemClipboard {
   html: string;
   /** The `image/svg+xml` flavour (ADR 289); "" when absent. */
   svg: string;
+  /** A picture alone (a screenshot), as another application copies one. */
+  image?: ClipboardForms["image"];
   denied: boolean;
+  /** Read, but never written (Safari, once the key press is too long ago). */
+  readOnly?: boolean;
 }
 
 /** See {@link HeadlessEditor.hostApp}. */
@@ -999,17 +1004,21 @@ export async function createHeadlessEditor(
     svg: "",
     denied: false,
     async write({ text, html, svg }) {
-      if (this.denied) return false;
+      if (this.denied || this.readOnly) return false;
       this.text = text;
       this.html = html;
       this.svg = svg ?? "";
+      delete this.image;
       return true;
     },
     async read() {
       if (this.denied) return null;
-      return this.svg
-        ? { text: this.text, html: this.html, svg: this.svg }
-        : { text: this.text, html: this.html };
+      return {
+        text: this.text,
+        html: this.html,
+        ...(this.svg ? { svg: this.svg } : {}),
+        ...(this.image ? { image: this.image } : {}),
+      };
     },
   };
   const clipboardCommands = buildClipboardCommands({
@@ -1018,7 +1027,8 @@ export async function createHeadlessEditor(
         { severity, message, source: "clipboard" },
       ]),
     system: systemClipboard,
-    deleteSelection: () => deleteSelection(objectDeps),
+    deleteItems: (ids) => deleteSelection(objectDeps, ids),
+    placeImage: (p, payload) => placeImage(p, insertReport, payload),
   });
   const objectCommands = buildObjectCommands({
     bringToFront: fresh(() => arrangeSelection(objectDeps, "front")),

@@ -55,6 +55,7 @@ macro_rules! mutation_vocabulary {
 mutation_vocabulary! {
     InsertText,
     DeleteRange,
+    FormatInsertedText,
     ApplyStyle,
     InsertField,
     InsertAnchoredFrame,

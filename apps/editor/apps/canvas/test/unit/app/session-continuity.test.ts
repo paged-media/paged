@@ -131,6 +131,7 @@ describe("a load that has begun", () => {
     const asked = Promise.withResolvers<void>();
     setLibrary(scope, {
       list: () => listed.promise,
+      refs: async () => ({}),
       exportPaged: () => {
         seen.exported++;
         asked.resolve();

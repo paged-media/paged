@@ -33,6 +33,7 @@ import {
   createEditorScope,
   memoryStorage,
   recoveryAttached,
+  recoveryGap,
   recoveryOffers,
   setEditorStorage,
 } from "@paged-media/shell";
@@ -88,6 +89,8 @@ describe("startRecovery", () => {
     });
     expect(stop).toBeNull();
     expect(recoveryAttached(scope)).toBe(false);
+    // Switched off on purpose: nothing is missing.
+    expect(recoveryGap(scope).current()).toBeNull();
   });
 
   test("absent, it begins this editor's session and offers the crashed one's work", async () => {
@@ -120,5 +123,17 @@ describe("startRecovery", () => {
       fs: async () => memoryFs(),
     });
     expect(stop).toBeNull();
+    expect(recoveryGap(scope).current()).toBe("unavailable");
+  });
+
+  test("a storage the browser refuses keeps none either, and the editor can say so", async () => {
+    const scope = createEditorScope();
+    setEditorStorage(scope, memoryStorage());
+    const stop = await startRecovery(scope, identify, {
+      liveness: memoryLiveness(),
+      fs: () => Promise.reject(new Error("SecurityError")),
+    });
+    expect(stop).toBeNull();
+    expect(recoveryGap(scope).current()).toBe("unavailable");
   });
 });

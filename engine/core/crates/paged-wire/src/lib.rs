@@ -61,10 +61,12 @@ use tsify_next::Tsify;
 mod address;
 mod element_id;
 mod find;
+mod references;
 mod selection;
 mod virtual_target;
 mod vocabulary;
 pub use find::{FindHit, FindMode, FindSkip, FindSpec};
+pub use references::{CrossReferenceKind, CrossReferenceTarget, SectionStartSpec, TocLevelSpec};
 pub use selection::{ElementSelection, SelectionMode};
 pub use vocabulary::wire_tag_of;
 #[cfg(feature = "mutations")]
@@ -362,65 +364,6 @@ impl From<Vec<u8>> for ByteBuf {
     }
 }
 
-/// Engine ADR 1022 — where a growing chain's first page must fall (Word's
-/// section break type).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub enum SectionStartSpec {
-    /// Any page (Word's "next page").
-    #[default]
-    NewPage,
-    /// An odd-numbered page: a blank page goes in front otherwise.
-    OddPage,
-    /// An even-numbered page: a blank page goes in front otherwise.
-    EvenPage,
-}
-
-/// Engine ADR 1022 — what a cross-reference points at: a bookmark (a text
-/// destination, by its name or `Self`), or a paragraph of a story (a
-/// heading), which gets a hidden `_Ref` bookmark of its own as Word gives it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct CrossReferenceTarget {
-    #[serde(default)]
-    pub bookmark: Option<String>,
-    #[serde(default)]
-    pub story_id: Option<String>,
-    #[serde(default)]
-    pub paragraph: Option<u32>,
-}
-
-/// Engine ADR 1022 — what a cross-reference says (Word's "Insert reference
-/// to").
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub enum CrossReferenceKind {
-    /// The target's text (`REF`).
-    #[default]
-    Text,
-    /// The target's page number (`PAGEREF`).
-    PageNumber,
-    /// "above" / "below", or "on page N" from another page (`PAGEREF \p`).
-    AboveBelow,
-}
-
-/// Engine ADR 1022 — one level of a table of contents: paragraphs in
-/// `style` (a `ParagraphStyle/…` id) become entries at `level` (1 = top).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub struct TocLevelSpec {
-    pub style: String,
-    pub level: u32,
-}
-
 /// A content-space mutation. Phase 1 carries the *envelope* only —
 /// the worker rejects each variant with `WorkerError::NotImplemented`.
 /// Phase 3 lights these up incrementally.
@@ -455,6 +398,19 @@ pub enum Mutation {
         start: u32,
         end: u32,
         /// W1.13 — cell qualifier (see `InsertText::cell`).
+        #[serde(default)]
+        cell: Option<TextCellAddr>,
+    },
+    /// Engine ADR 1517 (rides v93) — put a text copy's formatting
+    /// (`TextExported.formatting`) on the same text, just inserted at
+    /// `offset`. A paste is one batch: `insertText`, then this. Letters take
+    /// the copied runs' formatting; a paragraph whose end the copy holds
+    /// takes its attributes too. Styles the document does not have are left
+    /// out. Refused when the text at `offset` is not the copied one.
+    FormatInsertedText {
+        story_id: String,
+        offset: u32,
+        formatting: String,
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },

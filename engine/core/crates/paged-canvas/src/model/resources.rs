@@ -683,6 +683,18 @@ impl CanvasModel {
         self.story_content_in(story_id, None)
     }
 
+    /// Engine ADR 1517 — `[start, end)` of a story's text (or of a cell's
+    /// own) as a copy: its plain text and its formatting.
+    pub fn export_text(
+        &self,
+        story_id: &str,
+        cell: Option<&paged_wire::TextCellAddr>,
+        start: u32,
+        end: u32,
+    ) -> Option<(String, String)> {
+        crate::text_clip::copy(&self.scene, story_id, cell, start, end)
+    }
+
     /// [`Self::story_content`], or (engine ADR 1397) with `cell` the content
     /// of that table cell of the story: its own paragraphs, as the story's
     /// read gives them (no anchors or comments of the story).
