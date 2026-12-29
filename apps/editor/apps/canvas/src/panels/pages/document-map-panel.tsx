@@ -917,14 +917,14 @@ function chipStyle(color: string): CSSProperties {
   return {
     display: "inline-flex",
     alignItems: "center",
-    height: 18,
-    padding: "0 7px",
+    minHeight: 24,
+    padding: "0 8px",
     borderRadius: 999,
     border: `1px solid ${color}`,
     background: "transparent",
     color,
     cursor: "pointer",
-    fontSize: "var(--dock-text-3)",
+    fontSize: "var(--dock-text-2)",
     fontFamily: "var(--font-sans)",
     whiteSpace: "nowrap",
   };

@@ -117,6 +117,7 @@ for (let shard = 0; shard < SHARDS; shard++) {
     await openFile(page, file);
     await selectElements(page, [target]);
     const looks: Record<string, PanelLook | null> = {};
+    if (OUT) mkdirSync(OUT, { recursive: true });
     const ids = (await panelsOf(page)).filter(
       (id, i) => (ONLY ? ONLY.includes(id) : true) && i % SHARDS === shard,
     );
@@ -129,7 +130,6 @@ for (let shard = 0; shard < SHARDS; shard++) {
       await settled(panel);
       looks[id] = await measurePanel(page, id);
       if (OUT && looks[id]) {
-        mkdirSync(OUT, { recursive: true });
         await panel.screenshot({ path: join(OUT, `${id}.png`) });
       }
     }
