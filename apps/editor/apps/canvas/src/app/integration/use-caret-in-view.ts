@@ -25,12 +25,7 @@
 
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import {
-  docToViewport,
-  type Camera,
-  type CaretGeometry,
-  type SelectionRect,
-} from "@paged-media/client";
+import type { CaretGeometry, SelectionRect } from "@paged-media/client";
 import {
   isCanvasSurface,
   selectionEnds,
@@ -38,38 +33,9 @@ import {
   useEditorKeys,
 } from "@paged-media/shell";
 
+import { cameraShowing } from "../../ui/camera-showing";
 import { layoutPages } from "../../ui/layout";
 import type { CameraContext, CameraTween, DocumentState } from "./types";
-
-/** How near the caret may come to the window's edge, in px. */
-const MARGIN_PX = 32;
-
-/** The camera moved just far enough to show the points in the window of
- *  `size`; `camera` itself when they are in view. Points further apart than
- *  the window show the first. */
-export function cameraShowing(
-  camera: Camera,
-  size: readonly [number, number],
-  points: ReadonlyArray<readonly [number, number]>,
-): Camera {
-  const at = points.map(([x, y]) => docToViewport(camera, x, y));
-  const shift = (axis: 0 | 1): number => {
-    const room = size[axis];
-    const margin = Math.min(MARGIN_PX, room / 4);
-    const on = at.map((p) => p[axis]);
-    const low = Math.min(...on);
-    const high = Math.max(...on);
-    if (low < margin) return margin - low;
-    if (high > room - margin)
-      return Math.max(room - margin - high, margin - low);
-    return 0;
-  };
-  const dx = shift(0);
-  const dy = shift(1);
-  return dx === 0 && dy === 0
-    ? camera
-    : { ...camera, tx: camera.tx + dx, ty: camera.ty + dy };
-}
 
 export function useCaretInView({
   handle,

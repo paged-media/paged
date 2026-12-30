@@ -25,7 +25,7 @@ import { describe, expect, test } from "bun:test";
 
 import { docToViewport, type Camera } from "@paged-media/client";
 
-import { cameraShowing } from "../../src/app/integration/use-caret-in-view";
+import { cameraShowing } from "../../src/ui/camera-showing";
 import { caretMoveOf, deletionOf } from "../../src/ui/text-editing/caret-keys";
 import {
   textClipHtml,

@@ -169,11 +169,19 @@ pointer); the Transform panel has the same origin. Evidence:
   Submit stand in one row of 360 px in English; longer words wrap to a second row.
 - **A page's caption fits its page or is shorter**: the words, then the number, then nothing. It
   is never cut at the canvas's edge.
-- **A field's label is 12 px on a paper chip** beside its field: above, right, left, below, where
-  it covers no field and no other label; shortened where no place holds it whole, and left out
-  where it would cover one. Replace on a picture field is a pointer target inside its frame, and
+- **A phone opens a page to be read.** A page that would take less than 40 % of the canvas's width
+  when it is shown whole opens at its top, as wide as the screen; any other opens whole. It is
+  fitted again while the form's sheet takes its height, until somebody moves the view
+  (`openingCamera`, `apps/canvas/src/ui/layout.ts`).
+- **The page follows the form.** The field Next field goes to, Finish names or a finger taps is
+  moved into the window, just far enough and at the zoom it has
+  (`panels/data/template/use-field-in-view.ts`).
+- **A field's label is 12 px on a paper chip** at its field: above, below, right, left, where it
+  covers no field and no other label and ends where the page ends; shortened where no place holds
+  it whole, and left out where it would cover one. Replace on a picture field is a pointer target inside its frame, and
   its icon alone where the frame is small (`apps/canvas/src/overlays/field-label-layout.ts`).
 
 Evidence: `packages/shell/test/cockpit/thumbnail-rail.dom.test.tsx`,
 `apps/canvas/test/unit/overlays/field-label-layout.test.ts`,
-`apps/canvas/test/panels/template-field-outlines.dom.test.tsx`.
+`apps/canvas/test/panels/template-field-outlines.dom.test.tsx`,
+`apps/canvas/tests/journey/focused/mobile-fill.journey.spec.ts`.

@@ -79,6 +79,7 @@ import { useFormState, useFormStore, valueKey } from "./form-state";
 import { fieldFilled, formProgress, nextIncomplete } from "./progress";
 import { ModuleFieldControl } from "./module-field";
 import { StyledTextControl, type Breaks, type StyledRun } from "./styled-text";
+import { useFieldInView } from "./use-field-in-view";
 
 const IMAGE_TYPES = [
   ".jpg",
@@ -858,10 +859,14 @@ function FinishSection({
 function useFieldFocus(rows: readonly TemplateFieldSummary[]) {
   const root = useRef<HTMLDivElement | null>(null);
   const { setElementSelection } = useSelection();
+  const show = useFieldInView();
   const focus = (name: string | null) => {
     if (!name) return;
     const row = rows.find((r) => r.field.name === name);
-    if (row?.elementId) setElementSelection([row.elementId]);
+    if (row?.elementId) {
+      setElementSelection([row.elementId]);
+      void show(row.elementId);
+    }
     requestAnimationFrame(() => {
       const el = root.current?.querySelector<HTMLElement>(
         `[data-template-field="${CSS.escape(name)}"] input, ` +
@@ -915,6 +920,16 @@ function FieldSheet({
   );
   const shown = all ? rows : active ? [active] : [];
   const touch = touchTargetStyle(true);
+  // A field tapped on the page: its control takes height from the canvas,
+  // and the field must not go under it.
+  const show = useFieldInView();
+  const keepInView = useEffectEvent(() => {
+    if (active?.elementId) void show(active.elementId);
+  });
+  const activeName = active?.field.name;
+  useEffect(() => {
+    keepInView();
+  }, [activeName]);
   return (
     <div
       ref={root}

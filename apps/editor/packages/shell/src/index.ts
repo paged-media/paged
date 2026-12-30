@@ -252,6 +252,7 @@ export {
   CameraProvider,
   cameraKeepingCentre,
   useCamera,
+  useOptionalCamera,
   useNavigationHistoryState,
   type ViewportSize,
 } from "./state/camera-context";

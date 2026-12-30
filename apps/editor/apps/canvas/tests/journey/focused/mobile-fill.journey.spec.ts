@@ -144,6 +144,32 @@ test.describe("journey · fill presets on a phone (Pixel 7)", () => {
     expect(await width()).toBeCloseTo(zoomed, 0);
   });
 
+  test("UXI-T73 — the page follows Next field to the pages below @feat:editor-shell.solo-mode @level:happy", async ({
+    page,
+  }) => {
+    await page.goto("/demos/photobook.html");
+    await ready(page);
+    const form = page.locator("[data-template-form-sheet]");
+    for (const n of [1, 2, 3]) {
+      await page.locator("[data-form-next]").tap({ timeout: 15_000 });
+      await expect(form).toHaveAttribute(
+        "data-template-form-sheet",
+        `photo-${n}`,
+      );
+      // The picture's top is on screen, whatever height its control took.
+      const field = page.locator(
+        `[data-template-field-outline="photo-${n}"] polygon`,
+      );
+      await expect
+        .poll(async () => {
+          const view = (await page.locator("canvas").first().boundingBox())!;
+          const top = (await field.boundingBox())!.y;
+          return top >= view.y && top < view.y + view.height / 2;
+        })
+        .toBe(true);
+    }
+  });
+
   test("UXI-T73 — template-fill on a phone: tap a field, type (one undo step), take a photo, pan and zoom; targets sized @feat:editor-shell.solo-mode @level:happy", async ({
     page,
   }) => {
