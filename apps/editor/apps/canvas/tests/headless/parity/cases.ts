@@ -48,6 +48,9 @@ export interface ParityCase {
    *  precondition is fixture + setup); a function reads what the steps
    *  before it minted. */
   setup?: Array<Mut | ((pre: ModelDump) => Mut)>;
+  /** The setup is saved and opened again before the case, as the command
+   *  line opens it: an id made after the setup's own depends on that. */
+  reopened?: true;
   /** The wire args; a function reads ids the setup minted off the
    *  precondition's dump, or asks the engine for what no dump holds (a
    *  snippet of an item). */
@@ -176,10 +179,16 @@ const slideLabel = (data: object) => ({
 /** The fixture as a deck: two slides on its master, a layout. */
 const DECK_SETUP: Mut[] = [
   {
-    op: "setPageMetadata",
+    op: "onMaster",
     args: {
-      page: P.masterPage,
-      ...slideLabel({ master: { kind: "layout" } }),
+      master: P.master,
+      mutation: {
+        op: "setPageMetadata",
+        args: {
+          page: P.masterPage,
+          ...slideLabel({ master: { kind: "layout" } }),
+        },
+      },
     },
   },
   ...[P.page, P.page2].map((page) => ({
@@ -1125,6 +1134,7 @@ export const PARITY_CASES: readonly ParityCase[] = [
   {
     op: "insertSlide",
     setup: [...DECK_SETUP, TITLE_SETUP],
+    reopened: true,
     args: { afterPageId: P.page, layout: P.master },
     boa: (a) =>
       `paged.insertSlide({ after: ${q(a.afterPageId)}, layout: ${q(a.layout)} })`,
@@ -1137,7 +1147,9 @@ export const PARITY_CASES: readonly ParityCase[] = [
   },
   {
     op: "setSlideLayout",
-    setup: [...DECK_SETUP.slice(0, 1), TITLE_SETUP],
+    // The second slide has no layout yet.
+    setup: [...DECK_SETUP.slice(0, 2), TITLE_SETUP],
+    reopened: true,
     args: { slides: [P.page2], layout: P.master },
     boa: (a) => `paged.setSlideLayout(${q(a.slides)}, ${q(a.layout)})`,
   },

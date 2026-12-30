@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-30.
 - **Scope:** `slide-model` (new), `slide-js`, `packages/slide-bundle` (`src/model.ts` and what calls
   it), `paged-host` (`src/modules/slide.rs`). On PM-0026, engine ADR 1580 (a deck's operations) and
-  ADR 728 (the file). Amends ADR 703, 712, 717, 718 and 720: where their rules are kept.
+  1582 (the protocol), and ADR 728 (the file). Amends ADR 703, 712, 717, 718 and 720: where their rules are kept.
 
 ## Context
 

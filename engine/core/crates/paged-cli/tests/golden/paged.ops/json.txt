@@ -10,9 +10,609 @@ not invokable: [
   },
   {
     "invokable": false,
+    "op": "media.paged.doc.command.nextOverset",
+    "owner": "media.paged.doc",
+    "reason": "it opens or moves a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.review.newComment",
+    "owner": "media.paged.doc",
+    "reason": "it comments on the text selected in the editor; a program calls `paged.insertComment` with a story and a range"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.review.nextChange",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.review.nextComment",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.review.previousChange",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.review.previousComment",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a change or a comment; a program lists the collections trackedChanges and comments"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.review.showReview",
+    "owner": "media.paged.doc",
+    "reason": "it opens or moves a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.storyMap",
+    "owner": "media.paged.doc",
+    "reason": "it opens or moves a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.storyView",
+    "owner": "media.paged.doc",
+    "reason": "it opens or moves a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.alignCenter",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.alignLeft",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.alignRight",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.allCaps",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.applyStyles",
+    "owner": "media.paged.doc",
+    "reason": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.bold",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.bookmark",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.borderBottom",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.borderBox",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.borderNone",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.bullets",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.clearCharacter",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.clearParagraph",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.closeHeaderFooter",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a header or footer and back; a program writes the story the lookup `sectionHeaders` names"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.continueNumbering",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.copyFormat",
+    "owner": "media.paged.doc",
+    "reason": "it keeps or pastes the look of the text selected in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.crossReference",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.decreaseIndent",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.differentFirstPage",
+    "owner": "media.paged.doc",
+    "reason": "it acts on the section the editor's caret is in; a program calls `paged.setSectionHeaders` with the section's story"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.differentOddEven",
+    "owner": "media.paged.doc",
+    "reason": "it acts on the section the editor's caret is in; a program calls `paged.setSectionHeaders` with the section's story"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.doubleUnderline",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.editFooter",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a header or footer and back; a program writes the story the lookup `sectionHeaders` names"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.editHeader",
+    "owner": "media.paged.doc",
+    "reason": "it moves the editor to a header or footer and back; a program writes the story the lookup `sectionHeaders` names"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.endnote",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.field",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.footnote",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.growFont",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.heading1",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.heading2",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.heading3",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.hidden",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.highlight",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.increaseIndent",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.indexEntry",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.insertDate",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.insertPageCount",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.insertPageNumber",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.insertToc",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.italic",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.justify",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.lineSpacing1",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.lineSpacing15",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.lineSpacing2",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.linkToPrevious",
+    "owner": "media.paged.doc",
+    "reason": "it acts on the section the editor's caret is in; a program calls `paged.setSectionHeaders` with the section's story"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.listBullets",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.listLegal",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.listLevelDown",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.listLevelUp",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.listOutline",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.normal",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.numbering",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.pageBreak",
+    "owner": "media.paged.doc",
+    "reason": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.pageSetup",
+    "owner": "media.paged.doc",
+    "reason": "it opens a dialog for the page in view; a program calls `paged.setPageSetup`"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.pasteFormat",
+    "owner": "media.paged.doc",
+    "reason": "it keeps or pastes the look of the text selected in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.restartNumbering",
+    "owner": "media.paged.doc",
+    "reason": "it makes a list of the paragraphs selected in the editor; a program applies a paragraph style of a list, or sets the paragraphs' list properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.sectionContinuous",
+    "owner": "media.paged.doc",
+    "reason": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.sectionEvenPage",
+    "owner": "media.paged.doc",
+    "reason": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.sectionNextPage",
+    "owner": "media.paged.doc",
+    "reason": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.sectionOddPage",
+    "owner": "media.paged.doc",
+    "reason": "it breaks at the editor's caret; a program calls `paged.insertBreak` with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.shading",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.showHidden",
+    "owner": "media.paged.doc",
+    "reason": "it opens or moves a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.shrinkFont",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.smallCaps",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.spaceBefore",
+    "owner": "media.paged.doc",
+    "reason": "it formats the paragraphs selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.strikethrough",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.styleModify",
+    "owner": "media.paged.doc",
+    "reason": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.styleNew",
+    "owner": "media.paged.doc",
+    "reason": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.styleUpdate",
+    "owner": "media.paged.doc",
+    "reason": "it takes a style from the text selected in the editor; a program creates and edits styles as objects"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.subscript",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.superscript",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.toggleFieldCodes",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.underline",
+    "owner": "media.paged.doc",
+    "reason": "it formats the text selected in the editor; a program sets the same properties on a range of a story (`story:<id>/<start>-<end>`)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.updateFields",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.doc.command.word.updateToc",
+    "owner": "media.paged.doc",
+    "reason": "it inserts at the editor's caret, or changes what is there; a program inserts notes, fields, bookmarks and tables of contents by operations with a story and an offset"
+  },
+  {
+    "invokable": false,
     "op": "media.paged.publish.importIdml",
     "owner": "media.paged.publish",
     "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.copyFormat",
+    "owner": "media.paged.slide",
+    "reason": "the editor's painter keeps the look of what is selected until it is pasted; a program reads an item's properties and sets them on another"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.design",
+    "owner": "media.paged.slide",
+    "reason": "it opens a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.export",
+    "owner": "media.paged.slide",
+    "reason": "it opens a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.nextSlide",
+    "owner": "media.paged.slide",
+    "reason": "it moves the editor's view; a program names the slide it works on"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.pasteFormat",
+    "owner": "media.paged.slide",
+    "reason": "it pastes what the editor's painter keeps; a program sets an item's properties"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.presenterView",
+    "owner": "media.paged.slide",
+    "reason": "it presents on the screen"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.previousSlide",
+    "owner": "media.paged.slide",
+    "reason": "it moves the editor's view; a program names the slide it works on"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.rehearseTimings",
+    "owner": "media.paged.slide",
+    "reason": "it presents on the screen"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.slideMaster",
+    "owner": "media.paged.slide",
+    "reason": "it opens a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.slideShowFromBeginning",
+    "owner": "media.paged.slide",
+    "reason": "it presents on the screen"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.slideShowFromCurrent",
+    "owner": "media.paged.slide",
+    "reason": "it presents on the screen"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.slideSorter",
+    "owner": "media.paged.slide",
+    "reason": "it opens a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.command.smartArtText",
+    "owner": "media.paged.slide",
+    "reason": "it opens a view of the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.exportVideo",
+    "owner": "media.paged.slide",
+    "reason": "the browser's own encoder writes the video"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.importPptx",
+    "owner": "media.paged.slide",
+    "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.playCustomShow",
+    "owner": "media.paged.slide",
+    "reason": "it presents on the screen"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.slide.previewAnimations",
+    "owner": "media.paged.slide",
+    "reason": "it presents on the screen"
   }
 ]
 --- stderr

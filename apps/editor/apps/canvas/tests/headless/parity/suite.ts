@@ -220,6 +220,7 @@ export async function precondition(ed: HeadlessEditor, c: ParityCase) {
     }
   }
   await ed.idle();
+  if (c.reopened) await ed.load(await ed.client.exportPaged());
 }
 
 /**
