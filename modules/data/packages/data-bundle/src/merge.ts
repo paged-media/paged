@@ -18,7 +18,6 @@
 import type {
   BundleHost,
   ElementId,
-  Mutation,
   PageId,
   StoryContent,
 } from "@paged-media/plugin-api";
@@ -181,17 +180,6 @@ export function transformBounds(
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
-}
-
-/** One row of the `pages` collection, as the template read uses it. */
-export interface TemplatePageRow {
-  selfId: string;
-  index: number;
-  sizePt: [number, number];
-  marginTopPt: number;
-  marginLeftPt: number;
-  marginBottomPt: number;
-  marginRightPt: number;
 }
 
 /** The story-level formatting of a template text frame (whole-story range;
@@ -444,8 +432,8 @@ export interface MergeOptions {
   imageBase?: string;
   /** IDML fitting of image fields (default `Proportionally`). */
   fit?: string;
-  /** The id every merged element is labelled with, so a re-merge finds and
-   *  replaces them (`relower.ts`). */
+  /** The id every merged element is labelled with: the engine replaces what
+   *  an earlier merge of this id made, in the same undo step. */
   mergeId: string;
   /** The session query the records come from, named in each label so the
    *  Data panel can mark and find a record's frames (editor ADR 291). */
@@ -455,9 +443,6 @@ export interface MergeOptions {
    *  (an engine without keyed labels writes the labels without them). */
   keys?: readonly string[];
   revision?: number;
-  /** Mutations that clear a previous run of this merge (`relower.ts`); they
-   *  ride the merge's batch, so a re-merge is no extra undo step. */
-  clear?: Mutation[];
   /** The template an earlier merge consumed: the engine merges through it
    *  when the page no longer holds one. */
   storedTemplate?: MergeTemplate | null;
@@ -545,7 +530,6 @@ function engineOptions(opts: MergeOptions): Record<string, unknown> {
       ...(opts.keys?.length ? { keys: [...opts.keys] } : {}),
       ...(opts.revision !== undefined ? { revision: opts.revision } : {}),
     },
-    ...(opts.clear?.length ? { clear: opts.clear } : {}),
     ...(opts.storedTemplate ? { storedTemplate: opts.storedTemplate } : {}),
   };
 }

@@ -24,10 +24,10 @@
 use std::collections::BTreeMap;
 
 use data_core::Locale;
-use data_session::labels::decode_aid;
-
 use data_session::core::keys::Placement;
 use data_session::core::overrides::OverrideState;
+use data_session::held::Held;
+use data_session::saved::TableIn;
 
 use super::*;
 
@@ -57,6 +57,10 @@ pub struct ApplyRun<'a> {
     /// resolves at, by its key (field → value, typed as the query types
     /// the field). Wins over `record`.
     pub key: Option<BTreeMap<String, Value>>,
+    /// Only look at `record`: each binding keeps the record it is placed at,
+    /// and the next apply shows that again. What shows every record (a
+    /// table, a record flow, a repeat) stays as it is.
+    pub look: bool,
     /// The day `TODAY()` evaluates to (days since 1970-01-01): the caller's
     /// date, or the one its surface read from the clock ([`evaluation_day`]).
     pub today: i32,
@@ -110,8 +114,7 @@ pub fn problems(report: &Value) -> Vec<String> {
 /// A document's recipe loaded for a run: its data session with the run's
 /// sources imported and its queries run.
 pub(super) struct Loaded {
-    pub(super) recipe: RestoredRecipe,
-    pub(super) data: DataSession,
+    pub(super) open: held::Open,
     /// The sources the recipe asks for that the run did not give.
     missing: Vec<String>,
     /// The queries that did not run.
@@ -123,9 +126,15 @@ pub(super) struct Loaded {
 /// The document's recipe and a data session over it with the run's
 /// sources, its queries run. `bindings`: refuse a recipe that binds nothing
 /// (an apply); a composition reads records only.
-pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) -> Result<Loaded> {
-    let recipe = read_recipe(session)?;
-    let payload = recipe.document_payload().context("the document's recipe")?;
+pub(super) fn load(
+    session: &mut Session,
+    run: &mut ApplyRun<'_>,
+    bindings: bool,
+) -> Result<Loaded> {
+    let document = held::Document::read(session)?;
+    carried::complete(session, &document, run)?;
+    let mut open = document.open(session, run.today)?;
+    let payload = open.held.data.payload();
     if bindings
         && payload.bindings.is_empty()
         && payload.layouts.is_empty()
@@ -133,15 +142,14 @@ pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) ->
     {
         bail!("no bindings (no {DATA_LABEL_KEY} label in the document)");
     }
-    let mut data = DataSession::from_payload(payload, run.today);
     if let Some(tag) = &run.locale {
-        data.set_locale(
+        open.held.data.set_locale(
             Locale::from_tag(tag)
                 .ok_or_else(|| anyhow!("the data language has no locale {tag:?}"))?,
         );
     }
 
-    let declared = recipe.payload["sources"]
+    let declared = open.recipe.payload["sources"]
         .as_array()
         .cloned()
         .unwrap_or_default();
@@ -150,9 +158,9 @@ pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) ->
             .iter()
             .find(|s| s.get("id").and_then(Value::as_str) == Some(given.id.as_str()))
             .ok_or_else(|| anyhow!("the document has no source {:?}", given.id))?;
-        given.import(&mut data, source)?;
+        given.import(&mut open.held, source)?;
     }
-    let missing: Vec<String> = sources_to_relink(&recipe.payload)
+    let missing: Vec<String> = sources_to_relink(&open.recipe.payload)
         .into_iter()
         .filter(|s| !run.sources.iter().any(|given| given.id == s.id))
         .map(|s| s.id)
@@ -162,7 +170,7 @@ pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) ->
     // How many records each query that ran has: a check over every record
     // reads it (engine ADR 1384).
     let mut counts = serde_json::Map::new();
-    for q in data.refresh_queries() {
+    for q in open.held.data.refresh_queries() {
         match &q.outcome {
             Err(message) => report.push(
                 json!({ "query": q.query.to_string(), "outcome": "failed", "message": message }),
@@ -174,8 +182,7 @@ pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) ->
     }
 
     Ok(Loaded {
-        recipe,
-        data,
+        open,
         missing,
         report,
         counts,
@@ -184,12 +191,13 @@ pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) ->
 
 fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     let Loaded {
-        recipe,
-        mut data,
+        mut open,
         missing,
         report,
         counts,
     } = load(session, run, true)?;
+    let recipe = open.recipe.clone();
+    let Held { data, saved, .. } = &mut open.held;
 
     // Where each per-record binding resolves (PM-0023): at the run's key or
     // record when it names one, else at the record it was placed at, found
@@ -202,7 +210,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         .into_iter()
         .map(|d| (d.id, d.binding))
         .collect();
-    let places = placements(&data, &defs, run)?;
+    let places = placements(data, &saved.targets.record, &defs, run)?;
 
     // Property and visibility bindings: one resolve per record they read.
     let mut applied = Vec::new();
@@ -244,6 +252,13 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         ) {
             continue;
         }
+        let whole_result = matches!(
+            binding,
+            Binding::Table { .. } | Binding::Rule { .. } | Binding::RecordFlow { .. }
+        );
+        if run.look && whole_result {
+            continue;
+        }
         let lowered = matches!(
             binding,
             Binding::Table { .. }
@@ -252,7 +267,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
                 | Binding::Rule { .. }
                 | Binding::RecordFlow { .. }
         );
-        if let Some(kept) = lowered.then(|| kept_by_sync(&data, id)).flatten() {
+        if let Some(kept) = lowered.then(|| kept_by_sync(data, id)).flatten() {
             applied.push(kept);
             continue;
         }
@@ -266,9 +281,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         };
         match binding {
             Binding::Property { .. } | Binding::Visibility { .. } => {}
-            Binding::Table { .. } => {
-                applied.push(apply_table(session, &mut data, id, record, facts))
-            }
+            Binding::Table { .. } => applied.push(apply_table(session, data, id, record, facts)),
             // The picture is what the column's actions make of the file
             // (data ADR 563). They run in the editor; the file itself in
             // the frame would be another picture, so it is not placed.
@@ -282,7 +295,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             }
             Binding::Image { .. } => applied.push(apply_image(
                 session,
-                &mut data,
+                data,
                 id,
                 record,
                 facts,
@@ -291,15 +304,13 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
                 &mut doc_assets,
             )),
             Binding::Barcode { .. } => {
-                applied.push(apply_barcode(session, &mut data, id, record, facts))
+                applied.push(apply_barcode(session, data, id, record, facts))
             }
             // After everything else: a rule styles content (a table's cells)
             // that this apply may just have replaced.
             Binding::Rule { .. } => rules.push(id),
             // Places every record, so `--record` does not restrict it.
-            Binding::RecordFlow { .. } => {
-                applied.push(apply_record_flow(session, &mut data, id, facts))
-            }
+            Binding::RecordFlow { .. } => applied.push(apply_record_flow(session, data, id, facts)),
             Binding::Variable { .. } => {
                 // Engine ADR 1387: kept text whose data changed since it was
                 // kept is reviewed, not written over.
@@ -333,26 +344,51 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         }
     }
     for id in rules {
-        applied.push(apply_rule(session, &mut data, id, facts));
+        applied.push(apply_rule(session, data, id, facts));
     }
 
     // Each row names the record it resolved at; a binding written at a
     // record keeps that record's key (or, at a record of a query that
-    // declares no key, no longer keeps one), in its labels, for the next
-    // apply to find it again.
-    let mut moved: BTreeMap<String, Option<RecordKey>> = BTreeMap::new();
+    // declares no key, no longer keeps one), for the next apply to find it
+    // again.
     for row in &mut applied {
         let Some(Placement::At { record, key }) = places.get(row.binding.as_str()) else {
             continue;
         };
         row.record = Some(*record);
         row.key = key.as_ref().map(ToString::to_string);
+        if row.outcome != "written" {
+            continue;
+        }
+        let targets = &mut saved.targets;
+        if run.look {
+            targets.stepped.insert(row.binding.clone(), *record);
+            continue;
+        }
         let id = BindingId::from(row.binding.as_str());
-        if row.outcome == "written" && data.set_binding_record(&id, key.clone()) {
-            moved.insert(row.binding.clone(), key.clone());
+        data.set_binding_record(&id, key.clone());
+        targets.stepped.remove(&row.binding);
+        if *record > 0 || targets.record.contains_key(&row.binding) {
+            targets.record.insert(row.binding.clone(), *record);
         }
     }
-    write_placements(session, &moved)?;
+    let tables = applied.iter().filter(|r| r.outcome == "written");
+    for row in tables.filter(|r| r.path.as_deref() == Some("table")) {
+        let frame = row.targets.first().and_then(|t| held::element(t));
+        let story = frame.as_ref().and_then(|f| story_of_frame(session, &f.id));
+        if let (Some(frame), Some(story_id)) = (frame, story) {
+            let table_id = row.value.as_ref().and_then(|v| v["tableId"].as_str());
+            let at = TableIn {
+                frame,
+                story_id,
+                table_id: table_id.map(str::to_string),
+            };
+            saved.targets.table_in.insert(row.binding.clone(), at);
+        }
+    }
+    if !run.look {
+        data.mark_rows_applied();
+    }
     // A text kept in one record of what shows many stands until it is
     // reviewed (engine ADR 1387).
     for c in data.kept_conflicts() {
@@ -370,15 +406,16 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     }
     // Last, the repeat layouts the recipe keeps, composed again over the
     // run's records (engine ADR 1385).
-    let layouts = super::compose::compose_kept(
-        session,
-        &data,
-        &recipe.payload,
-        false,
-        super::compose::source_base(run).as_deref(),
-    );
+    let mut layouts = Vec::new();
     // And the catalogues it keeps (data ADR 560).
-    let catalogues = super::compose::catalogue_kept(session, &data, false);
+    let mut catalogues = Vec::new();
+    if !run.look {
+        let base = super::compose::source_base(run);
+        let payload = &recipe.payload;
+        layouts = super::compose::compose_kept(session, data, payload, false, base.as_deref());
+        catalogues = super::compose::catalogue_kept(session, data, false);
+    }
+    open.keep(session, false)?;
 
     // A binding that failed makes the run a failure for a caller that
     // takes the document only whole (the command line exits non-zero).
@@ -426,10 +463,12 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     Ok(report)
 }
 
-/// Each per-record binding's [`Placement`] for `run`, by binding id. Fails when
+/// Each per-record binding's [`Placement`] for `run`, by binding id;
+/// `records`: the one each binding without a key was placed at. Fails when
 /// the run names a key no query of the document has the fields of.
 fn placements(
     data: &DataSession,
+    records: &BTreeMap<String, usize>,
     defs: &[(BindingId, Binding)],
     run: &ApplyRun<'_>,
 ) -> Result<BTreeMap<String, Placement>> {
@@ -469,9 +508,10 @@ fn placements(
         } else if let Some(kept) = data.kept_placement(id) {
             kept
         } else {
+            let record = records.get(id.as_str()).copied().unwrap_or(0);
             Placement::At {
-                record: 0,
-                key: data.record_key(query, 0, &declared),
+                record,
+                key: data.record_key(query, record, &declared),
             }
         };
         out.insert(id.to_string(), at);
@@ -484,94 +524,6 @@ fn placements(
         );
     }
     Ok(out)
-}
-
-/// Set (or, for `None`, remove) the `record` of each binding of `moved`
-/// in a label's `bind` array; `true` when one was there.
-fn place(bind: &mut Value, moved: &BTreeMap<String, Option<RecordKey>>) -> bool {
-    let mut changed = false;
-    for def in bind.as_array_mut().into_iter().flatten() {
-        let Some(id) = def.get("id").and_then(Value::as_str).map(str::to_string) else {
-            continue;
-        };
-        let (Some(key), Some(def)) = (moved.get(&id), def.as_object_mut()) else {
-            continue;
-        };
-        match key {
-            Some(key) => {
-                def.insert(
-                    "record".to_string(),
-                    serde_json::to_value(key).expect("a record key is JSON"),
-                );
-            }
-            None => {
-                def.remove("record");
-            }
-        }
-        changed = true;
-    }
-    changed
-}
-
-/// Keep in the document where each binding of `moved` is placed now
-/// (PM-0023): its copy in the label of the element that carries it and in
-/// the document label's recipe gets its `record` (or loses it, for `None`).
-fn write_placements(
-    session: &mut Session,
-    moved: &BTreeMap<String, Option<RecordKey>>,
-) -> Result<()> {
-    if moved.is_empty() {
-        return Ok(());
-    }
-    for address in query(session, &format!("frame[label={DATA_LABEL_KEY}]"))? {
-        let Some((kind, raw)) = address.split_once(':') else {
-            continue;
-        };
-        let Some(mut data) = label_of(session, raw).as_deref().and_then(label_data) else {
-            continue;
-        };
-        if !data.get_mut("bind").is_some_and(|bind| place(bind, moved)) {
-            continue;
-        }
-        let element_id: ElementId = serde_json::from_value(json!({ "kind": kind, "id": raw }))
-            .with_context(|| format!("the element {address}"))?;
-        mutate(
-            session,
-            Mutation::SetPluginMetadata {
-                element_id,
-                key: DATA_LABEL_KEY.to_string(),
-                value: Some(ascii_json(&json!({ "v": 1, "data": Value::Object(data) }))),
-                caller: None,
-            },
-        )
-        .with_context(|| format!("the label of {address}"))?;
-    }
-    let label = session
-        .model()?
-        .scene()
-        .designmap
-        .labels
-        .iter()
-        .find(|(k, _)| k == DATA_LABEL_KEY)
-        .map(|(_, v)| v.clone());
-    let envelope = label.and_then(|l| serde_json::from_str::<Value>(&decode_aid(&l)).ok());
-    if let Some(mut envelope) = envelope {
-        if envelope
-            .pointer_mut("/data/recipe/bindings")
-            .is_some_and(|bindings| place(bindings, moved))
-        {
-            mutate(
-                session,
-                Mutation::SetDocumentMetadata {
-                    key: DATA_LABEL_KEY.to_string(),
-                    value: Some(ascii_json(&envelope)),
-                    caller: None,
-                },
-            )
-            .context("the document label")?;
-        }
-    }
-    Ok(())
 }
 
 /// What `set_override` sets: binding `binding`'s text at the run's record
@@ -591,22 +543,22 @@ pub struct OverrideSpec {
 
 /// Keep text for a binding instead of the data's, or stop keeping it (engine
 /// ADR 1387), at the record the run names (its key or record, else where
-/// the binding is placed), and write the recipe's overrides into the
-/// document's label: one undo step. Answers what it did.
+/// the binding is placed), and write that into the document: one undo step.
+/// Answers what it did.
 pub fn set_override(
     session: &mut Session,
     run: &mut ApplyRun<'_>,
     spec: &OverrideSpec,
 ) -> Result<Value> {
     let mark = session.model_mut()?.last_applied_seq();
-    let Loaded { mut data, .. } = load(session, run, true)?;
+    let Loaded { mut open, .. } = load(session, run, true)?;
+    let Held { data, saved, .. } = &mut open.held;
     let id = BindingId::from(spec.binding.as_str());
     let (record, cleared) = match &spec.field {
-        Some(field) => keep_field(&mut data, run, &id, field, spec)?,
-        None => keep_binding(&mut data, run, &id, spec)?,
+        Some(field) => keep_field(data, run, &id, field, spec)?,
+        None => keep_binding(data, &saved.targets.record, run, &id, spec)?,
     };
-    let overrides = serde_json::to_value(data.overrides())?;
-    let result = write_recipe(session, "overrides", overrides).and_then(|()| {
+    let result = open.keep(session, false).and_then(|_| {
         session.group_since(mark)?;
         Ok(())
     });
@@ -614,6 +566,7 @@ pub fn set_override(
         session.take_back(mark);
         return Err(e);
     }
+    let data = &open.held.data;
     let kept = match &spec.field {
         Some(field) => data.kept_at(&id, field, record),
         None => data.override_at(&id, record),
@@ -658,6 +611,7 @@ fn keep_field(
 /// record the run names, else where the binding is placed.
 fn keep_binding(
     data: &mut DataSession,
+    records: &BTreeMap<String, usize>,
     run: &ApplyRun<'_>,
     id: &BindingId,
     spec: &OverrideSpec,
@@ -678,7 +632,7 @@ fn keep_binding(
             spec.binding
         );
     }
-    let places = placements(data, &defs, run)?;
+    let places = placements(data, records, &defs, run)?;
     let record = match places.get(id.as_str()) {
         Some(Placement::At { record, .. }) => *record,
         Some(Placement::Unresolved { reason, .. }) => bail!("{}: {reason}", spec.binding),
@@ -693,49 +647,4 @@ fn keep_binding(
         None => data.clear_override_at(id, record),
     };
     Ok((record, cleared))
-}
-
-/// Write `value` as the recipe's `key` in the document's data label (an
-/// empty array removes it): the overrides (engine ADR 1387), the repeat
-/// layouts (engine ADR 1385).
-pub(super) fn write_recipe(session: &mut Session, key: &str, value: Value) -> Result<()> {
-    let label = session
-        .model()?
-        .scene()
-        .designmap
-        .labels
-        .iter()
-        .find(|(k, _)| k == DATA_LABEL_KEY)
-        .map(|(_, v)| v.clone());
-    // A document whose recipe lives in its items' labels gets a document
-    // label holding what only the document carries.
-    let mut envelope: Value = match label {
-        Some(l) => serde_json::from_str(&decode_aid(&l))
-            .with_context(|| format!("the {DATA_LABEL_KEY} label"))?,
-        None => json!({ "v": 1, "data": {} }),
-    };
-    let data = envelope
-        .get_mut("data")
-        .and_then(Value::as_object_mut)
-        .ok_or_else(|| anyhow!("the {DATA_LABEL_KEY} label holds no data"))?;
-    let recipe = data
-        .entry("recipe")
-        .or_insert_with(|| json!({}))
-        .as_object_mut()
-        .ok_or_else(|| anyhow!("the document's label holds no recipe"))?;
-    if value.as_array().is_some_and(Vec::is_empty) {
-        recipe.remove(key);
-    } else {
-        recipe.insert(key.into(), value);
-    }
-    mutate(
-        session,
-        Mutation::SetDocumentMetadata {
-            key: DATA_LABEL_KEY.to_string(),
-            value: Some(ascii_json(&envelope)),
-            caller: None,
-        },
-    )
-    .context("the document label")?;
-    Ok(())
 }

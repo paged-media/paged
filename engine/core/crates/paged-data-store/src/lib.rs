@@ -40,6 +40,7 @@ mod diag;
 pub mod guard;
 pub mod read;
 mod store;
+pub mod text;
 mod types;
 pub mod view;
 

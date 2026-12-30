@@ -27,12 +27,18 @@
 //!
 //! [`labels`] reads the bindings a document carries in its page items'
 //! labels and its document label (core ADR 1014): the recipe a document
-//! keeps through an InDesign save, rebuilt without the module.
+//! keeps through an InDesign save, rebuilt without the module. [`saved`] is
+//! the session a `.paged` carries beside them, and [`held`] both together: a
+//! document's data as its objects and commands act on it. [`datamerge`]
+//! writes a document as an InDesign Data Merge template (data ADR 559).
 
 pub mod batch;
 pub mod columns;
 pub mod core;
+pub mod datamerge;
+pub mod held;
 pub mod labels;
 pub mod record_status;
 pub mod review;
+pub mod saved;
 pub mod script;

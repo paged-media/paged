@@ -51,10 +51,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use data_core::{Binding, BindingId, ImageReference, ImageStatus, ImgFit, RecordKey, StyleAction};
 use data_session::core::keys::Unresolved;
 use data_session::core::{DataSession, LoweredOutput, PropertyApply};
-use data_session::labels::{
-    document_recipe, label_data, restore_from_labels, sources_to_relink, ElementRef, HostFacts,
-    LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
-};
+use data_session::labels::{sources_to_relink, HostFacts, RestoredRecipe, DATA_LABEL_KEY};
 use paged_canvas::channel::{MainToWorkerKind, MintedElement, Mutation, WorkerToMainKind};
 use paged_wire::ElementId;
 use serde::Serialize;
@@ -66,12 +63,16 @@ mod apply;
 mod candidate;
 mod carried;
 mod compose;
+mod held;
+pub(crate) mod live;
 mod publish;
 mod script;
 pub use apply::{apply, evaluation_day, problems, set_override, ApplyRun, OverrideSpec};
 pub use candidate::{candidate, check, parse_records};
 pub use carried::RunSource;
+pub(crate) use compose::plan_run;
 pub use compose::{compose, Compose};
+pub(crate) use held::element;
 pub use paged_merge::ComposeSpec;
 pub use publish::{manifest, publish, verdict, Proof, ENGINE_VERSION};
 pub use script::{script_data, ScriptDataSession};
@@ -159,6 +160,7 @@ pub fn run_with<T>(
             today: evaluation_day(options.evaluation_date.as_deref())?,
             locale: options.locale.clone(),
             sources,
+            look: false,
             read_image: &mut read_image,
             fetch,
             container,
@@ -184,31 +186,6 @@ fn query(session: &mut Session, selector: &str) -> Result<Vec<String>> {
         WorkerToMainKind::QueryResult { addresses, .. } => Ok(addresses),
         other => bail!("unexpected reply to a query: {other:?}"),
     }
-}
-
-/// Every page item that carries our label, and the document label's recipe.
-fn read_recipe(session: &mut Session) -> Result<RestoredRecipe> {
-    let addresses = query(session, &format!("frame[label={DATA_LABEL_KEY}]"))?;
-    let elements: Vec<LabelledElement> = addresses
-        .iter()
-        .filter_map(|a| a.split_once(':'))
-        .map(|(kind, id)| LabelledElement {
-            element: ElementRef {
-                kind: kind.to_string(),
-                id: id.to_string(),
-            },
-            label: label_of(session, id),
-        })
-        .collect();
-    let recipe = session
-        .model()?
-        .scene()
-        .designmap
-        .labels
-        .iter()
-        .find(|(k, _)| k == DATA_LABEL_KEY)
-        .and_then(|(_, v)| document_recipe(v));
-    Ok(restore_from_labels(&elements, recipe.as_ref()))
 }
 
 /// The day the clock says it is, in days since 1970-01-01: the evaluation
@@ -307,7 +284,7 @@ pub fn run_batch(mut job: Value, today: i32) -> Result<Value> {
 /// the source files the recipe asks for and its queries: what `paged data
 /// bindings --json` prints and a script's `paged.dataBindings()` answers.
 pub fn bindings(session: &mut Session) -> Result<Value> {
-    let recipe = read_recipe(session)?;
+    let recipe = held::Document::read(session)?.recipe;
     Ok(json!({
         "bindings": rows(&recipe),
         "sources": sources_to_relink(&recipe.payload),
@@ -518,24 +495,6 @@ fn frame_address(session: &mut Session, raw: &str) -> Result<String> {
         .into_iter()
         .next()
         .ok_or_else(|| anyhow!("no page item {raw} in the document"))
-}
-
-/// JSON with every non-ASCII character as a `\uXXXX` escape, as the module
-/// writes labels: an ASCII-only label comes back from InDesign byte-exact.
-fn ascii_json(value: &Value) -> String {
-    let text = value.to_string();
-    let mut out = String::with_capacity(text.len());
-    let mut units = [0u16; 2];
-    for c in text.chars() {
-        if c.is_ascii() {
-            out.push(c);
-        } else {
-            for u in c.encode_utf16(&mut units) {
-                out.push_str(&format!("\\u{u:04x}"));
-            }
-        }
-    }
-    out
 }
 
 /// A binding the user pinned or overrode keeps the document's content.

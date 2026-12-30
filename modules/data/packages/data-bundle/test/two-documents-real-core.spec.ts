@@ -33,7 +33,7 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import { labelledVersion, sessionVersionPath } from "../src/doc-label";
-import { documentElements } from "../src/relower";
+import { documentElements } from "./labelled-items";
 import { dataFields, ENGINE_ANCHOR, REQUIRE_REAL_CORE } from "./real-core";
 import {
   bootRealEngine,

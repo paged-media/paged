@@ -61,13 +61,12 @@
 
 - id: data.lower.relower-in-place
   title: Re-lower updates in place — a table reuses its frame, barcode/flow/merge content is replaced, not duplicated
-  spec: plugin-data packages/data-bundle/src/relower.ts
+  spec: paged-merge src/lib.rs (a named merge) and src/lowered.rs
   status: implemented
   provenance: ["pure planner over the scene tree's labels plus the session's minted record; the session swaps a table inside its own frame (deleteTable+insertTable, one batch), replaces a barcode's modules on re-lower and on every preview step, and replaces a record flow's or merge's frames and added pages"]
   tests:
     vitest:
       [
-        "packages/data-bundle/src/__tests__/relower.test.ts",
         "packages/data-bundle/src/__tests__/preview.test.ts",
         "packages/data-bundle/test/relower-real-core.spec.ts",
       ]

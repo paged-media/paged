@@ -23,7 +23,7 @@ import {
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { documentElements } from "../src/relower";
+import { documentElements } from "./labelled-items";
 import {
   BUDGET_TIMEOUT_MS,
   bootCountedStore,

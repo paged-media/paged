@@ -70,9 +70,12 @@ pub use data_lower::merge_source::{
 use paged_canvas::channel::Mutation;
 use paged_canvas::element_selection::ElementId;
 use paged_canvas::CanvasModel;
+use paged_wire::PageId;
 use serde::{Deserialize, Serialize};
 
-pub use catalogue::{catalogue, copies_from_plan, fields_on_page, CatalogueCopy};
+pub use catalogue::{
+    catalogue, catalogue_of, copies_from_plan, fields_on_page, placed_fields, CatalogueCopy,
+};
 pub use compose::{compose, ComposeSpec, KeptValue};
 pub use flow::{flow_frame_text, margin_box, record_flow};
 pub use lowered::{preview_lowered, with_doc_label, write_lowered};
@@ -127,14 +130,13 @@ pub struct DataMergeOptions {
     // in the editor); no command-line flag sets them.
     /// Only these template frames (ids).
     pub frames: Option<Vec<String>>,
-    /// Label every merged frame so a later merge can replace it.
+    /// Label every merged frame. The frames an earlier merge of this name
+    /// made are removed in the same step, and the pages it added that hold
+    /// nothing else.
     pub label: Option<MergeLabel>,
     /// The template a previous merge consumed, used when the page no
     /// longer holds it.
     pub stored_template: Option<MergeTemplate>,
-    /// Mutations that clear a previous run of this merge; they ride the
-    /// merge's batch.
-    pub clear: Vec<Mutation>,
     /// The base relative image references resolve against (a `records`
     /// merge; a `source` merge resolves them beside the data source).
     pub image_base: Option<String>,
@@ -274,6 +276,47 @@ fn estimate(word: &str, size_pt: f64) -> f64 {
     word.chars().count() as f64 * size_pt * 0.5
 }
 
+/// What removes the earlier run of the merge `name`: its frames, found by
+/// their labels, each with its story, and the pages it added that hold
+/// nothing else.
+fn earlier_run(model: &CanvasModel, name: &str) -> Vec<Mutation> {
+    let mut frames: Vec<&str> = Vec::new();
+    let mut on_added: Vec<&str> = Vec::new();
+    for parsed in &model.scene().spreads {
+        for (id, labels) in &parsed.spread.labels {
+            let label = labels.iter().find(|(key, _)| key == LABEL_KEY);
+            let label = label.and_then(|(_, raw)| serde_json::from_str(raw).ok());
+            let label: serde_json::Value = label.unwrap_or_default();
+            let data = &label["data"];
+            if data["kind"] != "merge" || data["merge"] != name {
+                continue;
+            }
+            frames.push(id);
+            if data["createdPage"] == true {
+                on_added.push(id);
+            }
+        }
+    }
+    if frames.is_empty() {
+        return Vec::new();
+    }
+    let mut empty = Vec::new();
+    for (index, page) in model.pages().into_iter().enumerate() {
+        let items = template::page_items(model, index);
+        let is = |of: &[&str], item: &ElementId| of.contains(&item.raw_id());
+        if items.iter().any(|i| is(&on_added, i)) && items.iter().all(|i| is(&frames, i)) {
+            empty.push(Mutation::DeletePage {
+                page_id: PageId(page.self_id),
+            });
+        }
+    }
+    let frames = frames.into_iter().map(|id| Mutation::DeleteFrame {
+        frame_id: id.to_string(),
+        with_story: true,
+    });
+    frames.chain(empty).collect()
+}
+
 /// Merge `records` into the document through the template on the page
 /// `options.page` names. Writes one undo step; refuses (writing nothing)
 /// when there is no template or the engine refuses the batch.
@@ -373,12 +416,14 @@ pub fn merge(
         };
     }
 
+    let label = options.label.as_ref();
+    let clear = label.map_or_else(Vec::new, |l| earlier_run(model, &l.merge));
     let write = WriteOptions {
         template: options.template,
         image_base: options.image_base.as_deref(),
         fit: options.fit.as_deref(),
-        label: options.label.as_ref(),
-        clear: &options.clear,
+        label,
+        clear: &clear,
         template_present,
     };
     let batch = merge_batch(&plan, &template, &write);

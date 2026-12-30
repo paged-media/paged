@@ -16,22 +16,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! What a signed `.paged` document brings to the run that reproduces it
-//! (engine ADR 1386, amendment 2026-12-16): the files imported for its
-//! sources and the locale its values are formatted in, as the editor's data
-//! session keeps them in its part `session.json` (data ADR 552). A small file
-//! is inline; a large one is a part of its own, named by the SHA-256 of its
-//! bytes. An IDML package carries no parts.
+//! The files of a run's sources: those its caller names, and for the others
+//! the ones a `.paged` document carries with the locale its values are
+//! formatted in (engine ADRs 1386, 1541), as its data session keeps them
+//! (data ADR 552). An IDML package carries none.
 
 use std::collections::BTreeMap;
 
 use data_core::Locale;
+use data_session::held::Held;
+use data_session::saved::StoredFile;
 use serde::Deserialize;
 
 use super::*;
 
 const SESSION_PART: &str = "paged/media.paged.data/session.json";
-const DATA_PART_DIR: &str = "paged/media.paged.data/data/";
 
 /// A source's file, read: what a run imports.
 pub struct RunSource {
@@ -54,15 +53,32 @@ impl RunSource {
         }
     }
 
-    /// Import it into `data` as the recipe's `source` says (a carried file:
-    /// as the editor did).
-    pub(super) fn import(&self, data: &mut DataSession, source: &Value) -> Result<()> {
+    /// Import it into `held` as the recipe's `source` says (a carried file:
+    /// as the editor did). A document that carries another file for the
+    /// source carries this one from now on.
+    pub(super) fn import(&self, held: &mut Held, source: &Value) -> Result<()> {
         let (format, sheet) = match &self.carried {
             Some((format, sheet)) => (*format, sheet.as_deref()),
             None => (format_of(source, &self.file)?, None),
         };
-        data.store_import(&self.id, format, &self.bytes, sheet)
+        let report = held
+            .data
+            .store_import(&self.id, format, &self.bytes, sheet)
             .map_err(|e| anyhow!("import {}: {e}", self.id))?;
+        let carries = held.saved.data.iter().any(|f| f.source == self.id);
+        if self.carried.is_none() && carries {
+            let name = self.file.rsplit(['/', '\\']).next();
+            let text = matches!(format, data_store::Format::Csv | data_store::Format::Tsv);
+            let file = StoredFile {
+                source: self.id.clone(),
+                format: if text { "csv" } else { format.name() }.into(),
+                file_name: name.map(str::to_string),
+                delimiter: text.then(|| format.name().into()),
+                sheet: report.sheet,
+                ..StoredFile::default()
+            };
+            held.store_file(file, &self.bytes);
+        }
         Ok(())
     }
 
@@ -79,9 +95,6 @@ impl RunSource {
 
 #[derive(Deserialize)]
 struct SessionPart {
-    locale: Option<String>,
-    #[serde(default)]
-    data: Vec<StoredFile>,
     /// The asset columns (data ADR 563), by `<query>.<field>`.
     #[serde(default)]
     assets: BTreeMap<String, AssetColumn>,
@@ -116,37 +129,20 @@ pub(super) fn column_actions(session: &mut Session) -> BTreeMap<String, Vec<Stri
         .unwrap_or_default()
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct StoredFile {
-    source: String,
-    format: String,
-    file_name: Option<String>,
-    sheet: Option<String>,
-    text: Option<String>,
-    base64: Option<String>,
-    #[serde(rename = "ref")]
-    part: Option<PartRef>,
-}
-
-#[derive(Deserialize)]
-struct PartRef {
-    hash: String,
-}
-
 /// Give `run` what its caller left out and the document carries: each
 /// source's file, and the locale.
-pub(super) fn complete(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<()> {
-    if !run.container {
-        return Ok(());
-    }
-    let Some(part) = read_part(session, SESSION_PART)? else {
+pub(super) fn complete(
+    session: &Session,
+    document: &held::Document,
+    run: &mut ApplyRun<'_>,
+) -> Result<()> {
+    let Some(saved) = &document.saved else {
         return Ok(());
     };
-    let kept: SessionPart = serde_json::from_slice(&part)
-        .with_context(|| format!("the document's data session ({SESSION_PART})"))?;
-    let declared = sources_to_relink(&read_recipe(session)?.payload);
-    for f in kept.data {
+    let model = session.model()?;
+    let read = |path: &str| held::part(model, path);
+    let declared = sources_to_relink(&document.recipe.payload);
+    for f in &saved.data {
         if !declared.iter().any(|s| s.id == f.source)
             || run.sources.iter().any(|s| s.id == f.source)
         {
@@ -154,44 +150,22 @@ pub(super) fn complete(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<
         }
         let format = data_store::Format::parse(&f.format)
             .ok_or_else(|| anyhow!("source {}: {:?} is no file format", f.source, f.format))?;
-        let bytes = f
-            .bytes(session)
-            .with_context(|| format!("the data the document carries for source {}", f.source))?;
+        let bytes = f.bytes(&read).map_err(|why| {
+            anyhow!(
+                "the data the document carries for source {}: {why}",
+                f.source
+            )
+        })?;
+        let file = f.file_name.clone();
         run.sources.push(RunSource {
-            file: f
-                .file_name
-                .unwrap_or_else(|| format!("{}.{}", f.source, f.format)),
-            id: f.source,
+            file: file.unwrap_or_else(|| format!("{}.{}", f.source, f.format)),
+            id: f.source.clone(),
             bytes,
-            carried: Some((format, f.sheet)),
+            carried: Some((format, f.sheet.clone())),
         });
     }
     if run.locale.is_none() {
-        run.locale = kept.locale.filter(|tag| Locale::from_tag(tag).is_some());
+        run.locale = Some(saved.locale.clone()).filter(|tag| Locale::from_tag(tag).is_some());
     }
     Ok(())
-}
-
-impl StoredFile {
-    fn bytes(&self, session: &mut Session) -> Result<Vec<u8>> {
-        use base64::Engine as _;
-        if let Some(text) = &self.text {
-            return Ok(text.clone().into_bytes());
-        }
-        if let Some(b64) = &self.base64 {
-            return Ok(base64::engine::general_purpose::STANDARD.decode(b64)?);
-        }
-        let hash = match &self.part {
-            Some(p) if p.hash.len() >= 32 && p.hash.bytes().all(|b| b.is_ascii_hexdigit()) => {
-                p.hash.to_ascii_lowercase()
-            }
-            _ => bail!("it names neither the data nor its part"),
-        };
-        let path = format!("{DATA_PART_DIR}{}.{}", hash, self.format);
-        let bytes = read_part(session, &path)?.ok_or_else(|| anyhow!("no part {path}"))?;
-        if !sha256_hex(&bytes).starts_with(&hash) {
-            bail!("{path} does not hold the bytes its name hashes");
-        }
-        Ok(bytes)
-    }
 }

@@ -33,13 +33,14 @@ use super::binding::{Binding, Bounds, Print, Sizing, TableRecord, View};
 use super::cell_text::character_format;
 use super::chart::{draw_chart, labels};
 use super::content::PageContent;
+use super::edits::{Outcome, Standing, TableNow};
 use super::layout::{chart_box, flow_box, follow, table_box, PageBox, CHART_SIZE_PT};
 use super::measure::{column_texts, Sizes, TextMetrics, TextToMeasure};
 use super::orientation::needs_styles;
 use super::palette::{workbook_palette, Colors, Facet, PaletteEntry};
 use super::place::{
-    paginate, place, rows_above, stack, stamp, table_record, Batch, ChainRequest, Known, NewTable,
-    PlacedTable, ShownTable, TableCounts,
+    paginate, place, stack, stamp, table_record, Batch, ChainRequest, Known, NewTable, PlacedTable,
+    ShownTable,
 };
 use super::shapes::{placed_shapes, preset_write, PresetWrite, Stamp, StampedItem};
 
@@ -106,6 +107,36 @@ struct ShownContent {
     widths: Vec<f64>,
 }
 
+/// What a table shows, and what the document made of it: read off the page
+/// (`now`), or as the caller knows it.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StandingArg {
+    /// What the workbook last wrote; none when it is not known.
+    #[serde(default)]
+    shown: Option<ShownContent>,
+    #[serde(default)]
+    now: Option<TableNow>,
+    /// The rows of the document's own header band, where nothing changed
+    /// since they were counted.
+    #[serde(default)]
+    header_rows: usize,
+}
+
+impl From<StandingArg> for Standing {
+    fn from(s: StandingArg) -> Self {
+        let wrote = s.shown.map(|s| (s.content, s.widths));
+        match &s.now {
+            Some(now) => Standing::new(wrote, now),
+            None => Standing {
+                wrote,
+                header_rows: s.header_rows,
+                ..Standing::default()
+            },
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PlacedArg {
@@ -113,12 +144,10 @@ struct PlacedArg {
     story_id: String,
     table_id: String,
     sheet: u16,
-    #[serde(default)]
-    header_rows: usize,
+    #[serde(flatten)]
+    stands: StandingArg,
     #[serde(default)]
     at: Option<FrameArg>,
-    #[serde(default)]
-    shown: Option<ShownContent>,
     /// The items drawn with it, where the caller drew them itself.
     #[serde(default)]
     art: Option<Vec<String>>,
@@ -138,11 +167,10 @@ impl From<PlacedArg> for PlacedTable {
             story: p.story_id,
             table: p.table_id,
             sheet: p.sheet,
-            header_rows: p.header_rows,
+            stands: p.stands.into(),
             at: p
                 .at
                 .map(|f| Place::in_frame(f.page_id, f.bounds, f.item_transform, f.page_origin)),
-            shown: p.shown.map(|s| (s.content, s.widths)),
             art: match (p.art, p.drawn) {
                 (Some(ids), _) => ids,
                 (None, Some(mark)) => marked_items(&p.stamped, &mark),
@@ -172,8 +200,8 @@ struct ChainPage {
 #[serde(rename_all = "camelCase")]
 struct ChainTableArg {
     table_id: String,
-    #[serde(default)]
-    shown: Option<ShownContent>,
+    #[serde(flatten)]
+    stands: StandingArg,
 }
 
 #[derive(Debug, Deserialize)]
@@ -216,12 +244,6 @@ enum Request {
     /// Bring a table up to date; a new one (`t0`) replaces it when what it
     /// shows is not given.
     Refresh(Box<Update>),
-    /// The rows the document put above the workbook's own in a table last
-    /// written with `shown`; null when it has other rows or columns.
-    RowsAbove {
-        shown: PageContent,
-        table: TableCounts,
-    },
     /// Take a placed table off the page with all that was drawn over it.
     Remove {
         placed: PlacedArg,
@@ -346,14 +368,24 @@ struct Tables {
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Refreshed {
     widths: Vec<f64>,
     drawn: Option<String>,
+    /// The rows of the document's own header band above the workbook's.
+    header_rows: usize,
+    /// Whether a new table (`t0`) takes the old one's place.
+    anew: bool,
+    outcome: Outcome,
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Pages {
     widths: Vec<Vec<f64>>,
+    /// The rows of the document's own header band above each page's.
+    header_rows: Vec<usize>,
+    outcome: Outcome,
     /// Whether the batch carries the chain's record.
     recorded: bool,
 }
@@ -428,8 +460,14 @@ fn update(u: Update) -> Written<Refreshed> {
     let widths = Sizes::new(&u.next, &u.metrics, binding.sizing.sheet_sized()).widths;
     let placed = PlacedTable::from(u.placed);
     let mut batch = placed.refresh(&u.next, &widths, &binding, &u.known);
-    let drawn = batch.marks.pop().flatten();
-    written(batch, Refreshed { widths, drawn })
+    let more = Refreshed {
+        widths,
+        drawn: batch.marks.pop().flatten(),
+        header_rows: placed.stands.header_rows,
+        anew: placed.stands.wrote.is_none(),
+        outcome: std::mem::take(&mut batch.outcome),
+    };
+    written(batch, more)
 }
 
 type ChainPages = Vec<ShownTable>;
@@ -438,7 +476,7 @@ fn chain_request<'a>(
     c: &'a ChainArg,
     binding: &'a Binding,
     pages: &'a ChainPages,
-    tables: &'a [(String, Option<ShownTable>)],
+    tables: &'a [(String, Standing)],
 ) -> ChainRequest<'a> {
     ChainRequest {
         story: &c.story_id,
@@ -498,7 +536,6 @@ pub fn answer(request: &str) -> Result<String, String> {
             json(&written(batch, Tables { tables }))
         }
         Request::Refresh(u) => json(&update(*u)),
-        Request::RowsAbove { shown, table } => json(&rows_above(&shown, table)),
         Request::Remove { placed } => json(&PlacedTable::from(placed).remove()),
         Request::Stamp {
             frame_id,
@@ -534,12 +571,20 @@ pub fn answer(request: &str) -> Result<String, String> {
                 .collect();
             let tables: Vec<_> = tables
                 .into_iter()
-                .map(|t| (t.table_id, t.shown.map(|s| (s.content, s.widths))))
+                .map(|t| (t.table_id, Standing::from(t.stands)))
                 .collect();
-            let batch = paginate(&chain_request(&chain, &binding, &pages, &tables), &known);
+            let mut batch = paginate(&chain_request(&chain, &binding, &pages, &tables), &known);
             let recorded = batch.stamps(&chain.head);
-            let widths = pages.into_iter().map(|(_, w)| w).collect();
-            json(&written(batch, Pages { widths, recorded }))
+            let anew = tables.iter().any(|(_, t)| t.wrote.is_none());
+            let bands = tables.iter().map(|(_, t)| t.header_rows);
+            let bands = bands.filter(|_| !anew).chain(std::iter::repeat(0));
+            let more = Pages {
+                header_rows: bands.take(pages.len()).collect(),
+                outcome: std::mem::take(&mut batch.outcome),
+                widths: pages.into_iter().map(|(_, w)| w).collect(),
+                recorded,
+            };
+            json(&written(batch, more))
         }
         Request::ChainRecord {
             chain,

@@ -137,12 +137,7 @@ impl CanvasModel {
                     overrides,
                     paragraph_styles: held_styles(&cell.paragraphs, Family::Paragraph),
                     character_styles: held_styles(&cell.paragraphs, Family::Character),
-                    text: cell
-                        .paragraphs
-                        .iter()
-                        .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect::<String>())
-                        .collect::<Vec<_>>()
-                        .join("\n"),
+                    text: cell.plain_text(),
                 })
             })
             .collect();

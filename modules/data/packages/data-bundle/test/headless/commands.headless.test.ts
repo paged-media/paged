@@ -143,7 +143,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       await S.captureDataSet(env);
     });
 
-    it("applyDataSet — switches between sets; an unknown set applies nothing", async () => {
+    it("applyDataSet — switches between sets; an unknown set is refused", async () => {
       covers("command:media.paged.data.applyDataSet");
       await S.applyDataSet(env);
     });

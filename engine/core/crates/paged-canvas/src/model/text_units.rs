@@ -528,14 +528,7 @@ impl CanvasModel {
     /// 1348).
     pub fn cell_text(&self, table_id: &str, row: u32, col: u32) -> Option<(String, String)> {
         let (story, table) = self.table_and_story(table_id)?;
-        let cell = table.cell_at(col, row)?;
-        let text = cell
-            .paragraphs
-            .iter()
-            .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect::<String>())
-            .collect::<Vec<_>>()
-            .join("\n");
-        Some((story, text))
+        Some((story, table.cell_at(col, row)?.plain_text()))
     }
 
     /// Engine ADR 1348 — `cellText` written: the cell's text replaced (its

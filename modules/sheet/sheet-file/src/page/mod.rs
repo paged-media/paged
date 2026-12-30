@@ -30,6 +30,7 @@ pub mod cell_text;
 pub mod chart;
 pub mod content;
 pub mod doors;
+pub mod edits;
 pub mod json;
 pub mod layout;
 pub mod measure;

@@ -100,9 +100,9 @@ fn align<T: std::hash::Hash + Eq>(a: &[T], b: &[T]) -> Vec<Option<usize>> {
 
 /// What a row is told by: its height and, in the columns both tables have,
 /// its cells' text and format.
-type RowKey<'a> = (u64, Vec<(u32, u32, &'a str)>);
+pub(super) type RowKey<'a> = (u64, Vec<(u32, u32, &'a str)>);
 
-fn row_key<'a>(row: &'a LoweredRow, col: impl Fn(u32) -> Option<u32>) -> RowKey<'a> {
+pub(super) fn row_key<'a>(row: &'a LoweredRow, col: impl Fn(u32) -> Option<u32>) -> RowKey<'a> {
     let cells = row
         .cells
         .iter()
@@ -115,7 +115,7 @@ fn row_key<'a>(row: &'a LoweredRow, col: impl Fn(u32) -> Option<u32>) -> RowKey<
 /// Which body row of the table each body row of the content is. Rows that
 /// match nowhere but stand between the same neighbours pair up, so a changed
 /// cell pours that cell, not its row.
-fn align_rows(was: &[RowKey], now: &[RowKey]) -> Vec<Option<usize>> {
+pub(super) fn align_rows(was: &[RowKey], now: &[RowKey]) -> Vec<Option<usize>> {
     let mut out = align(was, now);
     let used: HashSet<usize> = out.iter().flatten().copied().collect();
     let mut free = (0..was.len()).filter(|k| !used.contains(k)).peekable();

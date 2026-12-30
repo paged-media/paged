@@ -16,17 +16,19 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The engine's label reader against the cases the bundle's reader records
-//! (`modules/data/conformance/labels/cases.json`, core ADR 1014): one
-//! document reads to one recipe in the editor and on the command line.
+//! The label reader against its cases (`modules/data/conformance/labels/
+//! cases.json`, core ADR 1014): labels written by hand, and the recipe each
+//! document gives back, in the editor and on the command line. After a case
+//! or the reader changed, `PAGED_UPDATE_GOLDEN=1` records the answers.
 
 #![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
 
 use data_session::labels::{
-    document_recipe, restore_from_labels, sources_to_relink, LabelledElement,
+    document_recipe, placed_elements, restore_from_labels, sources_to_relink, HostFacts,
+    LabelledElement,
 };
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,9 +48,19 @@ fn cases() -> Vec<Case> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../modules/data/conformance/labels/cases.json");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    serde_json::from_str::<Cases>(&text)
+    let mut cases = serde_json::from_str::<Cases>(&text)
         .expect("cases.json")
-        .cases
+        .cases;
+    if std::env::var_os("PAGED_UPDATE_GOLDEN").is_some() {
+        let mut file: Value = serde_json::from_str(&text).unwrap();
+        for (n, case) in cases.iter_mut().enumerate() {
+            case.expect = serde_json::to_value(restore(case)).unwrap();
+            file["cases"][n]["expect"] = case.expect.clone();
+        }
+        let text = serde_json::to_string_pretty(&file).unwrap();
+        std::fs::write(&path, text + "\n").unwrap();
+    }
+    cases
 }
 
 fn restore(c: &Case) -> data_session::labels::RestoredRecipe {
@@ -57,7 +69,7 @@ fn restore(c: &Case) -> data_session::labels::RestoredRecipe {
 }
 
 #[test]
-fn labels_restore_as_the_bundle_restores_them__feat__data_bind_labels_native() {
+fn labels_restore_as_recorded__feat__data_bind_labels_native() {
     let cases = cases();
     assert!(cases.len() >= 4, "the shared cases are there");
     for c in &cases {
@@ -97,4 +109,44 @@ fn a_restored_file_source_asks_for_its_file_again__feat__data_bind_labels_native
     assert!(!products.remote);
     let prices = relink.iter().find(|s| s.id == "prices").unwrap();
     assert!(prices.remote && prices.file.is_none());
+}
+
+#[test]
+fn a_binding_is_placed_in_the_item_that_carries_it_if_the_document_has_it() {
+    let payload = json!({ "bindings": [
+        { "id": "img", "kind": "image" },
+        { "id": "tbl", "kind": "table" },
+        { "id": "var", "kind": "variable" },
+        { "id": "prop", "kind": "property", "target": { "selector": "x" } },
+        { "id": "gone", "kind": "barcode" },
+        { "id": "doc", "kind": "variable" },
+    ]});
+    let facts: HostFacts = serde_json::from_value(json!({
+        "image": { "img": { "elementId": "u12" } },
+        "lowered": { "tbl": { "kind": "textFrame", "id": "u3" } },
+        "storyHosted": { "var": { "frame": "u9" } },
+        "hostElements": { "prop": { "kind": "oval", "id": "u20" } },
+        "barcode": { "gone": { "elementId": "u99" } },
+    }))
+    .unwrap();
+    let elements: Vec<LabelledElement> = serde_json::from_value(json!([
+        { "element": { "kind": "rectangle", "id": "u12" }, "label": null },
+        { "element": { "kind": "textFrame", "id": "u3" }, "label": null },
+        { "element": { "kind": "textFrame", "id": "u9" }, "label": null },
+        { "element": { "kind": "oval", "id": "u20" }, "label": null },
+    ]))
+    .unwrap();
+    let placed: Vec<String> = placed_elements(payload.as_object().unwrap(), &facts, &elements)
+        .iter()
+        .map(|p| format!("{} {}:{}", p.binding, p.element.kind, p.element.id))
+        .collect();
+    assert_eq!(
+        placed,
+        [
+            "img rectangle:u12",
+            "tbl textFrame:u3",
+            "var textFrame:u9",
+            "prop oval:u20"
+        ]
+    );
 }

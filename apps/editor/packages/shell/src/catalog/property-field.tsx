@@ -335,20 +335,26 @@ function TypedTextField({
   // shown replaces it (set while rendering, React's "storing information
   // from previous renders"); typed text is kept, and a new value then is a
   // change from elsewhere: a conflict the user resolves. `pending`: the
-  // typed text was written, and its re-read is ours, not a conflict.
-  const [draftOf, setDraftOf] = useState(shown);
+  // typed text was written, and its re-read is ours, not a conflict. Null
+  // until the field has read its value: text typed before that begins from
+  // the first value read, which nobody changed.
+  const read = state.state === "none" ? null : shown;
+  const [draftOf, setDraftOf] = useState(read);
   const [pending, setPending] = useState(false);
-  const dirty = draft !== draftOf;
-  if (draftOf !== shown && (!dirty || pending)) {
-    setDraftOf(shown);
-    setDraft(shown);
-    setInvalid(null);
-    setPending(false);
+  const dirty = draft !== (draftOf ?? "");
+  const settled = !dirty || pending;
+  if (draftOf !== read && (settled || draftOf === null)) {
+    setDraftOf(read);
+    if (settled) {
+      setDraft(shown);
+      setInvalid(null);
+      setPending(false);
+    }
   }
-  const conflict = dirty && !pending && draftOf !== shown;
+  const conflict = dirty && !pending && draftOf !== null && draftOf !== shown;
   const restore = () => {
     setDraft(shown);
-    setDraftOf(shown);
+    setDraftOf(read);
     setInvalid(null);
     setPending(false);
   };

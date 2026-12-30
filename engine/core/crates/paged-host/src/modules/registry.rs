@@ -166,7 +166,7 @@ fn get(doc: &mut DocSession, address: &str, path: &str) -> Answer<Value> {
     })
 }
 
-fn schema(target: &str) -> Answer<Value> {
+pub(super) fn schema(target: &str) -> Answer<Value> {
     let kind_of = match Address::parse(target) {
         Ok(_) => object(target).map(|(_, kind, _)| kind),
         Err(_) => target
@@ -378,8 +378,12 @@ fn check(
             {
                 props.insert(path.clone(), writable(module, kind, path, value)?);
             }
-            let kind = name.to_string();
-            Ok(Checked::Module(module, Op::Create { kind, props }))
+            let create = Op::Create {
+                kind: name.to_string(),
+                handle: Some(text("handle").to_string()).filter(|h| !h.is_empty()),
+                props,
+            };
+            Ok(Checked::Module(module, create))
         }
         "delete" => {
             let address = text("address");
@@ -471,7 +475,7 @@ fn core_set(
 
 /// `objects.query(selector)`: the addresses it matches. A step may name a
 /// module's kind, on its own or below something of the document.
-fn query(doc: &mut DocSession, selector: &str) -> Answer<Vec<String>> {
+pub(super) fn query(doc: &mut DocSession, selector: &str) -> Answer<Vec<String>> {
     let parsed = Selector::parse(selector).map_err(|e| {
         refused(
             "invalidSelector",

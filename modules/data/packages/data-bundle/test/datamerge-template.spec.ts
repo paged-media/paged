@@ -1,24 +1,15 @@
 // "Export as InDesign Data Merge template" (ADR 559 point 2).
 //
-//   · the writer, against the InDesign oracle: rewriting InDesign's own
-//     `dm-base.idml` gives `dm-minimal.idml` — the minimal native form InDesign
-//     2025 opened and merged — modulo `Self` ids;
-//   · the data source is UTF-16 with a BOM (the only encoding InDesign merges);
-//   · the session command on the real stack: a placed paged.data field and a
-//     literal `<<field>>` become placeholders, the IDML loads back in core.
+// The session command on the real stack: a placed paged.data field and a
+// literal `<<field>>` become placeholders, the IDML loads back in core. The
+// writer itself is the engine's, held to InDesign's own files by
+// `paged-data-session/tests/datamerge.rs`.
 
 import { describe, expect, it, mock } from "bun:test";
+import { unzip } from "@paged-media/helpers";
 import { importActual } from "@paged-media/test-kit";
-import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
 
-import {
-  dataMergeTemplate,
-  readZip,
-  utf16Csv,
-  writeZip,
-  type ZipEntry,
-} from "../src/datamerge-export";
 import {
   dataFields,
   ENGINE_ANCHOR,
@@ -36,24 +27,18 @@ import {
 // patches the loaded module in place (every importer sees the change).
 const actualEngine = await importActual(() => import("../src/engine"));
 
-const fixture = (name: string) =>
-  new Uint8Array(
-    readFileSync(
-      fileURLToPath(
-        new URL(`./fixtures/indesign-datamerge/${name}`, import.meta.url),
-      ),
-    ),
-  );
+type ZipEntry = [name: string, bytes: Uint8Array];
+
 const text = (entries: readonly ZipEntry[], name: string) =>
   new TextDecoder().decode(
-    entries.find((e) => e.name === name)?.bytes ?? new Uint8Array(),
+    entries.find(([n]) => n === name)?.[1] ?? new Uint8Array(),
   );
 
 /** The Data Merge vocabulary of a package, `Self` ids replaced by their role. */
 function dataMergeFacts(entries: readonly ZipEntry[]) {
   const story = entries
-    .filter((e) => e.name.startsWith("Stories/"))
-    .map((e) => new TextDecoder().decode(e.bytes))
+    .filter(([name]) => name.startsWith("Stories/"))
+    .map(([, bytes]) => new TextDecoder().decode(bytes))
     .join("\n");
   const sources = [
     ...story.matchAll(
@@ -92,47 +77,6 @@ function dataMergeFacts(entries: readonly ZipEntry[]) {
       .replace(/\s+/g, " "),
   };
 }
-
-describe("the Data Merge template writer against InDesign's oracle [data.export.datamerge]", () => {
-  it("dm-base rewritten is dm-minimal, modulo Self ids [data.export.datamerge]", async () => {
-    const base = await readZip(fixture("dm-base.idml"));
-    const want = await readZip(fixture("dm-minimal.idml"));
-    const out = dataMergeTemplate(base, {
-      texts: [],
-      images: [{ frame: "uf5", field: "photo" }],
-      dataSourceFile: "/tmp/paged-om-idrt-stage/dm.csv",
-    });
-    expect(out.skipped).toEqual([]);
-    expect(out.fields).toEqual(["name", "sku", "@photo"]);
-    const got = dataMergeFacts(out.entries);
-    expect(got).toEqual(dataMergeFacts(want));
-    expect(got.destinations).toEqual([
-      ["DBF_name", "DBF_name"],
-      ["DBF_sku", "DBF_sku"],
-    ]);
-    expect(got.images).toEqual([["photo", "uf5"]]);
-    // Every Hyperlink names a source that exists, and Self ids are unique.
-    const all = out.entries
-      .map((e) => new TextDecoder().decode(e.bytes))
-      .join("\n");
-    const selfs = [...all.matchAll(/ Self="([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(selfs).size).toBe(selfs.length);
-    // The package is still a zip InDesign reads: mimetype first, stored.
-    const zip = await writeZip(out.entries);
-    expect(new TextDecoder().decode(zip.subarray(30, 38))).toBe("mimetype");
-    expect((await readZip(zip)).map((e) => e.name)).toEqual(
-      out.entries.map((e) => e.name),
-    );
-  });
-
-  it("the data source is UTF-16 LE with a BOM, image columns named @field [data.export.datamerge]", () => {
-    const csv = utf16Csv(["name", "@photo"], [['Grüne, "Äpfel"', "red.png"]]);
-    expect([...csv.subarray(0, 2)]).toEqual([0xff, 0xfe]);
-    expect(new TextDecoder("utf-16le").decode(csv.subarray(2))).toBe(
-      'name,@photo\r\n"Grüne, ""Äpfel""",red.png\r\n',
-    );
-  });
-});
 
 const ready = ENGINE_ANCHOR !== null && existsSync(DATA_JS_WASM);
 
@@ -185,10 +129,10 @@ describe.skipIf(!ready && !(REQUIRE_REAL_CORE || REQUIRE_REAL_ENGINE))(
         expect(out.ok, out.reason).toBe(true);
         expect(out.skipped).toEqual([]);
         expect(out.fields).toEqual(["sku", "name", "@photo"]);
-        const entries = await readZip(out.idml!);
+        const entries = await unzip(out.idml!);
         expect(
           entries.some(
-            (e) => e.name.startsWith("paged/") || e.name === "manifest.json",
+            ([name]) => name.startsWith("paged/") || name === "manifest.json",
           ),
         ).toBe(false);
         const facts = dataMergeFacts(entries);

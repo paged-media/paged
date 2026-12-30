@@ -10,6 +10,12 @@ not invokable: [
   },
   {
     "invokable": false,
+    "op": "media.paged.data.bindProperty",
+    "owner": "media.paged.data",
+    "reason": "it opens the Bindings panel, which asks what to bind: media.paged.data.defineProperty binds a property at once"
+  },
+  {
+    "invokable": false,
     "op": "media.paged.publish.importIdml",
     "owner": "media.paged.publish",
     "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
@@ -72,7 +78,7 @@ not invokable: [
     "invokable": false,
     "op": "media.paged.sheet.command.publishDataset",
     "owner": "media.paged.sheet",
-    "reason": "a published range is offered to the other modules of an open editor"
+    "reason": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
   },
   {
     "invokable": false,
@@ -102,7 +108,7 @@ not invokable: [
     "invokable": false,
     "op": "media.paged.sheet.command.unpublishDataset",
     "owner": "media.paged.sheet",
-    "reason": "a published range is offered to the other modules of an open editor"
+    "reason": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
   }
 ]
 --- stderr

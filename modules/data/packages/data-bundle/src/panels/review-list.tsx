@@ -105,7 +105,7 @@ async function pagesOf(host: BundleHost): Promise<Map<string, string>> {
   ): void => {
     for (const n of nodes) {
       // The scene tree names a page "Page" (SceneTreeNode.kind), as merge.ts
-      // and relower.ts read it.
+      // reads it.
       const here = n.kind === "Page" ? n.label : page;
       if (here !== null && n.id && typeof n.id.id === "string")
         out.set(`${n.id.kind}:${n.id.id}`, here);

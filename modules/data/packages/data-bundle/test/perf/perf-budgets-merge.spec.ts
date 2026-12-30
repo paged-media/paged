@@ -142,6 +142,11 @@ const normalise = (s: string) => s.replace(/\r/g, "\n").replace(/\uFEFF/g, "");
 // calls 5 → 6. Their as-written view is the refresh's snapshot, taken with
 // the typed run before the merge: the merge itself queries the store no
 // more, store queries 1 → 0.
+//
+// W8 with data ADR 573: the engine finds what an earlier merge of the same
+// name made and takes it away in the merge's own step, so the bundle no
+// longer reads the scene tree and the labels to do it: host calls 7 → 5,
+// reads 4 → 2.
 const W8: Measured = onLabelled(
   {
     // 148 → 147, 13 → 12: the same −1 read net as below (template frame read
@@ -161,8 +166,8 @@ const W8: Measured = onLabelled(
     storeQueries: 1,
   },
   {
-    hostCalls: 7,
-    hostReads: 4,
+    hostCalls: 5,
+    hostReads: 2,
     mutates: 0,
     mutationOps: 0,
     undoSteps: 1,

@@ -25,7 +25,7 @@
 use anyhow::Result;
 use serde_json::{json, Value};
 
-use super::{apply, candidate, carried, ApplyRun, RunSource};
+use super::{apply, candidate, carried, held, ApplyRun, RunSource};
 use crate::session::DocSession as Session;
 
 /// Why a candidate may not be released: each error of its preflight and,
@@ -87,9 +87,9 @@ pub enum Proof<'a> {
     /// A candidate's JSON answer, or its `digest`.
     Candidate(&'a Value),
     /// The pages the document's own contract was signed for (engine ADR
-    /// 1388), from what that document carries: the files and the locale the
-    /// caller does not name and, unless it names a date (`dated`), the day
-    /// of the signature.
+    /// 1388): the files and the locale the caller does not name are the
+    /// document's, as in every run, and, unless it names a date (`dated`),
+    /// the day is that of the signature.
     Signed { dated: bool },
 }
 
@@ -105,9 +105,10 @@ pub fn publish(
     run: &mut ApplyRun<'_>,
     proof: Option<Proof<'_>>,
 ) -> Result<Value> {
+    let document = held::Document::read(session)?;
+    carried::complete(session, &document, run)?;
     let signed = match proof {
         Some(Proof::Signed { dated }) => {
-            carried::complete(session, run)?;
             let signed = paged_preflight::sign_off::signed(session.model()?);
             if let (false, Ok(Some(day))) = (dated, signed.as_ref().map(|s| s.day)) {
                 run.today = day;

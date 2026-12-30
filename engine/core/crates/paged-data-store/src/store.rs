@@ -96,6 +96,8 @@ pub struct Store {
     io: Arc<dyn IO>,
     writer: Arc<Connection>,
     reader: Arc<Connection>,
+    /// The day a workbook's `TODAY()` answers, in days since 1970-01-01.
+    today: i32,
 }
 
 fn sql_err(sql: &str) -> impl Fn(turso_core::LimboError) -> StoreError + '_ {
@@ -121,7 +123,17 @@ impl Store {
         let writer = db.connect().map_err(sql_err(""))?;
         let reader = db.connect().map_err(sql_err(""))?;
         reader.set_query_only(true);
-        Ok(Store { io, writer, reader })
+        Ok(Store {
+            io,
+            writer,
+            reader,
+            today: 0,
+        })
+    }
+
+    /// The store reading workbooks as of the day `today`.
+    pub fn on(self, today: i32) -> Store {
+        Store { today, ..self }
     }
 
     fn exec(&self, sql: &str) -> Result<()> {
@@ -172,7 +184,7 @@ impl Store {
         bytes: &[u8],
         sheet: Option<&str>,
     ) -> Result<ImportReport> {
-        let r = read::read(format, bytes, sheet)?;
+        let r = read::read(format, bytes, sheet, self.today)?;
         self.load(name, &r.table)?;
         match &r.as_written {
             Some(text) => self.load(&format!("{AS_WRITTEN_PREFIX}{name}"), text)?,

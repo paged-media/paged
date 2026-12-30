@@ -26,6 +26,7 @@
 //! module offers is read from its manifest, the one declaration both have.
 
 mod core;
+mod data;
 mod manifest;
 mod publish;
 mod registry;
@@ -94,6 +95,8 @@ pub(crate) enum Op {
     },
     Create {
         kind: String,
+        /// The name the caller gives it, for a kind whose objects are named.
+        handle: Option<String>,
         props: Map<String, Value>,
     },
     Delete {
@@ -140,7 +143,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish, &sheet::Sheet]
+    &[&publish::Publish, &sheet::Sheet, &data::Data]
 }
 
 /// The module with the id `id`.

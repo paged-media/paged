@@ -26,8 +26,8 @@ active document's `dataMerge({ records }, options)` on paged's object model (`ho
 records are the query's result as delivered (`data-js`'s `merge_records`, the "as written" query
 where the source is CSV, as before), the options the session's choices — the template page, the
 image placeholders a user chose (the engine also finds InDesign's own), `consume` or `keep`, the
-label naming the merge and its query, the mutations that clear an earlier run of it
-(`relower.ts`) and the template the merge consumed last time (`storedTemplate`, which the engine
+label naming the merge and its query (the engine removes what an earlier merge of that name
+made, in the same undo step: amendment of 2026-12-30) and the template the merge consumed last time (`storedTemplate`, which the engine
 merges through only when the page holds none). The engine's report is the module's
 `MergeResult`; its template is stored for the next merge. A merge to a new document probes the
 template with a merge of no record before it copies the document.

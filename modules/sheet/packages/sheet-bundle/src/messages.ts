@@ -201,6 +201,11 @@ export const NOTICES = defineMessages("sheet.notice", {
   cantCopy: "Can't copy: {reason}.",
   cantPaste: "Can't paste: {reason}.",
   placeRange: "place the range",
+  refreshPages: "update the pages",
+  textReplaced:
+    "{count, plural, one {A text changed on the page now shows} other {# texts changed on the page now show}} the workbook's new value. Undo brings the {count, plural, one {text} other {texts}} back.",
+  tableAnew:
+    "The table had rows or columns added or removed on the page. A new table from the workbook took its place. Undo brings yours back.",
   firstRows:
     "The pages show the first {shown, plural, other {#}} of {total, plural, other {# rows}}. The workbook has them all: select other rows there and place them.",
 });

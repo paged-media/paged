@@ -107,26 +107,30 @@ pub fn copies_from_plan(plan: &Value) -> Result<Vec<CatalogueCopy>, String> {
 }
 
 /// The template page `page` belongs to as a catalogue's page, if it does.
-fn catalogue_of(page: &PageSummary) -> Option<String> {
+pub fn catalogue_of(page: &PageSummary) -> Option<String> {
     let entry = page.plugin_metadata.iter().find(|e| e.key == LABEL_KEY)?;
     let label: Value = serde_json::from_str(&entry.value).ok()?;
     label["data"]["catalogue"].as_str().map(str::to_string)
 }
 
-/// The template fields on each page: per page id, each name's first row.
-fn fields_by_page(model: &CanvasModel) -> Vec<(String, Vec<TemplateFieldSummary>)> {
+/// The document's template fields, each with the page its item is on.
+pub fn placed_fields(model: &CanvasModel) -> Vec<(Option<String>, TemplateFieldSummary)> {
     let rows = model.template_fields();
     let ids: Vec<_> = rows.iter().filter_map(|r| r.element_id.clone()).collect();
     let geometry = model.element_geometry(&ids);
+    let page = |row: &TemplateFieldSummary| {
+        let item = row.element_id.as_ref()?;
+        let at = geometry.iter().find(|g| &g.id == item)?;
+        at.page_id.as_ref().map(|p| p.0.clone())
+    };
+    rows.into_iter().map(|row| (page(&row), row)).collect()
+}
+
+/// The template fields on each page: per page id, each name's first row.
+fn fields_by_page(model: &CanvasModel) -> Vec<(String, Vec<TemplateFieldSummary>)> {
     let mut out: Vec<(String, Vec<TemplateFieldSummary>)> = Vec::new();
-    for row in rows {
-        let Some(page) = row.element_id.as_ref().and_then(|e| {
-            geometry
-                .iter()
-                .find(|g| &g.id == e)
-                .and_then(|g| g.page_id.as_ref())
-                .map(|p| p.0.clone())
-        }) else {
+    for (page, row) in placed_fields(model) {
+        let Some(page) = page else {
             continue;
         };
         let at = match out.iter().position(|(p, _)| *p == page) {

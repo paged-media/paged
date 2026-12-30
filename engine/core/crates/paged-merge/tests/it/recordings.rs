@@ -30,10 +30,14 @@
 
 use std::path::PathBuf;
 
+use paged_canvas::channel::Mutation;
 use paged_canvas::element_selection::ElementId;
 use paged_canvas::{CanvasModel, CanvasOptions};
 use paged_merge::template::{page_items, story_text, transform_bounds};
-use paged_merge::{merge, read_source, DataMergeOptions, PerPage, Records, SourceOptions};
+use paged_merge::{
+    merge, read_source, DataMergeOptions, MergeLabel, PerPage, Records, SourceOptions, TemplateUse,
+};
+use paged_wire::PageId;
 use serde_json::Value;
 
 const TOL: f64 = 0.5;
@@ -126,6 +130,58 @@ fn a_consumed_template_merges_again() {
         placeholders, 0,
         "no template frame is left on an output page"
     );
+}
+
+/// A merge with a name replaces what it made before, in the same step: its
+/// frames, and the pages it added, but for one that holds something else.
+#[test]
+fn a_named_merge_replaces_its_earlier_run() {
+    let id = "single-record";
+    let bytes = std::fs::read(lane().join(format!("templates/{id}.idml"))).unwrap();
+    let csv = std::fs::read(lane().join(format!("csv/{id}.csv"))).unwrap();
+    let source = read_source(&csv, "d.csv", &SourceOptions::default()).unwrap();
+    let mut model = CanvasModel::load(id, &bytes, CanvasOptions::default()).unwrap();
+    let options = DataMergeOptions {
+        template: TemplateUse::Keep,
+        label: Some(MergeLabel {
+            merge: "m".into(),
+            query: None,
+            keys: Vec::new(),
+            revision: None,
+        }),
+        ..Default::default()
+    };
+    let run = |model: &mut CanvasModel| {
+        let report = merge(model, Records::Source(&source), &options);
+        assert!(report.ok, "{:?}", report.diagnostics);
+        report.pages
+    };
+    run(&mut model);
+    let pages = model.pages().len();
+    let stories = model.scene().stories.len();
+    let second = run(&mut model);
+    assert_eq!(model.pages().len(), pages);
+    assert_eq!(model.scene().stories.len(), stories);
+
+    let page_id = PageId(second[0].clone());
+    let bounds = (10.0, 10.0, 30.0, 30.0);
+    let note = Mutation::InsertFrame { page_id, bounds };
+    model.apply_mutation(&note).expect("a frame of the user's");
+    let ids = |model: &CanvasModel| -> Vec<String> {
+        model.pages().into_iter().map(|p| p.self_id).collect()
+    };
+    let before = ids(&model);
+    let third = run(&mut model);
+    let after = ids(&model);
+    assert!(
+        after.contains(&second[0]),
+        "the page the user drew on stays"
+    );
+    assert!(!third.contains(&second[0]), "and is no page of the merge");
+    assert_eq!(after.len(), pages + 1);
+    // One step: an undo brings the second run back.
+    model.undo().unwrap();
+    assert_eq!(ids(&model), before);
 }
 
 #[test]

@@ -24,7 +24,7 @@
 // template consumed), captured from the editor and replayed here through
 // the client's write door (harness/data-merge/long-record-set.merge-batches
 // .json, the merge's two batches; the re-merge's clear is built from the
-// document, as relower.ts builds it):
+// document, as the engine's merge builds it):
 //
 //   merge     = A: delete the template frame + duplicate the page twice
 //               B: the content (57 frames, text, formatting, labels)

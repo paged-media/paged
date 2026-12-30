@@ -154,15 +154,51 @@ export interface PresetWrite {
   adjusts: [string, string][];
 }
 
+/** A table as the document has it. */
+export interface TableNow {
+  rows: number;
+  columns: number;
+  headerRows: number;
+  footerRows: number;
+  cells: { row: number; column: number; text: string }[];
+}
+
+/** What a table shows, and what the document made of it. */
+export interface StandingArg {
+  /** What the workbook last wrote; left out when it is not known. */
+  shown?: ShownContent;
+  /** The table read off the page: its bands and the texts typed into it are
+   *  told from this. */
+  now?: TableNow;
+  /** The rows of the document's own header band, where nothing changed since
+   *  they were counted. */
+  headerRows?: number;
+}
+
+/** A cell whose text the document changed. */
+export interface PageEdit {
+  /** What the workbook wrote, empty for an empty cell. */
+  was: string;
+  text: string;
+}
+
+/** What became of the texts typed into the tables (sheet ADR 542). */
+export interface PageOutcome {
+  /** Still there: the workbook's value is what it was. */
+  kept: PageEdit[];
+  /** Gone: the workbook's value changed, or its row went. */
+  replaced: PageEdit[];
+  /** A new table took the place of one the document had reshaped. */
+  reshaped: boolean;
+}
+
 /** A placed table as the document has it. */
-export interface PlacedArg {
+export interface PlacedArg extends StandingArg {
   frameId: string;
   storyId: string;
   tableId: string;
   sheet: number;
-  headerRows?: number;
   at?: FrameAt;
-  shown?: ShownContent;
   /** The items drawn with it, where this session drew them. */
   art?: string[];
   /** Else the mark in its record that they carry. */
@@ -180,8 +216,8 @@ export interface PageDoors {
       tables: { bounds: Bounds; widths: number[]; drawn: string | null }[];
     };
   };
-  /** A placed table as `next`: on the same table, or on a new one (`t0`) when
-   *  `shown` is left out. */
+  /** A placed table as `next`: on the same table, or on a new one (`t0`,
+   *  `anew`) when `shown` is left out or the document reshaped it. */
   refresh: {
     ask: {
       placed: PlacedArg;
@@ -190,16 +226,13 @@ export interface PageDoors {
       binding: BindingArg;
       known: KnownIds;
     };
-    answer: PageBatch & { widths: number[]; drawn: string | null };
-  };
-  /** The rows the document put above the workbook's own in a table last
-   *  written with `shown`; null when it has other rows or columns. */
-  rowsAbove: {
-    ask: {
-      shown: LoweredContent;
-      table: { rows: number; cols: number; header: number; footer: number };
+    answer: PageBatch & {
+      widths: number[];
+      drawn: string | null;
+      headerRows: number;
+      anew: boolean;
+      outcome: PageOutcome;
     };
-    answer: number | null;
   };
   /** A placed table off the page, with all that was drawn over it. */
   remove: { ask: { placed: PlacedArg }; answer: Mutation };
@@ -220,10 +253,15 @@ export interface PageDoors {
     ask: {
       chain: ChainArg;
       pages: { content: LoweredContent; metrics: Metrics }[];
-      tables: { tableId: string; shown?: ShownContent }[];
+      tables: ({ tableId: string } & StandingArg)[];
       known: KnownIds;
     };
-    answer: PageBatch & { widths: number[][]; recorded: boolean };
+    answer: PageBatch & {
+      widths: number[][];
+      headerRows: number[];
+      recorded: boolean;
+      outcome: PageOutcome;
+    };
   };
   chainRecord: {
     ask: { chain: ChainArg; pages: ShownContent[]; tables: string[] };

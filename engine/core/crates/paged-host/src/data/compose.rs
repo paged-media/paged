@@ -29,7 +29,7 @@
 //! in the recipe the same way and made again by every run that keeps it.
 
 use anyhow::{anyhow, bail, Result};
-use data_bind::catalogue::{CatalogueField, CatalogueFieldKind, CatalogueSpec};
+use data_bind::catalogue::{CatalogueField, CatalogueFieldKind, CataloguePlan, CatalogueSpec};
 use data_core::{BindingId, QueryId};
 use data_session::core::layouts::{
     CatalogueMode, CatalogueRun, RepeatLayout, TemplateFieldBinding,
@@ -39,7 +39,7 @@ use paged_merge::{ComposeSpec, KeptValue};
 use paged_template::TemplateFieldKind;
 use serde_json::{json, Value};
 
-use super::apply::{load, write_recipe, ApplyRun};
+use super::apply::{load, ApplyRun};
 use super::Session;
 
 /// The key fields the recipe gives `query`, if any.
@@ -146,15 +146,13 @@ pub(super) fn compose_kept(
         .collect()
 }
 
-/// Make the catalogue `run` asks for over `data`'s records: its template
-/// page's bound fields planned per record (or group) and written onto the
-/// page's copies.
-fn catalogue_one(
-    session: &mut Session,
+/// What the catalogue `run` asks for would write: its template page's bound
+/// fields, planned over `data`'s records.
+pub(crate) fn plan_run(
+    session: &Session,
     data: &DataSession,
     run: &CatalogueRun,
-    preview: bool,
-) -> Result<Value> {
+) -> Result<CataloguePlan> {
     let bound: Vec<&TemplateFieldBinding> = data
         .catalogue()
         .fields
@@ -167,7 +165,7 @@ fn catalogue_one(
             run.query
         );
     }
-    let rows = paged_merge::fields_on_page(session.model_mut()?, &run.page);
+    let rows = paged_merge::fields_on_page(session.model()?, &run.page);
     let fields: Vec<CatalogueField> = bound
         .iter()
         .filter_map(|b| {
@@ -197,13 +195,22 @@ fn catalogue_one(
             data_bind::catalogue::CatalogueMode::PerGroup { by: run.by.clone() }
         }
     };
-    let plan = data
-        .plan_catalogue(
-            Some(&run.page),
-            &QueryId::from(run.query.as_str()),
-            &CatalogueSpec { fields, mode },
-        )
-        .map_err(|e| anyhow!("the query {}: {e}", run.query))?;
+    data.plan_catalogue(
+        Some(&run.page),
+        &QueryId::from(run.query.as_str()),
+        &CatalogueSpec { fields, mode },
+    )
+    .map_err(|e| anyhow!("the query {}: {e}", run.query))
+}
+
+/// Make the catalogue `run` asks for over `data`'s records.
+fn catalogue_one(
+    session: &mut Session,
+    data: &DataSession,
+    run: &CatalogueRun,
+    preview: bool,
+) -> Result<Value> {
+    let plan = plan_run(session, data, run)?;
     let copies =
         paged_merge::copies_from_plan(&serde_json::to_value(&plan)?).map_err(|e| anyhow!(e))?;
     let mut report = paged_merge::catalogue(session.model_mut()?, &run.page, &copies, preview)
@@ -266,22 +273,23 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
     let mark = session.model_mut()?.last_applied_seq();
     let beside = source_base(run);
     let result = (|| -> Result<Value> {
-        let mut loaded = load(session, run, false)?;
-        let payload = loaded.recipe.payload.clone();
+        let mut open = load(session, run, false)?.open;
+        let payload = open.recipe.payload.clone();
+        let data = &mut open.held.data;
         match what {
             Compose::Kept {
                 preview,
                 image_base,
             } => {
-                if loaded.data.layouts().is_empty() && loaded.data.catalogue().runs.is_empty() {
+                if data.layouts().is_empty() && data.catalogue().runs.is_empty() {
                     bail!(
                         "the document keeps no repeat layout or catalogue: name --group and \
                          --query, or --page"
                     );
                 }
                 let base = image_base.as_deref().or(beside.as_deref());
-                let layouts = compose_kept(session, &loaded.data, &payload, *preview, base);
-                let catalogues = catalogue_kept(session, &loaded.data, *preview);
+                let layouts = compose_kept(session, data, &payload, *preview, base);
+                let catalogues = catalogue_kept(session, data, *preview);
                 if let Some(e) = layouts
                     .iter()
                     .chain(&catalogues)
@@ -306,7 +314,7 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
                     bail!("name the query the bound fields read and the records are grouped by");
                 }
                 for (field, expr) in fields {
-                    loaded.data.catalogue_mut().bind(TemplateFieldBinding {
+                    data.catalogue_mut().bind(TemplateFieldBinding {
                         field: field.clone(),
                         query: query.clone(),
                         expr: expr.clone(),
@@ -314,15 +322,9 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
                     });
                 }
                 let run = if query.is_empty() {
-                    loaded
-                        .data
-                        .catalogue()
-                        .runs
-                        .get(page)
-                        .cloned()
-                        .ok_or_else(|| {
-                            anyhow!("the document keeps no catalogue of page {page}: name --query")
-                        })?
+                    data.catalogue().runs.get(page).cloned().ok_or_else(|| {
+                        anyhow!("the document keeps no catalogue of page {page}: name --query")
+                    })?
                 } else {
                     CatalogueRun {
                         page: page.clone(),
@@ -335,21 +337,16 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
                         by: by.clone(),
                     }
                 };
-                let report = catalogue_one(session, &loaded.data, &run, *preview)?;
+                let report = catalogue_one(session, data, &run, *preview)?;
                 if !preview {
-                    loaded.data.catalogue_mut().keep(run);
-                    write_recipe(
-                        session,
-                        "catalogue",
-                        serde_json::to_value(loaded.data.catalogue())?,
-                    )?;
+                    data.catalogue_mut().keep(run);
+                    open.keep(session, false)?;
                 }
                 Ok(report)
             }
             Compose::One(given) => {
                 let spec = if given.query.is_empty() {
-                    let kept = loaded
-                        .data
+                    let kept = data
                         .layouts()
                         .iter()
                         .find(|l| l.group == given.group)
@@ -370,14 +367,10 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
                 if spec.image_base.is_none() {
                     spec.image_base = beside.clone();
                 }
-                let report = compose_one(session, &loaded.data, &payload, &spec)?;
+                let report = compose_one(session, data, &payload, &spec)?;
                 if !spec.preview {
-                    loaded.data.set_layout(layout_of(&spec));
-                    write_recipe(
-                        session,
-                        "layouts",
-                        serde_json::to_value(loaded.data.layouts())?,
-                    )?;
+                    data.set_layout(layout_of(&spec));
+                    open.keep(session, false)?;
                 }
                 Ok(report)
             }

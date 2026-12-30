@@ -33,12 +33,12 @@ use sheet_file::objects::Written;
 use sheet_file::page::art::{losses, marked_items, Place};
 use sheet_file::page::binding::{Binding, Bounds, Sizing, TableRecord};
 use sheet_file::page::content::PageContent;
+use sheet_file::page::edits::{CellNow, Outcome, Standing, TableNow};
 use sheet_file::page::json::js_json;
 use sheet_file::page::layout::follow;
 use sheet_file::page::measure::Sizes;
 use sheet_file::page::place::{
-    chain_handle, paginate, place, rows_above, stamp, Batch, ChainRequest, NewTable, PlacedTable,
-    ShownTable, TableCounts,
+    chain_handle, paginate, place, stamp, Batch, ChainRequest, NewTable, PlacedTable, ShownTable,
 };
 use sheet_file::page::shapes::{placed_shapes, StampedItem};
 use sheet_file::session::{FrameBoxArg, PaginateOptionsArg, SheetSession};
@@ -77,8 +77,8 @@ pub(super) struct Chain {
     pub binding: Binding,
     pub sheet: u16,
     pub story: String,
-    /// The tables the story has of it, and what each shows where that is
-    /// known.
+    /// The tables the story has of it, and what the workbook wrote into each
+    /// where that is known.
     pub tables: Vec<(String, Option<ShownTable>)>,
 }
 
@@ -156,33 +156,84 @@ pub(super) fn text_frame(id: &str) -> ElementId {
     ElementId::TextFrame(id.into())
 }
 
+/// The tables of a story.
+fn tables<'a>(
+    model: &'a CanvasModel,
+    story: &str,
+) -> impl Iterator<Item = &'a paged_model::Table> + use<'a> {
+    let stories = &model.scene().stories;
+    let story = stories.iter().find(|s| s.self_id == story);
+    let paragraphs = story.into_iter().flat_map(|s| &s.story.paragraphs);
+    paragraphs.filter_map(|p| p.table.as_ref())
+}
+
 /// The table a frame shows: the recorded one, or the first of its story.
 fn table_in<'a>(
     model: &'a CanvasModel,
     story: &str,
     record: &TableRecord,
-) -> Option<(&'a str, TableCounts)> {
-    let stories = &model.scene().stories;
-    let story = stories.iter().find(|s| s.self_id == story)?;
-    let tables = || {
-        story
-            .story
-            .paragraphs
-            .iter()
-            .filter_map(|p| p.table.as_ref())
-    };
+) -> Option<&'a paged_model::Table> {
     let recorded = record.table_id.as_deref();
-    let table = tables()
+    tables(model, story)
         .find(|t| recorded.is_some() && t.self_id.as_deref() == recorded)
-        .or_else(|| tables().next())?;
+        .or_else(|| tables(model, story).next())
+}
+
+/// A table as the document has it.
+fn now(table: &paged_model::Table) -> TableNow {
     let (header, footer) = (table.header_row_count, table.footer_row_count);
-    let counts = TableCounts {
+    let cells = table.cells.iter().filter_map(|cell| {
+        let (column, row) = cell.coords()?;
+        Some(CellNow {
+            row: row as usize,
+            column: column as usize,
+            text: cell.plain_text(),
+        })
+    });
+    TableNow {
         rows: (header + table.body_row_count + footer) as usize,
-        cols: table.column_count as usize,
-        header: header as usize,
-        footer: footer as usize,
+        columns: table.column_count as usize,
+        header_rows: header as usize,
+        footer_rows: footer as usize,
+        cells: cells.collect(),
+    }
+}
+
+/// Say what became of the texts someone typed into the tables at `place`.
+fn say_edits(doc: &mut DocSession, place: &str, outcome: &Outcome) {
+    let quoted = |edits: &[sheet_file::page::edits::Edit]| -> String {
+        let text = |t: &str| t.replace('\n', " ");
+        let said = edits.iter().take(3).map(|e| match e.text.as_str() {
+            "" => format!("“{}” deleted", text(&e.was)),
+            t => format!("“{}”", text(t)),
+        });
+        let more = edits.len().saturating_sub(3);
+        let more = (more > 0).then(|| format!("{more} more"));
+        said.chain(more).collect::<Vec<_>>().join(", ")
     };
-    Some((table.self_id.as_deref()?, counts))
+    let mut say = |message: String| {
+        doc.notice(Notice::FileLoss {
+            format: "xlsx",
+            message,
+        });
+    };
+    if outcome.reshaped {
+        say(format!(
+            "{place}: the table had other rows or columns than the workbook's, so a new one took its place"
+        ));
+    }
+    if !outcome.replaced.is_empty() {
+        let texts = quoted(&outcome.replaced);
+        say(format!(
+            "{place}: changed on the page and now replaced by the workbook: {texts}"
+        ));
+    }
+    if !outcome.kept.is_empty() {
+        let texts = quoted(&outcome.kept);
+        say(format!(
+            "{place}: changed on the page and kept, for the workbook's value there is the same: {texts}"
+        ));
+    }
 }
 
 /// Whether a frame takes its height from its text.
@@ -369,44 +420,45 @@ impl Table {
             return Ok(None);
         };
         let story = here.story.as_deref().unwrap_or_default();
-        let Some((table, counts)) = table_in(model, story, record) else {
+        let Some(table) = table_in(model, story, record) else {
+            return Ok(None);
+        };
+        let Some(id) = table.self_id.clone() else {
             return Ok(None);
         };
         let sizes = Sizes::new(next, &measured(model, next), binding.sizing.sheet_sized());
         let stamped = place::stamped(model);
         let drawn = record.drawn.as_deref();
-        let shown = self.shown.clone();
-        let above = shown.as_ref().and_then(|(was, _)| rows_above(was, counts));
         let placed = PlacedTable {
             frame: self.frame.clone(),
             story: story.into(),
-            table: table.into(),
+            table: id,
             sheet: self.sheet,
-            header_rows: above.unwrap_or(0),
+            stands: Standing::new(self.shown.clone(), &now(table)),
             at: Some(Place::in_frame(
                 here.page.clone(),
                 here.bounds,
                 here.transform,
                 here.page_origin,
             )),
-            shown: shown.filter(|_| above.is_some()),
             art: drawn.map_or_else(Vec::new, |mark| marked_items(&stamped, mark)),
             shapes: placed_shapes(&stamped, &self.frame, Some(self.sheet)),
         };
         let ids = known(model);
         let widths = sizes.widths.clone();
-        if placed.shown.is_some()
-            && apply(doc, placed.refresh(next, &widths, binding, &ids)).is_ok()
-        {
-            return Ok(Some((self.frame.clone(), widths)));
-        }
-        let unknown = PlacedTable {
-            shown: None,
-            header_rows: 0,
-            ..placed
-        };
-        if apply(doc, unknown.refresh(next, &widths, binding, &ids)).is_ok() {
-            return Ok(Some((self.frame.clone(), widths)));
+        let named = format!("{}!{}", binding.sheet, binding.range);
+        // On its table; should the engine refuse that, on a new one.
+        let mut placed = placed;
+        for anew in [false, true] {
+            if anew {
+                placed.stands.wrote = None;
+            }
+            let mut batch = placed.refresh(next, &widths, binding, &ids);
+            let outcome = std::mem::take(&mut batch.outcome);
+            if apply(doc, batch).is_ok() {
+                say_edits(doc, &named, &outcome);
+                return Ok(Some((self.frame.clone(), widths)));
+            }
         }
         let new = NewTable {
             sizes,
@@ -419,7 +471,7 @@ impl Table {
             fit_height: false,
         };
         let mut batch = place(std::slice::from_ref(&new), &ids);
-        batch.ops.insert(0, unknown.remove());
+        batch.ops.insert(0, placed.remove());
         let made = apply(doc, batch)?;
         let frame = made.into_iter().find_map(|m| match m.element {
             ElementId::TextFrame(id) => Some(id),
@@ -517,6 +569,14 @@ impl Chain {
             chain: None,
             ..self.binding.clone()
         };
+        let standing = |(id, wrote): &(String, Option<ShownTable>)| {
+            let mut tables = tables(model, &self.story);
+            let table = tables.find(|t| t.self_id.as_deref() == Some(id));
+            let stands = table.map(|t| Standing::new(wrote.clone(), &now(t)));
+            (id.clone(), stands.unwrap_or_default())
+        };
+        let standing: Vec<_> = self.tables.iter().map(standing).collect();
+        let known_all = standing.iter().all(|(_, t)| t.wrote.is_some());
         let own = [binding.range.clone()];
         let request = ChainRequest {
             story: &self.story,
@@ -525,26 +585,27 @@ impl Chain {
             areas: record.areas.as_deref().unwrap_or(&own),
             repeat_header_rows: record.repeat_header_rows,
             pages: &pages,
-            tables: &self.tables,
+            tables: &standing,
         };
-        let batch = paginate(&request, &known(model)).once_each();
+        let mut batch = paginate(&request, &known(model)).once_each();
+        let outcome = std::mem::take(&mut batch.outcome);
         let same = batch.ops.len() + batch.styles.len() == 1;
         let ids: Vec<String> = self.tables.iter().map(|(id, _)| id.clone()).collect();
         if same && request.record(&ids) == self.binding {
             return Ok(());
         }
-        let recorded = pages.len() <= self.tables.len()
-            && self.tables.iter().all(|(_, shown)| shown.is_some());
+        let recorded = pages.len() <= self.tables.len() && known_all;
         let made = apply(doc, batch)?;
+        say_edits(
+            doc,
+            &format!("{}!{}", binding.sheet, binding.range),
+            &outcome,
+        );
         if recorded {
             return Ok(());
         }
         // New tables: the record names their ids.
-        let kept = if self.tables.iter().all(|(_, shown)| shown.is_some()) {
-            ids
-        } else {
-            Vec::new()
-        };
+        let kept = if known_all { ids } else { Vec::new() };
         let table = |i: usize| {
             let handle = chain_handle(i);
             let made = made.iter().find(|m| m.handle.as_ref() == Some(&handle));

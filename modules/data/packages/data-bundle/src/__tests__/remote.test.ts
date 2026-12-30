@@ -32,6 +32,7 @@ import type { BundleHost, ConsentResult } from "@paged-media/plugin-api";
 
 import { createSession } from "../session";
 import { buildRemoteUrl, validateRemoteUrl } from "../remote";
+import { decodeText } from "./store-double";
 
 const defineSourceCalls: unknown[] = [];
 const keyCalls: { source: string; byteLen: number }[] = [];
@@ -40,6 +41,7 @@ const importCalls: { name: string; format: string; text: string }[] = [];
 vi.mock("../engine", () => ({
   ENGINE_NOT_BUILT: "engine not built",
   bootEngine: async () => ({
+    decode_text: decodeText,
     set_locale() {},
     define_source(s: unknown) {
       defineSourceCalls.push(s);

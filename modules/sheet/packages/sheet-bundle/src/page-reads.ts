@@ -19,6 +19,7 @@
 // What a placement reads of the document: where things stand, what the page
 // is, which ids exist, how wide a text is. Reads only.
 
+import { t } from "@paged-media/strings";
 import type {
   BundleHost,
   ElementId,
@@ -27,21 +28,21 @@ import type {
   PageSummary,
   SceneTreeNode,
 } from "@paged-media/plugin-api";
-import {
-  BINDING_KEY,
-  type Bounds,
-  type LoweredContent,
-} from "../../sheet-host-model/src";
+import { BINDING_KEY, type Bounds } from "../../sheet-host-model/src";
 
 import type { FrameBox, SheetEngine } from "./engine";
 import { maxOf, minOf } from "./lists";
+import { NOTICES } from "./messages";
 import type {
   FrameAt,
   KnownIds,
   Metrics,
   PageBox,
+  PageEdit,
   PageNeeds,
+  PageOutcome,
   StampedItem,
+  TableNow,
   TextToMeasure,
 } from "./page-doors";
 
@@ -276,45 +277,52 @@ export async function tableUnderFrame(
   return null;
 }
 
-/** The rows the document put above the workbook's own in a placed table that
- *  was last written with `shown`. Null when it has other rows or columns:
- *  what was put into the body cannot be told from the workbook's, so only a
- *  new table can show it. `last` when the document cannot say. */
-export async function rowsAbove(
+/** A table as the document has it; undefined when it cannot be read. */
+export async function tableNow(
   host: BundleHost,
-  engine: SheetEngine,
   storyId: string,
   tableId: string,
-  shown: LoweredContent,
-  last: number,
-): Promise<number | null> {
-  let props: Awaited<ReturnType<BundleHost["document"]["elementProperties"]>>;
+): Promise<TableNow | undefined> {
   try {
-    props = await host.document.elementProperties({
+    const found = await host.document.lookup({
       kind: "table",
-      id: { story_id: storyId, table_id: tableId },
+      tableId,
+      storyId,
     });
+    const table = found.kind === "table" ? found.answer : null;
+    if (!table) return undefined;
+    const { rows, columns, headerRows, footerRows } = table;
+    const cells = table.cells.map(({ row, column, text }) => ({
+      row,
+      column,
+      text: text ?? "",
+    }));
+    return { rows, columns, headerRows, footerRows, cells };
   } catch (err) {
-    host.log.debug("refresh: the table's properties could not be read", err);
-    return last;
+    host.log.debug("refresh: the table could not be read", err);
+    return undefined;
   }
-  const count = (path: string): number | null => {
-    const v = props?.entries.find((e) => e.path === path)?.value;
-    return v?.type === "length" ? (v.value ?? null) : null;
-  };
-  const rows = count("tableRowCount");
-  const cols = count("tableColumnCount");
-  if (rows === null || cols === null) return last;
-  const header = count("tableHeaderRowCount") ?? 0;
-  const footer = count("tableFooterRowCount") ?? 0;
-  const table = { rows, cols, header, footer };
-  const above = engine.page("rowsAbove", { shown, table });
-  if (above === null)
-    host.log.warn(
-      `refresh: the table has ${rows} rows and ${cols} columns where ` +
-        `${shown.rows.length} and ${shown.cols.length} were placed, so it is replaced`,
-    );
-  return above;
+}
+
+/** Say what a refresh did to what someone changed in a placed table: the
+ *  texts the workbook's new values replaced, and a table placed anew because
+ *  it had been reshaped. What stays is only logged. */
+export function tellOutcome(host: BundleHost, outcome: PageOutcome): void {
+  const { kept, replaced, reshaped } = outcome;
+  const texts = (edits: PageEdit[]) => edits.map((e) => e.text || e.was);
+  if (kept.length > 0)
+    host.log.info("refresh: kept as changed on the page", texts(kept));
+  if (replaced.length === 0 && !reshaped) return;
+  host.log.info("refresh: replaced on the page", texts(replaced));
+  host.notify({
+    action: t(NOTICES.refreshPages),
+    outcome: "success",
+    prominent: true,
+    title: reshaped
+      ? t(NOTICES.tableAnew)
+      : t(NOTICES.textReplaced, { count: replaced.length }),
+    key: "sheet.page-edits",
+  });
 }
 
 /** The document's items that carry this plugin's metadata, with the group

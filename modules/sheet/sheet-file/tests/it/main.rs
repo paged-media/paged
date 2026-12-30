@@ -8,6 +8,7 @@ mod doc_style_map;
 mod page_binding;
 mod page_doors;
 mod page_drawn;
+mod page_edits;
 mod page_support;
 mod page_table;
 mod w2_annotations;

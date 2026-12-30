@@ -38,13 +38,14 @@ use super::cell_text::{
 };
 use super::chart::outline_ops;
 use super::content::PageContent;
+use super::edits::{carry, Edit, Outcome, Standing};
 use super::layout::MAX_HEIGHT_PT;
 use super::measure::Sizes;
 use super::orientation::{needs_styles, rotation_ops};
 use super::palette::text_colors;
 use super::refresh::refresh;
 use super::shapes::{shape_ops, Over, PlacedShape};
-use super::table::{header_rows, insert_op, mint_ops, pour_ops};
+use super::table::{insert_op, mint_ops, pour_ops};
 
 /// The ids the document holds, read before the batch: its colours and
 /// gradients, its cell styles. Left out, they could not be read, and nothing
@@ -71,6 +72,8 @@ pub struct Batch {
     /// The mark in the record of each table placed or refreshed
     /// ([`TableRecord::drawn`]).
     pub marks: Vec<Option<String>>,
+    /// What becomes of the texts the document typed into the tables.
+    pub outcome: Outcome,
 }
 
 impl Batch {
@@ -328,30 +331,6 @@ pub fn stamp(frame: ElementId, binding: &Binding) -> Mutation {
     }
 }
 
-/// The rows and columns of a table as the document has it.
-#[derive(Clone, Copy, Debug, Deserialize)]
-pub struct TableCounts {
-    /// All rows, the bands among them.
-    pub rows: usize,
-    pub cols: usize,
-    /// The rows of the header band and the footer band.
-    #[serde(default)]
-    pub header: usize,
-    #[serde(default)]
-    pub footer: usize,
-}
-
-/// The rows the document put above the workbook's own in a table that was
-/// last written with `shown`. None when it has other rows or columns than
-/// that: what was put into the body cannot be told from the workbook's, so
-/// only a new table can show it.
-pub fn rows_above(shown: &PageContent, table: TableCounts) -> Option<usize> {
-    let above = table.header.checked_sub(header_rows(shown))?;
-    let same = table.cols == shown.cells.cols.len()
-        && table.rows == above + shown.cells.rows.len() + table.footer;
-    same.then_some(above)
-}
-
 /// What a table shows, and its columns' widths.
 pub type ShownTable = (PageContent, Vec<f64>);
 
@@ -362,14 +341,10 @@ pub struct PlacedTable {
     pub story: String,
     pub table: String,
     pub sheet: u16,
-    /// The rows of a header band the document added above the workbook's.
-    pub header_rows: usize,
     /// Where its frame stands; none when that could not be read, and nothing
     /// is drawn with the table.
     pub at: Option<Place>,
-    /// What it shows, and its columns' widths. None when nobody knows: it
-    /// can then only be replaced.
-    pub shown: Option<ShownTable>,
+    pub stands: Standing,
     /// The items drawn with it, which a refresh draws again.
     pub art: Vec<String>,
     /// Its shapes, which a refresh keeps (sheet ADR 530).
@@ -423,14 +398,14 @@ impl PlacedTable {
         binding: &Binding,
         known: &Known,
     ) -> Batch {
-        let Some((shown, shown_widths)) = &self.shown else {
+        let Some((wrote, was_widths)) = &self.stands.wrote else {
             return self.replace(next, widths, binding, known);
         };
-        let table = TableRef {
-            first_row: self.header_rows,
-            ..TableRef::new(&self.story, &self.table)
-        };
-        let mut batch = change(shown, shown_widths, next, widths, &table, known);
+        let table = table_ref(&self.story, &self.table, &self.stands);
+        let said = carry(&[(wrote, &self.stands.edits)], &[next]);
+        let (was, now) = (&said.before[0], &said.after[0]);
+        let mut batch = change(was, was_widths, now, widths, &table, known);
+        batch.outcome = said.outcome;
         let art = self.redraw(next, widths, known);
         batch.ops.extend(art.ops);
         batch.marks.push(art.mark.clone());
@@ -465,6 +440,7 @@ impl PlacedTable {
                 insert_op(next, &self.story, widths),
                 Mutation::BindCreated { handle },
             ],
+            outcome: anew([&self.stands]),
             ..Batch::default()
         };
         fill(&mut batch, next, &TableRef::new(&self.story, &table), known);
@@ -481,6 +457,24 @@ impl PlacedTable {
         batch.ops.push(stamp(self.frame_id(), &binding));
         batch
     }
+}
+
+/// A table of the document, below the header band the document gave it.
+fn table_ref<'a>(story: &'a str, table: &'a str, stands: &Standing) -> TableRef<'a> {
+    TableRef {
+        first_row: stands.header_rows,
+        ..TableRef::new(story, table)
+    }
+}
+
+/// New tables take the place of these: nothing of the document's stays.
+fn anew<'a>(tables: impl IntoIterator<Item = &'a Standing>) -> Outcome {
+    let mut out = Outcome::default();
+    for t in tables {
+        out.replaced.extend(t.edits.iter().cloned());
+        out.reshaped |= t.reshaped;
+    }
+    out
 }
 
 /// What turns `prev` into `next` on a table; nothing when they are the same.
@@ -532,9 +526,8 @@ pub struct ChainRequest<'a> {
     pub repeat_header_rows: u32,
     /// What each frame shows, and its columns' widths.
     pub pages: &'a [ShownTable],
-    /// The chain's tables now, in story order; what one shows is none when
-    /// it is not known.
-    pub tables: &'a [(String, Option<ShownTable>)],
+    /// The chain's tables now, in story order.
+    pub tables: &'a [(String, Standing)],
 }
 
 impl ChainRequest<'_> {
@@ -578,20 +571,29 @@ pub fn paginate(chain: &ChainRequest, known: &Known) -> Batch {
         table_id: id.clone(),
     };
     let mut owned = chain.tables;
-    if owned.iter().any(|(_, shown)| shown.is_none()) {
+    let reshaped = |(_, t): &(String, Standing)| t.wrote.is_none();
+    if owned.iter().any(reshaped) {
+        batch.outcome = anew(owned.iter().map(|(_, t)| t));
         batch.ops.extend(owned.iter().map(|(id, _)| delete(id)));
         owned = &[];
     }
-    for ((id, shown), (page, widths)) in owned.iter().zip(chain.pages) {
-        let Some((was, was_widths)) = shown else {
+    let wrote = owned
+        .iter()
+        .filter_map(|(id, t)| Some((id, t, t.wrote.as_ref()?)));
+    let wrote: Vec<_> = wrote.collect();
+    let before: Vec<(&PageContent, &[Edit])> =
+        wrote.iter().map(|(_, t, (c, _))| (c, &*t.edits)).collect();
+    let after: Vec<&PageContent> = chain.pages.iter().map(|(c, _)| c).collect();
+    let said = carry(&before, &after);
+    let pages = said.after.iter().zip(chain.pages.iter().map(|(_, w)| w));
+    for (i, (page, widths)) in pages.enumerate() {
+        if let Some((id, stands, (_, was_widths))) = wrote.get(i) {
+            let table = table_ref(chain.story, id, stands);
+            let c = change(&said.before[i], was_widths, page, widths, &table, known);
+            batch.ops.extend(c.ops);
+            batch.styles.extend(c.styles);
             continue;
-        };
-        let table = TableRef::new(chain.story, id);
-        let c = change(was, was_widths, page, widths, &table, known);
-        batch.ops.extend(c.ops);
-        batch.styles.extend(c.styles);
-    }
-    for (i, (page, widths)) in chain.pages.iter().enumerate().skip(owned.len()) {
+        }
         let handle = chain_handle(i);
         batch.ops.push(insert_op(page, chain.story, widths));
         batch.ops.push(Mutation::BindCreated {
@@ -599,6 +601,9 @@ pub fn paginate(chain: &ChainRequest, known: &Known) -> Batch {
         });
         let table = format!("$h:{handle}");
         fill(&mut batch, page, &TableRef::new(chain.story, &table), known);
+    }
+    if !owned.is_empty() {
+        batch.outcome = said.outcome;
     }
     let spare = owned.iter().skip(chain.pages.len());
     batch.ops.extend(spare.map(|(id, _)| delete(id)));

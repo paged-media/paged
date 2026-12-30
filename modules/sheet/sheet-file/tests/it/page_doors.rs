@@ -214,20 +214,6 @@ fn what_is_drawn_with_a_table_is_found_again_by_its_mark() {
 }
 
 #[test]
-fn the_rows_above_a_tables_own_are_the_documents() {
-    let c = table(&[&["Item", "3"], &["Pens", "4"]]);
-    let above = |rows: usize, cols: usize, header: usize, footer: usize| {
-        ask(json!({"door": "rowsAbove", "shown": json(&c),
-            "table": {"rows": rows, "cols": cols, "header": header, "footer": footer}}))
-    };
-    assert_eq!(above(2, 2, 0, 0), json!(0));
-    assert_eq!(above(4, 2, 1, 1), json!(1));
-    // A row or a column someone put among the workbook's.
-    assert_eq!(above(3, 2, 0, 0), json!(null));
-    assert_eq!(above(2, 3, 0, 0), json!(null));
-}
-
-#[test]
 fn a_placed_table_is_taken_away_with_what_was_drawn_with_it() {
     let op = ask(json!({"door": "remove", "placed": placed(None, 0)}));
     assert_eq!(op["op"], "deleteItems");

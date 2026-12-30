@@ -32,7 +32,12 @@ import { contentHash } from "../../sheet-host-model/src";
 import type { SheetEngine } from "./engine";
 import { applyBatch, readFor, sheetNameOf } from "./lower";
 import type { ChainArg } from "./page-doors";
-import { resolveChain, type ChainFrame } from "./page-reads";
+import {
+  resolveChain,
+  tableNow,
+  tellOutcome,
+  type ChainFrame,
+} from "./page-reads";
 import { seqTracking } from "./refresh-step";
 
 /** A table of a chain. */
@@ -41,6 +46,8 @@ export interface ChainTable {
   /** What it shows; not known of one an earlier session placed whose workbook
    *  has moved on: the next pass places the chain's tables anew. */
   shown: { content: LoweredContent; widths: number[] } | null;
+  /** The rows of a header band the document added above the workbook's. */
+  headerRows?: number;
 }
 
 /** A chain as the last pass left it. */
@@ -52,6 +59,10 @@ export interface ChainLowerResult {
   tables: ChainTable[];
   /** The record on the chain's first frame, as the operation that wrote it. */
   recordKey?: string;
+  /** Whether the document may have changed the tables since they were
+   *  written, or they show texts typed over the workbook's (sheet ADR 542):
+   *  the next pass reads them first. */
+  unverified?: boolean;
 }
 
 export interface ChainOptions {
@@ -103,8 +114,9 @@ const chainArg = (
 };
 
 /** Bring a chain up to date, as one undo step. `last`: the tables it has and
- *  the record on its first frame. What it is now; null when the engine
- *  refused. */
+ *  the record on its first frame. What someone typed into them stays until
+ *  the workbook's own value there changes (sheet ADR 542). What it is now;
+ *  null when the engine refused. */
 export async function paginatePass(
   host: BundleHost,
   engine: SheetEngine,
@@ -112,7 +124,7 @@ export async function paginatePass(
   range: Range,
   storyId: string,
   chain: ChainFrame[],
-  last: Pick<ChainLowerResult, "tables" | "recordKey"> | null,
+  last: Pick<ChainLowerResult, "tables" | "recordKey" | "unverified"> | null,
   opts: ChainOptions = {},
 ): Promise<ChainLowerResult | null> {
   const pages = paginated(engine, sheet, range, chain, opts);
@@ -129,15 +141,23 @@ export async function paginatePass(
     opts.repeatedHeaderRows,
   );
   const owned = last?.tables ?? [];
-  const { widths, recorded, ...batch } = engine.page("paginate", {
+  const tables = await Promise.all(
+    owned.map(async ({ tableId, shown, headerRows }) => {
+      const read = shown !== null && last?.unverified === true;
+      const now = read ? await tableNow(host, storyId, tableId) : undefined;
+      // One that cannot be read is replaced.
+      const known = read && !now ? null : shown;
+      return { tableId, headerRows, now, ...(known && { shown: known }) };
+    }),
+  );
+  const answer = engine.page("paginate", {
     chain: arg,
     pages: pages.map((p, i) => ({ content: p.content, metrics: metrics[i]! })),
-    tables: owned.map(({ tableId, shown }) => ({
-      tableId,
-      ...(shown ? { shown } : {}),
-    })),
+    tables,
     known,
   });
+  const { widths, recorded, outcome } = answer;
+  const batch = { ops: answer.ops, styles: answer.styles };
   const shown = pages.map((p, i) => ({
     content: p.content,
     widths: widths[i]!,
@@ -146,8 +166,13 @@ export async function paginatePass(
     storyId,
     chain,
     pages,
-    tables: shown.map((s, i) => ({ tableId: ids[i] ?? "", shown: s })),
+    tables: shown.map((s, i) => ({
+      tableId: ids[i] ?? "",
+      shown: s,
+      headerRows: answer.headerRows[i],
+    })),
     ...(recordKey ? { recordKey } : {}),
+    ...(outcome.kept.length > 0 ? { unverified: true } : {}),
   });
   const ids = owned.map((t) => t.tableId);
   if (recorded) {
@@ -155,20 +180,24 @@ export async function paginatePass(
     const same = batch.ops.length + batch.styles.length === 1;
     if (same && record === last?.recordKey) return result(ids, record);
     const done = await applyBatch(host, batch, "chain");
-    return done && result(ids, record);
+    if (!done) return null;
+    tellOutcome(host, outcome);
+    return result(ids, record);
   }
   // New tables: the record names their ids, so it follows into the same step.
   const tracked = seqTracking(host);
   const done = await applyBatch(tracked.host, batch, "chain");
   if (!done) return null;
+  tellOutcome(host, outcome);
   const minted = done.minted ?? [];
-  const tables = minted.filter((m) => m.element.kind === "table");
-  const kept = owned.every((t) => t.shown) ? ids : [];
+  const made = minted.filter((m) => m.element.kind === "table");
+  const stay = !outcome.reshaped && owned.every((t) => t.shown);
+  const kept = stay ? ids : [];
   const now = pages.map((_, i) => {
     if (kept[i] !== undefined) return kept[i];
-    const made =
-      tables.find((m) => m.handle === `c${i}`) ?? tables[i - kept.length];
-    return made?.element.kind === "table" ? made.element.id.table_id : "";
+    const table =
+      made.find((m) => m.handle === `c${i}`) ?? made[i - kept.length];
+    return table?.element.kind === "table" ? table.element.id.table_id : "";
   });
   if (now.includes("")) {
     host.log.warn("chain: the engine did not name every table", done);
@@ -206,6 +235,31 @@ export async function lowerPaginatedToChain(
   return paginatePass(host, engine, sheet, range, storyId, chain, null, opts);
 }
 
+/** A chain's tables as the record on its first frame has them, with what
+ *  they show where `contentOf` finds the content of a hash. */
+export function recordedTables(
+  engine: SheetEngine,
+  storyId: string,
+  chain: readonly ChainFrame[],
+  range: Range,
+  record: ChainRecord,
+  sheetName: string,
+  contentOf: (hash: string) => LoweredContent | undefined,
+): Pick<ChainLowerResult, "tables" | "recordKey" | "unverified"> {
+  const tables = record.tables.map(({ tableId, hash, widths }) => {
+    const content = contentOf(hash);
+    return { tableId, shown: content ? { content, widths } : null };
+  });
+  const pages = tables.flatMap((t) => t.shown ?? []);
+  if (pages.length < tables.length) return { tables, unverified: true };
+  const op = engine.page("chainRecord", {
+    chain: chainArg(storyId, chain, range, sheetName, record.repeatHeaderRows),
+    pages,
+    tables: tables.map((t) => t.tableId),
+  });
+  return { tables, unverified: true, recordKey: JSON.stringify(op) };
+}
+
 /** A chain an earlier session placed, by the record on its first frame: its
  *  frames now, and its tables with what they show where the workbook still
  *  says so. Null when the story runs through no frames. Reads only. */
@@ -228,34 +282,17 @@ export async function adoptChain(
   } catch (err) {
     host.log.debug("chain: the range could not be laid out", err);
   }
-  const current =
-    record.tables.length === pages.length &&
-    record.tables.every((t, i) => t.hash === contentHash(pages[i]!.content));
-  const tables = record.tables.map((t, i) => ({
-    tableId: t.tableId,
-    shown: current ? { content: pages[i]!.content, widths: t.widths } : null,
-  }));
-  return {
+  const contents = new Map(
+    pages.map(({ content }) => [contentHash(content), content] as const),
+  );
+  const { tables, ...known } = recordedTables(
+    engine,
     storyId,
     chain,
-    pages,
-    tables,
-    ...(current
-      ? {
-          recordKey: JSON.stringify(
-            engine.page("chainRecord", {
-              chain: chainArg(
-                storyId,
-                chain,
-                range,
-                sheetName,
-                repeatedHeaderRows,
-              ),
-              pages: tables.map((t) => t.shown!),
-              tables: tables.map((t) => t.tableId),
-            }),
-          ),
-        }
-      : {}),
-  };
+    range,
+    record,
+    sheetName,
+    (hash) => contents.get(hash),
+  );
+  return { storyId, chain, pages, tables, ...known };
 }

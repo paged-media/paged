@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Finding a table's cell by its place in the grid.
+//! Finding a table's cell by its place in the grid, and reading its text.
 
 use crate::{Table, TableCell};
 
@@ -46,6 +46,20 @@ impl Table {
     pub fn cell_at_mut(&mut self, col: u32, row: u32) -> Option<&mut TableCell> {
         let i = self.cell_index(col, row)?;
         self.cells.get_mut(i)
+    }
+}
+
+impl TableCell {
+    /// The cell's text, its paragraphs joined by a line feed.
+    pub fn plain_text(&self) -> String {
+        let mut out = String::new();
+        for (i, p) in self.paragraphs.iter().enumerate() {
+            if i > 0 {
+                out.push('\n');
+            }
+            out.extend(p.runs.iter().map(|r| r.text.as_str()));
+        }
+        out
     }
 }
 

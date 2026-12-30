@@ -134,6 +134,13 @@ over the table. The result is ordinary document content
 ([ADR 505](adr/505-native-table-and-edit-grid.md),
 [ADR 537](adr/537-a-workbooks-page-is-written-by-rust.md)).
 
+**Refresh what is placed.** After an edit of the workbook each placed table is compared with the content its
+binding names, and only what differs is written, in one batch that joins the edit's undo step. A table the document may
+have changed since is read first (`tableNow` in `src/page-reads.ts`, `paged_host::workbook` natively): a text typed into
+it stays until the workbook's own value there changes, and a table with other rows or columns is replaced
+([ADR 534](adr/534-a-workbook-writes-page-refresh-is-part-of-its-undo-step.md),
+[ADR 542](adr/542-a-text-typed-into-a-placed-table-stays.md)).
+
 **Edit in place.** The frame is recognised as the object type `sheetFrame` by its metadata.
 A double-click enters the `sheet` edit context; the session asks the engine for a
 `GridScene` sized to the frame, translates it with `gridSceneToSceneLayer` and submits it

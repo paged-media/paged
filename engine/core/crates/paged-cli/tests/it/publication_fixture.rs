@@ -1068,7 +1068,7 @@ fn a_signed_document_brings_its_own_data__feat__data_sign_off() {
     assert!(report["reasons"].to_string().contains("products"));
     let refused = run(&wrong);
     assert!(
-        String::from_utf8_lossy(&refused.stderr).contains("does not hold the bytes"),
+        String::from_utf8_lossy(&refused.stderr).contains("with the bytes its name says"),
         "{refused:?}"
     );
 }

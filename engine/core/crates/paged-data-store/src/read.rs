@@ -61,6 +61,17 @@ impl Format {
             _ => return None,
         })
     }
+
+    /// Its name, as [`Format::parse`] reads it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Format::Csv => "csv",
+            Format::Tsv => "tsv",
+            Format::Json => "json",
+            Format::Parquet => "parquet",
+            Format::Xlsx => "xlsx",
+        }
+    }
 }
 
 /// One value as the store writes it.
@@ -105,14 +116,14 @@ pub struct Read {
 }
 
 /// Read `bytes` as `format`. `sheet` names an XLSX worksheet (`None`: the
-/// first).
-pub fn read(format: Format, bytes: &[u8], sheet: Option<&str>) -> Result<Read> {
+/// first), and `today` is the day its `TODAY()` answers (days since
+/// 1970-01-01).
+pub fn read(format: Format, bytes: &[u8], sheet: Option<&str>, today: i32) -> Result<Read> {
     match format {
         Format::Csv | Format::Tsv => {
-            let text = std::str::from_utf8(bytes)
-                .map_err(|e| StoreError::Read(format!("the file is not UTF-8 text ({e})")))?;
+            let text = crate::text::decode(bytes).text;
             let delimiter = (format == Format::Tsv).then_some(b'\t');
-            let (table, as_written) = csv(text, delimiter)?;
+            let (table, as_written) = csv(&text, delimiter)?;
             Ok(Read {
                 table,
                 as_written: Some(as_written),
@@ -122,7 +133,7 @@ pub fn read(format: Format, bytes: &[u8], sheet: Option<&str>) -> Result<Read> {
         }
         Format::Json => Ok(plain(json(bytes)?)),
         Format::Parquet => Ok(plain(parquet(bytes)?)),
-        Format::Xlsx => xlsx(bytes, sheet),
+        Format::Xlsx => xlsx(bytes, sheet, today),
     }
 }
 
@@ -716,10 +727,10 @@ pub fn iso_of_ms(ms: i64) -> String {
 
 // ---------------------------------------------------------------- XLSX
 
-fn xlsx(bytes: &[u8], sheet: Option<&str>) -> Result<Read> {
+fn xlsx(bytes: &[u8], sheet: Option<&str>, today: i32) -> Result<Read> {
     use data_xlsx::ColumnType as X;
-    let sheets = data_xlsx::sheet_names(bytes).map_err(|e| StoreError::Read(e.to_string()))?;
-    let t = data_xlsx::read_sheet(bytes, sheet).map_err(|e| StoreError::Read(e.to_string()))?;
+    let t = data_xlsx::read_sheet(bytes, sheet, today);
+    let t = t.map_err(|e| StoreError::Read(e.to_string()))?;
     // The worksheet reader types every column itself; the store keeps them.
     let types: Vec<ColumnType> = t
         .types
@@ -757,7 +768,7 @@ fn xlsx(bytes: &[u8], sheet: Option<&str>) -> Result<Read> {
     Ok(Read {
         table,
         as_written: None,
-        sheet: Some((t.sheet, sheets)),
+        sheet: Some((t.sheet, t.sheets)),
         error_cells: t.error_cells,
     })
 }

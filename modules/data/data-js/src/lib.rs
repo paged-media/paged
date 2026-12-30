@@ -49,6 +49,9 @@
 pub use data_session::{columns, core, labels, review};
 
 #[cfg(target_arch = "wasm32")]
+mod document;
+
+#[cfg(target_arch = "wasm32")]
 mod wasm {
     use crate::columns::ColumnBuf;
     use crate::core::DataSession;
@@ -58,7 +61,7 @@ mod wasm {
     /// The wasm class the bundle consumes — a thin shim over [`DataSession`].
     #[wasm_bindgen]
     pub struct DataEngine {
-        session: DataSession,
+        pub(crate) session: DataSession,
     }
 
     #[wasm_bindgen]
@@ -1384,7 +1387,7 @@ mod wasm {
         JsValue::from_str(&e.to_string())
     }
 
-    fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
+    pub(crate) fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
         serde_wasm_bindgen::from_value(value).map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
@@ -1409,7 +1412,7 @@ mod wasm {
 
     /// Like [`to_js`], but every map crosses as a plain object, so the value
     /// survives `JSON.stringify` (used for what the bundle persists).
-    fn to_js_json<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
+    pub(crate) fn to_js_json<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
         value
             .serialize(&serde_wasm_bindgen::Serializer::json_compatible())
             .map_err(|e| JsValue::from_str(&e.to_string()))

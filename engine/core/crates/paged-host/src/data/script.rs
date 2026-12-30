@@ -22,11 +22,11 @@ use anyhow::{anyhow, Context, Result};
 use data_session::core::DataSession;
 use serde_json::{json, Value};
 
-use super::{clock_day, format_of, parse_source, read_recipe, Session};
+use super::{clock_day, format_of, held, parse_source, Session};
 
 /// The data a `paged script` run reads as `paged.data.*` (PM-0015): the
-/// document's recipe, its sources imported from `--source` files, its
-/// queries run through the guard.
+/// document's recipe, its sources imported from `--source` files and else
+/// from those the document carries, its queries run through the guard.
 pub struct ScriptDataSession {
     data: DataSession,
     /// What each of the recipe's queries did when the run began.
@@ -39,17 +39,19 @@ pub struct ScriptDataSession {
 /// file into a document that binds nothing yet. `None` when there is
 /// neither a label nor a `--source`: the run gets no data door.
 pub fn script_data(session: &mut Session, sources: &[String]) -> Result<Option<ScriptDataSession>> {
-    let recipe = read_recipe(session)?;
-    let payload = recipe.document_payload().context("the document's recipe")?;
-    let labelled = recipe.from_elements > 0
+    let document = held::Document::read(session)?;
+    let from_elements = document.recipe.from_elements;
+    let mut open = document.open(session, clock_day())?;
+    let payload = open.held.data.payload();
+    let labelled = from_elements > 0
         || !payload.sources.is_empty()
         || !payload.queries.is_empty()
         || !payload.bindings.is_empty();
     if !labelled && sources.is_empty() {
         return Ok(None);
     }
-    let mut data = DataSession::from_payload(payload, clock_day());
-    let declared = recipe.payload["sources"]
+    let mut given = Vec::new();
+    let declared = open.recipe.payload["sources"]
         .as_array()
         .cloned()
         .unwrap_or_default();
@@ -61,14 +63,15 @@ pub fn script_data(session: &mut Session, sources: &[String]) -> Result<Option<S
             .cloned()
             .unwrap_or(Value::Null);
         let bytes = std::fs::read(&file).with_context(|| format!("read {}", file.display()))?;
-        data.store_import(
-            &id,
-            format_of(&source, &file.to_string_lossy())?,
-            &bytes,
-            None,
-        )
-        .map_err(|e| anyhow!("import {id}: {e}"))?;
+        let format = format_of(&source, &file.to_string_lossy())?;
+        let data = &mut open.held.data;
+        data.store_import(&id, format, &bytes, None)
+            .map_err(|e| anyhow!("import {id}: {e}"))?;
+        given.push(id);
     }
+    open.held
+        .import_stored(&|path| held::part(session.model().ok()?, path), &given);
+    let mut data = open.held.data;
     let runs = data.refresh_queries();
     Ok(Some(ScriptDataSession { data, runs }))
 }

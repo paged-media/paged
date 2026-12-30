@@ -3,7 +3,8 @@
 - **Status:** Accepted. Recorded retroactively on 2026-12-12 from the code at `b19c00717`.
   Decided on 2026-10-06 and shipped in 0.1.0-canary.11 (2026-10-11).
 - **Scope:** `packages/data-bundle/src/labels.ts`, `doc-label.ts`, `property-session.ts`
-  (`syncLabels`, `restoreLabels`), `session.ts` (the open and the save), `datamerge-export.ts`;
+  (`syncLabels`, `restoreLabels`), `session.ts` (the open and the save), and since ADR 573
+  `paged-data-session/src/{labels,datamerge}.rs`;
   `packages/data-host-model/src/property.ts` (the label key, the oid selector, `mergeLabel`) and
   `text-variables.ts`; `engine/core/crates/paged-data-session/src/labels.rs` (the engine's
   reader); `conformance/labels/` and `conformance/indesign-binding/`. The binding these labels
@@ -119,11 +120,11 @@ the asset parts make a reopen complete and fast; none is the only copy of a bind
   diagnostic: no live bindings.
 - The next save writes the part again.
 
-**7. One reader in each language.** The bundle's `restoreFromLabels` and the engine's
-`data_session::labels::restore_from_labels` read labels the same way. Both replay
-`conformance/labels/cases.json`, whose answers are recorded from the bundle's reader. `paged data
-bindings` and `paged data apply` read a document with the engine's reader (engine
-[ADR 1014](../../../../engine/core/docs/adr/1014-bindings-live-in-labels-and-the-engine-applies-them.md)).
+**7. One reader and one planner.** `data_session::labels` reads and plans the labels for the bundle (through
+`data-js`), `paged data bindings` and `paged data apply` (engine
+[ADR 1014](../../../../engine/core/docs/adr/1014-bindings-live-in-labels-and-the-engine-applies-them.md)); it replays
+`conformance/labels/cases.json`. Until [ADR 573](573-the-documents-data-has-one-implementation.md) the bundle had its
+own reader, held to the same cases.
 
 **8. Labels move with undo.** A property binding defined, any binding redefined or removed, and a
 binding written through `host.objects` (create, set, delete) write their element labels in one
@@ -137,9 +138,9 @@ InDesign's `.idml` re-save and runs the rebuild of point 6.
 
 ## Evidence
 
-- `packages/data-bundle/src/labels.ts:1-34` — the label format; `:88` — 60 KiB; `:122-136` —
-  relative targets; `:307-391` — `planLabels`, with the budget at `:359-367`; `:412-500` —
-  `restoreFromLabels`; `:503` — `sourcesToRelink`
+- `packages/data-bundle/src/labels.ts:1-34` — the label format;
+  `engine/core/crates/paged-data-session/src/labels/plan.rs` — `plan_labels`, relative targets, the 60 KiB
+  budget; `src/labels.rs` — `restore_from_labels`, `sources_to_relink`
 - `packages/data-host-model/src/property.ts:65-77` — the key and the oid selector; `:228-249` —
   `PERSIST_KEYS`, `mergeLabel`
 - `packages/data-bundle/src/doc-label.ts:40-47` — the document label; `:50-73` — the recipe budget
@@ -151,7 +152,7 @@ InDesign's `.idml` re-save and runs the rebuild of point 6.
   document label
 - `packages/data-host-model/src/text-variables.ts:1-34` — `paged:<key>`, the `Self` InDesign
   re-spells
-- `packages/data-bundle/src/datamerge-export.ts:1-24`, `:198`, `:297` — the Data Merge template
+- `engine/core/crates/paged-data-session/src/datamerge.rs` — the Data Merge template
 - `engine/core/crates/paged-data-session/src/labels.rs:19-47`, `:57`, `:105`, `:244-367`, `:379` —
   the engine's reader
 - `engine/core/crates/paged-host/src/data/mod.rs:118-140` — `paged data` reads with it
@@ -161,8 +162,7 @@ InDesign's `.idml` re-save and runs the rebuild of point 6.
   `Self`, the document's labels; no story labels
 - `engine/core/crates/idml-export/src/document_labels.rs:18-28` — the document label in
   `designmap.xml`; `idml-export/tests/it/document_label_roundtrip.rs:103` — one `<Label>`
-- `engine/core/crates/paged-data-session/tests/labels.rs:60`, `:70`, `:89` and
-  `packages/data-bundle/test/labels-conformance.spec.ts` — both readers against
+- `engine/core/crates/paged-data-session/tests/labels.rs` — the reader against
   `conformance/labels/cases.json`
 - `packages/data-bundle/test/property-real-core.spec.ts:260` — `Visible="false"`; `:276` — parts
   stripped: the bindings come back, the baked values are untouched, the source asks to be

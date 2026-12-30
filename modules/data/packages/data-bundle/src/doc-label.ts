@@ -47,31 +47,6 @@ export function labelEnvelope(
   };
 }
 
-/** The document label's room for the recipe (ADR 559 point 4): the engine
- *  caps a label value at 64 KiB. A recipe over it drops its captured data
- *  sets first, then rides without a recipe (the part still has it). The
- *  per-record status snapshot (`applied` and its values, `applied_values`,
- *  editor ADR 291) never rides: it is state, not recipe, and it grows with
- *  the record count. */
-export const RECIPE_BUDGET = 56 * 1024;
-
-/** The recipe the document label carries, fitted to the budget, or null. */
-export function fitRecipe(payload: unknown): unknown | null {
-  if (!payload || typeof payload !== "object") return null;
-  if ("applied" in payload || "applied_values" in payload) {
-    const recipe: Record<string, unknown> = { ...payload };
-    delete recipe.applied;
-    delete recipe.applied_values;
-    return fitRecipe(recipe);
-  }
-  if (asciiJson(payload).length <= RECIPE_BUDGET) return payload;
-  const p = payload as { variables?: { dataSets?: unknown[] } };
-  const lean = p.variables
-    ? { ...p, variables: { ...p.variables, dataSets: [] } }
-    : p;
-  return asciiJson(lean).length <= RECIPE_BUDGET ? lean : null;
-}
-
 /** The raw op that writes the label. The key is the calling plugin's own
  *  (`x-paged:<manifest id>`, the key `getDocumentMetadata` reads); the SDK
  *  refuses any other. */
@@ -113,24 +88,31 @@ export function withBase(versionJson: string, base: string | null): string {
     : `${versionJson.slice(0, -1)},"base":${JSON.stringify(base)}}`;
 }
 
-/** The `base` a session part records, and the version bytes without it. */
+/** How a session part ends that says where it stands. */
+const STANDING =
+  /(?:,"base":("[^"]*"))?(?:,"unlabelled":(null|"[^"]*"))?\}\s*$/;
+
+/** What a session part says of its place in the document, and its version
+ *  bytes without that. `unlabelled` is what a program that writes without
+ *  the editor records (engine ADR 1541): the version the document had while
+ *  its label named none, null when it had no session. */
 export function splitBase(bytes: Uint8Array): {
   base: string | null;
+  unlabelled?: string | null;
   version: Uint8Array;
 } {
-  try {
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Record<
-      string,
-      unknown
-    >;
-    if (!parsed || typeof parsed !== "object" || !("base" in parsed))
-      return { base: null, version: bytes };
-    const base = typeof parsed.base === "string" ? parsed.base : null;
-    delete parsed.base;
-    return { base, version: new TextEncoder().encode(JSON.stringify(parsed)) };
-  } catch {
+  const text = new TextDecoder().decode(bytes);
+  const end = Math.max(0, text.length - 400);
+  const m = STANDING.exec(text.slice(end));
+  if (!m || (m[1] === undefined && m[2] === undefined))
     return { base: null, version: bytes };
-  }
+  return {
+    base: m[1] === undefined ? null : (JSON.parse(m[1]) as string),
+    ...(m[2] === undefined
+      ? {}
+      : { unlabelled: JSON.parse(m[2]) as string | null }),
+    version: new TextEncoder().encode(`${text.slice(0, end + m.index)}}`),
+  };
 }
 
 /** Where the rider reads the label to carry and reports what it wrote. */

@@ -37,6 +37,7 @@ import {
   cellOfA1,
   rangeTopLeft,
   type FramePrint,
+  type BindingData,
   type FrameSizing,
   type FrameView,
   type LoweredContent,
@@ -46,7 +47,7 @@ import {
 import type { SheetEngine } from "./engine";
 import { maxOf, minOf } from "./lists";
 import { COMMANDS, NOTICES } from "./messages";
-import type { BindingArg, PageBatch, PlacedArg } from "./page-doors";
+import type { BindingArg, PageBatch, PlacedArg, TableNow } from "./page-doors";
 import {
   activePageId,
   ensureDocumentTheme,
@@ -60,6 +61,7 @@ import {
   selectionBox,
   selectionIsInView,
   stampedItems,
+  tellOutcome,
 } from "./page-reads";
 
 /** How the handles of a sheet's shapes begin (`sheet_file::page::art`). */
@@ -91,6 +93,9 @@ export interface LoweredTableInfo {
   drawn?: string;
   /** The rows of a header band the document added above the workbook's. */
   headerRows?: number;
+  /** Whether it shows texts the document typed over the workbook's (sheet
+   *  ADR 542): the next refresh reads the page again. */
+  typedOver?: boolean;
   /** Sheet ADR 510 — where the frame's window starts, what it prints, how
    *  its columns are sized, and the content box it fills. */
   view?: FrameView;
@@ -515,6 +520,27 @@ export async function stampPlacedView(
   return r.applied;
 }
 
+/** A table as the binding on the page says it is, after the document's
+ *  history put an earlier one back. */
+export function tableOfBinding(
+  info: LoweredTableInfo,
+  contentVersion: number,
+  table: BindingData["table"],
+  content: LoweredContent | null | undefined,
+): LoweredTableInfo {
+  if (!table) return { ...info, contentVersion };
+  const { storyId, tableId, widths, drawn } = table;
+  return {
+    ...info,
+    ...(storyId && tableId ? { storyId, tableId } : {}),
+    contentVersion,
+    content: content ?? undefined,
+    columnWidths: [...widths],
+    art: undefined,
+    drawn,
+  };
+}
+
 const hasShapes = (content: LoweredContent | undefined) =>
   (content?.shapes?.length ?? 0) > 0;
 
@@ -523,9 +549,11 @@ const hasShapes = (content: LoweredContent | undefined) =>
  *  document's, and keeps its id and what the document gave it; else a new
  *  one takes its place in the frame. What was drawn with it is drawn again
  *  where the frame stands now, and its shapes stay as they are (sheet ADR
- *  530). A refused change is made with a new table, and a refused table
- *  with a new frame where the old one stood. The table as it is now; null
- *  when nothing could be placed. */
+ *  530). `now`: the table read off the page, where the document may have
+ *  changed it; what someone typed into it stays until the workbook's own
+ *  value there changes (sheet ADR 542). A refused change is made with a new
+ *  table, and a refused table with a new frame where the old one stood. The
+ *  table as it is now; null when nothing could be placed. */
 export async function refreshLoweredTable(
   host: BundleHost,
   engine: SheetEngine,
@@ -533,6 +561,7 @@ export async function refreshLoweredTable(
   next: LoweredContent,
   contentVersion: number,
   sheetName: string,
+  now?: TableNow,
 ): Promise<LoweredTableInfo | null> {
   const { needs, known, metrics } = await readFor(host, engine, [next]);
   const read = needs[0]!;
@@ -547,6 +576,7 @@ export async function refreshLoweredTable(
     tableId: info.tableId,
     sheet: info.sheet,
     headerRows: info.headerRows,
+    now,
     at: at && { ...at, pageOrigin },
     shown: info.content && {
       content: info.content,
@@ -562,31 +592,34 @@ export async function refreshLoweredTable(
           }))
         : [],
   };
-  const { widths, drawn, ...batch } = engine.page("refresh", {
+  const answer = engine.page("refresh", {
     placed,
     next,
     metrics: metrics[0]!,
     binding: bindingOf(info, sheetName, contentVersion),
     known,
   });
-  const done = await applyBatch(host, batch, "refresh");
+  const { ops, styles, anew, outcome } = answer;
+  const done = await applyBatch(host, { ops, styles }, "refresh");
   if (done) {
     const table = done.minted?.find((m) => m.element.kind === "table")?.element;
+    tellOutcome(host, outcome);
     return {
       ...info,
-      ...(info.content ? {} : { headerRows: undefined }),
-      ...(!info.content && table?.kind === "table"
+      headerRows: answer.headerRows || undefined,
+      ...(anew && table?.kind === "table"
         ? { tableId: table.id.table_id }
         : {}),
+      typedOver: outcome.kept.length > 0,
       content: next,
-      columnWidths: widths,
+      columnWidths: answer.widths,
       contentVersion,
       art: artOf(done.minted),
-      drawn: drawn ?? undefined,
+      drawn: answer.drawn ?? undefined,
     };
   }
-  if (info.content)
-    return refreshLoweredTable(
+  if (info.content) {
+    const placedAnew = await refreshLoweredTable(
       host,
       engine,
       { ...info, content: undefined },
@@ -594,6 +627,12 @@ export async function refreshLoweredTable(
       contentVersion,
       sheetName,
     );
+    if (placedAnew) {
+      const replaced = [...outcome.replaced, ...outcome.kept];
+      tellOutcome(host, { ...outcome, kept: [], replaced });
+    }
+    return placedAnew;
+  }
   const stands = await outlineOf(host, [
     { kind: "textFrame", id: info.frameId },
   ]);

@@ -17,6 +17,7 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import { encodeSession, SESSION_PART, type PersistedSession } from "../persist";
 import { IntervalScheduler, refusePolicy, readPolicy } from "../refresh";
 import { createSession } from "../session";
+import { decodeText } from "./store-double";
 
 const ingests: string[] = [];
 const defined: { id: string; refresh?: unknown }[] = [];
@@ -27,6 +28,7 @@ vi.mock("../engine", () => ({
     const sources = new Map<string, unknown>();
     const queries: { id: string; sql: string }[] = [];
     return {
+      decode_text: decodeText,
       set_locale() {},
       define_source(s: { id: string; refresh?: unknown }) {
         defined.push({ id: s.id, refresh: s.refresh });

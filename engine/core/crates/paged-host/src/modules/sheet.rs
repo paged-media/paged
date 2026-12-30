@@ -64,7 +64,8 @@ const WORKBOOK: &str = "plugin:media.paged.sheet/workbook/main";
 
 const SELECTION: &str = "it acts on the cells selected in the grid";
 const CARD: &str = "it opens a card of the grid";
-const SESSION: &str = "a published range is offered to the other modules of an open editor";
+const SESSION: &str = "a published range is an offer to the other modules of an open editor, \
+    which the document does not keep: a data source reads the workbook itself";
 
 pub(super) struct Sheet;
 
@@ -256,7 +257,7 @@ fn sheet_op(op: &Op) -> objects::Op {
             path,
             value,
         },
-        Op::Create { kind, props } => objects::Op::Create { kind, props },
+        Op::Create { kind, props, .. } => objects::Op::Create { kind, props },
         Op::Delete {
             object: Object { kind, id },
         } => objects::Op::Delete { kind, id },

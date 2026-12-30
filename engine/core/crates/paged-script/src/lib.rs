@@ -5416,14 +5416,7 @@ fn paged_schema(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
     // Extensions ADR 332 — the rows of the target's OBJECT kind, in the
     // plugin contract's shape: what `host.objects.schema` answers.
     let kind = match paged_wire::Address::parse(&target) {
-        Ok(address) => with_model(|m| m.target_of(&address))
-            .map(|t| match t {
-                paged_wire::VirtualTarget::Style { family, .. } => {
-                    format!("style:{}", family.as_str())
-                }
-                t => t.address_kind().to_string(),
-            })
-            .unwrap_or_else(|_| address.kind().prefix().to_string()),
+        Ok(address) => with_model(|m| m.schema_kind(&address)),
         Err(_) => target,
     };
     let rows = paged_introspect::object_schema::object_schemas_for(&kind);

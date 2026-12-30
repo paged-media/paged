@@ -1,5 +1,5 @@
 {
-  "about": "Element and document labels (data ADR 559) and the recipe restoreFromLabels rebuilds from them. Inputs are written by hand; `expect` is recorded from data-bundle/src/labels.ts by record.ts, and paged-data-session's labels test holds the Rust reader to it (core ADR 1014).",
+  "about": "Element and document labels (data ADR 559) and the recipe a document gives back from them. Inputs are written by hand; `expect` is recorded by paged-data-session's test `labels` with PAGED_UPDATE_GOLDEN=1.",
   "cases": [
     {
       "name": "a property binding on its host comes back with the host's oid selector",

@@ -1,4 +1,43 @@
 {
+  "media.paged.data": {
+    "commands": {
+      "media.paged.data.apply": "everywhere",
+      "media.paged.data.applyDataSet": "everywhere",
+      "media.paged.data.bindProperty": {
+        "editorOnly": "it opens the Bindings panel, which asks what to bind: media.paged.data.defineProperty binds a property at once"
+      },
+      "media.paged.data.bindTemplateField": "everywhere",
+      "media.paged.data.captureDataSet": "everywhere",
+      "media.paged.data.captureEveryRecord": "everywhere",
+      "media.paged.data.checkExpression": "everywhere",
+      "media.paged.data.command.repeatWithData": "everywhere",
+      "media.paged.data.defineBinding": "everywhere",
+      "media.paged.data.defineProperty": "everywhere",
+      "media.paged.data.defineSource": "everywhere",
+      "media.paged.data.exportDataMergeTemplate": "everywhere",
+      "media.paged.data.exportVariableLibrary": "everywhere",
+      "media.paged.data.importSource": "everywhere",
+      "media.paged.data.importVariableLibrary": "everywhere",
+      "media.paged.data.merge": "everywhere",
+      "media.paged.data.planBatch": "everywhere",
+      "media.paged.data.previewQuery": "everywhere",
+      "media.paged.data.previewRecordFlow": "everywhere",
+      "media.paged.data.propertyBindings": "everywhere",
+      "media.paged.data.refresh": "everywhere",
+      "media.paged.data.refreshDiff": "everywhere",
+      "media.paged.data.repeat": "everywhere",
+      "media.paged.data.runCatalogue": "everywhere",
+      "media.paged.data.templateFieldTargets": "everywhere",
+      "media.paged.data.useRecords": "everywhere"
+    },
+    "kinds": {
+      "binding": "everywhere",
+      "dataSet": "everywhere",
+      "query": "everywhere",
+      "source": "everywhere",
+      "variable": "everywhere"
+    }
+  },
   "media.paged.publish": {
     "commands": {
       "media.paged.publish.exportIdml": "everywhere",
@@ -61,7 +100,7 @@
       },
       "media.paged.sheet.command.place": "everywhere",
       "media.paged.sheet.command.publishDataset": {
-        "editorOnly": "a published range is offered to the other modules of an open editor"
+        "editorOnly": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
       },
       "media.paged.sheet.command.setBorders": "everywhere",
       "media.paged.sheet.command.setColumnWidth": "everywhere",
@@ -82,7 +121,7 @@
       },
       "media.paged.sheet.command.unmergeCells": "everywhere",
       "media.paged.sheet.command.unpublishDataset": {
-        "editorOnly": "a published range is offered to the other modules of an open editor"
+        "editorOnly": "a published range is an offer to the other modules of an open editor, which the document does not keep: a data source reads the workbook itself"
       }
     },
     "kinds": {

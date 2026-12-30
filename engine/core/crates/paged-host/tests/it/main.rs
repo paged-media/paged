@@ -21,6 +21,7 @@
 //! below.
 
 mod app;
+mod data;
 mod data_merge;
 mod files;
 mod font_soak;

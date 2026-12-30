@@ -46,6 +46,7 @@ import {
   cellOfA1,
   contentHash,
   parseBinding,
+  type BindingData,
   rangeTopLeft,
   type ChartGeometry,
   type FunctionEntry,
@@ -97,6 +98,7 @@ import {
   viewToContain,
   writeShapePresets,
   type AreaPlacement,
+  tableOfBinding,
   type LoweredTableInfo,
 } from "./lower";
 import { adoptChain, lowerPaginatedToChain } from "./chain-lower";
@@ -105,7 +107,7 @@ import {
   knownIds,
   outlineOf,
   storyOfFrame,
-  rowsAbove,
+  tableNow,
   tableUnderFrame,
 } from "./page-reads";
 import {
@@ -2174,22 +2176,24 @@ export function createWorkbookSession(
       return;
     let target: number | null = null;
     let from: number | null = null;
-    const moved: string[] = [];
+    const moved = new Map<string, BindingData>();
     for (const [frameId, info] of loweredTables) {
       if (info.contentVersion === undefined) continue;
-      let shown: number | undefined;
+      let binding: BindingData | undefined;
       try {
         const env = await host.document.getMetadata({
           kind: "textFrame",
           id: frameId,
         } as ElementId);
-        shown = parseBinding(env)?.data.contentVersion;
+        binding = parseBinding(env)?.data;
       } catch (err) {
         host.log.debug("document-undo follower: binding read failed", err);
         continue;
       }
-      if (shown === undefined || shown === info.contentVersion) continue;
-      moved.push(frameId);
+      const shown = binding?.contentVersion;
+      if (!binding || shown === undefined || shown === info.contentVersion)
+        continue;
+      moved.set(frameId, binding);
       target ??= shown;
       from ??= info.contentVersion;
     }
@@ -2212,13 +2216,16 @@ export function createWorkbookSession(
     } finally {
       suppressRefresh = false;
     }
-    // The page now shows `target`; the next refresh diffs against what was
-    // last written (rewriting a cell the document already restored is a
-    // no-op), so the baseline content stays.
-    for (const frameId of moved) {
+    // The page now shows `target`: the content its binding names, which the
+    // next refresh compares with.
+    for (const [frameId, { table }] of moved) {
       const info = loweredTables.get(frameId);
       if (!info) continue;
-      const next = { ...info, contentVersion: target };
+      const content =
+        table &&
+        (loweredTables.shown(table.hash) ??
+          (await recallShownContent(host, table.hash)));
+      const next = tableOfBinding(info, target, table, content);
       loweredTables.set(frameId, next);
       if (lastLoweredTable?.frameId === frameId) lastLoweredTable = next;
     }
@@ -3400,8 +3407,9 @@ export function createWorkbookSession(
   //
   // A placed table can be refreshed in place only while it still has the
   // body rows and columns this session last wrote, and the refresh writes
-  // them below any header band the host added (`rowsAbove`). That takes
-  // a read, so it is done only for a table the document may have changed
+  // them below any header band the host added, around the texts someone
+  // typed into it (sheet ADR 542). That takes a read (`tableNow`), so it is
+  // done only for a table the document may have changed
   // since: one found again in a reopened document, or any table after a
   // document change this session did not make (the host applies
   // `insertHeaderRow`, an undo). A change event arrives with the write's
@@ -3663,10 +3671,6 @@ export function createWorkbookSession(
             info = { ...info, chainStarts: starts };
             loweredTables.set(frameId, info);
           }
-          // The rows of a table the document may have changed since this
-          // session last wrote it are counted first (one read), which also
-          // says where the workbook's sit now.
-          let from = info;
           if (info.content) {
             if (!moved && info.contentVersion === version) continue;
             if (JSON.stringify(next) === JSON.stringify(info.content)) {
@@ -3679,32 +3683,23 @@ export function createWorkbookSession(
               }
               continue;
             }
-            if (unverified.has(frameId)) {
-              const above = await rowsAbove(
-                host,
-                engine,
-                info.storyId,
-                info.tableId,
-                info.content,
-                info.headerRows ?? 0,
-              );
-              // Reshaped by the document: only a new table can show it.
-              from =
-                above === null
-                  ? { ...info, content: undefined }
-                  : { ...info, headerRows: above || undefined };
-            }
           }
+          // A table the document may have changed since this session last
+          // wrote it is read first: its bands and what was typed into it.
+          const { storyId, tableId } = info;
+          const read = info.content !== undefined && unverified.has(frameId);
+          const now = read ? await tableNow(host, storyId, tableId) : undefined;
           // In place, in one batch: only what changed is written, and the
           // table (its id, its column widths, anything the document gave it,
           // a header or footer band) stays. One whose content is not known
-          // is replaced.
+          // is replaced, and so is one that cannot be read.
+          const from = read && !now ? { ...info, content: undefined } : info;
           const updated = await ownWrite(() =>
-            refreshLoweredTable(writer, engine, from, next, version, name),
+            refreshLoweredTable(writer, engine, from, next, version, name, now),
           );
           if (updated?.frameId !== frameId) loweredTables.delete(frameId);
           if (updated) loweredTables.set(updated.frameId, updated);
-          unverified.delete(frameId);
+          if (!updated?.typedOver) unverified.delete(frameId);
           if (lastLoweredTable?.frameId === frameId) lastLoweredTable = updated;
           if (lastFrameId === frameId) lastFrameId = updated?.frameId ?? null;
         }

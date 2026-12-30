@@ -6,7 +6,6 @@ import { describe, expect, it } from "bun:test";
 
 import { buildSql, valueLiteral } from "../query/builder";
 import {
-  decodeDelimitedText,
   formatOfFile,
   quoteIdent,
   quoteLiteral,
@@ -42,67 +41,6 @@ describe("file names and quoting [data.source.adapters]", () => {
   it("quotes identifiers and literals so a name can never become SQL", () => {
     expect(quoteIdent('a"b')).toBe('"a""b"');
     expect(quoteLiteral("it's")).toBe("'it''s'");
-  });
-});
-
-describe("a delimited file's encoding [data.source.adapters]", () => {
-  const utf16 = (text: string, little: boolean) => {
-    const out = new Uint8Array(2 + text.length * 2);
-    const view = new DataView(out.buffer);
-    view.setUint16(0, 0xfeff, little);
-    for (let i = 0; i < text.length; i++)
-      view.setUint16(2 + i * 2, text.charCodeAt(i), little);
-    return out;
-  };
-
-  it("reads UTF-8 with and without a byte-order mark, exactly", () => {
-    const plain = new TextEncoder().encode("name\nMüller €\n");
-    expect(decodeDelimitedText(plain)).toEqual({
-      text: "name\nMüller €\n",
-      encoding: "utf-8",
-    });
-    const marked = new Uint8Array([0xef, 0xbb, 0xbf, ...plain]);
-    expect(decodeDelimitedText(marked)).toEqual({
-      text: "name\nMüller €\n",
-      encoding: "utf-8",
-    });
-    expect(decodeDelimitedText(new Uint8Array())).toEqual({
-      text: "",
-      encoding: "utf-8",
-    });
-  });
-
-  it("reads UTF-16 by its byte-order mark, either byte order", () => {
-    expect(decodeDelimitedText(utf16("a\tb\nMüller\t€\n", true))).toEqual({
-      text: "a\tb\nMüller\t€\n",
-      encoding: "utf-16le",
-    });
-    expect(decodeDelimitedText(utf16("a,b\nMüller,€\n", false))).toEqual({
-      text: "a,b\nMüller,€\n",
-      encoding: "utf-16be",
-    });
-  });
-
-  it("reads bytes that are not UTF-8 as Windows-1252 and says so, replacing nothing", () => {
-    // "Müller;5 €" as a spreadsheet's CSV export writes it: ü = FC, € = 80.
-    const bytes = new Uint8Array([
-      0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72, 0x3b, 0x35, 0x20, 0x80, 0x0a,
-    ]);
-    const d = decodeDelimitedText(bytes);
-    expect(d.text).toBe("Müller;5 €\n");
-    expect(d.text).not.toContain("\ufffd");
-    expect(d.encoding).toBe("windows-1252");
-    expect(d.note).toMatch(/not UTF-8.*Windows-1252/);
-  });
-
-  it("counts what a broken UTF-16 file could not give", () => {
-    // A lone high surrogate, little-endian, then "a".
-    const d = decodeDelimitedText(
-      new Uint8Array([0xff, 0xfe, 0x00, 0xd8, 0x61, 0x00]),
-    );
-    expect(d.encoding).toBe("utf-16le");
-    expect(d.text).toBe("\ufffda");
-    expect(d.note).toMatch(/1 character could not be read/);
   });
 });
 

@@ -183,6 +183,9 @@ describe.skipIf(!RUN_BUDGETS)(
     // tree read and the mutate leave, `model.activeDocument` is one call.
     // hostCalls 7 → 6, reads 3 → 2, mutates 1 → 0, mutation ops 1 507 → 0;
     // still one undo step.
+    // One implementation of a table's own record (data ADR 573): the engine
+    // says what the frame carries about its binding, where TypeScript put it
+    // together: wasm calls 7 → 8, one per placed table.
     const W1_LOWER: Measured = onLabelled(
       {
         hostCalls: 6,
@@ -202,7 +205,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 1,
       },
-      { mutationOps: 0, hostCalls: 6, wasmCalls: 7 },
+      { mutationOps: 0, hostCalls: 6, wasmCalls: 8 },
     );
     it("W1 imports a 500-row CSV and lowers it as one table [data.perf.gates]", async () => {
       h = await openDataHost();

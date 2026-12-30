@@ -555,7 +555,7 @@ impl DataSession {
     /// The store (ADR 561), made on first use.
     pub fn store(&mut self) -> Result<&data_store::Store, data_store::StoreError> {
         if self.store.is_none() {
-            self.store = Some(data_store::Store::new()?);
+            self.store = Some(data_store::Store::new()?.on(self.today));
         }
         Ok(self.store.as_ref().expect("made above"))
     }

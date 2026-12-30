@@ -47,8 +47,8 @@ pub enum TemplateUse {
     Keep,
 }
 
-/// What a merged frame's label names, so a later merge can find and
-/// replace what this one wrote (paged.data's re-merge).
+/// What a merged frame's label names, so a later merge of the same name
+/// finds and replaces what this one wrote.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MergeLabel {
@@ -76,8 +76,7 @@ pub struct WriteOptions<'a> {
     /// The fitting of image fields (`Proportionally` when absent).
     pub fit: Option<&'a str>,
     pub label: Option<&'a MergeLabel>,
-    /// Mutations that clear a previous run of this merge; they ride the
-    /// batch.
+    /// What removes an earlier run of this merge.
     pub clear: &'a [Mutation],
     /// False when a consumed template's frames are already gone.
     pub template_present: bool,

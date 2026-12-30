@@ -43,7 +43,7 @@ import {
   settle,
   sheetHost,
   withSceneChannel,
-  withoutBandCounts,
+  withoutTables,
 } from "./perf/workload";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -476,11 +476,10 @@ describe.skipIf(!ENGINE_BUILT)(
       expect([cells.get("3:0"), cells.get("3:1")]).toEqual(["20", "later"]);
     });
 
-    it("an engine that reports no bands: a table whose rows the host changed is replaced, never written into [sheet.plugin.persistence]", async () => {
-      // Before core v0.71.13 the host reports a table's row count but not
-      // where a band sits, so a refresh by position would pour the workbook
-      // into the band.
-      const a = createWorkbookSession(withoutBandCounts(host));
+    it("a table the host changed and cannot read is replaced, never written into [sheet.plugin.persistence]", async () => {
+      // Where a band sits is not known then, so a refresh by position would
+      // pour the workbook into the band.
+      const a = createWorkbookSession(withoutTables(host));
       sessions.push(a);
       await a.import(
         await authorWorkbook(3, 2, (r, c) => `${r}${c}`),

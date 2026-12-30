@@ -222,6 +222,50 @@ try {
 }
 "#;
 
+/// The data module's own commands and objects, a run each: a file is imported
+/// into the document, a set of values captured from it and applied.
+#[test]
+fn the_data_module_s_commands_run_from_the_command_line() {
+    let d = dir("commands");
+    let doc = document(&d);
+    let products = d.join("products.csv");
+    std::fs::write(&products, "name,opacity\nAda,40\nGrace,75\n").unwrap();
+    let invoke = |from: &Path, command: &str, args: &str, to: &Path| -> Value {
+        let id = format!("media.paged.data.{command}");
+        let said = ok(paged(&["invoke", s(from), &id, args, "-o", s(to)]));
+        serde_json::from_str(&said).unwrap_or_else(|e| panic!("{e}: {said}"))
+    };
+    let with_file = d.join("with-file.paged");
+    let import = format!(
+        r#"{{"bytes":"@{}","fileName":"products.csv"}}"#,
+        s(&products)
+    );
+    let said = invoke(&doc, "importSource", &import, &with_file);
+    assert_eq!(said["source"], "products", "{said:#}");
+    let source = "plugin:media.paged.data/source/products";
+    let kept = ok(paged(&["get", s(&with_file), source, "fileName"]));
+    assert!(kept.contains("products.csv"), "{kept}");
+
+    let with_set = d.join("with-set.paged");
+    invoke(
+        &with_file,
+        "captureDataSet",
+        r#"{"name":"Second","record":1}"#,
+        &with_set,
+    );
+    let sets = ok(paged(&[
+        "query",
+        s(&with_set),
+        "plugin:media.paged.data/dataSet",
+    ]));
+    assert_eq!(sets.trim(), "plugin:media.paged.data/dataSet/Second");
+    let applied = d.join("applied.paged");
+    invoke(&with_set, "applyDataSet", r#"{"name":"Second"}"#, &applied);
+    let frame = ok(paged(&["query", s(&applied), "rectangle"]));
+    let opacity = ok(paged(&["get", s(&applied), frame.trim(), "frameOpacity"]));
+    assert!(opacity.contains("75"), "{opacity}");
+}
+
 #[test]
 fn a_script_reads_the_bound_document_s_data__feat__data_bind_labels_native() {
     let d = dir("script");

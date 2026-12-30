@@ -216,6 +216,18 @@ fn severity(s: &str) -> &'static str {
     }
 }
 
+/// The document's name without the ending of its file.
+pub(super) fn stem(doc: &DocSession) -> &str {
+    let name = doc.title.as_str();
+    let known = [".idml", ".paged", ".pdf"];
+    let lower = name.to_ascii_lowercase();
+    let cut = known.iter().find(|e| lower.ends_with(**e));
+    match name[..name.len() - cut.map_or(0, |e| e.len())].trim() {
+        "" => "document",
+        name => name,
+    }
+}
+
 fn file(
     doc: &DocSession,
     extension: &str,
@@ -225,16 +237,7 @@ fn file(
 ) -> Answer<Value> {
     use base64::Engine as _;
     let model = doc.model().map_err(failed)?;
-    let name = doc.title.clone();
-    let known = [".idml", ".paged", ".pdf"];
-    let lower = name.to_ascii_lowercase();
-    let cut = known.iter().find(|e| lower.ends_with(**e));
-    let name = &name[..name.len() - cut.map_or(0, |e| e.len())];
-    let name = if name.trim().is_empty() {
-        "document"
-    } else {
-        name.trim()
-    };
+    let name = stem(doc);
     Ok(json!({
         "bytes": base64::engine::general_purpose::STANDARD.encode(bytes),
         "fileName": format!("{name}.{extension}"),

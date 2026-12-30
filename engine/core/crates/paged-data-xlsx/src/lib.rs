@@ -40,11 +40,17 @@
 //! - a column with no value at all → `VARCHAR`.
 //!
 //! Error cells (`#N/A`, `#DIV/0!`, …) become NULL and are counted.
+//!
+//! A formula cell has the value the sheet module gives it: the workbook is
+//! calculated as it is when it opens there (sheet ADR 541), and what the
+//! file stored beside the formula is not read. A table placed from the
+//! workbook and a binding to its cell so show one value.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Number, Value as Json};
-use sheet_core::{CellValue, DateSystem};
+use sheet_core::{CellValue, DateSystem, SheetModel};
+use sheet_file::session::SheetSession;
 use sheet_xlsx::XlsxDocument;
 use thiserror::Error;
 
@@ -93,6 +99,8 @@ impl ColumnType {
 pub struct SheetTable {
     /// The worksheet the table was read from.
     pub sheet: String,
+    /// Every worksheet of the workbook, in its order.
+    pub sheets: Vec<String>,
     /// Column names, in sheet order, unique.
     pub columns: Vec<String>,
     /// The type of each column (same order as `columns`).
@@ -125,21 +133,20 @@ enum Raw {
     Value(Cell),
 }
 
-/// The worksheet names of a workbook, in workbook order.
-pub fn sheet_names(bytes: &[u8]) -> Result<Vec<String>, XlsxError> {
-    let doc = open(bytes)?;
-    Ok(doc
-        .model
-        .sheets
-        .iter()
-        .map(|s| s.name.to_string())
-        .collect())
+/// Read one worksheet (`None` = the first) as a [`SheetTable`]. `today` is
+/// the day `TODAY()` answers, in days since 1970-01-01.
+pub fn read_sheet(bytes: &[u8], sheet: Option<&str>, today: i32) -> Result<SheetTable, XlsxError> {
+    let doc = XlsxDocument::open(bytes).map_err(|e| XlsxError::Open(e.to_string()))?;
+    if doc.formula_texts.is_empty() {
+        return table_of(&doc.model, sheet);
+    }
+    let now = SheetSession::serial_at(f64::from(today) * 86_400_000.0);
+    let session = SheetSession::load_xlsx_at(bytes, now);
+    let session = session.map_err(|e| XlsxError::Open(e.to_string()))?;
+    table_of(session.model(), sheet)
 }
 
-/// Read one worksheet (`None` = the first) as a [`SheetTable`].
-pub fn read_sheet(bytes: &[u8], sheet: Option<&str>) -> Result<SheetTable, XlsxError> {
-    let doc = open(bytes)?;
-    let model = &doc.model;
+fn table_of(model: &SheetModel, sheet: Option<&str>) -> Result<SheetTable, XlsxError> {
     let names: Vec<&str> = model.sheets.iter().map(|s| s.name.as_str()).collect();
     let index = match sheet {
         Some(s) => names
@@ -218,6 +225,7 @@ pub fn read_sheet(bytes: &[u8], sheet: Option<&str>) -> Result<SheetTable, XlsxE
         .collect();
     Ok(SheetTable {
         sheet: name,
+        sheets: names.into_iter().map(str::to_string).collect(),
         columns,
         types,
         rows,
@@ -242,10 +250,6 @@ impl SheetTable {
             .collect();
         Json::Array(records).to_string()
     }
-}
-
-fn open(bytes: &[u8]) -> Result<XlsxDocument, XlsxError> {
-    XlsxDocument::open(bytes).map_err(|e| XlsxError::Open(e.to_string()))
 }
 
 /// Header row → unique, non-empty column names. Trailing empty header cells
@@ -527,7 +531,7 @@ mod tests {
     #[test]
     fn garbage_is_an_open_error() {
         assert!(matches!(
-            read_sheet(b"not a zip", None),
+            read_sheet(b"not a zip", None, 0),
             Err(XlsxError::Open(_))
         ));
     }

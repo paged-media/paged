@@ -99,7 +99,6 @@ describe("Data Merge glue [data.lower.merge-writer]", () => {
       imageBase: "/data",
       mergeId: "m",
       dataQuery: "q",
-      clear: [{ op: "deleteFrame", args: { frameId: "old" } } as never],
       storedTemplate: { pageId: "p1" },
     });
     expect(calls).toEqual([
@@ -116,7 +115,6 @@ describe("Data Merge glue [data.lower.merge-writer]", () => {
           imageFields: { r1: "photo" },
           imageBase: "/data",
           label: { merge: "m", query: "q" },
-          clear: [{ op: "deleteFrame", args: { frameId: "old" } }],
           storedTemplate: { pageId: "p1" },
         },
       },

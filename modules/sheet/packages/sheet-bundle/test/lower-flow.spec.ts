@@ -29,6 +29,7 @@ import type {
   ElementGeometryItem,
   ElementId,
   FrameChainLink,
+  LookupQuery,
   Mutation,
   MutationOutcome,
 } from "@paged-media/plugin-api";
@@ -96,10 +97,17 @@ interface HostOptions {
   swatches?: string[] | null;
   chain?: FrameChainLink[];
   refuse?: (ops: Op[]) => boolean;
+  /** What the one cell of a table says, by the table's id. */
+  says?: Record<string, string>;
 }
 
 /** A host that records every mutate and names what a batch makes. */
-function recordingHost({ swatches = [], chain, refuse }: HostOptions = {}) {
+function recordingHost({
+  swatches = [],
+  chain,
+  refuse,
+  says = {},
+}: HostOptions = {}) {
   const batches: Op[][] = [];
   const refused: Op[][] = [];
   const selections: ElementId[][] = [];
@@ -118,6 +126,13 @@ function recordingHost({ swatches = [], chain, refuse }: HostOptions = {}) {
       },
       tree: async () => [] as never,
       frameChain: async () => chain ?? [],
+      async lookup(ask: LookupQuery) {
+        const text = ask.kind === "table" ? says[ask.tableId] : undefined;
+        if (text === undefined) throw new Error(`no ${ask.kind} here`);
+        const cells = [{ row: 0, column: 0, text }];
+        const counts = { rows: 1, columns: 1, headerRows: 0, footerRows: 0 };
+        return { kind: "table", answer: { ...counts, cells } } as never;
+      },
       elementGeometry: async (ids: ElementId[]) =>
         ids.map(
           (id) =>
@@ -450,7 +465,10 @@ describe.skipIf(!ENGINE_BUILT)("a range over a chain of frames", () => {
   it("follows a resized frame once it settles, in the tables it has [sheet.lower.paginate]", async () => {
     vi.useFakeTimers();
     try {
-      const { host, batches, listeners } = recordingHost({ chain: CHAIN });
+      const { host, batches, listeners } = recordingHost({
+        chain: CHAIN,
+        says: { t1: "r0", t2: "r1" },
+      });
       const { engine, calls, pages } = chainEngine("r0", "r1");
       const from = await place(host, engine);
       const sub = subscribeChainReflow(host, engine, 0, "A1:A6", "Story/u9", {

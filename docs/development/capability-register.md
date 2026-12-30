@@ -664,6 +664,37 @@ too; paged.publish's `exportPdf` and `preflight` and the draw and pdf conformanc
 Export PDF dialog keeps `CanvasClient.exportPdf` beneath the plugin contract (single-owner rule
 `pdf-export-loop`).
 
+## The sheet module's commands and objects
+
+What moved down and what stays the editor's (engine ADR 1540; sheet ADRs 537 to 542). Command by command with the
+reason: [`module-commands.json`](../../engine/core/docs/reference/module-commands.json).
+
+| What                                                                                                                      | On every surface                                             | Owner                                             |
+| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| `workbook`, `sheet`, `cell`, `range`, `namedRange`, `table`, `chart`                                                      | read and written by address, listed, created, deleted        | `sheet_file::objects`                             |
+| `place`, `lowerToFrame`, `lowerChartToFrame`, `newWorkbook`, `importXlsx`, `importOds`, `importCsv`, `exportCsv`          | yes, with the pages they make and their refresh              | `sheet_file::page`, `paged_host::workbook`        |
+| `addSheet`, rows and columns, sizes, merging, borders, sorting, filling, clearing, finding, `deleteChart`, `toggleR1C1`   | yes, naming the sheet and the cells                          | `sheet_file::objects::commands`                   |
+| `cutSelection`, `toggleFilter`, `hideSelection`, `unhideSelection`, `groupSelection`, `ungroupSelection`, `circleInvalid` | no: they act on the cells selected in the grid, or mark them | `sheet-bundle`; the typed commands name the cells |
+| `formatCells`, `pasteSpecial`, `dataValidation`, `goalSeek`, `newComment`                                                 | no: each opens a card of the grid                            | `sheet-bundle`; cells and ranges take the values  |
+| `publishDataset`, `unpublishDataset`, `sheetFromDataset`                                                                  | no: an offer between the modules of an open editor           | `sheet-bundle`; a data source reads the workbook  |
+
+The grid, its editing session, its painting and the panels stay in TypeScript.
+
+## The data module's commands and objects
+
+Engine ADR 1541, data ADR 573.
+
+| What                                                                                                            | On every surface                                         | Owner                                          |
+| --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- |
+| `source`, `query`, `binding`, `dataSet`, `variable`                                                             | read and written by address, listed, created, deleted    | `paged_data_session::held`, `paged_host::data` |
+| `refresh`, `apply`, `previewQuery`, `checkExpression`, `refreshDiff`, `planBatch`, `previewRecordFlow`          | yes                                                      | `paged_data_session`                           |
+| `defineSource`, `importSource`, `defineBinding`, `defineProperty`, `bindTemplateField`, `useRecords`, data sets | yes                                                      | the same                                       |
+| `merge`, `repeat`, `repeatWithData`, `runCatalogue`                                                             | yes; a merge into a new document is the editor's         | `paged-merge`, `paged_host::data`              |
+| `exportDataMergeTemplate`                                                                                       | yes, answering the file; `save: true` is the editor's    | `paged_data_session::datamerge`                |
+| `bindProperty`                                                                                                  | no: it opens the Bindings panel, which asks what to bind | `data-bundle`; `defineProperty` binds at once  |
+
+The connection forms, the query builder, the SQL editor and the record browser stay in TypeScript.
+
 ## What stays in each module (L4)
 
 | Module  | Keeps                                                                                                                                                                   |

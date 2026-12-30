@@ -357,27 +357,16 @@ export async function resizeByHandle(
   return committed;
 }
 
-/** The real host as an engine before core v0.71.13 answers it: a table's
- *  properties list no header or footer band count. */
-export function withoutBandCounts(host: BundleHost): BundleHost {
+/** The real host, but no table can be read. */
+export function withoutTables(host: BundleHost): BundleHost {
   const raw = host.document;
   const document = new Proxy(raw, {
     get(o, p, r) {
-      if (p === "elementProperties") {
-        return async (id: Parameters<typeof raw.elementProperties>[0]) => {
-          const props = await raw.elementProperties(id);
-          if (!props) return props;
-          return {
-            ...props,
-            entries: props.entries.filter(
-              (e) =>
-                (e.path as string) !== "tableHeaderRowCount" &&
-                (e.path as string) !== "tableFooterRowCount",
-            ),
-          };
-        };
-      }
-      return Reflect.get(o, p, r);
+      if (p !== "lookup") return Reflect.get(o, p, r);
+      return async (ask: Parameters<typeof raw.lookup>[0]) => {
+        if (ask.kind === "table") throw new Error("no table can be read");
+        return raw.lookup(ask);
+      };
     },
   });
   return new Proxy(host, {

@@ -1162,11 +1162,6 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                  opens its template afresh",
             ),
             (
-                "clear",
-                "the mutations that take an earlier merge in the same live document out; a \
-                 command has no earlier merge",
-            ),
-            (
                 "imageBase",
                 "where a records merge's image references resolve; a command's data source is \
                  a file, and its images are read beside it",

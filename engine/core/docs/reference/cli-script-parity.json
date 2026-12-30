@@ -2514,10 +2514,6 @@
           "reason": "the template an earlier merge in the same live document consumed; a command opens its template afresh"
         },
         {
-          "field": "clear",
-          "reason": "the mutations that take an earlier merge in the same live document out; a command has no earlier merge"
-        },
-        {
           "field": "imageBase",
           "reason": "where a records merge's image references resolve; a command's data source is a file, and its images are read beside it"
         }

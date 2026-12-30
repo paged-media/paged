@@ -24,11 +24,24 @@
 // boundary (CLAUDE.md hard rule) — this file only constructs the handle (and
 // hands a result's typed column buffers across the column door).
 
-import type { DataView } from "@paged-media/plugin-api";
+import type { DataView, ElementId } from "@paged-media/plugin-api";
 import { singleFlight } from "@paged-media/wasm-boot";
 
+import type { PlaceholderField } from "../../data-host-model/src";
 import { WASM_ARTIFACTS, type WasmResolver } from "./bin-url";
+import type { PayloadJson } from "./labels";
+import type { DecodedText } from "./query/import";
 import { columnToValues, type ColumnBatch } from "./query/recordset";
+
+/** A CSV or TSV file's bytes as text, read by the engine: a byte-order mark
+ *  names the encoding, else UTF-8, else Windows-1252 with a note. */
+export function decodeDelimited(
+  e: DataEngineLike,
+  bytes: Uint8Array,
+): DecodedText {
+  if (!e.decode_text) throw new Error(ENGINE_NOT_BUILT);
+  return e.decode_text(bytes);
+}
 
 export const ENGINE_NOT_BUILT =
   "data-js wasm not built — run `bash scripts/build-wasm.sh` (100 MB app wasm budget, lands in packages/data-bundle/bin/)";
@@ -96,7 +109,67 @@ export interface KeptConflict {
   now?: string | null;
 }
 
+/** The page items of the document with our label on each, and where the
+ *  session knows the bindings to be. */
+export interface PageJson {
+  facts: Record<string, Record<string, unknown>>;
+  elements: { element: ElementId; label: string | null }[];
+}
+
+/** The recipe a document's labels give back. */
+export interface RestoredJson {
+  payload: PayloadJson;
+  /** Every target pointing at today's ids, by binding. */
+  facts: {
+    hostOids: Record<string, string>;
+    hostElements: Record<string, ElementId>;
+    visibility: Record<string, { elementId: string; kind?: string }>;
+    image: Record<string, { elementId: string; fit?: string }>;
+    barcode: Record<string, { elementId: string }>;
+    lowered: Record<string, ElementId>;
+    storyHosted: Record<string, { frame: string; extra?: unknown }>;
+  };
+  /** How many bindings came from page items. */
+  fromElements: number;
+  /** The sources whose data must be linked again. */
+  relink: { id: string; file: string | null; remote: boolean }[];
+}
+
 export interface DataEngineLike {
+  /** What of the data stands in the document (`data-js` `document.rs`).
+   *  Optional: a wasm built before 2026-12-30 lacks them. */
+  plan_labels?(page: PageJson): {
+    writes: { element: ElementId; value: string | null }[];
+    documentOnly: Record<string, string>;
+  };
+  placed_elements?(page: PageJson): { binding: string; element: ElementId }[];
+  content_patch?(binding: string): Record<string, unknown> | null;
+  oid_for?(
+    element: string,
+    binding: string,
+    elements: PageJson["elements"],
+  ): string;
+  /** The recipe for the session part, and for the document label: true when
+   *  that is the same, null when the label has no room for it. */
+  saved_recipe?(): { payload: PayloadJson; label: true | PayloadJson | null };
+  restore_from_labels?(
+    elements: PageJson["elements"],
+    documentLabel?: string,
+  ): RestoredJson;
+  decode_text?(bytes: Uint8Array): DecodedText;
+  /** `parts` is replaced by the template's parts, the CSV last. */
+  data_merge_template?(
+    fields: readonly PlaceholderField[],
+    frames: Record<string, string>,
+    names: string[],
+    parts: Uint8Array[],
+    dataSource?: string,
+  ): {
+    names: string[];
+    fields: string[];
+    skipped: string[];
+    csvName: string;
+  };
   define_source(source: unknown): void;
   define_query(query: unknown): void;
   define_binding(def: unknown): void;

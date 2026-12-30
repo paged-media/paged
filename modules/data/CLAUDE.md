@@ -68,8 +68,8 @@ The ENGINE is far ahead of what a user can reach from the panels:
   `paged-merge` writer since engine ADR 1350 / data ADR 567, which `src/merge.ts`
   hands the records through `doc.dataMerge`) matches all 8 InDesign recordings on
   real core; record flow writes
-  frames (`src/flow-writer.ts`); tables/barcodes re-lower in place
-  (`src/relower.ts`). SOURCES + QUERY (wave 6): local import of CSV/TSV/JSON/Parquet/XLSX
+  frames (`src/flow-writer.ts`); tables/barcodes re-lower in place,
+  and a merge replaces its earlier run (the engine's writers). SOURCES + QUERY (wave 6): local import of CSV/TSV/JSON/Parquet/XLSX
   (all read in Rust by `data-store`; XLSX via `data-xlsx` over `sheet-xlsx`), saved with
   the document; a Data query panel (SQL + builders + preview); every query
   passes a lexer allow-list guard (`src/query/sql.ts`: one SELECT over source

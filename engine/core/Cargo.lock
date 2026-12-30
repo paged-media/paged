@@ -5018,6 +5018,8 @@ dependencies = [
 name = "paged-data-session"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
+ "flate2",
  "paged-action",
  "paged-data-automation",
  "paged-data-barcode",
@@ -5029,10 +5031,13 @@ dependencies = [
  "paged-data-query",
  "paged-data-sources",
  "paged-data-store",
+ "paged-fmt",
  "paged-pixel",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
+ "zip",
 ]
 
 [[package]]
@@ -5068,9 +5073,11 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "sheet-core",
+ "sheet-file",
  "sheet-format",
  "sheet-xlsx",
  "thiserror",
+ "zip",
 ]
 
 [[package]]
@@ -5221,6 +5228,7 @@ dependencies = [
  "paged-merge",
  "paged-model",
  "paged-mutate",
+ "paged-ocf",
  "paged-pixel",
  "paged-preflight",
  "paged-raster",

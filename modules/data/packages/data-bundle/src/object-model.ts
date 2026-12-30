@@ -221,7 +221,7 @@ function kinds(
       if (!id || !def) return unknown(address);
       if (path === "sql") return val(def.sql ?? "");
       if (path === "shape") return val(def.shape?.shape ?? "recordStream");
-      if (path === "recordCount") return val(await session.recordCount(id));
+      if (path === "recordCount") return val(await session.countRecords(id));
       return { kind: "absent" };
     },
     async batch(ops) {
@@ -256,10 +256,24 @@ function kinds(
     },
   };
 
+  // Where the bindings are, read once per listing: a scoped query asks for
+  // the host of each binding it listed.
+  let placed: ReturnType<DataSourceSession["placements"]> | null = null;
   const binding: ObjectKindContribution = {
     ...base("binding"),
-    async list() {
-      return session.listBindings().map((b) => addressOf("binding", b.id));
+    async hostOf(address) {
+      const id = idOf(address, "binding");
+      placed ??= session.placements();
+      return (await placed).find((p) => p.binding === id)?.address ?? null;
+    },
+    async list({ within }) {
+      placed = null;
+      const all = session.listBindings().map((b) => b.id);
+      if (!within) return all.map((id) => addressOf("binding", id));
+      placed = session.placements();
+      const on = (await placed).filter((p) => p.address === within);
+      const ids = all.filter((id) => on.some((p) => p.binding === id));
+      return ids.map((id) => addressOf("binding", id));
     },
     async get(address, path) {
       const id = idOf(address, "binding");
@@ -578,19 +592,12 @@ function commands(
         }),
     ),
     cmd<Record<string, never>>("media.paged.data.refresh", async () => {
-      await session.refreshData();
-      return session.getState().message;
+      await session.whenRestored();
+      return session.refreshReport();
     }),
     cmd<{ record: number }>("media.paged.data.apply", async (a) => {
-      if (a.record > 0) {
-        await session.refreshData();
-        for (const b of session.listBindings())
-          await session.previewRecord(b.id, a.record);
-      } else {
-        // `lowerAll` reads the data first.
-        await session.lowerAll();
-      }
-      return session.getState().message;
+      await session.whenRestored();
+      return session.applyReport(a.record);
     }),
     cmd<{ name: string; csv: string }>(
       "media.paged.data.defineSource",
@@ -603,9 +610,13 @@ function commands(
       "media.paged.data.captureDataSet",
       (a) => session.captureDataSet(a.name, a.record),
     ),
-    cmd<{ name: string }>("media.paged.data.applyDataSet", (a) =>
-      session.applyDataSet(a.name),
-    ),
+    cmd<{ name: string }>("media.paged.data.applyDataSet", async (a) => {
+      await session.whenRestored();
+      const { dataSets = [] } = (await recipe(session)).variables ?? {};
+      if (!dataSets.some((set) => set.name === a.name))
+        throw new Error(`invalidValue: no data set "${a.name}"`);
+      return session.applyDataSet(a.name);
+    }),
     cmd<{ save: boolean }>("media.paged.data.exportDataMergeTemplate", (a) =>
       session.exportDataMergeTemplate({ save: a.save }),
     ),
@@ -651,8 +662,10 @@ function commands(
     // output's query (editor ADR 1245: the first unless one was chosen) when
     // none is named; `preview` measures and writes nothing;
     // a refusal throws with its reason.
-    cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (a) => {
+    cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (given) => {
       await session.whenRestored();
+      // The group by its address or its id.
+      const a = { ...given, group: given?.group?.replace(/^group:/, "") };
       const query =
         a?.query ||
         (session.outputQuery?.() ?? session.getState().queries[0]) ||

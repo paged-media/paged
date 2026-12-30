@@ -54,6 +54,8 @@ it stood, for decisions made earlier; their status says so.
 | [538](538-a-workbook-opens-is-placed-and-written-on-every-surface.md) | A workbook opens, is placed and is written on every surface | Accepted 2026-12-30 |
 | [539](539-the-workbooks-objects-and-commands-are-rust.md) | The workbook's objects and commands are Rust | Accepted 2026-12-30 |
 | [540](540-what-is-drawn-with-a-table-carries-its-mark.md) | What is drawn with a table carries its mark | Accepted 2026-12-30 |
+| [541](541-a-formula-cell-has-one-value.md) | A formula cell has one value, on the page and in data | Accepted 2026-12-30 |
+| [542](542-a-text-typed-into-a-placed-table-stays.md) | A text typed into a placed table stays until the workbook's own value changes | Accepted 2026-12-30 |
 
 The measured comparison behind ADR 501 is [`DECIMAL-SPIKE.md`](../../DECIMAL-SPIKE.md) at the
 repo root. Decisions made in other repositories that this plugin's code rests on are listed

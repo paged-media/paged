@@ -148,17 +148,20 @@ export async function resolveBindings(env: DataEnv): Promise<void> {
 
 export async function refresh(env: DataEnv): Promise<void> {
   await seed(env, { refresh: false });
-  expect(await invoke(env, `${D}.refresh`, {})).toBe(
-    "Data refreshed from sources.",
-  );
+  expect(await invoke(env, `${D}.refresh`, {})).toEqual({
+    recordCounts: { q: 3 },
+    failed: [],
+    missingSources: [],
+  });
   expect(await env.session.recordCount("q")).toBe(3);
   // The source changes; the next refresh reads the new rows.
   await invoke(env, `${D}.defineSource`, {
     name: "products",
     csv: "sku,weight_mm,name,shown\nZ-9,1,Zeta,yes\n",
   });
-  await invoke(env, `${D}.refresh`, {});
-  expect(await env.session.recordCount("q")).toBe(1);
+  expect(await invoke(env, `${D}.refresh`, {})).toMatchObject({
+    recordCounts: { q: 1 },
+  });
 }
 
 export async function defineSource(env: DataEnv): Promise<void> {
@@ -218,9 +221,12 @@ export async function lowerBinding(env: DataEnv): Promise<void> {
 
 export async function apply(env: DataEnv): Promise<void> {
   // With nothing defined it still answers what happened.
-  expect(await invoke(env, `${D}.apply`, { record: 0 })).toBe(
-    "Data refreshed from sources.",
-  );
+  expect(await invoke(env, `${D}.apply`, { record: 0 })).toEqual({
+    recordCounts: {},
+    failed: [],
+    missingSources: [],
+    applied: [],
+  });
   await seed(env);
   const bound = await bindWeight(env);
   if (env.kind === "unit") {
@@ -230,7 +236,9 @@ export async function apply(env: DataEnv): Promise<void> {
     expect(env.writesSince(m)).toEqual([]);
     return;
   }
-  await invoke(env, `${D}.apply`, { record: 0 });
+  expect(await invoke(env, `${D}.apply`, { record: 0 })).toMatchObject({
+    applied: [{ binding: "weight", outcome: "written" }],
+  });
   expect(await prop(env, "frameStrokeWeight")).toBeCloseTo(2 * MM, 5);
   // Record 1 (0-based): the second row's 4 mm.
   await invoke(env, `${D}.apply`, { record: 1 });
@@ -448,11 +456,10 @@ export async function applyDataSet(env: DataEnv): Promise<void> {
     await invoke(env, `${D}.applyDataSet`, { name: "Shown" });
     expect(await prop(env, "elementVisible")).toBe(true);
   }
-  // A set nobody captured applies nothing.
-  const none = (await invoke(env, `${D}.applyDataSet`, { name: "Nope" })) as {
-    applied: number;
-  };
-  expect(none.applied).toBe(0);
+  // A set nobody captured is refused.
+  await expect(
+    invoke(env, `${D}.applyDataSet`, { name: "Nope" }),
+  ).rejects.toThrow('no data set "Nope"');
 }
 
 /** DAT-2: a data set over a property binding AND a visibility binding is

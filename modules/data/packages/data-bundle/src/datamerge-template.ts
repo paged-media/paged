@@ -18,24 +18,23 @@
 
 // ADR 559: the open document as an InDesign Data Merge template: its IDML
 // with a `<<field>>` where a variable or an image binding stands, and the
-// merged query as UTF-16 CSV. `datamerge-export.ts` holds the file work.
+// merged query as UTF-16 CSV. The engine writes both
+// (`paged-data-session`'s `datamerge`); this file reads and packs the zip.
 
 import type { BundleHost } from "@paged-media/plugin-api";
+import {
+  deflateRaw,
+  unzip,
+  zipAsync,
+  type HeldDocument,
+} from "@paged-media/helpers";
 import { t as tr } from "@paged-media/strings";
 
 import type { PlaceholderField } from "../../data-host-model/src";
-import type {
-  ImageField,
-  TextField,
-  VariableField,
-  ZipEntry,
-} from "./datamerge-export";
-import type { DataEngineLike } from "./engine";
-import type { HeldDocument } from "@paged-media/helpers";
-import type { PayloadJson } from "./labels";
+import { ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
 import { hasDocumentsDoors } from "./merge-command";
 import { BINDINGS, STATUS } from "./messages";
-import type { DataMergeExport, QueryPreview } from "./session";
+import type { DataMergeExport } from "./session";
 
 /** What the export needs of the session. */
 export interface DataMergeTemplateContext {
@@ -48,10 +47,10 @@ export interface DataMergeTemplateContext {
   /** The data fields placed in the document. */
   fields(): Promise<PlaceholderField[] | null>;
   imageTargets: ReadonlyMap<string, { elementId: string }>;
-  queries: ReadonlyMap<string, { sql: string }>;
-  previewQuery(sql: string, limit: number): Promise<QueryPreview>;
   done(message: string): void;
 }
+
+type ZipEntry = [name: string, bytes: Uint8Array];
 
 const errText = (err: unknown): string =>
   err instanceof Error ? err.message : String(err);
@@ -63,17 +62,14 @@ const fail = (reason: string): DataMergeExport => ({
   skipped: [],
 });
 
-/** The export, and the name its CSV is saved under. */
-type Made = DataMergeExport & { csvName?: string };
-
 export async function exportDataMergeTemplate(
   ctx: DataMergeTemplateContext,
   opts: { save?: boolean; dataSourceFile?: string },
 ): Promise<DataMergeExport> {
   const { shell } = ctx.host;
   // The save dialogs wait for the user: only the reading holds the document.
-  const { csvName, ...made }: Made = await ctx.held.run(read(ctx, opts));
-  const { idml, csv, fileName } = made;
+  const made = await ctx.held.run(read(ctx, opts));
+  const { idml, csv, csvName, fileName } = made;
   if (!made.ok || !idml || !csv || !fileName || !csvName) return made;
   if (opts.save) {
     try {
@@ -105,8 +101,8 @@ export async function exportDataMergeTemplate(
 async function read(
   ctx: DataMergeTemplateContext,
   opts: { dataSourceFile?: string },
-): Promise<Made> {
-  const { held, host, rawHost, queries } = ctx;
+): Promise<DataMergeExport> {
+  const { held, host, rawHost } = ctx;
   if (!hasDocumentsDoors(rawHost))
     return fail("this host cannot export the document (documents.exportPaged)");
   const docs = rawHost.documents;
@@ -116,87 +112,42 @@ async function read(
   } catch (err) {
     return fail(`engine unavailable: ${errText(err)}`);
   }
+  if (!e.data_merge_template) return fail(ENGINE_NOT_BUILT);
   await ctx.flushPersist();
-  const payload = (e.payload() ?? {}) as PayloadJson;
-  const bare = (x: unknown) =>
-    typeof x === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(x.trim());
-  const defs = payload.bindings ?? [];
-  // Text: placed variable fields whose expression is a bare column.
-  const texts: TextField[] = [];
-  const variables: VariableField[] = [];
-  for (const f of (await ctx.fields()) ?? []) {
-    const def = defs.find((d) => d.id === f.key && d.kind === "variable");
-    if (!def || !bare(def.expr)) continue;
-    // A text variable (protocol 71): each instance of it is a placeholder.
-    if (f.variable) {
-      variables.push({
-        variable: f.variable,
-        field: String(def.expr).trim(),
-      });
-      continue;
-    }
-    texts.push({
-      storyId: f.storyId,
-      offset: f.offset,
-      length: [...(f.value ?? "")].length,
-      field: String(def.expr).trim(),
-    });
-  }
-  // Images: image bindings with a bare column, on their rectangle.
-  const images: ImageField[] = defs
-    .filter(
-      (d) => d.kind === "image" && bare(d.expr) && ctx.imageTargets.has(d.id),
-    )
-    .map((d) => ({
-      frame: ctx.imageTargets.get(d.id)!.elementId,
-      field: String(d.expr).trim(),
-    }));
-  const used = defs.find(
-    (d) => (d.kind === "variable" || d.kind === "image") && bare(d.expr),
+  const fields = (await ctx.fields()) ?? [];
+  const frames = Object.fromEntries(
+    [...ctx.imageTargets].map(([id, t]) => [id, t.elementId]),
   );
-  const queryId = (used?.query as string | undefined) ?? [...queries.keys()][0];
-  const dm = await import("./datamerge-export");
   let entries: ZipEntry[];
   try {
     const bytes = await docs.exportPaged();
     // The document exported is the one on screen.
     if (held.left()) return fail(tr(BINDINGS.mergeCopyLeft));
-    entries = await dm.readZip(bytes);
+    entries = await unzip(bytes);
   } catch (err) {
     return fail(`the document could not be exported: ${errText(err)}`);
   }
-  const csvName = `${queryId ?? "data"}.csv`;
-  const res = dm.dataMergeTemplate(entries, {
-    texts,
-    variables,
-    images,
-    dataSourceFile: opts.dataSourceFile ?? csvName,
-  });
-  if (res.fields.length === 0)
+  const parts = entries.map(([, bytes]) => bytes);
+  const made = e.data_merge_template(
+    fields,
+    frames,
+    entries.map(([name]) => name),
+    parts,
+    opts.dataSourceFile,
+  );
+  if (made.fields.length === 0)
     return {
       ...fail(
         "no merge field: place a variable or image binding over a column, or type <<field>> into a frame",
       ),
-      skipped: res.skipped,
+      skipped: made.skipped,
     };
-  // The data source: the query's rows, the template's columns.
-  let rows: (string | null)[][] = [];
-  const q = queryId ? queries.get(queryId) : undefined;
-  if (q) {
-    try {
-      const preview = await ctx.previewQuery(q.sql, 100_000);
-      const ix = res.fields.map((f) =>
-        preview.columns.findIndex((c) => c.name === f.replace(/^@/, "")),
-      );
-      rows = preview.rows.map((r) =>
-        ix.map((i) => (i >= 0 ? (r[i] ?? null) : null)),
-      );
-    } catch (err) {
-      res.skipped.push(`the data rows could not be read: ${errText(err)}`);
-    }
-  }
-  const csv = dm.utf16Csv(res.fields, rows);
-  const idml = await dm.writeZip(res.entries);
+  const csv = parts.pop()!;
+  // An IDML package: `mimetype` first and stored, the rest deflated.
+  const idml = await zipAsync(
+    made.names.map((name, i) => [name, parts[i]!] as const),
+    { ocf: true, deflate: deflateRaw },
+  );
   let name = "Document";
   try {
     name = ((await host.document.meta()).documentName as string) || name;
@@ -207,9 +158,9 @@ async function read(
     ok: true,
     idml,
     csv,
-    fields: res.fields,
-    skipped: res.skipped,
+    fields: made.fields,
+    skipped: made.skipped,
     fileName: `${name.replace(/\.(paged|idml|indd)$/i, "")} (Data Merge).idml`,
-    csvName,
+    csvName: made.csvName,
   };
 }

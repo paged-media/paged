@@ -20,6 +20,11 @@ workspace = true
 # system come from the sheet model. Without the ODS import.
 sheet-xlsx = { path = "../../../../modules/sheet/sheet-xlsx", default-features = false }
 sheet-core = { path = "../../../../modules/sheet/sheet-core" }
+# A formula cell's value is the one the sheet module calculates (sheet ADR 541).
+sheet-file = { path = "../../../../modules/sheet/sheet-file", default-features = false }
 sheet-format = { path = "../../../../modules/sheet/sheet-format" }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
+
+[dev-dependencies]
+zip = { workspace = true }

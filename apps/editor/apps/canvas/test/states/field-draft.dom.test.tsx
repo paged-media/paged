@@ -24,8 +24,9 @@
 // in the control bar's variant and the inspector's, the way a user meets
 // it; the object's name is the typed text field.
 
-import { act } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
+import { useEffect, useState } from "react";
 import type { ElementId, Mutation } from "@paged-media/client";
 import { fieldDraftsOf, PropertyField } from "@paged-media/shell";
 
@@ -351,5 +352,32 @@ describe("Conflicting change (ch32)", () => {
       h.field("itemName").querySelector("[data-typed-field-conflict]"),
     ).toBe(null);
     expect(name().value).toBe("Masthead");
+  });
+
+  test("DL-S-conflicting-change — a name typed before the field has read its value is no conflict with it: Enter writes it", async () => {
+    let show = () => {};
+    function Late() {
+      const [shown, setShown] = useState(false);
+      useEffect(() => {
+        show = () => setShown(true);
+      }, []);
+      return shown ? <FrameName /> : null;
+    }
+    const h = await mountPanel(Late, { id: "test.typed-early", scene });
+    await h.select([h.scene.textFrame as ElementId]);
+    act(() => show());
+    const name = () => h.field("itemName").querySelector("input")!;
+    expect(name().value).toBe("");
+    fireEvent.change(name(), { target: { value: "Masthead" } });
+    await h.settle();
+    expect(name().value).toBe("Masthead");
+    expect(
+      h.field("itemName").querySelector("[data-typed-field-conflict]"),
+    ).toBe(null);
+    fireEvent.keyDown(name(), { key: "Enter" });
+    await h.settle();
+    expect(await h.get(addr(h.scene.textFrame), "itemName")).toEqual(
+      text("Masthead"),
+    );
   });
 });

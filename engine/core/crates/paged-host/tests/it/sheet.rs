@@ -302,3 +302,85 @@ await set("cell/list!B2", "value", "changed");
     assert_eq!(chain.tables.len(), parts.len());
     assert_eq!(chain.repeat_header_rows, 1);
 }
+
+/// Type `text` into the cell of a placed table that says `was`.
+const TYPED: &str = r#"
+const type = (was, text) => {
+  const cells = JSON.parse(paged.query("cell"));
+  const at = cells.find((c) => JSON.parse(paged.get(c, "cellText")).value === was);
+  if (!at) throw new Error(`no cell says ${was}`);
+  paged.set(at, "cellText", text);
+};
+"#;
+
+/// Sheet ADR 542.
+#[test]
+fn a_text_typed_into_a_placed_table_stays_until_the_workbooks_value_changes() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let source = r#"
+await run("importCsv", { text: "item,qty\npens,3\nink,4", name: "list.csv" });
+await run("place", { ref: "A1:B3" });
+type("pens", "Stifte, größer");
+"#;
+    log(&mut app, doc, &format!("{TYPED}{source}"));
+    notices(&mut app, doc);
+    // Another cell changes, and a row comes in above.
+    let write = r#"
+await set("cell/list!B2", "value", "30");
+await run("insertRows", { sheet: "list", at: 1 });
+"#;
+    log(&mut app, doc, write);
+    assert_eq!(shown(&mut app, doc)[2], ["Stifte, größer", "30"]);
+    let said = notices(&mut app, doc).join("\n");
+    assert!(said.contains("kept"), "{said}");
+    assert!(said.contains("“Stifte, größer”"), "{said}");
+    // Its own value changes.
+    log(
+        &mut app,
+        doc,
+        r#"await set("cell/list!A3", "value", "pencils");"#,
+    );
+    assert_eq!(shown(&mut app, doc)[2], ["pencils", "30"]);
+    let said = notices(&mut app, doc).join("\n");
+    assert!(said.contains("replaced by the workbook"), "{said}");
+    // One undo brings the typed text back.
+    log(&mut app, doc, "paged.undo();");
+    assert_eq!(shown(&mut app, doc)[2], ["Stifte, größer", "30"]);
+}
+
+/// What a refresh reads of a table nobody touched is what was written:
+/// every workbook of the test set, its first cell changed.
+#[test]
+fn a_table_nobody_typed_into_is_not_said_to_be_changed() {
+    let folder = workbook("");
+    let files = std::fs::read_dir(folder).unwrap().map(|f| f.unwrap());
+    let mut files: Vec<_> = files.map(|f| f.path()).collect();
+    files.retain(|f| f.extension().is_some_and(|e| e == "xlsx"));
+    files.sort();
+    assert!(files.len() > 10);
+    let mut seen = 0;
+    for file in files {
+        let mut app = app();
+        let doc = open(&mut app, &file);
+        let before = bound(&mut app, doc);
+        let Some(first) = before.first().filter(|b| b.table.is_some()) else {
+            continue;
+        };
+        let cell = first.range.split(':').next().unwrap();
+        notices(&mut app, doc);
+        let source = format!(
+            "await set({}, \"value\", \"changed\");",
+            serde_json::json!(format!("cell/{}!{cell}", first.sheet))
+        );
+        log(&mut app, doc, &source);
+        let said = notices(&mut app, doc);
+        let wrong: Vec<_> = said
+            .iter()
+            .filter(|n| n.contains("on the page") || n.contains("other rows"))
+            .collect();
+        assert!(wrong.is_empty(), "{}: {wrong:?}", file.display());
+        seen += 1;
+    }
+    assert!(seen > 10, "{seen}");
+}

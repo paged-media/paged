@@ -33,8 +33,9 @@ what a call changed and bring the pages after it: in the editor that is the work
 - `paged.set("plugin:media.paged.sheet/cell/Costs!B4", "value", "1200")` recalculates the workbook and
   redraws its tables and charts in a job, on `/run`, in MCP and on the command line as in the editor.
 - `CanvasModel::paged_part` reads a part without copying it.
-- `sheetFromDataset`, `publishDataset` and `unpublishDataset` stay in the editor until the data module
-  answers natively too.
+- `publishDataset`, `unpublishDataset` and `sheetFromDataset` stay in the editor. A published range is an offer one
+  module of an open editor makes to the others while it is open; it is not kept in the document, so a run without
+  the editor would publish to nobody. A data source reads the workbook itself (sheet ADR 541).
 - A frame resized by a script shows its new window at the next write to the workbook, not at once.
 
 ## Evidence

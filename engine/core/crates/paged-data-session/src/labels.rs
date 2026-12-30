@@ -39,9 +39,8 @@
 //!
 //! [`restore_from_labels`] rebuilds the recipe from them: the document
 //! label's recipe first, then every element label, whose copy of a binding
-//! wins (its target is the element as it is today). It is the Rust form of
-//! the bundle's `restoreFromLabels` (`data-bundle/src/labels.ts`); both are
-//! held to the cases of `modules/data/conformance/labels/restore.json`.
+//! wins (its target is the element as it is today). It is held to the cases
+//! of `modules/data/conformance/labels/cases.json`.
 //!
 //! The work is done on JSON values, as the labels are JSON: a binding kind
 //! this reader does not interpret is carried through unchanged.
@@ -52,6 +51,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::core::DocumentPayload;
+
+mod plan;
+pub use plan::{
+    ascii_json, content_patch, document_label, fit_recipe, labelled_version, oid_for,
+    placed_elements, plan_labels, LabelPlan, LabelWrite, Placed, LABEL_BUDGET, PERSIST_KEYS,
+    RECIPE_BUDGET,
+};
 
 /// The label key paged.data's bindings live under.
 pub const DATA_LABEL_KEY: &str = "x-paged:media.paged.data";
@@ -169,7 +175,7 @@ pub struct StoryHost {
 /// What only the document knows about each binding: where it is hosted
 /// today. Keys are binding ids.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct HostFacts {
     /// Property bindings targeting their host: binding → its host's oid.
     pub host_oids: BTreeMap<String, String>,
@@ -353,11 +359,13 @@ pub fn restore_from_labels(
     payload.insert("templates".into(), Value::Array(templates));
     payload.insert("bindings".into(), Value::Array(bindings));
     if let Some(r) = document_recipe {
-        // Views (data ADR 568), overrides (engine ADR 1387), repeat layouts
-        // (engine ADR 1385) and catalogues (data ADR 560) are the document's alone.
+        // Transforms (data ADR 562), views (data ADR 568), overrides (engine
+        // ADR 1387), repeat layouts (engine ADR 1385) and catalogues (data
+        // ADR 560) are the document's alone.
         for key in [
             "variables",
             "locales",
+            "transforms",
             "views",
             "overrides",
             "layouts",

@@ -20,14 +20,12 @@ import {
   oidSelector,
   type PropertyApply,
 } from "../../data-host-model/src";
-import type { DataEngineLike } from "./engine";
+import { ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
 import {
+  carriesRecipe,
   labelledElements,
-  mintOid,
-  placedElements,
-  planLabels,
-  restoreFromLabels,
-  sourcesToRelink,
+  labelOps,
+  pageJson,
   type HostFacts,
   type PayloadJson,
 } from "./labels";
@@ -322,8 +320,7 @@ export function propertyMethods(ctx: PropertyContext) {
       lowered: ctx.loweredInto,
       storyHosted: await storyHosted(payload),
     };
-    return planLabels(payload, facts, labelledElements(await tree()))
-      .ops as Mutation[];
+    return labelOps(e, facts, labelledElements(await tree()));
   }
 
   /** Write the element labels the recipe asks for (one mutate, or none).
@@ -376,11 +373,18 @@ export function propertyMethods(ctx: PropertyContext) {
     } catch {
       recipe = null;
     }
-    const restored = restoreFromLabels(elements, recipe);
-    const bindings = restored.payload.bindings ?? [];
+    const restored = carriesRecipe(elements, recipe)
+      ? (await ctx.ensureEngine()).restore_from_labels?.(
+          elements
+            .filter((x) => x.label !== null)
+            .map(({ element, label }) => ({ element, label })),
+          recipe ? JSON.stringify({ v: 1, data: { recipe } }) : undefined,
+        )
+      : undefined;
+    const bindings = restored?.payload.bindings ?? [];
     if (
-      bindings.length === 0 &&
-      (restored.payload.queries ?? []).length === 0
+      !restored ||
+      (bindings.length === 0 && (restored.payload.queries ?? []).length === 0)
     ) {
       if (elements.some((x) => x.data !== null)) {
         ctx.report({
@@ -393,15 +397,16 @@ export function propertyMethods(ctx: PropertyContext) {
       return false;
     }
     // Rules point into a story: today's story id of the frame they live in.
-    const rules = [...restored.facts.storyHosted].filter(([id]) =>
+    const hosted = Object.entries(restored.facts.storyHosted);
+    const rules = hosted.filter(([id]) =>
       bindings.some((b) => b.id === id && b.kind === "rule"),
     );
     // A variable's label names its frame: today's story of it is where the
     // variable is (data ADR 564 checks it for overset).
     // Placeholder fields name their stories: only text variables ask.
     const variables =
-      restored.facts.storyHosted.size > 0 && (await textVariablesOn(host))
-        ? [...restored.facts.storyHosted].filter(([id]) =>
+      hosted.length > 0 && (await textVariablesOn(host))
+        ? hosted.filter(([id]) =>
             bindings.some((b) => b.id === id && b.kind === "variable"),
           )
         : [];
@@ -425,14 +430,16 @@ export function propertyMethods(ctx: PropertyContext) {
     }
     for (const q of restored.payload.queries ?? [])
       ctx.queries.set(q.id, { id: q.id, sql: String(q.sql ?? "") });
-    for (const [id, oid] of restored.facts.hostOids) ctx.hostOids.set(id, oid);
-    for (const [id, el] of restored.facts.hostElements)
-      ctx.hostElements.set(id, el);
-    for (const [id, t] of restored.facts.visibility)
-      ctx.visibilityTargets.set(id, t);
-    for (const [id, t] of restored.facts.image) ctx.imageTargets.set(id, t);
-    for (const [id, t] of restored.facts.barcode) ctx.barcodeTargets.set(id, t);
-    for (const [id, el] of restored.facts.lowered) ctx.loweredInto.set(id, el);
+    const { facts } = restored;
+    const known = <T>(of: Record<string, T>, into: Map<string, T>) => {
+      for (const [id, at] of Object.entries(of)) into.set(id, at);
+    };
+    known(facts.hostOids, ctx.hostOids);
+    known(facts.hostElements, ctx.hostElements);
+    known(facts.visibility, ctx.visibilityTargets);
+    known(facts.image, ctx.imageTargets);
+    known(facts.barcode, ctx.barcodeTargets);
+    known(facts.lowered, ctx.loweredInto);
     for (const [id, h] of variables) {
       const story = frameStory.get(h.frame);
       if (story) ctx.variableStories.set(id, new Set([story]));
@@ -481,7 +488,7 @@ export function propertyMethods(ctx: PropertyContext) {
         });
       }
     }
-    for (const s of sourcesToRelink(restored.payload)) {
+    for (const s of restored.relink) {
       if (!ctx.sourceNames.includes(s.id)) ctx.sourceNames.push(s.id);
       if (!ctx.relink.includes(s.id)) ctx.relink.push(s.id);
       ctx.report({
@@ -571,7 +578,8 @@ export function propertyMethods(ctx: PropertyContext) {
           givenOid ??
           (typeof ours?.oid === "string" ? ours.oid : null) ??
           sharedOid(node?.pluginMetadata) ??
-          mintOid();
+          (await ctx.ensureEngine()).oid_for?.(element.id as string, id, []);
+        if (!oid) return { ok: false, reason: ENGINE_NOT_BUILT };
         selector = oidSelector(oid);
         ctx.hostOids.set(id, oid);
         ctx.hostElements.set(id, element);
@@ -884,7 +892,7 @@ export function propertyMethods(ctx: PropertyContext) {
         storyHosted: await storyHosted(payload),
       };
       const elements = labelledElements(await tree());
-      const placed = placedElements(payload, facts, elements);
+      const placed = e.placed_elements?.(pageJson(facts, elements)) ?? [];
       const out = placed.map((p) => ({
         binding: p.binding,
         address: `${p.element.kind}:${p.element.id}`,

@@ -5,14 +5,24 @@
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
+import {
+  contentHash,
+  parseBinding,
+  type LoweredContent,
+} from "../../sheet-host-model/src";
 import type { SheetEngine } from "./engine";
 import {
   paginatePass,
+  recordedTables,
   type ChainLowerResult,
   type ChainOptions,
+  type ChainTable,
 } from "./chain-lower";
-import { resolveChain } from "./page-reads";
+import { resolveChain, type ChainFrame } from "./page-reads";
 import type { NamedStep, RefreshSteps } from "./refresh-step";
+
+/** How many contents a chain keeps for the history to come back to. */
+const KEPT_CONTENTS = 64;
 
 /** How long a burst of reflow events settles before ONE re-pagination. */
 export const CHAIN_REFLOW_DEBOUNCE_MS = 150;
@@ -86,6 +96,36 @@ export function subscribeChainReflow(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inflight: Promise<ChainLowerResult | null> = Promise.resolve(last);
   let disposed = false;
+  /** Whether a pass is writing: its own change events are not the
+   *  document's. */
+  let passing = false;
+  /** The document changed since the last pass, and whether its history moved:
+   *  the tables then show what the record on the first frame says. */
+  let foreign = false;
+  let behind = false;
+  /** What the tables showed, by hash, for the history to come back to. */
+  const contents = new Map<string, LoweredContent>();
+  const keep = (tables: readonly ChainTable[]) => {
+    for (const { shown } of tables)
+      if (shown) contents.set(contentHash(shown.content), shown.content);
+    for (const hash of contents.keys())
+      if (contents.size > KEPT_CONTENTS) contents.delete(hash);
+  };
+  if (last) keep(last.tables);
+
+  /** The tables the record on the chain's first frame names. */
+  const reread = async (chain: ChainFrame[]): Promise<void> => {
+    const head = { kind: "textFrame", id: chain[0]!.frameId } as const;
+    const data = parseBinding(await host.document.getMetadata(head))?.data;
+    if (!last || !data?.chain) return;
+    const find = (hash: string) => contents.get(hash);
+    const { chain: record, sheet: name } = data;
+    last = {
+      ...last,
+      recordKey: undefined,
+      ...recordedTables(engine, chainStoryId, chain, range, record, name, find),
+    };
+  };
 
   const run = (
     renamed?: string,
@@ -97,6 +137,9 @@ export function subscribeChainReflow(
       const chain = await resolveChain(host, chainStoryId);
       // The workbook may have been replaced meanwhile.
       if (disposed || chain.length === 0) return last;
+      if (behind) await reread(chain);
+      const from = last && foreign ? { ...last, unverified: true } : last;
+      [behind, foreign, passing] = [false, false, true];
       const next = await paginatePass(
         via,
         engine,
@@ -104,11 +147,12 @@ export function subscribeChainReflow(
         range,
         chainStoryId,
         chain,
-        last,
+        from,
         passOpts(),
-      );
+      ).finally(() => (passing = false));
       // Refused: what the last pass left still stands.
-      if (next) last = next;
+      last = next ?? from;
+      if (next) keep(next.tables);
       chainFrameIds = new Set(chain.map((c) => c.frameId));
       return last;
     });
@@ -120,6 +164,11 @@ export function subscribeChainReflow(
   /** The step of the last resize the pending pass follows. */
   let resized: NamedStep | undefined;
   const sub = host.document.onDidChange((e) => {
+    const history = e.kind === "undoApplied" || e.kind === "redoApplied";
+    behind ||= history;
+    // A change that reports a reflow resized one frame and nothing else.
+    const own = passing && e.kind === "mutationApplied";
+    foreign ||= history || !(own || e.reflow);
     // §8.5: no reflow → a pure transform → DO NOT re-paginate. A resize
     // reports one on a mutation and, from core v0.71.13, on a gesture.
     if (!e.reflow) return;

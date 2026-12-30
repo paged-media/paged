@@ -101,7 +101,7 @@ Recording the database-publishing film found two faults in the workflow's last s
   messages are ICU plurals, as the panel's other counts already were, in English and German
   (`messages.ts`, `locales/de.json`).
 
-Tests: `src/__tests__/merge.test.ts` and `relower.test.ts` (every `deleteFrame` asks for
+Tests: `paged-merge/tests/it/recordings.rs` and `src/__tests__/merge.test.ts` (every `deleteFrame` asks for
 `withStory`), `test/films-real-core.spec.ts` (DATA-5: consuming the template leaves none of its
 stories and the IDML export no story loss, undo restores them; DATA-6: a re-merge keeps the story
 count and the export clean), `test/merge-real-core.spec.ts` (on all eight InDesign templates, one

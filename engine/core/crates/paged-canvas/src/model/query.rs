@@ -150,6 +150,18 @@ impl CanvasModel {
         }
     }
 
+    /// The kind whose properties `address` has, as `paged.schema` names it:
+    /// `frame`, `swatch`, `style:paragraph`.
+    pub fn schema_kind(&self, address: &paged_wire::Address) -> String {
+        match self.target_of(address) {
+            Ok(paged_wire::VirtualTarget::Style { family, .. }) => {
+                format!("style:{}", family.as_str())
+            }
+            Ok(target) => target.address_kind().to_string(),
+            Err(_) => address.kind().prefix().to_string(),
+        }
+    }
+
     /// The swatch `Self` id a colour value names, when it is written as
     /// an ADR 131 swatch address (`swatch:Color/Red`, or `swatch:Red` by
     /// name). `None` for anything else — an id already, or an address

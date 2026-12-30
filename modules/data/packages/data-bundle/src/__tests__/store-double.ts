@@ -23,6 +23,7 @@
 // otherwise.
 
 import type { DataEngineLike } from "../engine";
+import type { DecodedText } from "../query/import";
 import type { RecordSetJson } from "../query/recordset";
 import type { QueryHandle, StoreImport } from "../query/store";
 
@@ -61,4 +62,24 @@ export function storeDouble(
     preview: () => ({ columns: [], rows: [], count: 0 }),
     ...over,
   };
+}
+
+/** `decode_text` of a fake engine: enough of the engine's reading of a text
+ *  file (`paged-data-store`'s `text`, tested there) for these tests. */
+export function decodeText(bytes: Uint8Array): DecodedText {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe)
+    return {
+      text: new TextDecoder("utf-16le").decode(bytes),
+      encoding: "utf-16le",
+    };
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { text, encoding: "utf-8" };
+  } catch {
+    return {
+      text: new TextDecoder("windows-1252").decode(bytes),
+      encoding: "windows-1252",
+      note: "the file is not UTF-8: it was read as Windows-1252",
+    };
+  }
 }

@@ -74,7 +74,12 @@ import {
   type VisibilityTargetKind,
 } from "../../data-host-model/src";
 
-import { bootEngine, ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
+import {
+  bootEngine,
+  decodeDelimited,
+  ENGINE_NOT_BUILT,
+  type DataEngineLike,
+} from "./engine";
 import {
   documentMemory,
   type DocumentMemory,
@@ -131,7 +136,6 @@ import {
 import type { LowerStamp, LoweredTableAt } from "./lower";
 import { commitRecordFlow } from "./flow-writer";
 import {
-  fitRecipe,
   labelKey,
   labelledVersion,
   labelMutation,
@@ -153,6 +157,7 @@ import {
   type RefreshReviewMethods,
 } from "./refresh-review";
 import { keptTextIssues, keptTexts, type KeptTextMethods } from "./kept-texts";
+import { dataRun, type DataRunMethods } from "./data-run";
 import { repeat, type RepeatMethods } from "./repeat";
 import { outputChoice, type OutputMethods, type OutputState } from "./output";
 import type {
@@ -168,20 +173,17 @@ import {
   type CatalogueMethods,
 } from "./catalogue";
 import { readTextVariableFields, textVariablesOn } from "./text-variables";
-import { contentPatch, type PayloadJson } from "./labels";
+import type { PayloadJson } from "./labels";
 import {
   mergeRecords as writeMerge,
   measureWords,
   storyFaces,
   storyFont,
   type MergeResult,
-  type TemplatePageRow,
   type RecordsPerPage,
 } from "./merge";
-import { documentElements, planRelower, type RelowerTarget } from "./relower";
 import { storeMissing, storeHandle, type QueryHandle } from "./query/store";
 import {
-  decodeDelimitedText,
   formatOfFile,
   loadIntoStore,
   sourceNameOf,
@@ -503,6 +505,8 @@ export interface DataMergeExport {
   fields: string[];
   skipped: string[];
   fileName?: string;
+  /** The name the template reads its records from. */
+  csvName?: string;
 }
 
 export { AS_WRITTEN } from "./result-ref";
@@ -521,6 +525,7 @@ export interface DataSourceSession
     RepeatMethods,
     CatalogueMethods,
     RecordTemplateMethods,
+    DataRunMethods,
     OutputMethods,
     RecordsMethods {
   getState(): SessionState;
@@ -1268,38 +1273,6 @@ export function createSession(
   /** Set while `lowerAll` runs: what its lowerings share (the active page). */
   let lowerCtx: (LowerContext & { properties?: string[] }) | undefined;
 
-  /** What a re-lower of `target` must clear (relower.ts): one tree read (and
-   *  a pages read for a flow or a merge). A host without the tree read clears only what this
-   *  session remembers minting. */
-  async function relowerPlan(
-    target: RelowerTarget,
-    minted?: readonly ElementId[],
-    read?: { tree?: unknown; pages?: readonly { selfId: string }[] },
-  ) {
-    let elements: ReturnType<typeof documentElements> = [];
-    let pages: string[] = [];
-    try {
-      elements = documentElements(
-        (read?.tree ?? (await host.document.tree())) as never,
-      );
-      // Only a merge adds pages that a re-lower may remove.
-      if (target.kind === "merge") {
-        pages = (
-          read?.pages ??
-          (await host.document.collection<{ selfId: string }>("pages"))
-        ).map((p) => p.selfId);
-      }
-    } catch {
-      // no tree read: fall back to the remembered ids below
-      elements = (minted ?? []).map((element) => ({
-        element,
-        page: -1,
-        data: null,
-      }));
-    }
-    return planRelower(elements, target, { pages: pages as never, minted });
-  }
-
   /** An ADR 131 address (`textFrame:u12`) as an element id. */
   function elementOfAddress(address: string): ElementId {
     const [kind, ...rest] = address.split(":");
@@ -1322,7 +1295,8 @@ export function createSession(
   async function buildPersisted(): Promise<PersistedSession | null> {
     if (!engine) return null;
     catalogueKeep.handOver(engine); // data ADR 560: the label carries them
-    const payload = engine.payload();
+    const recipe = engine.saved_recipe?.();
+    const payload = recipe ? recipe.payload : engine.payload();
     lastPayload = payload;
     const sync: PersistedSession["sync"] = [];
     try {
@@ -1393,6 +1367,7 @@ export function createSession(
       knownDataParts,
       valuesCache,
     );
+    labelRecipe = recipe?.label === true ? payload : recipe?.label;
     return {
       v: 1,
       engine: applied.engine,
@@ -1433,7 +1408,6 @@ export function createSession(
       try {
         const built = await buildPersisted();
         if (!built || epoch !== docEpoch) return;
-        labelRecipe = fitRecipe(built.engine);
         const version = encodeSession(built);
         const labels = labelActive && epoch === docEpoch;
         // Protocol 69: the part records the version the label names (`base`).
@@ -1640,10 +1614,7 @@ export function createSession(
     // ADR 559: a table's frame carries its own recipe from the start, so
     // the save after the lowering has no label left to write.
     if (bindingKinds.get(binding) === "table" && lastPayload) {
-      Object.assign(
-        stamp,
-        contentPatch(lastPayload as PayloadJson, binding) ?? {},
-      );
+      Object.assign(stamp, engine?.content_patch?.(binding) ?? {});
     }
     return stamp;
   }
@@ -2059,7 +2030,7 @@ export function createSession(
 
       // Hand the bytes to the query lane exactly like an imported file: the
       // source becomes a table named after it, whatever its format. A CSV or
-      // TSV is decoded as a local one is (`decodeDelimitedText`: a byte-order
+      // TSV is decoded as a local one is (`decodeDelimited`: a byte-order
       // mark, else UTF-8, else Windows-1252, and a note when it assumed or
       // replaced something) and reaches the store as UTF-8, the one encoding
       // it reads; the invalidation key below still hashes the fetched bytes.
@@ -2067,7 +2038,7 @@ export function createSession(
       const e = await ensureEngine();
       let stored = bytes;
       if (r.format === "csv" || r.format === "tsv") {
-        const decoded = decodeDelimitedText(bytes);
+        const decoded = decodeDelimited(e, bytes);
         stored = new TextEncoder().encode(decoded.text);
         if (decoded.note) {
           report({
@@ -2267,18 +2238,19 @@ export function createSession(
       envelope = null;
     }
     openedDocLabel = envelope;
-    const named = labelledVersion(envelope);
-    labelHash = named;
+    labelHash = labelledVersion(envelope);
+    const part = latest ? splitBase(latest) : null;
+    if (!labelHash && part?.unlabelled === null) return null;
+    const named = labelHash ?? part?.unlabelled;
     if (!named) return latest;
-    if (latest && splitBase(latest).base === named) return latest;
+    if (part?.base === named) return latest;
     const path = sessionVersionPath(named);
     const bytes = await host.parts.read(path).catch(() => null);
     if (bytes) {
       knownVersions.add(path);
       return bytes;
     }
-    if (latest && (await contentHash(splitBase(latest).version)) === named)
-      return latest;
+    if (part && (await contentHash(part.version)) === named) return latest;
     report({
       level: "warn",
       source: "restore",
@@ -3264,6 +3236,17 @@ export function createSession(
       others: othersAt,
     }),
     ...repeat({ host, ensureEngine, queries, asWritten, session: () => self }),
+    ...dataRun({
+      ensureEngine,
+      session: () => self,
+      lastRuns,
+      diagnostics,
+      held: (id) =>
+        isHeld(engine, id, bindingKinds.get(id), {
+          variable: placedVariables,
+          table: loweredInto,
+        }),
+    }),
     ...keptTexts({
       host,
       ensureEngine,
@@ -3610,7 +3593,7 @@ export function createSession(
       if (format === "csv" || format === "tsv") {
         // The encoding comes from the file (a byte-order mark, or valid
         // UTF-8); an assumed one or an unreadable character is reported.
-        const decoded = decodeDelimitedText(bytes);
+        const decoded = decodeDelimited(await ensureEngine(), bytes);
         const text = decoded.text;
         const before = diagnostics.length;
         await this.registerCsvSource(name, text);
@@ -4921,8 +4904,6 @@ export function createSession(
           flushPersist: () => flushPersistInternal(),
           fields: () => readOwnFields("refresh"),
           imageTargets,
-          queries,
-          previewQuery: (sql, limit) => self.previewQuery(sql, limit),
           done: (message) => {
             state.message = message;
             emit();
@@ -5056,30 +5037,11 @@ export function createSession(
       // A consumed template is gone from its page; a re-merge hands the
       // engine the one it merged through last time, which it uses only when
       // the page holds none (after an undo of the merge the template frames
-      // are back, and the engine consumes them again). The pages and the
-      // scene tree, read once for the re-merge plan.
-      let snapshot: {
-        tree?: Awaited<ReturnType<typeof host.document.tree>>;
-        pages?: readonly TemplatePageRow[];
-      } = {};
-      try {
-        snapshot = {
-          pages: await host.document.collection<TemplatePageRow>("pages"),
-          tree: await host.document.tree(),
-        };
-      } catch {
-        // a host without one of the reads: the plan reads (or falls back) itself
-      }
+      // are back, and the engine consumes them again).
       const stored =
         mode === "consume"
           ? (memory.current.mergeTemplates.get(mergeId) ?? null)
           : null;
-      // Replace the previous run of this merge in the first batch.
-      const plan = await relowerPlan(
-        { kind: "merge", merge: mergeId },
-        undefined,
-        snapshot,
-      );
       // The document is written from this query's records: the "before" of
       // its per-record status (editor ADR 291), marked ahead of the write so
       // the label the merge carries names the version holding it.
@@ -5101,7 +5063,6 @@ export function createSession(
         mergeId,
         dataQuery: options.query,
         ...mergeLabelOf(ref),
-        clear: plan.remove,
         storedTemplate: stored,
       });
       if (result.ok && result.template)

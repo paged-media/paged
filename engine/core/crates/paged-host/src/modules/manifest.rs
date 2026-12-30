@@ -111,8 +111,8 @@ struct ObjectModel {
 #[derive(Deserialize)]
 struct KindJson {
     kind: String,
-    /// The file with its rows.
-    schema: String,
+    /// Its rows, or the file with them.
+    schema: Value,
 }
 
 #[derive(Deserialize)]
@@ -151,10 +151,17 @@ impl Manifest {
                 .unwrap_or_else(|| panic!("{id}: {file} is not built in"))
                 .1
         };
-        let kinds = model
-            .kinds
-            .into_iter()
-            .map(|k| Kind::read(&id, k.kind, text(&k.schema)));
+        let kinds = model.kinds.into_iter().map(|k| {
+            let rows = match k.schema {
+                Value::String(file) => serde_json::from_str(text(&file)),
+                rows => serde_json::from_value(rows),
+            };
+            Kind::read(
+                &id,
+                k.kind,
+                rows.expect("a kind's schema is a list of rows"),
+            )
+        });
         let kinds = kinds.collect();
         let commands = model.commands.into_iter().map(|mut row| {
             // A type is written out, or named by its file.
@@ -203,9 +210,7 @@ impl Manifest {
 }
 
 impl Kind {
-    fn read(module: &str, kind: String, text: &str) -> Kind {
-        let mut schema: Vec<Value> =
-            serde_json::from_str(text).expect("a kind's schema is a list of rows");
+    fn read(module: &str, kind: String, mut schema: Vec<Value>) -> Kind {
         let rows = schema.iter().map(|row| {
             let row: RowJson =
                 serde_json::from_value(row.clone()).expect("a schema's row has a path and a type");
