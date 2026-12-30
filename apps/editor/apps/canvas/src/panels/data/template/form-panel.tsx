@@ -51,12 +51,14 @@ import {
 } from "@paged-media/panel-kit";
 import {
   chooseFiles,
+  createValueStore,
   revealing,
   touchTargetStyle,
   useCanvasClient,
   useCollection,
   documentScoped,
   useCompactLayout,
+  useDocument,
   useEditorScope,
   useRegistries,
   useSelection,
@@ -73,6 +75,7 @@ import { CROP, CropSheet } from "./crop-sheet";
 import { FieldFit } from "./field-fit";
 import { usePreviewSandbox } from "./preview-sandbox";
 import { FORM, problemText } from "./messages";
+import { useFormState, useFormStore, valueKey } from "./form-state";
 import { fieldFilled, formProgress, nextIncomplete } from "./progress";
 import { ModuleFieldControl } from "./module-field";
 import { StyledTextControl, type Breaks, type StyledRun } from "./styled-text";
@@ -154,24 +157,11 @@ function PictureInput({
 
 const FIT_SELECTION = "paged.view.fitSelection";
 
-/** The form's drafts and the field that had the caret, per editor: kept
- *  while the form is mounted anew (the brief's 14.03). */
-const FIELD_DRAFTS = documentScoped("templateForm.drafts", () => {
-  const drafts = new Map<string, string>();
-  let held: FieldCaret | null = null;
-  return {
-    draft: (name: string) => drafts.get(name) ?? null,
-    keep(name: string, text: string | null) {
-      if (text === null) drafts.delete(name);
-      else drafts.set(name, text);
-    },
-    /** The field that had the focus when the form was taken down. */
-    held: () => held,
-    hold(caret: FieldCaret | null) {
-      held = caret;
-    },
-  };
-});
+/** The field that had the caret, per open document: kept while the form is
+ *  mounted anew (the brief's 14.03), as its drafts are (form-state.ts). */
+const HELD_CARET = documentScoped("templateForm.caret", () =>
+  createValueStore<FieldCaret | null>(null),
+);
 
 interface FieldCaret {
   readonly name: string;
@@ -204,22 +194,39 @@ function FieldRow({
   // being mounted anew, as it is when the editor crosses a width band and
   // the form moves to another layout.
   const scope = useEditorScope();
-  const kept = scope.get(FIELD_DRAFTS);
-  const [draft, keepDraft] = useState<string | null>(() =>
-    kept.draft(field.name),
+  const caret = scope.get(HELD_CARET);
+  const form = useFormStore();
+  const draft = useSyncExternalStore(
+    form.subscribe,
+    () => form.get().drafts.get(field.name) ?? null,
   );
-  const setDraft = (next: string | null) => {
-    kept.keep(field.name, next);
-    keepDraft(next);
+  const refusal = useSyncExternalStore(
+    form.subscribe,
+    () => form.get().refused.get(field.name) ?? null,
+  );
+  const setDraft = (next: string | null) =>
+    form.write("drafts", field.name, next);
+  // What was refused stays in the field, and counts as refused, until the
+  // field is written: by the customer, or by somebody else.
+  const settle = () => {
+    form.write("drafts", field.name, null);
+    form.write("refused", field.name, null);
   };
+  const held = valueKey(row);
+  const overtaken = refusal !== null && refusal.against !== held;
+  useEffect(() => {
+    if (!overtaken) return;
+    form.write("drafts", field.name, null);
+    form.write("refused", field.name, null);
+  }, [form, field.name, overtaken]);
   const wrapper = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const input = wrapper.current?.querySelector<
       HTMLInputElement | HTMLTextAreaElement
     >("[data-field-input]");
-    const at = kept.held();
+    const at = caret.get();
     if (input && at?.name === field.name) {
-      kept.hold(null);
+      caret.set(null);
       // Focus that went to another control meanwhile stays there.
       const active = document.activeElement;
       if (!active || active === document.body) {
@@ -231,13 +238,13 @@ function FieldRow({
     return () => {
       // Taken down with the focus in it: the next mount takes it back.
       if (input && document.activeElement === input)
-        kept.hold({
+        caret.set({
           name: field.name,
           start: input.selectionStart,
           end: input.selectionEnd,
         });
     };
-  }, [kept, field.name]);
+  }, [caret, field.name]);
   const [message, setMessage] = useState<string | null>(null);
   const label = field.label ?? field.name;
   const max = field.constraints?.maxLength ?? null;
@@ -255,26 +262,29 @@ function FieldRow({
       { name: field.name, value },
     ]);
     if (result.ok) {
-      setDraft(null);
+      settle();
       return;
     }
-    if ("problems" in result) {
-      setMessage(
-        result.problems.map((p) => problemText(strings, p.problem)).join("; "),
-      );
-      return;
-    }
-    const reply = result.reply;
-    setMessage(
-      reply.kind === "mutationFailed"
-        ? refusalText(reply.payload.error)
-        : strings.t(FORM.didNotApply),
-    );
+    const problem =
+      "problems" in result
+        ? result.problems.map((p) => problemText(strings, p.problem)).join("; ")
+        : result.reply.kind === "mutationFailed"
+          ? refusalText(result.reply.payload.error)
+          : strings.t(FORM.didNotApply);
+    // Text stays in the field as it was typed; the other kinds show the
+    // document's value again.
+    if (value.kind === "text" || value.kind === "runs")
+      form.write("refused", field.name, {
+        blank: !fieldFilled({ ...row, value }),
+        problem,
+        against: held,
+      });
+    else setMessage(problem);
   };
 
   const commitText = () => {
     if (draft === null || draft === current) {
-      setDraft(null);
+      settle();
       return;
     }
     void set({ kind: "text", text: draft });
@@ -415,7 +425,7 @@ function FieldRow({
           {...common}
           onKeyDown={(e) => {
             if (e.key === "Enter") commitText();
-            if (e.key === "Escape") setDraft(null);
+            if (e.key === "Escape") settle();
           }}
         />
       );
@@ -565,7 +575,7 @@ function FieldRow({
             {field.help}
           </div>
         ) : null}
-        {showMissing && field.required && !fieldFilled(row) ? (
+        {showMissing && field.required && !refusal && !fieldFilled(row) ? (
           <StatusLine tone="warn" attr="data-field-missing">
             {strings.t(FORM.missing)}
           </StatusLine>
@@ -591,7 +601,7 @@ function FieldRow({
           </StatusLine>
         ) : null}
         <StatusLine tone="error" attr="data-field-problem">
-          {message}
+          {refusal?.problem ?? message}
         </StatusLine>
       </div>
     </NamedAs>
@@ -644,7 +654,7 @@ function FormProgressBar({
 }): ReactElement {
   const strings = useStrings();
   const touch = touchTargetStyle(useTouchSized());
-  const p = formProgress(rows);
+  const p = formProgress(rows, useFormState());
   const share = p.total === 0 ? 0 : p.filled / p.total;
   return (
     <div data-form-progress="" style={{ display: "grid", gap: space[1] }}>
@@ -696,16 +706,18 @@ function FormProgressBar({
         style={{
           fontSize: "var(--dock-text-2)",
           color:
-            p.requiredMissing.length > 0
+            p.requiredMissing.length + p.refused.length > 0
               ? "var(--pg-warning-fg)"
               : "var(--pg-muted-fg)",
         }}
       >
         {p.requiredMissing.length > 0
           ? strings.t(FORM.requiredLeft, { count: p.requiredMissing.length })
-          : p.next === null
-            ? strings.t(FORM.allFilled)
-            : null}
+          : p.refused.length > 0
+            ? strings.t(FORM.refusedLeft, { count: p.refused.length })
+            : p.next === null
+              ? strings.t(FORM.allFilled)
+              : null}
       </span>
     </div>
   );
@@ -723,24 +735,24 @@ function FinishSection({
   const registries = useRegistries();
   const touch = touchTargetStyle(useTouchSized());
   const [stage, setStage] = useState<"form" | "blocked" | "ready">("form");
-  const p = formProgress(rows);
+  const p = formProgress(rows, useFormState());
   // An embedded editor's job (editor ADR 1253): its review, basket and
-  // receipt replace the file actions.
+  // receipt replace the file actions, where the host takes submissions.
   const scope = useEditorScope();
   const jobs = jobSessionStore(scope);
   // The customer preview (the brief's 14.02): its test orders and saves
   // stay in it, so no job, basket or host action is reached from there.
   const sandbox = usePreviewSandbox();
   const checkout =
-    useSyncExternalStore(jobs.subscribe, jobs.get, jobs.get) !== null &&
-    sandbox === null;
+    useSyncExternalStore(jobs.subscribe, jobs.get, jobs.get)?.submits ===
+      true && sandbox === null;
   const finish = () => {
     if (p.ready) {
       setStage("ready");
       return;
     }
     setStage("blocked");
-    onBlocked(p.requiredMissing[0] ?? p.overset[0] ?? null);
+    onBlocked(p.requiredMissing[0] ?? p.refused[0] ?? p.overset[0] ?? null);
   };
   // The host's Submit asks for the review when a quote waits to be
   // reviewed or the proof does not pass (ADR 1253): the same as Finish,
@@ -832,7 +844,9 @@ function FinishSection({
             ? strings.t(FORM.finishBlocked, {
                 count: p.requiredMissing.length,
               })
-            : strings.t(FORM.finishOverset, { count: p.overset.length })}
+            : p.refused.length > 0
+              ? strings.t(FORM.finishRefused, { count: p.refused.length })
+              : strings.t(FORM.finishOverset, { count: p.overset.length })}
         </div>
       ) : null}
     </div>
@@ -892,6 +906,7 @@ function FieldSheet({
 }): ReactElement {
   const strings = useStrings();
   const { elementSelection, setElementSelection } = useSelection();
+  const form = useFormStore();
   const [all, setAll] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
   const { root, focus } = useFieldFocus(rows);
@@ -910,7 +925,9 @@ function FieldSheet({
       <FormProgressBar
         rows={rows}
         onNext={() =>
-          focus(nextIncomplete(rows, active ? active.field.name : null))
+          focus(
+            nextIncomplete(rows, active ? active.field.name : null, form.get()),
+          )
         }
       />
       <div
@@ -971,6 +988,10 @@ function FieldSheet({
 export function TemplateFormPanel(): ReactElement {
   const strings = useStrings();
   const rows = useCollection<TemplateFieldSummary>("templateFields");
+  // Another document opened in this one's place starts an empty form.
+  const docId = useDocument().handle?.docId ?? null;
+  const form = useFormStore();
+  useLayoutEffect(() => form.belongTo(docId), [form, docId]);
   const sheet = useCompactLayout() === "field-sheet";
   if (rows === null) return <div style={{ padding: space[3] }} />;
   if (rows.length === 0) {
@@ -996,6 +1017,7 @@ function DockedForm({
   const [showMissing, setShowMissing] = useState(false);
   const [last, setLast] = useState<string | null>(null);
   const { root, focus } = useFieldFocus(rows);
+  const form = useFormStore();
   // The customer's width band (ADR 294, amendment of 2026-12-17): the
   // form's layout keys off it, and a host's test can read it.
   const band = useWidthBand();
@@ -1004,7 +1026,7 @@ function DockedForm({
       <FormProgressBar
         rows={rows}
         onNext={() => {
-          const next = nextIncomplete(rows, last);
+          const next = nextIncomplete(rows, last, form.get());
           setLast(next);
           focus(next);
         }}

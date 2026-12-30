@@ -36,6 +36,7 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
+  documentSessionsOf,
   memoryStorage,
   mintBlankDocument,
   noStorage,
@@ -77,7 +78,6 @@ import {
   isEditorError,
   unknownSample,
   unknownSeed,
-  type EditorError,
 } from "./errors";
 import {
   diagnostic as makeDiagnostic,
@@ -100,6 +100,7 @@ import {
   createJobSession,
   mint,
   problemsOf,
+  startsAfresh,
   toValues,
   type FieldInput,
   type HostQuote,
@@ -341,7 +342,9 @@ export interface EditorHandle {
         job: JobTag | null;
       }
   >;
-  /** Change the session's role (the engine's and the UI's). */
+  /** Change the session's role (the engine's and the UI's). A customer's
+   *  (`filler`, `viewer`) starts the history there: what the host built
+   *  before is not theirs to undo. */
   setRole(role: Role): Promise<void>;
   /** Switch features on and off (ids from `feature-ids.json`; a deprecated
    *  id is read as its replacement, PM-0013, amendment 2). */
@@ -505,9 +508,13 @@ export async function createEditor(
     actions: timedActions(config.actions ?? {}, timeoutMs, jobOf, (error) =>
       emitLater?.({
         type: "diagnostic",
-        diagnostic: makeDiagnostic("hostTimeout", error.message, {
-          action: "save",
-        }),
+        diagnostic: isEditorError(error)
+          ? makeDiagnostic("hostTimeout", error.message, { action: "save" })
+          : makeDiagnostic(
+              "hostActionFailed",
+              `The host's save failed: ${error instanceof Error ? error.message : String(error)}`,
+              { action: "save" },
+            ),
         job: session?.tag() ?? null,
       }),
     ),
@@ -540,6 +547,11 @@ export async function createEditor(
     for (const l of [...listeners]) l(event);
   };
   emitLater = emit;
+  /** Something for the integrator that came up while the editor runs. */
+  const tell = (d: Diagnostic) => {
+    console.warn(`[paged editor] ${d.message}`);
+    emit({ type: "diagnostic", diagnostic: d, job: session?.tag() ?? null });
+  };
   const offAliases = aliases.subscribe((d) =>
     emit({ type: "idDeprecated", ...d, job: session?.tag() ?? null }),
   );
@@ -555,6 +567,8 @@ export async function createEditor(
       return side ? { client: side.client, dispose: side.dispose } : null;
     },
     pages: () => jobDoc.pages(),
+    form: () => jobDoc.form(),
+    note: tell,
     role: () => mounted.instance.role.get(),
     ...(config.actions?.submit
       ? { submit: (request) => config.actions!.submit!(request) }
@@ -606,6 +620,15 @@ export async function createEditor(
     });
   };
   jobs.ready();
+  // A refused value leaves the document, and so its revision, as it is: a
+  // proof that passed for what the form no longer shows is checked again.
+  let refused = jobDoc.form().refused;
+  const offForm = jobDoc.watchForm(() => {
+    const now = jobDoc.form().refused;
+    if (now === refused) return;
+    refused = now;
+    if (jobs.review().proofId !== null) void jobs.checkProof();
+  });
   const tag = () => jobs.tag();
 
   // Every change of a document: a gesture's or a script's as much as a
@@ -742,11 +765,15 @@ export async function createEditor(
     },
     async setRole(role) {
       assertRole(role);
-      mounted.instance.role.set(role);
-      await client.setSessionPolicy({
-        role,
-        overrides: [...mounted.instance.overrides],
-      });
+      const { role: store, overrides } = mounted.instance;
+      store.set(role);
+      await client.setSessionPolicy({ role, overrides: [...overrides] });
+      if (startsAfresh(role))
+        await Promise.all(
+          documentSessionsOf(paged.scope)
+            .snapshot()
+            .open.map((s) => s.client.startHistory()),
+        );
     },
     features: aliasedFeatures(registries.features, aliases, (patterns) =>
       unknownFeatures(patterns).then((found) => {
@@ -802,6 +829,7 @@ export async function createEditor(
       offClient();
       offDocuments();
       offFatal();
+      offForm();
       offAliases();
       jobs.dispose();
       jobDoc.dispose();
@@ -865,7 +893,9 @@ export function timedActions(
   actions: HostActions,
   timeoutMs: number,
   job: (document?: string) => JobTag | null | undefined,
-  timedOut?: (error: EditorError) => void,
+  /** Hears a save that failed, or did not answer in time (an
+   *  `EditorError`). One the host's user called off is neither. */
+  failed?: (error: unknown) => void,
 ): HostActions {
   const save = actions.save;
   if (!save) return actions;
@@ -880,8 +910,8 @@ export function timedActions(
         timeoutMs,
         "save",
       ).catch((error: unknown) => {
-        if (isEditorError(error) && error.code === "hostTimeout")
-          timedOut?.(error);
+        if ((error as { name?: unknown })?.name !== "AbortError")
+          failed?.(error);
         throw error;
       });
     },

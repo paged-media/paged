@@ -25,14 +25,17 @@
 //   - a second submit while one is pending, or before an uncertain one has
 //     been looked up, gives the same request back and sends nothing;
 //   - a host that does not answer in time leaves the request unconfirmed;
-//     the editor asks the host for its status before it offers a retry,
-//     and a retry sends the same request with the same idempotency key, so
-//     the host can make sure it adds one basket line;
+//     the editor asks a host that can be asked for its status before it
+//     offers a retry, and a retry sends the same request with the same
+//     idempotency key, so the host can make sure it adds one basket line;
+//   - an answer that says neither yes nor no is no answer: the customer is
+//     told nothing the host did not say, and the integrator hears of it;
 //   - only an acknowledgement that names the request confirms it: one for
 //     another request is ignored, and so is any reply once the job it was
 //     for has been replaced.
 // Pure but for the host's functions it is given.
 
+import { diagnostic, type Diagnostic } from "./diagnostics";
 import { hostTimeout, isEditorError } from "./errors";
 import { stableHash } from "./job";
 
@@ -89,8 +92,9 @@ export type Submission =
       /** Why: the host did not answer in time, or failed to. */
       readonly reason: "timeout" | "error";
       readonly message: string;
-      /** The host was asked and does not know the request: retry is
-       *  safe. False until then. */
+      /** A retry may be offered: the host was asked and does not know the
+       *  request, or it cannot be asked (no `submitStatus`), when the
+       *  request's idempotency key alone keeps the order single. */
       readonly retryable: boolean;
     }
   | { readonly state: "checking"; readonly request: SubmitRequest }
@@ -102,6 +106,7 @@ export type Submission =
   | {
       readonly state: "refused";
       readonly request: SubmitRequest;
+      /** The host's reason; empty when it gave none. */
       readonly reason: string;
     };
 
@@ -111,13 +116,15 @@ export interface SubmissionDoors {
   send(
     request: SubmitRequest,
   ): Promise<SubmitAck | void | undefined> | SubmitAck | void | undefined;
-  /** The host's status lookup; absent, an uncertain request stays
-   *  uncertain (no retry is offered). */
+  /** The host's status lookup; absent, an uncertain request may be sent
+   *  again as it is. */
   status?(requestId: string): Promise<SubmitStatus> | SubmitStatus;
   /** How long the host may take to answer, in ms. */
   timeoutMs: number;
   /** A new request id. */
   mintId(): string;
+  /** Hears what is wrong with the host's own answers. */
+  note?(diagnostic: Diagnostic): void;
 }
 
 export interface Submissions {
@@ -191,9 +198,27 @@ export function createSubmissions(doors: SubmissionDoors): Submissions {
   };
   const isCurrent = (request: SubmitRequest) =>
     "request" in state && state.request === request;
+  const note = (
+    code: "malformedAnswer" | "ackMismatch" | "hostActionFailed",
+    action: string,
+    message: string,
+    request: SubmitRequest,
+  ) =>
+    doors.note?.(
+      diagnostic(code, message, { action, requestId: request.requestId }),
+    );
   const settle = (request: SubmitRequest, ack: SubmitAck) => {
     if (!isCurrent(request) || ack.requestId !== request.requestId)
       return false;
+    if (typeof ack.accepted !== "boolean") {
+      note(
+        "malformedAnswer",
+        "submit",
+        `The acknowledgement of request "${request.requestId}" does not say whether it is accepted (accepted: true or false): taken as no answer.`,
+        request,
+      );
+      return false;
+    }
     stopDeadline();
     set(
       ack.accepted
@@ -201,7 +226,7 @@ export function createSubmissions(doors: SubmissionDoors): Submissions {
         : {
             state: "refused",
             request,
-            reason: ack.reason ?? "refused by the host",
+            reason: ack.reason ?? "",
           },
     );
     return true;
@@ -214,7 +239,31 @@ export function createSubmissions(doors: SubmissionDoors): Submissions {
     // Late, or for a request that has been replaced: dropped.
     if (!isCurrent(request) || state.state !== "pending") return;
     stopDeadline();
-    set({ state: "unconfirmed", request, reason, message, retryable: false });
+    set({
+      state: "unconfirmed",
+      request,
+      reason,
+      message,
+      retryable: !doors.status,
+    });
+  };
+  /** What the host's `submit` returned: an acknowledgement of the request
+   *  it was called with, or nothing (it acknowledges later, `acknowledge`,
+   *  before the deadline). Anything else is nothing, and is reported. */
+  const answered = (request: SubmitRequest, value: unknown) => {
+    if (value === undefined || value === null) return;
+    const ack = value as Partial<SubmitAck>;
+    if (ack.requestId !== undefined && ack.requestId !== request.requestId) {
+      note(
+        "ackMismatch",
+        "submit",
+        `submit answered request "${request.requestId}" with an acknowledgement of "${String(ack.requestId)}": ignored.`,
+        request,
+      );
+      return;
+    }
+    // What a call returned answers that call.
+    settle(request, { ...ack, requestId: request.requestId } as SubmitAck);
   };
   const send = (request: SubmitRequest) => {
     stopDeadline();
@@ -231,17 +280,19 @@ export function createSubmissions(doors: SubmissionDoors): Submissions {
     Promise.resolve()
       .then(() => doors.send(request))
       .then(
-        // Nothing, or an acknowledgement of another request: the host
-        // may still acknowledge this one before the deadline.
-        (ack) => void (ack ? settle(request, ack) : false),
-        (err: unknown) =>
-          uncertain(
-            request,
-            isEditorError(err) && err.code === "hostTimeout"
-              ? "timeout"
-              : "error",
-            err instanceof Error ? err.message : String(err),
-          ),
+        (value) => answered(request, value),
+        (err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          const late = isEditorError(err) && err.code === "hostTimeout";
+          if (!late)
+            note(
+              "hostActionFailed",
+              "submit",
+              `The host's submit failed for request "${request.requestId}": ${message}`,
+              request,
+            );
+          uncertain(request, late ? "timeout" : "error", message);
+        },
       );
   };
 
@@ -296,18 +347,28 @@ export function createSubmissions(doors: SubmissionDoors): Submissions {
           "submitStatus",
         );
         if (!isCurrent(request)) return state;
-        if (status.requestId !== request.requestId) {
+        if (
+          (status?.requestId !== undefined &&
+            status.requestId !== request.requestId) ||
+          !["accepted", "refused", "pending", "unknown"].includes(
+            status?.state as string,
+          )
+        ) {
+          note(
+            "malformedAnswer",
+            "submitStatus",
+            `submitStatus did not say what became of request "${request.requestId}" ({ requestId, state: "accepted", "refused", "pending" or "unknown" }).`,
+            request,
+          );
           set(before);
           return state;
         }
         if (status.state === "accepted" || status.state === "refused") {
-          settle(
-            request,
-            status.ack ?? {
-              requestId: request.requestId,
-              accepted: status.state === "accepted",
-            },
-          );
+          settle(request, {
+            ...status.ack,
+            requestId: request.requestId,
+            accepted: status.state === "accepted",
+          });
         } else if (status.state === "pending") {
           set({ state: "pending", request });
         } else {
@@ -321,6 +382,12 @@ export function createSubmissions(doors: SubmissionDoors): Submissions {
           });
         }
       } catch (err) {
+        note(
+          "hostActionFailed",
+          "submitStatus",
+          `The host's submitStatus failed for request "${request.requestId}": ${err instanceof Error ? err.message : String(err)}`,
+          request,
+        );
         if (isCurrent(request))
           set({
             state: "unconfirmed",

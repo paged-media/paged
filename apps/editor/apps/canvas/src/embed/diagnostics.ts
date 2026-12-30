@@ -42,6 +42,11 @@ export type DiagnosticCode =
   | "unknownOption"
   /** An acknowledgement that names another request: ignored. */
   | "ackMismatch"
+  /** A host action answered with something that says neither yes nor no
+   *  (an acknowledgement without `accepted`): taken as no answer. */
+  | "malformedAnswer"
+  /** A host action threw. */
+  | "hostActionFailed"
   /** A host action did not answer in time. */
   | "hostTimeout"
   /** A job's document did not open, or its values were refused. */
@@ -68,7 +73,12 @@ export function diagnostic(
     code,
     scope: document ? "document" : "host",
     severity:
-      code === "missingHandler" || code === "jobRefused" ? "error" : "warning",
+      code === "missingHandler" ||
+      code === "jobRefused" ||
+      code === "malformedAnswer" ||
+      code === "hostActionFailed"
+        ? "error"
+        : "warning",
     message,
     ...(detail ? { detail } : {}),
   };

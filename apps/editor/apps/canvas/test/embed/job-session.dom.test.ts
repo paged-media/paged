@@ -430,6 +430,20 @@ describe("embedded jobs over the engine", () => {
     expect(session.verification().active?.gates.values.state).toBe("passed");
   });
 
+  test("a customer's Undo starts at the hand-over: the host's values are not theirs to take back", async () => {
+    const card = await templateBytes(CARD);
+    const { client, session } = await editor();
+    await session.load({ bytes: card, jobId: "A", values: { name: "Ada" } });
+    expect((await client.undoLog()).undo).toHaveLength(0);
+    await client.setTemplateFields([
+      { name: "name", value: { kind: "text", text: "Grace" } },
+    ]);
+    expect((await client.undoLog()).undo).toHaveLength(1);
+    // A document the editor made itself, filled the same way.
+    await session.adopt("B", undefined, { name: "Ida" });
+    expect((await client.undoLog()).undo).toHaveLength(0);
+  });
+
   test("a document that does not open is refused as documentRejected", async () => {
     const { session } = await editor();
     const refused = await session

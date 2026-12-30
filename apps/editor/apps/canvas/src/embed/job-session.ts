@@ -43,7 +43,9 @@ import type {
   TemplateFieldValue,
 } from "@paged-media/client";
 
+import type { FormState } from "../panels/data/template/form-state";
 import { formProgress } from "../panels/data/template/progress";
+import type { Diagnostic } from "./diagnostics";
 import { documentRejected, invalidValues } from "./errors";
 import {
   createJobModel,
@@ -95,8 +97,10 @@ export interface HostQuote {
   /** The total as the host formats it (`€39.00`). */
   readonly total: string;
   readonly currency: string;
+  /** The shop's terms for this order, shown under the price. */
   readonly terms?: string;
-  /** The customer may download the proof. */
+  /** The customer may download the proof: the review offers it as a PDF,
+   *  where the host's permissions allow the export. */
   readonly allowDownload?: boolean;
 }
 
@@ -119,7 +123,15 @@ export type ProofCheck =
   | { readonly ok: true; readonly proofId: string }
   | {
       readonly ok: false;
-      readonly reason: "noJob" | "stale" | "requiredMissing" | "overset";
+      readonly reason:
+        | "noJob"
+        | "stale"
+        | "requiredMissing"
+        /** A field shows a value the template refused. */
+        | "refused"
+        | "overset";
+      /** The fields the reason is about, by name. */
+      readonly fields?: readonly string[];
     };
 
 /** Why a submit did not start. */
@@ -151,12 +163,15 @@ export interface JobSessionDoors {
     "templateFields" | "setTemplateFields" | "exportPaged" | "openDocument"
   > &
     Pick<CanvasClient, "editMark"> &
-    Partial<Pick<CanvasClient, "documentRevision">>;
+    Partial<Pick<CanvasClient, "documentRevision" | "startHistory">>;
   /** Open bytes as the document: whether it landed, else why not. */
   open(file: { bytes: Uint8Array; name: string }): Promise<Opened>;
   /** A second engine with `bytes` open; null when the editor has none.
    *  Rejects when the bytes do not open. */
   trial?(bytes: Uint8Array): Promise<TrialEngine | null>;
+  /** What the document's form shows beside the document: a value the
+   *  engine refused is not what a proof may pass (form-state.ts). */
+  form?(): FormState;
   /** The open document's pages, in order (the proof's page set). */
   pages(): readonly string[];
   /** The session's role: a trial checks values as the session would. */
@@ -167,12 +182,17 @@ export interface JobSessionDoors {
   /** How long a host action may take, in ms. */
   readonly timeoutMs: number;
   emit(event: JobEvent): void;
+  /** Hears what is wrong with the host's own answers. */
+  note?(diagnostic: Diagnostic): void;
   /** Every change of the document: a proof goes stale on an edit. */
   watch?(listener: () => void): () => void;
 }
 
 export interface JobSession {
   readonly model: JobModel;
+  /** The host takes submissions: without its `submit` there is nothing to
+   *  order, and the form ends as a document's does. */
+  readonly submits: boolean;
   /** The editor is available (the ready gate). */
   ready(): void;
   /** Open a job; resolves with its token once it is the active one. */
@@ -214,6 +234,13 @@ export interface JobSnapshot {
   readonly review: ReviewState;
   readonly submission: Submission;
   readonly tag: JobTag | null;
+}
+
+/** Whether a session of `role` starts with an empty history: a customer's
+ *  Undo takes back what the customer did, never the template the host
+ *  built or the values it filled in. */
+export function startsAfresh(role: Role): boolean {
+  return role === "filler" || role === "viewer";
 }
 
 /** The handle's values as the engine takes them. */
@@ -270,6 +297,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
     ...(doors.submitStatus ? { status: doors.submitStatus } : {}),
     timeoutMs: doors.timeoutMs,
     mintId: () => mint("req"),
+    ...(doors.note ? { note: doors.note } : {}),
   });
   const listeners = new Set<() => void>();
   let snap: JobSnapshot | null = null;
@@ -319,6 +347,12 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       submissions.retire();
     }
     model.activate(jobId, docId);
+  };
+
+  /** The document as the host hands it over is where a customer's history
+   *  starts. */
+  const handOver = async () => {
+    if (startsAfresh(doors.role())) await doors.client.startHistory?.();
   };
 
   let latest: string | null = null;
@@ -407,6 +441,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
         throw invalidValues(jobId, problems);
       }
     }
+    await handOver();
     if (latest !== jobId) {
       await putBack();
       superseded(jobId);
@@ -418,6 +453,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
 
   return {
     model,
+    submits: doors.submit !== undefined,
     ready: () => model.ready(),
     async adopt(jobId, product, values) {
       model.request(jobId, product ?? null);
@@ -431,6 +467,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
           throw invalidValues(jobId, problems);
         }
       }
+      await handOver();
       model.pass(jobId, "values");
       switchTo(jobId, doors.client.openDocument);
       return { jobId, docId: doors.client.openDocument, revision: revision() };
@@ -451,7 +488,7 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
       const ticket = model.proofStarted(doors.client.openDocument);
       if (!ticket) return { ok: false, reason: "noJob" };
       const rows = await doors.client.templateFields();
-      const progress = formProgress(rows);
+      const progress = formProgress(rows, doors.form?.());
       const status = model.status(ticket.jobId);
       const proofId = progress.ready
         ? proofIdOf({
@@ -464,11 +501,15 @@ export function createJobSession(doors: JobSessionDoors): JobSession {
             product: status?.product ?? null,
           })
         : null;
-      const reason =
-        progress.requiredMissing.length > 0 ? "requiredMissing" : "overset";
+      const [reason, fields] =
+        progress.requiredMissing.length > 0
+          ? (["requiredMissing", progress.requiredMissing] as const)
+          : progress.refused.length > 0
+            ? (["refused", progress.refused] as const)
+            : (["overset", progress.overset] as const);
       if (!model.proofSettled(ticket, proofId ? { proofId } : { reason }))
         return { ok: false, reason: "stale" };
-      return proofId ? { ok: true, proofId } : { ok: false, reason };
+      return proofId ? { ok: true, proofId } : { ok: false, reason, fields };
     },
     setQuote(next) {
       const active = model.tag()?.jobId ?? null;

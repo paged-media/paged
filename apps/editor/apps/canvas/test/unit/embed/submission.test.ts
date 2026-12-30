@@ -24,6 +24,7 @@
 
 import { describe, expect, test } from "bun:test";
 
+import type { Diagnostic } from "../../../src/embed/diagnostics";
 import {
   createSubmissions,
   idempotencyKeyOf,
@@ -39,6 +40,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 function rig(
   options: {
     answer?: (request: SubmitRequest) => SubmitAck | void | Promise<never>;
+    note?: (diagnostic: Diagnostic) => void;
     status?: (requestId: string) => SubmitStatus;
     timeoutMs?: number;
   } = {},
@@ -53,6 +55,7 @@ function rig(
     ...(options.status ? { status: options.status } : {}),
     timeoutMs: options.timeoutMs ?? 30,
     mintId: () => `req-${++n}`,
+    ...(options.note ? { note: options.note } : {}),
   });
   return { submissions, sent };
 }
@@ -144,6 +147,106 @@ describe("submissions", () => {
       ack: { quantity: 250 },
     });
     expect(sent).toHaveLength(1);
+  });
+
+  test("an answer that says neither yes nor no is no answer: reported, never a refusal", async () => {
+    const notes: Diagnostic[] = [];
+    const { submissions } = rig({
+      // What a shop's own API gave, passed on as it is.
+      answer: () => ({ ok: true, orderId: 7 }) as unknown as SubmitAck,
+      note: (d) => notes.push(d),
+      timeoutMs: 1000,
+    });
+    const request = submissions.submit(INPUT);
+    await tick();
+    expect(submissions.current().state).toBe("pending");
+    expect(notes).toMatchObject([
+      {
+        code: "malformedAnswer",
+        scope: "host",
+        severity: "error",
+        detail: { action: "submit", requestId: request.requestId },
+      },
+    ]);
+    // It may still acknowledge.
+    expect(
+      submissions.acknowledge({
+        requestId: request.requestId,
+        accepted: true,
+      }),
+    ).toBe(true);
+    submissions.retire();
+  });
+
+  test("what a call returned answers that call; an acknowledgement of another request is reported", async () => {
+    const plain = rig({ answer: () => ({ accepted: true }) as SubmitAck });
+    plain.submissions.submit(INPUT);
+    await tick();
+    expect(plain.submissions.current()).toMatchObject({
+      state: "confirmed",
+      ack: { requestId: "req-1", accepted: true },
+    });
+    const notes: Diagnostic[] = [];
+    const other = rig({
+      answer: () => ({ requestId: "req-9", accepted: true }),
+      note: (d) => notes.push(d),
+      timeoutMs: 1000,
+    });
+    other.submissions.submit(INPUT);
+    await tick();
+    expect(other.submissions.current().state).toBe("pending");
+    expect(notes.map((d) => d.code)).toEqual(["ackMismatch"]);
+    other.submissions.retire();
+  });
+
+  test("a submit that throws is reported, and can be sent again with the same key where the host cannot be asked", async () => {
+    const notes: Diagnostic[] = [];
+    let fails = true;
+    const { submissions, sent } = rig({
+      answer: (request) => {
+        if (fails) throw new Error("503 from the shop");
+        return { requestId: request.requestId, accepted: true };
+      },
+      note: (d) => notes.push(d),
+    });
+    submissions.submit(INPUT);
+    await tick();
+    expect(submissions.current()).toMatchObject({
+      state: "unconfirmed",
+      reason: "error",
+      retryable: true,
+    });
+    expect(notes).toMatchObject([
+      { code: "hostActionFailed", detail: { action: "submit" } },
+    ]);
+    expect(notes[0]!.message).toContain("503 from the shop");
+    fails = false;
+    submissions.retry();
+    await tick();
+    expect(sent.map((r) => r.idempotencyKey)).toEqual([
+      idempotencyKeyOf(INPUT),
+      idempotencyKeyOf(INPUT),
+    ]);
+    expect(submissions.current().state).toBe("confirmed");
+  });
+
+  test("a status that says nothing leaves the request as it was, and is reported", async () => {
+    const notes: Diagnostic[] = [];
+    const { submissions } = rig({
+      answer: () => new Promise<never>(() => {}),
+      status: () => ({ ok: true }) as unknown as SubmitStatus,
+      note: (d) => notes.push(d),
+      timeoutMs: 5,
+    });
+    submissions.submit(INPUT);
+    await new Promise((r) => setTimeout(r, 15));
+    expect(submissions.current()).toMatchObject({ retryable: false });
+    await submissions.checkStatus();
+    expect(submissions.current().state).toBe("unconfirmed");
+    expect(notes.at(-1)).toMatchObject({
+      code: "malformedAnswer",
+      detail: { action: "submitStatus" },
+    });
   });
 
   test("a retired request drops its late reply", async () => {

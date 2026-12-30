@@ -29,7 +29,7 @@
 import type { EditorEvent, EditorHandle } from "./create-editor";
 import type { HostActions } from "../app/instance";
 import type { Diagnostic, IntegrationReport } from "./diagnostics";
-import { editorError, invalidConfig } from "./errors";
+import { editorError, invalidConfig } from "./editor-error";
 import type { JobTag } from "./job";
 import {
   BRIDGED_METHODS,

@@ -89,4 +89,6 @@ export async function completeJob(
   }
   session.approve();
   session.submit();
+  // The form shows what becomes of it: pending, confirmed, or not.
+  requestReview(scope);
 }

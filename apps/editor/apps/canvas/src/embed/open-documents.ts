@@ -53,6 +53,7 @@ import {
 } from "@paged-media/shell";
 import type { Strings } from "@paged-media/strings";
 
+import { formStore, type FormState } from "../panels/data/template/form-state";
 import { bytesOf } from "./config";
 import { editorError, invalidConfig, notPermitted } from "./errors";
 
@@ -200,6 +201,10 @@ export interface JobDocument {
    *  opens as a new one. Resolves to whether the file opened, and what
    *  the load said when it did not. */
   open(file: { bytes: Uint8Array; name: string }): Promise<Opened>;
+  /** What its form shows beside the document. */
+  form(): FormState;
+  /** Hear what its form shows change. */
+  watchForm(listener: () => void): () => void;
   /** Hear the changes of the job's document, whichever that is. */
   watch(listener: (change: DocumentChange) => void): () => void;
   dispose(): void;
@@ -213,12 +218,20 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
     onDocumentChange(at.client, (change) => {
       for (const l of [...listeners]) l(change);
     });
+  const formListeners = new Set<() => void>();
+  const listenToForm = () =>
+    formStore(at.scope).subscribe(() => {
+      for (const l of [...formListeners]) l();
+    });
   let off = listen();
+  let offForm = listenToForm();
   const move = (to: DocumentSession) => {
     if (to.key === at.key) return;
     off();
+    offForm();
     at = to;
     off = listen();
+    offForm = listenToForm();
   };
   return {
     get client() {
@@ -226,6 +239,13 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
     },
     is: (id) => at.key === id,
     pages: () => documentRecordOf(at.scope).handle()?.pageIds ?? [],
+    form: () => formStore(at.scope).get(),
+    watchForm(listener) {
+      formListeners.add(listener);
+      return () => {
+        formListeners.delete(listener);
+      };
+    },
     async open(file) {
       const mine = sessions.byKey(at.key) !== null;
       // Replacing the document on screen when the job's is behind it would
@@ -239,7 +259,10 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
         { replace: mine },
       );
       const session = documentSessionOf(scope);
-      if (landed && session) move(session);
+      if (landed && session) {
+        move(session);
+        formStore(at.scope).belongTo(at.client.openDocument);
+      }
       return {
         landed,
         ...(!landed && said.length > 0 ? { why: said.join("; ") } : {}),
@@ -253,6 +276,8 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
     },
     dispose() {
       off();
+      offForm();
+      formListeners.clear();
       listeners.clear();
     },
   };

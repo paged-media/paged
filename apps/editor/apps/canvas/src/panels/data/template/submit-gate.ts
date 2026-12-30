@@ -22,7 +22,8 @@
 // offered as soon as every required field holds a value and nothing
 // oversets, and until then says what is left ("Fill the 2 required
 // fields"). Optional fields left empty are not counted. The gate reads the
-// engine's `templateFields` collection, re-read on every document change;
+// engine's `templateFields` collection, re-read on every document change,
+// and what the form shows and the engine refused (form-state.ts);
 // a document without fields does not hold Submit back.
 
 import { useEffect, useState } from "react";
@@ -35,9 +36,13 @@ import {
 import type { CommandApplicability } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import { EMPTY_FORM, useFormStore, type FormState } from "./form-state";
 import { formProgress } from "./progress";
 
 const M = defineMessages("app.templateSubmitGate", {
+  fillOne: "Fill in “{field}”",
+  correctOne: "Correct “{field}”",
+  correct: "Correct {count, plural, one {# field} other {# fields}}",
   fillRequired:
     "Fill the {count, plural, one {# required field} other {# required fields}}",
   makeFit:
@@ -49,19 +54,30 @@ const M = defineMessages("app.templateSubmitGate", {
 export interface SubmitGate {
   /** Required fields still empty. */
   missing: number;
+  /** Fields that show a value the document did not take. */
+  refused: number;
   /** Fields whose text does not fit. */
   overset: number;
+  /** The first of them, as the form names it. */
+  field: string;
 }
 
 /** The gate of `rows` (the engine's template fields). */
 export function submitGateOf(
   rows: readonly TemplateFieldSummary[],
+  form: FormState = EMPTY_FORM,
 ): SubmitGate | null {
   if (rows.length === 0) return null;
-  const p = formProgress(rows);
-  return p.ready
-    ? null
-    : { missing: p.requiredMissing.length, overset: p.overset.length };
+  const p = formProgress(rows, form);
+  if (p.ready) return null;
+  const first = p.requiredMissing[0] ?? p.refused[0] ?? p.overset[0];
+  const { field } = rows.find((r) => r.field.name === first)!;
+  return {
+    missing: p.requiredMissing.length,
+    refused: p.refused.length,
+    overset: p.overset.length,
+    field: field.label ?? field.name,
+  };
 }
 
 /** The completion action's applicability under `gate`. */
@@ -69,18 +85,30 @@ export function submitApplicability(
   gate: SubmitGate | null,
 ): CommandApplicability {
   if (!gate) return { state: "here" };
+  const { missing, refused, overset, field } = gate;
   return {
     state: "disabled",
     reason:
-      gate.missing > 0
-        ? t(M.fillRequired, { count: gate.missing })
-        : t(M.makeFit, { count: gate.overset }),
+      missing > 0
+        ? missing === 1
+          ? t(M.fillOne, { field })
+          : t(M.fillRequired, { count: missing })
+        : refused > 0
+          ? refused === 1
+            ? t(M.correctOne, { field })
+            : t(M.correct, { count: refused })
+          : t(M.makeFit, { count: overset }),
   };
 }
 
 function sameGate(a: SubmitGate | null, b: SubmitGate | null): boolean {
   if (a === null || b === null) return a === b;
-  return a.missing === b.missing && a.overset === b.overset;
+  return (
+    a.missing === b.missing &&
+    a.refused === b.refused &&
+    a.overset === b.overset &&
+    a.field === b.field
+  );
 }
 
 /** The gate now, kept current; null before the first read and while
@@ -90,16 +118,22 @@ export function useSubmitGate(
   client: Pick<CanvasClient, "collection" | "subscribe"> | null,
 ): SubmitGate | null {
   const [gate, setGate] = useState<SubmitGate | null>(null);
+  const form = useFormStore();
   useEffect(() => {
     if (!client) return;
     let live = true;
+    let rows: readonly TemplateFieldSummary[] = [];
+    const judge = () => {
+      const next = submitGateOf(rows, form.get());
+      setGate((was) => (sameGate(was, next) ? was : next));
+    };
     const read = () => {
       void client
         .collection<TemplateFieldSummary>("templateFields")
-        .then((rows) => {
+        .then((now) => {
           if (!live) return;
-          const next = submitGateOf(rows as TemplateFieldSummary[]);
-          setGate((was) => (sameGate(was, next) ? was : next));
+          rows = now as TemplateFieldSummary[];
+          judge();
         })
         .catch(() => {
           if (live) setGate(null);
@@ -109,10 +143,13 @@ export function useSubmitGate(
     const off = client.subscribe((msg) => {
       if (changesTheDocument(msg)) read();
     });
+    // What the engine refused changes nothing in the document.
+    const offForm = form.subscribe(judge);
     return () => {
       live = false;
       off();
+      offForm();
     };
-  }, [client]);
+  }, [client, form]);
   return gate;
 }

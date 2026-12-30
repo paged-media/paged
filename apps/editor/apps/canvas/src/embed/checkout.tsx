@@ -25,6 +25,10 @@
 // request, never two, and the button waits while it is pending. An
 // unanswered request is looked up before a retry is offered. The receipt
 // shows only for the shop's acknowledgement of this very request.
+//
+// Words of a shop only where there is one (amendment of 2026-12-30): a host
+// that takes submissions and sends no price gets "Submit", and one that
+// takes none gets no checkout at all (the form ends with Save and Export).
 
 import {
   useEffect,
@@ -38,6 +42,7 @@ import {
   touchTargetStyle,
   useEditorScope,
   useRegistries,
+  useRegistryView,
   useTouchSized,
 } from "@paged-media/shell";
 import { defineMessages, useStrings } from "@paged-media/strings";
@@ -46,29 +51,43 @@ import { jobSessionStore } from "./job-scope";
 import type { JobSession } from "./job-session";
 
 export const CHECKOUT = defineMessages("embed.checkout", {
-  review: "Review your card",
+  review: "Review your order",
+  reviewPlain: "Review and submit",
   proofChecking: "Checking the proof…",
   proofReady: "Proof checked for this version",
   proofBlocked: "The proof cannot be checked yet: complete the form first.",
   quote: "{quantity} {unit}, {total}",
   quoteUnit: "items",
   stock: "Stock: {stock}",
-  noQuote: "The shop has not sent a price.",
   priceChanged: "The price changed. Review it again before you add it.",
   designChanged: "The design changed. Review it again before you add it.",
   paused:
     "This design is paused while the shop opens another one. Nothing can be added now.",
+  designChangedPlain: "The design changed. Review it again before you submit.",
+  pausedPlain:
+    "This design is paused while another one opens. Nothing can be submitted now.",
   add: "Add to basket",
   adding: "Adding to your basket…",
+  submit: "Submit",
+  submitting: "Submitting…",
   unconfirmed: "The shop has not confirmed this yet.",
+  unconfirmedPlain: "There is no confirmation yet.",
   checkStatus: "Check status",
   checking: "Checking with the shop…",
+  checkingPlain: "Checking…",
   retry: "Try again",
   refused: "The shop did not accept this: {reason}",
+  refusedPlain: "This was not accepted: {reason}",
+  refusedNoReason: "The shop did not accept this.",
+  refusedPlainNoReason: "This was not accepted.",
+  download: "Download PDF",
   added: "Added to your basket",
+  submitted: "Submitted",
   receipt: "{quantity} {unit}, {total}, proof {proof}",
+  receiptPlain: "Proof {proof}",
   reference: "Reference {reference}",
   viewBasket: "View basket",
+  close: "Close",
   backToForm: "Back to the form",
 });
 
@@ -93,6 +112,9 @@ function Checkout({
 }): ReactElement {
   const strings = useStrings();
   const registries = useRegistries();
+  // What is offered can change while the review is open (a permission
+  // withdrawn).
+  const commands = useRegistryView(registries.commands);
   const touch = touchTargetStyle(useTouchSized());
   const snap = useSyncExternalStore(
     session.subscribe,
@@ -106,6 +128,10 @@ function Checkout({
   }, [session, revision]);
   const { review, submission, verification } = snap;
   const quote = review.quote;
+  /** A shop's words, or plain ones where no price was sent. */
+  const say = (shop: string, plain: string) => strings.t(quote ? shop : plain);
+  const offers = (id: string) =>
+    commands.get(id) !== undefined && commands.offered?.(id) !== false;
   const paused =
     !verification.submission.open &&
     (verification.submission.reason === "jobFailed" ||
@@ -127,39 +153,51 @@ function Checkout({
     </button>
   );
 
-  if (submission.state === "confirmed") {
+  // The receipt is of the design as it was confirmed: once it is edited,
+  // the review is of the edited one.
+  if (
+    submission.state === "confirmed" &&
+    submission.request.revision === revision
+  ) {
     const ack = submission.ack;
-    const viewBasket =
-      registries.commands.get("paged.host.close") &&
-      registries.commands.offered?.("paged.host.close") !== false;
+    const quantity = ack.quantity ?? quote?.quantity;
+    const total = ack.total ?? quote?.total;
+    const proof = shortProof(ack.proofId ?? submission.request.proofId);
     return (
       <div data-checkout-receipt="" role="status" style={box}>
         <strong style={{ fontSize: "var(--dock-text)" }}>
-          {strings.t(CHECKOUT.added)}
+          {say(CHECKOUT.added, CHECKOUT.submitted)}
         </strong>
         <span className="pg-value" style={{ fontSize: "var(--dock-text)" }}>
-          {strings.t(CHECKOUT.receipt, {
-            quantity: String(ack.quantity ?? quote?.quantity ?? ""),
-            unit: ack.unit ?? quote?.unit ?? strings.t(CHECKOUT.quoteUnit),
-            total: ack.total ?? quote?.total ?? "",
-            proof: shortProof(ack.proofId ?? submission.request.proofId),
-          })}
+          {quantity !== undefined && total !== undefined
+            ? strings.t(CHECKOUT.receipt, {
+                quantity: String(quantity),
+                unit: ack.unit ?? quote?.unit ?? strings.t(CHECKOUT.quoteUnit),
+                total,
+                proof,
+              })
+            : strings.t(CHECKOUT.receiptPlain, { proof })}
         </span>
         {ack.reference && (
           <span style={{ fontSize: "var(--dock-text)" }}>
             {strings.t(CHECKOUT.reference, { reference: ack.reference })}
           </span>
         )}
-        {viewBasket && (
-          <button
-            type="button"
-            data-checkout-view-basket=""
-            style={primary}
-            onClick={() => void registries.commands.invoke("paged.host.close")}
-          >
-            {strings.t(CHECKOUT.viewBasket)}
-          </button>
-        )}
+        <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
+          {offers("paged.host.close") && (
+            <button
+              type="button"
+              data-checkout-view-basket=""
+              style={primary}
+              onClick={() =>
+                void registries.commands.invoke("paged.host.close")
+              }
+            >
+              {say(CHECKOUT.viewBasket, CHECKOUT.close)}
+            </button>
+          )}
+          {back}
+        </div>
       </div>
     );
   }
@@ -167,7 +205,7 @@ function Checkout({
   return (
     <div data-checkout-review="" style={box}>
       <strong style={{ fontSize: "var(--dock-text)" }}>
-        {strings.t(CHECKOUT.review)}
+        {say(CHECKOUT.review, CHECKOUT.reviewPlain)}
       </strong>
       <span data-checkout-proof="" style={{ fontSize: "var(--dock-text)" }}>
         {review.proofId
@@ -191,11 +229,15 @@ function Checkout({
             ? ` · ${strings.t(CHECKOUT.stock, { stock: quote.stock })}`
             : ""}
         </span>
-      ) : (
-        <span style={{ fontSize: "var(--dock-text)" }}>
-          {strings.t(CHECKOUT.noQuote)}
+      ) : null}
+      {quote?.terms ? (
+        <span
+          data-checkout-terms=""
+          style={{ fontSize: "var(--dock-text-2)", whiteSpace: "pre-line" }}
+        >
+          {quote.terms}
         </span>
-      )}
+      ) : null}
       {review.changed && (
         <span
           data-checkout-changed={review.changed}
@@ -205,23 +247,29 @@ function Checkout({
           {strings.t(
             review.changed === "quote"
               ? CHECKOUT.priceChanged
-              : CHECKOUT.designChanged,
+              : quote
+                ? CHECKOUT.designChanged
+                : CHECKOUT.designChangedPlain,
           )}
         </span>
       )}
       {paused && (
         <span data-checkout-paused="" role="alert" style={notice}>
-          {strings.t(CHECKOUT.paused)}
+          {say(CHECKOUT.paused, CHECKOUT.pausedPlain)}
         </span>
       )}
       {submission.state === "refused" && (
         <span role="alert" style={notice}>
-          {strings.t(CHECKOUT.refused, { reason: submission.reason })}
+          {submission.reason
+            ? strings.t(quote ? CHECKOUT.refused : CHECKOUT.refusedPlain, {
+                reason: submission.reason,
+              })
+            : say(CHECKOUT.refusedNoReason, CHECKOUT.refusedPlainNoReason)}
         </span>
       )}
       {submission.state === "unconfirmed" && (
         <span data-checkout-unconfirmed="" role="alert" style={notice}>
-          {strings.t(CHECKOUT.unconfirmed)}
+          {say(CHECKOUT.unconfirmed, CHECKOUT.unconfirmedPlain)}
         </span>
       )}
       <div style={{ display: "flex", gap: space[2], flexWrap: "wrap" }}>
@@ -262,13 +310,23 @@ function Checkout({
               session.submit();
             }}
           >
-            {strings.t(
-              submission.state === "pending"
-                ? CHECKOUT.adding
-                : submission.state === "checking"
-                  ? CHECKOUT.checking
-                  : CHECKOUT.add,
-            )}
+            {submission.state === "pending"
+              ? say(CHECKOUT.adding, CHECKOUT.submitting)
+              : submission.state === "checking"
+                ? say(CHECKOUT.checking, CHECKOUT.checkingPlain)
+                : say(CHECKOUT.add, CHECKOUT.submit)}
+          </button>
+        )}
+        {quote?.allowDownload && offers("paged.file.exportPdf") && (
+          <button
+            type="button"
+            data-checkout-download=""
+            style={{ ...button, ...touch }}
+            onClick={() =>
+              void registries.commands.invoke("paged.file.exportPdf")
+            }
+          >
+            {strings.t(CHECKOUT.download)}
           </button>
         )}
         {back}

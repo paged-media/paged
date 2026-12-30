@@ -546,7 +546,15 @@ export type ProofCheck =
   | { readonly ok: true; readonly proofId: string }
   | {
       readonly ok: false;
-      readonly reason: "noJob" | "stale" | "requiredMissing" | "overset";
+      readonly reason:
+        | "noJob"
+        | "stale"
+        | "requiredMissing"
+        /** A field shows a value the template refused. */
+        | "refused"
+        | "overset";
+      /** The fields the reason is about, by name. */
+      readonly fields?: readonly string[];
     };
 
 /** What the editor asks the host to accept. */
@@ -615,6 +623,11 @@ export type DiagnosticCode =
   | "unknownPermission"
   | "unknownOption"
   | "ackMismatch"
+  /** `submit` or `submitStatus` answered with something that says neither
+   *  yes nor no: taken as no answer. */
+  | "malformedAnswer"
+  /** A host action threw. */
+  | "hostActionFailed"
   | "hostTimeout"
   | "jobRefused";
 
@@ -775,7 +788,9 @@ export interface EditorHandle {
         job: JobTag | null;
       }
   >;
-  /** Change the session's role (the engine's and the UI's). */
+  /** Change the session's role (the engine's and the UI's). A customer's
+   *  (`filler`, `viewer`) starts the history there: what the host built
+   *  before is not theirs to undo. Rejects with `unknownRole`. */
   setRole(role: Role): Promise<void>;
   /** Switch features on and off (ids from `feature-ids.json`; a deprecated
    *  id is read as its replacement and reported as `idDeprecated`). */

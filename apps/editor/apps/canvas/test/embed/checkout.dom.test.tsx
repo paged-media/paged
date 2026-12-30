@@ -30,6 +30,7 @@ import { hostCommands } from "../../src/app/instance";
 import { JobCheckout } from "../../src/embed/checkout";
 import { TemplateFormPanel } from "../../src/panels/data/template/form-panel";
 import { setJobSession } from "../../src/embed/job-scope";
+import { permissionDenials } from "../../src/embed/permissions";
 import { createJobSession, type JobSession } from "../../src/embed/job-session";
 import type {
   SubmitAck,
@@ -82,8 +83,12 @@ function shop() {
 async function customer(
   host: ReturnType<typeof shop>,
   children = <JobCheckout onBack={() => {}} />,
+  /** What the host leaves out: its price, its status lookup, its submit. */
+  without: readonly ("quote" | "status" | "submit")[] = [],
 ) {
-  const card = await templateBytes([{ name: "name", maxLength: 24 }]);
+  const card = await templateBytes([
+    { name: "name", maxLength: 24, required: true },
+  ]);
   const m = await mountShell([], {
     bytes: card,
     role: "filler",
@@ -94,8 +99,10 @@ async function customer(
     open: async () => ({ landed: true }),
     pages: () => m.paged.document.handle?.pageIds ?? [],
     role: () => "filler",
-    submit: (r) => host.submit(r),
-    submitStatus: (id) => host.status(id),
+    ...(without.includes("submit") ? {} : { submit: (r) => host.submit(r) }),
+    ...(without.includes("status")
+      ? {}
+      : { submitStatus: (id) => host.status(id) }),
     // Long enough for the assertions on the pending request to run first.
     timeoutMs: 1_000,
     emit: () => {},
@@ -104,13 +111,16 @@ async function customer(
   sessions.push(session);
   session.ready();
   await session.adopt("A", "business-cards", { name: "Ada Lovelace" });
-  session.setQuote({
-    quoteId: "q-250",
-    quantity: 250,
-    unit: "cards",
-    total: "€39.00",
-    currency: "EUR",
-  });
+  if (!without.includes("quote"))
+    session.setQuote({
+      quoteId: "q-250",
+      quantity: 250,
+      unit: "cards",
+      total: "€39.00",
+      currency: "EUR",
+      terms: "Printed in 3 days. No returns on personalised cards.",
+      allowDownload: true,
+    });
   // The shop's Close is the receipt's View basket.
   await act(async () => {
     for (const c of hostCommands(
@@ -269,6 +279,109 @@ describe("the host's Submit", () => {
     await settle();
     // The review, not a request: the price is reviewed first.
     expect(q(m, "[data-checkout-add]")).not.toBeNull();
+    expect(host.requests).toHaveLength(0);
+    m.unmount();
+  });
+
+  test("without a price, Submit sends the proof at once and the form says what became of it, in no shop's words", async () => {
+    const host = shop();
+    const { m } = await customer(host, <TemplateFormPanel />, ["quote"]);
+    await settle();
+    host.reply = "later";
+    await act(async () => {
+      await m.registries.commands.invoke("paged.host.submit");
+    });
+    await settle();
+    expect(host.requests).toHaveLength(1);
+    expect(q(m, "[data-checkout-add]")?.textContent).toBe("Submitting…");
+    expect(q(m, "[data-checkout-add]")?.disabled).toBe(true);
+    expect(m.root.textContent).not.toMatch(/shop|basket|price/i);
+    m.unmount();
+  });
+
+  test("a host that takes no submissions: the form ends with Save and Export, not with a basket", async () => {
+    const host = shop();
+    const { m } = await customer(host, <TemplateFormPanel />, [
+      "submit",
+      "quote",
+    ]);
+    await settle();
+    await act(async () => {
+      fireEvent.click(q(m, "[data-form-finish]")!);
+    });
+    await settle();
+    expect(q(m, "[data-checkout-review]")).toBeNull();
+    expect(q(m, "[data-form-ready]")).not.toBeNull();
+    expect(q(m, "[data-form-save]")).not.toBeNull();
+    m.unmount();
+  });
+});
+
+describe("what the review shows and offers", () => {
+  test("the shop's terms and the download it allows", async () => {
+    const host = shop();
+    const { m } = await customer(host);
+    await settle();
+    expect(m.root.textContent).toContain("Review your order");
+    expect(q(m, "[data-checkout-terms]")?.textContent).toContain("No returns");
+    expect(q(m, "[data-checkout-download]")?.textContent).toBe("Download PDF");
+    // Not where the host's permissions withhold the export.
+    await act(async () => {
+      m.registries.features.deny?.(
+        permissionDenials({ export: false }).denials,
+      );
+    });
+    await settle();
+    expect(m.registries.commands.offered?.("paged.file.exportPdf")).toBe(false);
+    m.unmount();
+  });
+
+  test("a host that cannot be asked for a status: Try again, with the same key", async () => {
+    const host = shop();
+    const { m } = await customer(host, undefined, ["status"]);
+    await settle();
+    const submit = host.submit;
+    host.submit = async (request) => {
+      host.requests.push(request);
+      throw new Error("offline");
+    };
+    await act(async () => {
+      fireEvent.click(q(m, "[data-checkout-add]")!);
+    });
+    await settle();
+    expect(q(m, "[data-checkout-status]")).toBeNull();
+    host.submit = submit;
+    await act(async () => {
+      fireEvent.click(q(m, "[data-checkout-retry]")!);
+    });
+    await settle();
+    expect(q(m, "[data-checkout-receipt]")).not.toBeNull();
+    expect(new Set(host.requests.map((r) => r.idempotencyKey)).size).toBe(1);
+    m.unmount();
+  });
+
+  test("an emptied required name is not what goes to the shop", async () => {
+    const host = shop();
+    const { m, session } = await customer(host, <TemplateFormPanel />);
+    await settle();
+    await act(async () => {
+      await session.checkProof();
+    });
+    const input = m.root.querySelector<HTMLInputElement>(
+      '[data-field-input="name"]',
+    )!;
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "" } });
+    });
+    await act(async () => {
+      fireEvent.blur(input);
+    });
+    await settle();
+    await act(async () => {
+      await m.registries.commands.invoke("paged.host.submit");
+    });
+    await settle();
+    expect(q(m, "[data-checkout-add]")).toBeNull();
     expect(host.requests).toHaveLength(0);
     m.unmount();
   });

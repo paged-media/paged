@@ -44,6 +44,7 @@ import {
 import { t } from "@paged-media/strings";
 import { KitCheckbox, NumberInput } from "@paged-media/ui";
 
+import { useFormStore } from "./form-state";
 import { FORM } from "./messages";
 
 export function moduleFieldRef(
@@ -197,6 +198,15 @@ function TableControl(props: {
   );
 }
 
+/** Whether a module field's value is one: a table with a cell filled in,
+ *  text that is not blank, any number or choice. */
+function holdsValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === "string") return value.trim() !== "";
+  if (Array.isArray(value)) return value.some(holdsValue);
+  return true;
+}
+
 /** The control of one module field, and the problem its last write met. */
 export function ModuleFieldControl({
   row,
@@ -206,6 +216,13 @@ export function ModuleFieldControl({
   onProblem(problem: string | null): void;
 }): ReactElement {
   const [loaded, write] = useModuleField(row);
+  // The engine's row has no value of a module's field: the form's count of
+  // the filled ones reads what the module answered.
+  const form = useFormStore();
+  const holds = loaded.state === "ready" ? holdsValue(loaded.value) : null;
+  useEffect(() => {
+    if (holds !== null) form.write("modules", row.field.name, holds);
+  }, [form, row.field.name, holds]);
   // The row's name (the form's field label), for the one control that
   // takes no FieldInput.
   const named = useFieldName();
