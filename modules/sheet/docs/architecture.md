@@ -113,6 +113,10 @@ interfaces are kept in step with the Rust structs by hand, and
    native table)       SVG in the Grid panel
 ```
 
+That is the editor's path. The application host takes the same one without the bundle and the wasm:
+`paged-host/src/workbook` reads the file into a `SheetSession`, asks `sheet_file::page` for the operations
+and applies them to the document ([ADR 538](adr/538-a-workbook-opens-is-placed-and-written-on-every-surface.md)).
+
 **Load.** `SheetSession::load_xlsx` opens the package (a legacy binary `.xls` is refused),
 parses each formula text with `sheet-parser`, builds the `Engine` and runs `recalc_all`. A
 formula that does not parse (for example one that calls an unregistered function) keeps its

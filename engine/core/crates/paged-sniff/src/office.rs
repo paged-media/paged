@@ -30,6 +30,8 @@ pub enum DocumentFile {
     Workbook,
     /// An OpenDocument text.
     OpenText,
+    /// An OpenDocument spreadsheet or its template.
+    OpenWorkbook,
     /// Rich Text Format.
     Rtf,
     /// A PDF, or an Illustrator file, which carries one.
@@ -75,8 +77,16 @@ pub fn document_file(bytes: &[u8]) -> Option<DocumentFile> {
         return kind;
     }
     // An OpenDocument package names its type first, stored.
-    let mimetype = b"mimetypeapplication/vnd.oasis.opendocument.text";
-    (bytes.get(30..30 + mimetype.len()) == Some(mimetype)).then_some(DocumentFile::OpenText)
+    let named = bytes
+        .get(30..)?
+        .strip_prefix(b"mimetypeapplication/vnd.oasis.opendocument.")?;
+    if named.starts_with(b"text") {
+        Some(DocumentFile::OpenText)
+    } else {
+        named
+            .starts_with(b"spreadsheet")
+            .then_some(DocumentFile::OpenWorkbook)
+    }
 }
 
 /// The names of a zip archive's entries, from its central directory. Ends
@@ -154,6 +164,21 @@ mod tests {
         assert_eq!(of("word/document2.xml"), Some(DocumentFile::Word));
         assert_eq!(of("xl/workbook.xml"), Some(DocumentFile::Workbook));
         assert_eq!(of("other.xml"), None);
+    }
+
+    #[test]
+    fn an_open_document_is_told_by_the_type_it_names_first() {
+        let of = |kind: &str| {
+            let mut file = vec![0u8; 30];
+            file[..4].copy_from_slice(b"PK\x03\x04");
+            file.extend(b"mimetypeapplication/vnd.oasis.opendocument.");
+            file.extend(kind.as_bytes());
+            document_file(&file)
+        };
+        assert_eq!(of("text"), Some(DocumentFile::OpenText));
+        assert_eq!(of("spreadsheet"), Some(DocumentFile::OpenWorkbook));
+        assert_eq!(of("spreadsheet-template"), Some(DocumentFile::OpenWorkbook));
+        assert_eq!(of("graphics"), None);
     }
 
     #[test]

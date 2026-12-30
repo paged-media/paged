@@ -161,6 +161,16 @@ impl PageContent {
         out
     }
 
+    /// The first column of the sheet, by its letters, that does not end
+    /// within `room` of the table's left edge.
+    pub fn column_past(&self, widths: &[f64], room: f64) -> Option<String> {
+        let on = self.columns_on_page(widths).into_iter();
+        let on = on.take_while(|c| c.x + c.width <= room).count();
+        let col = self.cells.cols.get(on)?;
+        (col.index != sheet_lower::HEADING_INDEX)
+            .then(|| sheet_core::col_to_a1(col.index).to_string())
+    }
+
     /// The top of each row, pt from the table's top, and its bottom at last.
     pub fn row_tops(&self) -> Vec<f64> {
         boundaries(self.cells.rows.iter().map(|r| r.height_pt))

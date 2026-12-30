@@ -3,4 +3,4 @@ $ paged export doc.paged -o c.odt
 --- stdout
 (empty)
 --- stderr
-error: c.odt cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, .docx, .docm, not .odt
+error: c.odt cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, .docx, .docm, .xlsx, .xlsm, .csv, .tsv, not .odt

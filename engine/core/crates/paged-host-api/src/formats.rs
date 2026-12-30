@@ -172,11 +172,20 @@ pub enum ExportFormat {
     Docx,
     /// The same with the macros its file came with.
     Docm,
+    /// The Excel workbook a document was opened from or has placed in it
+    /// (sheet ADR 538).
+    Xlsx,
+    /// The same with the macros its file came with.
+    Xlsm,
+    /// The first sheet of that workbook as text, its fields between commas.
+    Csv,
+    /// The same with tabs.
+    Tsv,
 }
 
 impl ExportFormat {
     /// Every format, the ones every document has first.
-    pub const ALL: [ExportFormat; 8] = [
+    pub const ALL: [ExportFormat; 12] = [
         ExportFormat::Pdf,
         ExportFormat::Idml,
         ExportFormat::Paged,
@@ -185,6 +194,10 @@ impl ExportFormat {
         ExportFormat::Ppsx,
         ExportFormat::Docx,
         ExportFormat::Docm,
+        ExportFormat::Xlsx,
+        ExportFormat::Xlsm,
+        ExportFormat::Csv,
+        ExportFormat::Tsv,
     ];
 
     /// The name every surface spells it with, and its files' extension.
@@ -198,6 +211,10 @@ impl ExportFormat {
             ExportFormat::Ppsx => "ppsx",
             ExportFormat::Docx => "docx",
             ExportFormat::Docm => "docm",
+            ExportFormat::Xlsx => "xlsx",
+            ExportFormat::Xlsm => "xlsm",
+            ExportFormat::Csv => "csv",
+            ExportFormat::Tsv => "tsv",
         }
     }
 
@@ -220,6 +237,12 @@ impl ExportFormat {
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             }
             ExportFormat::Docm => "application/vnd.ms-word.document.macroEnabled.12",
+            ExportFormat::Xlsx => {
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            }
+            ExportFormat::Xlsm => "application/vnd.ms-excel.sheet.macroEnabled.12",
+            ExportFormat::Csv => "text/csv",
+            ExportFormat::Tsv => "text/tab-separated-values",
         }
     }
 
@@ -249,9 +272,9 @@ impl std::fmt::Display for ExportFormat {
 
 /// The extensions of the documents the host opens, besides the pictures
 /// (each a document of its size, engine ADR 1537).
-pub const DOCUMENT_EXTENSIONS: [&str; 14] = [
+pub const DOCUMENT_EXTENSIONS: [&str; 22] = [
     "paged", "idml", "pptx", "potx", "ppsx", "docx", "dotx", "docm", "dotm", "rtf", "odt", "ott",
-    "pdf", "ai",
+    "xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "csv", "tsv", "pdf", "ai",
 ];
 
 /// Whether `ext` is the extension of a file a person means as a document:

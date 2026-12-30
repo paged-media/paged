@@ -178,6 +178,9 @@ fn export_wire(
         ExportFormat::Ppsx => crate::files::presentation_bytes(session, format, Deck::Ppsx)?,
         ExportFormat::Docx => crate::files::word_bytes(session, format, Word::Docx)?,
         ExportFormat::Docm => crate::files::word_bytes(session, format, Word::Docm)?,
+        ExportFormat::Xlsx | ExportFormat::Xlsm | ExportFormat::Csv | ExportFormat::Tsv => {
+            crate::files::workbook_bytes(session, format)?
+        }
         ExportFormat::Pdf => {
             session.notice_web_frames();
             let out = export_pdf(session, pdf)?;
@@ -314,7 +317,7 @@ mod tests {
         };
         assert_eq!(
             refused(None, "c.odt"),
-            "c.odt cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, .docx, .docm, not .odt"
+            "c.odt cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, .docx, .docm, .xlsx, .xlsm, .csv, .tsv, not .odt"
         );
         assert!(refused(None, "book.v2").ends_with("not .v2"));
         assert_eq!(
@@ -324,7 +327,7 @@ mod tests {
         refused(Some("pdf"), "c.odt");
         assert_eq!(
             refused(Some("odt"), "book"),
-            "unsupported format \"odt\" (pdf, idml, paged, pptx, potx, ppsx, docx, docm)"
+            "unsupported format \"odt\" (pdf, idml, paged, pptx, potx, ppsx, docx, docm, xlsx, xlsm, csv, tsv)"
         );
     }
 

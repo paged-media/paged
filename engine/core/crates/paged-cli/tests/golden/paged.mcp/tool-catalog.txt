@@ -512,7 +512,7 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, the Office file it was opened from, a Word document of its text, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
+    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, the Office file it was opened from, the workbook it was opened from or has placed in it (csv, tsv: its first sheet), a Word document of its text, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
     "inputSchema": {
       "additionalProperties": true,
       "properties": {
@@ -542,6 +542,10 @@
             "ppsx",
             "docx",
             "docm",
+            "xlsx",
+            "xlsm",
+            "csv",
+            "tsv",
             "png",
             "jpeg",
             "webp",

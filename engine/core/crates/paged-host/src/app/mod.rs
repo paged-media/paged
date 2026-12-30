@@ -266,6 +266,10 @@ impl App {
                 .collect(),
             save_to: options.save_to.clone(),
             pdf: options.pdf.or(base.pdf),
+            csv_locale: options
+                .csv_locale
+                .clone()
+                .or_else(|| base.csv_locale.clone()),
             fonts: base.fonts.iter().chain(&options.fonts).cloned().collect(),
             font_family: base
                 .font_family

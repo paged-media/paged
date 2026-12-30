@@ -676,6 +676,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("pdf-mode", &["pdf"]),
             ("pdf-max-pages", &["pdf"]),
             ("no-pdf-comments", &["pdf"]),
+            ("csv-locale", &["csvLocale"]),
         ],
         unflagged: &[
             (
@@ -798,8 +799,16 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("page", &["page"]),
             ("artwork", &["artwork"]),
             ("layers", &["layers"]),
+            ("sheet", &["sheet"]),
+            ("range", &["range"]),
+            ("chart", &["chart"]),
+            ("headings", &["headings"]),
+            ("gridlines", &["gridlines"]),
         ],
-        unflagged: &[],
+        unflagged: &[(
+            "csvLocale",
+            "a command reads every file in one language: the document's --csv-locale",
+        )],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             ("frame", "the frame placed into: the call's frame"),

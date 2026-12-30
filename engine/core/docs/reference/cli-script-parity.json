@@ -1168,6 +1168,12 @@
             "pdf"
           ],
           "flag": "no-pdf-comments"
+        },
+        {
+          "fields": [
+            "csvLocale"
+          ],
+          "flag": "csv-locale"
         }
       ],
       "flags": "DocumentOptions",
@@ -1646,6 +1652,36 @@
             "layers"
           ],
           "flag": "layers"
+        },
+        {
+          "fields": [
+            "sheet"
+          ],
+          "flag": "sheet"
+        },
+        {
+          "fields": [
+            "range"
+          ],
+          "flag": "range"
+        },
+        {
+          "fields": [
+            "chart"
+          ],
+          "flag": "chart"
+        },
+        {
+          "fields": [
+            "headings"
+          ],
+          "flag": "headings"
+        },
+        {
+          "fields": [
+            "gridlines"
+          ],
+          "flag": "gridlines"
         }
       ],
       "flags": "place",
@@ -1668,7 +1704,12 @@
           "reason": "the file written: doc.save's path"
         }
       ],
-      "unflagged": []
+      "unflagged": [
+        {
+          "field": "csvLocale",
+          "reason": "a command reads every file in one language: the document's --csv-locale"
+        }
+      ]
     },
     {
       "fields": [

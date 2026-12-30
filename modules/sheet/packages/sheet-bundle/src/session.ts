@@ -60,6 +60,7 @@ import {
   bootEmptyEngine,
   bootEngine,
   ENGINE_NOT_BUILT,
+  firstSheet,
   type CalcSettingsInfo,
   type CellEditRecord,
   type CellStylePatch,
@@ -4227,8 +4228,7 @@ export function createWorkbookSession(
     state.dataSource = null;
     editJournal = [];
     journalCursor = 0;
-    const sheets = engine.listSheets();
-    state.activeSheet = sheets.length > 0 ? sheets[0].id : null;
+    state.activeSheet = firstSheet(engine.listSheets())?.id ?? null;
     defaultRangeForActive();
     markEdited();
     emitter.emit();
@@ -4328,8 +4328,7 @@ export function createWorkbookSession(
       forgetPlacements(); // the prior placements belonged to the old workbook
       editJournal = [];
       journalCursor = 0;
-      const sheets = state.engine.listSheets();
-      state.activeSheet = sheets.length > 0 ? sheets[0].id : null;
+      state.activeSheet = firstSheet(state.engine.listSheets())?.id ?? null;
       defaultRangeForActive();
     } catch (err) {
       host.log.error("workbook load failed", err);
@@ -4607,7 +4606,7 @@ export function createWorkbookSession(
       journalCursor = 0;
       const sheets = engine.listSheets();
       if (!sheets.some((x) => x.id === state.activeSheet)) {
-        state.activeSheet = sheets.length > 0 ? sheets[0].id : null;
+        state.activeSheet = firstSheet(sheets)?.id ?? null;
         state.gridSelection = null;
         defaultRangeForActive();
       }

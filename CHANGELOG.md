@@ -21,6 +21,10 @@ repeated here.
   `POST /run` and MCP as they do in the editor, told by their content. A Word or PowerPoint document is
   written back into the file it came from; one nobody edited comes back byte for byte. A template opens
   untitled. What could not be read is in the report.
+- **Every surface:** Excel (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`), OpenDocument (`.ods`, `.ots`), CSV and TSV files open as
+  documents, with the first sheet on the pages and the whole workbook kept. `paged place` puts cells (`--sheet`,
+  `--range`) or a chart (`--chart`) into a frame's place. The workbook is written back as `.xlsx`, `.xlsm`, `.csv` or
+  `.tsv`; one nobody edited comes back byte for byte.
 - **Command line:** `paged place` puts a Word, RTF or OpenDocument file into a frame's place, with the fonts it
   embeds. A document with text is written as a new Word file (`-o x.docx`).
 - **Every surface:** a picture is known by its content, whatever its name: JPEG, PNG, TIFF, Photoshop, PDF,

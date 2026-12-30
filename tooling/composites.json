@@ -1356,16 +1356,14 @@
       "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
       "in": "lowerChartToFrame",
       "kind": "core",
-      "function": "paged.placeSheetChart",
-      "missing": true,
+      "function": "paged.placeFile",
       "why": "applies what the chart's page door answers, in the old one's place where there is one"
     },
     {
       "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
       "in": "applyBatch",
       "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
+      "function": "paged.placeFile",
       "why": "applies what the page doors answer for a range, its refresh or a chain (sheet_file::page writes the operations)"
     },
     {

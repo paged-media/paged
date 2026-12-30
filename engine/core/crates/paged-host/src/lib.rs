@@ -90,6 +90,7 @@ mod session;
 pub mod template;
 pub mod warm;
 mod whole;
+mod workbook;
 pub mod xml;
 
 pub use app::{App, AppOptions, ConsoleSink, Mount, MountFs};

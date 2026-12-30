@@ -31,6 +31,10 @@
         "modules/sheet/sheet-conformance/tests/it/locale.rs",
         "modules/sheet/sheet-conformance/tests/it/oracle_fixes.rs",
         "modules/sheet/sheet-conformance/tests/it/spill_roundtrip.rs",
+        "modules/sheet/sheet-file/tests/it/w5_files.rs",
+        "modules/sheet/sheet-file/tests/it/wave4_features.rs",
+        "modules/sheet/sheet-file/tests/it/wave6_format.rs",
+        "modules/sheet/sheet-file/tests/it/wave9_colors.rs",
         "modules/sheet/sheet-xlsx/src/lib.rs",
         "modules/slide/pptx-export/src/presentation.rs"
       ]
@@ -677,7 +681,8 @@
         "engine/core/crates/paged-data-store/tests/it.rs",
         "modules/data/data-conformance/tests/it/oracle.rs",
         "modules/data/packages/data-bundle/test/merge-real-core.spec.ts",
-        "modules/sheet/packages/sheet-bundle/src/session-helpers.ts"
+        "modules/sheet/packages/sheet-bundle/src/session-helpers.ts",
+        "modules/sheet/sheet-file/src/session/csv.rs"
       ]
     },
     {

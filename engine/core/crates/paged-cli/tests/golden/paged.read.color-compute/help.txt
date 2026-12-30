@@ -60,6 +60,9 @@ Options:
       --no-pdf-comments
           Leave a PDF's review comments out of the document it opens as
 
+      --csv-locale <LANG>
+          The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)
+
       --value <VALUE>
           Channel values, repeatable and in `space` order
 

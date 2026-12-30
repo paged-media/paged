@@ -34,6 +34,9 @@ doc-file.workspace = true
 pdf-import.workspace = true
 draw-dxf.workspace = true
 slide-file.workspace = true
+sheet-file.workspace = true
+# FNV-1a, the key of what a document keeps beside its workbook.
+paged-pixel = { path = "../paged-pixel" }
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"

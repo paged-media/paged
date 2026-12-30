@@ -156,6 +156,9 @@ Options:
       --no-pdf-comments
           Leave a PDF's review comments out of the document it opens as
 
+      --csv-locale <LANG>
+          The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

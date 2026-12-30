@@ -59,6 +59,8 @@ pub fn extension(path: &Path) -> String {
 enum Content {
     /// Text the Word reader takes.
     Word,
+    /// A spreadsheet (sheet ADR 538).
+    Workbook,
     /// A picture, as the one table lists it (engine ADR 1537).
     Picture(&'static PictureFormat),
 }
@@ -83,16 +85,25 @@ pub fn check_drawn(path: &Path, bytes: &[u8]) -> Result<()> {
 
 fn content_of(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<Content> {
     let refused = |why: &str| Err(Error::invalid(format!("{} {why}", path.display())));
-    let word = crate::files::is_word(bytes);
-    let picture = picture_of(bytes).filter(|_| !word);
-    if picture.is_none() && !word {
+    let file = if crate::files::is_word(bytes) {
+        Some((Content::Word, "a text document"))
+    } else {
+        crate::workbook::is_workbook(bytes, &path.to_string_lossy())
+            .then_some((Content::Workbook, "a workbook"))
+    };
+    let picture = picture_of(bytes).filter(|_| file.is_none());
+    if picture.is_none() && file.is_none() {
         let known: Vec<&str> = PICTURE_FORMATS.iter().map(|f| f.label).collect();
         return refused(&format!(
-            "is no picture Paged reads ({}) and no Word, RTF or OpenDocument text",
+            "is no picture Paged reads ({}), no Word, RTF or OpenDocument text and no \
+             workbook",
             known.join(", ")
         ));
     }
-    let label = picture.map_or("a text document", |f| f.label);
+    let label = picture.map_or(file.map_or("", |(_, label)| label), |f| f.label);
+    if opts.names_cells() && !matches!(file, Some((Content::Workbook, _))) {
+        return refused(&format!("has no sheets to choose from: it is {label}"));
+    }
     if opts.layers && picture.is_none_or(|f| f.name != "psd") {
         return refused(&format!("has no layers to place as frames: it is {label}"));
     }
@@ -100,7 +111,7 @@ fn content_of(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<Content>
         return refused(&format!("has no pages to choose from: it is {label}"));
     }
     let Some(format) = picture else {
-        return Ok(Content::Word);
+        return Ok(file.map_or(Content::Word, |(content, _)| content));
     };
     if opts.artwork && !format.placed.as_items() {
         return refused(&format!("is no drawing to place as items: it is {label}"));
@@ -161,11 +172,14 @@ pub enum Placed {
     PsdLayers(PlacedItems),
     /// A Word file's text and floats, in the frame's place.
     Word(PlacedItems),
+    /// Cells or a chart of a workbook, in the frame's place.
+    Workbook(PlacedItems),
 }
 
 impl Placed {
     /// What was placed, as a report: `{ kind: "raster", bytes }` or
-    /// `{ kind: "svg" | "dxf" | "pdf" | "eps" | "psd" | "word", items, notes }`.
+    /// `{ kind: "svg" | "dxf" | "pdf" | "eps" | "psd" | "word" | "workbook",
+    /// items, notes }`.
     pub fn report(&self) -> serde_json::Value {
         match self {
             Placed::Raster { bytes } => serde_json::json!({ "kind": "raster", "bytes": bytes }),
@@ -177,6 +191,9 @@ impl Placed {
             }
             Placed::Word(done) => {
                 serde_json::json!({ "kind": "word", "items": done.items, "notes": done.notes })
+            }
+            Placed::Workbook(done) => {
+                serde_json::json!({ "kind": "workbook", "items": done.items, "notes": done.notes })
             }
         }
     }
@@ -196,7 +213,8 @@ pub fn place_file(
 /// Put the file `image`, whose contents are `bytes`, into the graphic
 /// frame `frame`: a picture into it, a drawing (SVG, DXF; with `artwork` a
 /// PDF's page or an EPS) and a PSD's layers (`layers`) as items in its
-/// place, a Word file as text frames. What it is, its content says. The
+/// place, a Word file as text frames, a workbook's cells as a table or a
+/// chart of it as artwork. What it is, its content says. The
 /// checks that need no document ([`check_placeable`], [`frame_address`])
 /// a caller may make first, so a mistake costs no load.
 pub fn place(
@@ -210,6 +228,7 @@ pub fn place(
     frame_address(frame)?;
     Ok(match content {
         Content::Word => Placed::Word(place_word(session, frame, image, &bytes)?),
+        Content::Workbook => Placed::Workbook(place_workbook(session, frame, image, &bytes, opts)?),
         Content::Picture(_) if opts.layers => {
             Placed::PsdLayers(place_psd_layers(session, frame, bytes)?)
         }
@@ -807,6 +826,37 @@ pub fn place_word(
     })
 }
 
+/// Place cells of the spreadsheet `bytes` as a table, or a chart of it, where
+/// the frame `frame` stands, which it replaces (sheet ADR 538). One undo step.
+fn place_workbook(
+    session: &mut DocSession,
+    frame: &str,
+    file: &Path,
+    bytes: &[u8],
+    opts: &PlaceOptions,
+) -> Result<PlacedItems> {
+    let self_id = frame_address(frame)?.raw_id().to_string();
+    let (page_id, area) = frame_box(session, &self_id, true)?;
+    let choice = crate::workbook::Choice {
+        sheet: opts.sheet.as_deref(),
+        range: opts.range.as_deref(),
+        chart: opts.chart.map(std::num::NonZeroU32::get),
+        headings: opts.headings,
+        gridlines: opts.gridlines,
+    };
+    let name = file.to_string_lossy();
+    let done = crate::workbook::place(
+        session,
+        (bytes, &name, opts.csv_locale.as_deref()),
+        choice,
+        (&self_id, page_id, area),
+    )?;
+    Ok(PlacedItems {
+        items: done.items,
+        notes: done.notes,
+    })
+}
+
 /// Engine ADR 1099 — place the PSD `bytes`' layers as frames, the
 /// canvas's top-left at the frame `frame`'s, then remove that frame.
 pub fn place_psd_layers(
@@ -890,9 +940,9 @@ pub fn embed_links(session: &mut DocSession, links: &LinkResolution) -> Result<E
         let mut opts = PlaceOptions::default();
         let format = match content_of(&path, &bytes, &opts) {
             Ok(Content::Picture(format)) => format,
-            Ok(Content::Word) => {
+            Ok(Content::Word | Content::Workbook) => {
                 done.unresolved.push(format!(
-                    "{frame} → {} is a text document, not a picture",
+                    "{frame} → {} is a document, not a picture",
                     path.display()
                 ));
                 continue;

@@ -423,6 +423,11 @@ impl SheetSession {
 
     // ── 4. the host clock ────────────────────────────────────────────────
 
+    /// `unix_ms` since the Unix epoch as a serial of the 1900 date system.
+    pub fn serial_at(unix_ms: f64) -> f64 {
+        UNIX_EPOCH_SERIAL_1900 + unix_ms / MS_PER_DAY
+    }
+
     /// Set `NOW`/`TODAY` from the host clock: `unix_ms` since the Unix epoch
     /// (UTC) and the host's `Date#getTimezoneOffset()` (minutes, UTC − local),
     /// converted to a LOCAL serial in the workbook's date system. Returns the

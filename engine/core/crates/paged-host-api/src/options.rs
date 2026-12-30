@@ -90,6 +90,9 @@ pub struct OpenOptions {
     /// How a PDF opens as a document. Read for a PDF (or an Illustrator
     /// file) only.
     pub pdf: PdfOpenOptions,
+    /// The language the numbers and dates of a CSV file are read in when it
+    /// opens as a document (`de-DE`). Absent, `en-US`.
+    pub csv_locale: Option<String>,
     /// When set, the only folders a document's links are read from (engine
     /// ADR 1366): a link found anywhere else is missing. A server's host
     /// sets it (an application host adds its mounts and the operator's
@@ -999,7 +1002,8 @@ pub use paged_merge::DataMergeOptions;
 
 /// How a file goes into a frame: the command line's `paged place` flags
 /// fill it, and a script's option object deserialises into it (`fit`,
-/// `transform`, `page`, `artwork`, `layers`).
+/// `transform`, `page`, `artwork`, `layers`, a workbook's `sheet`, `range`,
+/// `chart`, …).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlaceOptions {
@@ -1018,6 +1022,32 @@ pub struct PlaceOptions {
     /// A PSD's layers as frames (engine ADR 1099) instead of its
     /// composite in the frame.
     pub layers: bool,
+    /// The sheet of a workbook (sheet ADR 538). Absent, the first one shown.
+    pub sheet: Option<String>,
+    /// Its cells: `B2:D9`, a name or a table. Absent, all that are used.
+    pub range: Option<String>,
+    /// A chart instead of cells, from 1: the sheet's, or the workbook's when
+    /// no sheet is named.
+    pub chart: Option<std::num::NonZeroU32>,
+    /// The sheet's row numbers and column letters around the cells.
+    pub headings: bool,
+    /// The sheet's gridlines between them.
+    pub gridlines: bool,
+    /// The language the numbers and dates of a CSV file are read in (`de-DE`).
+    /// Absent, `en-US`.
+    pub csv_locale: Option<String>,
+}
+
+impl PlaceOptions {
+    /// Whether they say what to take of a workbook.
+    pub fn names_cells(&self) -> bool {
+        self.sheet.is_some()
+            || self.range.is_some()
+            || self.chart.is_some()
+            || self.headings
+            || self.gridlines
+            || self.csv_locale.is_some()
+    }
 }
 
 /// The values a template fill takes (`paged template fill --values`, a

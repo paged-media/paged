@@ -23,7 +23,7 @@
 use sheet_lower::LoweredContent;
 
 use super::ops::{FramePageSpec, TracksSpec};
-use super::{FrameBoxArg, LowerOptions, SessionError, SheetSession};
+use super::{FrameBoxArg, LowerOptions, SessionError, SheetInfo, SheetSession};
 use crate::page::binding::{Print, Sizing};
 use crate::page::content::{PageContent, PageSparkline};
 
@@ -37,6 +37,15 @@ const HEADING_ROW_PT: f64 = 15.0;
 /// The rows one placement puts on pages at most. The engine adds 2,000 pages
 /// at most, and a document is slow to work in long before.
 pub const MAX_PLACED_ROWS: u32 = 10_000;
+
+impl SheetInfo {
+    /// The cells it uses, from A1.
+    pub fn used_range(&self) -> String {
+        let last = |n: u32| n.saturating_sub(1);
+        let end = sheet_core::format_a1(last(self.rows), last(self.cols), false, false);
+        format!("A1:{end}")
+    }
+}
 
 /// A window of a sheet as its frames show it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]

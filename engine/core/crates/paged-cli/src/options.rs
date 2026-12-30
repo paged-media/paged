@@ -124,6 +124,11 @@ pub struct DocumentOptions {
     /// Leave a PDF's review comments out of the document it opens as.
     #[arg(long = "no-pdf-comments")]
     pub no_pdf_comments: bool,
+
+    /// The language the numbers and dates of a CSV file are read in, e.g.
+    /// `de-DE` (default `en-US`).
+    #[arg(long = "csv-locale", value_name = "LANG")]
+    pub csv_locale: Option<String>,
 }
 
 /// `--pdf-mode`: the host's [`PdfOpenMode`].
@@ -159,6 +164,7 @@ impl DocumentOptions {
                 max_pages: self.pdf_max_pages,
                 comments: self.no_pdf_comments.then_some(false),
             },
+            csv_locale: self.csv_locale.clone(),
             link_roots: None,
             for_output: false,
         }

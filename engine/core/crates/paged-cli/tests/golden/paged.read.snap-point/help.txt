@@ -66,6 +66,9 @@ Options:
       --no-pdf-comments
           Leave a PDF's review comments out of the document it opens as
 
+      --csv-locale <LANG>
+          The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)
+
       --camera-scale <CAMERA_SCALE>
           Screen px per pt (the tolerance is 4 screen px). Default 1
 

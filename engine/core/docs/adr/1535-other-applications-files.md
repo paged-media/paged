@@ -45,3 +45,9 @@ its embedded fonts were handed to the session and were gone on any other surface
 - **`paged place` puts such a file where a frame is**, through the snippet a paste takes. A snippet
   may carry faces under `paged/core/fonts/`; the document takes those it lacks and keeps its own.
 - A binary `.doc`, `.ppt` or `.xls` is refused with what to do.
+
+## Amendment (2026-12-30): workbooks
+
+- `.xlsx`, `.xlsm`, `.xltx`, `.xltm`, `.ods`, `.ots`, `.csv` and `.tsv` open on every surface, `paged place`
+  takes their cells and charts, and `xlsx`, `xlsm`, `csv` and `tsv` are written (sheet ADR 538). A CSV or TSV is the one
+  file told by its name, because its content has no mark.

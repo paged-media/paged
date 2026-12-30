@@ -33,10 +33,10 @@ use crate::link::extension;
 /// and those of the files that sit beside a publication. An extension not
 /// listed (`book.v2`, `Report 1.5`) is part of a name.
 const FILE_FORMATS: &[&str] = &[
-    "7z", "csv", "doc", "docm", "docx", "dotx", "epub", "gz", "heic", "htm", "html", "icml",
-    "idml", "idms", "indd", "indt", "json", "key", "md", "numbers", "odp", "ods", "odt", "paged",
-    "pages", "pot", "potx", "ppt", "pptx", "ps", "rar", "rtf", "tar", "tgz", "txt", "xls", "xlsm",
-    "xlsx", "xml", "zip",
+    "7z", "csv", "doc", "docm", "docx", "dotm", "dotx", "epub", "gz", "heic", "htm", "html",
+    "icml", "idml", "idms", "indd", "indt", "json", "key", "md", "numbers", "odp", "ods", "odt",
+    "ots", "ott", "paged", "pages", "pot", "potx", "ppsx", "ppt", "pptx", "ps", "rar", "rtf",
+    "tar", "tgz", "tsv", "txt", "xls", "xlsm", "xlsx", "xltm", "xltx", "xml", "zip",
 ];
 
 fn names_a_format(ext: &str) -> bool {

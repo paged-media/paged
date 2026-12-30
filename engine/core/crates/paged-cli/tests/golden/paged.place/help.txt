@@ -1,9 +1,9 @@
 $ paged place --help
 --- exit: 0
 --- stdout
-Put a file into a frame: a picture, an SVG or a Word document.
+Put a file into a frame: a picture, an SVG, a Word document or cells of a workbook.
 
-A picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back.
+A picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back. Cells of a workbook (Excel, OpenDocument, CSV) take its place as a table, longer ones over further pages, and a chart as artwork of its size.
 
 Usage: paged place [OPTIONS] <DOC> <FRAME> <IMAGE>
 
@@ -12,10 +12,10 @@ Arguments:
           The document: any file Paged opens (`paged --help` lists them)
 
   <FRAME>
-          The graphic frame, as `rectangle:<id>` (also oval:/polygon:, and textFrame: for a Word document)
+          The graphic frame, as `rectangle:<id>` (also oval:/polygon:, and textFrame: for a Word document or a workbook)
 
   <IMAGE>
-          The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), or a .docx, .rtf or .odt
+          The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), a .docx, .rtf or .odt, or a .xlsx, .ods or .csv
 
 Options:
       --fit <FIT>
@@ -32,6 +32,21 @@ Options:
 
       --layers
           A PSD's LAYERS as frames (engine ADR 1099): each pixel layer a frame with its pixels, blend mode, opacities and layer style, the canvas's top-left at the frame's; the frame goes
+
+      --sheet <NAME>
+          The sheet of a workbook to place from (default the first one shown)
+
+      --range <CELLS>
+          The cells of a workbook to place, as a table: `B2:D9`, a name or a table (default all that are used)
+
+      --chart <N>
+          A chart of a workbook instead of cells, from 1: the sheet's, or the workbook's when no `--sheet` is given
+
+      --headings
+          The sheet's row numbers and column letters around the cells
+
+      --gridlines
+          The sheet's gridlines between the cells
 
   -o, --out <OUT>
           Write the result here. The format follows the extension
@@ -201,6 +216,9 @@ Options:
 
       --no-pdf-comments
           Leave a PDF's review comments out of the document it opens as
+
+      --csv-locale <LANG>
+          The language the numbers and dates of a CSV file are read in, e.g. `de-DE` (default `en-US`)
 
   -h, --help
           Print help (see a summary with '-h')

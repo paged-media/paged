@@ -100,6 +100,12 @@ export interface SheetInfo {
   chart?: number;
 }
 
+/** The sheet a workbook opens on: the first one shown (sheet ADR 538). */
+export function firstSheet(sheets: readonly SheetInfo[]): SheetInfo | null {
+  const shown = sheets.find((s) => (s.state ?? "visible") === "visible");
+  return shown ?? sheets[0] ?? null;
+}
+
 /** One changed cell after an edit — the engine returns the recomputed
  *  DISPLAY string (already number-formatted in Rust, spec §9). */
 export interface CellChange {

@@ -35,6 +35,9 @@ each published canary added is under [Releases](#releases).
   R1C1 references when the workbook is in R1C1 mode (kept in `<calcPr refMode>`, toggled by "R1C1
   reference style") and German function names, `;` separators and `,` decimals when the host
   language is German (`SUMME`, `WENN`, `SVERWEIS`, `Z1S1`); stored formulas stay A1 and English.
+- **Every surface** (ADR 538). `paged`, scripts, jobs, `/run` and the MCP server open the same files as
+  documents, `paged place` puts a sheet, a range or a chart where a frame stands, and `.xlsx`,
+  `.xlsm`, `.csv` and `.tsv` are written from the workbook a document keeps.
 - **Calculation.** 519 registered functions: 501 evaluated, and 18 that need a network, a cube
   connection, a native library or a pivot table (`WEBSERVICE`, `CUBE*`, `RTD`, `STOCKHISTORY`,
   `IMAGE`, `TRANSLATE`, `DETECTLANGUAGE`, `COPILOT`, `PY`, `CALL`, `REGISTER.ID`, `GETPIVOTDATA`)
@@ -632,7 +635,7 @@ families recorded so far (`sheet-conformance/oracle/excel/recorded/`). Evaluated
   ([ADR 504](adr/504-publishing-first-scope.md), amended by [ADR 517](adr/517-interactive-workbook-features.md)). External links are never followed; a formula
   over another workbook (`[1]Sheet1!A1`) evaluates from the values cached in the file.
 - **Other file formats.** `.xlsx`/`.xlsm`/`.xltx`/`.xltm`, `.ods`/`.ots`, CSV and TSV are read;
-  `.xlsx`, `.xlsm` and CSV are written; a legacy `.xls` is refused, `.xlsb` is not read, ODS is
+  `.xlsx`, `.xlsm`, CSV and TSV are written; a legacy `.xls` is refused, `.xlsb` is not read, ODS is
   not written.
 - **Localised function names in languages other than German** (they show English names), and
   CJK display locales.

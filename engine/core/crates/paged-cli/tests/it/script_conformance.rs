@@ -319,6 +319,48 @@ fn place_file() {
     same_file(&fx, "cli.paged", "script.paged");
 }
 
+/// Cells of a workbook, and a document made from one (sheet ADR 538).
+#[test]
+fn place_and_open_a_workbook() {
+    covers!("cli:paged place", "script:paged.placeFile");
+    let fx = Fx::new("conformance-workbook");
+    fx.seeded("seed.paged");
+    fx.write("figures.csv", "name;price\nLamp;1.234,50\nDesk;900\n");
+    fx.run(&[
+        "place",
+        "seed.paged",
+        "rectangle:u5",
+        "figures.csv",
+        "--range",
+        "A1:B2",
+        "--headings",
+        "--csv-locale",
+        "de-DE",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    let csv = ["export", "figures.csv", "--csv-locale", "de-DE", "-o"];
+    for out in ["cli-open.paged", "cli.xlsx", "cli.tsv"] {
+        fx.run(&[&csv[..], &[out]].concat()).code(0);
+    }
+    script(
+        &fx,
+        r#"const csvLocale = "de-DE";
+           const d = paged.open("seed.paged");
+           d.object("rectangle:u5").place("figures.csv", { range: "A1:B2", headings: true, csvLocale });
+           d.saveCopy("script.paged");
+           const book = paged.open("figures.csv", { csvLocale });
+           book.saveCopy("script-open.paged");
+           book.export("script.xlsx");
+           book.export("script.tsv");"#,
+    );
+    same_file(&fx, "cli.paged", "script.paged");
+    same_file(&fx, "cli-open.paged", "script-open.paged");
+    same_file(&fx, "cli.xlsx", "script.xlsx");
+    same_file(&fx, "cli.tsv", "script.tsv");
+}
+
 #[test]
 fn set_property() {
     covers!("cli:paged set", "script:paged.set");

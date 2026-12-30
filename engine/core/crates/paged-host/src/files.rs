@@ -28,7 +28,7 @@
 use std::collections::BTreeMap;
 
 use paged_canvas::CanvasOptions;
-use paged_host_api::options::{PdfOpenMode, PdfOpenOptions};
+use paged_host_api::options::{OpenOptions, PdfOpenMode, PdfOpenOptions};
 use paged_sniff::office::{document_file, zip_names, DocumentFile};
 use paged_sniff::picture::{picture_of, PictureFormat};
 
@@ -49,18 +49,21 @@ pub(crate) struct Read {
 const OLD_OFFICE: &str = "is in the binary format Office wrote before 2007, which Paged does not \
      read: open it in Word, PowerPoint or Excel and save it as .docx, .pptx or .xlsx";
 
-/// Read the file `bytes` into the document `name`, a PDF as `pdf` says, a
-/// drawing's text set in `fonts`; `None` for a package the engine loads
-/// itself.
+/// Read `bytes`, the file `file`, into the document `name` as `opts` say, a
+/// drawing's text and a workbook's cells set in `fonts`; `None` for a package
+/// the engine loads itself.
 pub(crate) fn read(
     bytes: &[u8],
-    name: &str,
-    pdf: PdfOpenOptions,
+    (file, name): (&str, &str),
+    opts: &OpenOptions,
     fonts: impl FnOnce() -> CanvasOptions,
 ) -> Result<Option<Read>> {
+    if crate::workbook::is_workbook(bytes, file) {
+        return read_workbook(bytes, file, opts.csv_locale.as_deref(), &fonts()).map(Some);
+    }
     match document_file(bytes) {
         Some(DocumentFile::Presentation) => read_presentation(bytes, name).map(Some),
-        Some(DocumentFile::Pdf) => read_pdf(bytes, name, pdf).map(Some),
+        Some(DocumentFile::Pdf) => read_pdf(bytes, name, opts.pdf).map(Some),
         _ if is_word(bytes) => read_word(bytes, name).map(Some),
         Some(DocumentFile::OldOffice) => Err(Error::invalid(format!("{name} {OLD_OFFICE}"))),
         _ => match picture_of(bytes) {
@@ -139,6 +142,25 @@ fn read_word(bytes: &[u8], name: &str) -> Result<Read> {
         paged: word.paged,
         template: word.report.file.untitled,
         lost: lost(ExportFormat::Docx, word.report.losses),
+    })
+}
+
+/// A spreadsheet, its first sheet on pages (sheet ADR 538).
+fn read_workbook(
+    bytes: &[u8],
+    file: &str,
+    locale: Option<&str>,
+    fonts: &CanvasOptions,
+) -> Result<Read> {
+    let made = crate::workbook::document(bytes, file, locale, fonts)?;
+    let lost = made.lost.into_iter().map(|message| Notice::FileLoss {
+        format: ExportFormat::Xlsx.as_str(),
+        message,
+    });
+    Ok(Read {
+        lost: lost.collect(),
+        paged: made.paged,
+        template: made.template,
     })
 }
 
@@ -233,6 +255,18 @@ pub(crate) fn word_bytes(
         session.notice(notice);
     }
     Ok(out.bytes)
+}
+
+/// The workbook the session's document keeps, as an Excel or a CSV file.
+pub(crate) fn workbook_bytes(session: &mut DocSession, format: ExportFormat) -> Result<Vec<u8>> {
+    let (bytes, note) = crate::workbook::export(session.model()?, format)?;
+    if let Some(message) = note {
+        session.notice(Notice::FileLoss {
+            format: format.as_str(),
+            message,
+        });
+    }
+    Ok(bytes)
 }
 
 /// The sRGB (`RRGGBB`) every swatch shows as, by swatch id: how a file whose

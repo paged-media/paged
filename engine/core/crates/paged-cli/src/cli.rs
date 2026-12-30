@@ -104,14 +104,16 @@ pub enum Command {
     ///
     /// A document opened from an Office file (or saved from one as `.paged`)
     /// is written back as that file, with what changed since: a presentation,
-    /// a template or a show; a Word document. Any document with text can be
-    /// written as a new Word document.
+    /// a template or a show; a Word document; the workbook of a document that
+    /// was opened from a spreadsheet or has one placed in it. Any document
+    /// with text can be written as a new Word document.
     Export {
         /// The document: any file Paged opens (`paged --help` lists them).
         doc: PathBuf,
-        /// pdf | idml | paged | pptx | potx | ppsx | docx | docm. Default: what the
-        /// output's extension names, else pdf. One that contradicts the
-        /// extension is refused.
+        /// pdf | idml | paged | pptx | potx | ppsx | docx | docm | xlsx | xlsm |
+        /// csv | tsv (the workbook's first sheet). Default: what the output's
+        /// extension names, else pdf. One that contradicts the extension is
+        /// refused.
         #[arg(long)]
         format: Option<String>,
         /// Output file. The PDF flags below are refused for any other
@@ -342,23 +344,27 @@ pub enum Command {
         #[command(subcommand)]
         what: crate::read::ReadCommand,
     },
-    /// Put a file into a frame: a picture, an SVG or a Word document.
+    /// Put a file into a frame: a picture, an SVG, a Word document or cells
+    /// of a workbook.
     ///
     /// A picture becomes the frame's content, its bytes in the document. An
     /// `.svg` goes through the engine's SVG import instead: native, editable
     /// page items fitted proportionally and centred in the frame's box, which
     /// they replace. A Word document (also RTF and OpenDocument text) takes
     /// the frame's place with its text, tables and pictures; the frame may be
-    /// a text frame then, and the Word file is kept to be written back.
+    /// a text frame then, and the Word file is kept to be written back. Cells
+    /// of a workbook (Excel, OpenDocument, CSV) take its place as a table,
+    /// longer ones over further pages, and a chart as artwork of its size.
     Place {
         /// The document: any file Paged opens (`paged --help` lists them).
         doc: PathBuf,
         /// The graphic frame, as `rectangle:<id>` (also oval:/polygon:, and
-        /// textFrame: for a Word document).
+        /// textFrame: for a Word document or a workbook).
         frame: String,
         /// The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF,
         /// Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a
-        /// drawing (SVG, DXF), or a .docx, .rtf or .odt.
+        /// drawing (SVG, DXF), a .docx, .rtf or .odt, or a .xlsx, .ods or
+        /// .csv.
         image: PathBuf,
         #[command(flatten)]
         how: crate::place::PlaceFlags,

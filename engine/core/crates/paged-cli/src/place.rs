@@ -75,16 +75,41 @@ pub struct PlaceFlags {
     /// the canvas's top-left at the frame's; the frame goes.
     #[arg(long)]
     layers: bool,
+    /// The sheet of a workbook to place from (default the first one shown).
+    #[arg(long, value_name = "NAME")]
+    sheet: Option<String>,
+    /// The cells of a workbook to place, as a table: `B2:D9`, a name or a
+    /// table (default all that are used).
+    #[arg(long, value_name = "CELLS")]
+    range: Option<String>,
+    /// A chart of a workbook instead of cells, from 1: the sheet's, or the
+    /// workbook's when no `--sheet` is given.
+    #[arg(long, value_name = "N", conflicts_with_all = ["range", "headings", "gridlines"])]
+    chart: Option<NonZeroU32>,
+    /// The sheet's row numbers and column letters around the cells.
+    #[arg(long)]
+    headings: bool,
+    /// The sheet's gridlines between the cells.
+    #[arg(long)]
+    gridlines: bool,
 }
 
 impl PlaceFlags {
-    fn options(&self) -> Result<PlaceOptions> {
+    /// The options these flags spell; a CSV is read in the language the
+    /// document's own flag names.
+    fn options(&self, csv_locale: Option<&String>) -> Result<PlaceOptions> {
         Ok(PlaceOptions {
             fit: self.fit.clone(),
             transform: self.transform.as_deref().map(parse_transform).transpose()?,
             page: self.page,
             artwork: self.artwork,
             layers: self.layers,
+            sheet: self.sheet.clone(),
+            range: self.range.clone(),
+            chart: self.chart,
+            headings: self.headings,
+            gridlines: self.gridlines,
+            csv_locale: csv_locale.cloned(),
         })
     }
 }
@@ -101,7 +126,7 @@ pub fn run(
     let bytes = std::fs::read(image).with_context(|| format!("read {}", image.display()))?;
     // Checked before the session opens: a typo in the address or a file
     // that cannot be placed should cost a message, not a document load.
-    let opts = flags.options()?;
+    let opts = flags.options(assets.csv_locale.as_ref())?;
     check_placeable(image, &bytes, &opts)?;
     frame_address(frame)?;
 
@@ -130,6 +155,13 @@ pub fn run(
                 eprintln!("word: {note}");
             }
             format!("Word document, {} items", done.items)
+        }
+        // A workbook's cells as a table, or a chart, take the frame's place.
+        Placed::Workbook(done) => {
+            for note in &done.notes {
+                eprintln!("workbook: {note}");
+            }
+            format!("workbook, {} items", done.items)
         }
         Placed::Raster { bytes } => format!("{bytes} bytes"),
     };

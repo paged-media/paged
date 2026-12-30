@@ -29,4 +29,5 @@ mod links;
 mod pictures;
 mod render_all;
 mod viewer;
+mod workbooks;
 mod xml;
