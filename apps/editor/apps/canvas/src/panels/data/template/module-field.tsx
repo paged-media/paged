@@ -22,7 +22,12 @@
 // `readTemplateField`), and a value goes back through the same module, whose
 // writes the engine checks against the session's role like any other.
 
-import { useEffect, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from "react";
 
 import type {
   TemplateFieldControl,
@@ -41,10 +46,14 @@ import {
   useObjectModel,
   type ShellObjectsSurface,
 } from "@paged-media/shell";
-import { t } from "@paged-media/strings";
+import { defineMessages, t } from "@paged-media/strings";
 import { KitCheckbox, NumberInput } from "@paged-media/ui";
 
 import { FORM } from "./messages";
+
+const M = defineMessages("templateTable", {
+  cell: "{column}, row {row}",
+});
 
 export function moduleFieldRef(
   row: TemplateFieldSummary,
@@ -164,38 +173,69 @@ function TableControl(props: {
     next[r]![c] = text;
     props.commit(next);
   };
+  // The columns share the form's width; a table with many keeps them wide
+  // enough to read and scrolls.
   return (
-    <table
-      data-field-table={props.name}
-      style={{ borderCollapse: "collapse", fontSize: "var(--dock-text-2)" }}
-    >
-      <thead>
-        <tr>
-          {props.columns.map((col) => (
-            <th key={col.name} style={{ textAlign: "left", fontWeight: 600 }}>
-              {col.title ?? col.name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {props.rows.map((_row, r) => (
-          <tr key={r}>
-            {props.columns.map((col, c) => (
-              <td key={col.name}>
-                <FieldInput
-                  defaultValue={cell(r, c)}
-                  data-field-cell={`${props.name}:${r}:${c}`}
-                  onBlur={(e) => set(r, c, e.currentTarget.value)}
-                />
-              </td>
+    <div style={{ overflowX: "auto", minWidth: 0 }}>
+      <table
+        data-field-table={props.name}
+        style={{
+          width: "100%",
+          minWidth: props.columns.length * MIN_COLUMN_PX,
+          tableLayout: "fixed",
+          borderCollapse: "collapse",
+        }}
+      >
+        <thead>
+          <tr>
+            {props.columns.map((col) => (
+              <th
+                key={col.name}
+                title={col.title ?? col.name}
+                style={headStyle}
+              >
+                {col.title ?? col.name}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {props.rows.map((_row, r) => (
+            <tr key={r}>
+              {props.columns.map((col, c) => (
+                <td key={col.name} style={{ padding: 1 }}>
+                  <FieldInput
+                    aria-label={t(M.cell, {
+                      column: col.title ?? col.name,
+                      row: r + 1,
+                    })}
+                    defaultValue={cell(r, c)}
+                    data-field-cell={`${props.name}:${r}:${c}`}
+                    onBlur={(e) => set(r, c, e.currentTarget.value)}
+                    style={{ width: "100%", minWidth: 0 }}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
+
+const MIN_COLUMN_PX = 72;
+
+/** A panel's label size (13 px), one line. */
+const headStyle: CSSProperties = {
+  padding: "0 4px 4px",
+  textAlign: "left",
+  fontSize: "var(--dock-text)",
+  fontWeight: 600,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
 
 /** The control of one module field, and the problem its last write met. */
 export function ModuleFieldControl({
