@@ -128,6 +128,15 @@ The key insight for "where does the embedded content live" is that "embedded con
 - Mixing **derived into source** → bloat plus staleness bugs.
 - Mixing **source into spec** → giant unreadable JSON, loss of diffability.
 
+### The engine's own parts
+
+Beside the modules' folders, `paged/core/` holds what belongs to the document itself:
+
+| Part                | What it holds                                                                                                                                                                                                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `paged/core/model/` | The native model, `document.pgm` ([ADR 118](../adr/118-paged-file-is-a-valid-idml-package.md))                                                                                                                                                                                                    |
+| `paged/core/fonts/` | The faces the document came with: those a presentation, a Word file or a PDF embeds. `fonts.json` names the family, the style and the file of each. They serve before the fonts installed on the machine, and after a face the caller names ([ADR 1535](../adr/1535-other-applications-files.md)) |
+
 ### Per-plugin layout
 
 ```

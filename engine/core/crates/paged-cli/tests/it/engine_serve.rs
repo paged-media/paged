@@ -152,6 +152,7 @@ pub(crate) fn serve(tag: &str, extra: &[&str]) -> Served {
     let child = Command::new(env!("CARGO_BIN_EXE_paged"))
         .args(["engine-serve", "--port", &port.to_string()])
         .args(extra)
+        .env("HOME", &dir)
         .stderr(Stdio::null())
         .spawn()
         .unwrap();

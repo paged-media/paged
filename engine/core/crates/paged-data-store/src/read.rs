@@ -32,7 +32,7 @@
 //! - **XLSX**: `data-xlsx` (over `sheet-xlsx`), one worksheet.
 
 use data_core::temporal::civil_from_days;
-use paged_fmt::delimited::{records, separator, Record};
+use paged_fmt::delimited::{records, separator, Record as Row};
 use serde::Serialize;
 use serde_json::Value as Json;
 
@@ -340,8 +340,8 @@ pub fn csv(text: &str, delimiter: Option<char>) -> Result<(Table, Table)> {
     };
     let names = unique_names(header.iter().map(str::to_owned));
     let width = names.len();
-    let records: Vec<Record> = records.collect();
-    fn field(r: &Record, c: usize) -> &str {
+    let records: Vec<Row> = records.collect();
+    fn field(r: &Row, c: usize) -> &str {
         r.get(c).unwrap_or("")
     }
     let types: Vec<ColumnType> = (0..width)

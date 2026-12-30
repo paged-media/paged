@@ -11,3 +11,4 @@ description = "The one owner of colour arithmetic that needs no profile: the sRG
 workspace = true
 
 [dependencies]
+libm = "0.2"

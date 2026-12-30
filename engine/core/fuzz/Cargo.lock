@@ -2423,6 +2423,7 @@ name = "paged-action"
 version = "0.0.0"
 dependencies = [
  "boa_engine",
+ "paged-fmt",
  "serde",
  "serde_json",
  "sha2",
@@ -2448,7 +2449,9 @@ dependencies = [
  "paged-color",
  "paged-compose",
  "paged-composition",
+ "paged-data-barcode",
  "paged-export-pdf",
+ "paged-fmt",
  "paged-geom",
  "paged-gpu",
  "paged-introspect",
@@ -2462,6 +2465,7 @@ dependencies = [
  "paged-raster",
  "paged-renderer",
  "paged-scene",
+ "paged-sniff",
  "paged-store",
  "paged-svg",
  "paged-template",
@@ -2494,6 +2498,9 @@ dependencies = [
 [[package]]
 name = "paged-colour-math"
 version = "0.0.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "paged-compat-ids-dom"
@@ -2596,6 +2603,7 @@ version = "0.0.0"
 dependencies = [
  "paged-data-barcode",
  "paged-data-core",
+ "paged-fmt",
  "serde",
 ]
 
@@ -2672,7 +2680,9 @@ name = "paged-host-api"
 version = "0.0.0"
 dependencies = [
  "paged-canvas",
+ "paged-fmt",
  "paged-merge",
+ "paged-sniff",
  "roxmltree",
  "serde",
  "serde_json",
@@ -2693,15 +2703,15 @@ dependencies = [
 name = "paged-introspect"
 version = "0.0.0"
 dependencies = [
- "anyhow",
- "image",
  "paged-blend",
  "paged-compose",
+ "paged-fmt",
  "paged-model",
  "paged-mutate",
  "paged-raster",
  "paged-renderer",
  "paged-scene",
+ "paged-sniff",
  "paged-wire",
  "serde",
  "serde_json",
@@ -2768,6 +2778,7 @@ dependencies = [
  "base64",
  "bytes",
  "paged-colour-math",
+ "paged-fmt",
  "paged-loss",
  "paged-math",
  "paged-pixel",
@@ -2815,6 +2826,7 @@ dependencies = [
  "paged-colour-math",
  "paged-fmt",
  "paged-math",
+ "paged-sniff",
  "pptx-fonts",
  "quick-xml",
  "serde",
@@ -2827,6 +2839,7 @@ name = "paged-pdf-annots"
 version = "0.0.0"
 dependencies = [
  "hayro-syntax",
+ "paged-fmt",
  "paged-model",
  "serde",
 ]
@@ -2850,11 +2863,16 @@ version = "0.0.0"
 dependencies = [
  "paged-canvas",
  "paged-color",
+ "paged-colour-math",
  "paged-compose",
  "paged-export-pdf",
  "paged-host-api",
+ "paged-model",
+ "paged-pixel",
  "paged-renderer",
+ "paged-scene",
  "paged-template",
+ "paged-wire",
  "serde",
  "serde_json",
 ]
@@ -2960,6 +2978,7 @@ dependencies = [
  "paged-raster",
  "paged-resample",
  "paged-scene",
+ "paged-sniff",
  "paged-store",
  "paged-svg",
  "paged-text",
@@ -3004,6 +3023,7 @@ dependencies = [
  "paged-action",
  "paged-canvas",
  "paged-data-barcode",
+ "paged-fmt",
  "paged-host-api",
  "paged-introspect",
  "paged-merge",
@@ -3024,6 +3044,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "paged-fmt",
  "ring",
  "serde_json",
  "tokio",
@@ -3193,9 +3214,7 @@ checksum = "2ee67f1008b1ba2321834326597b8e186293b049a023cdef258527550b9935b4"
 name = "pdf-import"
 version = "0.0.0"
 dependencies = [
- "base64",
  "bytes",
- "hayro-font",
  "hayro-interpret",
  "image",
  "kurbo 0.13.2",

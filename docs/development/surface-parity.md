@@ -194,6 +194,30 @@ everything else when the binary is missing.
   (`PARITY_WRITE=1`). Regenerate it in the same commit as a case or a door.
 - **A new surface** is a `SURFACES` entry (`matrix.ts`) and its doors.
 
+## What every surface writes
+
+The matrix compares edits. What a surface makes of a document is compared by a
+table of its own (PM-0026 §6),
+[`engine/core/docs/reference/surface-outputs.json`](../../engine/core/docs/reference/surface-outputs.json):
+surface × form. The files are one of each kind Paged opens (IDML, `.paged`,
+PowerPoint, Word, Excel); the forms are PDF, a page as PNG and SVG, `.paged`,
+IDML, the file's own format, the package, the preflight report and the page
+digests. The reference is the `paged` command. A cell is `same` (the same
+bytes, for every file) or says what it is and why.
+
+| Surfaces                                                                  | Test                                                             |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `paged script`, `paged serve`, `paged mcp`, `paged session`, `paged jobs` | `engine/core/crates/paged-cli/tests/it/surface_outputs.rs`       |
+| the editor                                                                | `apps/editor/apps/canvas/tests/headless/surface-outputs.test.ts` |
+| `paged-node`: it starts `paged`                                           | `apps/cli/test/cli-native.spec.ts`                               |
+| the viewer: page digests                                                  | `engine/core/web/idml-viewer/test/bundle.test.ts`                |
+
+A difference without a reason fails the test that measures it. Each of the
+first two writes its own rows: `PAGED_UPDATE_GOLDEN=1 cargo nextest run -p
+paged-cli --test it -E 'test(surface_outputs)'`, and `PARITY_WRITE=1` with the
+second. A new surface or a new form gets its row or column there, and a surface
+that lacks a form says so with the reason.
+
 ## The command line and scripting
 
 The matrix above measures the catalog's operations through every surface. The
@@ -207,16 +231,17 @@ function with the same option types (`paged-host-api`'s `OpenOptions`,
 The table is
 [`engine/core/docs/reference/cli-script-parity.json`](../../engine/core/docs/reference/cli-script-parity.json),
 generated from `paged-cli/src/parity.rs`
-(`cargo run -p paged-cli --example emit-cli-script-parity`). It holds:
+(`cargo run -p paged-cli --example emit-cli-script-parity`); its `summary` counts
+each kind. It holds:
 
-- **every command** of `cli.json` (90 leaves) with its scripting counterpart —
+- **every command** of `cli.json` with its scripting counterpart —
   a `paged.*` function of the catalog or a member of the object model
   (`docs/reference/object-model.json`) — or the recorded reason it has none:
-  63 pairs, 25 process modes and tools (`script`, `session`, `mcp`, `serve`,
-  `ids …`, `jobs …`, `library …`, `gen …`, `diff`, `comments`, `describe`,
-  `ops`), 2 pending with what closes them (`parts write` and `parts delete`
-  are the modules' door);
-- **every document-lifecycle function** of the catalog (`kind: document`, 35)
+  a process mode or tool (`script`, `session`, `mcp`, `serve`, `ids …`,
+  `jobs …`, `library …`, `gen …`, `diff`, `comments`, `describe`, `ops`), or
+  pending with what closes it (`parts write` and `parts delete` are the
+  modules' door);
+- **every document-lifecycle function** of the catalog (`kind: document`)
   with its command, or why a command line has none (one document per command;
   a command's document closes when it ends);
 - **every flag that fills a host option type**, mapped onto the type's fields

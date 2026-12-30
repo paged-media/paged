@@ -61,7 +61,7 @@ pub struct DocumentOptions {
     ///
     /// A directory is read one level deep and each face is asked for
     /// its own family name, so a corpus directory needs no mapping.
-    #[arg(long = "fonts", value_name = "DIR|FILE")]
+    #[arg(long = "fonts", value_name = "DIR|FILE", value_parser = existing)]
     pub fonts: Vec<PathBuf>,
 
     /// Bind one family (and optionally a style) to a file, repeatable:
@@ -94,7 +94,7 @@ pub struct DocumentOptions {
     /// Folder of faces read when the document asks for their family,
     /// repeatable: searched after the document's own `Document fonts/`
     /// and before the system's fonts.
-    #[arg(long = "font-folder", value_name = "DIR")]
+    #[arg(long = "font-folder", value_name = "DIR", value_parser = existing)]
     pub font_folders: Vec<PathBuf>,
 
     /// Leave the system's font folders out: only the faces the flags name
@@ -104,7 +104,7 @@ pub struct DocumentOptions {
 
     /// Folder a link is looked for in when its file is not where it says,
     /// repeatable: its relative path below it, then its file name.
-    #[arg(long = "link-folder", value_name = "DIR")]
+    #[arg(long = "link-folder", value_name = "DIR", value_parser = existing)]
     pub link_folders: Vec<PathBuf>,
 
     /// Look for a link whose path starts with FROM with TO in its place,
@@ -129,6 +129,13 @@ pub struct DocumentOptions {
     /// `de-DE` (default `en-US`).
     #[arg(long = "csv-locale", value_name = "LANG")]
     pub csv_locale: Option<String>,
+}
+
+/// A file or folder a flag names: one that is not there is a mistake, and
+/// the document would open without what it was to hold.
+fn existing(path: &str) -> std::result::Result<PathBuf, String> {
+    std::fs::metadata(path).map_err(|e| e.to_string())?;
+    Ok(path.into())
 }
 
 /// `--pdf-mode`: the host's [`PdfOpenMode`].

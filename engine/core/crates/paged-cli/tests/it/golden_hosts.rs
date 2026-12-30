@@ -1231,6 +1231,25 @@ fn preflight() {
     fx.write("typo.json", r#"{ "bleed": 0 }"#);
     fx.run(&["preflight", "blank.paged", "--spec", "typo.json"])
         .code(1);
+    // The design checks: a picture without an alternative text, text too
+    // small to read.
+    fx.placed("placed.paged");
+    let story = fx.run(&["query", "placed.paged", "story"]).code(0).stdout;
+    let story = story.trim().trim_start_matches("story:");
+    let small = format!("storyRange:{story}@0..5");
+    let set = [
+        "set",
+        "placed.paged",
+        &small,
+        "characterFontSize",
+        "4",
+        "-o",
+        "design.paged",
+    ];
+    fx.run(&set).code(0);
+    fx.run(&["preflight", "design.paged", "--profile", "design"])
+        .code(0)
+        .golden("paged preflight", "design");
     // A finished PDF is read back.
     fx.run(&["export", "blank.paged", "-o", "blank.pdf"])
         .code(0);

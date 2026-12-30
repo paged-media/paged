@@ -149,6 +149,9 @@ impl OpenOptionsExt for OpenOptions {
         // (engine ADR 1331); the first file of a (family, style) wins.
         let registry = crate::fonts::shared();
         let mut entries: Vec<FontEntry> = Vec::new();
+        for path in &self.fonts {
+            std::fs::metadata(path).io_context(|| format!("read fonts {}", path.display()))?;
+        }
         for path in listed_files(&self.fonts) {
             let Some((family, style, bytes)) = registry.named_face(&path) else {
                 continue;

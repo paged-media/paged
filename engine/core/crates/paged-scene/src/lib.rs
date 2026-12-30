@@ -75,6 +75,7 @@ pub struct Document {
     /// Master spreads, indexed by their `Self` id (e.g.
     /// `MasterSpread/uad`). Pages reference these via
     /// `Page::applied_master`.
+    #[serde(serialize_with = "paged_model::order::sorted")]
     pub master_spreads: HashMap<String, ParsedMasterSpread>,
     /// `(spread_idx, frame_idx)` of the `TextFrame` that hosts each story,
     /// keyed by its `ParentStory` id (the last such frame in document

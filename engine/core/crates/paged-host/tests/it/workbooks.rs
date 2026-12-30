@@ -157,6 +157,27 @@ fn a_workbook_opens_by_its_content_and_is_written_back() {
 
 /// The document is the editor's: its table is found and refreshed there by
 /// what its frame says of it and the content kept under that hash.
+/// `CELL("filename")` answers this name, and the editor's panel shows it.
+#[test]
+fn a_workbook_under_another_kind_s_name_is_called_by_what_it_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = std::fs::read(workbook("02-formulas.xlsx")).unwrap();
+    for (file, called) in [
+        ("report.paged", "report.xlsx"),
+        ("report", "report.xlsx"),
+        ("Report 3.XLSX", "Report 3.XLSX"),
+        ("report.xlsm", "report.xlsm"),
+    ] {
+        let path = dir.path().join(file);
+        std::fs::write(&path, &bytes).unwrap();
+        let mut app = app();
+        let doc = open(&mut app, &path);
+        let model = app.session(doc).unwrap().model().unwrap();
+        let name = model.paged_part("paged/media.paged.sheet/workbook.name");
+        assert_eq!(name, Some(called.as_bytes()), "{file}");
+    }
+}
+
 #[test]
 fn a_placed_table_says_what_it_shows() {
     let mut app = app();

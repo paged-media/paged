@@ -33,6 +33,10 @@
 //! The luminance, saturation and hue transforms (`lumMod`, `satOff`, …) work
 //! in HSL ([`rgb_to_hsl`], [`hsl_to_rgb`]). Channels are 0–1 floats; hue is a
 //! fraction of a turn.
+//!
+//! The transfer curve calls `libm`, not `f32::powf`: that one is the operating
+//! system's natively and Rust's in wasm, and the two differ in the last digit,
+//! so a page's digest would depend on the machine (engine ADR 1542).
 
 /// [`srgb_to_linear`] in single precision: the engine's paint pipeline
 /// (`paged_color::math` re-exports it).
@@ -40,7 +44,7 @@ pub fn srgb_to_linear_f32(c: f32) -> f32 {
     if c <= 0.040_45 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        libm::powf((c + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -51,7 +55,7 @@ pub fn linear_to_srgb_f32(c: f32) -> f32 {
     if c <= 0.003_130_8 {
         c.max(0.0) * 12.92
     } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
+        1.055 * libm::powf(c, 1.0 / 2.4) - 0.055
     }
 }
 
@@ -60,7 +64,7 @@ pub fn srgb_to_linear(c: f64) -> f64 {
     if c <= 0.04045 {
         c / 12.92
     } else {
-        ((c + 0.055) / 1.055).powf(2.4)
+        libm::pow((c + 0.055) / 1.055, 2.4)
     }
 }
 
@@ -69,7 +73,7 @@ pub fn linear_to_srgb(c: f64) -> f64 {
     if c <= 0.003_130_8 {
         c * 12.92
     } else {
-        1.055 * c.powf(1.0 / 2.4) - 0.055
+        1.055 * libm::pow(c, 1.0 / 2.4) - 0.055
     }
 }
 

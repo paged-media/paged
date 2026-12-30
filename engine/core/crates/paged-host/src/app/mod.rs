@@ -604,16 +604,26 @@ impl App {
 
     /// A script's open options with their paths mapped from the sandbox: a
     /// relative one starts at its root, as the document's own path does and
-    /// as the command line's options do in its working folder.
+    /// as the command line's options do in its working folder. Fonts and
+    /// folders that are not there are refused, as the command line's flags
+    /// are: the document would open without them.
     fn native_options(&self, options: &OpenOptions) -> std::result::Result<OpenOptions, HostError> {
         let map = |p: &PathBuf| -> std::result::Result<PathBuf, HostError> {
             self.readable(&VPath::root().join(&p.to_string_lossy())?)
+        };
+        let existing = |p: &PathBuf| -> std::result::Result<PathBuf, HostError> {
+            let native = map(p)?;
+            if native.exists() {
+                return Ok(native);
+            }
+            let missing = format!("{}: no such file or folder", p.display());
+            Err(HostError::new(HostErrorKind::NotFound, missing))
         };
         let mut out = options.clone();
         out.fonts = options
             .fonts
             .iter()
-            .map(map)
+            .map(existing)
             .collect::<std::result::Result<_, _>>()?;
         out.font = options.font.as_ref().map(map).transpose()?;
         out.font_family = options
@@ -634,12 +644,12 @@ impl App {
         out.font_folders = options
             .font_folders
             .iter()
-            .map(map)
+            .map(existing)
             .collect::<std::result::Result<_, _>>()?;
         out.link_folders = options
             .link_folders
             .iter()
-            .map(map)
+            .map(existing)
             .collect::<std::result::Result<_, _>>()?;
         // A map's FROM is how links are spelled (any machine's path); its
         // TO is a folder of the sandbox.

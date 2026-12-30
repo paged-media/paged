@@ -81,8 +81,8 @@ import {
 } from "./native";
 import { BIN, CliError, EXIT } from "./errors";
 
-/** `import`: a file a loaded module's importer opens (.docx, .pptx, .pdf,
- *  .xlsx, .html, …), onto a new blank document. */
+/** `import`: a file a loaded plug-in's importer opens, onto a new blank
+ *  document. What the engine opens itself never comes here. */
 export type DocFormat = "paged" | "idml" | "import";
 
 /** A format the native `paged` writes: `pdf`, `idml` or `paged`, with or

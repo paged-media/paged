@@ -57,7 +57,7 @@ pub mod live_shape;
 pub mod media;
 pub mod mesh;
 mod nesting;
-mod order;
+pub mod order;
 pub mod otf_tags;
 pub mod pattern;
 pub mod preferences;

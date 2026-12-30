@@ -38,12 +38,15 @@ npx paged inspect brochure.idml --json
 ```
 
 `paged` is the engine's own command line (`engine/core/crates/paged-cli` in the repository),
-compiled for your platform: it opens IDML and `.paged`, authors through the `paged.*`
-scripting API the editor runs, renders what the editor renders, exports IDML, `.paged` and
-PDF (PDF/X-4, PDF/X-1a and X-3 with transparency flattened, marks, bookmarks, tagged PDF,
-comments), packages a document with its links and
-fonts, reads and applies data bindings, fills templates, answers the engine's diagnostic
-questions, and serves the engine over MCP (`paged mcp`) or HTTP (`paged engine-serve`).
+compiled for your platform. It opens IDML and `.paged`, and the files of other applications as
+documents: PowerPoint, Word, RTF and OpenDocument text, workbooks and CSV, PDF and Illustrator,
+HTML, and pictures (`paged --help` lists the extensions; a file is known by its content). It
+authors through the `paged.*` scripting API the editor runs, renders what the editor renders
+(PNG, JPEG, SVG and more), exports PDF (PDF/X-4, PDF/X-1a and X-3 with transparency flattened,
+marks, bookmarks, tagged PDF, comments), IDML, `.paged`, PowerPoint, Word and Excel, packages a
+document with its links and fonts, runs the preflight, reads and applies data bindings, fills
+templates, answers the engine's diagnostic questions, and serves the engine over MCP
+(`paged mcp`) or HTTP (`paged serve`).
 `paged --help` lists the commands, `paged <command> --help` a command's options; the
 reference is generated from the same command tree (`cli.json`).
 
@@ -57,6 +60,27 @@ PDF/X, `--cmyk-profile <file.icc|name>` gives the CMYK working space and output 
 
 ```sh
 npx paged export brochure.idml -o print.pdf --standard pdfx4 --cmyk-profile CoatedFOGRA39.icc
+```
+
+`--profile` starts from a set of options: one of the engine's (`press`, `print`, `proof`,
+`screen`, …), or a file the editor's Export dialog saved, so the command line writes the PDF
+the dialog writes:
+
+```sh
+npx paged export brochure.idml -o print.pdf --profile house.json
+```
+
+### Any operation, any module's command
+
+`paged invoke` applies one operation: the engine's by its tag, or a module's command by its id.
+`paged ops` lists both, with the reason where a command needs the open editor. An argument that
+is a file's bytes is written `"@path"`; bytes a command answers go to `--result-out`:
+
+```sh
+npx paged ops
+npx paged invoke deck.paged alignItems \
+  '{"items":[{"kind":"rectangle","id":"u1"},{"kind":"rectangle","id":"u2"}],"align":"left"}' -o aligned.paged
+npx paged invoke prices.paged media.paged.data.apply '{"record":0}' -o filled.paged
 ```
 
 ### One package per platform
@@ -93,7 +117,7 @@ Claude Code or any MCP client, with nothing deployed:
 ```
 
 It serves a library of documents on disk (`--library <dir>`, default `$PAGED_LIBRARY`, else
-`~/.paged/library`; `paged library import` and `paged library list` manage it), each a
+`~/.paged/library`), each a
 repository of versions and branches (`list_documents`, `describe_document`, `read_part`,
 `history`, `diff`, `create_branch`, `commit_parts`, `propose_change`, `list_changes`,
 `download_link`); the engine run here (`open_document`, `run_script` with `paged.*`
@@ -101,8 +125,14 @@ scripts, `render_page` as a PNG, `save_document`); a new document with a blank p
 given size (`create_document`) and the open document written to a PDF, IDML or `.paged` file
 in the library's `exports/` folder (`export_document`); and `lookup_api` over the capability
 catalog. `--role author|editor|filler|viewer` sets who the agent works as in a template
-(default `editor`); only whoever starts the server chooses it. An agent's writes land on `agent/<run>/…` branches with provenance, for the
-library's owner to merge.
+(default `editor`); only whoever starts the server chooses it. Nothing is fetched from the
+network, except pictures of a data apply from an origin named with `--allow-origin`. An agent's
+writes land on `agent/<run>/…` branches with provenance, for the library's owner to merge.
+
+`paged library` manages the same library: `import` opens a file into it, `list` shows the
+documents and their heads, and `clone`, `pull` and `push` exchange versions with a paged.server
+(its token is `$PAGED_SERVER_TOKEN`). Only what the other side lacks travels, and a version
+neither side knows of is never overwritten.
 
 ## `paged-node`: the Node command line, for plugins
 

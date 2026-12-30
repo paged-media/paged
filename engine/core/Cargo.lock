@@ -4824,6 +4824,9 @@ dependencies = [
 [[package]]
 name = "paged-colour-math"
 version = "0.0.0"
+dependencies = [
+ "libm",
+]
 
 [[package]]
 name = "paged-compat-ids-census"
@@ -5756,6 +5759,7 @@ dependencies = [
  "paged-action",
  "paged-canvas",
  "paged-data-barcode",
+ "paged-fmt",
  "paged-gen",
  "paged-host-api",
  "paged-introspect",

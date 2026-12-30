@@ -212,9 +212,11 @@ impl LocalHost {
         })
     }
 
-    fn file(&self, ext: &str) -> PathBuf {
-        let _ = std::fs::create_dir_all(&self.scratch);
-        self.scratch.join(format!("{}-{}.{ext}", self.run, now()))
+    /// The file `name` in a folder of its own.
+    fn file(&self, name: &str) -> PathBuf {
+        let folder = self.scratch.join(format!("{}-{}", self.run, now()));
+        let _ = std::fs::create_dir_all(&folder);
+        folder.join(name)
     }
 
     fn store_tool(&self, tool: &str, args: &Value) -> Outcome {
@@ -369,7 +371,8 @@ impl LocalHost {
         version: Hash,
         reference: String,
     ) -> anyhow::Result<Value> {
-        let path = self.file("paged");
+        // A reader names the document it makes after its file.
+        let path = self.file(&format!("{name}.paged"));
         paged_host::write_whole(&path, bytes)?;
         let own = self
             .lib
@@ -383,7 +386,7 @@ impl LocalHost {
                 ..OpenOptions::default()
             },
         );
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir_all(path.with_file_name(""));
         let doc = doc?;
         let before = self.opened.borrow_mut().replace(Opened {
             document: name.to_string(),
@@ -430,7 +433,7 @@ impl LocalHost {
             "run_script" => self.run_script(app, args["source"].as_str().unwrap_or("")),
             "render_page" => {
                 let doc = self.current()?;
-                let path = self.file("png");
+                let path = self.file("page.png");
                 let page = args["page"].as_u64().unwrap_or(1).to_string();
                 app.render_file(
                     doc,
@@ -444,7 +447,7 @@ impl LocalHost {
                     |_| {},
                 )?;
                 let png = std::fs::read(&path)?;
-                let _ = std::fs::remove_file(&path);
+                let _ = std::fs::remove_dir_all(path.with_file_name(""));
                 let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png);
                 let mut content = vec![Content::Image {
                     data,

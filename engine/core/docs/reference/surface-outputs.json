@@ -1,0 +1,210 @@
+{
+  "files": [
+    "basic.idml",
+    "data.paged",
+    "charts.pptx",
+    "structure.docx",
+    "formulas.xlsx"
+  ],
+  "forms": [
+    "pdf",
+    "png",
+    "svg",
+    "paged",
+    "idml",
+    "source",
+    "package",
+    "preflight",
+    "digest"
+  ],
+  "reference": "paged",
+  "surfaces": {
+    "paged jobs": {
+      "digest": {
+        "is": "none",
+        "why": "through a script: `paged.digest()`"
+      },
+      "idml": "same",
+      "package": "same",
+      "paged": "same",
+      "pdf": "same",
+      "png": "same",
+      "preflight": "same",
+      "source": "same",
+      "svg": "same"
+    },
+    "paged mcp": {
+      "digest": {
+        "is": "none",
+        "why": "through a script: `paged.digest()`"
+      },
+      "idml": {
+        "is": "same parts",
+        "why": "the library keeps a document as its parts, each once, and zips them again"
+      },
+      "package": {
+        "is": "same parts",
+        "why": "the library keeps a document as its parts, each once, and zips them again"
+      },
+      "paged": {
+        "is": "same parts",
+        "why": "the library keeps a document as its parts, each once, and zips them again"
+      },
+      "pdf": "same",
+      "png": "same",
+      "preflight": "same",
+      "source": {
+        "is": "same parts",
+        "why": "the library keeps a document as its parts, each once, and zips them again"
+      },
+      "svg": "same"
+    },
+    "paged script": {
+      "digest": "same",
+      "idml": "same",
+      "package": "same",
+      "paged": "same",
+      "pdf": "same",
+      "png": "same",
+      "preflight": "same",
+      "source": "same",
+      "svg": "same"
+    },
+    "paged serve": {
+      "digest": {
+        "is": "none",
+        "why": "through a script: `paged.digest()`"
+      },
+      "idml": "same",
+      "package": "same",
+      "paged": "same",
+      "pdf": "same",
+      "png": "same",
+      "preflight": "same",
+      "source": "same",
+      "svg": "same"
+    },
+    "paged session": {
+      "digest": "same",
+      "idml": "same",
+      "package": {
+        "is": "none",
+        "why": "through a script: `doc.package()`"
+      },
+      "paged": "same",
+      "pdf": "same",
+      "png": "same",
+      "preflight": {
+        "is": "none",
+        "why": "through a script: `doc.preflight()`"
+      },
+      "source": "same",
+      "svg": "same"
+    },
+    "editor": {
+      "pdf": {
+        "is": "same objects",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "png": {
+        "is": "same pixels",
+        "why": "the canvas's PNG has an alpha channel, opaque throughout"
+      },
+      "svg": "same",
+      "paged": {
+        "is": "same parts",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "idml": {
+        "is": "same parts",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "source": {
+        "is": "none",
+        "why": "written by the module's bundle, on the code `paged` links; held to it by the bundles' own tests"
+      },
+      "package": {
+        "is": "same parts",
+        "why": "the browser's build has another deflate: the same parts, packed otherwise"
+      },
+      "preflight": {
+        "is": "same findings",
+        "why": "without a disk: a link's modification is not checked, and the face that stands in for a missing one is not named"
+      },
+      "digest": "same"
+    },
+    "paged-node": {
+      "pdf": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "png": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "svg": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "paged": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "idml": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "source": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "package": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "preflight": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      },
+      "digest": {
+        "is": "same",
+        "why": "it starts `paged`; a plug-in's run hands it the `.paged`"
+      }
+    },
+    "viewer": {
+      "pdf": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "png": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "svg": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "paged": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "idml": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "source": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "package": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "preflight": {
+        "is": "none",
+        "why": "the viewer shows a document and writes none"
+      },
+      "digest": "same"
+    }
+  }
+}

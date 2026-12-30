@@ -44,7 +44,8 @@
 //! - `{"cmd":"load","path":"<file.idml|.paged>"}` — optionally with
 //!   `fonts:["dir"]`, `fontFamily:["Name[/Style]=path"]`, `cmykProfile:"name|path"`
 //! - `{"cmd":"new-blank","width":612,"height":792}` — same three optional fields
-//!   plus `defaultFont:"path"` — the fallback face, which core does not ship
+//!   plus `defaultFont:"path"`, the fallback face in place of the bundled one, or
+//!   `noDefaultFont:true` for none
 //! - `{"cmd":"register-font","family":"Inter","style":null,"path":"…"}`
 //! - `{"cmd":"register-color-profile","name":"Coated FOGRA39","path":"…"}`
 //! - `{"cmd":"run-script","source":"<js>"}` → `{ok, result:ScriptResult}`
@@ -108,23 +109,8 @@ enum Request {
     #[serde(rename_all = "camelCase")]
     Load {
         path: String,
-        /// Font files or directories, as `paged --fonts`. Additive to
-        /// anything `register-font` already put in the registry.
-        #[serde(default)]
-        fonts: Vec<String>,
-        /// `"Family[/Style]=path"`, as `paged --font-family`.
-        #[serde(default)]
-        font_family: Vec<String>,
-        /// A profile file path, or a name resolved against the host's
-        /// installed profiles.
-        #[serde(default)]
-        cmyk_profile: Option<String>,
-        /// Fallback face for text that names a family nothing answers
-        /// for. Core ships none, so a document that names no font at
-        /// all — everything a script authors from blank — shapes zero
-        /// glyphs without this.
-        #[serde(default)]
-        default_font: Option<String>,
+        #[serde(flatten)]
+        assets: Assets,
         /// How a PDF opens as a document, as `paged.open`'s `pdf`.
         #[serde(default)]
         pdf: PdfOpenOptions,
@@ -133,14 +119,8 @@ enum Request {
     NewBlank {
         width: f32,
         height: f32,
-        #[serde(default)]
-        fonts: Vec<String>,
-        #[serde(default)]
-        font_family: Vec<String>,
-        #[serde(default)]
-        cmyk_profile: Option<String>,
-        #[serde(default)]
-        default_font: Option<String>,
+        #[serde(flatten)]
+        assets: Assets,
     },
     /// Add one face to the registry. Takes effect on the NEXT `load` /
     /// `new-blank`: the registry seeds shaping at load, so registering
@@ -199,6 +179,26 @@ enum Request {
         options: Option<Box<paged_host::PdfExportOptions>>,
     },
     Quit,
+}
+
+/// The faces and the profile a document is opened with.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Assets {
+    /// Font files or directories, as `paged --fonts`. Additive to
+    /// anything `register-font` already put in the registry.
+    fonts: Vec<String>,
+    /// `"Family[/Style]=path"`, as `paged --font-family`.
+    font_family: Vec<String>,
+    /// A profile file path, or a name resolved against the host's
+    /// installed profiles.
+    cmyk_profile: Option<String>,
+    /// Fallback face for text that names a family nothing answers for, as
+    /// `paged --font`. Absent, the bundled face stands in, as on every
+    /// surface.
+    default_font: Option<String>,
+    /// No fallback face, as `paged --no-default-font`.
+    no_default_font: bool,
 }
 
 /// 96 dpi ≈ on-screen thumbnail density; the agent's visual oracle does
@@ -300,12 +300,7 @@ impl Live {
         Ok(Live {
             app,
             doc: None,
-            // The protocol's fallback face is `defaultFont`, the caller's
-            // to give (its docs say so): no bundled face stands in here.
-            pending: OpenOptions {
-                no_default_font: true,
-                ..OpenOptions::default()
-            },
+            pending: OpenOptions::default(),
         })
     }
 
@@ -331,22 +326,17 @@ impl Live {
 
     /// The flags for this load: the ones that arrived as `register-*`
     /// commands, plus the ones on the request itself.
-    fn options(
-        &self,
-        fonts: &[String],
-        font_family: &[String],
-        cmyk_profile: Option<&str>,
-        default_font: Option<&str>,
-    ) -> OpenOptions {
+    fn options(&self, assets: Assets) -> OpenOptions {
         let mut opts = self.pending.clone();
         opts.fonts
-            .extend(fonts.iter().map(std::path::PathBuf::from));
-        opts.font_family.extend(font_family.iter().cloned());
-        if let Some(p) = default_font {
+            .extend(assets.fonts.iter().map(std::path::PathBuf::from));
+        opts.font_family.extend(assets.font_family);
+        if let Some(p) = assets.default_font {
             opts.font = Some(p.into());
         }
-        if let Some(p) = cmyk_profile {
-            opts.cmyk_profile = Some(p.to_string());
+        opts.no_default_font |= assets.no_default_font;
+        if let Some(p) = assets.cmyk_profile {
+            opts.cmyk_profile = Some(p);
         }
         opts
     }
@@ -380,22 +370,10 @@ pub fn digest_payload(session: &mut paged_host::DocSession) -> Result<Value> {
 
 fn handle(live: &mut Live, req: Request) -> Result<Value> {
     match req {
-        Request::Load {
-            path,
-            fonts,
-            font_family,
-            cmyk_profile,
-            default_font,
-            pdf,
-        } => {
+        Request::Load { path, assets, pdf } => {
             let opts = OpenOptions {
                 pdf,
-                ..live.options(
-                    &fonts,
-                    &font_family,
-                    cmyk_profile.as_deref(),
-                    default_font.as_deref(),
-                )
+                ..live.options(assets)
             };
             let doc = live.app.open_file(std::path::Path::new(&path), &opts)?;
             let page_ids = live.take(doc)?;
@@ -409,17 +387,9 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
         Request::NewBlank {
             width,
             height,
-            fonts,
-            font_family,
-            cmyk_profile,
-            default_font,
+            assets,
         } => {
-            let opts = live.options(
-                &fonts,
-                &font_family,
-                cmyk_profile.as_deref(),
-                default_font.as_deref(),
-            );
+            let opts = live.options(assets);
             let spec = NewDocument {
                 width_pt: width,
                 height_pt: height,

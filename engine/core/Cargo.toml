@@ -495,6 +495,36 @@ opt-level = "s"
 [profile.wasm-release.package.paged-ps]
 opt-level = "s"
 
+# Export and import, a merge, a script's text: each once at a person's request.
+[profile.wasm-release.package.idml-export]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-merge]
+opt-level = "s"
+
+[profile.wasm-release.package.usvg]
+opt-level = "s"
+
+[profile.wasm-release.package.write-fonts]
+opt-level = "s"
+
+[profile.wasm-release.package.boa_ast]
+opt-level = "s"
+
+[profile.wasm-release.package.boa_parser]
+opt-level = "s"
+
+[profile.wasm-release.package.regress]
+opt-level = "s"
+
+[profile.wasm-release.package.paged-script]
+opt-level = "s"
+
+# The messages: their readers and writers are most of its code, and one
+# message is small.
+[profile.wasm-release.package.paged-wire]
+opt-level = "s"
+
 # With the container code, whose zip reader and writer are generic: they are
 # compiled in the crate that uses them.
 [profile.wasm-release.package.paged-ocf]
@@ -542,15 +572,50 @@ opt-level = "s"
 [profile.wasm-image.package.zune-jpegxl]
 opt-level = "s"
 
-# The shipped paged.draw wasm (modules/draw/scripts/build-wasm.sh): size first,
-# and no unwinding. A profile applies to the whole build, so it is named, and the
-# module's script selects it.
+# The shipped paged.data wasm (modules/data/scripts/build-wasm.sh).
 [profile.wasm-data]
 inherits = "release"
 opt-level = "s"
 lto = true
 codegen-units = 1
 
+# The workbook reader and its calculation run once, when a file is taken in.
+[profile.wasm-data.package.dml-chart]
+opt-level = "z"
+
+[profile.wasm-data.package.paged-ooxml]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-calc]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-chart]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-core]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-file]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-fn]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-format]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-lower]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-parser]
+opt-level = "z"
+
+[profile.wasm-data.package.sheet-xlsx]
+opt-level = "z"
+
+# The shipped paged.draw wasm (modules/draw/scripts/build-wasm.sh): size first,
+# and no unwinding. A profile applies to the whole build, so it is named, and the
+# module's script selects it.
 [profile.wasm-draw]
 inherits = "release"
 opt-level = "z"

@@ -113,6 +113,22 @@ fn delimiter(name: &str) -> Option<Option<char>> {
     }
 }
 
+/// What the workbook `path` is called: its own name; one that a file of
+/// another kind has, or none, gets the extension its content says.
+fn workbook_name(path: &Path, kind: Option<DocumentFile>) -> String {
+    let own = path.file_name().unwrap_or_default().to_string_lossy();
+    let (known, extension): (&[&str], &str) = match kind {
+        Some(DocumentFile::Workbook) => (&["xlsx", "xlsm", "xltx", "xltm"], "xlsx"),
+        Some(DocumentFile::OpenWorkbook) => (&["ods", "ots"], "ods"),
+        _ => return own.into_owned(),
+    };
+    if known.contains(&crate::link::extension(path).as_str()) {
+        return own.into_owned();
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    format!("{stem}.{extension}")
+}
+
 /// The clock, in ms since 1970. A workbook's `TODAY()` is the day in UTC, as
 /// the data language's is.
 fn clock_ms() -> f64 {
@@ -125,10 +141,11 @@ impl Workbook {
     /// dates in the language `locale`.
     pub(crate) fn read(bytes: &[u8], name: &str, locale: Option<&str>) -> Result<Workbook> {
         let path = Path::new(name);
-        let file = path.file_name().unwrap_or_default().to_string_lossy();
+        let kind = document_file(bytes);
+        let file = workbook_name(path, kind);
         let ms = clock_ms();
         let now = SheetSession::serial_at(ms);
-        let read = match document_file(bytes) {
+        let read = match kind {
             Some(DocumentFile::Workbook) => {
                 SheetSession::load_xlsx_at(bytes, now).map(|s| (s, Some(bytes.to_vec())))
             }
@@ -155,7 +172,7 @@ impl Workbook {
         };
         Ok(Workbook {
             session,
-            name: file.into_owned(),
+            name: file,
             bytes,
         })
     }

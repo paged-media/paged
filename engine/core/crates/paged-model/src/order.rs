@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde::Serialize;
 
-pub(crate) fn sorted<S: serde::Serializer, V: Serialize>(
+pub fn sorted<S: serde::Serializer, V: Serialize>(
     map: &HashMap<String, V>,
     s: S,
 ) -> Result<S::Ok, S::Error> {

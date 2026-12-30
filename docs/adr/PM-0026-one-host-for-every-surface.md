@@ -23,8 +23,10 @@ JavaScript only. The same job came out differently from two doors, or was missin
    TypeScript version of something the engine does is removed, not kept in step.
 4. **Options have one type and one spelling.** An unknown option is refused.
 5. **A surface that lacks a capability says so**, in its report, until it has it.
-6. **Checked mechanically**: a table of capability × surface runs on shared fixtures and compares
-   bytes or digests. An empty cell needs a recorded reason.
+6. **Checked mechanically**: a table of surface × form runs on shared files and compares bytes
+   ([surface-outputs.json](../../engine/core/docs/reference/surface-outputs.json); how, in
+   [surface-parity.md](../development/surface-parity.md)). A cell that is not `same` needs a
+   recorded reason.
 7. **What stays in the user interface:** tools, handles, panels, previews of a gesture. A command
    that writes to the document is an engine operation with a `paged.*` name.
 
@@ -37,4 +39,4 @@ JavaScript only. The same job came out differently from two doors, or was missin
 | Editor | the engine in a worker | composites, find and replace, presets and checks from the engine |
 | Viewer | the engine session, held to `paged render` by page digest (engine ADR 1525) | none known |
 | Modules' files and operations | JavaScript bundles | readers, writers and actions in crates the host links |
-| `apps/server` | the engine lane of ADR 953 | the shared store tools |
+| `apps/server` | the engine lane of ADR 953; the store tools of `paged mcp` (engine ADR 1524) | none known |

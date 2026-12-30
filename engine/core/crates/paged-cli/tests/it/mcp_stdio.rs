@@ -44,6 +44,7 @@ impl Mcp {
             .args(["mcp", "--library"])
             .arg(library)
             .args(args)
+            .env("HOME", library)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

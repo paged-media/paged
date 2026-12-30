@@ -333,14 +333,15 @@ own binary delegating to the same module, so its two live consumers
 (editor-server's automation lane and the docs scripting gate) are
 untouched.
 
-The additions are **additive**: a host that sends none of them sees the
-protocol it always saw.
+The additions are **additive**: a host that sends none of them speaks the
+protocol it always spoke.
 
 ```jsonc
 {"cmd":"load","path":"doc.paged",
  "fonts":["corpus/fonts"],                  // directories or files
  "fontFamily":["Inter/Bold=/path/Bold.ttf"],
- "defaultFont":"corpus/fonts/Inter.ttf",    // the fallback face
+ "defaultFont":"corpus/fonts/Other.ttf",    // the fallback face, in place of the bundled one
+ "noDefaultFont":false,                     // true: text no face answers for is not set
  "cmykProfile":"Coated FOGRA39 (ISO 12647-2:2004)",
  "pdf":{"mode":"image","maxPages":3,"comments":false}}  // how a PDF opens
 
@@ -351,10 +352,9 @@ protocol it always saw.
 {"cmd":"render","page":0,"dpi":96,"out":"p.png","backend":"cpu"}
 ```
 
-They exist because a session built on `CanvasOptions::default()` has no
-fonts and no colour management — so it shapes no glyphs and converts
-CMYK naively, which is exactly how the headless lane and the editor came
-to disagree.
+Without any of them a document opens as `paged` opens it: text no face
+answers for is set in the bundled face (Inter), and the document's own
+profile is used when it is found.
 
 Three behaviours worth knowing:
 

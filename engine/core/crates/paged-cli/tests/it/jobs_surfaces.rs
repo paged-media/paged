@@ -43,9 +43,9 @@ use crate::ids_surfaces::{
 };
 
 /// The job server, killed when dropped.
-struct JobServer {
+pub(crate) struct JobServer {
     child: Child,
-    port: u16,
+    pub(crate) port: u16,
     _store: tempfile::TempDir,
 }
 
@@ -56,7 +56,7 @@ impl Drop for JobServer {
     }
 }
 
-fn job_server(stub: &Stub) -> JobServer {
+pub(crate) fn job_server(stub: &Stub) -> JobServer {
     let port = free_port();
     let store = tempfile::tempdir().unwrap();
     let child = Command::new(env!("CARGO_BIN_EXE_paged"))
@@ -68,6 +68,7 @@ fn job_server(stub: &Stub) -> JobServer {
         .arg(store.path())
         .arg("--fonts")
         .arg(open_sans())
+        .env("HOME", store.path())
         .env_remove("PAGED_API_KEYS")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -87,7 +88,7 @@ fn job_server(stub: &Stub) -> JobServer {
 }
 
 /// One exchange on a connection of its own: the status and the body.
-fn http(port: u16, method: &str, target: &str, body: Option<&Value>) -> (u16, Vec<u8>) {
+pub(crate) fn http(port: u16, method: &str, target: &str, body: Option<&Value>) -> (u16, Vec<u8>) {
     let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) else {
         return (0, Vec::new());
     };
@@ -139,18 +140,18 @@ fn dechunk(mut raw: &[u8]) -> Vec<u8> {
     }
 }
 
-fn json_of(body: &[u8]) -> Value {
+pub(crate) fn json_of(body: &[u8]) -> Value {
     serde_json::from_slice(body)
         .unwrap_or_else(|e| panic!("not JSON ({e}): {}", String::from_utf8_lossy(body)))
 }
 
 /// The path and query of an absolute URL of the server.
-fn local(url: &str) -> &str {
+pub(crate) fn local(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     rest.find('/').map_or("/", |i| &rest[i..])
 }
 
-fn poll(port: u16, target: &str, done: impl Fn(&Value) -> bool) -> Value {
+pub(crate) fn poll(port: u16, target: &str, done: impl Fn(&Value) -> bool) -> Value {
     let deadline = Instant::now() + Duration::from_secs(180);
     loop {
         let (status, body) = http(port, "GET", target, None);

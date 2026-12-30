@@ -23,9 +23,11 @@
 //! port). Stateless: each call brings the working document and takes back
 //! what the engine made of it, so any instance can answer any call.
 //!
-//! `POST /run` with JSON `{file, template?, script?, render?: {page, dpi?},
+//! `POST /run` with JSON `{file, name?, template?, script?, render?: {page, dpi?},
 //! export?, cmykProfile?, reports?}`: `file` is the document (any file
-//! Paged opens) as base64; the engine loads it, fills the
+//! Paged opens) as base64 and `name` what it is called (`brochure.idml`; a
+//! package's files are named by it, and a CSV file is known by it); the engine
+//! loads it, fills the
 //! template's fields, runs the script, renders a page (1-based) and/or
 //! exports, and
 //! answers `{output, error, png?, file?, format?, files?, links?, fonts?}` with bytes as
@@ -261,20 +263,31 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             ),
             Some(one) => (vec![export_ask(one)?], false),
         };
-        let ext = if bytes.starts_with(b"PK") {
-            "paged"
-        } else {
-            "idml"
+        // What the call says the document is called: its title and the files
+        // of a package are named by it.
+        let name = match call.get("name").filter(|n| !n.is_null()) {
+            None if bytes.starts_with(b"PK") => "in.paged",
+            None => "in.idml",
+            Some(name) => name
+                .as_str()
+                .filter(|n| plain_path(n) && !n.contains('/') && *n != OWN)
+                .ok_or_else(|| BadCall(format!("`name`: {name} is not a plain file name")))?,
         };
-        let input = scratch.join(format!("in.{ext}"));
+        if call["files"].get(name).is_some() {
+            return Err(BadCall(format!("`files`: {name:?} is the document's name")).into());
+        }
+        let input = scratch.join(name);
         std::fs::write(&input, bytes)?;
+        // What the call itself writes, apart from the document's files.
+        let own = scratch.join(OWN);
+        std::fs::create_dir(&own)?;
         // The call's own CMYK profile wins over the server's for this call.
         let mut call_assets = assets.clone();
         if let Some(icc) = call.get("cmykProfile").filter(|v| !v.is_null()) {
             let icc = icc
                 .as_str()
                 .ok_or_else(|| BadCall("`cmykProfile` is an ICC profile as base64".into()))?;
-            let path = scratch.join("output.icc");
+            let path = own.join("output.icc");
             std::fs::write(&path, call_cmyk_profile(icc)?)?;
             call_assets.cmyk_profile = Some(path.to_string_lossy().into_owned());
         }
@@ -370,7 +383,7 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
                 other => serde_json::from_value(other.clone())
                     .map_err(|e| BadCall(format!("`package`: {e}")))?,
             };
-            let folder = scratch.join("package");
+            let folder = own.join("package");
             app.package_folder(doc, &folder, &options)?;
             out["package"] = Value::Array(
                 folder_files(&folder)?
@@ -394,7 +407,7 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             let options: RenderOptions =
                 serde_json::from_value(given).map_err(|e| BadCall(format!("`render`: {e}")))?;
             let format = paged_host::render::image_format(&options, std::path::Path::new("page"))?;
-            let file = scratch.join(format!("page.{}", format.extension()));
+            let file = own.join(format!("page.{}", format.extension()));
             app.render_file(doc, &file, &options, |_| {})?;
             out[format.name()] = json!(b64().encode(std::fs::read(&file)?));
         }
@@ -428,6 +441,15 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
     result
 }
 
+/// The folder of a call's scratch directory the call itself writes into.
+const OWN: &str = ".run";
+
+/// A relative path of plain names: no `..`, nothing absolute.
+fn plain_path(path: &str) -> bool {
+    let plain = |s: &str| !s.is_empty() && s != "." && s != ".." && !s.contains('\\');
+    path.split('/').all(plain)
+}
+
 /// Write a call's `files` (`{path: base64}`) into its scratch directory: a
 /// path is relative, its segments plain names (no `..`, nothing absolute).
 fn write_files(scratch: &std::path::Path, files: Option<&Value>) -> Result<()> {
@@ -438,11 +460,7 @@ fn write_files(scratch: &std::path::Path, files: Option<&Value>) -> Result<()> {
         .as_object()
         .ok_or_else(|| BadCall("`files` is {path: base64}".into()))?;
     for (path, bytes) in files {
-        let plain = !path.is_empty()
-            && path
-                .split('/')
-                .all(|s| !s.is_empty() && s != "." && s != ".." && !s.contains('\\'));
-        if !plain {
+        if !plain_path(path) {
             return Err(BadCall(format!(
                 "`files`: {path:?} is not a relative path of plain names"
             ))

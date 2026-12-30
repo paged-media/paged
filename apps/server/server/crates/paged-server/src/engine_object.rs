@@ -195,6 +195,7 @@ impl DurableObject for EngineObject {
                 };
                 let mut call: Value = req.json().await?;
                 call["file"] = json!(b64().encode(self.working(&run, &meta).await?));
+                call["name"] = json!(format!("{}.paged", meta.document));
                 if call.get("script").is_some() {
                     call["export"] = json!(true);
                 }

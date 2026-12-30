@@ -1,0 +1,9 @@
+$ paged preflight design.paged --profile design
+--- exit: 0
+--- stdout
+preflight design: 0 error(s), 2 warning(s)
+warning	design.smallText	text is 4 pt, smaller than 8 pt (page 1, textFrame:u1)
+warning	design.altText	the picture placed-image.png has no alternative text (rectangle:u5)
+unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
+--- stderr
+(empty)
