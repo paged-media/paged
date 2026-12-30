@@ -31,6 +31,12 @@ repeated here.
   `paged.bakeWebFrame` turn a web frame into page items.
 - **Every surface:** an HTML file opens as a document, on pages of its `@page` size or A4, and `paged place`
   puts one into a frame. Pictures, stylesheets and fonts beside the file are stored with it.
+- **Every surface:** the image actions (convert, crop, resize, fit, adjust, greyscale, sharpen, info) run in
+  scripts and jobs, on the command line and over MCP, and so do the steps of a picture column in `paged data
+apply`, a merge and a publication. Removing a background still needs the editor.
+- **Every surface:** the layers, masks, adjustments and smart objects of a placed picture are read and written by
+  address, with the picture, the layers and the undo step the editor makes. What needs the graphics processor
+  (Develop, Dissolve) is refused with the reason.
 - **Command line:** `paged place` puts a Word, RTF or OpenDocument file into a frame's place, with the fonts it
   embeds. A document with text is written as a new Word file (`-o x.docx`).
 - **Every surface:** a picture is known by its content, whatever its name: JPEG, PNG, TIFF, Photoshop, PDF,
@@ -115,6 +121,9 @@ render`, scripts, jobs, `/run`, MCP).
 - **PDF:** a page placed as artwork has its text as paragraphs, not a frame per line; placed as pixels, it is
   transparent where the PDF paints nothing. The command `importPdf` has the modes `editable` and `image`.
 - **Editor:** overset text is an error in the live check. A new document's setup is no undo step.
+- **Image:** a layer edited by address, from a script or the properties panel, shows in its frame at once; without a
+  graphics processor it stayed as it was until the image was opened. A smart object can be turned, flipped and
+  cropped with its picture there.
 - **Fonts:** text set in the stand-in face is reported on every surface.
 - **A document's working profile** applies wherever it is opened, not only in the editor.
 - **PDF export:** about three times faster from the command line on a document with photographs
