@@ -43,6 +43,7 @@ export type {
   PathPointAddress,
   PathPointRole,
   PathfinderKind,
+  PlannedOutline,
   // Hit-testing.
   HitFilter,
   HitResult,

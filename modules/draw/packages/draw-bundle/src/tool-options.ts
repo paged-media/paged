@@ -486,7 +486,7 @@ export const LASSO_OPTIONS = defineToolOptions({
 });
 
 /** Reshape — how far along the path the drag reaches (pt; the cosine
- *  falloff of vector-geometry `reshapeTable`). */
+ *  falloff of the engine's `reshapePath`). */
 export const RESHAPE_OPTIONS = defineToolOptions({
   toolId: "media.paged.draw.tool.reshape",
   fields: [

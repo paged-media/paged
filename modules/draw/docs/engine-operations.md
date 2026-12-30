@@ -1,0 +1,125 @@
+# What a command of paged.draw is made of
+
+Every command, and who does the work ([ADR 379](adr/379-a-command-is-an-engine-operation.md)):
+
+- **an operation's name**: the command sends that one engine operation. The command line, scripts,
+  MCP, jobs and `/run` have the operation too.
+- **editor**: it opens a panel, turns something on for the screen, or changes the selection. It
+  changes no document.
+- **module**: it still reads the document and builds a batch here.
+
+The tools and object kinds are below the commands.
+
+## Paths
+
+| Command                                                            | Where the work is done                     |                                  |
+| ------------------------------------------------------------------ | ------------------------------------------ | -------------------------------- |
+| `reversePathDirection`                                             | `reversePath`                              |                                  |
+| `averageEndpoints`                                                 | `averageEndpoints`                         |                                  |
+| `joinEndpoints`                                                    | `joinPaths`                                |                                  |
+| `closePath`                                                        | `closePath`                                |                                  |
+| `makeCompoundPath`                                                 | `makeCompoundPath`                         |                                  |
+| `releaseCompoundPath`                                              | `releaseCompoundPath`                      |                                  |
+| `createOutlines`                                                   | `createOutlines`                           |                                  |
+| `knife`                                                            | `cutPathsAlong`                            |                                  |
+| `scissorsAt`                                                       | `cutPathAt`                                |                                  |
+| `pathErase`                                                        | `erasePathsAlong`                          |                                  |
+| `joinScrub`                                                        | `joinPathsAlong`                           |                                  |
+| `shapeBuild`                                                       | `buildShapes`                              |                                  |
+| `reshapeAt`                                                        | `reshapePath`                              |                                  |
+| `shaperStroke`                                                     | `insertPath`, `insertFrame`, `buildShapes` | the editor recognises the stroke |
+| `outlineStroke`, `offsetPath`, `simplifyPath`                      | the operation of its name                  |                                  |
+| `outlineStrokeOptions`, `offsetPathOptions`, `simplifyPathOptions` | editor                                     | opens Path Options               |
+| `expandAppearance`                                                 | `expandAppearance`                         |                                  |
+| `attachTextToPath`, `detachTextFromPath`                           | the operation of its name                  |                                  |
+
+## Shapes, gradients and brushes
+
+| Command                                                                                      | Where the work is done        |                                   |
+| -------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------- |
+| `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`                             | module                        | the shape as `insertPath`s        |
+| `insertArcOptions`, `insertSpiralOptions`, `insertRectGridOptions`, `insertPolarGridOptions` | editor                        | opens the shape's options         |
+| `insertFlare`                                                                                | module                        |                                   |
+| `insertFlareOptions`                                                                         | editor                        | opens the Flare options           |
+| `fillGradientLinear`, `fillGradientRadial`                                                   | `createGradient` and the fill | the ramp is a default, not a rule |
+| `applyBrush`, `removeBrush`, `newBrush`, `widthProfile`, `applyWidthProfile`                 | the stroke's properties       | one batch of property writes      |
+| `brushes`, `brushOptions`                                                                    | editor                        | opens a panel                     |
+
+## Distortion and perspective
+
+| Command                                                                                                                                                                                    | Where the work is done |                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- | ------------------------------------ |
+| `liquifyStroke`, `puppetWarp`                                                                                                                                                              | module                 |                                      |
+| `puppetWarpTool`, `envelopeMeshTool`                                                                                                                                                       | editor                 | picks a tool                         |
+| `envelopeMakeWithWarp`, `envelopeMakeWithMesh`, `envelopeMakeWithTopObject`                                                                                                                | module                 |                                      |
+| `envelopeEditContents`                                                                                                                                                                     | editor                 | turns the handles of the contents on |
+| `envelopeExpand`                                                                                                                                                                           | `expandAppearance`     |                                      |
+| `perspectiveShowGrid`, `perspectiveHideGrid`, `perspectiveLockGrid`, `perspectiveUnlockGrid`, `perspectiveOnePoint`, `perspectiveTwoPoint`, `perspectiveThreePoint`, `perspectiveSetPlane` | editor                 | the grid is a setting of the view    |
+| `attachToPerspective`, `releaseFromPerspective`, `moveOnPerspective`, `drawOnPerspective`                                                                                                  | module                 |                                      |
+
+## Recipes
+
+| Command                                                                                                                                                                       | Where the work is done |                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------ |
+| `makePatternFromSelection`, `editPatternField`, `deletePatternTiles`, `releasePatternField`, `savePatternSwatch`                                                              | module                 |                                                  |
+| `makeRadialRepeat`, `makeGridRepeat`, `makeMirrorRepeat`, `updateRepeat`, `expandRepeat`, `releaseRepeat`                                                                     | module                 |                                                  |
+| `blendSelected`, `updateBlend`, `replaceBlendSpine`, `reverseBlendSpine`, `reverseBlendFrontToBack`, `expandBlend`, `releaseBlend`                                            | module                 |                                                  |
+| `makeObjectsOnPath`, `updateObjectsOnPath`, `expandObjectsOnPath`, `releaseObjectsOnPath`                                                                                     | module                 |                                                  |
+| `makeLivePaintGroup`, `fillLivePaintFace`, `regenerateLivePaint`, `deleteLivePaintFace`, `releaseLivePaint`, `paintLivePaintEdge`, `setLivePaintGapSize`, `closeLivePaintGap` | module                 |                                                  |
+| `updateLinkedRecipes`                                                                                                                                                         | module                 |                                                  |
+| `openRecipeOptions`                                                                                                                                                           | editor                 | selects the sources and opens the recipe's panel |
+| `selectPatternTiles`, `selectRepeatInstances`, `selectBlendObjects`, `selectObjectsOnPath`, `selectLivePaintFaces`                                                            | editor                 | changes the selection                            |
+
+## Styles, symbols and colour
+
+| Command                                                                                                                                                                                                  | Where the work is done                   |               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------- |
+| `saveGraphicStyle`, `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`, `deleteGraphicStyle`, `importGraphicStyles`, `exportGraphicStyles`, `mergeGraphicStyles` | module                                   |               |
+| `defineSymbol`                                                                                                                                                                                           | `createSymbol`                           |               |
+| `placeSymbolInstance`, `redefineSymbol`, `breakSymbolLink`, `deleteSymbol`                                                                                                                               | the operation of its name                |               |
+| `resetSymbolTransform`, `renameSymbol`                                                                                                                                                                   | a property of the instance or the symbol |               |
+| `replaceSymbol`                                                                                                                                                                                          | module                                   |               |
+| `symbolOptions`                                                                                                                                                                                          | editor                                   | opens a panel |
+| `recolorArtwork`                                                                                                                                                                                         | module                                   |               |
+| `recolorArtworkOptions`                                                                                                                                                                                  | editor                                   | opens a panel |
+
+## Pictures
+
+| Command                                           | Where the work is done |                                           |
+| ------------------------------------------------- | ---------------------- | ----------------------------------------- |
+| `rasterize`                                       | module                 |                                           |
+| `rasterizeOptions`                                | editor                 | opens a panel                             |
+| `imageTrace`, `retraceImage`                      | module                 |                                           |
+| `imageTraceOptions`                               | editor                 | opens a panel                             |
+| `textToVector`, `generativeRecolor`               | module                 | asks a model, then places what it answers |
+| `textToVectorOptions`, `generativeRecolorOptions` | editor                 | opens a panel                             |
+
+## Selection
+
+| Command                                                                                                                                                                                                                       | Where the work is done |                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | --------------------- |
+| `selectSameFill`, `selectSameStroke`, `selectSameStrokeWeight`, `selectSameOpacity`, `selectSameBlendMode`, `selectSameAppearance`, `selectSameGraphicStyle`, `selectSameSymbolInstance`, `selectSameShapeKind`, `globalEdit` | editor                 | changes the selection |
+| `selectSameStrokeWeightOptions`                                                                                                                                                                                               | editor                 | opens its options     |
+
+## Tools
+
+A tool keeps the gesture, its preview and its cursor, and sends what the command of the same work
+sends.
+
+| Tool                                                                                      | What a finished gesture sends                                                      |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Add, Delete, Convert Anchor, Curvature                                                    | `pathPointInsert`, `pathPointRemove`, `pathPointSet`, `pathPointCurveType`         |
+| Knife, Path Eraser, Join, Reshape, Shape Builder                                          | the operation of the command                                                       |
+| Shaper                                                                                    | `insertPath` or `insertFrame` for a recognised shape, `buildShapes` for a scribble |
+| Type on a Path                                                                            | `attachTextToPath`                                                                 |
+| Lasso Select                                                                              | nothing: it changes the selection                                                  |
+| Width                                                                                     | the stroke's width profile                                                         |
+| Paintbrush, Blob Brush, Eraser Brush                                                      | a batch built in the module                                                        |
+| Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle, Puppet Warp, Envelope Mesh     | a batch built in the module                                                        |
+| Live Paint Bucket, Live Paint Select, Repeat, Perspective Grid, Perspective Select, Flare | as their commands                                                                  |
+| Symbol Sprayer, Shifter, Scruncher, Sizer, Spinner, Stainer, Screener, Nine-Slice         | a batch built in the module                                                        |
+
+## Object kinds
+
+`path`, `appearance` and `symbol` read and write what the engine keeps. `graphicStyle` and the five
+recipe kinds read the module's libraries.

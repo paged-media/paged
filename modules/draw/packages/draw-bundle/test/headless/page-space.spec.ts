@@ -54,7 +54,6 @@ import {
   repeatPlanFor,
 } from "../../src/commands/repeat";
 import { bindMinted, mutateMinting } from "../../src/commands/minted";
-import { ovalStandIns } from "../../src/handlers/oval-stand-ins";
 import { applyCreateOutlines } from "../../src/commands/create-outlines";
 import { importSvg } from "../../src/io/svg";
 import { pageOriginOf, storedTransformOf } from "../../src/page-origin";
@@ -277,26 +276,26 @@ describe("draw conformance — page space on a page that does not start at its s
     );
   });
 
-  it("Shape Builder: an oval's stand-in lies exactly on the oval's curve", async () => {
-    const probe = await ovalStandIns(h.host, [oval("ov"), oval("ov2")], "spec");
-    expect(probe).not.toBeNull();
-    try {
-      for (const [k, id] of [oval("ov"), oval("ov2")].entries()) {
-        // The frame box is the oval's own (inner) space either way.
-        const [g] = await h.host.document.elementGeometry([id]);
-        const m = await frameTransform(id);
-        const curve = [
-          ovalToPath(g!.bounds).anchors.map((a) => apply(m, a.anchor)),
-        ];
-        near(await spreadOutline(probe!.ids[k]!), curve);
-      }
-    } finally {
-      await probe!.release();
+  it("Convert to path: an oval's path lies exactly on the oval's curve", async () => {
+    for (const id of [oval("ov"), oval("ov2")]) {
+      const [g] = await h.host.document.elementGeometry([id]);
+      const m = await frameTransform(id);
+      const curve = [
+        ovalToPath(g!.bounds).anchors.map((a) => apply(m, a.anchor)),
+      ];
+      const out = await h.host.document.mutate({
+        op: "convertToPath",
+        args: { items: [id] },
+      });
+      expect(out.applied).toBe(true);
+      // The engine starts the curve at another of its four points, and
+      // goes the other way round.
+      const inOrder = (c: readonly Vec[]) =>
+        [...c].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const made = await spreadOutline(poly(String(id.id)));
+      near(made.map(inOrder), curve.map(inOrder));
+      await h.host.document.undo();
     }
-    // Withdrawn: the stand-ins are gone, the ovals untouched.
-    expect(
-      await h.host.document.pathAnchors(probe!.ids[0]!).catch(() => null),
-    ).toBeNull();
   });
 
   it("Repeat: a compound source's copy keeps its hole and lands where its plan puts it", async () => {

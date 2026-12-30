@@ -70,11 +70,17 @@ export function coversDoor(
         case "attachTextToPath":
           covers("script:paged.attachTextToPath");
           return;
+        case "averageEndpoints":
+          covers("script:paged.averageEndpoints");
+          return;
         case "batch":
           covers("script:paged.batch");
           return;
         case "breakSymbolLink":
           covers("script:paged.breakSymbolLink");
+          return;
+        case "buildShapes":
+          covers("script:paged.buildShapes");
           return;
         case "chooseContentControlItem":
           covers("script:paged.chooseContentControlItem");
@@ -93,6 +99,9 @@ export function coversDoor(
           return;
         case "convertNoteToText":
           covers("script:paged.convertNoteToText");
+          return;
+        case "convertToPath":
+          covers("script:paged.convertToPath");
           return;
         case "createArticle":
           covers("script:paged.createArticle");
@@ -130,6 +139,9 @@ export function coversDoor(
         case "createObjectStyle":
           covers("script:paged.createObjectStyle");
           return;
+        case "createOutlines":
+          covers("script:paged.createOutlines");
+          return;
         case "createParagraphStyle":
           covers("script:paged.createParagraphStyle");
           return;
@@ -156,6 +168,9 @@ export function coversDoor(
           return;
         case "cutPathAt":
           covers("script:paged.cutPathAt");
+          return;
+        case "cutPathsAlong":
+          covers("script:paged.cutPathsAlong");
           return;
         case "deleteArticle":
           covers("script:paged.deleteArticle");
@@ -292,6 +307,9 @@ export function coversDoor(
         case "editSwatch":
           covers("script:paged.editSwatch");
           return;
+        case "erasePathsAlong":
+          covers("script:paged.erasePathsAlong");
+          return;
         case "expandAppearance":
           covers("script:paged.expandAppearance");
           return;
@@ -400,6 +418,9 @@ export function coversDoor(
         case "joinPaths":
           covers("script:paged.joinPaths");
           return;
+        case "joinPathsAlong":
+          covers("script:paged.joinPathsAlong");
+          return;
         case "layerInsert":
           covers("script:paged.layerInsert");
           return;
@@ -429,6 +450,9 @@ export function coversDoor(
           return;
         case "makeClippingMask":
           covers("script:paged.makeClippingMask");
+          return;
+        case "makeCompoundPath":
+          covers("script:paged.makeCompoundPath");
           return;
         case "mergeCells":
           covers("script:paged.mergeCells");
@@ -541,6 +565,9 @@ export function coversDoor(
         case "releaseClippingMask":
           covers("script:paged.releaseClippingMask");
           return;
+        case "releaseCompoundPath":
+          covers("script:paged.releaseCompoundPath");
+          return;
         case "releaseFrom":
           covers("script:paged.releaseFrom");
           return;
@@ -604,6 +631,9 @@ export function coversDoor(
         case "replyComment":
           covers("script:paged.replyComment");
           return;
+        case "reshapePath":
+          covers("script:paged.reshapePath");
+          return;
         case "resizeArtboard":
           covers("script:paged.resizeArtboard");
           return;
@@ -621,6 +651,9 @@ export function coversDoor(
           return;
         case "restartNumbering":
           covers("script:paged.restartNumbering");
+          return;
+        case "reversePath":
+          covers("script:paged.reversePath");
           return;
         case "set":
           covers("script:paged.set");

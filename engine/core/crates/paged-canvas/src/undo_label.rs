@@ -214,6 +214,17 @@ fn mutation_text(name: &str) -> Option<&'static str> {
         "CutPathAt" => "Cut path",
         "CreateParagraphStyleFrom" => "Create paragraph style",
         "FormatText" => "Format text",
+        "ReversePath" => "Reverse path",
+        "AverageEndpoints" => "Average ends",
+        "MakeCompoundPath" => "Make compound path",
+        "ReleaseCompoundPath" => "Release compound path",
+        "ConvertToPath" => "Convert to path",
+        "CreateOutlines" => "Create outlines",
+        "CutPathsAlong" => "Cut paths",
+        "ErasePathsAlong" => "Erase paths",
+        "JoinPathsAlong" => "Join paths",
+        "BuildShapes" => "Build shapes",
+        "ReshapePath" => "Reshape path",
         _ => return None,
     })
 }

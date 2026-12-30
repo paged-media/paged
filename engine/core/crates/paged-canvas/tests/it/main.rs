@@ -200,6 +200,7 @@ mod undo_log;
 mod utf8_offsets;
 mod uxi_interaction_contract;
 mod vector_effects;
+mod vector_ops;
 mod virtual_paths;
 mod w3a0_read_surface;
 mod web_bake_one_batch;

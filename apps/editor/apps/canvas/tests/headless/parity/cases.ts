@@ -1039,6 +1039,111 @@ export const PARITY_CASES: readonly ParityCase[] = [
       `paged.cutPathAt(${q(A("polygon", P.quad))}, [350, 301], { page: ${q(a.page)}, tolerance: 2 })`,
   },
   {
+    op: "reversePath",
+    args: { items: [E("polygon", P.open)] },
+    boa: () => `paged.reversePath([${q(A("polygon", P.open))}])`,
+  },
+  {
+    op: "averageEndpoints",
+    args: { items: [E("polygon", P.open)] },
+    boa: () => `paged.averageEndpoints([${q(A("polygon", P.open))}])`,
+  },
+  {
+    op: "makeCompoundPath",
+    args: { items: [E("rectangle", P.frame), E("rectangle", P.overlap)] },
+    boa: () =>
+      `paged.makeCompoundPath([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}])`,
+  },
+  {
+    op: "releaseCompoundPath",
+    setup: [
+      {
+        op: "makeCompoundPath",
+        args: { items: [E("rectangle", P.frame), E("rectangle", P.overlap)] },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.releaseCompoundPath([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "convertToPath",
+    args: { items: [E("oval", P.groupB)] },
+    boa: () => `paged.convertToPath([${q(A("oval", P.groupB))}])`,
+  },
+  {
+    op: "createOutlines",
+    fonts: true,
+    args: { items: [E("textFrame", P.textFrame2)] },
+    boa: () => `paged.createOutlines([${q(A("textFrame", P.textFrame2))}])`,
+  },
+  {
+    op: "cutPathsAlong",
+    args: {
+      page: P.page,
+      line: [
+        [290, 350],
+        [410, 350],
+      ],
+      items: [E("polygon", P.quad)],
+    },
+    boa: (a) =>
+      `paged.cutPathsAlong(${q(a.page)}, ${q(a.line)}, { items: [${q(A("polygon", P.quad))}] })`,
+  },
+  {
+    op: "erasePathsAlong",
+    args: {
+      page: P.page,
+      line: [
+        [290, 350],
+        [410, 350],
+      ],
+      width: 6,
+      items: [E("polygon", P.quad)],
+    },
+    boa: (a) =>
+      `paged.erasePathsAlong(${q(a.page)}, ${q(a.line)}, { width: 6, items: [${q(A("polygon", P.quad))}] })`,
+  },
+  {
+    op: "joinPathsAlong",
+    args: {
+      page: P.page,
+      line: [
+        [72, 620],
+        [216, 620],
+      ],
+      tolerance: 4,
+      items: [E("polygon", P.open)],
+    },
+    boa: (a) =>
+      `paged.joinPathsAlong(${q(a.page)}, ${q(a.line)}, { tolerance: 4, items: [${q(A("polygon", P.open))}] })`,
+  },
+  {
+    op: "buildShapes",
+    args: {
+      items: [E("rectangle", P.frame), E("rectangle", P.overlap)],
+      line: [
+        [100, 90],
+        [200, 130],
+      ],
+      regions: [],
+      remove: false,
+    },
+    boa: (a) =>
+      `paged.buildShapes([${q(A("rectangle", P.frame))}, ${q(A("rectangle", P.overlap))}], { line: ${q(a.line)}, remove: false })`,
+  },
+  {
+    op: "reshapePath",
+    args: {
+      item: E("polygon", P.open),
+      point: [144, 680],
+      to: [150, 660],
+      radius: 40,
+      tolerance: 2,
+    },
+    boa: (a) =>
+      `paged.reshapePath(${q(A("polygon", P.open))}, ${q(a.point)}, ${q(a.to)}, { radius: 40, tolerance: 2 })`,
+  },
+  {
     op: "insertBarcode",
     role: "author",
     args: {

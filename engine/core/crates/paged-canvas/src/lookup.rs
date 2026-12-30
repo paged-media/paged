@@ -49,10 +49,12 @@ pub use wrap::WrapContour;
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
+use crate::channel::{Mutation, PathAnchorTriple};
 use crate::model::CanvasModel;
+use crate::PageId;
 
 /// What a lookup asks.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(
     rename_all = "camelCase",
@@ -137,6 +139,9 @@ pub enum LookupQuery {
     PathCut {
         cut: paged_wire::composite_ops::CutPathAt,
     },
+    /// Engine ADR 1550 — the paths an operation would draw or leave, before it
+    /// is done, in points from the corner of `page`.
+    Outlines { of: Box<Mutation>, page: PageId },
     /// Engine ADR 1533 — the document's design constraints, measured:
     /// whether each holds, what was measured on which boxes, and the fix
     /// that would make it hold. `ids` keeps those.
@@ -144,6 +149,25 @@ pub enum LookupQuery {
         #[serde(default)]
         ids: Option<Vec<String>>,
     },
+}
+
+/// What an operation would draw.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedOutlines {
+    pub outlines: Vec<PlannedOutline>,
+    /// Why it would be refused; none when it would be done.
+    pub refusal: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct PlannedOutline {
+    pub anchors: Vec<PathAnchorTriple>,
+    pub subpath_starts: Vec<u32>,
+    pub subpath_open: Vec<bool>,
 }
 
 /// A lookup's answer: `kind` names the query's.
@@ -168,6 +192,7 @@ pub enum LookupAnswer {
     GuideGrid(Option<Vec<paged_wire::composite_ops::PlannedGuide>>),
     ArtboardGrid(Vec<paged_wire::composite_ops::PlacedPage>),
     PathCut(Option<[f32; 2]>),
+    Outlines(PlannedOutlines),
     Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
@@ -212,6 +237,9 @@ impl CanvasModel {
                 self.artboard_grid(*columns, *spacing).unwrap_or_default(),
             ),
             LookupQuery::PathCut { cut } => LookupAnswer::PathCut(self.path_cut_point(cut)),
+            LookupQuery::Outlines { of, page } => {
+                LookupAnswer::Outlines(self.planned_outlines(of, page))
+            }
             LookupQuery::Constraints { ids } => {
                 LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))
             }

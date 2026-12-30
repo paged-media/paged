@@ -36,9 +36,9 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 
+import { whyRefused } from "./drawing";
 import { applyKnife } from "./knife";
-import { selectionTopToBottom } from "./pathfinder-region";
-import { applyShapeBuild } from "../handlers/shape-builder";
+import { applyShapeBuild } from "./shape-build";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
 import { hostHere } from "../open-document";
@@ -79,13 +79,6 @@ const failed = (why: string): never => {
   throw new Error(`failed: ${why}`);
 };
 
-/** The engine's own words for a refusal. */
-const whyRefused = (error: unknown): string => {
-  const what = (error as { details?: { what?: unknown } } | null)?.details
-    ?.what;
-  return typeof what === "string" ? what : JSON.stringify(error);
-};
-
 /** The page an item sits on (the knife's `page: ""`). */
 async function pageOf(host: BundleHost, id: ElementId): Promise<string | null> {
   const read = await host.document.pathAnchors(id).catch(() => null);
@@ -109,11 +102,7 @@ export async function runKnife(
   }
   if (page === "") failed("name the page, or select what to cut");
   const r = await applyKnife(host, page, cut);
-  if (r.cut.length === 0)
-    failed(
-      r.skipped.map((s) => `${String(s.id.id)}: ${s.reason}`).join("; ") ||
-        "the cut divides no closed path",
-    );
+  if (r.reason !== null) failed(r.reason);
   return { cut: r.cut.length, pieces: r.pieces.length };
 }
 
@@ -148,15 +137,14 @@ export async function runShapeBuild(
 ): Promise<null> {
   host = hostHere(host);
   const p = payloadOf(payload);
-  const operands = await selectionTopToBottom(host);
-  const page = operands[0] ? ((await pageOf(host, operands[0])) ?? "") : "";
-  const r = await applyShapeBuild(
-    host,
-    operands,
-    pointsOf(p.path),
-    p.mode === "remove" ? "remove" : "keep",
-    page,
-  );
+  const path = pointsOf(p.path);
+  if (host.selection.get().length === 0)
+    failed("select the shapes to build from");
+  if (path.length < 2) failed("a gesture is at least two points");
+  const r = await applyShapeBuild(host, host.selection.get(), {
+    line: path,
+    remove: p.mode === "remove",
+  });
   if (!r.applied) failed(r.reason);
   return null;
 }

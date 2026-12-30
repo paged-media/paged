@@ -8585,6 +8585,259 @@
             "op",
             "args"
           ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — each item's contours walked the other way.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "reversePath"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — the two ends of one open path, or the nearest\nends of two, on the point between them.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "averageEndpoints"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — two or more paths as one: the first keeps its\nlook and takes the others in.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "makeCompoundPath"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — every contour of a compound path an item of its\nown, each with the whole look.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "releaseCompoundPath"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — ellipses and frames without anchors as paths\nthat can be edited.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "convertToPath"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — text frames as the outlines of their letters, a\nshape per colour.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "createOutlines"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — closed paths cut in two or more along a line.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "cutPathsAlong"
+            },
+            "args": {
+              "$ref": "#/$defs/CutPathsAlong"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — the stretches of paths a round brush passes\nover, erased.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "erasePathsAlong"
+            },
+            "args": {
+              "$ref": "#/$defs/ErasePathsAlong"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — what a scrub over open paths joins.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "joinPathsAlong"
+            },
+            "args": {
+              "$ref": "#/$defs/JoinPathsAlong"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — the regions of overlapping shapes united, or\ntaken away.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "buildShapes"
+            },
+            "args": {
+              "$ref": "#/$defs/BuildShapes"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1550) — a path pulled at a point.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "reshapePath"
+            },
+            "args": {
+              "$ref": "#/$defs/ReshapePath"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
         }
       ]
     },
@@ -17676,6 +17929,210 @@
           "type": "string",
           "const": "paragraphs"
         }
+      ]
+    },
+    "CutPathsAlong": {
+      "description": "The payload of `cutPathsAlong`: closed paths cut in two or more along a\nline.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "line": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "items": {
+          "description": "What is cut; none: everything the line passes over.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      },
+      "required": [
+        "page",
+        "line"
+      ]
+    },
+    "ErasePathsAlong": {
+      "description": "The payload of `erasePathsAlong`: the stretches of paths a round brush\npasses over, erased.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "line": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "width": {
+          "description": "How wide the brush is; absent: 4.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "items": {
+          "description": "What is erased from; none: everything the brush passes over.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      },
+      "required": [
+        "page",
+        "line"
+      ]
+    },
+    "JoinPathsAlong": {
+      "description": "The payload of `joinPathsAlong`: what a scrub over open paths joins: a\npath's two ends, the gap between two paths, or two paths trimmed where they\ncross.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "line": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "tolerance": {
+          "description": "How far from the line an end may be; absent: 4.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "items": {
+          "description": "What is joined; none: every open path the scrub passes over.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      },
+      "required": [
+        "page",
+        "line"
+      ]
+    },
+    "BuildShapes": {
+      "description": "The payload of `buildShapes`: the regions of overlapping shapes united into\none, or taken away; every shape keeps what is left of it.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "line": {
+          "description": "A gesture over the regions, on the topmost shape's page: the regions it\npasses through.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "regions": {
+          "description": "Regions by the ids `planarRegions` answers for the shapes, topmost\nfirst.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "remove": {
+          "description": "Take the regions away instead of uniting them.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "ReshapePath": {
+      "description": "The payload of `reshapePath`: a path pulled at a point, the anchors around\nfollowing less the further along the path they are.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "point": {
+          "description": "On an anchor or a segment of the path, on its page.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "radius": {
+          "description": "How far along the path the pull reaches; absent: 72.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "tolerance": {
+          "description": "How far from the path `point` may be; absent: 2.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        }
+      },
+      "required": [
+        "item",
+        "point",
+        "to"
       ]
     }
   }

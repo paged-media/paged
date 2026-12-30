@@ -21,6 +21,7 @@
 
 use super::*;
 use paged_wire::composite_ops as ops;
+use paged_wire::vector_ops as draw;
 use paged_wire::Address;
 
 fn address(at: String) -> Address {
@@ -165,6 +166,7 @@ fn shape_cases(c: &mut Vec<Case>) {
             tolerance: Some(1.0),
         })
     }));
+    drawing(c);
     c.push(paints("MakeClippingMask", "geometry", |m| {
         Mutation::MakeClippingMask { items: two(m) }
     }));
@@ -337,4 +339,126 @@ fn table_cases(c: &mut Vec<Case>) {
             })
         },
     ));
+}
+
+/// Two overlapping open paths, painted with a wide line.
+fn lines(m: &mut CanvasModel) -> [ElementId; 2] {
+    let color = some_color(m);
+    m.apply_mutation(&Mutation::SetDocumentDefaults {
+        fill_color: None,
+        stroke_color: Some(color),
+        stroke_weight: Some(6.0),
+    })
+    .expect("set defaults");
+    let page_id = first_page(m);
+    let corner = |x: f32, y: f32| paged_mutate::operation::PathAnchorSpec {
+        anchor: [x, y],
+        left: [x, y],
+        right: [x, y],
+    };
+    [[300.0, 380.0], [420.0, 500.0]].map(|[from, to]| {
+        let insert = Mutation::InsertPath {
+            page_id: page_id.clone(),
+            anchors: vec![corner(from, 420.0), corner(to, 440.0)],
+            open: true,
+            smooth: false,
+        };
+        let made = m.apply_mutation(&insert).expect("a line");
+        made.created_id.expect("its id")
+    })
+}
+
+fn drawing(c: &mut Vec<Case>) {
+    // The arrowhead is on the other end then.
+    c.push(paints("ReversePath", "geometry", |m| {
+        let [item, _] = lines(m);
+        m.apply_mutation(&Mutation::SetElementProperty {
+            element_id: item.clone(),
+            path: PropertyPath::FrameStrokeStartArrowhead,
+            value: Value::Text("TriangleArrowHead".into()),
+        })
+        .expect("an arrowhead");
+        Mutation::ReversePath { items: vec![item] }
+    }));
+    c.push(paints("CreateOutlines", "text", |m| {
+        let frames = m.scene().spreads.iter().flat_map(|s| &s.spread.text_frames);
+        let ids = frames.filter_map(|f| f.self_id.clone().map(ElementId::TextFrame));
+        let whole = |id: &ElementId| {
+            let text = m.text_outlines(id);
+            text.is_some_and(|t| !t.runs.is_empty() && !t.overset && t.thread.is_empty())
+        };
+        let item = ids
+            .into_iter()
+            .find(whole)
+            .expect("a frame that shows its text");
+        Mutation::CreateOutlines { items: vec![item] }
+    }));
+    c.push(paints("AverageEndpoints", "geometry", |m| {
+        Mutation::AverageEndpoints {
+            items: lines(m).to_vec(),
+        }
+    }));
+    c.push(paints("MakeCompoundPath", "geometry", |m| {
+        Mutation::MakeCompoundPath { items: two(m) }
+    }));
+    c.push(paints("ReleaseCompoundPath", "geometry", |m| {
+        let items = two(m);
+        m.apply_mutation(&Mutation::MakeCompoundPath {
+            items: items.clone(),
+        })
+        .expect("a compound path");
+        Mutation::ReleaseCompoundPath {
+            items: items[..1].to_vec(),
+        }
+    }));
+    c.push(inert(
+        "ConvertToPath",
+        "geometry",
+        "the path is the outline the item was drawn with",
+        |m| Mutation::ConvertToPath { items: two(m) },
+    ));
+    c.push(paints("CutPathsAlong", "geometry", |m| {
+        let item = hexagon(m);
+        Mutation::CutPathsAlong(draw::CutPathsAlong {
+            page: first_page(m),
+            line: vec![[290.0, 450.0], [410.0, 450.0]],
+            items: vec![item],
+        })
+    }));
+    c.push(paints("ErasePathsAlong", "geometry", |m| {
+        let items = lines(m).to_vec();
+        Mutation::ErasePathsAlong(draw::ErasePathsAlong {
+            page: first_page(m),
+            line: vec![[340.0, 400.0], [340.0, 460.0]],
+            width: Some(20.0),
+            items,
+        })
+    }));
+    c.push(paints("JoinPathsAlong", "geometry", |m| {
+        let items = lines(m).to_vec();
+        Mutation::JoinPathsAlong(draw::JoinPathsAlong {
+            page: first_page(m),
+            line: vec![[380.0, 440.0], [420.0, 420.0]],
+            tolerance: None,
+            items,
+        })
+    }));
+    c.push(paints("BuildShapes", "geometry", |m| {
+        Mutation::BuildShapes(draw::BuildShapes {
+            items: two(m),
+            line: vec![[350.0, 440.0]],
+            regions: Vec::new(),
+            remove: true,
+        })
+    }));
+    c.push(paints("ReshapePath", "geometry", |m| {
+        let [item, _] = lines(m);
+        Mutation::ReshapePath(draw::ReshapePath {
+            item,
+            point: [300.0, 420.0],
+            to: [280.0, 380.0],
+            radius: None,
+            tolerance: None,
+        })
+    }));
 }

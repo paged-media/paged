@@ -65,10 +65,12 @@ pub mod composite_ops;
 #[cfg(feature = "content")]
 pub mod content;
 mod element_id;
+pub use element_id::{ElementId, PageId, TextCellAddr};
 mod find;
 pub mod item_ops;
 mod references;
 mod selection;
+pub mod vector_ops;
 mod virtual_target;
 mod vocabulary;
 pub use byte_buf::ByteBuf;
@@ -90,154 +92,8 @@ pub use selector::Selector;
 #[cfg(feature = "query")]
 pub mod query;
 
-#[derive(
-    Debug,
-    Default,
-    Clone,
-    Hash,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    serde::Serialize,
-    serde::Deserialize,
-    tsify_next::Tsify,
-)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-pub struct PageId(pub String);
-
-impl PageId {
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
-    pub fn synthetic(spread_idx: usize, local_idx: usize) -> Self {
-        Self(format!("page-{spread_idx}-{local_idx}"))
-    }
-}
-
-impl std::fmt::Display for PageId {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-/// Element address the user can select OR a `SetElementProperty`
-/// mutation can target. The first six variants are page items
-/// (selection state holds these); `StoryRange` is the half-open
-/// character range that character / paragraph property writes
-/// address. Selection state today never holds `StoryRange` (the
-/// text-side caret + range live in `ContentSelection`); the
-/// variant exists so the apply layer can be reached via the
-/// existing `Mutation::SetElementProperty` wire shape — see
-/// the editor's client-SDK implementation plan §3c.1 (not published).
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(tag = "kind", content = "id", rename_all = "camelCase")]
-pub enum ElementId {
-    TextFrame(String),
-    Rectangle(String),
-    Oval(String),
-    Polygon(String),
-    GraphicLine(String),
-    Group(String),
-    /// Engine ADR 1039 — a symbol instance. Rides v78 as an additive
-    /// enum member.
-    Instance(String),
-    /// SDK Phase 3 — addresses a half-open `[start, end)` character
-    /// range inside a story for character / paragraph property
-    /// writes. Maps to `paged_mutate::NodeId::StoryRange { ... }`.
-    StoryRange {
-        story_id: String,
-        start: u32,
-        end: u32,
-        /// Engine ADR 1098 — the cell qualifier (rides v78, additive;
-        /// absent ⇒ the story body). `Some` ⇒ `[start, end)` is a
-        /// cell-local range of that table cell's own paragraphs, as
-        /// `ApplyStyle.cell` addresses it: a cell's text takes direct
-        /// character and paragraph properties through it.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        cell: Option<TextCellAddr>,
-        /// Engine ADR 1098, amendment — the paragraph a caret names
-        /// (`start == end`): a paragraph path writes and reads exactly
-        /// paragraph `i` of the stream, as `applyStyle`'s `paragraph` (v65)
-        /// styles it. Absent ⇒ the caret's offset decides, as before.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        paragraph: Option<u32>,
-    },
-    /// W3.A1 — a `<Table>` addressed by `(story_id, table_id)`. Maps to
-    /// `paged_mutate::NodeId::Table`. Backs `AppliedTableStyle` writes
-    /// and the table-structure Mutations.
-    Table {
-        story_id: String,
-        table_id: String,
-    },
-    /// W3.A1 — a table cell addressed by `(story_id, table_id, row,
-    /// col)`. Maps to `paged_mutate::NodeId::TableCell`. Backs the
-    /// cell-scoped `SetElementProperty` writes (fill / insets / vertical
-    /// justify / applied cell style).
-    TableCell {
-        story_id: String,
-        table_id: String,
-        row: u32,
-        col: u32,
-    },
-}
-
 #[cfg(test)]
 mod tests;
-
-/// W1.13 — cell qualifier for a content address that points INTO a
-/// table cell rather than the story's main paragraph flow.
-///
-/// ## The two-stream addressing model
-///
-/// Table-cell text is stored out of band on `Table.cells[].paragraphs`
-/// (see `idml_import`), disjoint from `Story.paragraphs`. So a content
-/// address needs to say *which* paragraph stream its byte offsets index:
-///
-/// - `ContentSelection.cell == None` — offsets are story-local bytes
-///   over `story.paragraphs` (the body flow). Unchanged from before.
-/// - `ContentSelection.cell == Some(addr)` — offsets are CELL-LOCAL
-///   bytes over `cell.paragraphs`, under the same story-offset contract
-///   (run bytes + one synthetic `\n` per inter-paragraph boundary,
-///   counted within the cell). The owning story is still `story_id`;
-///   `addr` picks the cell within that story's table.
-///
-/// `table_id` / `row` / `col` are the SAME identifiers the hit-test
-/// surface emits (`HitResult.table_context` / `TableHitContext`) and
-/// that the renderer stamps onto cell `LineLayout`s
-/// (`paged_renderer::CellAddr`), so a hit that lands in a cell hands
-/// back exactly the qualifier the caret/edit address needs — no second
-/// query.
-///
-/// ## Why a qualifier and not a re-numbered flat offset
-///
-/// The alternative — fold cells into one flat story-offset space via a
-/// reserved high-bit/region scheme — was rejected: it makes
-/// `shift_for_insert`/`shift_for_delete`, undo inverse offsets, and the
-/// existing body-only consumers (BreakRecord, the A/B harness, every
-/// `RequestWordBounds`/`RequestLineBounds` caller) all have to learn the
-/// encoding, and a single arithmetic slip silently routes an edit into
-/// the wrong cell. The qualifier keeps body addressing byte-identical
-/// (the field defaults to `None` and is `#[serde(default)]`, so it
-/// rides v35 additively — old senders omit it) and makes "which stream"
-/// an explicit, type-checked decision. Undo is trivially correct
-/// because the inverse op carries the same `cell` qualifier.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct TextCellAddr {
-    /// `<Table Self="...">` id within `story_id`.
-    pub table_id: String,
-    /// Template row (0-based); span-origin row for spanned cells.
-    pub row: u32,
-    /// Column (0-based); span-origin column for spanned cells.
-    pub col: u32,
-}
 
 /// The `Set` target on the wire (ADR 131/132): the canonical address
 /// STRING (`"swatch:Color/Red"`, `"style:object/ObjectStyle/x"`, `"doc"`).
@@ -2671,4 +2527,45 @@ pub enum Mutation {
     CreateParagraphStyleFrom(composite_ops::CreateParagraphStyleFrom),
     /// v93 (engine ADR 1530) — properties of the text a selection covers.
     FormatText(composite_ops::FormatText),
+    /// v93 (engine ADR 1550) — each item's contours walked the other way.
+    ReversePath {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1550) — the two ends of one open path, or the nearest
+    /// ends of two, on the point between them.
+    AverageEndpoints {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1550) — two or more paths as one: the first keeps its
+    /// look and takes the others in.
+    MakeCompoundPath {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1550) — every contour of a compound path an item of its
+    /// own, each with the whole look.
+    ReleaseCompoundPath {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1550) — ellipses and frames without anchors as paths
+    /// that can be edited.
+    ConvertToPath {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1550) — text frames as the outlines of their letters, a
+    /// shape per colour.
+    CreateOutlines {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1550) — closed paths cut in two or more along a line.
+    CutPathsAlong(vector_ops::CutPathsAlong),
+    /// v93 (engine ADR 1550) — the stretches of paths a round brush passes
+    /// over, erased.
+    ErasePathsAlong(vector_ops::ErasePathsAlong),
+    /// v93 (engine ADR 1550) — what a scrub over open paths joins.
+    JoinPathsAlong(vector_ops::JoinPathsAlong),
+    /// v93 (engine ADR 1550) — the regions of overlapping shapes united, or
+    /// taken away.
+    BuildShapes(vector_ops::BuildShapes),
+    /// v93 (engine ADR 1550) — a path pulled at a point.
+    ReshapePath(vector_ops::ReshapePath),
 }

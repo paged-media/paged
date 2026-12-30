@@ -232,19 +232,18 @@ describe("draw conformance — several open documents", () => {
       expect(await picture(B)).toBe(other);
     });
 
-    it("Knife: the probe is taken back where it was made", async () => {
+    it("Knife: the cut lands where it was asked for", async () => {
       const square = () => packageWithSpread(squareItem("sq", 100, 100, 100));
       const { b, A, B } = await two(square);
       await h.host.selection.set([poly("sq")]);
       const other = await picture(B);
-      showDuring(h, "planarRegions", b);
+      showDuring(h, "mutate", b);
       const cut = await applyKnife(h.host, PAGE_ID, [
         [60, 150],
         [260, 150],
       ]);
       expect(h.host.document.activeId()).toBe(b);
       expect(cut.pieces).toHaveLength(2);
-      expect(cut.undoSteps).toBe(1);
       expect(await picture(B)).toBe(other);
       // One step, and it is the whole cut.
       await A.document.undo();

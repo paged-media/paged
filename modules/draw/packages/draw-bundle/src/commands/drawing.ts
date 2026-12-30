@@ -1,0 +1,102 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// One drawing operation of the engine (engine ADR 1550), run for a command or
+// a tool: what it changed and made, or the engine's sentence for why not.
+
+import type {
+  BundleHost,
+  ElementId,
+  Mutation,
+  PlannedOutline,
+  SceneTreeNode,
+  ToolPreviewShape,
+} from "@paged-media/plugin-api";
+
+export type Drawing =
+  | {
+      done: true;
+      /** The items it made, in the order it made them. */
+      made: ElementId[];
+      /** The items it divided; the pieces cut off them are in `made`. */
+      cut: ElementId[];
+    }
+  | { done: false; why: string };
+
+/** The engine's words for a refusal, without the operation's name. */
+export function whyRefused(error: unknown): string {
+  const what = (error as { details?: { what?: unknown } } | null)?.details
+    ?.what;
+  if (typeof what !== "string") return JSON.stringify(error);
+  return what.replace(/^[a-z][A-Za-z]*: /, "");
+}
+
+/** Apply `mutation` as one undo step. */
+export async function draw(
+  host: BundleHost,
+  mutation: Mutation,
+): Promise<Drawing> {
+  const outcome = await host.document.mutate(mutation);
+  if (!outcome.applied) return { done: false, why: whyRefused(outcome.error) };
+  const minted = outcome.minted ?? [];
+  const made = minted.map((m) => m.element);
+  if (made.length === 0 && outcome.createdId) made.push(outcome.createdId);
+  const cut = new Map<string, ElementId>();
+  for (const { pieceOf } of minted)
+    if (pieceOf) cut.set(`${pieceOf.kind}:${String(pieceOf.id)}`, pieceOf);
+  return { done: true, made, cut: [...cut.values()] };
+}
+
+/** The document's page items that are not groups. */
+export async function leaves(host: BundleHost): Promise<ElementId[]> {
+  const out: ElementId[] = [];
+  const walk = (nodes: readonly SceneTreeNode[]) => {
+    for (const node of nodes) {
+      if (node.id && node.id.kind !== "group") out.push(node.id);
+      walk(node.children ?? []);
+    }
+  };
+  walk(await host.document.tree());
+  return out;
+}
+
+const shapeOf = (pageId: string, o: PlannedOutline): ToolPreviewShape[] => {
+  const starts = o.subpathStarts.length > 0 ? o.subpathStarts : [0];
+  return starts.map((from, i) => ({
+    pageId,
+    anchors: o.anchors.slice(from, starts[i + 1]),
+    close: !(o.subpathOpen[i] ?? false),
+    dashed: true,
+  }));
+};
+
+/** What `mutation` would draw on `pageId`: nothing when it would be refused. */
+export async function drawingPreview(
+  host: BundleHost,
+  mutation: Mutation,
+  pageId: string,
+): Promise<ToolPreviewShape[]> {
+  const answer = await host.document.lookup({
+    kind: "outlines",
+    of: mutation,
+    page: pageId,
+  });
+  return answer.kind === "outlines"
+    ? answer.answer.outlines.flatMap((o) => shapeOf(pageId, o))
+    : [];
+}

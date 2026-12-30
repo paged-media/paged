@@ -306,15 +306,6 @@ export {
   type SimplifyFitOptions,
 } from "./simplify-fit";
 export {
-  planPathErase,
-  planJoinScrub,
-  ERASE_MIN_PIECE_PT,
-  type ErasePlan,
-  type JoinCandidate,
-  type JoinPlan,
-} from "./path-erase";
-export { reshapeTable, reshapeWeight, pathDistancesFrom } from "./reshape";
-export {
   starPath,
   starAnchors,
   polygonAnchors,

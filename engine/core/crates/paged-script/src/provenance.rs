@@ -217,7 +217,7 @@ pub(crate) fn install(
         ("setTextDefaults", on_document(set_text_defaults), 1),
     ];
     // Engine ADR 1390 — the lookups; engine ADRs 1394 and 1398 — the
-    // Direct Layout panels' edits; engine ADR 1528 — page items.
+    // Direct Layout panels' edits; engine ADR 1528 — page items; engine ADR 1550 — drawing.
     for (name, native, length) in functions
         .into_iter()
         .chain(lookups::functions(on_document))
@@ -225,6 +225,7 @@ pub(crate) fn install(
         .chain(panel_gaps::functions(on_document))
         .chain(crate::item_ops::functions(on_document))
         .chain(crate::composite_ops::functions(on_document))
+        .chain(crate::vector_ops::functions(on_document))
     {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
             .name(js_string!(name))

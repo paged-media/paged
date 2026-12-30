@@ -44,9 +44,6 @@ import {
   onPathObjectOf,
   type ObjectsOnPathParams,
 } from "../../src/commands/objects-on-path";
-import { ovalStandInBatchFor } from "../../src/handlers/oval-stand-ins";
-import { shapeBuildBatchFor } from "../../src/commands/shape-build";
-import { knifeBatchFor, knifeTargetOf } from "../../src/commands/knife";
 import {
   REPEAT_DEFAULTS,
   repeatBatchFor,
@@ -70,7 +67,6 @@ import {
   tracePlanFor,
 } from "../../src/commands/image-trace";
 import { TRACE_DEFAULTS } from "../../src/trace-engine";
-import { applyCreateOutlines } from "../../src/commands/create-outlines";
 import {
   pageOriginOf,
   spreadTableOf,
@@ -78,7 +74,6 @@ import {
 } from "../../src/page-origin";
 import {
   FakeEngine,
-  RECTO,
   RT,
   SHAPES,
   T,
@@ -328,193 +323,9 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
     );
   });
 
-  // ------------------------------------------------------- oval stand-ins
-
-  describe("Shape Builder oval stand-ins", () => {
-    it.each([
-      ["a rotated oval on the verso", VERSO, RT(30, 200, 300)],
-      [
-        "a scaled oval on the recto",
-        RECTO,
-        [1.5, 0, 0, 0.5, 100, 400] as Affine,
-      ],
-      ["an unrotated oval on the verso", VERSO, T(150, 150)],
-    ])(
-      "%s gets a stand-in exactly on its curve",
-      async (_name, page, onPage) => {
-        engine.addOval("ov", page, [0, 0, 60, 100], onPage);
-        const geom = engine.elementGeometry([
-          { kind: "oval", id: "ov" } as ElementId,
-        ]);
-        const probe = ovalStandInBatchFor(
-          geom.map((g) => ({
-            pageId: g.pageId,
-            bounds: g.bounds,
-            itemTransform: g.itemTransform,
-            pageOrigin: pageOriginOf(g),
-          })),
-        );
-        const out = engine.mutate(probe);
-        expect(out.applied).toBe(true);
-        near(
-          engine.spreadOutline(String(out.minted[0]!.id)),
-          engine.spreadOutline("ov"),
-        );
-      },
-    );
-  });
-
-  // ------------------------------------------------- Shape Builder pieces
-
-  describe("Shape Builder pieces", () => {
-    /** The frontmost input: a rotated 100 pt square on the verso. A face
-     *  of the arrangement is RAW space — the inputs' own. */
-    const seed = () =>
-      engine.addPath("front", VERSO, square(100), RT(20, 200, 200));
-    const TRI_FACE = {
-      anchors: (
-        [
-          [10, 10],
-          [90, 10],
-          [10, 70],
-        ] as Vec[]
-      ).map((p) => ({ anchor: p, left: p, right: p })),
-      subpathStarts: [0],
-    };
-    const HOLED_FACE = {
-      anchors: [...square(80, [10, 10]), ...square(20, [40, 40]).reverse()].map(
-        (p) => ({
-          anchor: p,
-          left: p,
-          right: p,
-        }),
-      ),
-      subpathStarts: [0, 4],
-    };
-    const ctxFor = (faces: Record<string, typeof TRI_FACE>) => {
-      const read = engine.pathAnchors(poly("front"))!;
-      return {
-        inputs: [poly("front")],
-        faces: new Map(Object.entries(faces)),
-        transforms: [engine.storedTransform("front")],
-        pageId: read.pageId!,
-      };
-    };
-
-    it.each([
-      ["a one-contour piece", TRI_FACE],
-      ["a holed piece", HOLED_FACE],
-    ])(
-      "%s lands where the face is, in the inputs' own space",
-      async (_n, face) => {
-        seed();
-        const batch = shapeBuildBatchFor(
-          {
-            rewrites: [{ input: 0, face: "f" }],
-            inserts: [{ face: "f", paintFrom: 0 }],
-            merge: null,
-            deletes: [],
-            untouched: [],
-          },
-          ctxFor({ f: face }),
-        );
-        const out = engine.mutate(batch);
-        expect(out.applied).toBe(true);
-        const piece = String(out.minted[0]!.id);
-        // The piece STORES the raw face and the input's stored transform —
-        // the frame the engine's union of pieces reads.
-        expect(engine.storedTransform(piece)).toEqual(
-          engine.storedTransform("front"),
-        );
-        near(
-          engine.spreadOutline(piece),
-          mapOutline(engine.storedTransform("front")!, outlineOf(face)),
-        );
-      },
-    );
-
-    it("a face goes onto an input with ANOTHER transform at its place on the page", () => {
-      seed();
-      engine.addPath("other", VERSO, square(100), RT(25, 260, 240));
-      const first = engine.storedTransform("front")!;
-      const batch = shapeBuildBatchFor(
-        {
-          rewrites: [{ input: 1, face: "f" }],
-          inserts: [{ face: "g", paintFrom: 1 }],
-          merge: null,
-          deletes: [],
-          untouched: [],
-        },
-        {
-          inputs: [poly("front"), poly("other")],
-          faces: new Map([
-            ["f", TRI_FACE],
-            ["g", HOLED_FACE],
-          ]),
-          transforms: [first, engine.storedTransform("other")],
-          pageId: VERSO.id,
-        },
-      );
-      const out = engine.mutate(batch);
-      expect(out.applied).toBe(true);
-      near(
-        engine.spreadOutline("other"),
-        mapOutline(first, outlineOf(TRI_FACE)),
-      );
-      near(
-        engine.spreadOutline(String(out.minted[0]!.id)),
-        mapOutline(first, outlineOf(HOLED_FACE)),
-      );
-    });
-  });
-
   // ---------------------------------------------- framePath on a new path
 
   describe("a new path re-tabled by framePath lands on its page", () => {
-    it("Knife: a holed piece inserted beside the target", async () => {
-      engine.addPath("t", VERSO, square(100), RT(15, 200, 200));
-      const host = fakeHost(engine);
-      const read = engine.pathAnchors(poly("t"))!;
-      const m = read.itemTransform as Affine;
-      const cut: Vec[] = [
-        [50, -10],
-        [50, 110],
-      ].map(
-        ([x, y]) =>
-          [m[0] * x! + m[2] * y! + m[4], m[1] * x! + m[3] * y! + m[5]] as Vec,
-      );
-      const target = await knifeTargetOf(host, poly("t"), read.pageId!, cut);
-      expect("skip" in target).toBe(false);
-      const holed: AnchorTable = {
-        anchors: [
-          ...square(40, [55, 5]),
-          ...square(10, [70, 20]).reverse(),
-        ].map((p) => ({
-          anchor: p,
-          left: p,
-          right: p,
-        })),
-        subpathStarts: [0, 4],
-      };
-      const keep: AnchorTable = {
-        anchors: square(45).map((p) => ({ anchor: p, left: p, right: p })),
-        subpathStarts: [0],
-      };
-      const out = engine.mutate(
-        knifeBatchFor([
-          {
-            target: target as Exclude<typeof target, { skip: unknown }>,
-            pieces: [keep, holed],
-          },
-        ]),
-      );
-      expect(out.applied).toBe(true);
-      near(
-        engine.spreadOutline(String(out.minted[0]!.id)),
-        mapOutline(engine.storedTransform("t")!, outlineOf(holed)),
-      );
-    });
-
     it("Repeat: a compound source's copy keeps its hole and its place", async () => {
       engine.addPath("ring", VERSO, RING, T(100, 100));
       const host = fakeHost(engine);
@@ -688,41 +499,5 @@ describe.each(SHAPES)("page space on the %s-space engine", (shape) => {
         outlineOf(truth.regions[0]!.table),
       );
     });
-
-    it.if(shape === "page")(
-      "Create Outlines: a glyph run with a hole lands where the text was",
-      async () => {
-        // The text frame on the verso, and the outlines core answers for it:
-        // PAGE space (its door's contract on either engine), one run, a ring.
-        engine.addPath("tf", VERSO, square(200), T(250, 250));
-        const ring = RING.map((c) =>
-          c.map(([x, y]) => [x + 300, y + 300] as Vec),
-        );
-        engine.textOutlines.set("tf", {
-          id: { kind: "textFrame", id: "tf" },
-          pageId: VERSO.id,
-          runs: [
-            {
-              rgb: [0, 0, 0],
-              cmyk: null,
-              anchors: ring
-                .flat()
-                .map((p) => ({ anchor: p, left: p, right: p })),
-              subpathStarts: [0, 4],
-              glyphs: 1,
-            },
-          ],
-          skippedGlyphs: 0,
-        });
-        const before = new Set(engine.items.keys());
-        const frame = { kind: "textFrame", id: "tf" } as ElementId;
-        expect(await applyCreateOutlines(fakeHost(engine, [frame]))).toEqual([
-          frame,
-        ]);
-        const made = [...engine.items.keys()].filter((id) => !before.has(id));
-        expect(made).toHaveLength(1);
-        near(engine.pageOutline(made[0]!, VERSO), ring);
-      },
-    );
   });
 });

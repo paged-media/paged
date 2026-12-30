@@ -25,7 +25,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { openEl, rectEl, unitRig, type FakeElement } from "./unit-kit";
@@ -62,54 +62,31 @@ const rig = (
   extra: Parameters<typeof unitRig>[1] = {},
 ) => unitRig(doc(), { selection, ...extra });
 
-const args = (m: Mutation) => (m as { args: Record<string, unknown> }).args;
 const ids = (s: readonly ElementId[]) => s.map((e) => String(e.id)).sort();
 
 describe("paged.draw commands, no engine — compound paths", () => {
-  it("Make compound path merges the second contour into the first and deletes the second, in one batch", async () => {
+  it("Make compound path asks for one of the selected paths; one path alone sends nothing", async () => {
     covers("command:media.paged.draw.command.makeCompoundPath");
     const r = rig([A, B]);
     await r.run(`${C}.makeCompoundPath`);
-    expect(r.steps()).toBe(1);
-    const [merge, del] = r.leaves();
-    expect(merge!.op).toBe("setElementProperty");
-    expect(args(merge!).path).toBe("framePath");
-    const path = (args(merge!).value as { value: { subpathStarts: number[] } })
-      .value;
-    expect(path.subpathStarts).toEqual([0, 4]);
-    expect(del).toEqual({ op: "deleteFrame", args: { frameId: "ub" } });
+    expect(r.sent()).toEqual([
+      { op: "makeCompoundPath", args: { items: [A, B] } },
+    ]);
     const one = rig([A]);
     await one.run(`${C}.makeCompoundPath`);
     expect(one.sent()).toEqual([]);
   });
 
-  it("Release compound path splits a two-contour path back into two elements; a plain path sends nothing", async () => {
+  it("Release compound path asks for the selected ones apart; nothing selected sends nothing", async () => {
     covers("command:media.paged.draw.command.releaseCompoundPath");
-    const ring: FakeElement = {
-      ...rectEl("polygon", "uring", [100, 100, 400, 400]),
-      anchors: [
-        [100, 100],
-        [400, 100],
-        [400, 400],
-        [100, 400],
-        [200, 200],
-        [300, 200],
-        [300, 300],
-        [200, 300],
-      ],
-      starts: [0, 4],
-    };
-    const RING = ring.id;
-    const r = unitRig([ring], { selection: [RING] });
+    const r = rig([A]);
     await r.run(`${C}.releaseCompoundPath`);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    // The survivor keeps contour 0; the hole is inserted as its own path.
-    expect(ops).toContain("insertPath");
-    expect(ops).toContain("setElementProperty");
-    const plain = rig([A]);
-    await plain.run(`${C}.releaseCompoundPath`);
-    expect(plain.sent()).toEqual([]);
+    expect(r.sent()).toEqual([
+      { op: "releaseCompoundPath", args: { items: [A] } },
+    ]);
+    const none = rig([]);
+    await none.run(`${C}.releaseCompoundPath`);
+    expect(none.sent()).toEqual([]);
   });
 });
 
@@ -384,59 +361,19 @@ describe("paged.draw commands, no engine — type on a path", () => {
 });
 
 describe("paged.draw commands, no engine — Create Outlines", () => {
-  const FRAME = { kind: "textFrame", id: "tf" } as ElementId;
-  const square = (x: number, y: number, s: number) =>
-    [
-      [x, y],
-      [x + s, y],
-      [x + s, y + s],
-      [x, y + s],
-    ].map((p) => ({ anchor: p, left: p, right: p }));
-
-  it("replaces the selected text frame with one path per colour, grouped, the frame deleted last — in ONE batch; a path sends nothing", async () => {
+  it("asks for the outlines of the selected text frames; a path sends nothing", async () => {
     covers("command:media.paged.draw.command.createOutlines");
-    const frame = rectEl("textFrame", "tf", [40, 300, 400, 380]);
-    const r = unitRig([frame], {
+    const FRAME = { kind: "textFrame", id: "tf" } as ElementId;
+    const r = unitRig([rectEl("textFrame", "tf", [40, 300, 400, 380])], {
       selection: [FRAME],
-      reply: (m) =>
-        m.kind === "requestTextOutlines"
-          ? {
-              kind: "textOutlines",
-              payload: {
-                result: {
-                  id: FRAME,
-                  pageId: "page-1",
-                  skippedGlyphs: 0,
-                  runs: [
-                    {
-                      rgb: [0, 0, 0],
-                      cmyk: [0, 0, 0, 1],
-                      anchors: [...square(40, 300, 20), ...square(45, 305, 5)],
-                      subpathStarts: [0, 4],
-                      glyphs: 1,
-                    },
-                    {
-                      rgb: [1, 0, 0],
-                      cmyk: null,
-                      anchors: square(80, 300, 20),
-                      subpathStarts: [0],
-                      glyphs: 1,
-                    },
-                  ],
-                },
-              },
-            }
-          : undefined,
     });
     await r.run(`${C}.createOutlines`);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops.filter((o) => o === "insertPath")).toHaveLength(2);
-    expect(ops).toContain("createGroup");
-    expect(ops.at(-1)).toBe("deleteFrame");
-    const path = unitRig(doc(), { selection: [POLY] });
-    await path.run(`${C}.createOutlines`);
-    expect(path.sent()).toEqual([]);
+    expect(r.sent()).toEqual([
+      { op: "createOutlines", args: { items: [FRAME] } },
+    ]);
+    const none = rig([A]);
+    await none.run(`${C}.createOutlines`);
+    expect(none.sent()).toEqual([]);
   });
 });
 

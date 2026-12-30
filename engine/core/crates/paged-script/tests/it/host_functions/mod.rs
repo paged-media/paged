@@ -53,6 +53,7 @@ mod console;
 mod controls;
 mod direct_layout;
 mod document;
+mod drawing;
 mod effects;
 mod frames;
 mod history;
@@ -81,6 +82,7 @@ const ROW_SOURCES: &[&str] = &[
     include_str!("controls.rs"),
     include_str!("direct_layout.rs"),
     include_str!("document.rs"),
+    include_str!("drawing.rs"),
     include_str!("effects.rs"),
     include_str!("frames.rs"),
     include_str!("history.rs"),

@@ -713,54 +713,6 @@
       "why": "writes each selected item's stroke stack, one step for the selection"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
-      "in": "makeCompoundBatchFor",
-      "kind": "core",
-      "function": "paged.makeCompoundPath",
-      "missing": true,
-      "why": "joins the selected outlines into one path"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
-      "in": "releaseBatchForAll",
-      "kind": "core",
-      "function": "paged.releaseCompoundPath",
-      "missing": true,
-      "why": "the pieces and their look, for every selected compound"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
-      "in": "releaseInsertBatchFor",
-      "kind": "core",
-      "function": "paged.releaseCompoundPath",
-      "missing": true,
-      "why": "one path per contour"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/compound-path.ts",
-      "in": "releasePaintBatchFor",
-      "kind": "core",
-      "function": "paged.releaseCompoundPath",
-      "missing": true,
-      "why": "the compound's look on each piece"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/create-outlines.ts",
-      "in": "applyCreateOutlines",
-      "kind": "core",
-      "function": "paged.createOutlines",
-      "missing": true,
-      "why": "every selected text frame, one step"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/create-outlines.ts",
-      "in": "createOutlinesBatchFor",
-      "kind": "core",
-      "function": "paged.createOutlines",
-      "missing": true,
-      "why": "a frame's glyphs as paths, grouped, in the frame's place; paged.read(\"text-outlines\") only answers them"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/distort-shared.ts",
       "in": "writeDistorted",
       "kind": "core",
@@ -887,38 +839,6 @@
       "why": "one closePath per selected path"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/join-average.ts",
-      "in": "endpointMovesMutationFor",
-      "kind": "core",
-      "function": "paged.averageAnchors",
-      "missing": true,
-      "why": "brings end points together"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/knife.ts",
-      "in": "applyKnife",
-      "kind": "core",
-      "function": "paged.cutPath",
-      "missing": true,
-      "why": "takes the measuring strip out when it could not be undone"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/knife.ts",
-      "in": "knifeBatchFor",
-      "kind": "core",
-      "function": "paged.cutPath",
-      "missing": true,
-      "why": "cuts every item under the drawn line; paged.splitPath takes the finished pieces"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/knife.ts",
-      "in": "knifeStripBatchFor",
-      "kind": "core",
-      "function": "paged.cutPath",
-      "missing": true,
-      "why": "the strip that measures where the knife cuts, undone again"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/live-corners.ts",
       "in": "cornerStyleMutationFor",
       "kind": "ui",
@@ -1023,28 +943,6 @@
       "why": "one simplifyPath per selected path"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/path-tools.ts",
-      "in": "applyJoinScrub",
-      "kind": "core",
-      "function": "paged.joinPathsAt",
-      "missing": true,
-      "why": "trims two path ends to where they cross and joins them; paged.joinPaths joins the ends as they are"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/path-tools.ts",
-      "in": "applyPathErase",
-      "kind": "core",
-      "function": "paged.erasePath",
-      "missing": true,
-      "why": "cuts away what the brush passed over"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/path-tools.ts",
-      "in": "applyReshapeTable",
-      "kind": "ui",
-      "why": "the anchors one drag moved"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/pattern.ts",
       "in": "patternBatchFor",
       "kind": "core",
@@ -1131,22 +1029,6 @@
       "function": "paged.releaseRepeat",
       "missing": true,
       "why": "deletes the copies and the links"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/reverse-path.ts",
-      "in": "reversePathBatchFor",
-      "kind": "core",
-      "function": "paged.reversePath",
-      "missing": true,
-      "why": "writes the path's anchors back in the other direction"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/shape-build.ts",
-      "in": "shapeBuildBatchFor",
-      "kind": "core",
-      "function": "paged.buildShapes",
-      "missing": true,
-      "why": "the shape builder: cuts, unites and deletes the faces the user drew over"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/star-flare.ts",
@@ -1267,22 +1149,6 @@
       "in": "createEnvelopeMeshHandler",
       "kind": "ui",
       "why": "the envelope's mesh as dragged"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/oval-stand-ins.ts",
-      "in": "ovalStandInBatchFor",
-      "kind": "core",
-      "function": "paged.convertToPath",
-      "missing": true,
-      "why": "paths in place of ovals for the planar read, undone again"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/oval-stand-ins.ts",
-      "in": "ovalStandIns",
-      "kind": "core",
-      "function": "paged.convertToPath",
-      "missing": true,
-      "why": "takes the stand-ins out when they could not be undone"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/handlers/repeat.ts",

@@ -63,7 +63,6 @@ import * as React from "react";
 
 import { INSERT_SHAPE_LIMITS } from "../commands/insert-shapes";
 import { FLARE_MAX_RAYS, FLARE_MAX_RINGS } from "@paged-media/vector-geometry";
-import { supportsDuplicate } from "../commands/join-average";
 import { MAX_STROKE_WEIGHT_TOLERANCE } from "../commands/select-same";
 import { MAX_RASTERIZE_PPI, MIN_RASTERIZE_PPI } from "../commands/rasterize";
 import {
@@ -77,7 +76,6 @@ import {
   pathOptionsFocusOf,
   BIND_PATH_OPTIONS_FOCUS,
   FROM_ELEMENT,
-  OFFSET_JOIN_NOTE,
   PATH_OPTION_SECTIONS,
   PATH_OPTION_SECTION_TITLES,
   PATH_OPTIONS_PANEL_ID,
@@ -334,12 +332,6 @@ export function makePathOptionsPanel(host: BundleHost): {
      *  any kind that carries a stroke weight. */
     const [selected, setSelected] = React.useState(0);
     const [own, setOwn] = React.useState<OutlineStrokeParams | null>(null);
-    /** Can this engine COPY (`duplicateElements`)? Probed when the
-     *  Offset section is first opened — never on a reload — and cached
-     *  per host by the probe itself. Null until known. */
-    const [copyAvailable, setCopyAvailable] = React.useState<boolean | null>(
-      null,
-    );
     /** Simplify's preview counts, while its section is open. */
     const [simplifyCounts, setSimplifyCounts] = React.useState<{
       before: number;
@@ -400,20 +392,6 @@ export function makePathOptionsPanel(host: BundleHost): {
       });
       return () => sub.dispose();
     }, []);
-
-    // The engine-0.65 probe — once, when Offset is first shown: that
-    // release made the offset honour its join (OFFSET_JOIN_NOTE is only for
-    // an older engine); `duplicateElements` arrived in it.
-    React.useEffect(() => {
-      if (open !== "offset" || copyAvailable !== null) return;
-      let live = true;
-      void supportsDuplicate(host).then((ok) => {
-        if (live) setCopyAvailable(ok);
-      });
-      return () => {
-        live = false;
-      };
-    }, [open, copyAvailable]);
 
     // SIMPLIFY'S LIVE PREVIEW (`commands/simplify-preview.ts`): while the
     // section is open, every edit of its values — and every reload — draws
@@ -594,14 +572,6 @@ export function makePathOptionsPanel(host: BundleHost): {
                 min: 1,
                 disabled: draft.offset.join !== "miter",
               })}
-              {copyAvailable === false && (
-                <div
-                  className="pg-panel-note"
-                  data-draw-pathopts-offset-join-note
-                >
-                  {s.t(OFFSET_JOIN_NOTE)}
-                </div>
-              )}
             </>
           );
         case "simplify":

@@ -42,7 +42,6 @@ import {
   applyInsertFlare,
   applyJoinScrub,
   applyPathErase,
-  applyReshapeAt,
   applyShaperStroke,
   applySimplifyPath,
   createFlareHandler,
@@ -71,7 +70,6 @@ const S = strokes as unknown as Record<string, Vec2[]>;
 const SQ = poly("sq");
 const WAVE = poly("wave");
 const A = poly("a");
-const B = poly("b");
 
 /** A dense open sine polyline (what a pencil leaves): 61 corners. */
 const wavePoints = (): { a: [number, number] }[] =>
@@ -212,7 +210,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         ],
         8,
       );
-      expect(r).toMatchObject({ applied: true, kind: "gap" });
+      expect(r).toMatchObject({ applied: true, kind: "join" });
       expect(work.mutations).toHaveLength(1);
       const leaves = key(await leafIds(h));
       expect(leaves).not.toContain("polygon:b");
@@ -252,7 +250,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         ],
         6,
       );
-      expect(r).toMatchObject({ applied: true, kind: "crossing" });
+      expect(r).toMatchObject({ applied: true, kind: "join" });
       const t = (await tableOf(h, A))!;
       const pts = t.anchors.map((a) => a.anchor);
       expect(pts).toHaveLength(3);
@@ -287,13 +285,16 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
   });
 
   describe("Reshape tool", () => {
-    it("dragging an anchor moves it and its neighbours by the falloff, in one framePath batch", async () => {
+    it("dragging an anchor moves it and its neighbours by the falloff", async () => {
       await h.host.selection.set([WAVE]);
       const before = (await tableOf(h, WAVE))!;
       const p = before.anchors[30]!.anchor;
       const { host, work } = countingHost(h.host);
-      const ok = await applyReshapeAt(host, WAVE, p, [p[0], p[1] - 40], 50, 2);
-      expect(ok).toBe(true);
+      const out = await host.document.mutate({
+        op: "reshapePath",
+        args: { item: WAVE, point: p, to: [p[0], p[1] - 40], radius: 50 },
+      });
+      expect(out.applied).toBe(true);
       expect(work.mutations).toHaveLength(1);
       const after = (await tableOf(h, WAVE))!;
       expect(after.anchors[30]!.anchor[1]).toBeCloseTo(p[1] - 40, 3);
@@ -341,8 +342,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         ],
         10,
       );
-      expect(r.erased).toEqual([A]);
-      expect(r.inserted).toBe(1);
+      expect(r.made).toHaveLength(1);
       expect(work.mutations).toHaveLength(1);
       const a = (await tableOf(h, A))!;
       expect(a.anchors.at(-1)!.anchor[0]).toBeCloseTo(345, 2);
@@ -362,7 +362,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         ],
         10,
       );
-      expect(r.erased).toEqual([SQ]);
+      expect(r.made).toHaveLength(0);
       const t = (await tableOf(h, SQ))!;
       expect(t.subpathOpen).toEqual([true]);
       expect(t.anchors[0]!.anchor[0]).toBeCloseTo(155, 2);
@@ -391,7 +391,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         [470, 260],
       ]);
       await settle();
-      expect(r!.erased).toEqual([B]);
+      expect(r!.made).toHaveLength(1);
     });
   });
 
@@ -520,7 +520,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         ],
         tolerance: 8,
       });
-      expect(r).toEqual({ kind: "gap" });
+      expect(r).toEqual({ kind: "join" });
       expect(key(await leafIds(h))).not.toContain("polygon:b");
       await h.host.document.undo();
       expect(key(await leafIds(h))).toContain("polygon:b");
@@ -537,7 +537,7 @@ describe("draw conformance — WP6.1 part 2 tools [plugin-draw.tool-wave-3]", ()
         ],
         width: 10,
       });
-      expect(r).toEqual({ erased: 1, inserted: 1, removed: 0 });
+      expect(r).toEqual({ inserted: 1, removed: 0 });
       await h.host.document.undo();
       expect(await leafIds(h)).toHaveLength(4);
     });

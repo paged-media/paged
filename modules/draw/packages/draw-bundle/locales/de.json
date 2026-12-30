@@ -470,7 +470,6 @@
   "draw.pathOptions.command": "Pfadoptionen: {section} …",
   "draw.pathOptions.flare": "Blendenflecke einfügen",
   "draw.pathOptions.offset": "Pfad verschieben",
-  "draw.pathOptions.offsetJoinNote": "Diese Engine schrägt jede äußere Ecke ab, unabhängig von der gewählten Eckenart – Eckenart und Gehrungsgrenze werden mit dem Versatz gesendet und gespeichert und wirken ab Engine 0.65.",
   "draw.pathOptions.outlineStroke": "Konturlinie",
   "draw.pathOptions.polarGrid": "Radiales Raster einfügen",
   "draw.pathOptions.rasterize": "In Pixelbild umwandeln",

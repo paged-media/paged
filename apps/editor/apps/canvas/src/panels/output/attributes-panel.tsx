@@ -51,10 +51,9 @@
 // its own, so a selection holding one reads mixed.
 //
 // REVERSE PATH DIRECTION sits beside it because, under non-zero, the
-// direction of each contour is what makes a hole. The engine has no
-// reversal op; the reversal is paged.draw's command (vector-geometry's
-// `reverseContour`, written through `framePath`), so the button invokes
-// that command by id and is disabled when no bundle registered it (an
+// direction of each contour is what makes a hole. The button invokes
+// paged.draw's command by id (the engine's `reversePath`, which leaves out
+// what has no path), and is disabled when no bundle registered it (an
 // editor without draw) or nothing is selected.
 
 import { useMemo, useState } from "react";

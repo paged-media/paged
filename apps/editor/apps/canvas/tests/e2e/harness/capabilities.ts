@@ -1030,6 +1030,61 @@ export const CAPABILITIES: Capability[] = [
     note: "ADR 1529; {item, point, page, tolerance}",
   },
   {
+    op: "reversePath",
+    status: "supported",
+    note: "ADR 1550; {items}",
+  },
+  {
+    op: "averageEndpoints",
+    status: "supported",
+    note: "ADR 1550; {items}; one open path, or two",
+  },
+  {
+    op: "makeCompoundPath",
+    status: "supported",
+    note: "ADR 1550; {items}; the first keeps its look",
+  },
+  {
+    op: "releaseCompoundPath",
+    status: "supported",
+    note: "ADR 1550; {items}",
+  },
+  {
+    op: "convertToPath",
+    status: "supported",
+    note: "ADR 1550; {items}",
+  },
+  {
+    op: "createOutlines",
+    status: "supported",
+    note: "ADR 1550; {items}; text frames",
+  },
+  {
+    op: "cutPathsAlong",
+    status: "supported",
+    note: "ADR 1550; {page, line, items}",
+  },
+  {
+    op: "erasePathsAlong",
+    status: "supported",
+    note: "ADR 1550; {page, line, width, items}",
+  },
+  {
+    op: "joinPathsAlong",
+    status: "supported",
+    note: "ADR 1550; {page, line, tolerance, items}",
+  },
+  {
+    op: "buildShapes",
+    status: "supported",
+    note: "ADR 1550; {items, line, regions, remove}",
+  },
+  {
+    op: "reshapePath",
+    status: "supported",
+    note: "ADR 1550; {item, point, to, radius, tolerance}",
+  },
+  {
     op: "arrangeArtboards",
     status: "supported",
     note: "ADR 1529; {columns, spacing}",

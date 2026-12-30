@@ -73,7 +73,6 @@ import {
   applySelectRepeatInstances,
   applyUpdateRepeat,
   bindCreatedMutationFor,
-  engineOpVocabulary,
   findRepeatRecord,
   handleRef,
   mintRepeatId,
@@ -516,13 +515,6 @@ describe("draw conformance — REPEATS (radial / grid / mirror, §12.4)", () => 
         v: REPEAT_LIBRARY_VERSION,
         repeats: [],
       });
-    });
-
-    it("the engine speaks C-15 and B-18 — the two doors this row is built on", async () => {
-      const vocab = await engineOpVocabulary(h.host);
-      expect(vocab).not.toBeNull();
-      for (const op of ["bindCreated", "pasteInto", "releaseFrom"])
-        expect(vocab!.has(op)).toBe(true);
     });
 
     it("C-15 RULE 1 — a bind BEFORE its creating child is refused BY NAME", async () => {

@@ -66,6 +66,7 @@ mod scene_geometry;
 mod scene_layers;
 mod session;
 mod snippet_parts;
+mod vector_ops;
 pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
 mod target_effects;

@@ -1075,6 +1075,15 @@
 //     `createParagraphStyleFrom`, and `moveGuide.page`. Each reads the document when it applies
 //     and is one undo step, or none when it changes nothing. Additive.
 //   - `NewBlankDocument.setup`: margins, columns, bleed and slug, with no edit. Additive.
+// v93 — drawing operations (engine ADR 1550), riding the v93 bump:
+//   - Mutations `reversePath`, `averageEndpoints`, `makeCompoundPath`, `releaseCompoundPath`,
+//     `convertToPath`, `createOutlines`, `cutPathsAlong`, `erasePathsAlong`,
+//     `joinPathsAlong`, `buildShapes` and `reshapePath`. Each reads the document when it
+//     applies and is one undo step. Additive.
+//   - Lookup `outlines`: what such an operation would draw, or why it would be refused.
+//   - `minted[].pieceOf`: the item a cut took a new one from. Additive.
+//   - A `framePath` write with an empty `subpathOpen` leaves the path without flags: every
+//     contour is closed.
 // v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
 //   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
 //     on the word a caret touches. `WordBounds.word`.

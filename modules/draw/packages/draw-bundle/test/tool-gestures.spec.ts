@@ -110,13 +110,6 @@ const PAIR_FACES = regionsOf([
   { id: "0-1#0", signature: [0, 1], box: [200, 200, 300, 300] },
 ]);
 
-/** A horizontal cut at y = 200 across A: two pieces and the strip. */
-const CUT_FACES = regionsOf([
-  { id: "0#0", signature: [0], box: [100, 100, 300, 199.97] },
-  { id: "0#1", signature: [0], box: [100, 200.03, 300, 300] },
-  { id: "0-1#0", signature: [0, 1], box: [100, 199.97, 300, 200.03] },
-]);
-
 function rig(
   selection: ElementId[],
   extra: Parameters<typeof unitRig>[1] = {},
@@ -361,7 +354,7 @@ describe("paged.draw tools through the gesture DSL — paint and shape", () => {
     const before = r.picture();
     await g.drag({ from: [150, 150], to: [350, 350], steps: 6 }).settle();
     const applied = r.leaves().filter((m) => !m.op.startsWith("mediaPaged"));
-    expect(leafOps(applied)).toEqual(["pathfinderBoolean"]);
+    expect(leafOps(applied)).toEqual(["buildShapes"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(
       `${T}.shapeBuilder`,
@@ -371,19 +364,15 @@ describe("paged.draw tools through the gesture DSL — paint and shape", () => {
     );
   });
 
-  it("Knife: a cut across the selected quad splits it in two — the probe strip withdrawn, ONE undo step; Escape commits nothing", async () => {
+  it("Knife: a drag across the selected quad cuts it along the line, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.knife");
-    const { r, g } = rig([A], { reply: CUT_FACES });
+    const { r, g } = rig([A]);
     await arm(r, g, `${T}.knife`);
     const before = r.picture();
     await slowDrag(g, [50, 200], [350, 200]);
-    // The target is rewritten to the first piece, the second is inserted.
-    expect(paths(r.leaves())).toContain("framePath");
-    expect(r.elements()).toHaveLength(doc().length + 1);
+    expect(leafOps(r.leaves())).toEqual(["cutPathsAlong"]);
     await oneUndoStep(r, before);
-    await cancelCommitsNothing(`${T}.knife`, [A], [50, 200], [350, 200], {
-      reply: CUT_FACES,
-    });
+    await cancelCommitsNothing(`${T}.knife`, [A], [50, 200], [350, 200]);
   });
 });
 
@@ -471,14 +460,14 @@ describe("paged.draw tools through the gesture DSL — live constructs", () => {
 });
 
 describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw.tool-wave-3]", () => {
-  it("Reshape: dragging an anchor writes the reshaped table in one framePath batch, one undo step; Escape commits nothing", async () => {
+  it("Reshape: dragging an anchor pulls the path, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.reshape");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.reshape`);
     const before = r.picture();
     await slowDrag(g, [250, 650], [250, 600]);
     await g.settle(); // the commit waits on the path read the press made
-    expect(paths(r.leaves())).toEqual(["framePath", "frameBounds"]);
+    expect(leafOps(r.leaves())).toEqual(["reshapePath"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.reshape`, [], [250, 650], [250, 600]);
   });
@@ -509,24 +498,24 @@ describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw
     await cancelCommitsNothing(`${T}.shaper`, [], [600, 100], [680, 230]);
   });
 
-  it("Path Eraser: a drag across the line cuts it in two, one undo step; Escape commits nothing", async () => {
+  it("Path Eraser: a drag across the line erases along it, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.pathEraser");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.pathEraser`);
     const before = r.picture();
     await g.drag({ from: [490, 250], to: [510, 250], steps: 4 }).settle();
-    expect(leafOps(r.leaves())).toEqual(["splitPath"]);
+    expect(leafOps(r.leaves())).toEqual(["erasePathsAlong"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.pathEraser`, [], [490, 250], [510, 250]);
   });
 
-  it("Join: a scrub over an open path's two ends closes it, one undo step; Escape commits nothing", async () => {
+  it("Join: a scrub over an open path's two ends joins along it, one undo step; Escape commits nothing", async () => {
     covers("tool:media.paged.draw.tool.join");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.join`);
     const before = r.picture();
     await g.drag({ from: [95, 498], to: [405, 498], steps: 8 }).settle();
-    expect(leafOps(r.leaves())).toEqual(["closePath"]);
+    expect(leafOps(r.leaves())).toEqual(["joinPathsAlong"]);
     expect(r.steps()).toBe(1);
     await r.undo();
     expect(r.picture()).toBe(before);

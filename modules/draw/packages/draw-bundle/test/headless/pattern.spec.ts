@@ -70,7 +70,6 @@ import {
   applyReleasePattern,
   applySelectPatternTiles,
   compoundSourceOf,
-  contourCountOf,
   fitTilesToPage,
   findPatternField,
   mintPatternId,
@@ -1214,8 +1213,8 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(created).toHaveLength(3);
       for (const id of created) {
         expect(
-          contourCountOf((await compoundSourceOf(h.host, id))!.table),
-        ).toBe(2);
+          (await h.host.document.pathAnchors(id))!.subpathStarts,
+        ).toHaveLength(2);
       }
 
       // Unwind: pattern (1) + make compound (1) + the setup insert (1).

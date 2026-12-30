@@ -72,7 +72,6 @@ mod host;
 pub use host::{
     active_document, run_on_host, run_on_host_in, set_active_document, ScriptDocuments,
 };
-/// paged's object model (engine ADR 1322).
 pub mod object_model;
 mod outcome;
 mod segment;
@@ -93,6 +92,7 @@ mod hyperlinks;
 mod item_ops;
 mod labels;
 mod text_ops;
+mod vector_ops;
 use hyperlinks::{paged_delete_hyperlink, paged_edit_hyperlink, paged_insert_hyperlink};
 use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
 mod console;

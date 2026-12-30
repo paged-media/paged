@@ -301,6 +301,17 @@ mutation_vocabulary! {
     RedefineStyle,
     CreateParagraphStyleFrom,
     FormatText,
+    ReversePath,
+    AverageEndpoints,
+    MakeCompoundPath,
+    ReleaseCompoundPath,
+    ConvertToPath,
+    CreateOutlines,
+    CutPathsAlong,
+    ErasePathsAlong,
+    JoinPathsAlong,
+    BuildShapes,
+    ReshapePath,
 }
 
 #[cfg(feature = "mutations")]

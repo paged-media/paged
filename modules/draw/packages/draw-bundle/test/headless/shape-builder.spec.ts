@@ -55,7 +55,6 @@ import {
   drawBundle,
   createShapeBuilderHandler,
   shapeBuilderMutationFor,
-  shapeBuilderFacesMutationFor,
   faceToPageSpace,
   pathfinderKindFor,
   type PlanarFaceWire,
@@ -220,7 +219,6 @@ describe("draw conformance — Shape Builder (Phase 9 Tier B)", () => {
 // B-22 — the REGION lane.
 
 const OVERLAP_FACE = "0-1#0"; // the middle face of F4's arrangement
-const UA_ONLY = "1#0";
 
 async function until2(
   predicate: () => Promise<boolean>,
@@ -234,41 +232,6 @@ async function until2(
 }
 
 describe("draw conformance — Shape Builder REGION lane (B-22)", () => {
-  describe("shapeBuilderFacesMutationFor — the exact wire shape", () => {
-    it("a plain drag KEEPS the collected faces", () => {
-      expect(
-        shapeBuilderFacesMutationFor([B, A], [OVERLAP_FACE], "keep"),
-      ).toEqual({
-        op: "pathfinderFaces",
-        args: {
-          elementIds: [B, A],
-          faces: [OVERLAP_FACE],
-          mode: "keep",
-        },
-      } as unknown as Mutation);
-    });
-
-    it("an Alt-drag REMOVES them", () => {
-      expect(
-        shapeBuilderFacesMutationFor([B, A], [OVERLAP_FACE, UA_ONLY], "remove"),
-      ).toEqual({
-        op: "pathfinderFaces",
-        args: {
-          elementIds: [B, A],
-          faces: [OVERLAP_FACE, UA_ONLY],
-          mode: "remove",
-        },
-      } as unknown as Mutation);
-    });
-
-    it("no faces crossed, or fewer than two inputs, is the honest no-op (null)", () => {
-      expect(shapeBuilderFacesMutationFor([B, A], [], "keep")).toBeNull();
-      expect(
-        shapeBuilderFacesMutationFor([B], [OVERLAP_FACE], "keep"),
-      ).toBeNull();
-    });
-  });
-
   describe("faceToPageSpace — the raw↔page mapping the highlight rides", () => {
     const face: PlanarFaceWire = {
       id: OVERLAP_FACE,

@@ -65,7 +65,10 @@ export function createKnifeHandler(
       const cut = snapshot.commit.cut;
       reset();
       void applyKnife(host, page, cut)
-        .then((result) => options.onCut?.(result))
+        .then((result) => {
+          if (result.reason !== null) host.log.info(`knife: ${result.reason}`);
+          options.onCut?.(result);
+        })
         .catch((err) => host.log.warn(`knife: the cut failed: ${String(err)}`));
       return;
     }

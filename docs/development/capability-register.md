@@ -198,6 +198,11 @@ below or beside `paged-geom`). The IDML
 renderer); the f64 affine (`[f64;6]`: slide-resolve, pptx-export's `geom`, `dml-geom::live`, `slide-native`, draw-dxf) is `paged_geom::affine64`, product, point map and the inverse (one singularity rule, `|det| < 1e-12`), bit-identical and tested against each old copy (single-owner rule `affine-product`). The f32 inverse's arithmetic is `paged_geom::affine::invert_if` (`paged-mutate`, `idml-export`, `paged-canvas` hit test, `paged-compose`'s `Transform::inverse`); each caller keeps its own singularity test (`|det| < 1e-9`, `< 1e-12`, zero or non-finite), since unifying them would change which matrices invert (single-owner rule `affine-inverse`). Open: `slide-native`'s pattern-tile inverse, which solves the translation in another arrangement (not bit-identical, so left). The `Affine` of
 `paged-svg` and `Transform` of `paged-compose` keep their types but their product and point map call
 `paged_geom::affine`.
+Drawing operations (partial, 2026-12-30; engine ADR 1550, draw ADR 379): cutting, erasing, joining,
+reshaping and compound paths and the Shape Builder's plan are `paged-vector-ops`, reached as wire
+operations and script functions; paged.draw sends them and keeps gestures, handles and panels.
+`modules/draw/docs/engine-operations.md` lists every command, tool and object kind with who does the
+work. Open: the rows marked "module" there.
 Brush and along-path (done, 2026-11-12): draw has no TypeScript brush: `commands/brushes.ts` writes the `brush` and `widthProfile` entries and `paged_vector_fx::stroke_style` draws them (the panel has no preview of its own). The arc-length walk, `vector-geometry`'s `along-path` (`measureAnchorRun`, `pointAtFraction`, `distributeAlongPath`), stays TypeScript: the Width tool's preview and draw's Blend and Objects on Path recipes compute with it on a drag, and it is pinned to `paged_geom::trim` (`run_length`, `point_along`) by the same engine-written fixture, to 2e-3 of a run's length (it flattens into 24 chords per segment). Width and envelope (2026-11-11): the
 Width and Envelope Mesh tools preview in TypeScript (a pointer move cannot wait for the engine), so
 `vector-geometry`'s `widthFactorAt`, `normalizeWidthPoints` and `envelopePoint` are preview twins pinned to

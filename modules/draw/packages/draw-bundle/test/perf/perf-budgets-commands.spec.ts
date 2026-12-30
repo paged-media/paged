@@ -849,10 +849,7 @@ describe("perf budgets — commands over a busy document", () => {
           },
         );
       expect(result).toHaveLength(1);
-      // framePath back to contour 0, the piece inserted and named, its
-      // fill, stroke and weight by name. As found: TWO batches (2, then
-      // 3) and 2 undo steps — two per selected compound.
-      expect(work.mutations).toEqual([{ op: "batch", ops: 6 }]);
+      expect(work.mutations).toEqual([{ op: "releaseCompoundPath", ops: 1 }]);
       expect(undoSteps).toBe(1);
       // One new piece, selected beside the survivor; one undo restores.
       expect(added).toEqual(["polygon"]);

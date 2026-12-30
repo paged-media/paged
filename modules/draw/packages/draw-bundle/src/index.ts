@@ -124,23 +124,7 @@ export {
 // THE KNIFE — the freehand cut over the engine's planar arrangement: the
 // probe/withdraw/cut flow, its pure halves (the pieces read off the
 // faces, the one cut batch) and the gesture handler.
-export {
-  applyKnife,
-  faceTable,
-  knifeBatchFor,
-  knifeCandidates,
-  knifePiecesFrom,
-  knifeStripBatchFor,
-  knifeStripHandle,
-  knifeTargetOf,
-  KNIFE_MIN_PIECE_AREA_PT2,
-  KNIFE_SNAP_TOLERANCE_PT,
-  KNIFE_STRIP_WIDTH_PT,
-  type KnifePlan,
-  type KnifeResult,
-  type KnifeSkip,
-  type KnifeTarget,
-} from "./commands/knife";
+export { applyKnife, type KnifeResult } from "./commands/knife";
 export { createKnifeHandler, type KnifeHandlerOptions } from "./handlers/knife";
 export {
   PATH_OPS_COMMAND_IDS,
@@ -177,19 +161,12 @@ export {
   JOIN_COMMAND_ID,
   CLOSE_PATH_COMMAND_ID,
   AVERAGE_COMMAND_ID,
-  planJoinEndpoints,
-  planAverageEndpoints,
   pathPointSetMutationFor,
-  endpointMovesMutationFor,
   closePathMutationFor,
   joinPathsMutationFor,
-  parseOpVocabulary,
-  engineOpVocabulary,
-  supportsPathWeld,
   applyJoin,
   applyClosePath,
   contributeJoinAverageCommands,
-  type EndpointMove,
 } from "./commands/join-average";
 // Reverse path direction — the per-contour reversal over vector-geometry's
 // `reverseContour` and its one-batch framePath write, exported for the
@@ -198,9 +175,6 @@ export {
   REVERSE_PATH_COMMAND_ID,
   REVERSE_PATH_COMMAND_IDS,
   REVERSE_PATH_COMMAND_CATEGORY,
-  reverseTable,
-  tableOf as reversePathTableOf,
-  reversePathBatchFor,
   applyReversePath,
   contributeReversePathCommands,
 } from "./commands/reverse-path";
@@ -210,9 +184,6 @@ export {
   CREATE_OUTLINES_COMMAND_ID,
   CREATE_OUTLINES_COMMAND_IDS,
   applyCreateOutlines,
-  createOutlinesBatchFor,
-  outlineSwatchFor,
-  outlineTableOf,
   contributeCreateOutlinesCommands,
 } from "./commands/create-outlines";
 // Object ▸ Rasterize (extensions ADR 338) — the batch, the parameters and
@@ -254,15 +225,8 @@ export {
   MAKE_COMPOUND_PATH_COMMAND_ID,
   RELEASE_COMPOUND_PATH_COMMAND_ID,
   framePathMutationFor,
-  makeCompoundBatchFor,
-  releaseInsertBatchFor,
-  releasePaintBatchFor,
   compoundSourceOf,
   compoundPaintOf,
-  contourCountOf,
-  backmostContourOf,
-  makeCompoundTableByPaintOrder,
-  tableInInnerSpace,
   applyMakeCompoundPath,
   applyReleaseCompoundPath,
   contributeCompoundPathCommands,
@@ -467,7 +431,6 @@ export {
 export {
   createShapeBuilderHandler,
   shapeBuilderMutationFor,
-  shapeBuilderFacesMutationFor,
   faceToPageSpace,
   pathfinderKindFor,
   type PlanarFaceWire,
@@ -1021,7 +984,6 @@ export {
   BIND_PATH_OPTIONS_FOCUS,
   OPEN_PANEL_FEATURE,
   FROM_ELEMENT,
-  OFFSET_JOIN_NOTE,
   SELECTION_SECTIONS,
   sanitizePathOptions,
   lastUsedPathOptions,
@@ -1425,10 +1387,7 @@ export {
   runScissorsAt,
   runShapeBuild,
 } from "./commands/cut-commands";
-export {
-  applyShapeBuild,
-  type ShapeBuildOutcome,
-} from "./handlers/shape-builder";
+
 export {
   WIDTH_PROFILE_COMMAND_ID,
   WIDTH_PROFILE_COMMAND_IDS,
@@ -1491,8 +1450,6 @@ export {
 export {
   applyJoinScrub,
   applyPathErase,
-  applyReshapeAt,
-  applyReshapeTable,
   runJoinScrub,
   runPathErase,
   runReshapeAt,
@@ -1504,6 +1461,17 @@ export {
   type JoinResult,
   type EraseResult,
 } from "./commands/path-tools";
+export {
+  applyShapeBuild,
+  type ShapeBuildGesture,
+  type ShapeBuildOutcome,
+} from "./commands/shape-build";
+export {
+  draw,
+  drawingPreview,
+  whyRefused,
+  type Drawing,
+} from "./commands/drawing";
 export {
   applyInsertFlare,
   flareBatchFor,
@@ -1523,7 +1491,7 @@ export {
   SHAPER_STROKE_COMMAND_ID,
   type ShaperResult,
 } from "./commands/shaper";
-export { createReshapeHandler, tablePreview } from "./handlers/reshape";
+export { createReshapeHandler } from "./handlers/reshape";
 export {
   createJoinHandler,
   createPathEraserHandler,

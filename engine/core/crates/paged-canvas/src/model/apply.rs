@@ -157,6 +157,34 @@ fn created_page_ids(
     }
 }
 
+/// Each piece `op` made of a divided path, with the item it was cut off.
+fn pieces_made(
+    op: &paged_mutate::Operation,
+) -> Vec<(
+    crate::element_selection::ElementId,
+    crate::element_selection::ElementId,
+)> {
+    match op {
+        paged_mutate::Operation::Batch { ops } => ops.iter().flat_map(pieces_made).collect(),
+        paged_mutate::Operation::SplitPath { node, .. } => {
+            let whole = match page_item_element_id(node) {
+                // An ellipse that was cut is a polygon now.
+                Some(crate::element_selection::ElementId::Oval(id)) => {
+                    crate::element_selection::ElementId::Polygon(id)
+                }
+                Some(id) => id,
+                None => return Vec::new(),
+            };
+            paged_mutate::split_roots(op)
+                .iter()
+                .filter_map(page_item_element_id)
+                .map(|piece| (piece, whole.clone()))
+                .collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The page items whose own properties `op` wrote, when they can all be
 /// named: a property write on a leaf page item or its placed image, and a
 /// batch of those. `None` for everything else — an op that creates,
@@ -742,6 +770,7 @@ impl CanvasModel {
                     | Mutation::PasteElements { .. }
                     | Mutation::OverrideMasterItems { .. }
             ) {
+                let pieces = pieces_made(&outcome.applied.op);
                 created_element_ids(&self.scene, &outcome.applied.op)
                     .into_iter()
                     .map(|element| {
@@ -753,10 +782,15 @@ impl CanvasModel {
                             .rev()
                             .find(|(id, _)| *id == element)
                             .map(|(_, h)| h.clone());
+                        let piece_of = pieces
+                            .iter()
+                            .find(|(piece, _)| *piece == element)
+                            .map(|(_, whole)| whole.clone());
                         crate::channel::MintedElement {
                             handle,
                             element,
                             story_id,
+                            piece_of,
                         }
                     })
                     .collect()
@@ -1190,6 +1224,7 @@ impl CanvasModel {
                                 handle: None,
                                 element: element.clone(),
                                 story_id: story_id.clone(),
+                                piece_of: None,
                             });
                         }
                         if uses_handles {

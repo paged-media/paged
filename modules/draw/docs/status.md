@@ -249,8 +249,7 @@ first consumers' fix-ups, §12.7 the panel property row). It is on `main` and pu
   and so are the WP6.1 tools: `joinScrub { page, path, tolerance }`,
   `pathErase { page, path, width }`, `reshapeAt { point, to, radius, tolerance }`,
   `shaperStroke { page, path }`, `insertFlare` (every parameter);
-  `simplifyPath` takes `cornerAngle`, and a cut that does nothing fails with its reason (`commands/cut-commands.ts`). A
-  scripted Shape Builder refuses ovals (the tool reads them through stand-ins).
+  `simplifyPath` takes `cornerAngle`, and a cut that does nothing fails with its reason (`commands/cut-commands.ts`).
 - **Width profile.** `widthProfile { targets, widths }` is the Width tool's bake with the
   profile as data: `widths` are full stroke widths at evenly spaced stops along the path by
   arc length (one width is uniform, `[0, 8, 0]` swells in the middle and tapers to points).

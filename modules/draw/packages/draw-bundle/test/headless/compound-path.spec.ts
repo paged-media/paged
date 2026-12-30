@@ -67,27 +67,14 @@ import {
   drawBundle,
   applyMakeCompoundPath,
   applyReleaseCompoundPath,
-  backmostContourOf,
   backmostIndexOf,
   compoundSourceOf,
-  contourCountOf,
-  makeCompoundTableByPaintOrder,
   framePathMutationFor,
-  makeCompoundBatchFor,
-  releaseInsertBatchFor,
-  releasePaintBatchFor,
-  tableInInnerSpace,
   MAKE_COMPOUND_PATH_COMMAND_ID,
   RELEASE_COMPOUND_PATH_COMMAND_ID,
 } from "../../src";
-import {
-  releaseBatchForAll,
-  releaseHandle,
-  type ReleasePlan,
-} from "../../src/commands/compound-path";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { openHost } from "./host";
-import { runThrough, type LaneName } from "./one-batch";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 
@@ -240,75 +227,6 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
       });
     });
 
-    it("makeCompoundBatchFor = framePath on the survivor + deleteFrame per consumed", () => {
-      const batch = makeCompoundBatchFor(
-        OUTER,
-        [INNER],
-        RING as never,
-      ) as Extract<Mutation, { op: "batch" }>;
-      expect(batch.op).toBe("batch");
-      expect(batch.args.ops).toHaveLength(2);
-      expect(batch.args.ops[0]).toEqual(
-        framePathMutationFor(OUTER, RING as never),
-      );
-      expect(batch.args.ops[1]).toEqual({
-        op: "deleteFrame",
-        args: { frameId: F6_RING_PAIR.innerId },
-      });
-    });
-
-    it("releaseInsertBatchFor keeps contour 0 and inserts the rest", () => {
-      const one = { anchors: RING.anchors.slice(0, 2), subpathStarts: [0] };
-      const two = {
-        anchors: RING.anchors.slice(2),
-        subpathStarts: [0],
-        subpathOpen: [false],
-      };
-      const batch = releaseInsertBatchFor(OUTER, "usp", one as never, [
-        two as never,
-      ]) as Extract<Mutation, { op: "batch" }>;
-      expect(batch.args.ops).toHaveLength(2);
-      expect(batch.args.ops[0]).toEqual(
-        framePathMutationFor(OUTER, one as never),
-      );
-      expect(batch.args.ops[1]).toEqual({
-        op: "insertPath",
-        args: {
-          pageId: "usp",
-          anchors: two.anchors.map((a) => ({
-            anchor: a.anchor,
-            left: a.left,
-            right: a.right,
-          })),
-          open: false,
-        },
-      });
-    });
-
-    it("releasePaintBatchFor gives every piece the source's paint", () => {
-      const batch = releasePaintBatchFor([poly("u9")], {
-        fill: "Color/Black",
-        stroke: "Color/Paper",
-        weight: 2,
-      }) as Extract<Mutation, { op: "batch" }>;
-      expect(batch.args.ops).toHaveLength(3);
-      expect(batch.args.ops[0]).toEqual({
-        op: "setElementProperty",
-        args: {
-          elementId: poly("u9"),
-          path: "frameFillColor",
-          value: { type: "colorRef", value: "Color/Black" },
-        },
-      });
-      // A source with no stroke weight emits no weight op.
-      const thin = releasePaintBatchFor([poly("u9")], {
-        fill: null,
-        stroke: null,
-        weight: null,
-      }) as Extract<Mutation, { op: "batch" }>;
-      expect(thin.args.ops).toHaveLength(2);
-    });
-
     it("backmostIndexOf reads PAINT order (the tree's first = backmost), never selection order", () => {
       const order = ["polygon:a", "polygon:b", "polygon:c"];
       expect(backmostIndexOf([poly("c"), poly("a"), poly("b")], order)).toBe(1);
@@ -317,63 +235,6 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
       expect(backmostIndexOf([poly("x"), poly("c")], order)).toBe(1);
       // …and with none listed there is no answer to give.
       expect(backmostIndexOf([poly("x")], order)).toBeNull();
-    });
-
-    it("backmostContourOf: a single-contour input is its own contour, a COMPOUND input its LARGEST", () => {
-      const sq = (x0: number, y0: number, s: number) => ({
-        anchors: [
-          [x0, y0],
-          [x0 + s, y0],
-          [x0 + s, y0 + s],
-          [x0, y0 + s],
-        ].map((p) => ({ anchor: p, left: p, right: p })),
-        subpathStarts: [0],
-        subpathOpen: [false],
-      });
-      // A ring listed HOLE FIRST: its outer contour is its second.
-      const ring = {
-        anchors: [...sq(20, 20, 10).anchors, ...sq(0, 0, 50).anchors],
-        subpathStarts: [0, 4],
-        subpathOpen: [false, false],
-      };
-      const tables = [sq(100, 0, 10), ring, sq(200, 0, 10)] as never[];
-      expect(backmostContourOf(tables, 0)).toBe(0);
-      expect(backmostContourOf(tables, 1)).toBe(2);
-      expect(backmostContourOf(tables, 2)).toBe(3);
-    });
-
-    it("makeCompoundTableByPaintOrder: the backmost input keeps its direction, every other contour turns against it", () => {
-      const quad = (x0: number, y0: number, x1: number, y1: number) => ({
-        anchors: [
-          [x0, y0],
-          [x1, y0],
-          [x1, y1],
-          [x0, y1],
-        ].map((p) => ({ anchor: p, left: p, right: p })),
-        subpathStarts: [0],
-        subpathOpen: [false],
-      });
-      // Survivor (selected first) is the INNER square; the OUTER one is
-      // behind it. Both drawn the same way round.
-      const inner = quad(200, 200, 300, 300) as never;
-      const outer = quad(100, 100, 400, 400) as never;
-      const made = makeCompoundTableByPaintOrder([inner, outer], 1);
-      expect(made.subpathStarts).toEqual([0, 4]);
-      expect(made.anchors.slice(4)).toEqual(
-        (outer as { anchors: unknown[] }).anchors,
-      );
-      expect(Math.sign(contourSignedArea(made.anchors.slice(0, 4)))).toBe(
-        -Math.sign(contourSignedArea(made.anchors.slice(4))),
-      );
-    });
-
-    it("tableInInnerSpace inverts the survivor's ItemTransform", () => {
-      const shifted = tableInInnerSpace(RING as never, [1, 0, 0, 1, 10, 20]);
-      expect(shifted!.anchors[0].anchor).toEqual([-10, -20]);
-      // A singular transform has no inner space to write into.
-      expect(tableInInnerSpace(RING as never, [0, 0, 0, 0, 0, 0])).toBeNull();
-      // No transform ⇒ the table rides through untouched.
-      expect(tableInInnerSpace(RING as never, null)).toBe(RING as never);
     });
   });
 
@@ -532,20 +393,17 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
       expect(await leafIds(h)).toEqual(["uinner", "uopen", "uouter"]);
     });
 
-    it("an OPEN survivor is CLOSED first — a documented TWO-mutation case", async () => {
+    it("an OPEN survivor is CLOSED in the same step", async () => {
       const open = await compoundSourceOf(h.host, OPEN);
       expect(open!.table.subpathOpen).toEqual([true]);
 
       await h.host.selection.set([OPEN, INNER]);
       expect(await applyMakeCompoundPath(h.host)).toBe(2);
-      // Both contours are closed now: `framePath` carries no
-      // subpathOpen, so a compound path is a FILL boundary.
+      // Both contours are closed now: a compound path is a FILL boundary.
       const merged = await h.host.document.pathAnchors(OPEN);
       expect(merged!.subpathStarts).toEqual([0, 3]);
       expect(merged!.subpathOpen?.some((o) => o) ?? false).toBe(false);
 
-      // Two mutations = two undos (the close, then the merge).
-      await h.host.document.undo();
       await h.host.document.undo();
       expect(await leafIds(h)).toEqual(["uinner", "uopen", "uouter"]);
       expect((await compoundSourceOf(h.host, OPEN))!.table.subpathOpen).toEqual(
@@ -583,15 +441,11 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
 
       await h.host.selection.set([OUTER, INNER]);
       await make.handler({} as never, undefined as never);
-      expect(
-        contourCountOf((await compoundSourceOf(h.host, OUTER))!.table),
-      ).toBe(2);
+      expect((await contoursOf(h, OUTER))!.starts).toHaveLength(2);
 
       await h.host.selection.set([OUTER]);
       await release.handler({} as never, undefined as never);
-      expect(
-        contourCountOf((await compoundSourceOf(h.host, OUTER))!.table),
-      ).toBe(1);
+      expect((await contoursOf(h, OUTER))!.starts).toHaveLength(1);
       expect(await leafIds(h)).toHaveLength(3);
 
       // make (1) + release (1).
@@ -604,161 +458,48 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
     // document — every piece's outline and paint, the survivor's contour
     // 0, the selection — in its own measured number of undo steps, which
     // restore it exactly.
-    describe("one batch — and the same document every other lane leaves", () => {
-      /** The F6 ring, made compound: OUTER keeps both contours. */
-      const ring = async (): Promise<void> => {
-        await h.host.selection.set([OUTER, INNER]);
-        expect(await applyMakeCompoundPath(h.host)).toBe(2);
-      };
-      /** A SECOND ring, from two inserted squares. */
-      const secondRing = async (): Promise<ElementId> => {
-        const before = new Set(await leafIds(h));
-        const square = (x: number, y: number, s: number): Mutation => ({
+    it("TWO compounds are released in ONE step, each piece in its own compound's look", async () => {
+      await h.host.selection.set([OUTER, INNER]);
+      expect(await applyMakeCompoundPath(h.host)).toBe(2);
+      const square = (x: number, y: number, s: number): Mutation => {
+        const at = (p: [number, number]) => ({ anchor: p, left: p, right: p });
+        return {
           op: "insertPath",
           args: {
             pageId: F6_RING_PAIR.pageId,
             anchors: [
-              { anchor: [x, y], left: [x, y], right: [x, y] },
-              { anchor: [x + s, y], left: [x + s, y], right: [x + s, y] },
-              {
-                anchor: [x + s, y + s],
-                left: [x + s, y + s],
-                right: [x + s, y + s],
-              },
-              { anchor: [x, y + s], left: [x, y + s], right: [x, y + s] },
+              at([x, y]),
+              at([x + s, y]),
+              at([x + s, y + s]),
+              at([x, y + s]),
             ],
             open: false,
           },
-        });
-        const ins = await h.host.document.mutate({
-          op: "batch",
-          args: { ops: [square(100, 500, 100), square(130, 530, 40)] },
-        });
-        expect(ins.applied).toBe(true);
-        const [big, hole] = (await leafIds(h)).filter((id) => !before.has(id));
-        // leafIds sorts, and the engine mints ascending: big, then hole.
-        await h.host.selection.set([poly(big!), poly(hole!)]);
-        expect(await applyMakeCompoundPath(h.host)).toBe(2);
-        return poly(big!);
+        };
       };
-
-      const scenarios: {
-        name: string;
-        setup: () => Promise<ElementId[]>;
-        pieces: number;
-        /** Undo steps of the stepwise lane: two per element. */
-        stepwiseSteps: number;
-        /** Tree reads as found: the diff, two per element. */
-        asFound: number;
-      }[] = [
-        {
-          name: "one compound",
-          setup: async () => {
-            await ring();
-            return [OUTER];
-          },
-          pieces: 1,
-          stepwiseSteps: 2,
-          asFound: 2,
-        },
-        {
-          name: "TWO compounds selected — one batch for both (was four)",
-          setup: async () => {
-            await ring();
-            const other = await secondRing();
-            return [OUTER, other];
-          },
-          pieces: 2,
-          stepwiseSteps: 4,
-          asFound: 4,
-        },
-      ];
-
-      for (const scenario of scenarios) {
-        it(scenario.name, async () => {
-          const through = (lane: LaneName) =>
-            runThrough(h, lane, {
-              carrier: OUTER,
-              setup: async () => {
-                await h.host.selection.set(await scenario.setup());
-              },
-              command: (host) => applyReleaseCompoundPath(host),
-            });
-
-          const shipped = await through("oneBatch");
-          expect(shipped.result).toHaveLength(scenario.pieces);
-          expect(shipped.work.mutations.map((m) => m.op)).toEqual(["batch"]);
-          expect(shipped.undoSteps).toBe(1);
-          expect(shipped.restored).toBe(true);
-          // As found: two per element, the before/after diff.
-          expect(shipped.work.count("document.tree")).toBe(0);
-
-          const stepwise = await through("stepwise");
-          expect(stepwise.picture).toBe(shipped.picture);
-          expect(stepwise.work.mutations.map((m) => m.op)).toEqual([
-            "batch", // the one batch, refused
-            ...Array.from({ length: scenario.stepwiseSteps }, () => "batch"),
-          ]);
-          expect(stepwise.undoSteps).toBe(scenario.stepwiseSteps);
-          expect(stepwise.restored).toBe(true);
-
-          expect(await leafIds(h)).toEqual(["uinner", "uopen", "uouter"]);
-        });
-      }
-
-      it("the ONE batch: per element, contour 0 back, then each piece inserted, NAMED and painted by name", () => {
-        const plan = {
-          id: OUTER,
-          pageId: "usp",
-          kept: {
-            anchors: [{ anchor: [0, 0], left: [0, 0], right: [0, 0] }],
-            subpathStarts: [0],
-          },
-          rest: [
-            {
-              anchors: [{ anchor: [2, 2], left: [2, 2], right: [2, 2] }],
-              subpathStarts: [0],
-              subpathOpen: [false],
-            },
-          ],
-          paint: { fill: "Color/Black", stroke: null, weight: 1 },
-        } as unknown as ReleasePlan;
-        const ops = (
-          releaseBatchForAll([plan, { ...plan, id: INNER }]) as Extract<
-            Mutation,
-            { op: "batch" }
-          >
-        ).args.ops as { op: string; args: Record<string, unknown> }[];
-        expect(ops.map((o) => o.op)).toEqual([
-          "setElementProperty", // framePath
-          "insertPath",
-          "bindCreated",
-          "setElementProperty",
-          "setElementProperty",
-          "setElementProperty",
-          "setElementProperty", // the second element's framePath
-          "insertPath",
-          "bindCreated",
-          "setElementProperty",
-          "setElementProperty",
-          "setElementProperty",
-        ]);
-        expect(ops[2]!.args).toEqual({ handle: releaseHandle(0, 0) });
-        expect(ops[3]!.args.elementId).toEqual({
-          kind: "polygon",
-          id: "$h:rc0_0",
-        });
-        expect(ops[8]!.args).toEqual({ handle: releaseHandle(1, 0) });
-        // The paint is the stepwise lane's batch 2, word for word.
-        expect(ops.slice(3, 6)).toEqual(
-          (
-            releasePaintBatchFor(
-              [{ kind: "polygon", id: "$h:rc0_0" } as ElementId],
-              plan.paint,
-            ) as Extract<Mutation, { op: "batch" }>
-          ).args.ops,
-        );
+      const before = new Set(await leafIds(h));
+      const inserted = await h.host.document.mutate({
+        op: "batch",
+        args: { ops: [square(100, 500, 100), square(130, 530, 40)] },
       });
+      expect(inserted.applied).toBe(true);
+      const [big, hole] = (await leafIds(h)).filter((id) => !before.has(id));
+      await h.host.selection.set([poly(big!), poly(hole!)]);
+      expect(await applyMakeCompoundPath(h.host)).toBe(2);
+
+      await h.host.selection.set([OUTER, poly(big!)]);
+      const made = await applyReleaseCompoundPath(h.host);
+      expect(made).toHaveLength(2);
+      expect(await readProp(h, made[0]!, "frameFillColor")).toEqual(
+        await readProp(h, OUTER, "frameFillColor"),
+      );
+      expect(h.host.selection.get()).toEqual([OUTER, poly(big!), ...made]);
+      // Release, make, insert, make.
+      await h.host.document.undo();
+      expect((await contoursOf(h, OUTER))!.starts).toEqual([0, 4]);
+      expect((await contoursOf(h, poly(big!)))!.starts).toEqual([0, 4]);
+      for (let i = 0; i < 3; i++) await h.host.document.undo();
+      expect(await leafIds(h)).toEqual(["uinner", "uopen", "uouter"]);
     });
   });
 });

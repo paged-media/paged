@@ -16,27 +16,18 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// TRUE JOIN conformance — the protocol-v56 topology ops (`joinPaths` /
-// `closePath`) through the REAL engine wasm the harness boots. Pins:
-//   (1) the ENGINE-OP PROBE: the booted build's mutation vocabulary
-//       actually carries closePath + joinPaths. This test is the gate —
-//       if it fails, the wasm behind the harness predates v56 and every
-//       assertion below would be silently testing the COINCIDE fallback
-//       instead of the real weld;
-//   (2) WELD: two open paths + `Path: Join` → one element (leaf count
+// TRUE JOIN conformance — `joinPaths` and `closePath` through the engine
+// wasm the harness boots. Pins:
+//   (1) WELD: two open paths + `Path: Join` → one element (leaf count
 //       drops by 1, the other element's anchors are merged into the
 //       survivor); ONE undo brings both back;
-//   (3) CLOSE: an open path + `Path: Close path` → `subpathOpen` false;
+//   (2) CLOSE: an open path + `Path: Close path` → `subpathOpen` false;
 //       ONE undo reopens it;
-//   (4) the FALLBACK lane, driven against a host whose engine answers
-//       "unknown variant" for the weld ops (the pre-v56 shape): Join
-//       degrades to the pathPointSet coincide plan — both elements
-//       survive, endpoints merely coincide.
+//   (3) what the engine refuses changes nothing.
 
 import { describe, expect, it, beforeAll, afterAll } from "bun:test";
 
 import type {
-  BundleHost,
   CommandContribution,
   ElementId,
   Mutation,
@@ -44,17 +35,7 @@ import type {
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import {
-  drawBundle,
-  applyJoin,
-  closePathMutationFor,
-  joinPathsMutationFor,
-  parseOpVocabulary,
-  engineOpVocabulary,
-  supportsPathWeld,
-  JOIN_COMMAND_ID,
-  CLOSE_PATH_COMMAND_ID,
-} from "../../src";
+import { drawBundle, JOIN_COMMAND_ID, CLOSE_PATH_COMMAND_ID } from "../../src";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
 import { openHost } from "./host";
 
@@ -85,51 +66,7 @@ async function leafIds(h: HeadlessHost): Promise<string[]> {
   return out;
 }
 
-const asPolygon = (id: string): ElementId =>
-  ({ kind: "polygon", id }) as ElementId;
-
 describe("draw conformance — true join (protocol v56 closePath / joinPaths)", () => {
-  describe("the vocabulary parser (pure)", () => {
-    it("reads the op list out of an unknown-variant rejection", () => {
-      const vocab = parseOpVocabulary({
-        error: {
-          kind: "notImplemented",
-          details: {
-            what:
-              "malformed message: unknown variant `nope`, expected one of " +
-              "`insertPath`, `closePath`, `joinPaths` at line 1 column 79",
-          },
-        },
-      });
-      expect(vocab).not.toBeNull();
-      expect(vocab!.has("closePath")).toBe(true);
-      expect(vocab!.has("joinPaths")).toBe(true);
-      expect(vocab!.has("nope")).toBe(false);
-    });
-
-    it("answers null for a foreign error shape (callers stay optimistic)", () => {
-      expect(parseOpVocabulary(null)).toBeNull();
-      expect(parseOpVocabulary({ error: { kind: "noDocument" } })).toBeNull();
-    });
-  });
-
-  it("the wire builders emit the exact v56 shapes", () => {
-    const a = asPolygon("uA");
-    const b = asPolygon("uB");
-    expect(closePathMutationFor(a)).toEqual({
-      op: "closePath",
-      args: { elementId: a },
-    });
-    expect(closePathMutationFor(a, 1)).toEqual({
-      op: "closePath",
-      args: { elementId: a, subpath: 1 },
-    });
-    expect(joinPathsMutationFor(a, b)).toEqual({
-      op: "joinPaths",
-      args: { elementId: a, otherId: b },
-    });
-  });
-
   describe("against the real engine", () => {
     let h: HeadlessHost;
 
@@ -157,31 +94,6 @@ describe("draw conformance — true join (protocol v56 closePath / joinPaths)", 
       expect(created).not.toBeNull();
       return created!;
     };
-
-    it("THE GATE — the booted engine carries closePath + joinPaths", async () => {
-      // Observed at the checkout this landed on: engineVersion
-      // "0.0.0-local", protocol 56. A LOWER protocol here means the
-      // harness booted an older canvas-wasm and the weld assertions
-      // below cannot be exercised — read this number, do not silence it.
-      expect(
-        h.protocolVersion,
-        `booted engine ${h.engineVersion} speaks protocol ${h.protocolVersion} — ` +
-          "closePath/joinPaths landed in v56",
-      ).toBeGreaterThanOrEqual(56);
-      const vocab = await engineOpVocabulary(h.host);
-      expect(
-        vocab,
-        "the engine did not answer its op vocabulary — the probe shape changed",
-      ).not.toBeNull();
-      // If either of these fails, the wasm behind the harness predates
-      // protocol v56 and the weld assertions below are meaningless.
-      expect(vocab!.has("closePath")).toBe(true);
-      expect(vocab!.has("joinPaths")).toBe(true);
-      expect(await supportsPathWeld(h.host)).toBe(true);
-      // The probe itself must not touch the document (an unknown variant
-      // fails deserialization — nothing applies, nothing undoes).
-      expect(vocab!.has("mediaPagedDrawOpProbe")).toBe(false);
-    });
 
     it("WELD — two open paths join into ONE element; one undo restores both", async () => {
       const a = await insertOpenPath([
@@ -266,10 +178,9 @@ describe("draw conformance — true join (protocol v56 closePath / joinPaths)", 
       );
     });
 
-    it("an honest engine REFUSAL is a no-op, never a silent coincide fallback", async () => {
+    it("an honest engine REFUSAL is a no-op, the document left alone", async () => {
       // A rectangle is bounds-based (no anchor table) — closePath has
-      // nothing to close. The command must leave the document alone
-      // rather than fall through to the endpoint-moving fallback.
+      // nothing to close.
       const rect = {
         kind: "rectangle",
         id: F1_MULTI_SHAPE.ids.rectangle!,
@@ -280,63 +191,6 @@ describe("draw conformance — true join (protocol v56 closePath / joinPaths)", 
         commandFor(h, CLOSE_PATH_COMMAND_ID).handler(undefined),
       ).resolves.toBeUndefined();
       expect((await leafIds(h)).length).toBe(before.length);
-    });
-
-    it("FALLBACK — a pre-v56 engine degrades Join to the coincide subset", async () => {
-      const a = await insertOpenPath([
-        [100, 700],
-        [200, 700],
-      ]);
-      const b = await insertOpenPath([
-        [260, 700],
-        [340, 700],
-      ]);
-      const before = await leafIds(h);
-
-      // A host whose engine does not know the weld ops — the exact
-      // rejection an older canvas-wasm answers (serde's unknown-variant
-      // message). Everything else delegates to the REAL engine, so the
-      // fallback's pathPointSet batch genuinely applies.
-      const legacyHost = {
-        ...h.host,
-        forDocument: () => null,
-        document: {
-          ...h.host.document,
-          mutate: async (m: Mutation): Promise<MutationOutcome> => {
-            const op = (m as { op: string }).op;
-            if (op !== "batch" && op !== "pathPointSet") {
-              return {
-                applied: false,
-                error: {
-                  error: {
-                    kind: "notImplemented",
-                    details: {
-                      what:
-                        `malformed message: unknown variant \`${op}\`, ` +
-                        "expected one of `pathPointSet`, `batch` at line 1 column 9",
-                    },
-                  },
-                },
-              };
-            }
-            return h.host.document.mutate(m);
-          },
-        },
-      } as unknown as BundleHost;
-
-      expect(await supportsPathWeld(legacyHost)).toBe(false);
-      await h.host.selection.set([a, b]);
-      await applyJoin(legacyHost);
-
-      // Topology untouched — BOTH elements survive, the nearest
-      // endpoints merely coincide (the documented fallback).
-      const after = await leafIds(h);
-      expect(after.length).toBe(before.length);
-      expect(after).toContain(b.id);
-      const tableB = await h.host.document.pathAnchors(b);
-      expect(tableB!.anchors[0].anchor).toEqual([200, 700]);
-      expect(tableB!.subpathOpen?.[0]).toBe(true);
-      await h.host.document.undo();
     });
   });
 });

@@ -18,21 +18,16 @@
 
 // THE KNIFE through the REAL engine wasm. Pins:
 //   (1) a straight cut splits a square into TWO separate closed pieces
-//       that MEET along the cut (the strip's gap is snapped shut), the
-//       rewritten target keeps its id and its paint, the inserted piece
-//       carries the same fill / stroke / weight;
-//   (2) ONE UNDO STEP — and exactly one: the step before the cut is still
-//       there after undoing it, and no strip survives anywhere;
-//   (3) the door arithmetic: two mutations (probe + cut) and one undo;
-//   (4) a wavy cut crossing twice makes THREE pieces; a hole stays with
+//       that MEET along the cut; the target keeps its id and its paint,
+//       the new piece carries the same fill / stroke / weight;
+//   (2) ONE UNDO STEP, the step before the cut still there after it, and
+//       one operation: nothing is inserted to measure;
+//   (3) a wavy cut crossing twice makes THREE pieces; a hole stays with
 //       the piece around it; a nick changes nothing;
-//   (5) a ROTATED target is cut where the user cut on the page;
-//   (6) what is not cut: an open path (Scissors' job), a text frame, a
-//       path the cut misses; with something selected, ONLY the selection;
-//   (7) the probe's guard: a change that lands between the probe and its
-//       withdrawal is KEPT, the strips still vanish, and the cut reports
-//       its two undo steps;
-//   (8) the live tool: a freehand drag and an Alt straight drag both cut.
+//   (4) a ROTATED target is cut where the user cut on the page;
+//   (5) what is not cut, and why; with something selected, ONLY the
+//       selection;
+//   (6) the live tool: a freehand drag and an Alt straight drag both cut.
 
 import {
   afterAll,
@@ -43,11 +38,7 @@ import {
   it,
 } from "bun:test";
 
-import type {
-  BundleHost,
-  ElementId,
-  PathAnchorsResult,
-} from "@paged-media/plugin-api";
+import type { ElementId, PathAnchorsResult } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 import { contourRanges, contourSignedArea } from "@paged-media/vector-geometry";
 
@@ -56,12 +47,7 @@ import {
   applyMakeCompoundPath,
   createKnifeHandler,
   drawBundle,
-  knifeBatchFor,
-  knifeStripBatchFor,
-  knifeStripHandle,
-  knifeTargetOf,
   CUT_TOOL_IDS,
-  KNIFE_STRIP_WIDTH_PT,
   type KnifeResult,
 } from "../../src";
 import { packageWithSpread, pathItem } from "../fixtures/build-idml";
@@ -69,7 +55,6 @@ import { leafIds, poly, squareItem, PAGE_ID } from "../panels/panel-document";
 import { countingHost } from "../perf/counting-host";
 import { pointerAt, settle } from "../perf/pointer-stream";
 import { openHost } from "./host";
-import { oneDocument } from "../one-document";
 
 const SQ = poly("sq");
 const OTHER = poly("other");
@@ -197,7 +182,6 @@ describe("draw conformance — the Knife", () => {
     ]);
     expect(result.cut).toEqual([SQ]);
     expect(result.pieces).toHaveLength(2);
-    expect(result.undoSteps).toBe(1);
 
     const after = await leafIds(h);
     expect(after).toHaveLength(before.length + 1);
@@ -245,16 +229,15 @@ describe("draw conformance — the Knife", () => {
     expect((await propsOf(h, SQ)).frameStrokeWeight).not.toBe(3);
   });
 
-  it("the doors: TWO mutations (probe, cut) and ONE undo; one arrangement query per target", async () => {
+  it("ONE operation: nothing is inserted to measure, nothing is undone", async () => {
     const { host, work } = countingHost(h.host);
     await applyKnife(host, PAGE_ID, [
       [60, 150],
       [260, 150],
     ]);
-    expect(work.mutations.map((m) => m.op)).toEqual(["batch", "batch"]);
-    expect(work.count("document.undo")).toBe(1);
-    expect(work.count("document.redo")).toBe(0);
-    expect(work.count("document.planarRegions")).toBe(1);
+    expect(work.mutations.map((m) => m.op)).toEqual(["cutPathsAlong"]);
+    expect(work.count("document.undo")).toBe(0);
+    expect(work.count("document.planarRegions")).toBe(0);
   });
 
   it("the regions of moved shapes are where they are drawn, and each point hits its own (engine ADR 1504)", async () => {
@@ -300,49 +283,6 @@ describe("draw conformance — the Knife", () => {
     );
     expect(new Set(hits).size).toBe(3);
     expect(new Set(all.faces.map((f) => f.id))).toEqual(new Set(hits));
-  });
-
-  it("the probe batch: one strip per target, inserted, NAMED and pinned to the target's raw frame", () => {
-    const batch = knifeStripBatchFor([
-      {
-        pageId: PAGE_ID,
-        cutInner: [
-          [0, 0],
-          [10, 0],
-        ],
-        transform: [0, 1, -1, 0, 5, 7],
-      },
-    ]) as {
-      op: string;
-      args: { ops: { op: string; args: Record<string, unknown> }[] };
-    };
-    expect(batch.args.ops.map((o) => o.op)).toEqual([
-      "insertPath",
-      "bindCreated",
-      "setElementProperty",
-      "setElementProperty",
-      "setElementProperty",
-    ]);
-    expect(batch.args.ops[1].args).toEqual({ handle: knifeStripHandle(0) });
-    expect(batch.args.ops.slice(2).map((o) => o.args.path)).toEqual([
-      "framePath",
-      "frameBounds",
-      "frameTransform",
-    ]);
-    // It lies on its target: with the target's own transform.
-    expect(batch.args.ops[4].args.value).toEqual({
-      type: "transform",
-      value: [0, 1, -1, 0, 5, 7],
-    });
-    // A strip KNIFE_STRIP_WIDTH_PT wide around the cut.
-    const strip = batch.args.ops[0].args.anchors as {
-      anchor: [number, number];
-    }[];
-    const ys = strip.map((a) => a.anchor[1]);
-    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(
-      KNIFE_STRIP_WIDTH_PT,
-      12,
-    );
   });
 
   it("a wavy cut crossing the square TWICE leaves THREE pieces, one undo removes them all", async () => {
@@ -400,7 +340,6 @@ describe("draw conformance — the Knife", () => {
       [150, 150],
     ]);
     expect(result.cut).toEqual([]);
-    expect(result.undoSteps).toBe(0);
     expect(await leafIds(h)).toEqual(before);
     expect((await h.host.document.pathAnchors(SQ))!.anchors).toEqual(
       original.anchors,
@@ -454,27 +393,25 @@ describe("draw conformance — the Knife", () => {
     expect(total).toBeCloseTo(10000, 1);
   });
 
-  it("what is NOT cut: an open path (Scissors' job), a text frame, a path the cut misses", async () => {
-    const open = await knifeTargetOf(h.host, OPEN, PAGE_ID, [
-      [150, 280],
-      [150, 360],
-    ]);
-    expect(open).toEqual({ skip: expect.stringContaining("Scissors") });
-    const text = await knifeTargetOf(
-      h.host,
-      { kind: "textFrame", id: "tf" } as ElementId,
-      PAGE_ID,
-      [
-        [0, 0],
-        [10, 0],
-      ],
-    );
-    expect(text).toEqual({ skip: expect.stringContaining("text frame") });
-    const missed = await knifeTargetOf(h.host, OTHER, PAGE_ID, [
-      [60, 150],
-      [260, 150],
-    ]);
-    expect(missed).toEqual({ skip: null });
+  it("what is NOT cut says why: an open path (Scissors' job), a text frame, a path the cut misses", async () => {
+    const cut = async (id: ElementId, line: [number, number][]) => {
+      await h.host.selection.set([id]);
+      return (await applyKnife(h.host, PAGE_ID, line)).reason;
+    };
+    const before = await leafIds(h);
+    expect(
+      await cut(OPEN, [
+        [150, 280],
+        [150, 360],
+      ]),
+    ).toMatch(/open/);
+    expect(
+      await cut(OTHER, [
+        [60, 150],
+        [260, 150],
+      ]),
+    ).toMatch(/divides no closed path/);
+    expect(await leafIds(h)).toEqual(before);
   });
 
   it("with something SELECTED only the selection is cut; with nothing selected, everything crossed", async () => {
@@ -490,97 +427,6 @@ describe("draw conformance — the Knife", () => {
     const both = await applyKnife(h.host, PAGE_ID, across);
     expect(both.cut.map((id) => id.id).sort()).toEqual(["other", "sq"]);
     expect(both.pieces).toHaveLength(4);
-    expect(both.undoSteps).toBe(1);
-  });
-
-  it("THE GUARD: a change landing between the probe and its withdrawal is KEPT, the strips still go, two undo steps reported", async () => {
-    const before = await leafIds(h);
-    // A stranger's write slips in while the arrangement is being read.
-    let fired = false;
-    const document = new Proxy(h.host.document, {
-      get(target, prop, receiver) {
-        if (prop === "planarRegions") {
-          return async (
-            ...args: Parameters<BundleHost["document"]["planarRegions"]>
-          ) => {
-            if (!fired) {
-              fired = true;
-              await h.host.document.mutate({
-                op: "setElementProperty",
-                args: {
-                  elementId: OTHER,
-                  path: "frameStrokeWeight",
-                  value: { type: "length", value: 7 },
-                },
-              });
-            }
-            return target.planarRegions(...args);
-          };
-        }
-        return Reflect.get(target, prop, receiver) as unknown;
-      },
-    });
-    const host = new Proxy(h.host, {
-      get(target, prop, receiver) {
-        return prop === "document"
-          ? document
-          : (Reflect.get(target, prop, receiver) as unknown);
-      },
-    }) as BundleHost;
-    await h.host.selection.set([SQ]);
-    const result = await applyKnife(oneDocument(host), PAGE_ID, [
-      [60, 150],
-      [260, 150],
-    ]);
-    expect(fired).toBe(true);
-    expect(result.pieces).toHaveLength(2);
-    expect(result.undoSteps).toBe(2);
-    // The stranger's change survived.
-    expect((await propsOf(h, OTHER)).frameStrokeWeight).toBe(7);
-    // No strip is left: exactly one new leaf (the second piece).
-    expect(await leafIds(h)).toHaveLength(before.length + 1);
-  });
-
-  it("the cut batch: one cut per target, deletes LAST", () => {
-    const table = {
-      anchors: [
-        {
-          anchor: [0, 0] as [number, number],
-          left: [0, 0] as [number, number],
-          right: [0, 0] as [number, number],
-        },
-        {
-          anchor: [1, 0] as [number, number],
-          left: [1, 0] as [number, number],
-          right: [1, 0] as [number, number],
-        },
-        {
-          anchor: [1, 1] as [number, number],
-          left: [1, 1] as [number, number],
-          right: [1, 1] as [number, number],
-        },
-      ],
-      subpathStarts: [0],
-    };
-    const batch = knifeBatchFor(
-      [
-        {
-          target: {
-            id: SQ,
-            pageId: PAGE_ID,
-            inner: table,
-            transform: null,
-            cutInner: [],
-          },
-          pieces: [table, table],
-        },
-      ],
-      [poly("strip")],
-    ) as { args: { ops: { op: string; args: { path?: string } }[] } };
-    expect(batch.args.ops.map((o) => o.op)).toEqual([
-      "splitPath",
-      "deleteFrame",
-    ]);
   });
 
   describe("the live tool", () => {

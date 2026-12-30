@@ -4269,6 +4269,7 @@ dependencies = [
  "paged-test-resources",
  "paged-text",
  "paged-vector-fx",
+ "paged-vector-ops",
  "paged-wire",
  "proptest",
  "regress",
@@ -5459,6 +5460,16 @@ dependencies = [
  "paged-model",
  "paged-warp",
  "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "paged-vector-ops"
+version = "0.0.0"
+dependencies = [
+ "paged-geom",
+ "paged-model",
  "serde",
  "serde_json",
 ]

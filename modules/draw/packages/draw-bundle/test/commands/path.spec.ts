@@ -185,41 +185,25 @@ describe("paged.draw commands, no engine — path operations", () => {
     expect(none.sent()).toEqual([]);
   });
 
-  it("Average endpoints moves both ends of the open path to their midpoint, in one batch; a closed rectangle sends nothing", async () => {
+  it("Average endpoints asks for the selected paths; nothing selected sends nothing", async () => {
     covers("command:media.paged.draw.command.averageEndpoints");
     const r = rig([POLY]);
     await r.run(`${C}.averageEndpoints`);
-    expect(r.steps()).toBe(1);
-    const moves = r.leaves();
-    expect(moves.map((m) => m.op)).toEqual(["pathPointSet", "pathPointSet"]);
-    // (100,400) and (400,400) meet at (250,400).
-    for (const m of moves) {
-      expect((m as { args: { position: number[] } }).args.position).toEqual([
-        250, 400,
-      ]);
-    }
-    const closed = rig([RECT]);
-    await closed.run(`${C}.averageEndpoints`);
-    expect(closed.sent()).toEqual([]);
+    expect(r.sent()).toEqual([
+      { op: "averageEndpoints", args: { items: [POLY] } },
+    ]);
+    const none = rig([]);
+    await none.run(`${C}.averageEndpoints`);
+    expect(none.sent()).toEqual([]);
   });
 
-  it("Reverse path direction rewrites the selection's anchor table back to front; an oval sends nothing", async () => {
+  it("Reverse path direction asks for the selected paths; nothing selected sends nothing", async () => {
     covers("command:media.paged.draw.command.reversePathDirection");
     const r = rig([POLY]);
     await r.run(`${C}.reversePathDirection`);
-    expect(r.steps()).toBe(1);
-    const write = set(r.leaves()[0]!);
-    expect(write.path).toBe("framePath");
-    const anchors = (
-      write.value as { value: { anchors: { anchor: number[] }[] } }
-    ).value.anchors.map((a) => a.anchor);
-    expect(anchors).toEqual([
-      [400, 400],
-      [250, 600],
-      [100, 400],
-    ]);
-    const oval = rig([OVAL]);
-    await oval.run(`${C}.reversePathDirection`);
-    expect(oval.sent()).toEqual([]);
+    expect(r.sent()).toEqual([{ op: "reversePath", args: { items: [POLY] } }]);
+    const none = rig([]);
+    await none.run(`${C}.reversePathDirection`);
+    expect(none.sent()).toEqual([]);
   });
 });

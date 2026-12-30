@@ -526,6 +526,83 @@
       "summary": "Cut a path where it passes a point of its page, or of another page of its spread (page), within tolerance (1 pt by default), its curve kept: a closed one opens there, an open one becomes two."
     },
     {
+      "name": "paged.reversePath",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Walk the contours of each path the other way: its arrowheads and dashes, and what a compound path cuts out, go with it."
+    },
+    {
+      "name": "paged.averageEndpoints",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move the two ends of one open path, or the nearest ends of two, to the point between them."
+    },
+    {
+      "name": "paged.makeCompoundPath",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make two or more paths one: the first keeps its look and takes the others in, and what lies over the back-most cuts out of it. A text frame among them stays."
+    },
+    {
+      "name": "paged.releaseCompoundPath",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make every contour of a compound path an item of its own, each with the whole look."
+    },
+    {
+      "name": "paged.convertToPath",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Make ellipses, and frames that have no anchors, paths that can be edited; nothing looks different."
+    },
+    {
+      "name": "paged.createOutlines",
+      "params": "(itemIds)",
+      "returns": "string[]",
+      "kind": "author",
+      "summary": "Replace text frames by the outlines of their letters, a shape per colour, grouped: refused when text would be lost (it does not fit, runs on into a frame not named, or has a stroke or gradient)."
+    },
+    {
+      "name": "paged.cutPathsAlong",
+      "params": "(pageId, [[x, y], …], { items? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Cut closed paths in two or more along a line on a page: the named items, or all the line passes over. Every piece keeps the whole look."
+    },
+    {
+      "name": "paged.erasePathsAlong",
+      "params": "(pageId, [[x, y], …], { width?, items? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Erase the stretches of paths a round brush (width 4 pt by default) passes over: a closed path opens there, one in two parts becomes two, one erased whole is deleted."
+    },
+    {
+      "name": "paged.joinPathsAlong",
+      "params": "(pageId, [[x, y], …], { tolerance?, items? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Join what a scrub over open paths passes: a path's two ends, the gap between two paths, or two paths trimmed where they cross. An end counts within tolerance (4 pt by default)."
+    },
+    {
+      "name": "paged.buildShapes",
+      "params": "(itemIds, { line?, regions?, remove? })",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Unite the regions of overlapping closed shapes that a line on the topmost one's page passes ([[x, y], …]), or the ones named by id; remove: true takes them away. Every shape touched keeps the rest of its regions as pieces."
+    },
+    {
+      "name": "paged.reshapePath",
+      "params": "(itemId, [x, y], [toX, toY], { radius?, tolerance? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Pull a path at a point on it: the anchors around follow less the further along the path they are, up to radius (72 pt by default)."
+    },
+    {
       "name": "paged.insertBarcode",
       "params": "(pageId, symbology, data, { quietZone?, width?, height?, center? }?)",
       "returns": "string | null",
@@ -3112,7 +3189,18 @@
     "insertBarcode",
     "redefineStyle",
     "createParagraphStyleFrom",
-    "formatText"
+    "formatText",
+    "reversePath",
+    "averageEndpoints",
+    "makeCompoundPath",
+    "releaseCompoundPath",
+    "convertToPath",
+    "createOutlines",
+    "cutPathsAlong",
+    "erasePathsAlong",
+    "joinPathsAlong",
+    "buildShapes",
+    "reshapePath"
   ],
   "elements": [
     {

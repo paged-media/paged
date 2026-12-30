@@ -322,6 +322,11 @@ mod tests {
             composite_ops::RedefineStyle,
             composite_ops::CreateParagraphStyleFrom,
             composite_ops::FormatText,
+            vector_ops::CutPathsAlong,
+            vector_ops::ErasePathsAlong,
+            vector_ops::JoinPathsAlong,
+            vector_ops::BuildShapes,
+            vector_ops::ReshapePath,
         ];
         if ty.starts_with('{') {
             return ty.to_owned();

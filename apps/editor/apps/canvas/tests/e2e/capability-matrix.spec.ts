@@ -557,6 +557,21 @@ async function newPath(
   );
 }
 
+/** A line across the square `newPath` draws. */
+const ACROSS = [
+  [10, 70],
+  [130, 70],
+];
+
+/** Two squares, the second 40 pt right and down of the first. */
+async function twoPaths(page: Page, pageId: string) {
+  const [one, two] = [
+    await newPath(page, pageId),
+    await newPath(page, pageId, 40, 40),
+  ];
+  return one && two ? [one, two] : null;
+}
+
 /** Insert one scratch frame per bounds; return the created ElementIds
  *  (null if any insert failed). ONE setup undo per frame. */
 async function newFrames(
@@ -3539,6 +3554,138 @@ const COMPOSITE_PROBES: Probe[] = [
             op: "cutPathAt",
             args: { item, point: [70, 21], page: pageId, tolerance: 2 },
           }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "reversePath",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item ? { op: "reversePath", args: { items: [item] } } : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "averageEndpoints",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId, 0, 0, true);
+      return item ? { op: "averageEndpoints", args: { items: [item] } } : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "makeCompoundPath",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      return items ? { op: "makeCompoundPath", args: { items } } : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "releaseCompoundPath",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      if (!items) return null;
+      const made = await tryMutate(page, {
+        op: "makeCompoundPath",
+        args: { items },
+      });
+      return made.ok
+        ? { op: "releaseCompoundPath", args: { items: items.slice(0, 1) } }
+        : null;
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "convertToPath",
+    build: async ({ page, fx }) => {
+      const items = await threeFrames(page, fx.pages[0].pageId);
+      return items
+        ? { op: "convertToPath", args: { items: items.slice(0, 1) } }
+        : null;
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "createOutlines",
+    build: async ({ fx }) => {
+      const frame = fx.frames.find((f) => f.ref.kind === "textFrame");
+      return frame
+        ? { op: "createOutlines", args: { items: [frame.ref] } }
+        : null;
+    },
+  },
+  {
+    op: "cutPathsAlong",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId);
+      return item
+        ? {
+            op: "cutPathsAlong",
+            args: { page: pageId, line: ACROSS, items: [item] },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "erasePathsAlong",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId);
+      return item
+        ? {
+            op: "erasePathsAlong",
+            args: { page: pageId, line: ACROSS, width: 6, items: [item] },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    // The open square's two ends are 100 pt apart.
+    op: "joinPathsAlong",
+    build: async ({ page, fx }) => {
+      const pageId = fx.pages[0].pageId;
+      const item = await newPath(page, pageId, 0, 0, true);
+      return item
+        ? {
+            op: "joinPathsAlong",
+            args: {
+              page: pageId,
+              line: [
+                [20, 20],
+                [20, 120],
+              ],
+              tolerance: 4,
+              items: [item],
+            },
+          }
+        : null;
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "buildShapes",
+    build: async ({ page, fx }) => {
+      const items = await twoPaths(page, fx.pages[0].pageId);
+      return items
+        ? {
+            op: "buildShapes",
+            args: { items, line: ACROSS, regions: [], remove: false },
+          }
+        : null;
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "reshapePath",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      return item
+        ? { op: "reshapePath", args: { item, point: [20, 20], to: [30, 30] } }
         : null;
     },
     setupUndo: 1,

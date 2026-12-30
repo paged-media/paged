@@ -49,6 +49,7 @@ import type {
 } from "@paged-media/plugin-api";
 import {
   inverseApplyAffine,
+  transformBounds,
   pointInAnchorPath,
   recogniseShape,
   type Affine,
@@ -56,10 +57,10 @@ import {
   type Vec2,
 } from "@paged-media/vector-geometry";
 
-import { knifeCandidates } from "./knife";
+import { leaves } from "./drawing";
 import { orderTopToBottom, paintOrderLeaves } from "./pathfinder-region";
 import { readEditablePath, tableOfRead } from "./path-rewrite";
-import { applyShapeBuild } from "../handlers/shape-builder";
+import { applyShapeBuild } from "./shape-build";
 import { graphicPaintFor, withGraphicPaint } from "../handlers/graphic-default";
 import { insertPathMutationFor } from "../handlers/insert-path";
 import { resolveTargetPage } from "../target-page";
@@ -130,6 +131,31 @@ function containmentKeys(
   );
 }
 
+/** The selected items, or with nothing selected those on `pageId` whose box
+ *  the stroke's box touches. */
+async function shapesUnder(
+  host: BundleHost,
+  pageId: string,
+  points: readonly Vec2[],
+): Promise<ElementId[]> {
+  const selection = host.selection.get();
+  if (selection.length > 0) return selection;
+  const all = await leaves(host);
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const [left, right] = [Math.min(...xs), Math.max(...xs)];
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  const geoms = await host.document.elementGeometry(all).catch(() => []);
+  return geoms
+    .filter((g) => {
+      if (g.pageId !== pageId) return false;
+      const m = (g.itemTransform ?? null) as Affine | null;
+      const [t, l, b, r] = m ? transformBounds(g.bounds, m) : g.bounds;
+      return l <= right && r >= left && t <= bottom && b >= top;
+    })
+    .map((g) => g.id);
+}
+
 /** Apply one Shaper gesture (page pt on `pageId`). */
 export async function applyShaperStroke(
   host: BundleHost,
@@ -159,8 +185,8 @@ export async function applyShaperStroke(
     return { applied: true, kind: rec.kind, created };
   }
   // A scribble: the closed shapes under it, top to bottom.
-  const candidates = (await knifeCandidates(host, pageId, points)).filter(
-    (id) => SCRIBBLE_KINDS.has(id.kind),
+  const candidates = (await shapesUnder(host, pageId, points)).filter((id) =>
+    SCRIBBLE_KINDS.has(id.kind),
   );
   const shapes: {
     id: ElementId;
@@ -199,13 +225,10 @@ export async function applyShaperStroke(
   // The Shape Builder collects the faces under each SAMPLE of its gesture
   // (it is fed pointer events), so a sparse stroke — a scripted one — is
   // resampled to a sample every `SCRIBBLE_STEP_PT`, as a drawn one is.
-  const r = await applyShapeBuild(
-    host,
-    operands,
-    densify(points, SCRIBBLE_STEP_PT),
-    mode,
-    pageId,
-  );
+  const r = await applyShapeBuild(host, operands, {
+    line: densify(points, SCRIBBLE_STEP_PT),
+    remove: mode === "remove",
+  });
   return r.applied
     ? { applied: true, kind: "scribble", mode, operands: operands.length }
     : no(r.reason);

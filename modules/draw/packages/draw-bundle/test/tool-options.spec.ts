@@ -434,7 +434,7 @@ describe("paged.draw tool options, no engine — Lasso Select", () => {
 });
 
 describe("paged.draw tool options, no engine — Reshape [plugin-draw.tool-wave-3]", () => {
-  it("radius: a small falloff moves only the dragged anchor; a wide one carries its neighbours", async () => {
+  it("radius: how far a pull carries goes with the operation", async () => {
     covers("setting:media.paged.draw.tool.reshape.radius");
     const pull = (g: GestureDsl) =>
       g
@@ -445,27 +445,9 @@ describe("paged.draw tool options, no engine — Reshape [plugin-draw.tool-wave-
         .up([250, 610])
         .settle()
         .settle();
-    const table = (r: UnitRig) =>
-      (
-        r
-          .leaves()
-          .find(
-            (m) =>
-              (m as { args?: { path?: string } }).args?.path === "framePath",
-          ) as {
-          args: { value: { value: { anchors: { anchor: number[] }[] } } };
-        }
-      ).args.value.value.anchors.map((a) => a.anchor);
-    // The neighbours are 212 pt away along the path: past the 72 pt
-    // default, inside 400.
-    const wide = table(
-      await withOptions(`${T}.reshape`, [], { radius: 400 }, pull),
-    );
-    expect(wide[0]![1]).toBeLessThan(500);
-    const tight = table(
-      await withOptions(`${T}.reshape`, [], { radius: 1 }, pull),
-    );
-    expect(tight[0]).toEqual([100, 500]);
-    expect(tight[1]).toEqual([250, 610]);
+    for (const radius of [400, 1]) {
+      const r = await withOptions(`${T}.reshape`, [], { radius }, pull);
+      expect(r.sent()).toMatchObject([{ op: "reshapePath", args: { radius } }]);
+    }
   });
 });

@@ -76,7 +76,22 @@ describe("paged.draw commands, no engine — the cuts", () => {
     expect(r.sent()).toEqual([]);
   });
 
-  it("shapeBuild: refuses with nothing selected, or a one-point gesture", async () => {
+  it("knife: asks for the cut along the line, on the page named", async () => {
+    const r = unitRig(doc(), { selection: [RECT] });
+    const cut = [
+      [50, 200],
+      [350, 200],
+    ];
+    await r.run(`${C}.knife`, { page: "page-1", cut });
+    expect(r.sent()).toEqual([
+      {
+        op: "cutPathsAlong",
+        args: { page: "page-1", line: cut, items: [RECT] },
+      },
+    ] as never);
+  });
+
+  it("shapeBuild: asks for the regions along the gesture; refuses with nothing selected, or a one-point gesture", async () => {
     covers("command:media.paged.draw.command.shapeBuild");
     const empty = unitRig(doc(), { selection: [] });
     await expect(
@@ -87,5 +102,16 @@ describe("paged.draw commands, no engine — the cuts", () => {
       r.run(`${C}.shapeBuild`, { path: [[150, 150]], mode: "keep" }),
     ).rejects.toThrow("failed: a gesture is at least two points");
     expect(r.sent()).toEqual([]);
+    const path = [
+      [150, 150],
+      [350, 150],
+    ];
+    await r.run(`${C}.shapeBuild`, { path, mode: "remove" });
+    expect(r.sent()).toEqual([
+      {
+        op: "buildShapes",
+        args: { items: [RECT], line: path, regions: [], remove: true },
+      },
+    ] as never);
   });
 });

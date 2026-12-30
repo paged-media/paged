@@ -205,7 +205,7 @@ impl CanvasModel {
             Mutation::RedefineStyle(r) => self.redefine_style(r),
             Mutation::CreateParagraphStyleFrom(c) => self.create_paragraph_style_from(c),
             Mutation::FormatText(f) => self.format_text(f),
-            _ => return None,
+            drawing => return self.lower_vector(drawing),
         };
         let Some(master) = master else {
             return Some(ops);

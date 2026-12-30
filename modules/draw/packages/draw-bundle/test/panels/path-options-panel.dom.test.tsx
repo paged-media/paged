@@ -54,7 +54,6 @@ import {
   pathOptionsFocusOf,
   showPathOptions,
   INSERT_ARC_COMMAND_ID,
-  OFFSET_JOIN_NOTE,
   OFFSET_PATH_COMMAND_ID,
   PATH_OPTIONS_COMMANDS,
   PATH_OPTIONS_DEFAULTS,
@@ -385,8 +384,6 @@ describe("Path options panel — rendered against the engine", () => {
       // The miter limit means nothing to a round join, and the form says so.
       panel.change(select("offset.join"), "round");
       expect(panel.disabled(field("offset.miterLimit"))).toBe(true);
-      expect(panel.count("[data-draw-pathopts-offset-join-note]")).toBe(0);
-      expect(t(OFFSET_JOIN_NOTE)).toMatch(/0\.65/);
       expect(shapeOf(await tableOf(SQ))).toEqual(shapeOf(before));
     });
 

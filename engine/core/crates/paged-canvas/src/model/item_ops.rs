@@ -228,7 +228,7 @@ pub(super) fn description_of(spread: &Spread, r: FrameRef) -> Option<&str> {
 }
 
 /// Whether something that holds `r` is one of `named`.
-fn held_by(spread: &Spread, r: FrameRef, named: &[FrameRef]) -> bool {
+pub(super) fn held_by(spread: &Spread, r: FrameRef, named: &[FrameRef]) -> bool {
     let mut at = r;
     // As many steps as there are items, in case a file holds a cycle.
     for _ in 0..=slots(spread).count() {
