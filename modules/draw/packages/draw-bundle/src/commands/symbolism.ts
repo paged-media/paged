@@ -16,151 +16,94 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE SYMBOLISM TOOLS' document lane (WP6.8, draw ADR 365) — what the
-// Symbol Sprayer and the six modifiers read and write, in one place:
-//
-//   · READ: the instances the brush may act on — the selection's on the
-//     page, or every instance on it with none selected (Illustrator's
-//     tools act on the selected symbol set) — in PAGE space;
-//   · WRITE: a drag's commit as ONE batch, one undo step: the sprayed
-//     instances placed (`placeSymbolInstance`, at + linear in page
-//     space), the modified ones' `frameTransform` (SPREAD space,
-//     `../page-origin.ts`), `symbolInstanceTint` and `frameOpacity`, and
-//     the removed ones deleted (`deleteFrame` resolves an instance) —
-//     inserts first, deletes last, the order every engine accepts.
+// THE SYMBOLISM TOOLS' strokes as the engine's operations (engine ADR 1557):
+// the Symbol Sprayer places instances along the line (`spraySymbol`), the
+// other six change the instances under it (`brushSymbols`), and the Sprayer
+// with Alt takes away what it passes. One drag is one undo step.
 
-import type {
-  BundleHost,
-  Mutation,
-  MutationInput,
-} from "@paged-media/plugin-api";
-import type {
-  SymbolismCommit,
-  SymbolismTarget,
-} from "@paged-media/vector-tools";
+import type { ElementId, Mutation } from "@paged-media/plugin-api";
 
-import { batchMutationFor } from "./batch-handles";
-import {
-  currentSymbol,
-  engineInstanceIds,
-  instancesIn,
-  readInstanceStates,
-  storedInstanceTransform,
-  type EngineSymbol,
-  type InstanceState,
-} from "./symbols-engine";
+import { SYMBOLISM_OPTIONS, type ToolOptionsReader } from "../tool-options";
+import type { ArgsOf } from "./drawing";
 
-/** What a gesture acts on. */
-export interface SymbolismScope {
-  pageId: string;
-  states: InstanceState[];
-  targets: SymbolismTarget[];
-  /** The Sprayer's symbol, when the document has one. */
-  symbol: EngineSymbol | null;
-}
+export type SymbolismToolKind = keyof typeof SYMBOLISM_OPTIONS;
+type Point = [number, number];
 
-/** The instances on `pageId` the brush may act on. */
-export async function symbolismScope(
-  host: BundleHost,
-  pageId: string,
-): Promise<SymbolismScope> {
-  let ids = instancesIn(host.selection.get());
-  if (ids.length === 0) ids = await engineInstanceIds(host);
-  const states = (await readInstanceStates(host, ids)).filter(
-    (s) => s.pageId === pageId,
-  );
+const BRUSHES = {
+  shifter: "shift",
+  scruncher: "scrunch",
+  sizer: "size",
+  spinner: "spin",
+  stainer: "stain",
+  screener: "screen",
+} satisfies Record<
+  Exclude<SymbolismToolKind, "sprayer">,
+  ArgsOf<"brushSymbols">["brush"]
+>;
+
+/** The options a tool's reader holds now. */
+export function symbolismOptionsOf(
+  kind: SymbolismToolKind,
+  r: ToolOptionsReader,
+) {
+  const has = (key: string) =>
+    SYMBOLISM_OPTIONS[kind].fields.some((f) => f.key === key);
+  const num = (key: string, d: number) => (has(key) ? r.number(key) : d);
+  const share = (key: string, d: number) => num(key, d) / 255;
   return {
-    pageId,
-    states,
-    targets: states.map((s) => ({
-      id: String(s.id.id),
-      item: { matrix: s.matrix, box: s.box, tint: s.tint, opacity: s.opacity },
-    })),
-    symbol: await currentSymbol(host),
+    diameter: r.number("diameter"),
+    intensity: r.number("intensity"),
+    density: num("density", 5),
+    sizeScatter: num("sizeScatter", 0),
+    rotationScatter: num("rotationScatter", 0),
+    followDrag: has("orientation") && r.select("orientation") === "drag",
+    color: [share("red", 255), share("green", 0), share("blue", 0)] as [
+      number,
+      number,
+      number,
+    ],
   };
 }
 
-/** The Sprayer's symbol box (`[x0, y0, x1, y1]`, definition space). */
-export function symbolBox(s: EngineSymbol): [number, number, number, number] {
-  const [top, left, bottom, right] = s.bounds;
-  return [left, top, right, bottom];
+export interface SymbolismStroke {
+  page: string;
+  /** Where the brush was; the same point again is the brush resting. */
+  line: Point[];
+  /** The selected instances; none: every one of the page. */
+  items: ElementId[];
+  /** What the Sprayer places. */
+  symbol: string | null;
+  /** Illustrator's inverse: Alt at the press. */
+  alt: boolean;
 }
 
-/** The batch a commit writes (null when it changes nothing). */
-export function symbolismBatchFor(
-  scope: SymbolismScope,
-  commit: SymbolismCommit,
-): MutationInput | null {
-  const placements: Mutation[] = [];
-  if (scope.symbol) {
-    for (const p of commit.placements) {
-      const [a, b, c, d, e, f] = p.matrix;
-      placements.push({
-        op: "placeSymbolInstance",
-        args: {
-          symbolId: scope.symbol.id,
-          pageId: scope.pageId,
-          at: [e, f],
-          linear: [a, b, c, d],
-        },
-      } as Mutation);
-    }
+/** What `stroke` asks the engine for; null for a Sprayer without a symbol. */
+export function symbolismMutation(
+  kind: SymbolismToolKind,
+  options: ReturnType<typeof symbolismOptionsOf>,
+  { page, line, items, symbol, alt }: SymbolismStroke,
+): Mutation | null {
+  const { diameter, intensity } = options;
+  const stroke = { page, line, items, diameter, intensity };
+  if (kind === "sprayer" && alt)
+    return { op: "brushSymbols", args: { ...stroke, brush: "remove" } };
+  if (kind !== "sprayer") {
+    const color = kind === "stainer" ? { color: options.color } : {};
+    const brush = BRUSHES[kind];
+    return {
+      op: "brushSymbols",
+      args: { ...stroke, brush, reverse: alt, ...color },
+    };
   }
-  const writes: Mutation[] = [];
-  for (const u of commit.updates) {
-    const state = scope.states.find((s) => String(s.id.id) === u.id);
-    if (!state) continue;
-    if (u.matrix)
-      writes.push({
-        op: "setElementProperty",
-        args: {
-          elementId: state.id,
-          path: "frameTransform",
-          value: {
-            type: "transform",
-            value: storedInstanceTransform(u.matrix, state.pageOrigin),
-          },
-        },
-      } as Mutation);
-    if (u.tint !== undefined)
-      writes.push({
-        op: "setElementProperty",
-        args: {
-          elementId: state.id,
-          path: "symbolInstanceTint",
-          value: { type: "lengths", value: u.tint ? [...u.tint] : [] },
-        },
-      } as Mutation);
-    if (u.opacity !== undefined)
-      writes.push({
-        op: "setElementProperty",
-        args: {
-          elementId: state.id,
-          path: "frameOpacity",
-          value: { type: "length", value: u.opacity },
-        },
-      } as Mutation);
-  }
-  const deletes: Mutation[] = commit.removals.map(
-    (id) => ({ op: "deleteFrame", args: { frameId: id } }) as Mutation,
-  );
-  const ops = [...placements, ...writes, ...deletes];
-  return ops.length === 0 ? null : batchMutationFor(ops);
-}
-
-/** Write a commit: one batch, one undo step. Answers whether it applied. */
-export async function writeSymbolism(
-  host: BundleHost,
-  label: string,
-  scope: SymbolismScope,
-  commit: SymbolismCommit,
-): Promise<boolean> {
-  const batch = symbolismBatchFor(scope, commit);
-  if (!batch) return false;
-  const out = await host.document.mutate(batch);
-  if (!out.applied)
-    host.log.warn(
-      `${label}: refused by the engine: ${JSON.stringify(out.error)}`,
-    );
-  return out.applied;
+  if (!symbol) return null;
+  const { density, sizeScatter, rotationScatter, followDrag } = options;
+  const settings = {
+    diameter,
+    intensity,
+    density,
+    sizeScatter,
+    rotationScatter,
+    follow: followDrag,
+  };
+  return { op: "spraySymbol", args: { page, symbol, line, settings } };
 }

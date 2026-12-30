@@ -23,12 +23,7 @@ import {
   hsbToRgb,
   HARMONY_RULES,
   hueDelta,
-  isNeutral,
-  kMeansLab,
   labToRgb,
-  nearestColorIndex,
-  recolorToHarmony,
-  reduceColors,
   rgbToHsb,
   rgbToLab,
   rotateHues,
@@ -38,7 +33,6 @@ import {
   wheelDragDelta,
   wheelPoint,
   type Rgb,
-  type WeightedColor,
 } from "../src";
 
 const RED: Rgb = [255, 0, 0];
@@ -164,77 +158,5 @@ describe("Color Guide variations", () => {
     const h = row.map((c) => rgbToHsb(c).h);
     expect(h[0]).toBeLessThan(h[2]); // toward 30°
     expect(h[4]).toBeGreaterThan(h[2]); // toward 220°
-  });
-});
-
-describe("reduce, map and recolour", () => {
-  const artwork: WeightedColor[] = [
-    { rgb: [250, 10, 10], weight: 5 },
-    { rgb: [240, 20, 30], weight: 1 },
-    { rgb: [10, 10, 250], weight: 3 },
-    { rgb: [20, 30, 240], weight: 1 },
-    { rgb: [10, 200, 20], weight: 2 },
-  ];
-
-  it("k-means in Lab is DETERMINISTIC and caps k by the distinct colours", () => {
-    const a = kMeansLab(artwork, 3);
-    const b = kMeansLab(artwork, 3);
-    expect(a).toEqual(b);
-    expect(a.centres).toHaveLength(3);
-    expect(a.assignment[0]).toBe(a.assignment[1]);
-    expect(a.assignment[2]).toBe(a.assignment[3]);
-    expect(new Set(a.assignment).size).toBe(3);
-    const two: WeightedColor[] = [
-      { rgb: [0, 0, 0], weight: 1 },
-      { rgb: [0, 0, 0], weight: 1 },
-      { rgb: [255, 255, 255], weight: 1 },
-    ];
-    expect(kMeansLab(two, 6).centres).toHaveLength(2);
-  });
-
-  it("reduce to N keeps the HEAVIEST colour of each cluster", () => {
-    const out = reduceColors(artwork, 3);
-    expect(out[0]).toEqual([250, 10, 10]);
-    expect(out[1]).toEqual([250, 10, 10]);
-    expect(out[2]).toEqual([10, 10, 250]);
-    expect(out[3]).toEqual([10, 10, 250]);
-    expect(out[4]).toEqual([10, 200, 20]);
-    expect(new Set(reduceColors(artwork, 1).map(String)).size).toBe(1);
-  });
-
-  it("a library match is the nearest by ΔE", () => {
-    const library: Rgb[] = [
-      [0, 0, 0],
-      [255, 0, 0],
-      [0, 0, 255],
-    ];
-    expect(nearestColorIndex([200, 30, 20], library)).toBe(1);
-    expect(nearestColorIndex([20, 20, 30], library)).toBe(0);
-    expect(nearestColorIndex([1, 1, 1], [])).toBe(-1);
-  });
-
-  it("recolour to a harmony: the heaviest cluster takes the base, variants keep their offsets, neutrals stay", () => {
-    const withNeutral: WeightedColor[] = [
-      ...artwork,
-      { rgb: [0, 0, 0], weight: 9 },
-    ];
-    const harmony = harmonyOf([0, 160, 255], "triadic");
-    const out = recolorToHarmony(withNeutral, harmony);
-    expect(out[5]).toEqual([0, 0, 0]);
-    // The red cluster (weight 6) is the heaviest chromatic one → the base.
-    expect(
-      Math.abs(hueDelta(rgbToHsb(out[0]).h, rgbToHsb(harmony[0]).h)),
-    ).toBeLessThan(2);
-    // Its lighter variant keeps its hue offset from the cluster lead.
-    const offsetBefore = hueDelta(
-      rgbToHsb(artwork[0].rgb).h,
-      rgbToHsb(artwork[1].rgb).h,
-    );
-    const offsetAfter = hueDelta(rgbToHsb(out[0]).h, rgbToHsb(out[1]).h);
-    expect(Math.abs(offsetAfter - offsetBefore)).toBeLessThan(2);
-    // Same input, same output.
-    expect(recolorToHarmony(withNeutral, harmony)).toEqual(out);
-    // Black is what "preserve neutrals" recognises.
-    expect(isNeutral([0, 0, 0])).toBe(true);
   });
 });

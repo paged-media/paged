@@ -16,36 +16,23 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Wave 2 conformance — the parametric insert-shape commands: (1) the
-// exact batch wire shape the builders emit, (2) each recorded command
-// handler inserting its v0 default geometry THROUGH THE REAL ENGINE
-// (leaf counts + spot geometry read back via pathAnchors), (3) one
-// undo returning the whole grid (the one-batch promise).
+// Wave 2 conformance — the parametric insert-shape commands: what a payload
+// means, and each command drawing its default shape THROUGH THE REAL ENGINE
+// (leaf counts + spot geometry read back via pathAnchors), one undo returning
+// the whole grid.
 
 import { describe, expect, it, beforeAll, afterAll } from "bun:test";
 
-import type { CommandContribution, Mutation } from "@paged-media/plugin-api";
+import type { CommandContribution } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
   drawBundle,
-  arcDefaultTable,
-  spiralDefaultTable,
-  rectGridDefaultTables,
-  polarGridDefaultTables,
-  insertTablesMutationFor,
-  arcTablesFor,
-  spiralTablesFor,
-  rectGridTablesFor,
-  polarGridTablesFor,
   arcParamsFrom,
   spiralParamsFrom,
   rectGridParamsFrom,
   polarGridParamsFrom,
   ARC_PARAM_DEFAULTS,
-  SPIRAL_PARAM_DEFAULTS,
-  RECT_GRID_PARAM_DEFAULTS,
-  POLAR_GRID_PARAM_DEFAULTS,
   INSERT_SHAPE_LIMITS,
   INSERT_ARC_COMMAND_ID,
   INSERT_SPIRAL_COMMAND_ID,
@@ -83,75 +70,6 @@ async function leafIds(h: HeadlessHost): Promise<string[]> {
 }
 
 describe("draw conformance — insert-shape commands (wave 2)", () => {
-  it("insertTablesMutationFor emits ONE batch of insertPath ops", () => {
-    const m = insertTablesMutationFor("usp", [
-      {
-        anchors: [
-          { anchor: [0, 0], left: [0, 0], right: [0, 0] },
-          { anchor: [10, 0], left: [10, 0], right: [10, 0] },
-        ],
-        subpathStarts: [0],
-        subpathOpen: [true],
-      },
-    ]) as Extract<Mutation, { op: "batch" }>;
-    expect(m).toEqual({
-      op: "batch",
-      args: {
-        ops: [
-          {
-            op: "insertPath",
-            args: {
-              pageId: "usp",
-              anchors: [
-                { anchor: [0, 0], left: [0, 0], right: [0, 0] },
-                { anchor: [10, 0], left: [10, 0], right: [10, 0] },
-              ],
-              open: true,
-            },
-          },
-        ],
-      },
-    });
-    expect(insertTablesMutationFor("usp", [])).toBeNull();
-  });
-
-  it("the default tables carry the documented v0 geometry", () => {
-    // Arc: 270° → 3 quarter slices → 4 anchors, open.
-    expect(arcDefaultTable().anchors).toHaveLength(4);
-    expect(arcDefaultTable().subpathOpen).toEqual([true]);
-    // Spiral: 3 turns × 8 seg/turn + 1 anchors, open.
-    expect(spiralDefaultTable().anchors).toHaveLength(25);
-    // Rect grid 4×4 → 5 + 5 lines; polar 3 rings + 6 radials.
-    expect(rectGridDefaultTables()).toHaveLength(10);
-    expect(polarGridDefaultTables()).toHaveLength(9);
-  });
-
-  it("the payload: none = the v0 table EXACTLY; the defaults typed in degrees = the same geometry", () => {
-    expect(arcTablesFor(undefined)).toEqual([arcDefaultTable()]);
-    expect(spiralTablesFor(undefined)).toEqual([spiralDefaultTable()]);
-    expect(rectGridTablesFor(undefined)).toEqual(rectGridDefaultTables());
-    expect(polarGridTablesFor(undefined)).toEqual(polarGridDefaultTables());
-
-    const typed = arcTablesFor({ ...ARC_PARAM_DEFAULTS })[0];
-    const v0 = arcDefaultTable();
-    expect(typed.anchors).toHaveLength(v0.anchors.length);
-    typed.anchors.forEach((a, i) => {
-      for (const k of ["anchor", "left", "right"] as const) {
-        expect(a[k][0]).toBeCloseTo(v0.anchors[i][k][0], 9);
-        expect(a[k][1]).toBeCloseTo(v0.anchors[i][k][1], 9);
-      }
-    });
-    expect(spiralTablesFor({ ...SPIRAL_PARAM_DEFAULTS })).toEqual([
-      spiralDefaultTable(),
-    ]);
-    expect(rectGridTablesFor({ ...RECT_GRID_PARAM_DEFAULTS })).toEqual(
-      rectGridDefaultTables(),
-    );
-    expect(polarGridTablesFor({ ...POLAR_GRID_PARAM_DEFAULTS })).toEqual(
-      polarGridDefaultTables(),
-    );
-  });
-
   it("the payload: each key overrides one parameter, garbage falls back, counts are clamped", () => {
     expect(arcParamsFrom({ rx: 7, sweepDeg: "lots", closed: 1 })).toEqual({
       ...ARC_PARAM_DEFAULTS,
@@ -161,16 +79,10 @@ describe("draw conformance — insert-shape commands (wave 2)", () => {
       rows: 2,
       cols: INSERT_SHAPE_LIMITS.maxCount,
     });
-    expect(rectGridTablesFor({ rows: 1e6, cols: 1 })).toHaveLength(
-      INSERT_SHAPE_LIMITS.maxCount + 1 + 2,
-    );
     expect(polarGridParamsFrom({ rings: -3, radials: 0 })).toMatchObject({
       rings: 0,
       radials: 0,
     });
-    // Nothing to draw: an empty list, never a throw.
-    expect(polarGridTablesFor({ rings: 0, radials: 0 })).toEqual([]);
-    expect(arcTablesFor({ rx: -1 })[0].anchors).toEqual([]);
     expect(spiralParamsFrom({ segmentsPerTurn: 1, turns: 999 })).toMatchObject({
       segmentsPerTurn: 2,
       turns: INSERT_SHAPE_LIMITS.maxTurns,

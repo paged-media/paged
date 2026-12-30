@@ -93,21 +93,6 @@ export {
   strokeWidthFromPressure,
   type StrokeWidthProfile,
 } from "./pressure";
-// Brush tools v0 — the calligraphic nib width model (tangent angle ×
-// nib × pressure → per-anchor width stops for outlineStrokeVariable).
-export {
-  calligraphicWidth,
-  anchorTangentAngle,
-  MIN_BRUSH_WIDTH_RATIO,
-  type NibProfile,
-} from "./brush";
-// Wave 2 — parametric shape generators (insert-shape commands).
-export {
-  arcPath,
-  spiralPath,
-  rectGridPaths,
-  polarGridPaths,
-} from "./parametric";
 // Wave 2 — the width tool's peaked per-anchor profile
 // (outlineStrokeVariable stops).
 export { peakedWidthProfile } from "./width";
@@ -128,9 +113,8 @@ export {
   type WidthPoint,
   type WidthProfilePreset,
 } from "./width-points";
-// WP6.5 — colour harmony: HSB wheel, Lab distance, the harmony rules, the
-// Color Guide variations, deterministic Lab k-means, reduce / map /
-// recolour (Recolor Artwork's pure half).
+// Colour harmony: the HSB wheel, the harmony rules and the variations of a
+// colour.
 export {
   wrapHue,
   hueDelta,
@@ -148,18 +132,10 @@ export {
   wheelDragDelta,
   VARIATION_KINDS,
   variationsOf,
-  kMeansLab,
-  reduceColors,
-  nearestColorIndex,
-  NEUTRAL_SATURATION,
-  isNeutral,
-  recolorToHarmony,
   type Hsb,
   type Lab,
   type HarmonyRule,
   type VariationKind,
-  type WeightedColor,
-  type LabClusters,
 } from "./color-harmony";
 // Wave 2 — the lasso-select region test.
 export {
@@ -201,6 +177,7 @@ export {
 } from "./knife";
 // How long an anchor run is, and the point and the direction at a length.
 export {
+  anchorTangentAngle,
   measureAnchorRun,
   pointAtLength,
   pointAtFraction,
@@ -238,19 +215,11 @@ export {
   type PolylineCrossing,
 } from "./path-locate";
 export {
-  simplifyAnchorTable,
-  simplifyContour,
-  interiorAngleAt,
-  fitCubics,
-  type SimplifyFitOptions,
-} from "./simplify-fit";
-export {
   starPath,
   starAnchors,
   polygonAnchors,
   regularPolygonPath,
   unitLivePolygon,
-  flareParts,
   STAR_MIN_POINTS,
   STAR_MAX_POINTS,
   STAR_DEFAULTS,
@@ -259,13 +228,9 @@ export {
   liveStarMutationFor,
   starMutationFor,
   starParamsFrom,
-  FLARE_MAX_RAYS,
-  FLARE_MAX_RINGS,
   type StarAnchor,
   type StarParams,
   type StarSpec,
-  type FlareSpec,
-  type FlareParts,
 } from "./star";
 export {
   recogniseShape,
@@ -276,8 +241,7 @@ export {
   type ShaperRecognition,
   type ShaperOptions,
 } from "./shaper";
-// WP6.8 — the Symbolism tools' kernels (draw ADR 365) and 9-slice scaling.
-export * from "./symbolism";
+// 9-slice scaling (draw ADR 365).
 export * from "./nine-slice";
 // Draw ADR 367 — Envelope Distort: the engine's envelope mesh map and the
 // net edits of the Envelope Mesh tool.

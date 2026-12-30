@@ -23,7 +23,7 @@
 // AND the resolved options, so a re-trace reproduces the trace exactly
 // even if a preset's numbers change in a later release.
 //
-// How each maps, and what it costs (`crates/draw-trace`):
+// How each maps, and what it costs (`paged-trace`):
 //   · the two PHOTO presets are the colour clusterer at high and low
 //     precision — High Fidelity keeps detail (precision 8, small layer
 //     difference, tiny speckle gate, a high region cap), Low Fidelity

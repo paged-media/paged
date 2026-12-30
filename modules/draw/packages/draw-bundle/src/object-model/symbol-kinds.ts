@@ -146,7 +146,7 @@ export function makeSymbolKind(
       return engineSymbolValue(row, path);
     },
     batch: (ops: readonly ObjectOp[]) =>
-      kindBatch(host, (o) => symbolKind.plan(o))(ops),
+      kindBatch((o) => symbolKind.plan(o))(ops),
     async plan(ops: readonly ObjectOp[]): Promise<Planned> {
       return planEngineSymbols(host, ops, idOf);
     },
@@ -213,7 +213,7 @@ export function makeSymbolInstanceKind(
       }
     },
     plan: async (ops) => fromWrite(await planInstances(ops)),
-    batch: kindBatch(host, async (ops) => fromWrite(await planInstances(ops))),
+    batch: kindBatch(async (ops) => fromWrite(await planInstances(ops))),
   };
 
   async function planInstances(ops: readonly ObjectOp[]): Promise<ObjectWrite> {

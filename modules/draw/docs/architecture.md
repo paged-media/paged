@@ -8,7 +8,7 @@ applies. A bare file name is in `packages/draw-bundle/src/` unless another packa
 ## Packages and crates
 
 The repo is two workspaces at one root: a pnpm workspace (`packages/*`, TypeScript) and a
-Cargo workspace (`crates/draw-trace`, `crates/trace-js`, Rust pinned to 1.99.1 with the
+Cargo workspace (`crates/draw-dxf`, `crates/trace-js`, Rust pinned to 1.99.1 with the
 `wasm32-unknown-unknown` target in `rust-toolchain.toml`).
 
 **`packages/vector-geometry`** — private, no dependencies, no import other than relative
@@ -34,10 +34,10 @@ and exporter (`io/svg.ts`), the menu entries (`menu.ts`), the edit context
 (`edit-context.ts`), a binding provider for the host's Layers panel (`binding-provider/`)
 and the loader for the trace wasm (`trace-engine.ts`).
 
-**`crates/draw-trace`** — the image-trace kernel: RGBA pixels in, regions of cubic contours
+**`paged-trace`** (an engine crate, engine ADR 1560) — the image-trace kernel: RGBA pixels in, regions of cubic contours
 out, over the `visioncortex` crate. No wasm-bindgen dependency.
 
-**`crates/trace-js`** — the wasm-bindgen surface over `draw-trace`: three exported functions,
+**`crates/trace-js`** — the wasm-bindgen surface over `paged-trace`: three exported functions,
 `traceInit`, `traceLimits` and `traceRgba`, with options and results as JSON strings.
 
 ```
@@ -48,7 +48,7 @@ out, over the `visioncortex` crate. No wasm-bindgen dependency.
  draw-bundle       + vector-geometry, @paged-media/plugin-api, @paged-media/plugin-sdk, react
       | imports at run time
       v
- packages/draw-bundle/wasm/  <== scripts/build-wasm.sh ==  crates/trace-js --> crates/draw-trace
+ packages/draw-bundle/wasm/  <== scripts/build-wasm.sh ==  crates/trace-js --> paged-trace
 ```
 
 - `draw-bundle` reaches the two internal packages through the workspace and has two
@@ -117,8 +117,9 @@ only. See [ADR 351](adr/351-shapes-are-native-page-items.md).
 
 **Path operations.** Outline stroke, offset, simplify, join, close, the four boolean and
 the six region pathfinder commands each send an engine operation; the bundle builds it and
-reports a refusal. The brushes compose the same operations: insert a centreline, outline
-it, and for Blob Brush and Eraser unite it with or subtract it from the selection. The
+reports a refusal. The brushes send the pen's line as one operation, `paintStroke` or
+`eraseStroke`, and so do the Liquify and Symbolism tools
+([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)). The
 Width tool applies a variable-width outline to an existing open path. The Shape Builder and the
 Live Paint bucket read the regions of the paths through
 `host.document.planarRegions`; `handlers/planar-regions.ts` is the one place that calls it,
@@ -179,16 +180,16 @@ colours.
 - **Page items.** Paths, groups and swatches the plugin creates are native document content.
 - **Element metadata.** Plugin state on an element is one envelope, `{ v, data, engine? }`,
   under the key `x-paged:media.paged.draw`. Features share it by key inside `data`
-  (`appearance`, `appearanceBake`, `graphicStyle`, `symbolInstance`, `livePaintMember`, `livePaintEdge`,
+  (`graphicStyle`, `symbolInstance`, `livePaintMember`, `livePaintEdge`,
   `patternTile`, `repeatInstance`, `opacityMask`, `textOnPath`, `imageTrace` and others),
   and every writer merges into the existing envelope. When the envelope must change in the
   same undo step as the paint it describes, the bundle puts a raw `setPluginMetadata`
   operation into its own batch (`stampDrawMetadata` in `commands/draw-metadata.ts`)
   instead of calling `host.document.setMetadata`.
 - **Container parts.** Seven JSON files in the plugin's part namespace of the `.paged`
-  container, read and written through `host.parts`: `graphic-styles.json`, `symbols.json`,
-  `live-paint.json`, `pattern.json`, `repeat.json`, `blend.json` and
-  `objects-on-path.json`. Part writes are not on the engine's undo stack. See
+  container: `graphic-styles.json`, `live-paint.json`, `pattern.json`, `repeat.json`,
+  `blend.json` and `objects-on-path.json`, which the engine writes with the artwork in one
+  undo step, and `symbols.json` of an older Draw, which this module reads. See
   [ADR 355](adr/355-libraries-in-container-parts.md).
 
 The bundle uses neither `host.storage` nor browser storage, and the manifest declares

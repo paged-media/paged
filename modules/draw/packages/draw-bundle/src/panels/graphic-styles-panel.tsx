@@ -16,29 +16,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The GRAPHIC STYLES panel — the view over the document-resident style
-// library that `commands/graphic-styles.ts` models, and over the LINK
-// the selected object carries into it.
+// The GRAPHIC STYLES panel: the styles of the document and what follows each,
+// and how the selection is painted (engine ADR 1559: the lookups
+// `graphicStyles` and `appearances`). It writes through the commands.
 //
-// An expert-leaf REACT panel for the Layers/Appearance reason (B-01): a
-// LIST of named records with per-row actions is above the v1 schema
-// panel's scalar binding ceiling. It reloads on BOTH
-// `selection.onDidChange` and `document.onDidChange` (so undo/redo, a
-// foreign appearance edit and a redefine all move the override badge
-// with no polling) and writes through the EXACT appliers the commands
-// use — no second write path to drift from.
-//
-// WHAT THE ROWS SAY, and why each word is load-bearing:
-//   · "linked" — this object's envelope carries a reference to the row's
-//     style. The link is what makes this a style rather than a paste.
-//   · "overridden" — the object is still linked, but its live appearance
-//     no longer digests to what the style gave it (someone edited it
-//     directly). Detected, not stored: nothing is written when an
-//     override happens, so every editing surface produces a truthful
-//     badge without knowing this panel exists.
-//   · the linked COUNT per row — how many objects a Redefine will move.
-//     Redefine overwrites overrides, so the number is the blast radius
-//     and the panel shows it before the click, not after.
+// WHAT THE ROWS SAY:
+//   · "linked" — the selected object follows the row's style.
+//   · "overridden" — it still does, but has been edited directly since. The
+//     engine tells by comparing, so every editing surface shows truthfully.
+//   · the links per style and how many of them have local changes: what a
+//     Redefine will move, before the click.
 //
 // DIRECT LAYOUT 24.02. The selection's appearance is shown as a
 // miniature (the engine draws it) with its fill and stroke. Redefine…
@@ -46,9 +33,7 @@
 // them carry local changes. Review overrides takes the user to each
 // linked object with local changes and back to where they were. Save as
 // new… saves the selection's look under a new name WITHOUT relinking it:
-// the object keeps its local changes and its original link. The override
-// count is a property read per linked object, so it is read when Review
-// or Redefine asks, never in the reload.
+// the object keeps its local changes and its original link.
 
 import type {
   BundleHost,
@@ -58,29 +43,20 @@ import type {
 import * as React from "react";
 
 import {
+  appearancesOf,
   applyBreakGraphicStyleLink,
   applyDeleteGraphicStyle,
   applyGraphicStyleToSelection,
   applyRedefineGraphicStyle,
   applySaveGraphicStyle,
-  graphicAppearanceOf,
-  graphicStyleLinkCounts,
-  graphicStyleOverridden,
-  graphicStyleRefOf,
-  graphicStyleRefusalOf,
-  readGraphicStyleLibrary,
-  type GraphicStyle,
-  type GraphicStyleBase,
-  type GraphicStyleRef,
+  exportGraphicStyles,
+  graphicStyles,
+  importGraphicStyles,
+  mergeGraphicStyles,
+  type GraphicStyleInfo,
+  type ItemAppearance,
 } from "../commands/graphic-styles";
 import {
-  exportGraphicStyles,
-  importGraphicStyles,
-  mergeGraphicStylesIn,
-} from "../commands/graphic-styles-native";
-import { resolveAppearanceCarrier } from "../commands/appearance-legacy";
-import {
-  graphicStyleOverrides,
   revealElement,
   returnTo,
   type ReviewOrigin,
@@ -105,23 +81,20 @@ import { defineMessages, t, useStrings } from "@paged-media/strings";
 const M = defineMessages("draw.graphicStylesPanel", {
   summary:
     "Save the selected object's complete look as a named style and apply it to other objects, which stay linked to it.",
-  note: "A graphic style holds the stacked fills and strokes plus the object's own fill, tint, stroke, weight, opacity and blend mode, and on this editor the object's effects too. Redefine updates every linked object. Editing a linked object directly keeps the link and marks the object overridden; the next Redefine replaces that change, so break the link first to keep it. Break link keeps the look and drops the link. The library is saved in the document. Saving, renaming and deleting a style cannot be undone. Lines have no fill, tint, opacity or blend mode, so those parts of a style are skipped on lines, and a baked appearance has to be released before a style can be saved from it or applied to it.",
-  baseOnly: "base paint only",
+  note: "A graphic style holds an object's fills and strokes, its opacity and blend mode, and its effects. Redefine updates every linked object. Editing a linked object directly keeps the link and marks the object overridden; the next Redefine replaces that change, so break the link first to keep it. Break link keeps the look and drops the link. The library is saved in the document. Lines have no fill, so that part of a style is skipped on lines. A style applied to a group goes to the objects in it.",
+  noPaint: "no fill or stroke",
   paints:
     "{fills, plural, one {# fill} other {# fills}} · {strokes, plural, one {# stroke} other {# strokes}}",
   rowLinked: "{paints} · {count} linked",
   deletedStyle: "a deleted style",
   heading: "Graphic styles",
   selectFirst: "Select an object first",
-  releaseFirst: "Release the baked appearance first",
   saveHint:
     "Save the selection's look as a new style and link the selection to it",
   fromSelection: "+ From selection",
   breakHint: "Keep the selection's look and drop its link to the style",
   notLinked: "The selection is not linked to a style",
   breakLink: "Break link",
-  bakedNote:
-    "The selection's appearance is baked. Release it in the Appearance panel before saving or applying a graphic style.",
   selectToLink:
     "Select an object to link it to a style, or to save its appearance as a new one.",
   follows: "Selection follows",
@@ -169,7 +142,7 @@ const M = defineMessages("draw.graphicStylesPanel", {
   cancel: "Cancel",
   delete: "Delete",
   deleteHint:
-    "Delete the style and unlink the objects that used it (their look stays). Cannot be undone.",
+    "Delete the style and unlink the objects that used it (their look stays).",
   title: "Graphic styles",
   importLibrary: "Import…",
   importHint: "Add the styles of a graphic style library file to this document",
@@ -230,62 +203,21 @@ function paintName(paint: string | null, none: string): string {
   return tokenLabel(at >= 0 ? paint.slice(at + 1) : paint);
 }
 
-/** The one-line summary a style row shows: how many paints the style
- *  carries and how many objects follow it. Pure — exported so the
- *  conformance spec pins the wording without a DOM. */
+/** The one-line summary of a style row: how many paints the style carries and
+ *  how many objects follow it. */
 export function graphicStyleRowLabel(
-  style: GraphicStyle,
+  style: Pick<GraphicStyleInfo, "fills" | "strokes">,
   linked: number,
 ): string {
-  const fills = style.appearance.stack.fills.length;
-  const strokes = style.appearance.stack.strokes.length;
+  const [fills, strokes] = [style.fills.length, style.strokes.length];
   const paints =
-    fills + strokes === 0 ? t(M.baseOnly) : t(M.paints, { fills, strokes });
+    fills + strokes === 0 ? t(M.noPaint) : t(M.paints, { fills, strokes });
   return t(M.rowLinked, { paints, count: linked });
 }
 
-/** What the panel knows about the current selection's link. */
-interface SelectionLink {
-  target: ElementId | null;
-  ref: GraphicStyleRef | null;
-  overridden: boolean;
-  baked: boolean;
-  /** The selection's base paint, for the Selected appearance lines. */
-  base: GraphicStyleBase | null;
-}
+const changedOf = (style: GraphicStyleInfo): ElementId[] =>
+  style.usedBy.flatMap((u) => (u.changed ? [u.item] : []));
 
-const NO_LINK: SelectionLink = {
-  target: null,
-  ref: null,
-  overridden: false,
-  baked: false,
-  base: null,
-};
-
-/** The style link of the selected object. A baked stack can be selected as
- *  its group or as one of its derived layers — both resolve to the carrier
- *  that owns the appearance (and therefore the style link). Outside the
- *  panel: the React Compiler does not compile a conditional inside a `try`
- *  (editor ADR 229). */
-async function selectionLinkOf(
-  host: BundleHost,
-  first: NonNullable<Parameters<typeof resolveAppearanceCarrier>[1]>,
-): Promise<SelectionLink> {
-  try {
-    const target = await resolveAppearanceCarrier(host, first);
-    const read = await graphicAppearanceOf(host, target);
-    const ref = graphicStyleRefOf(read.envelope);
-    return {
-      target,
-      ref,
-      overridden: ref ? graphicStyleOverridden(ref, read.appearance) : false,
-      baked: graphicStyleRefusalOf(read.envelope) === "baked",
-      base: read.appearance.base,
-    };
-  } catch {
-    return { ...NO_LINK, target: first };
-  }
-}
 export function makeGraphicStylesPanel(host: BundleHost): {
   title: string;
   component: React.ComponentType<PanelProps>;
@@ -293,18 +225,15 @@ export function makeGraphicStylesPanel(host: BundleHost): {
 } {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
-    const [styles, setStyles] = React.useState<GraphicStyle[]>([]);
-    const [counts, setCounts] = React.useState<Record<string, number>>({});
-    const [link, setLink] = React.useState<SelectionLink>(NO_LINK);
+    const [styles, setStyles] = React.useState<GraphicStyleInfo[]>([]);
+    const [target, setTarget] = React.useState<ElementId | null>(null);
+    /** How the selected object is painted; a group has no paint of its own. */
+    const [look, setLook] = React.useState<ItemAppearance | null>(null);
     // The rows checked for a merge (draw ADR 367), in the order checked.
     const [picked, setPicked] = React.useState<string[]>([]);
     const [query, setQuery] = React.useState("");
     /** Bumped by every reload: the miniature's stamp. */
     const [revision, setRevision] = React.useState(0);
-    /** Local overrides per style, once a review or a Redefine read them. */
-    const [overrides, setOverrides] = React.useState<Record<string, number>>(
-      {},
-    );
     /** An open review: the style, its overridden objects, where we are,
      *  and where it started. */
     const [review, setReview] = React.useState<{
@@ -315,64 +244,47 @@ export function makeGraphicStylesPanel(host: BundleHost): {
     } | null>(null);
     /** Save as new…: the name being typed, or null when closed. */
     const [newName, setNewName] = React.useState<string | null>(null);
-    const confirm = useConfirm({ target: link.target?.id as string });
+    const confirm = useConfirm({ target: target?.id as string });
 
-    // WHAT A RELOAD COSTS (`test/panels/graphic-styles-panel.dom.test.tsx`,
-    // and it may only go down): the library part once, and — once per
-    // document REVISION — the links (out of the walk every panel shares)
-    // and ONE property read, of the selected element, for its
-    // "overridden" line. It used to read every leaf's metadata AND
-    // properties on every event, and the selected leaf three times.
     const reload = usePanelReload(
       host,
       "graphic-styles",
       async ({ live, selection }) => {
-        const library = await readGraphicStyleLibrary(host);
-        if (!live()) return;
-        const tally = await graphicStyleLinkCounts(host);
-        if (!live()) return;
-
         const first = selection[0] ?? null;
-        let next: SelectionLink = NO_LINK;
-        if (first) {
-          next = await selectionLinkOf(host, first);
-          if (!live()) return;
-        }
-        setStyles(library.styles);
-        setCounts(tally);
-        setLink(next);
+        const one = first && first.kind !== "group" ? [first] : [];
+        const [every, looks] = await Promise.all([
+          graphicStyles(host),
+          one.length > 0 ? appearancesOf(host, one) : [],
+        ]);
+        if (!live()) return;
+        setStyles(every);
+        setTarget(first);
+        setLook(looks[0] ?? null);
         setRevision((r) => r + 1);
       },
     );
 
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
 
+    const follows = look?.style ?? null;
     const linkedName =
-      link.ref === null
+      follows === null
         ? null
-        : (styles.find((s) => s.id === link.ref!.id)?.name ??
-          s.t(M.deletedStyle));
+        : (styles.find((st) => st.id === follows)?.name ?? s.t(M.deletedStyle));
 
     const needle = query.trim().toLowerCase();
     const shownStyles = needle
       ? styles.filter((st) => st.name.toLowerCase().includes(needle))
       : styles;
 
-    /** Read a style's overrides (a property read per linked object). */
-    const readOverrides = async (styleId: string) => {
-      const found = await graphicStyleOverrides(host, styleId);
-      setOverrides((o) => ({ ...o, [styleId]: found.overridden.length }));
-      return found.overridden;
-    };
-
-    const startReview = async (styleId: string) => {
+    const startReview = async (style: GraphicStyleInfo) => {
       const here = hostHere(host);
       const origin: ReviewOrigin = {
         page: host.viewport.activePage(),
         selection: host.selection.get(),
       };
-      const ids = await readOverrides(styleId);
-      setReview({ styleId, ids, at: 0, origin });
+      const ids = changedOf(style);
+      setReview({ styleId: style.id, ids, at: 0, origin });
       if (ids.length > 0) await revealElement(here, ids[0]!);
     };
     const stepReview = async (by: number) => {
@@ -388,9 +300,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
       await returnTo(host, origin);
     };
 
-    const askRedefine = async (style: GraphicStyle, from: HTMLElement) => {
-      const linked = counts[style.id] ?? 0;
-      const changed = (await readOverrides(style.id)).length;
+    const askRedefine = (style: GraphicStyleInfo, from: HTMLElement) =>
       confirm.confirm(
         `redefine:${style.id}`,
         () => void run(() => applyRedefineGraphicStyle(host, style.id)),
@@ -398,26 +308,26 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           question: s.t(M.redefineQuestion, { name: style.name }),
           details: s.t(M.redefineDetails, {
             name: style.name,
-            count: linked,
-            overrides: changed,
+            count: style.usedBy.length,
+            overrides: changedOf(style).length,
           }),
           action: s.t(M.redefineAction),
         },
         from,
       );
-    };
 
     const reviewName = review
       ? (styles.find((st) => st.id === review.styleId)?.name ?? "")
       : "";
-    const base = link.base;
+    const fill = look?.fills.at(-1);
+    const stroke = look?.strokes.at(-1);
 
     return (
       <div
         className="pg-panel-body"
         data-draw-graphic-styles-panel={styles.length}
-        data-draw-graphic-style-linked={link.ref?.id ?? ""}
-        data-draw-graphic-style-overridden={link.overridden ? "true" : "false"}
+        data-draw-graphic-style-linked={follows ?? ""}
+        data-draw-graphic-style-overridden={look?.changed ? "true" : "false"}
       >
         <PanelIntro
           summary={s.t(GRAPHIC_STYLES_SUMMARY)}
@@ -431,15 +341,9 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             <button
               type="button"
               className="pg-text-button"
-              title={
-                !link.target
-                  ? s.t(M.selectFirst)
-                  : link.baked
-                    ? s.t(M.releaseFirst)
-                    : s.t(M.saveHint)
-              }
+              title={target ? s.t(M.saveHint) : s.t(M.selectFirst)}
               data-draw-graphic-style-save
-              disabled={!link.target || link.baked}
+              disabled={!target}
               onClick={() => void run(() => applySaveGraphicStyle(host))}
             >
               {s.t(M.fromSelection)}
@@ -447,9 +351,9 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             <button
               type="button"
               className="pg-text-button"
-              title={link.ref ? s.t(M.breakHint) : s.t(M.notLinked)}
+              title={follows ? s.t(M.breakHint) : s.t(M.notLinked)}
               data-draw-graphic-style-break
-              disabled={!link.ref}
+              disabled={!follows}
               onClick={() => void run(() => applyBreakGraphicStyleLink(host))}
             >
               {s.t(M.breakLink)}
@@ -484,7 +388,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
             disabled={picked.length < 2}
             onClick={() =>
               void run(async () => {
-                await mergeGraphicStylesIn(host, picked);
+                await mergeGraphicStyles(host, picked);
                 setPicked([]);
               })
             }
@@ -495,18 +399,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
 
         <Refusal text={refusal} />
 
-        {link.baked && <div className="pg-panel-note">{s.t(M.bakedNote)}</div>}
+        {!target && <div className="pg-panel-note">{s.t(M.selectToLink)}</div>}
 
-        {!link.target && (
-          <div className="pg-panel-note">{s.t(M.selectToLink)}</div>
-        )}
-
-        {link.ref && (
+        {follows && (
           <div className="pg-row" data-draw-graphic-style-selection>
             <span style={{ flex: 1, minWidth: 0 }}>
               {s.t(M.follows)} <strong>{linkedName}</strong>
             </span>
-            {link.overridden && (
+            {look?.changed && (
               <span style={tagStyle} title={s.t(M.overriddenHint)}>
                 {s.t(M.overridden)}
               </span>
@@ -514,14 +414,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           </div>
         )}
 
-        {link.target && (
+        {target && (
           <div data-draw-graphic-style-appearance>
             <div className="pg-panel-heading">{s.t(M.selectedAppearance)}</div>
             <div style={{ ...rowStyle, alignItems: "flex-start" }}>
               <ElementThumb
                 host={host}
-                kind={link.target.kind}
-                id={link.target.id as string}
+                kind={target.kind}
+                id={target.id as string}
                 stamp={revision}
                 size={40}
                 label={s.t(M.appearanceOf)}
@@ -531,14 +431,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
               <div style={{ flex: 1 }}>
                 <div data-draw-graphic-style-fill>
                   {s.t(M.fillLine, {
-                    paint: paintName(base?.fill ?? null, s.t(M.none)),
+                    paint: paintName(fill?.color ?? null, s.t(M.none)),
                   })}
                 </div>
                 <div data-draw-graphic-style-stroke>
-                  {base?.stroke || base?.strokeWeight
+                  {stroke
                     ? s.t(M.strokeLine, {
-                        weight: base.strokeWeight ?? 1,
-                        paint: paintName(base.stroke, s.t(M.none)),
+                        weight: stroke.weight ?? 1,
+                        paint: paintName(stroke.color, s.t(M.none)),
                       })
                     : s.t(M.strokeNone)}
                 </div>
@@ -548,8 +448,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
               <button
                 type="button"
                 className="pg-text-button"
-                title={link.baked ? s.t(M.releaseFirst) : s.t(M.saveNewHint)}
-                disabled={link.baked}
+                title={s.t(M.saveNewHint)}
                 data-draw-graphic-style-save-new
                 onClick={() =>
                   setNewName(
@@ -666,8 +565,8 @@ export function makeGraphicStylesPanel(host: BundleHost): {
           <div className="pg-panel-note">{s.t(M.empty)}</div>
         ) : (
           shownStyles.map((style) => {
-            const linked = counts[style.id] ?? 0;
-            const isLinked = link.ref?.id === style.id;
+            const linked = style.usedBy.length;
+            const isLinked = follows === style.id;
             return (
               <div
                 key={style.id}
@@ -701,8 +600,8 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                     data-draw-graphic-style-usage={style.id}
                   >
                     {s.t(M.links, { count: linked })}
-                    {overrides[style.id] !== undefined
-                      ? ` · ${s.t(M.localOverrides, { count: overrides[style.id] })}`
+                    {linked > 0
+                      ? ` · ${s.t(M.localOverrides, { count: changedOf(style).length })}`
                       : ""}
                   </span>
                 </span>
@@ -710,15 +609,9 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                 <button
                   type="button"
                   className="pg-text-button"
-                  title={
-                    !link.target
-                      ? s.t(M.selectFirst)
-                      : link.baked
-                        ? s.t(M.releaseFirst)
-                        : s.t(M.applyHint)
-                  }
+                  title={target ? s.t(M.applyHint) : s.t(M.selectFirst)}
                   data-draw-graphic-style-apply
-                  disabled={!link.target || link.baked}
+                  disabled={!target}
                   onClick={() =>
                     void run(() => applyGraphicStyleToSelection(host, style.id))
                   }
@@ -731,7 +624,7 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                     className="pg-text-button"
                     title={s.t(M.reviewHint)}
                     data-draw-graphic-style-review={style.id}
-                    onClick={() => void startReview(style.id)}
+                    onClick={() => void startReview(style)}
                   >
                     {s.t(M.review)}
                   </button>
@@ -740,16 +633,14 @@ export function makeGraphicStylesPanel(host: BundleHost): {
                   type="button"
                   style={iconBtn}
                   title={
-                    !link.target
-                      ? s.t(M.selectFirst)
-                      : link.baked
-                        ? s.t(M.releaseFirst)
-                        : s.t(M.redefineHint, { count: linked })
+                    target
+                      ? s.t(M.redefineHint, { count: linked })
+                      : s.t(M.selectFirst)
                   }
                   data-draw-graphic-style-redefine
                   aria-expanded={confirm.armed === `redefine:${style.id}`}
-                  disabled={!link.target || link.baked}
-                  onClick={(e) => void askRedefine(style, e.currentTarget)}
+                  disabled={!target}
+                  onClick={(e) => askRedefine(style, e.currentTarget)}
                 >
                   {s.t(M.redefine)}
                 </button>

@@ -644,33 +644,6 @@
       "why": "the repeat's parameters the bar changed"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/appearance-legacy.ts",
-      "in": "releaseBatchFor",
-      "kind": "core",
-      "function": "paged.expandAppearance",
-      "why": "releases a stack kept in an older file's label"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/appearance-migrate.ts",
-      "in": "migrateAppearanceStacks",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.open",
-      "why": "moves the appearance stacks of older files out of their labels when the editor opens them. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/appearance.ts",
-      "in": "commitAppearance",
-      "kind": "ui",
-      "why": "one item's edited appearance"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/appearance.ts",
-      "in": "commitAppearancePlans",
-      "kind": "helper",
-      "why": "wraps the appearance writes it is given"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/batch-handles.ts",
       "in": "batchMutationFor",
       "kind": "helper",
@@ -687,14 +660,6 @@
       "in": "rewriteStacks",
       "kind": "ui",
       "why": "writes each selected item's stroke stack, one step for the selection"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/distort-shared.ts",
-      "in": "writeDistorted",
-      "kind": "core",
-      "function": "paged.distortPath",
-      "missing": true,
-      "why": "writes the outlines puppet warp and liquify computed"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
@@ -714,36 +679,6 @@
       "kind": "core",
       "function": "paged.placeFile",
       "why": "makes the frame and puts the generated picture in it, before it is traced"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
-      "in": "applyGraphicStyleBatchFor",
-      "kind": "core",
-      "function": "paged.applyGraphicStyle",
-      "missing": true,
-      "why": "the style's look and its link on an item; the styles live in the module's part"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
-      "in": "commitStyleLinks",
-      "kind": "helper",
-      "why": "wraps the style links it is given"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
-      "in": "linkAll",
-      "kind": "core",
-      "function": "paged.applyGraphicStyle",
-      "missing": true,
-      "why": "every item given takes the style's look and link"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/graphic-styles.ts",
-      "in": "linkGraphicStyle",
-      "kind": "core",
-      "function": "paged.applyGraphicStyle",
-      "missing": true,
-      "why": "one item takes the style's look and link"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
@@ -768,12 +703,6 @@
       "function": "paged.traceImage",
       "missing": true,
       "why": "the traced regions as paths"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/insert-shapes.ts",
-      "in": "insertTablesMutationFor",
-      "kind": "ui",
-      "why": "a grid tool's lines, one insertPath each"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/join-average.ts",
@@ -806,56 +735,10 @@
       "why": "one simplifyPath per selected path"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/commands/rasterize.ts",
-      "in": "rasterizeBatchFor",
-      "kind": "core",
-      "function": "paged.rasterizeItems",
-      "missing": true,
-      "why": "puts a picture of the selection in the selection's place"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/recolor.ts",
-      "in": "recolorBatchFor",
-      "kind": "core",
-      "function": "paged.recolorArtwork",
-      "missing": true,
-      "why": "new colours for every paint of the selection, gradients and stacks included"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/star-flare.ts",
-      "in": "flareBatchFor",
-      "kind": "core",
-      "function": "paged.insertFlare",
-      "missing": true,
-      "why": "a flare's halo, rays, rings and centre as paths"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/symbolism.ts",
-      "in": "symbolismBatchFor",
-      "kind": "core",
-      "function": "paged.editSymbolSet",
-      "missing": true,
-      "why": "what the symbol tools sprayed, moved, tinted or removed"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/commands/symbols-engine.ts",
       "in": "engineBreakSymbolLinks",
       "kind": "ui",
       "why": "one breakSymbolLink per selected instance"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-engine.ts",
-      "in": "engineReplaceSymbol",
-      "kind": "core",
-      "function": "paged.replaceSymbol",
-      "missing": true,
-      "why": "another symbol in each selected instance's place"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-engine.ts",
-      "in": "engineResetSymbolTransforms",
-      "kind": "ui",
-      "why": "one transform write per selected instance"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/symbols-migrate.ts",
@@ -897,43 +780,6 @@
       "in": "mutationFor",
       "kind": "ui",
       "why": "the anchor tool's click: the new point, with the curve kept"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
-      "in": "commitBlobBrush",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.paintStroke",
-      "missing": true,
-      "why": "the same, united with the selected item of the same fill"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
-      "in": "commitEraserBrush",
-      "kind": "core",
-      "function": "paged.eraseStroke",
-      "missing": true,
-      "why": "subtracts the brushed band from each selected path"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
-      "in": "commitLiveStroke",
-      "kind": "ui",
-      "why": "the drawn path with a live brush stroke"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
-      "in": "commitPaintbrush",
-      "kind": "core",
-      "function": "paged.paintStroke",
-      "missing": true,
-      "why": "the drawn path outlined at the pen's widths and filled"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/handlers/brush.ts",
-      "in": "mutateBatch",
-      "kind": "helper",
-      "why": "wraps the brush operations it is given"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/handlers/envelope-mesh.ts",

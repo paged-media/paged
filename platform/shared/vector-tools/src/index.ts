@@ -123,16 +123,6 @@ export {
   type KnifeSnapshot,
 } from "./knife-machine";
 
-// Brush tools v0 — the pencil sampling pipeline with a calligraphic
-// per-anchor width lane on the commit (centerline + widths →
-// outlineStrokeVariable in the bundle).
-export {
-  BrushMachine,
-  type BrushEvent,
-  type BrushOptions,
-  type BrushCommit,
-  type BrushSnapshot,
-} from "./brush-machine";
 // Wave 2 — the Width tool's drag machine (nearest-anchor peak +
 // falloff profile → outlineStrokeVariable widths in the bundle).
 export {
@@ -260,23 +250,23 @@ export {
   type LiquifyEvent,
   type LiquifyOptions,
   type LiquifySnapshot,
+  type LiquifyStroke,
   type LiquifyToolOptions,
 } from "./liquify-machine";
 export {
   PuppetWarpMachine,
+  type PuppetPinPlace,
   type PuppetPinView,
   type PuppetWarpEvent,
   type PuppetWarpOptions,
   type PuppetWarpSnapshot,
 } from "./puppet-warp-machine";
 // The kernel those two run on: paged-warp, injected (the host passes its
-// wasm), with the Liquify vocabulary and the end-of-drag refit.
+// wasm), with the Liquify vocabulary.
 export {
   LIQUIFY_KINDS,
   liquifyChanged,
-  liquifyRefit,
   liquifyStart,
-  simplifyTolerance,
   type LiquifyBrush,
   type LiquifyKind,
   type LiquifyParams,
@@ -287,20 +277,6 @@ export {
   type PuppetPin,
   type WarpKernel,
 } from "./warp-kernel";
-// WP6.8 — the Symbolism tools' machine (draw ADR 365): the Symbol Sprayer
-// and the six modifiers, one gesture one batch.
-export {
-  SymbolismMachine,
-  SYMBOLISM_DEFAULTS,
-  type SymbolismCommit,
-  type SymbolismEvent,
-  type SymbolismOptions,
-  type SymbolismSnapshot,
-  type SymbolismTarget,
-  type SymbolismToolKind,
-  type SymbolismToolOptions,
-  type SymbolismUpdate,
-} from "./symbolism-machine";
 export {
   prepareRegions,
   regionAt,

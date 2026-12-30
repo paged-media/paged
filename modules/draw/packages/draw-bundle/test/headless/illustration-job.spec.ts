@@ -26,22 +26,20 @@ import type { ElementId, SceneTreeNode } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
-  appearanceMutation,
   applyKnife,
   applyMakeRepeat,
   applyUpdateRepeat,
   drawBundle,
-  readNativeAppearance,
-  type NativePaintLayer,
   recipesOfKind,
 } from "../../src";
 import { checkRecipes } from "../../src/recipe-health";
 import { F6_RING_PAIR } from "../fixtures/corpus";
 import { openHost } from "./host";
+import { layersMutation, layersOf, type PaintLayer } from "./layers";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 const INNER = poly(F6_RING_PAIR.innerId);
-const LAYERS: NativePaintLayer[] = [
+const LAYERS: PaintLayer[] = [
   { kind: "fill", color: "Color/Red", opacityPct: 90 },
   { kind: "stroke", color: "Color/Black", weight: 3 },
   { kind: "fill", color: "Color/Black", opacityPct: 40 },
@@ -67,7 +65,7 @@ describe("an illustration job", () => {
           out.push({
             bounds: box!.bounds.map(at),
             transform: box!.itemTransform?.map(at) ?? null,
-            layers: await readNativeAppearance(h.host, node.id),
+            layers: await layersOf(h.host, node.id),
           });
         }
         await walk(node.children ?? []);
@@ -78,7 +76,7 @@ describe("an illustration job", () => {
   };
 
   it("repeat, cut, save, reopen, update: nothing drifts", async () => {
-    await h.host.document.mutate(appearanceMutation(INNER, LAYERS));
+    await h.host.document.mutate(layersMutation(INNER, LAYERS));
     await h.host.selection.set([INNER]);
     const made = await applyMakeRepeat(h.host, "grid", {
       columns: 2,
@@ -98,8 +96,7 @@ describe("an illustration job", () => {
       [900, y],
     ]);
     expect(pieces.length).toBeGreaterThanOrEqual(2);
-    for (const id of pieces)
-      expect(await readNativeAppearance(h.host, id)).toHaveLength(3);
+    for (const id of pieces) expect(await layersOf(h.host, id)).toHaveLength(3);
     await h.host.document.undo();
     expect(await drawn()).toEqual(repeated);
 

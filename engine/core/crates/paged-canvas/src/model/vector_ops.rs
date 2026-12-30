@@ -37,10 +37,17 @@ use crate::channel::PathAnchorTriple;
 use crate::element_selection::ElementId;
 use crate::lookup::{PlannedOutline, PlannedOutlines};
 
+mod distort;
 mod envelope;
 mod paths;
 mod perspective;
+mod picture;
 mod recipes;
+mod recolor;
+mod shapes;
+mod symbols;
+
+const BLACK: &str = "Color/Black";
 
 type Ops = Result<Vec<Mutation>, String>;
 
@@ -225,6 +232,20 @@ impl CanvasModel {
             Mutation::MoveOnPerspective(m) => self.move_on_perspective(m),
             Mutation::DrawOnPerspective(d) => self.draw_on_perspective(d),
             Mutation::ReleaseFromPerspective { items } => self.release_from_perspective(items),
+            Mutation::InsertArc(a) => self.insert_arc(a),
+            Mutation::InsertSpiral(s) => self.insert_spiral(s),
+            Mutation::InsertRectGrid(g) => self.insert_rect_grid(g),
+            Mutation::InsertPolarGrid(g) => self.insert_polar_grid(g),
+            Mutation::InsertFlare(f) => self.insert_flare(f),
+            Mutation::PaintStroke(p) => self.paint_stroke(p),
+            Mutation::EraseStroke(e) => self.erase_stroke(e),
+            Mutation::LiquifyPaths(l) => self.liquify_paths(l),
+            Mutation::PuppetWarp(p) => self.puppet_warp(p),
+            Mutation::ReplaceSymbol(r) => self.replace_symbol(r),
+            Mutation::SpraySymbol(s) => self.spray_symbol(s),
+            Mutation::BrushSymbols(b) => self.brush_symbols(b),
+            Mutation::RecolorArtwork(r) => self.recolor_artwork(r),
+            Mutation::ReplaceWithPicture(r) => self.replace_with_picture(r),
             _ => return self.lower_recipe(mutation),
         })
     }
@@ -307,8 +328,27 @@ impl CanvasModel {
             } => {
                 let copy = copied.take();
                 let item = copy.is_none().then(|| element_id.clone());
-                let drawn = self.drawn(copy.as_ref().unwrap_or(element_id));
-                out.extend(drawn.map(|d| (item, d.table.map(&wide_affine(*there)))));
+                let of = copy.as_ref().unwrap_or(element_id);
+                let own = self.placed(of).map(|(own, _)| own);
+                let own = own.or_else(|| self.drawn(of).map(|d| d.table));
+                out.extend(own.map(|own| (item, own.map(&wide_affine(*there)))));
+            }
+            Mutation::PlaceSymbolInstance {
+                symbol_id,
+                page_id,
+                at: Some((x, y)),
+                linear,
+                ..
+            } => {
+                let place = self.place_of_page("outlines", page_id);
+                let [px, py] = place.map_or([0.0, 0.0], |(_, p)| p);
+                let [a, b, c, d] = linear.unwrap_or([1.0, 0.0, 0.0, 1.0]).map(f64::from);
+                let there = [a, b, c, d, f64::from(*x) + px, f64::from(*y) + py];
+                let own = self.placed_symbol(symbol_id);
+                out.extend(own.map(|own| (None, own.map(&there))));
+            }
+            Mutation::DeleteFrame { frame_id, .. } => {
+                self.stays(&ElementId::Instance(frame_id.clone()), out);
             }
             Mutation::SplitPath { element_id, pieces } => {
                 let m = to_spread(element_id);
@@ -336,8 +376,18 @@ impl CanvasModel {
                 let written = table(anchors, subpath_starts, open);
                 out.push((None, written.map(&to_spread(element_id))));
             }
+            Mutation::SetElementProperty { element_id, .. } => self.stays(element_id, out),
             _ => {}
         }
+    }
+
+    /// The box of an instance that is changed or deleted where it is.
+    fn stays(&self, id: &ElementId, out: &mut Vec<(Option<ElementId>, Table)>) {
+        let there = out
+            .last()
+            .is_some_and(|(item, _)| item.as_ref() == Some(id));
+        let placed = self.placed(id).filter(|_| !there);
+        out.extend(placed.map(|(own, m)| (Some(id.clone()), own.map(&wide_affine(Some(m))))));
     }
 
     /// The items `outcome` made and that are there, without the ones another

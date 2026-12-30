@@ -1,0 +1,17 @@
+[package]
+name = "paged-trace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The image-trace kernel: RGBA pixels in, regions of cubic contours out, over visioncortex's colour clustering, path walking and spline fitting. No document and no wasm: paged-canvas traces with it, and the module's trace-js wraps it for a worker."
+
+[lints]
+workspace = true
+
+[dependencies]
+paged-geom = { path = "../paged-geom" }
+visioncortex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

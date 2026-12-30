@@ -58,11 +58,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { formatAddress } from "@paged-media/plugin-sdk";
 
-import { appearanceOf } from "../commands/appearance";
-import {
-  graphicStyleRefOf,
-  readGraphicStyleLibrary,
-} from "../commands/graphic-styles";
+import { appearancesOf, graphicStyles } from "../commands/graphic-styles";
 import {
   readEngineSymbols,
   readInstanceStates,
@@ -83,8 +79,6 @@ const P = defineMessages("draw.templateField", {
   notOneStyle: `"{value}" is not one of this field's styles`,
   chooseSymbol: "choose a symbol",
   notOneSymbol: `"{value}" is not one of this field's symbols`,
-  fillLayersUnread: "the fill layers of {target} cannot be read",
-  strokeLayersUnread: "the stroke layers of {target} cannot be read",
   textString: "the text must be a string",
   oneLine: "text on a path is one line: remove the line breaks",
   noText: "{target} carries no text on its path",
@@ -257,9 +251,6 @@ const paintKind = (host: BundleHost): TemplateFieldKindContribution => ({
   async read(ctx: Ctx, field) {
     const el = await itemOf(host, paintTarget(field));
     const channel = channelOf(field);
-    const stack = appearanceOf(await envelopeOf(host, el));
-    const top = channel === "fill" ? stack.fills.at(-1) : stack.strokes.at(-1);
-    if (top) return top.color;
     const v = await ctx.objects.get(
       coreAddressOf(el),
       channel === "fill" ? "frameFillColor" : "frameStrokeColor",
@@ -271,25 +262,6 @@ const paintKind = (host: BundleHost): TemplateFieldKindContribution => ({
     if (typeof pick === "string") return refused(pick);
     const el = await itemOf(host, paintTarget(field));
     const channel = channelOf(field);
-    const stack = appearanceOf(await envelopeOf(host, el));
-    const layers = channel === "fill" ? stack.fills : stack.strokes;
-    // A stack: its top layer is what bakes to the frame, so the colour
-    // goes there (the appearance kind writes the stack and the bake).
-    if (layers.length > 0) {
-      const appearance = addressOf("appearance", coreAddressOf(el));
-      const path = channel === "fill" ? "fills" : "strokes";
-      const current = await ctx.objects.get(appearance, path);
-      if (current.kind !== "value" || !Array.isArray(current.value))
-        return refused(
-          t(channel === "fill" ? P.fillLayersUnread : P.strokeLayersUnread, {
-            target: field.targetId,
-          }),
-        );
-      const next = (current.value as { color: string }[]).map((l, i, all) =>
-        i === all.length - 1 ? { ...l, color: pick.id } : l,
-      );
-      return writeProblem(await ctx.objects.set(appearance, path, next));
-    }
     return writeProblem(
       await ctx.objects.set(
         coreAddressOf(el),
@@ -303,8 +275,8 @@ const paintKind = (host: BundleHost): TemplateFieldKindContribution => ({
 // ------------------------------------------------------- graphicStyle
 
 async function styleChoices(host: BundleHost, field: TemplateFieldRef) {
-  const library = await readGraphicStyleLibrary(host);
-  return choicesOf(library.styles, strings(defOf(field)["allowed"]));
+  const styles = await graphicStyles(host);
+  return choicesOf(styles, strings(defOf(field)["allowed"]));
 }
 
 /** The items a style field styles: the field's item, then `def.targets`
@@ -324,7 +296,7 @@ const graphicStyleKind = (host: BundleHost): TemplateFieldKindContribution => ({
   },
   async read(_ctx, field) {
     const el = await itemOf(host, field.targetId);
-    return graphicStyleRefOf(await envelopeOf(host, el))?.id ?? null;
+    return (await appearancesOf(host, [el]))[0]?.style ?? null;
   },
   async write(ctx: Ctx, field, value) {
     const pick = chosen(await styleChoices(host, field), value, "style");

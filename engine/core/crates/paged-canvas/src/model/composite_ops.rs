@@ -1009,12 +1009,17 @@ impl CanvasModel {
 
 /// Whether a composite makes a page item a later child of its batch can name.
 pub(super) fn creates(m: &Mutation) -> bool {
-    matches!(
-        m,
+    match m {
         Mutation::InsertPolygon { .. }
-            | Mutation::InsertBarcode { .. }
-            | Mutation::MakeClippingMask { .. }
-    )
+        | Mutation::InsertBarcode { .. }
+        | Mutation::MakeClippingMask { .. }
+        | Mutation::InsertArc(_)
+        | Mutation::InsertSpiral(_)
+        | Mutation::InsertFlare(_)
+        | Mutation::ReplaceWithPicture(_) => true,
+        Mutation::PaintStroke(p) => p.unite_with.is_empty(),
+        _ => false,
+    }
 }
 
 fn insert_polygon(p: &InsertPolygon) -> Ops {

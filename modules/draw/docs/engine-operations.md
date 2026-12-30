@@ -37,9 +37,8 @@ The tools and object kinds are below the commands.
 
 | Command                                                                                      | Where the work is done        |                                   |
 | -------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------- |
-| `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`                             | module                        | the shape as `insertPath`s        |
+| `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare`              | the operation of its name     |                                   |
 | `insertArcOptions`, `insertSpiralOptions`, `insertRectGridOptions`, `insertPolarGridOptions` | editor                        | opens the shape's options         |
-| `insertFlare`                                                                                | module                        |                                   |
 | `insertFlareOptions`                                                                         | editor                        | opens the Flare options           |
 | `fillGradientLinear`, `fillGradientRadial`                                                   | `createGradient` and the fill | the ramp is a default, not a rule |
 | `applyBrush`, `removeBrush`, `newBrush`, `widthProfile`, `applyWidthProfile`                 | the stroke's properties       | one batch of property writes      |
@@ -49,7 +48,8 @@ The tools and object kinds are below the commands.
 
 | Command                                                                                                                                                                                    | Where the work is done    |                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | -------------------------------------------- |
-| `liquifyStroke`, `puppetWarp`                                                                                                                                                              | module                    |                                              |
+| `liquifyStroke`                                                                                                                                                                            | `liquifyPaths`            |                                              |
+| `puppetWarp`                                                                                                                                                                               | the operation of its name |                                              |
 | `puppetWarpTool`, `envelopeMeshTool`                                                                                                                                                       | editor                    | picks a tool                                 |
 | `envelopeMakeWithWarp`, `envelopeMakeWithMesh`, `envelopeMakeWithTopObject`                                                                                                                | `makeEnvelope`            | with `warp`, `mesh` or `topObject`           |
 | `envelopeEditContents`                                                                                                                                                                     | editor                    | selects the items and picks Direct Selection |
@@ -80,22 +80,23 @@ The tools and object kinds are below the commands.
 
 ## Styles, symbols and colour
 
-| Command                                                                                                                                                                                                  | Where the work is done                   |               |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------- |
-| `saveGraphicStyle`, `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`, `deleteGraphicStyle`, `importGraphicStyles`, `exportGraphicStyles`, `mergeGraphicStyles` | module                                   |               |
-| `defineSymbol`                                                                                                                                                                                           | `createSymbol`                           |               |
-| `placeSymbolInstance`, `redefineSymbol`, `breakSymbolLink`, `deleteSymbol`                                                                                                                               | the operation of its name                |               |
-| `resetSymbolTransform`, `renameSymbol`                                                                                                                                                                   | a property of the instance or the symbol |               |
-| `replaceSymbol`                                                                                                                                                                                          | module                                   |               |
-| `symbolOptions`                                                                                                                                                                                          | editor                                   | opens a panel |
-| `recolorArtwork`                                                                                                                                                                                         | module                                   |               |
-| `recolorArtworkOptions`                                                                                                                                                                                  | editor                                   | opens a panel |
+| Command                                                                                                                                                                           | Where the work is done                   |                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------- |
+| `saveGraphicStyle`, `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`, `deleteGraphicStyle`, `importGraphicStyles`, `mergeGraphicStyles` | the operation of its name                |                           |
+| `exportGraphicStyles`                                                                                                                                                             | the lookup `graphicStyles`               | the editor saves the file |
+| `defineSymbol`                                                                                                                                                                    | `createSymbol`                           |                           |
+| `placeSymbolInstance`, `redefineSymbol`, `breakSymbolLink`, `deleteSymbol`                                                                                                        | the operation of its name                |                           |
+| `resetSymbolTransform`, `renameSymbol`                                                                                                                                            | a property of the instance or the symbol |                           |
+| `replaceSymbol`                                                                                                                                                                   | the operation of its name                |                           |
+| `symbolOptions`                                                                                                                                                                   | editor                                   | opens a panel             |
+| `recolorArtwork`                                                                                                                                                                  | the operation of its name                |                           |
+| `recolorArtworkOptions`                                                                                                                                                           | editor                                   | opens a panel             |
 
 ## Pictures
 
 | Command                                           | Where the work is done |                                           |
 | ------------------------------------------------- | ---------------------- | ----------------------------------------- |
-| `rasterize`                                       | module                 |                                           |
+| `rasterize`                                       | `replaceWithPicture`   | the surface draws the picture             |
 | `rasterizeOptions`                                | editor                 | opens a panel                             |
 | `imageTrace`, `retraceImage`                      | module                 |                                           |
 | `imageTraceOptions`                               | editor                 | opens a panel                             |
@@ -122,14 +123,18 @@ sends.
 | Type on a Path                                                                            | `attachTextToPath`                                                                 |
 | Lasso Select                                                                              | nothing: it changes the selection                                                  |
 | Width                                                                                     | the stroke's width profile                                                         |
-| Paintbrush, Blob Brush, Eraser Brush                                                      | a batch built in the module                                                        |
-| Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle, Puppet Warp                    | a batch built in the module                                                        |
+| Paintbrush, Blob Brush, Eraser Brush                                                      | `paintStroke`, `paintStroke` with `uniteWith`, `eraseStroke`                       |
+| Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle                                 | `liquifyPaths`                                                                     |
+| Puppet Warp                                                                               | `puppetWarp`                                                                       |
 | Envelope Mesh                                                                             | the item's effect stack, with the point moved                                      |
 | Live Paint Bucket, Live Paint Select, Repeat, Perspective Grid, Perspective Select, Flare | as their commands                                                                  |
-| Symbol Sprayer, Shifter, Scruncher, Sizer, Spinner, Stainer, Screener, Nine-Slice         | a batch built in the module                                                        |
+| Symbol Sprayer                                                                            | `spraySymbol`; with Alt `brushSymbols`                                             |
+| Symbol Shifter, Scruncher, Sizer, Spinner, Stainer, Screener                              | `brushSymbols`                                                                     |
+| Nine-Slice                                                                                | `redefineSymbol` with the guides                                                   |
 
 ## Object kinds
 
 `path`, `appearance` and `symbol` read and write what the engine keeps. `repeat`, `pattern`, `blend`,
-`objectsOnPath` and `livePaint` read the lookup `recipes` and write with `updateRecipe`. `graphicStyle`
-reads the module's library.
+`objectsOnPath` and `livePaint` read the lookup `recipes` and write with `updateRecipe`. `appearance`
+reads the lookup `appearances` and writes with `setAppearance`, `graphicStyle` reads the lookup
+`graphicStyles` and writes with the operations of the commands.

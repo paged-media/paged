@@ -120,16 +120,13 @@ const aiObjectModel = (
   ],
 });
 
-const color = (
-  ref: string,
-  rgb: [number, number, number],
-  weight = 1,
-): ArtworkColor => ({
-  ref,
-  name: ref,
+const color = (swatch: string, rgb: string, uses = 1): ArtworkColor => ({
+  swatch,
+  name: swatch,
   rgb,
   model: "process",
-  weight,
+  uses,
+  items: [],
 });
 
 describe("the pure halves", () => {
@@ -163,16 +160,13 @@ describe("the pure halves", () => {
   });
 
   it("a colour map keeps known refs and valid colours only, normalised", () => {
-    const colors = [
-      color("Color/a", [255, 0, 0]),
-      color("Color/b", [0, 0, 255]),
-    ];
+    const colors = [color("Color/a", "#FF0000"), color("Color/b", "#0000FF")];
     const reply =
       'Sure! {"Color/a": "#0F0", "Color/b": "not a colour", "Color/zzz": "#123456", "Color/x": 4}';
     expect(parseColorMap(reply, colors)).toEqual({ "Color/a": "#00ff00" });
     expect(parseColorMap("nothing", colors)).toEqual({});
     expect(parseColorMap("[1,2]", colors)).toEqual({});
-    expect(recolorPromptFor(colors, "autumn")).toContain('"Color/a": #ff0000');
+    expect(recolorPromptFor(colors, "autumn")).toContain('"Color/a": #FF0000');
   });
 });
 
@@ -322,7 +316,7 @@ describe("generation in draw on the real engine (WP8.3)", () => {
       });
       expect(out.applied).toBe(true);
       expect(out.changed).toBe(1);
-      expect(prompts[0]).toContain('"Color/ured": #ff0000');
+      expect(prompts[0]).toContain('"Color/ured": #FF0000');
       expect(prompts[0]).toContain("Wish: make it green");
       expect(await refOf(h, A)).not.toBe("Color/ured");
       expect(await refOf(h, B)).toBe("Color/ublue");

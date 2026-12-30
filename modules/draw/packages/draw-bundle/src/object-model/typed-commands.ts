@@ -71,7 +71,7 @@ import {
 } from "../commands/text-on-path";
 import type { TraceOptions } from "../trace-engine";
 import { TRACE_PRESET_IDS } from "../commands/trace-presets";
-import { RECOLOR_MODES } from "../commands/recolor";
+import { RECOLOR_WAYS } from "../commands/recolor";
 import { GENERATIVE_ROUTES } from "../commands/generative";
 import { WARP_STYLES } from "../commands/envelope";
 import { HARMONY_RULES } from "@paged-media/vector-geometry";
@@ -540,7 +540,7 @@ export const TWINS: readonly TwinSpec[] = [
   // list of { from: swatch id, to: hex or swatch id }.
   twin("recolorArtwork", {
     ...T,
-    mode: enumOf(RECOLOR_MODES),
+    mode: enumOf(RECOLOR_WAYS),
     rule: enumOf(HARMONY_RULES),
     base: TEXT,
     rotate: DEG,

@@ -17,34 +17,32 @@
  */
 
 // The recipe store's READ over a fake host whose parts and document label
-// are plain maps — so the cases a real engine cannot stage cheaply are
-// exact: an InDesign save (every part gone, the label kept), an undone
-// first write, a command write after an object-model write.
+// are plain maps, so the cases a real engine cannot stage cheaply are
+// exact: an InDesign save (every part gone, the label kept), an undone first
+// write, a part the label no longer names.
 
 import { describe, expect, it } from "bun:test";
 
 import type { PluginMetadataEnvelope } from "@paged-media/plugin-api";
 
 import {
-  INLINE_BUDGET,
-  RECIPE_SUBKEY,
-  planRecipeWrite,
-  planRecipeWrites,
+  readRecipe,
   readRecipeBytes,
-  recipeEntriesOf,
-  withRecipeEntry,
-  writeRecipeBytes,
+  recipeOriginPath,
+  recipePartPath,
+  stampBase,
   writeRecipeInPlace,
   type RecipeHost,
+  type RecipeLabelEntry,
 } from "../src/recipe-store";
 
 const enc = (s: string) => new TextEncoder().encode(s);
-const dec = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : null);
+const library = (...repeats: string[]) => JSON.stringify({ v: 1, repeats });
+const PART = "repeat.json";
 
 function fakeHost() {
   const parts = new Map<string, Uint8Array>();
   let label: PluginMetadataEnvelope | null = null;
-  const history: (PluginMetadataEnvelope | null)[] = [];
   let labelReads = 0;
   const host: RecipeHost = {
     supports: () => true,
@@ -60,187 +58,72 @@ function fakeHost() {
         labelReads++;
         return label;
       },
-      setDocumentMetadata: async (env: PluginMetadataEnvelope | null) => {
-        history.push(label);
-        label = env;
-        return { applied: true } as never;
-      },
     },
   };
-  /** Commit a planned `state` write as the registry does: the parts
-   *  first, then the sub-key merged into the one document label. */
-  const commit = async (p: {
-    parts: { path: string; bytes: Uint8Array }[];
-    labelKey: string;
-    labelValue: string;
-  }) => {
-    expect(p.labelKey).toBe(RECIPE_SUBKEY);
-    for (const part of p.parts) parts.set(part.path, part.bytes);
-    history.push(label);
-    label = {
-      v: label?.v ?? 1,
-      data: { ...(label?.data ?? {}), recipes: JSON.parse(p.labelValue) },
-    };
+  /** The state the label names, and the parts the engine leaves with it. */
+  const commit = (h: string, text: string, inline = true) => {
+    const entry: RecipeLabelEntry = { h, ...(inline ? { inline: text } : {}) };
+    label = { v: 1, data: { recipes: { repeat: entry } } };
+    if (!inline) parts.set(recipePartPath("repeat", h), enc(text));
+    parts.set(PART, stampBase(enc(text), h));
   };
-  const undo = () => {
-    label = history.pop() ?? null;
+  const read = async () => {
+    const bytes = await readRecipeBytes(host, PART);
+    return bytes && JSON.parse(new TextDecoder().decode(bytes));
   };
   return {
     host,
     parts,
     commit,
-    undo,
-    reads: () => labelReads,
+    read,
+    setLabel: (l: PluginMetadataEnvelope | null) => (label = l),
     label: () => label,
+    reads: () => labelReads,
   };
 }
 
-const LEGACY = "repeat.json";
-
-describe("recipe store — one read over two write lanes", () => {
+describe("recipe store — one read", () => {
   it("a document only an older version wrote reads its part and never asks the label", async () => {
     const f = fakeHost();
-    await writeRecipeInPlace(f.host, LEGACY, enc('{"v":1,"repeats":[]}'));
-    const before = f.reads();
-    expect(dec(await readRecipeBytes(f.host, LEGACY))).toBe(
-      '{"v":1,"repeats":[]}',
-    );
-    expect(f.reads()).toBe(before);
+    f.parts.set(PART, enc(library("A")));
+    expect(await f.read()).toEqual({ v: 1, repeats: ["A"] });
+    expect(f.reads()).toBe(0);
   });
 
-  it("an object-model write is undone by its label, the first one back to the origin", async () => {
+  it("follows the label through undo, back to the state before the first labelled write", async () => {
     const f = fakeHost();
-    await writeRecipeBytes(f.host, LEGACY, enc('{"v":1,"repeats":["A"]}'));
-    const p1 = await planRecipeWrite(
-      f.host,
-      LEGACY,
-      enc('{"v":1,"repeats":["B"]}'),
-    );
-    if (typeof p1 === "string") throw new Error(p1);
-    await f.commit(p1);
-    expect(JSON.parse(dec(await readRecipeBytes(f.host, LEGACY))!)).toEqual({
-      v: 1,
-      repeats: ["B"],
-    });
-    const p2 = await planRecipeWrite(
-      f.host,
-      LEGACY,
-      enc('{"v":1,"repeats":["C"]}'),
-    );
-    if (typeof p2 === "string") throw new Error(p2);
-    await f.commit(p2);
-    f.undo();
-    expect(JSON.parse(dec(await readRecipeBytes(f.host, LEGACY))!)).toEqual({
-      v: 1,
-      repeats: ["B"],
-    });
-    f.undo();
-    expect(JSON.parse(dec(await readRecipeBytes(f.host, LEGACY))!)).toEqual({
-      v: 1,
-      repeats: ["A"],
-    });
-  });
-
-  it("a command write after an object-model write stays current", async () => {
-    const f = fakeHost();
-    const p = await planRecipeWrite(
-      f.host,
-      LEGACY,
-      enc('{"v":1,"repeats":["B"]}'),
-    );
-    if (typeof p === "string") throw new Error(p);
-    await f.commit(p);
-    await readRecipeBytes(f.host, LEGACY);
-    await writeRecipeBytes(f.host, LEGACY, enc('{"v":1,"repeats":["D"]}'));
-    expect(JSON.parse(dec(await readRecipeBytes(f.host, LEGACY))!)).toEqual({
-      v: 1,
-      repeats: ["D"],
-    });
+    f.parts.set(recipeOriginPath("repeat"), enc(library("A")));
+    f.commit("b", library("B"));
+    const first = f.label();
+    f.commit("c", library("C"), false);
+    expect(await f.read()).toEqual({ v: 1, repeats: ["C"] });
+    f.setLabel(first);
+    expect(await f.read()).toEqual({ v: 1, repeats: ["B"] });
+    f.setLabel(null);
+    expect(await f.read()).toEqual({ v: 1, repeats: ["A"] });
   });
 
   it("ADR 559 — with every part dropped (an InDesign save) the library reads from the label", async () => {
     const f = fakeHost();
-    const p = await planRecipeWrite(
-      f.host,
-      LEGACY,
-      enc('{"v":1,"repeats":["Ü"]}'),
-    );
-    if (typeof p === "string") throw new Error(p);
-    // The label value is ASCII (non-ASCII escaped), as InDesign keeps it.
-    expect(p.labelValue).toMatch(/^[\x20-\x7e]*$/);
-    await f.commit(p);
+    f.commit("b", library("Ü"));
     f.parts.clear();
-    expect(JSON.parse(dec(await readRecipeBytes(f.host, LEGACY))!)).toEqual({
-      v: 1,
-      repeats: ["Ü"],
+    expect(await f.read()).toEqual({ v: 1, repeats: ["Ü"] });
+  });
+
+  it("a library that was too large for the label and lost its part is gone", async () => {
+    const f = fakeHost();
+    f.commit("b", library("B"), false);
+    f.parts.clear();
+    expect(await readRecipe(f.host, PART)).toEqual({
+      bytes: null,
+      damage: "gone",
     });
   });
 
-  it("an over-budget library is hash-only in the label (survives a paged save, not an InDesign one)", () => {
-    const big = enc(
-      JSON.stringify({ v: 1, repeats: ["x".repeat(INLINE_BUDGET)] }),
-    );
-    const { envelope } = withRecipeEntry(null, "repeat", big);
-    expect(recipeEntriesOf(envelope).repeat!.inline).toBeUndefined();
-    const small = withRecipeEntry(
-      envelope,
-      "blend",
-      enc('{"v":1,"blends":[]}'),
-    );
-    expect(recipeEntriesOf(small.envelope).blend!.inline).toBe(
-      '{"v":1,"blends":[]}',
-    );
-    expect(recipeEntriesOf(small.envelope).repeat!.h).toBe(
-      recipeEntriesOf(envelope).repeat!.h,
-    );
-  });
-
-  it("planning writes nothing: the parts are the registry's to write", async () => {
+  it("a write in place is what reads next", async () => {
     const f = fakeHost();
-    const p = await planRecipeWrite(
-      f.host,
-      LEGACY,
-      enc('{"v":1,"repeats":["B"]}'),
-    );
-    if (typeof p === "string") throw new Error(p);
-    expect(f.parts.size).toBe(0);
-    expect(p.host).toBe("doc");
-    expect(p.parts.map((x) => x.path)).toEqual([
-      "recipes/repeat/origin.json",
-      `recipes/repeat/${p.hashes.repeat}.json`,
-      LEGACY,
-    ]);
-  });
-
-  it("two libraries in one batch are ONE label write carrying both entries", async () => {
-    const f = fakeHost();
-    const p = await planRecipeWrites(f.host, [
-      { legacyPart: "repeat.json", bytes: enc('{"v":1,"repeats":["R"]}') },
-      { legacyPart: "blend.json", bytes: enc('{"v":1,"blends":["B"]}') },
-    ]);
-    if (typeof p === "string") throw new Error(p);
-    await f.commit(p);
-    expect(Object.keys(recipeEntriesOf(f.label())).sort()).toEqual([
-      "blend",
-      "repeat",
-    ]);
-    expect(
-      JSON.parse(dec(await readRecipeBytes(f.host, "repeat.json"))!),
-    ).toEqual({ v: 1, repeats: ["R"] });
-    expect(
-      JSON.parse(dec(await readRecipeBytes(f.host, "blend.json"))!),
-    ).toEqual({ v: 1, blends: ["B"] });
-    // One undo reverts both.
-    f.undo();
-    expect(await readRecipeBytes(f.host, "repeat.json")).toBeNull();
-  });
-
-  it("the sub-key keeps every other data key of the document label", async () => {
-    const f = fakeHost();
-    await f.host.document!.setDocumentMetadata!({ v: 1, data: { other: 7 } });
-    const p = await planRecipeWrite(f.host, LEGACY, enc("{}"));
-    if (typeof p === "string") throw new Error(p);
-    await f.commit(p);
-    expect(f.label()!.data).toMatchObject({ other: 7 });
+    f.commit("b", library("B"));
+    await writeRecipeInPlace(f.host, PART, enc(library("D")));
+    expect(await f.read()).toEqual({ v: 1, repeats: ["D"] });
   });
 });

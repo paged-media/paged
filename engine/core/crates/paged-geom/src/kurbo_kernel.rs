@@ -624,7 +624,15 @@ fn append_smooth_run(path: &mut BezPath, run: &[PathAnchor], tol: f64) {
     }
     let source = anchors_to_bezpath(&run, &[0], &[true]);
     let smooth = SimplifyOptions::default().angle_thresh(f64::INFINITY);
-    let fitted: Vec<PathSeg> = simplify_bezpath(source, tol, &smooth).segments().collect();
+    let fitted: Vec<PathSeg> = simplify_bezpath(source.clone(), tol, &smooth)
+        .segments()
+        .collect();
+    if fitted.iter().any(|seg| strays(seg, &source, tol)) {
+        let middle = run.len() / 2;
+        append_smooth_run(path, &run[..=middle], tol);
+        append_smooth_run(path, &run[middle..], tol);
+        return;
+    }
     let Some(last) = fitted.len().checked_sub(1) else {
         verbatim(path);
         return;
@@ -638,6 +646,24 @@ fn append_smooth_run(path: &mut BezPath, run: &[PathAnchor], tol: f64) {
             PathSeg::Cubic(c) => path.curve_to(c.p1, c.p2, at(c.p3)),
         }
     }
+}
+
+/// Whether a fitted cubic leaves `source`. kurbo's fit compares areas and
+/// looks from the source towards the cubic only, so on a nearly straight run
+/// a cubic with a handle longer than its chord may pass its end and come back.
+fn strays(seg: &PathSeg, source: &BezPath, tol: f64) -> bool {
+    let PathSeg::Cubic(c) = seg else {
+        return false;
+    };
+    let handle = (c.p1 - c.p0).hypot().max((c.p2 - c.p3).hypot());
+    let far = (2.0 * tol).powi(2);
+    handle > (c.p3 - c.p0).hypot()
+        && (1..16).any(|i| {
+            let at = c.eval(f64::from(i) / 16.0);
+            !source
+                .segments()
+                .any(|s| s.nearest(at, tol / 4.0).distance_sq <= far)
+        })
 }
 
 /// One original segment `a → b`, as [`anchors_to_bezpath`] writes it.
@@ -1210,6 +1236,32 @@ mod tests {
         assert_eq!(kept.0[1].anchor, (50.0, 40.0));
         assert!((interior_angle_at(&v, false, 1) - 102.7).abs() < 0.1);
         assert_eq!(interior_angle_at(&v, false, 0), 180.0, "an open end");
+    }
+
+    #[test]
+    fn a_nearly_straight_run_is_not_fitted_past_its_end() {
+        let node = |[a, l, r]: [[f32; 2]; 3]| PathAnchor {
+            anchor: a.into(),
+            left: l.into(),
+            right: r.into(),
+        };
+        let run = [
+            [[175.04, 259.26], [175.04, 259.26], [204.22, 257.26]],
+            [[233.41, 255.27], [204.22, 257.26], [237.05, 255.02]],
+            [[244.29, 254.52], [240.7, 254.77], [247.88, 254.27]],
+            [[254.84, 253.8], [251.42, 254.03], [258.26, 253.56]],
+            [[264.7, 253.12], [261.56, 253.34], [267.83, 252.91]],
+            [[273.53, 252.55], [270.8, 252.71], [279.01, 252.2]],
+            [[286.76, 251.73], [283.56, 251.86], [289.96, 251.6]],
+        ]
+        .map(node);
+        for tolerance in [0.004, 0.02, 0.1, 0.5] {
+            let (fit, ..) =
+                simplify_path_with_corners(&run, &[0], &[true], tolerance, 120.0).expect("fit");
+            let path = anchors_to_bezpath(&fit, &[0], &[true]);
+            let left = kurbo::Shape::bounding_box(&path).x0;
+            assert!(left > 175.0, "{tolerance}: {left} {fit:?}");
+        }
     }
 
     #[test]

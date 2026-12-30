@@ -9166,6 +9166,425 @@
             "op",
             "args"
           ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — A part of an ellipse as a path.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertArc"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertArc"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — A spiral as a path.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertSpiral"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertSpiral"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — A grid of lines, every one a path of its own.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertRectGrid"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertRectGrid"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — Rings and spokes, every one a path of its own.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertPolarGrid"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertPolarGrid"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — A lens flare: a group of a halo, rays, rings and\na bright centre.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "insertFlare"
+            },
+            "args": {
+              "$ref": "#/$defs/InsertFlare"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — What a brush paints along a line: a filled\nshape, or the line with a width profile.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "paintStroke"
+            },
+            "args": {
+              "$ref": "#/$defs/PaintStroke"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1555) — A round eraser drawn over filled shapes.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "eraseStroke"
+            },
+            "args": {
+              "$ref": "#/$defs/EraseStroke"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1556) — One drag of the Liquify brush over paths.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "liquifyPaths"
+            },
+            "args": {
+              "$ref": "#/$defs/LiquifyPaths"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1556) — Paths bent as one piece of rubber by pins.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "puppetWarp"
+            },
+            "args": {
+              "$ref": "#/$defs/PuppetWarp"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1557) — Another symbol for instances, or their own size\nand angle again.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "replaceSymbol"
+            },
+            "args": {
+              "$ref": "#/$defs/ReplaceSymbol"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1557) — Instances of a symbol scattered along a line.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "spraySymbol"
+            },
+            "args": {
+              "$ref": "#/$defs/SpraySymbol"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1557) — One drag of a symbolism tool over instances.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "brushSymbols"
+            },
+            "args": {
+              "$ref": "#/$defs/BrushSymbols"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1558) — Other colours for artwork; what else uses its\nswatches keeps them.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "recolorArtwork"
+            },
+            "args": {
+              "$ref": "#/$defs/RecolorArtwork"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1558) — A picture in place of artwork.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "replaceWithPicture"
+            },
+            "args": {
+              "$ref": "#/$defs/ReplaceWithPicture"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — A new graphic style with the look of an item.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "saveGraphicStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/SaveGraphicStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — Items take the look of a graphic style and\nfollow it.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "applyGraphicStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/ApplyGraphicStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — A graphic style, and what follows it, takes the\nlook of an item.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "redefineGraphicStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/RedefineGraphicStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — Items keep their look and follow no graphic\nstyle.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "breakGraphicStyleLink"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — Another name for a graphic style.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "renameGraphicStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/RenameGraphicStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — A graphic style goes; what follows it keeps its\nlook.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "deleteGraphicStyle"
+            },
+            "args": {
+              "$ref": "#/$defs/DeleteGraphicStyle"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — A new graphic style with the looks of others\nover each other.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "mergeGraphicStyles"
+            },
+            "args": {
+              "$ref": "#/$defs/MergeGraphicStyles"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — The graphic styles of a file.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "importGraphicStyles"
+            },
+            "args": {
+              "$ref": "#/$defs/ImportGraphicStyles"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — Items take these fills and strokes, the lowest\nfirst.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setAppearance"
+            },
+            "args": {
+              "$ref": "#/$defs/SetAppearance"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1559) — The fills and strokes an older version kept\nbeside items become theirs.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "convertAppearances"
+            },
+            "args": {
+              "$ref": "#/$defs/ConvertAppearances"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
         }
       ]
     },
@@ -20047,6 +20466,1696 @@
         "rectangle",
         "ellipse"
       ]
+    },
+    "InsertArc": {
+      "description": "The payload of `insertArc`: a part of an ellipse. Angles are in degrees,\nfrom the right towards the bottom of the page.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "radii": {
+          "description": "Across and down.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "start": {
+          "description": "0 when it is not given.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "sweep": {
+          "description": "Negative turns the other way; 270, at most 360.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "closed": {
+          "description": "Close it with a straight line.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page",
+        "center",
+        "radii"
+      ]
+    },
+    "InsertSpiral": {
+      "description": "The payload of `insertSpiral`.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "radius": {
+          "description": "Where it starts.",
+          "type": "number",
+          "format": "float"
+        },
+        "decay": {
+          "description": "How wide it is after a turn, as a part of before; 0.8.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "turns": {
+          "description": "3, at most 50.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "segments": {
+          "description": "Curves in one turn, 2 to 64; 8.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "center",
+        "radius"
+      ]
+    },
+    "InsertRectGrid": {
+      "description": "The payload of `insertRectGrid`: one path for every line, its border with\nthem.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "bounds": {
+          "description": "`[top, left, bottom, right]`.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "rows": {
+          "description": "Cells down, at most 200; 4.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "columns": {
+          "description": "Cells across, at most 200; 4.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "bounds"
+      ]
+    },
+    "InsertPolarGrid": {
+      "description": "The payload of `insertPolarGrid`: one path for every ring and spoke.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "radius": {
+          "type": "number",
+          "format": "float"
+        },
+        "rings": {
+          "description": "At most 200; 3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "spokes": {
+          "description": "At most 200; 6.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "center",
+        "radius"
+      ]
+    },
+    "InsertFlare": {
+      "description": "The payload of `insertFlare`: a halo, rays, a row of rings and a bright\ncentre, in one group.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "center": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "end": {
+          "description": "Where the row of rings ends.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "radius": {
+          "description": "Of the centre; 12.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "halo": {
+          "description": "The halo's radius over the centre's; 3.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "rays": {
+          "description": "At most 200; 15.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "rayLength": {
+          "description": "The longest; 90.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "rings": {
+          "description": "At most 50; 10.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "ringRadius": {
+          "description": "The largest; 18.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "center",
+        "end"
+      ]
+    },
+    "PaintStroke": {
+      "description": "The payload of `paintStroke`: what a brush paints along a line.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "anchors": {
+          "description": "The line, on the page.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathAnchorSpec"
+          }
+        },
+        "pressures": {
+          "description": "How hard the pen was held at each anchor, 0 to 1; a half where none is\ngiven.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          }
+        },
+        "nib": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrokeNib"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "live": {
+          "description": "Keep the line, with the widths as its width profile, instead of the\npainted shape.",
+          "type": "boolean"
+        },
+        "fill": {
+          "description": "The swatch it is painted with; the document's fill for new objects, or\nblack.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "uniteWith": {
+          "description": "Join the shape to the first of these that has the same fill.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      },
+      "required": [
+        "page",
+        "anchors"
+      ]
+    },
+    "StrokeNib": {
+      "description": "The nib of a brush.",
+      "type": "object",
+      "properties": {
+        "size": {
+          "description": "How wide it paints; 6.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "angle": {
+          "description": "In degrees; 45.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "roundness": {
+          "description": "100 is a round nib, less a flatter one; 30.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "EraseStroke": {
+      "description": "The payload of `eraseStroke`: a round eraser drawn over filled shapes.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "anchors": {
+          "description": "The line, on the page.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathAnchorSpec"
+          }
+        },
+        "size": {
+          "description": "How wide it erases; 6.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "items": {
+          "description": "What is erased from.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      },
+      "required": [
+        "page",
+        "anchors",
+        "items"
+      ]
+    },
+    "LiquifyPaths": {
+      "description": "The payload of `liquifyPaths`: one drag of the Liquify brush.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "kind": {
+          "$ref": "#/$defs/LiquifyKind"
+        },
+        "line": {
+          "description": "Where the brush went; the same point again is the brush resting there.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "strengths": {
+          "description": "How strong it was at each point, 0 to 1, in place of the intensity.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          }
+        },
+        "items": {
+          "description": "What is brushed; none: every path of the page under it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LiquifySettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "kind",
+        "line"
+      ]
+    },
+    "LiquifyKind": {
+      "description": "What the Liquify brush does.",
+      "oneOf": [
+        {
+          "description": "Push.",
+          "type": "string",
+          "const": "warp"
+        },
+        {
+          "description": "Turn.",
+          "type": "string",
+          "const": "twirl"
+        },
+        {
+          "description": "Pull together.",
+          "type": "string",
+          "const": "pucker"
+        },
+        {
+          "description": "Push apart.",
+          "type": "string",
+          "const": "bloat"
+        },
+        {
+          "description": "Draw in curves.",
+          "type": "string",
+          "const": "scallop"
+        },
+        {
+          "description": "Draw out spikes.",
+          "type": "string",
+          "const": "crystallize"
+        },
+        {
+          "description": "Make rough.",
+          "type": "string",
+          "const": "wrinkle"
+        }
+      ]
+    },
+    "LiquifySettings": {
+      "description": "The Liquify brush, with Illustrator's defaults.",
+      "type": "object",
+      "properties": {
+        "width": {
+          "description": "100 when it is not given.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "height": {
+          "description": "100 when it is not given.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "angle": {
+          "description": "In degrees; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "intensity": {
+          "description": "0 to 100; 50.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "detail": {
+          "description": "How finely a path is divided, 1 to 10; 2.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "simplify": {
+          "description": "How far a path may be from the brushed one when it is fitted again, 0.2\nto 100; 50.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "twirlRate": {
+          "description": "Degrees in one step, -180 to 180; 40.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "complexity": {
+          "description": "Of scallop, crystallize and wrinkle, 0 to 15; 1.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "horizontal": {
+          "description": "Of wrinkle, 0 to 100; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "vertical": {
+          "description": "Of wrinkle, 0 to 100; 100.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "affectAnchors": {
+          "description": "Whether scallop, crystallize and wrinkle move the anchors; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "affectIn": {
+          "description": "Whether they move the handles before the anchors; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "affectOut": {
+          "description": "Whether they move the handles after the anchors; true.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "seed": {
+          "description": "Another number, other spikes; 0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "PuppetWarp": {
+      "description": "The payload of `puppetWarp`: paths bent as one piece of rubber.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PuppetPin"
+          }
+        },
+        "autoPins": {
+          "description": "Pins spread over the artwork that hold it; 0.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuppetMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "density": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PuppetDensity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rest": {
+          "description": "The outlines the pins were put on, when an earlier warp has bent the\npaths since.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PuppetOutline"
+          }
+        }
+      },
+      "required": [
+        "items",
+        "pins"
+      ]
+    },
+    "PuppetPin": {
+      "description": "A pin of a puppet warp.",
+      "type": "object",
+      "properties": {
+        "at": {
+          "description": "Where it is put, on the page.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "to": {
+          "description": "Where it is moved; it holds its place without.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": null
+        },
+        "angle": {
+          "description": "How far the artwork is turned about it, in degrees.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "at"
+      ]
+    },
+    "PuppetMode": {
+      "description": "How freely a puppet warp bends.",
+      "oneOf": [
+        {
+          "description": "It only turns.",
+          "type": "string",
+          "const": "rigid"
+        },
+        {
+          "description": "It turns and grows.",
+          "type": "string",
+          "const": "normal"
+        },
+        {
+          "description": "It is squeezed and slanted too.",
+          "type": "string",
+          "const": "distort"
+        }
+      ]
+    },
+    "PuppetDensity": {
+      "description": "How fine the mesh of a puppet warp is.",
+      "type": "string",
+      "enum": [
+        "fewer",
+        "normal",
+        "more"
+      ]
+    },
+    "PuppetOutline": {
+      "description": "An outline as it was before a puppet warp.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "$ref": "#/$defs/ElementId"
+        },
+        "anchors": {
+          "description": "On the page.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PathAnchorSpec"
+          }
+        },
+        "subpathStarts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "subpathOpen": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          }
+        }
+      },
+      "required": [
+        "item",
+        "anchors"
+      ]
+    },
+    "ReplaceSymbol": {
+      "description": "The payload of `replaceSymbol`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Instances.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "symbol": {
+          "description": "The symbol they show from now on; the one each has.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "resetTransform": {
+          "description": "Show it at its own size and angle.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "SpraySymbol": {
+      "description": "The payload of `spraySymbol`: instances of a symbol along a line.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "line": {
+          "description": "Where the brush went; the same point again is the brush resting there.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SpraySettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "symbol",
+        "line"
+      ]
+    },
+    "SpraySettings": {
+      "description": "How the Symbol Sprayer scatters.",
+      "type": "object",
+      "properties": {
+        "diameter": {
+          "description": "100 when it is not given.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "intensity": {
+          "description": "1 to 10; 8.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "density": {
+          "description": "Puffs for every diameter the brush moves, 1 to 10; 5.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "sizeScatter": {
+          "description": "In percent; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "rotationScatter": {
+          "description": "In degrees, up to 180; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "follow": {
+          "description": "Turn them along the line.",
+          "type": "boolean"
+        },
+        "seed": {
+          "description": "Another number, another scatter.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "BrushSymbols": {
+      "description": "The payload of `brushSymbols`.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "brush": {
+          "$ref": "#/$defs/SymbolBrush"
+        },
+        "line": {
+          "description": "Where the brush went; the same point again is the brush resting there.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "items": {
+          "description": "The instances; none: all of the page.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "diameter": {
+          "description": "100 when it is not given.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "intensity": {
+          "description": "1 to 10; 8.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "reverse": {
+          "description": "Do the opposite: push apart, smaller, less colour, less transparent.",
+          "type": "boolean"
+        },
+        "color": {
+          "description": "What `stain` colours them, 0 to 1 each; red.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "default": null
+        }
+      },
+      "required": [
+        "page",
+        "brush",
+        "line"
+      ]
+    },
+    "SymbolBrush": {
+      "description": "What the brush does to the instances of symbols under it.",
+      "oneOf": [
+        {
+          "description": "Move them along.",
+          "type": "string",
+          "const": "shift"
+        },
+        {
+          "description": "Draw them together.",
+          "type": "string",
+          "const": "scrunch"
+        },
+        {
+          "description": "Make them larger.",
+          "type": "string",
+          "const": "size"
+        },
+        {
+          "description": "Turn them into the direction of the line.",
+          "type": "string",
+          "const": "spin"
+        },
+        {
+          "description": "Colour them.",
+          "type": "string",
+          "const": "stain"
+        },
+        {
+          "description": "Make them more transparent.",
+          "type": "string",
+          "const": "screen"
+        },
+        {
+          "description": "Delete them.",
+          "type": "string",
+          "const": "remove"
+        }
+      ]
+    },
+    "RecolorArtwork": {
+      "description": "The payload of `recolorArtwork`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecolorSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "RecolorSettings": {
+      "description": "How artwork is recoloured.",
+      "type": "object",
+      "properties": {
+        "way": {
+          "description": "`map` when `map` names colours, else `harmony`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecolorWay"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rule": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HarmonyRule"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "base": {
+          "description": "The harmony's first colour, `#rrggbb`; the artwork's most used one.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "rotate": {
+          "description": "Degrees the harmony is turned round the wheel; 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "neutrals": {
+          "description": "Recolour black, white and greys too.",
+          "type": "boolean"
+        },
+        "count": {
+          "description": "How many colours `reduce` leaves; 3.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "colorGroup": {
+          "description": "The group `library` takes the nearest of; every swatch of the document.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "map": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecolorRow"
+          }
+        },
+        "locked": {
+          "description": "Swatches that stay.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "spots": {
+          "description": "Recolour spot colours too, into process colours.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "RecolorWay": {
+      "description": "Where the new colours come from.",
+      "oneOf": [
+        {
+          "description": "A rule of the colour wheel.",
+          "type": "string",
+          "const": "harmony"
+        },
+        {
+          "description": "The most used of the artwork's own.",
+          "type": "string",
+          "const": "reduce"
+        },
+        {
+          "description": "The nearest of a colour group.",
+          "type": "string",
+          "const": "library"
+        },
+        {
+          "description": "The ones named.",
+          "type": "string",
+          "const": "map"
+        }
+      ]
+    },
+    "HarmonyRule": {
+      "description": "Which colours go with a base colour.",
+      "type": "string",
+      "enum": [
+        "complementary",
+        "analogous",
+        "triadic",
+        "splitComplementary",
+        "tetradic",
+        "monochromatic",
+        "shades",
+        "tints"
+      ]
+    },
+    "RecolorRow": {
+      "description": "One colour and what it becomes.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "A swatch.",
+          "type": "string"
+        },
+        "to": {
+          "description": "A swatch, or `#rrggbb`.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "ReplaceWithPicture": {
+      "description": "The payload of `replaceWithPicture`: artwork gives way to a picture of it.",
+      "type": "object",
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/PageId"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "bounds": {
+          "description": "What the picture shows, `[top, left, bottom, right]`.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "format": "float"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "uri": {
+          "description": "A data: address.",
+          "type": "string"
+        },
+        "keep": {
+          "description": "Leave the artwork in place under the picture.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page",
+        "items",
+        "bounds",
+        "uri"
+      ]
+    },
+    "SaveGraphicStyle": {
+      "description": "The payload of `saveGraphicStyle`: of an item, or of a look.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "The item whose look it becomes.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "look": {
+          "description": "Instead of an item, a look as `graphicStyles` answers it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphicLook"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "items": {
+          "description": "What follows the new style.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      }
+    },
+    "GraphicLook": {
+      "description": "Everything an item is painted with.",
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/LookPaint",
+          "default": {}
+        },
+        "targets": {
+          "$ref": "#/$defs/LookTargets",
+          "default": {}
+        },
+        "layers": {
+          "description": "The layers of its fills and strokes, the lowest first; its own fill\nunder its own stroke when there are none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PaintLayerSpec"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EffectEntrySpec"
+          }
+        },
+        "fills": {
+          "description": "Instead of the fills among the layers and the own one: the lowest first.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/FillPaint"
+          },
+          "default": null
+        },
+        "strokes": {
+          "description": "Instead of the strokes among the layers and the own one.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StrokePaint"
+          },
+          "default": null
+        }
+      }
+    },
+    "LookPaint": {
+      "description": "An item's own paint; a swatch, a weight in points, percents.",
+      "type": "object",
+      "properties": {
+        "fill": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "fillTint": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "stroke": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "strokeWeight": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "opacity": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "blendMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "LookTargets": {
+      "description": "How an item's own fill and stroke are laid over what is under them.",
+      "type": "object",
+      "properties": {
+        "fillOpacity": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "fillBlendMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "strokeOpacity": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "strokeBlendMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      }
+    },
+    "FillPaint": {
+      "description": "One fill of an item; percents.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "A swatch.",
+          "type": "string"
+        },
+        "tint": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "opacity": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "blendMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "color"
+      ]
+    },
+    "StrokePaint": {
+      "description": "One stroke of an item; its weight in points, 1 when it is not given.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "description": "A swatch.",
+          "type": "string"
+        },
+        "weight": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "opacity": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "blendMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "color"
+      ]
+    },
+    "ApplyGraphicStyle": {
+      "description": "The payload of `applyGraphicStyle`.",
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      },
+      "required": [
+        "style",
+        "items"
+      ]
+    },
+    "RedefineGraphicStyle": {
+      "description": "The payload of `redefineGraphicStyle`: a style takes another look, and so\ndoes everything that follows it.",
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "string"
+        },
+        "from": {
+          "description": "The item whose look it takes.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ElementId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "look": {
+          "description": "Instead of an item, a look as `graphicStyles` answers it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GraphicLook"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "style"
+      ]
+    },
+    "RenameGraphicStyle": {
+      "description": "The payload of `renameGraphicStyle`.",
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "style",
+        "name"
+      ]
+    },
+    "DeleteGraphicStyle": {
+      "description": "The payload of `deleteGraphicStyle`; what follows it keeps its look.",
+      "type": "object",
+      "properties": {
+        "style": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "style"
+      ]
+    },
+    "MergeGraphicStyles": {
+      "description": "The payload of `mergeGraphicStyles`: the look of several styles over each\nother, as a new one.",
+      "type": "object",
+      "properties": {
+        "styles": {
+          "description": "The first is the lowest.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "styles"
+      ]
+    },
+    "ImportGraphicStyles": {
+      "description": "The payload of `importGraphicStyles`.",
+      "type": "object",
+      "properties": {
+        "json": {
+          "description": "A file of graphic styles.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "json"
+      ]
+    },
+    "SetAppearance": {
+      "description": "The payload of `setAppearance`: what is not given stays.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "fills": {
+          "description": "Every fill, the lowest first; the last is the item's own.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/FillPaint"
+          },
+          "default": null
+        },
+        "strokes": {
+          "description": "Every stroke, the lowest first, all of them over the fills.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StrokePaint"
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "ConvertAppearances": {
+      "description": "The payload of `convertAppearances`: fills and strokes that an older\nversion kept beside an item, or drew as items of their own, become the\nitem's.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Every item of the document when it names none.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        }
+      }
     }
   }
 }

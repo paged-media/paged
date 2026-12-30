@@ -140,6 +140,7 @@ describe("the colour and trace panels", () => {
     // Complementary of red: two handles on the wheel.
     expect(ready.count("[data-draw-recolor-handle]")).toBe(2);
     ready.change("[data-draw-recolor-rule]", "triadic");
+    await settle();
     expect(ready.count("[data-draw-recolor-handle]")).toBe(3);
     // The preview names the new colour of the blue row.
     expect(
@@ -156,12 +157,13 @@ describe("the colour and trace panels", () => {
     // REDUCE to one colour: the blue row becomes red; Apply mints nothing.
     await ready.click('[data-draw-recolor-mode-tab="reduce"]');
     ready.change("[data-draw-recolor-reduce]", "1");
+    await settle();
     expect(
       ready.attr(
         '[data-draw-recolor-row="Color/ublue"]',
         "data-draw-recolor-to",
       ),
-    ).toBe("#ff0000");
+    ).toBe("#FF0000");
     expect(ready.get("[data-draw-recolor-note]").textContent).toBe(
       t(RECOLOR_PANEL_NOTE),
     );

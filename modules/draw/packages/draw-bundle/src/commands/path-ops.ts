@@ -132,6 +132,30 @@ export { supportsPathOps };
 // Exported so the conformance specs assert the EXACT wire shape each
 // command emits (no second copy to drift from).
 
+/** Outline a stroke with a width at every one of `widths`, spread evenly along
+ *  the path. */
+export function outlineStrokeVariableMutationFor(
+  elementId: ElementId,
+  widths: number[],
+): Mutation {
+  return {
+    op: "setElementProperty",
+    args: {
+      elementId,
+      path: "outlineStrokeVariable",
+      value: {
+        type: "outlineStrokeVariable",
+        value: {
+          widths,
+          cap: "round",
+          join: "round",
+          miterLimit: DEFAULT_MITER_LIMIT,
+        },
+      },
+    },
+  };
+}
+
 export function outlineStrokeMutationFor(
   elementId: ElementId,
   params: OutlineStrokeParams,

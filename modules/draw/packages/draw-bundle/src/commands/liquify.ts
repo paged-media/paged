@@ -16,40 +16,29 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE LIQUIFY FAMILY as a command — `liquifyStroke { kind, path, … }`:
-// the tool's gesture as data (a press at `path[0]`, a move per point, a
-// release at the last), run through the SAME machine the tool drives
-// (vector-tools `LiquifyMachine`) over the same targets (the selection's
-// paths on the page, or every path on it when nothing is selected), and
-// written the same way: every path the brush changed, re-fitted, in ONE
-// batch — one undo step. This is what the CLI, scripting and the
-// headless specs run; the tool (`handlers/liquify.ts`) adds only the
-// live preview, the dwell timer and the pointer.
+// THE LIQUIFY FAMILY as a command: `liquifyStroke { kind, path, … }` is the
+// tool's drag as data. The engine runs the brush over the selected paths, or
+// over every path of the page under it, and writes them as one undo step
+// (`liquifyPaths`, engine ADR 1556); the tool (`handlers/liquify.ts`) adds the
+// preview, the dwell and the pointer.
 
-import type { BundleHost, Disposable } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  Disposable,
+  ElementId,
+} from "@paged-media/plugin-api";
 import {
-  LIQUIFY_DEFAULTS,
   LIQUIFY_KINDS,
-  LiquifyMachine,
   type LiquifyKind,
   type LiquifyToolOptions,
 } from "@paged-media/vector-tools";
 import { defineMessages } from "@paged-media/strings";
 
 import { registerCommand } from "../command-registry";
-import {
-  distortTargetsOn,
-  failed,
-  numberOr,
-  payloadOf,
-  pointsOf,
-  writeDistorted,
-  type DistortTarget,
-  type Pt,
-} from "./distort-shared";
-import { resolveTargetPage } from "../target-page";
-import { bootWarpKernel } from "../warp-kernel";
 import { hostHere } from "../open-document";
+import { resolveTargetPage } from "../target-page";
+import { payloadOf, pointsOf, selectedPaths } from "./distort-shared";
+import { draw, failed, pageOf, type ArgsOf, type Drawing } from "./drawing";
 
 const M = defineMessages("draw.liquify", {
   stroke: "Liquify along a path",
@@ -59,103 +48,44 @@ export const LIQUIFY_STROKE_COMMAND_ID =
   "media.paged.draw.command.liquifyStroke";
 export const LIQUIFY_COMMAND_IDS = [LIQUIFY_STROKE_COMMAND_ID] as const;
 
-export interface LiquifyResult {
-  /** How many paths the stroke changed (and wrote). */
-  changed: number;
-  applied: boolean;
-}
+type Stroke = ArgsOf<"liquifyPaths">;
 
-/** Run one liquify drag along `path` (page pt) over `targets`; write the
- *  changed paths in one batch. */
-export async function applyLiquifyStroke(
+/** A tool's options as the engine takes them. */
+export const liquifySettings = ({
+  kind: _kind,
+  usePressure: _usePressure,
+  ...settings
+}: LiquifyToolOptions): Stroke["settings"] => settings;
+
+/** Draw `stroke` over `items`, or over every path under it when there are
+ *  none. */
+export const applyLiquifyStroke = (
   host: BundleHost,
-  targets: readonly DistortTarget[],
-  options: LiquifyToolOptions,
-  path: readonly Pt[],
-): Promise<LiquifyResult> {
-  host = hostHere(host);
-  if (path.length === 0 || targets.length === 0)
-    return { changed: 0, applied: false };
-  const machine = new LiquifyMachine({
-    options,
-    targets: targets.map((t) => t.page),
-    kernel: await bootWarpKernel(),
-  });
-  machine.handle({ type: "down", point: path[0]! });
-  for (const p of path.slice(1, -1)) machine.handle({ type: "move", point: p });
-  const snap = machine.handle({ type: "up", point: path[path.length - 1]! });
-  if (!snap.commit) return { changed: 0, applied: false };
-  const applied = await writeDistorted(
-    host,
-    "liquify",
-    snap.commit.map((c) => ({ target: targets[c.index]!, page: c.table })),
-  );
-  return { changed: applied ? snap.commit.length : 0, applied };
-}
-
-const bool = (v: unknown, d: boolean): boolean =>
-  typeof v === "boolean" ? v : d;
-
-/** The tool options a payload names, over Illustrator's defaults. */
-export function liquifyOptionsFrom(
-  p: Record<string, unknown>,
-): LiquifyToolOptions {
-  const kind = LIQUIFY_KINDS.includes(p.kind as LiquifyKind)
-    ? (p.kind as LiquifyKind)
-    : failed(`kind is one of ${LIQUIFY_KINDS.join(", ")}`);
-  const d = LIQUIFY_DEFAULTS;
-  return {
-    kind,
-    width: Math.max(1, numberOr(p.width, d.width)),
-    height: Math.max(1, numberOr(p.height, d.height)),
-    angle: numberOr(p.angle, d.angle),
-    intensity: Math.max(0, Math.min(100, numberOr(p.intensity, d.intensity))),
-    usePressure: false,
-    detail: Math.max(1, Math.min(10, numberOr(p.detail, d.detail))),
-    simplify: Math.max(0.2, Math.min(100, numberOr(p.simplify, d.simplify))),
-    twirlRate: Math.max(
-      -180,
-      Math.min(180, numberOr(p.twirlRate, d.twirlRate)),
-    ),
-    complexity: Math.max(0, Math.min(15, numberOr(p.complexity, d.complexity))),
-    horizontal: Math.max(
-      0,
-      Math.min(100, numberOr(p.horizontal, d.horizontal)),
-    ),
-    vertical: Math.max(0, Math.min(100, numberOr(p.vertical, d.vertical))),
-    affectAnchors: bool(p.affectAnchors, d.affectAnchors),
-    affectIn: bool(p.affectIn, d.affectIn),
-    affectOut: bool(p.affectOut, d.affectOut),
-    seed: numberOr(p.seed, 0),
-  };
-}
+  stroke: Omit<Stroke, "items">,
+  items: ElementId[],
+): Promise<Drawing> =>
+  draw(host, { op: "liquifyPaths", args: { ...stroke, items } });
 
 export async function runLiquifyStroke(
   host: BundleHost,
   payload: unknown,
 ): Promise<{ changed: number }> {
   host = hostHere(host);
-  const p = payloadOf(payload);
-  const options = liquifyOptionsFrom(p);
-  const path = pointsOf(p.path);
-  if (path.length === 0) failed("a liquify stroke is at least one point");
-  let page = typeof p.page === "string" ? p.page : "";
-  if (page === "") {
-    const [first] = host.selection.get();
-    if (first) {
-      const read = await host.document.pathAnchors(first).catch(() => null);
-      page = read?.pageId ?? "";
-    }
-  }
-  if (page === "") page = (await resolveTargetPage(host)) ?? "";
-  if (page === "") failed("name the page, or select the paths");
-  const targets = await distortTargetsOn(host, page, {
-    allWhenNoneSelected: true,
-  });
-  if (targets.length === 0) failed("there is no path to distort on the page");
-  const r = await applyLiquifyStroke(host, targets, options, path);
-  if (!r.applied) failed("the stroke touches no path");
-  return { changed: r.changed };
+  const { kind, path, page, targets: _, ...settings } = payloadOf(payload);
+  if (!LIQUIFY_KINDS.includes(kind as LiquifyKind))
+    failed(`kind is one of ${LIQUIFY_KINDS.join(", ")}`);
+  const line = pointsOf(path);
+  if (line.length === 0) failed("a liquify stroke is at least one point");
+  const items = selectedPaths(host);
+  const on =
+    (typeof page === "string" && page) ||
+    (await pageOf(host, items)) ||
+    (await resolveTargetPage(host));
+  if (!on) return failed("name the page, or select the paths");
+  const stroke = { page: on, kind: kind as LiquifyKind, line, settings };
+  const done = await applyLiquifyStroke(host, stroke, items);
+  if (!done.done) return failed(done.why);
+  return { changed: done.changed.length };
 }
 
 export function contributeLiquifyCommands(host: BundleHost): Disposable {

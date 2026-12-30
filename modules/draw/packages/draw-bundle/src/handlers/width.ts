@@ -60,8 +60,11 @@ import {
 } from "@paged-media/vector-geometry";
 import { WidthMachine, type WidthSnapshot } from "@paged-media/vector-tools";
 
-import { outlineStrokeVariableMutationFor } from "./brush";
-import { outlineParamsOf, supportsPathOps } from "../commands/path-ops";
+import {
+  outlineParamsOf,
+  outlineStrokeVariableMutationFor,
+  supportsPathOps,
+} from "../commands/path-ops";
 import {
   WIDTH_OPTIONS,
   createToolOptionsReader,

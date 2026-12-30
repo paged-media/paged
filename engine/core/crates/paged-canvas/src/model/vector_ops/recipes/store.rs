@@ -47,7 +47,7 @@ pub(super) struct Library {
 }
 
 /// The name a library's text gives it.
-fn content_name(text: &str) -> String {
+pub(super) fn content_name(text: &str) -> String {
     let bytes: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
     let [a, b] = [paged_pixel::FNV1A_32_OFFSET, 0x9dc5_811c]
         .map(|seed| paged_pixel::fnv1a_32_update(seed, &bytes));
@@ -104,7 +104,7 @@ impl CanvasModel {
 
     /// The text of a library as the document has it now; none when there is
     /// no such library, an error when it is lost.
-    fn library_text(&self, of: Library) -> Result<Option<String>, String> {
+    pub(super) fn library_text(&self, of: Library) -> Result<Option<String>, String> {
         let label = self.recipe_label();
         let entry = at(&label, &["data", "recipes", of.name]);
         let hash = entry.and_then(|e| e.get("h")).and_then(Value::as_str);
@@ -210,7 +210,7 @@ impl CanvasModel {
     }
 }
 
-fn pretty(value: &Value) -> String {
+pub(super) fn pretty(value: &Value) -> String {
     format!("{value:#}\n")
 }
 

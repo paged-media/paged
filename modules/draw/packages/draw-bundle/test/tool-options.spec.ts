@@ -46,6 +46,7 @@ const doc = () => [
 ];
 
 type Value = number | string | boolean;
+type ArgsOf<O extends Mutation["op"]> = Extract<Mutation, { op: O }>["args"];
 
 /**
  * Arm `tool` over a host whose tool-settings store holds `values` (the
@@ -76,15 +77,9 @@ async function withOptions(
   return r;
 }
 
-const inserted = (r: UnitRig) =>
-  r.leaves().find((m) => m.op === "insertPath") as
-    | (Mutation & {
-        args: {
-          anchors: { anchor: number[]; left: number[] }[];
-          open: boolean;
-        };
-      })
-    | undefined;
+/** The stroke a brush or the eraser asked the engine for. */
+const stroke = (r: UnitRig) =>
+  r.sent()[0]!.args as unknown as ArgsOf<"paintStroke"> & ArgsOf<"eraseStroke">;
 
 const widths = (r: UnitRig): number[] => {
   const write = r
@@ -98,7 +93,6 @@ const widths = (r: UnitRig): number[] => {
 };
 
 const max = (xs: number[]) => Math.max(...xs);
-const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs);
 
 /** A long stroke with small wiggles: the fidelity tolerance decides how
  *  many of them survive. */
@@ -125,87 +119,37 @@ const arc = (g: GestureDsl) =>
     steps: 24,
   });
 
-/** The width profile a live stroke's batch writes, or null. */
-const liveProfile = (r: UnitRig): number[][] | null => {
-  const write = r
-    .leaves()
-    .find(
-      (m) =>
-        (m as { args?: { path?: string } }).args?.path === "frameEffectStack",
-    ) as
-    | {
-        args: { value: { value: { entries: { widthPoints?: number[][] }[] } } };
-      }
-    | undefined;
-  return write?.args.value.value.entries[0]?.widthPoints ?? null;
-};
-
 describe("paged.draw tool options, no engine — Paintbrush", () => {
-  it("result: live keeps the centreline, stroked, its widths a live profile; the default outlines", async () => {
+  it("result: live asks for a stroke that keeps its centre line; the default for an outline", async () => {
     covers("setting:media.paged.draw.tool.paintbrush.result");
-    const live = await withOptions(
-      `${T}.paintbrush`,
-      [],
-      { result: "live" },
-      arc,
+    const live = stroke(
+      await withOptions(`${T}.paintbrush`, [], { result: "live" }, arc),
     );
-    expect(inserted(live)).toBeDefined();
-    expect(widths(live)).toEqual([]);
-    expect(liveProfile(live)!.length).toBeGreaterThan(1);
-    const outline = await withOptions(`${T}.paintbrush`, [], {}, arc);
-    expect(liveProfile(outline)).toBeNull();
-    expect(widths(outline).length).toBeGreaterThan(0);
+    expect(live.live).toBe(true);
+    const outline = stroke(await withOptions(`${T}.paintbrush`, [], {}, arc));
+    expect(outline.live).toBe(false);
   });
 
-  it("size: a bigger nib sweeps wider", async () => {
+  it("size, angle and roundness are the nib", async () => {
     covers("setting:media.paged.draw.tool.paintbrush.size");
-    const base = widths(await withOptions(`${T}.paintbrush`, [], {}, arc));
-    const big = widths(
-      await withOptions(`${T}.paintbrush`, [], { size: 20 }, arc),
-    );
-    expect(max(big)).toBeGreaterThan(max(base) * 2);
-  });
-
-  it("angle: turning the flat nib changes the width it sweeps along the same stroke", async () => {
     covers("setting:media.paged.draw.tool.paintbrush.angle");
-    const base = widths(await withOptions(`${T}.paintbrush`, [], {}, arc));
-    const turned = widths(
-      await withOptions(`${T}.paintbrush`, [], { angle: 0 }, arc),
-    );
-    expect(turned).not.toEqual(base);
-  });
-
-  it("roundness: a round nib (100 %) sweeps one width everywhere; the default flat nib does not", async () => {
     covers("setting:media.paged.draw.tool.paintbrush.roundness");
-    expect(
-      spread(widths(await withOptions(`${T}.paintbrush`, [], {}, arc))),
-    ).toBeGreaterThan(0.1);
-    expect(
-      spread(
-        widths(
-          await withOptions(`${T}.paintbrush`, [], { roundness: 100 }, arc),
-        ),
-      ),
-    ).toBeLessThan(0.01);
+    const { nib } = stroke(await withOptions(`${T}.paintbrush`, [], {}, arc));
+    const other = { size: 20, angle: 5, roundness: 100 };
+    expect(nib).not.toMatchObject(other);
+    const turned = stroke(await withOptions(`${T}.paintbrush`, [], other, arc));
+    expect(turned.nib).toEqual(other);
   });
 
   it("fidelity: a coarser tolerance keeps fewer anchors of a wiggly stroke", async () => {
     covers("setting:media.paged.draw.tool.paintbrush.fidelity");
-    const fine = await withOptions(
-      `${T}.paintbrush`,
-      [],
-      { fidelity: 0.5 },
-      wiggle,
+    const fine = stroke(
+      await withOptions(`${T}.paintbrush`, [], { fidelity: 0.5 }, wiggle),
     );
-    const coarse = await withOptions(
-      `${T}.paintbrush`,
-      [],
-      { fidelity: 20 },
-      wiggle,
+    const coarse = stroke(
+      await withOptions(`${T}.paintbrush`, [], { fidelity: 20 }, wiggle),
     );
-    expect(inserted(coarse)!.args.anchors.length).toBeLessThan(
-      inserted(fine)!.args.anchors.length,
-    );
+    expect(coarse.anchors.length).toBeLessThan(fine.anchors.length);
   });
 });
 
@@ -218,87 +162,51 @@ describe("paged.draw tool options, no engine — Blob Brush", () => {
       steps: 12,
     });
 
-  it("result: live strokes the centreline instead of merging a filled sweep", async () => {
+  it("result: live asks for a stroke that keeps its centre line; the default for an outline", async () => {
     covers("setting:media.paged.draw.tool.blobBrush.result");
-    const live = await withOptions(
-      `${T}.blobBrush`,
-      [A],
-      { result: "live" },
-      over,
+    const live = stroke(
+      await withOptions(`${T}.blobBrush`, [A], { result: "live" }, over),
     );
-    expect(liveProfile(live)!.length).toBeGreaterThan(1);
-    expect(live.leaves().some((m) => m.op === "pathfinderBoolean")).toBe(false);
+    expect(live.live).toBe(true);
+    const outline = stroke(await withOptions(`${T}.blobBrush`, [A], {}, over));
+    expect(outline.live).toBe(false);
   });
 
-  it("size: a bigger nib sweeps wider", async () => {
+  it("size, angle and roundness are the nib", async () => {
     covers("setting:media.paged.draw.tool.blobBrush.size");
-    const base = widths(await withOptions(`${T}.blobBrush`, [A], {}, over));
-    const big = widths(
-      await withOptions(`${T}.blobBrush`, [A], { size: 20 }, over),
-    );
-    expect(max(big)).toBeGreaterThan(max(base) * 2);
-  });
-
-  it("angle: turning the flat nib changes the width it sweeps", async () => {
     covers("setting:media.paged.draw.tool.blobBrush.angle");
-    const base = widths(await withOptions(`${T}.blobBrush`, [A], {}, over));
-    const turned = widths(
-      await withOptions(`${T}.blobBrush`, [A], { angle: 0 }, over),
-    );
-    expect(turned).not.toEqual(base);
-  });
-
-  it("roundness: a round nib sweeps one width everywhere", async () => {
     covers("setting:media.paged.draw.tool.blobBrush.roundness");
-    expect(
-      spread(
-        widths(
-          await withOptions(`${T}.blobBrush`, [A], { roundness: 100 }, over),
-        ),
-      ),
-    ).toBeLessThan(0.01);
+    const { nib } = stroke(await withOptions(`${T}.blobBrush`, [A], {}, over));
+    const other = { size: 20, angle: 5, roundness: 100 };
+    expect(nib).not.toMatchObject(other);
+    const turned = stroke(
+      await withOptions(`${T}.blobBrush`, [A], other, over),
+    );
+    expect(turned.nib).toEqual(other);
   });
 
   it("fidelity: a coarser tolerance keeps fewer anchors of a wiggly stroke", async () => {
     covers("setting:media.paged.draw.tool.blobBrush.fidelity");
-    const fine = await withOptions(
-      `${T}.blobBrush`,
-      [A],
-      { fidelity: 0.5 },
-      wiggle,
+    const fine = stroke(
+      await withOptions(`${T}.blobBrush`, [A], { fidelity: 0.5 }, wiggle),
     );
-    const coarse = await withOptions(
-      `${T}.blobBrush`,
-      [A],
-      { fidelity: 20 },
-      wiggle,
+    const coarse = stroke(
+      await withOptions(`${T}.blobBrush`, [A], { fidelity: 20 }, wiggle),
     );
-    expect(inserted(coarse)!.args.anchors.length).toBeLessThan(
-      inserted(fine)!.args.anchors.length,
-    );
+    expect(coarse.anchors.length).toBeLessThan(fine.anchors.length);
   });
 });
 
 describe("paged.draw tool options, no engine — Eraser", () => {
   const cut = (g: GestureDsl) =>
     g.drag({ from: [50, 200], to: [350, 210], steps: 12 });
-  const outlineWidth = (r: UnitRig) =>
-    (
-      r.leaves().find((m) => m.op === "outlineStroke") as {
-        args: { width: number };
-      }
-    ).args.width;
+  const eraser = `${T}.eraserBrush`;
 
   it("size: the cut's width is the eraser's size (6 pt by default)", async () => {
     covers("setting:media.paged.draw.tool.eraserBrush.size");
-    expect(
-      outlineWidth(await withOptions(`${T}.eraserBrush`, [A], {}, cut)),
-    ).toBe(6);
-    expect(
-      outlineWidth(
-        await withOptions(`${T}.eraserBrush`, [A], { size: 20 }, cut),
-      ),
-    ).toBe(20);
+    expect(stroke(await withOptions(eraser, [A], {}, cut)).size).toBe(6);
+    const wide = await withOptions(eraser, [A], { size: 20 }, cut);
+    expect(stroke(wide).size).toBe(20);
   });
 
   it("fidelity: a coarser tolerance keeps fewer anchors of a wiggly cut", async () => {
@@ -313,20 +221,10 @@ describe("paged.draw tool options, no engine — Eraser", () => {
         ]) as [number, number][],
         steps: 2,
       });
-    const fine = await withOptions(
-      `${T}.eraserBrush`,
-      [A],
-      { fidelity: 0.5 },
-      zig,
-    );
-    const coarse = await withOptions(
-      `${T}.eraserBrush`,
-      [A],
-      { fidelity: 20 },
-      zig,
-    );
-    expect(inserted(coarse)!.args.anchors.length).toBeLessThan(
-      inserted(fine)!.args.anchors.length,
+    const fine = await withOptions(eraser, [A], { fidelity: 0.5 }, zig);
+    const coarse = await withOptions(eraser, [A], { fidelity: 20 }, zig);
+    expect(stroke(coarse).anchors.length).toBeLessThan(
+      stroke(fine).anchors.length,
     );
   });
 });

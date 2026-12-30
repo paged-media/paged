@@ -16,10 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// RECOLOR ARTWORK, the COLOR GUIDE and the IMAGE TRACE presets / re-trace
-// (WP6.5, WP6.6) with NO ENGINE: what each command DECIDES and SENDS —
-// which mutations, aimed at what, as how many undo steps — and the pure
-// halves (the request parser, the targets, the batch, the presets).
+// RECOLOR ARTWORK and the IMAGE TRACE presets / re-trace (WP6.5, WP6.6) with
+// NO ENGINE: what each command decides and sends. What a recolour does is the
+// engine's own test (`paged-canvas`, `tests/it/colors.rs`).
 
 import { describe, expect, it } from "bun:test";
 
@@ -28,17 +27,13 @@ import { covers } from "@paged-media/test-kit";
 
 import {
   presetMatching,
-  recolorBatchFor,
-  recolorRequestFrom,
-  recolorTargetsFor,
+  recolorSettingsFrom,
   tracePresetFrom,
   tracePresetOptions,
   traceOptionsFrom,
   RECOLOR_PANEL_ID,
   TRACE_DEFAULTS,
   TRACE_PRESET_IDS,
-  type ArtworkColor,
-  type ArtworkRead,
 } from "../../src";
 import { pngBytes } from "../fixtures/build-idml";
 import { ringPixels } from "../fixtures/corpus";
@@ -47,26 +42,6 @@ import { rectEl, unitRig, type FakeElement } from "./unit-kit";
 
 const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
-const B = { kind: "polygon", id: "ub" } as ElementId;
-
-const ref = (value: string) => ({ type: "colorRef", value });
-const SWATCHES = [
-  { selfId: "Color/ured", name: "#ff0000", kind: "process" },
-  { selfId: "Color/ublue", name: "#0000ff", kind: "process" },
-  { selfId: "Color/uorange", name: "#ff8000", kind: "process" },
-];
-const doc = (): FakeElement[] => [
-  rectEl("polygon", "ua", [100, 100, 200, 200], {
-    frameFillColor: ref("Color/ured"),
-    frameStrokeColor: ref("Color/ublue"),
-  }),
-  rectEl("polygon", "ub", [300, 100, 400, 200], {
-    frameFillColor: ref("Color/ured"),
-    frameFillTint: { type: "length", value: 40 },
-  }),
-];
-const rig = (selection: ElementId[] = [A, B], shell = false) =>
-  unitRig(doc(), { selection, shell, collections: { swatches: SWATCHES } });
 
 const ops = (sent: Mutation[], op: string) =>
   sent.filter((m) => m.op === op) as {
@@ -75,174 +50,47 @@ const ops = (sent: Mutation[], op: string) =>
   }[];
 
 describe("paged.draw commands, no engine — Recolor Artwork", () => {
-  it("a harmony recolour is ONE batch: the new swatch, then the refs re-pointed; the tint is never written", async () => {
-    covers("command:media.paged.draw.command.recolorArtwork");
-    const r = rig();
-    await r.run(`${C}.recolorArtwork`, {
-      mode: "map",
-      map: { "Color/ured": "#00ff00" },
+  const rig = (selection: ElementId[]) =>
+    unitRig([rectEl("polygon", "ua", [100, 100, 200, 200])], {
+      selection,
+      shell: true,
     });
-    expect(r.steps()).toBe(1);
-    const leaves = r.leaves();
-    expect(ops(leaves, "createSwatch")).toHaveLength(1);
-    const writes = ops(leaves, "setElementProperty");
-    expect(writes.map((w) => w.args.path)).toEqual([
-      "frameFillColor",
-      "frameFillColor",
-    ]);
-    expect(writes.some((w) => w.args.path === "frameFillTint")).toBe(false);
-  });
 
-  it("reduce re-points onto an EXISTING colour and mints nothing", async () => {
+  it("the command is one operation with the settings of its payload", async () => {
     covers("command:media.paged.draw.command.recolorArtwork");
     const r = rig([A]);
-    await r.run(`${C}.recolorArtwork`, { mode: "reduce", count: 1 });
-    expect(r.steps()).toBe(1);
-    expect(ops(r.leaves(), "createSwatch")).toHaveLength(0);
-    const w = ops(r.leaves(), "setElementProperty");
-    expect(w).toHaveLength(1);
-    expect((w[0]!.args.value as { value: string }).value).toBe("Color/ured");
+    await r.run(`${C}.recolorArtwork`, { mode: "reduce", count: 3 });
+    expect(r.sent()).toMatchObject([
+      {
+        op: "recolorArtwork",
+        args: { items: [A], settings: { way: "reduce", count: 3 } },
+      },
+    ]);
   });
 
-  it("a selection with no colour is refused and sends nothing", async () => {
-    covers("command:media.paged.draw.command.recolorArtwork");
+  it("with nothing selected it sends nothing", async () => {
     const r = rig([]);
     await r.run(`${C}.recolorArtwork`, {});
     expect(r.sent()).toEqual([]);
-    expect(r.logs.join("\n")).toContain("no color to recolor");
   });
 
   it("the “…” row raises the Recolor Artwork panel and writes nothing", async () => {
     covers("command:media.paged.draw.command.recolorArtworkOptions");
-    const r = rig([A], true);
+    const r = rig([A]);
     await r.run(`${C}.recolorArtworkOptions`);
     expect(r.opened).toEqual([RECOLOR_PANEL_ID]);
     expect(r.sent()).toEqual([]);
   });
-});
 
-describe("Recolor Artwork — the pure halves", () => {
-  const colors: ArtworkColor[] = [
-    {
-      ref: "Color/ured",
-      name: "#ff0000",
-      rgb: [255, 0, 0],
-      model: "process",
-      weight: 3,
-    },
-    {
-      ref: "Color/uspot",
-      name: "Spot",
-      rgb: [0, 128, 64],
-      model: "spot",
-      weight: 1,
-    },
-  ];
-  const read: ArtworkRead = {
-    colors,
-    slots: [
-      { element: A, kind: "fill", ref: "Color/ured" },
-      { element: B, kind: "fill", ref: "Color/uspot" },
-      { element: B, kind: "appearanceFill", layer: 0, ref: "Color/ured" },
-    ],
-    gradients: new Map(),
-    envelopes: new Map([
-      [
-        "polygon:ub",
-        {
-          v: 1,
-          data: {
-            appearance: {
-              fills: [{ color: "Color/ured", tint: 30 }],
-              strokes: [],
-            },
-          },
-        },
-      ],
-    ]),
-    native: new Map(),
-    swatches: [],
-    leaves: [A, B],
-  };
-  let n = 0;
-  const mint = {
-    swatch: () => `Color/m${n++}`,
-    gradient: () => `Gradient/m${n++}`,
-  };
-
-  it("the request parser takes a record or the twin's list as the map", () => {
+  it("the settings come from a payload: a record or a list of pairs, a rule by its name", () => {
     expect(
-      recolorRequestFrom({ map: [{ from: "a", to: "#fff" }] }),
-    ).toMatchObject({
-      mode: "map",
-      map: { a: "#fff" },
+      recolorSettingsFrom({ map: [{ from: "a", to: "#fff" }] }),
+    ).toMatchObject({ map: [{ from: "a", to: "#ffffff" }] });
+    expect(recolorSettingsFrom({ map: { a: "#fff" } })).toMatchObject({
+      map: [{ from: "a", to: "#ffffff" }],
     });
-    expect(recolorRequestFrom({ mode: "reduce", count: 2.7 }).count).toBe(2);
-    expect(recolorRequestFrom({ rule: "nope" }).rule).toBe("complementary");
-  });
-
-  it("a spot colour's replacement is minted as a spot; an appearance layer keeps its tint", () => {
-    const targets = recolorTargetsFor(
-      colors,
-      recolorRequestFrom({
-        map: { "Color/uspot": "#aa00cc", "Color/ured": "#00aa00" },
-      }),
-    );
-    const plan = recolorBatchFor(read, targets, mint);
-    const created = plan.created.map((c) => c.model);
-    expect(created.sort()).toEqual(["process", "spot"]);
-    const children = (plan.batch as { args: { ops: Mutation[] } }).args.ops;
-    const stamp = children.find((m) => m.op === "setPluginMetadata") as {
-      args: { value: string };
-    };
-    const env = JSON.parse(stamp.args.value);
-    expect(env.data.appearance.fills[0].tint).toBe(30);
-    expect(env.data.appearance.fills[0].color).not.toBe("Color/ured");
-    expect(plan.rewritten).toBe(3);
-  });
-
-  it("a spot colour keeps its plate unless it is named or conversion is asked for (draw ADR 374)", () => {
-    const library = [
-      { ref: "Color/a", rgb: [250, 10, 10] as const },
-      { ref: "Color/b", rgb: [0, 120, 70] as const },
-    ] as never;
-    for (const mode of ["harmony", "reduce", "library"] as const) {
-      const request = recolorRequestFrom({ mode, rotate: 90, count: 1 });
-      const kept = recolorTargetsFor(colors, request, library);
-      expect(kept.has("Color/uspot")).toBe(false);
-      // Nothing else is moved onto the spot's plate either.
-      expect([...kept.values()]).not.toContainEqual({
-        kind: "swatch",
-        ref: "Color/uspot",
-      });
-      expect(
-        recolorTargetsFor(
-          colors,
-          { ...request, convertSpots: true },
-          library,
-        ).has("Color/uspot"),
-      ).toBe(true);
-    }
-    const plan = recolorBatchFor(
-      read,
-      new Map([["Color/uspot", { kind: "rgb", rgb: [1, 2, 3] }]]),
-      mint,
-      true,
-    );
-    expect(plan.created.map((c) => c.model)).toEqual(["process"]);
-  });
-
-  it("targets are deterministic and only name colours that change", () => {
-    const req = recolorRequestFrom({
-      mode: "harmony",
-      rule: "triadic",
-      base: "#ff0000",
-    });
-    const a = recolorTargetsFor(colors, req);
-    const b = recolorTargetsFor(colors, req);
-    expect([...a]).toEqual([...b]);
-    // Red is the heaviest and IS the base: unchanged.
-    expect(a.has("Color/ured")).toBe(false);
+    expect(recolorSettingsFrom({ mode: "reduce", count: 2 }).count).toBe(2);
+    expect(recolorSettingsFrom({ rule: "nope" }).rule).toBeUndefined();
   });
 });
 

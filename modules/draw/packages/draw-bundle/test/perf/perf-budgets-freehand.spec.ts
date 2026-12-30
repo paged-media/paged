@@ -54,7 +54,6 @@ import type {
   BundleHost,
   ElementId,
   GestureHandler,
-  MutationInput,
   ToolPreviewShape,
 } from "@paged-media/plugin-api";
 
@@ -88,7 +87,6 @@ import {
   undoStepsSince,
   type Workload,
 } from "./workload";
-import { oneDocument } from "../one-document";
 
 type MakeHandler = (host: BundleHost) => GestureHandler;
 
@@ -638,8 +636,8 @@ describe("perf budgets — the freehand tools", () => {
   //             blob, same-fill target   5            3          2
   //             eraser, 12 selected     60           36         12
   //   now       pencil, pressure         1            1          0
-  //             paintbrush               1            1          1
-  //             blob, same-fill target   1            1          2
+  //             paintbrush               1            1          0
+  //             blob, same-fill target   1            1          1
   //             eraser, 12 selected      1            1          0
   //   graphic   pencil, mouse            1            1          1 (+1)
   //   default   pencil, pressure         1            1          1 (+1)
@@ -655,18 +653,9 @@ describe("perf budgets — the freehand tools", () => {
   // rebuild. (And `brush.ts` called that "several undo steps", one per
   // mutation, which it was not: the two `setDocumentDefaults` never reach
   // the undo log, so a paintbrush stroke was TWO steps, not four.) Each
-  // lift is ONE batch now — `bindCreated` lets the batch address the path
-  // it has just inserted.
-  //
-  // WHAT GUARDS IT. A batch could apply and still be the wrong edit, so
-  // every scenario runs TWICE: once as shipped, and once through a host
-  // that refuses batches, which forces the handler's stepwise fallback —
-  // the chain exactly as it was before. The two must leave the SAME
-  // document: the same new element (paint, anchors, contours), the same
-  // selection, the same creation defaults, the same bite out of every
-  // target. The stepwise run is also where the as-found numbers above are
-  // still measured, rather than remembered.
-  describe("the lift — one batch, one undo step, and the same document the stepwise chain leaves", () => {
+  // lift is ONE engine operation now, which draws, paints and unites or
+  // subtracts itself (engine ADR 1555).
+  describe("the lift — one operation, one undo step", () => {
     /** One element as the document holds it: its paint and its outline. */
     interface Shape {
       fill: unknown;
@@ -727,163 +716,75 @@ describe("perf budgets — the freehand tools", () => {
         };
       };
 
-    /** A host whose engine refuses every batch that binds a handle (what
-     *  one predating `bindCreated` does) and passes everything else
-     *  through — a plain batch, like the pencil fallback's painted insert
-     *  addressing `$created` (protocol 34), still applies there. */
-    const refusingBatches = (host: BundleHost): BundleHost => {
-      const bindsAHandle = (mutation: MutationInput): boolean =>
-        mutation.op === "batch" &&
-        (mutation.args.ops as readonly MutationInput[]).some(
-          (op) => op.op === "bindCreated",
-        );
-      const document = new Proxy(host.document, {
-        get(target, prop, receiver) {
-          if (prop !== "mutate") return Reflect.get(target, prop, receiver);
-          return (mutation: MutationInput) =>
-            bindsAHandle(mutation)
-              ? Promise.resolve({
-                  applied: false,
-                  error:
-                    "batch refused — the spec standing in for an engine without bindCreated",
-                })
-              : target.mutate(mutation);
-        },
-      });
-      return oneDocument(
-        new Proxy(host, {
-          get(target, prop, receiver) {
-            return prop === "document"
-              ? document
-              : Reflect.get(target, prop, receiver);
-          },
-        }),
-      );
-    };
-
     /** The document is the workload again: every lift below ends here. */
     const expectPutBack = async (): Promise<void> => {
       expect(await leafIds(w.h)).toHaveLength(518);
     };
 
-    it("paintbrush: one read, one batch, one undo step", async () => {
+    it("paintbrush: one operation, one undo step", async () => {
       const stroke = spiral(500);
       const before = await landedOver([])();
-      const batched = await lift(
+      const lifted = await lift(
         "paintbrush lift",
         createPaintbrushHandler,
         stroke,
         [],
         landedOver([]),
       );
-      const stepwise = await lift(
-        "paintbrush lift, stepwise",
-        createPaintbrushHandler,
-        stroke,
-        [],
-        landedOver([]),
-        refusingBatches,
-      );
 
-      // defaults → insert → bind → outline → restore. As found: 4
-      // mutations, 2 undo steps.
-      expect(batched.work.mutations).toEqual([{ op: "batch", ops: 5 }]);
-      expect(batched.undoSteps).toBe(1);
-      // The creation defaults, to know the sweep's fill and to put them
-      // back. Fine as it is.
-      expect(batched.work.count("document.meta")).toBe(1);
-      expect(batched.work.reads()).toBe(1);
+      // As found: 4 mutations, 2 undo steps.
+      expect(lifted.work.mutations).toEqual([{ op: "paintStroke", ops: 1 }]);
+      expect(lifted.undoSteps).toBe(1);
+      expect(lifted.work.reads()).toBe(0);
 
       // One new FILLED, CLOSED shape, selected; the defaults as they were.
-      expect(batched.seen.leaves).toBe(519);
-      expect(batched.seen.created).toHaveLength(1);
-      expect(batched.seen.createdIsSelection).toBe(true);
-      expect(batched.seen.created[0]!.subpathOpen).toEqual([false]);
-      expect(batched.seen.created[0]!.fill).toEqual({
+      expect(lifted.seen.leaves).toBe(519);
+      expect(lifted.seen.created).toHaveLength(1);
+      expect(lifted.seen.createdIsSelection).toBe(true);
+      expect(lifted.seen.created[0]!.subpathOpen).toEqual([false]);
+      expect(lifted.seen.created[0]!.fill).toEqual({
         type: "colorRef",
         value: before.defaults.fill ?? "Color/Black",
       });
-      expect(batched.seen.defaults).toEqual(before.defaults);
-      // …and exactly the shape the stepwise chain leaves.
-      expect(batched.seen.created).toEqual(stepwise.seen.created);
-      expect(stepwise.seen.defaults).toEqual(before.defaults);
-
-      expect(stepwise.work.mutations.map((m) => m.op)).toEqual([
-        "batch",
-        "setDocumentDefaults",
-        "insertPath",
-        "setElementProperty",
-        "setDocumentDefaults",
-      ]);
-      // Each write of the defaults is a step of its own (engine ADR 1520).
-      expect(stepwise.undoSteps).toBe(4);
+      expect(lifted.seen.defaults).toEqual(before.defaults);
       await expectPutBack();
     });
 
-    it("blob brush onto a same-fill selection: the sweep and its unite are one batch", async () => {
+    it("blob brush onto a same-fill selection: the sweep and its unite are one operation", async () => {
       const stroke = mouse(linePoints([296, 20], [420, 60], 60));
       const target = w.plain[0]!;
       const before = await landedOver([target])();
-      const batched = await lift(
+      const lifted = await lift(
         "blob lift",
         createBlobBrushHandler,
         stroke,
         [target],
         landedOver([target]),
       );
-      const stepwise = await lift(
-        "blob lift, stepwise",
-        createBlobBrushHandler,
-        stroke,
-        [target],
-        landedOver([target]),
-        refusingBatches,
-      );
       const after = await landedOver([target])();
 
-      // The five sweep ops, then the unite. As found: 5 mutations, 3
-      // undo steps.
-      expect(batched.work.mutations).toEqual([{ op: "batch", ops: 6 }]);
-      expect(batched.undoSteps).toBe(1);
-      // The creation defaults, and one property read per selected
-      // element to find the same-fill one. TARGET 1 read in all — not
-      // reachable from here: an element's fill is only readable by
-      // asking for its properties, and the sweep's fill only by asking
-      // for the defaults.
-      expect(batched.work.count("document.meta")).toBe(1);
-      expect(batched.work.count("document.elementProperties")).toBe(1);
-      expect(batched.work.reads()).toBe(2);
+      // As found: 5 mutations, 3 undo steps.
+      expect(lifted.work.mutations).toEqual([{ op: "paintStroke", ops: 1 }]);
+      expect(lifted.undoSteps).toBe(1);
+      // One read: whether the sweep is still there to select.
+      expect(lifted.work.reads()).toBe(1);
 
       // The sweep was CONSUMED by the unite: no new leaf, the selected
       // element grew, and it is still the selection.
-      expect(batched.seen.leaves).toBe(518);
-      expect(batched.seen.created).toEqual([]);
-      expect(batched.seen.selection).toEqual([target]);
-      expect(batched.seen.targets).not.toEqual(before.targets);
-      expect(batched.seen.defaults).toEqual(before.defaults);
-      // …into exactly the outline the stepwise chain unites it into.
-      expect(batched.seen.targets).toEqual(stepwise.seen.targets);
+      expect(lifted.seen.leaves).toBe(518);
+      expect(lifted.seen.created).toEqual([]);
+      expect(lifted.seen.selection).toEqual([target]);
+      expect(lifted.seen.targets).not.toEqual(before.targets);
+      expect(lifted.seen.defaults).toEqual(before.defaults);
       // One undo each took the whole edit back.
       expect(after.targets).toEqual(before.targets);
 
-      // The fallback: both batches refused (with the unite, then
-      // without), then the chain as found.
-      expect(stepwise.work.mutations.map((m) => m.op)).toEqual([
-        "batch",
-        "batch",
-        "setDocumentDefaults",
-        "insertPath",
-        "setElementProperty",
-        "setDocumentDefaults",
-        "pathfinderBoolean",
-      ]);
-      expect(stepwise.undoSteps).toBe(5);
       await expectPutBack();
     });
 
-    it("blob brush with nothing to merge into: the sweep stands alone, in one batch", async () => {
+    it("blob brush with nothing to merge into: the sweep stands alone", async () => {
       const stroke = mouse(linePoints([296, 20], [420, 60], 60));
-      const batched = await lift(
+      const lifted = await lift(
         "blob lift, alone",
         createBlobBrushHandler,
         stroke,
@@ -897,78 +798,48 @@ describe("perf budgets — the freehand tools", () => {
         [],
         landedOver([]),
       );
-      expect(batched.work.mutations).toEqual([{ op: "batch", ops: 5 }]);
-      expect(batched.undoSteps).toBe(1);
-      expect(batched.seen.created).toHaveLength(1);
-      expect(batched.seen.createdIsSelection).toBe(true);
+      expect(lifted.work.mutations).toEqual([{ op: "paintStroke", ops: 1 }]);
+      expect(lifted.undoSteps).toBe(1);
+      expect(lifted.seen.created).toHaveLength(1);
+      expect(lifted.seen.createdIsSelection).toBe(true);
       // "The paintbrush outcome" — literally.
-      expect(batched.seen.created).toEqual(painted.seen.created);
+      expect(lifted.seen.created).toEqual(painted.seen.created);
       await expectPutBack();
     });
 
-    it("eraser across 12 selected shapes: one batch for the gesture, not a chain per target", async () => {
+    it("eraser across 12 selected shapes: one operation for the gesture, not a chain per target", async () => {
       const stroke = mouse(linePoints([10, 10], [270, 260], 60));
       const targets = [...w.arrangement];
       expect(targets).toHaveLength(12);
       const before = await landedOver(targets)();
-      const batched = await lift(
+      const lifted = await lift(
         "eraser lift x12",
         createEraserBrushHandler,
         stroke,
         targets,
         landedOver(targets),
       );
-      const stepwise = await lift(
-        "eraser lift x12, stepwise",
-        createEraserBrushHandler,
-        stroke,
-        targets,
-        landedOver(targets),
-        refusingBatches,
-      );
       const after = await landedOver(targets)();
 
-      // 12 × (insert, bind, outline), then 12 subtracts. As found: 60
-      // mutations and THIRTY-SIX presses of undo for one stroke.
-      expect(batched.work.mutations).toEqual([{ op: "batch", ops: 48 }]);
-      expect(batched.undoSteps).toBe(1);
-      // As found: the creation defaults re-read for every target (12).
-      // A sweep copy now lives and dies inside the batch, so it needs no
-      // style and the eraser reads nothing.
-      expect(batched.work.count("document.meta")).toBe(0);
-      expect(batched.work.reads()).toBe(0);
+      // As found: 60 mutations and THIRTY-SIX presses of undo for one stroke.
+      expect(lifted.work.mutations).toEqual([{ op: "eraseStroke", ops: 1 }]);
+      expect(lifted.undoSteps).toBe(1);
+      expect(lifted.work.reads()).toBe(0);
 
       // No sweep copy survives, the selection is untouched, and the
       // stroke took a bite out of EVERY target.
-      expect(batched.seen.leaves).toBe(518);
-      expect(batched.seen.created).toEqual([]);
-      expect(batched.seen.selection).toEqual(targets);
-      batched.seen.targets.forEach((shape, i) => {
+      expect(lifted.seen.leaves).toBe(518);
+      expect(lifted.seen.created).toEqual([]);
+      expect(lifted.seen.selection).toEqual(targets);
+      lifted.seen.targets.forEach((shape, i) => {
         expect(shape.anchors, `target ${i}`).not.toEqual(
           before.targets[i]!.anchors,
         );
       });
-      // …the SAME bite the stepwise chain takes, target by target —
-      // which is what licenses dropping the defaults swap.
-      expect(batched.seen.targets).toEqual(stepwise.seen.targets);
-      expect(batched.seen.defaults).toEqual(before.defaults);
+      expect(lifted.seen.defaults).toEqual(before.defaults);
       // One undo put all twelve back.
       expect(after.targets).toEqual(before.targets);
 
-      // The fallback is the chain as found: five mutations per target.
-      expect(stepwise.work.mutations).toHaveLength(61);
-      expect(stepwise.work.mutations.slice(0, 6).map((m) => m.op)).toEqual([
-        "batch",
-        "setDocumentDefaults",
-        "insertPath",
-        "outlineStroke",
-        "setDocumentDefaults",
-        "pathfinderBoolean",
-      ]);
-      expect(stepwise.work.count("document.meta")).toBe(12);
-      // Three of the five are undo steps: the swap of the creation defaults
-      // writes what stands there already, which is none (engine ADR 1520).
-      expect(stepwise.undoSteps).toBe(36);
       await expectPutBack();
     });
   });

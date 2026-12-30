@@ -26,7 +26,7 @@
 
 import { beforeAll, describe, expect, it } from "bun:test";
 
-import type { ElementId } from "@paged-media/plugin-api";
+import type { ElementId, Mutation } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
 
 import {
@@ -413,17 +413,6 @@ async function withOptions(
   return r;
 }
 
-const written = (r: UnitRig) => {
-  const m = r
-    .leaves()
-    .find(
-      (x) => (x as { args?: { path?: string } }).args?.path === "framePath",
-    ) as
-    | { args: { value: { value: { anchors: { anchor: number[] }[] } } } }
-    | undefined;
-  return m?.args.value.value.anchors ?? [];
-};
-
 const press = (at: [number, number]) => (g: GestureDsl) =>
   g
     .down(at)
@@ -433,88 +422,28 @@ const press = (at: [number, number]) => (g: GestureDsl) =>
     .up([at[0], at[1] + 1])
     .settle();
 
-describe("liquify options change the geometry [plugin-draw.distortion-tools]", () => {
-  it("a bigger brush reaches more of the path", async () => {
-    const small = await withOptions(
-      "media.paged.draw.tool.bloat",
-      { width: 30, height: 30, simplify: 0.2 },
-      press([300, 200]),
-    );
-    const big = await withOptions(
-      "media.paged.draw.tool.bloat",
-      { width: 300, height: 300, simplify: 0.2 },
-      press([300, 200]),
-    );
-    const moved = (r: UnitRig) =>
-      written(r).filter(
-        (a) =>
-          a.anchor[0] > 300.01 ||
-          a.anchor[0] < 99.99 ||
-          a.anchor[1] < 99.99 ||
-          a.anchor[1] > 300.01,
-      ).length;
-    expect(moved(big)).toBeGreaterThan(moved(small));
-  });
+const T = "media.paged.draw.tool";
 
-  it("more intensity moves the path further", async () => {
-    // The brush sits just outside the right edge, so bloating pushes the
-    // edge in, away from the brush centre.
-    const reach = (r: UnitRig) =>
-      Math.min(
-        ...written(r)
-          .map((a) => a.anchor[0])
-          .filter((x) => x > 200),
-      );
-    const soft = await withOptions(
-      "media.paged.draw.tool.bloat",
-      { intensity: 10 },
-      press([320, 200]),
-    );
-    const hard = await withOptions(
-      "media.paged.draw.tool.bloat",
-      { intensity: 100 },
-      press([320, 200]),
-    );
-    expect(reach(hard)).toBeLessThan(reach(soft));
-  });
-
-  it("a finer simplify keeps more anchors", async () => {
-    const fine = await withOptions(
-      "media.paged.draw.tool.crystallize",
-      { simplify: 0.2, detail: 8, complexity: 8 },
-      press([300, 200]),
-    );
-    const coarse = await withOptions(
-      "media.paged.draw.tool.crystallize",
-      { simplify: 100, detail: 8, complexity: 8 },
-      press([300, 200]),
-    );
-    expect(written(fine).length).toBeGreaterThan(written(coarse).length);
-  });
-
-  it("the twirl rate's sign sets the direction", async () => {
-    const ccw = await withOptions(
-      "media.paged.draw.tool.twirl",
-      { twirlRate: 90, width: 400, height: 400 },
-      press([200, 200]),
-    );
-    const cw = await withOptions(
-      "media.paged.draw.tool.twirl",
-      { twirlRate: -90, width: 400, height: 400 },
-      press([200, 200]),
-    );
-    expect(written(ccw)).not.toEqual(written(cw));
-  });
-
-  it("Wrinkle with 0 % vertical and horizontal leaves the path in place", async () => {
-    const still = await withOptions(
-      "media.paged.draw.tool.wrinkle",
-      { horizontal: 0, vertical: 0 },
-      press([200, 100]),
-    );
-    for (const a of written(still))
-      expect(Math.abs(a.anchor[1] - 100) < 1e-6 || a.anchor[1] > 100).toBe(
-        true,
-      );
+describe("the options of a liquify stroke [plugin-draw.distortion-tools]", () => {
+  // What each does to a path is the engine's (`paged-vector-ops`).
+  it("the ones chosen reach the operation; the others are the tool's own", async () => {
+    const settings = async (tool: string, values: Record<string, Value>) => {
+      const r = await withOptions(`${T}.${tool}`, values, press([300, 200]));
+      const [sent] = r.sent() as Extract<Mutation, { op: "liquifyPaths" }>[];
+      return sent!.args.settings;
+    };
+    const plain = await settings("bloat", {});
+    expect(plain).toMatchObject({ intensity: 50, simplify: 50 });
+    const chosen = { width: 300, height: 280, intensity: 10, simplify: 0.2 };
+    expect(await settings("bloat", chosen)).toEqual({ ...plain!, ...chosen });
+    expect(await settings("twirl", { twirlRate: -90 })).toMatchObject({
+      twirlRate: -90,
+    });
+    const wrinkle = { horizontal: 0, vertical: 0, affectIn: "off" };
+    expect(await settings("wrinkle", wrinkle)).toMatchObject({
+      horizontal: 0,
+      vertical: 0,
+      affectIn: false,
+    });
   });
 });

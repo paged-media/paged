@@ -252,7 +252,7 @@ export function makePathKind(
       }
     },
     plan: async (ops) => fromWrite(await planPath(ops)),
-    batch: kindBatch(host, async (ops) => fromWrite(await planPath(ops))),
+    batch: kindBatch(async (ops) => fromWrite(await planPath(ops))),
   };
 
   async function planPath(ops: readonly ObjectOp[]): Promise<ObjectWrite> {

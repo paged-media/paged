@@ -38,6 +38,7 @@ import type {
   BundleHost,
   CommandContribution,
   ElementId,
+  Mutation,
   PathAnchorsResult,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
@@ -45,7 +46,6 @@ import { t } from "@paged-media/strings";
 
 import {
   drawBundle,
-  arcTablesFor,
   lastUsedPathOptions,
   lastUsedPayload,
   makePathOptionsPanel,
@@ -500,17 +500,14 @@ describe("Path options panel — rendered against the engine", () => {
       panel.change(select("rasterize.background"), "paper");
       const sent = await sentTo(h, () => panel.click(apply("rasterize")));
       expect(sent).toHaveLength(1);
-      const ops = (sent[0] as { args: { ops: { op: string; args: never }[] } })
-        .args.ops;
-      expect(ops.map((o) => o.op)).toEqual([
-        "insertFrame",
-        "bindCreated",
-        "placeImage",
-        "deleteFrame",
-      ]);
+      const [replace] = sent as Extract<
+        Mutation,
+        { op: "replaceWithPicture" }
+      >[];
+      expect(replace!.op).toBe("replaceWithPicture");
       // 36 ppi = half a pixel per pt: the PNG is half the 100 pt square
       // (its stroke, if any, a pixel or two more).
-      const uri = (ops[2].args as { uri: string }).uri;
+      const { uri } = replace!.args;
       const png = Uint8Array.from(atob(uri.split(",")[1]!), (c) =>
         c.charCodeAt(0),
       );
@@ -594,20 +591,8 @@ describe("Path options panel — rendered against the engine", () => {
       expect(after).toHaveLength(PRISTINE + 1);
       const created = after.find((id) => !before.some((b) => b.id === id.id))!;
       const table = await tableOf(created);
-      const typed = arcTablesFor({
-        cx: 300,
-        cy: 350,
-        rx: 60,
-        ry: 30,
-        startAngleDeg: 90,
-        sweepDeg: 180,
-        closed: true,
-      })[0];
-      expect(table.anchors).toHaveLength(typed.anchors.length);
-      table.anchors.forEach((a, i) => {
-        expect(a.anchor[0]).toBeCloseTo(typed.anchors[i].anchor[0], 6);
-        expect(a.anchor[1]).toBeCloseTo(typed.anchors[i].anchor[1], 6);
-      });
+      // Two quarters: their three anchors and nothing more.
+      expect(table.anchors).toHaveLength(3);
       expect(table.subpathOpen?.[0]).toBe(false);
       // A half ellipse from the bottom (90°) round to the top: it lies
       // left of the centre.
@@ -616,7 +601,7 @@ describe("Path options panel — rendered against the engine", () => {
       expect(box[2]).toBeCloseTo(300, 3);
       expect(box[1]).toBeCloseTo(320, 3);
       expect(box[3]).toBeCloseTo(380, 3);
-      expect(panel.work.mutations).toEqual([{ op: "batch", ops: 1 }]);
+      expect(panel.work.mutations).toEqual([{ op: "insertArc", ops: 1 }]);
 
       await drive(() => h.host.document.undo(), panel.work);
       expect(await leafIds(h)).toHaveLength(PRISTINE);
@@ -638,7 +623,7 @@ describe("Path options panel — rendered against the engine", () => {
       const after = await leafIds(h);
       const created = after.filter((id) => !before.some((b) => b.id === id.id));
       expect(created).toHaveLength(3 + 4);
-      expect(panel.work.mutations).toEqual([{ op: "batch", ops: 7 }]);
+      expect(panel.work.mutations).toEqual([{ op: "insertRectGrid", ops: 1 }]);
       // Every line lies inside the box typed.
       let box: [number, number, number, number] = [
         Infinity,
@@ -756,7 +741,7 @@ describe("Path options panel — rendered against the engine", () => {
       panel.reset();
       await panel.click(apply("polarGrid"));
       expect(await leafIds(h)).toHaveLength(PRISTINE + 2 + 5);
-      expect(panel.work.mutations).toEqual([{ op: "batch", ops: 7 }]);
+      expect(panel.work.mutations).toEqual([{ op: "insertPolarGrid", ops: 1 }]);
       await drive(() => h.host.document.undo(), panel.work);
       expect(await leafIds(h)).toHaveLength(PRISTINE);
     });

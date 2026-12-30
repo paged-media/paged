@@ -26,6 +26,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  anchorTangentAngle,
   measureAnchorRun,
   pointAtFraction,
   pointAtLength,
@@ -114,5 +115,47 @@ describe("pointAtLength / pointAtFraction", () => {
     expect(pointAtLength(m, -50).point).toEqual([0, 0]);
     expect(pointAtLength(m, 9999).point[0]).toBeCloseTo(300, 9);
     expect(pointAtLength(m, Number.NaN).point).toEqual([0, 0]);
+  });
+});
+
+describe("anchorTangentAngle", () => {
+  it("corner run: central difference inside, one-sided at open endpoints", () => {
+    const run = [corner(0, 0), corner(100, 0), corner(100, 100)];
+    // Start: one-sided toward the next anchor (horizontal).
+    expect(anchorTangentAngle(run, 0)).toBeCloseTo(0);
+    // Middle: central difference (0,0)→(100,100) — 45°.
+    expect(anchorTangentAngle(run, 1)).toBeCloseTo(Math.PI / 4);
+    // End: one-sided from the previous anchor (vertical, +y).
+    expect(anchorTangentAngle(run, 2)).toBeCloseTo(Math.PI / 2);
+  });
+
+  it("a smooth anchor's fitted handles win over the neighbor difference", () => {
+    const run: AnchorTriple[] = [
+      corner(0, 0),
+      // Handles span vertically even though the neighbors are horizontal.
+      { anchor: [50, 0], left: [50, -10], right: [50, 10] },
+      corner(100, 0),
+    ];
+    expect(anchorTangentAngle(run, 1)).toBeCloseTo(Math.PI / 2);
+  });
+
+  it("closed runs wrap the neighbor difference around the contour", () => {
+    const quad = [
+      corner(0, 0),
+      corner(100, 0),
+      corner(100, 100),
+      corner(0, 100),
+    ];
+    // At index 0 the previous neighbor is the LAST anchor (0,100):
+    // (0,100)→(100,0) — down-right in page coords.
+    expect(anchorTangentAngle(quad, 0, true)).toBeCloseTo(
+      Math.atan2(-100, 100),
+    );
+  });
+
+  it("degenerate inputs answer 0", () => {
+    expect(anchorTangentAngle([], 0)).toBe(0);
+    expect(anchorTangentAngle([corner(5, 5)], 0)).toBe(0);
+    expect(anchorTangentAngle([corner(5, 5), corner(5, 5)], 0)).toBe(0);
   });
 });

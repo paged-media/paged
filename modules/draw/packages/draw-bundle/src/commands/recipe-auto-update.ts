@@ -219,7 +219,7 @@ export async function rebuildInStep(
     }
   }
   return {
-    appliedSeq: view.seq() ?? appliedSeq,
+    appliedSeq: view.seq(),
     rebuilt,
     refused: view.refused(),
   };
@@ -244,7 +244,7 @@ export async function runInStep<T>(
   const result = await work(view.host);
   return {
     result,
-    appliedSeq: view.seq() ?? appliedSeq,
+    appliedSeq: view.seq(),
     refused: view.refused(),
   };
 }

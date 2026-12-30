@@ -183,7 +183,7 @@ impl Recipe {
 
 /// `label` with `link` under `key`, or without that key; none when nothing is
 /// left in it.
-fn relinked(label: &Value, key: &str, link: Option<Value>) -> Option<Value> {
+pub(super) fn relinked(label: &Value, key: &str, link: Option<Value>) -> Option<Value> {
     let mut data = at(label, &["data"])
         .and_then(Value::as_object)
         .cloned()
@@ -212,10 +212,15 @@ pub(in crate::model::vector_ops) fn stamped(
     key: &str,
     link: Option<Value>,
 ) -> Mutation {
+    relabelled(id, relinked(label, key, link).as_ref())
+}
+
+/// The operation that gives the item `label` whole, or takes it off.
+pub(super) fn relabelled(id: &ElementId, label: Option<&Value>) -> Mutation {
     Mutation::SetPluginMetadata {
         element_id: id.clone(),
         key: LABEL.to_string(),
-        value: relinked(label, key, link).as_ref().map(ascii),
+        value: label.map(ascii),
         caller: Some(MODULE.to_string()),
     }
 }
@@ -270,7 +275,7 @@ impl CanvasModel {
     }
 
     /// Every item with a label of the draw module, and the label.
-    fn labelled(&self) -> Vec<(ElementId, Value)> {
+    pub(super) fn labelled(&self) -> Vec<(ElementId, Value)> {
         let mut out = Vec::new();
         for s in &self.scene.spreads {
             let spread = &s.spread;

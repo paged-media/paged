@@ -125,14 +125,12 @@ describe("paged.draw commands, no engine — WP6.1 part 2 [plugin-draw.tool-wave
     ).rejects.toThrow(/^failed:/);
   });
 
-  it("insertFlare: every part inserted, named and grouped in ONE batch", async () => {
+  it("insertFlare is one operation with its numbers", async () => {
     covers("command:media.paged.draw.command.insertFlare");
     const r = unitRig([], { selection: [] });
     await r.run(`${C}.insertFlare`, { page: "page-1", rays: 4, rings: 2 });
-    expect(r.sent()).toHaveLength(1);
-    expect(r.steps()).toBe(1);
-    const ops = r.leaves().map((m) => m.op);
-    expect(ops.filter((o) => o === "insertPath")).toHaveLength(8);
-    expect(ops.at(-1)).toBe("createGroup");
+    expect(r.sent()).toMatchObject([
+      { op: "insertFlare", args: { page: "page-1", rays: 4, rings: 2 } },
+    ]);
   });
 });

@@ -17,7 +17,7 @@
  */
 
 //! The wasm-bindgen surface of paged.draw — JSON in and JSON out: the
-//! image trace over [`draw_trace`], and since draw ADR 364 the DXF
+//! image trace over [`paged_trace`], and since draw ADR 364 the DXF
 //! interchange over [`draw_dxf`] and the SVG paint reader of the engine's
 //! `paged-svg` (a recolour that rewrites colours in place). The vector
 //! Puppet Warp and Liquify run `paged-warp` here too ([`warp`], flat
@@ -41,7 +41,9 @@
 
 #![allow(clippy::unused_unit)] // wasm-bindgen's generated shims
 
-use draw_trace::{trace_rgba, TraceOptions, MAX_DIMENSION, MAX_PIXELS};
+use paged_color::harmony::{self, Rgb, Rule, Used};
+use paged_trace::{trace_rgba, TraceOptions, MAX_DIMENSION, MAX_PIXELS};
+use serde_json::Value;
 
 /// Puppet Warp and Liquify for the vector tools (`paged-warp`).
 pub mod warp;
@@ -68,12 +70,12 @@ pub fn trace_limits() -> String {
 /// Trace an RGBA8 raster. `options_json` is a camelCase
 /// [`TraceOptions`] object (`"{}"` = every documented default).
 ///
-/// Returns the [`draw_trace::TraceResult`] as JSON, or an error string
+/// Returns the [`paged_trace::TraceResult`] as JSON, or an error string
 /// that is safe to show a user (it names the size that was refused).
 ///
 /// **Synchronous and CPU-bound.** The bundle calls this on the thread it
 /// runs on — in the editor, the MAIN thread — so a trace at the cap
-/// stalls the UI for its duration. See `draw_trace`'s module docs.
+/// stalls the UI for its duration. See `paged_trace`'s module docs.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = traceRgba))]
 pub fn trace_rgba_json(
     pixels: &[u8],
@@ -107,27 +109,49 @@ pub fn svg_to_dxf_json(svg: &str) -> Result<String, String> {
     serde_json::to_string(&out).map_err(|e| format!("dxf: unserialisable result ({e})"))
 }
 
-/// The distinct colours an SVG declares, each with how many places
-/// declare it: `[[r, g, b, count], …]` in order of first appearance.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = svgColors))]
-pub fn svg_colors_json(svg: &str) -> Result<String, String> {
+/// `svg` in other colours, every byte that is no colour kept. `how` is one of
+/// `{"count": 3}`, `{"rule": "triadic", "base": [r, g, b], "rotate": 0,
+/// "neutrals": false}` (without `base` the colour declared most) and
+/// `{"map": [[[r, g, b], [r, g, b]], …]}`.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = svgRecolor))]
+pub fn svg_recolor(svg: &str, how: &str) -> Result<String, String> {
+    let how: Value =
+        serde_json::from_str(how).map_err(|e| format!("svg: unreadable recolour ({e})"))?;
     let counts = paged_svg::paint::color_counts(svg)?;
-    let rows: Vec<[u32; 4]> = counts
-        .iter()
-        .map(|([r, g, b], n)| [u32::from(*r), u32::from(*g), u32::from(*b), *n])
-        .collect();
-    serde_json::to_string(&rows).map_err(|e| format!("svg: unserialisable result ({e})"))
+    let to = recolored(&counts, &how)?;
+    paged_svg::paint::recolor(svg, &|c| {
+        let at = counts.iter().position(|(from, _)| *from == c)?;
+        Some(to[at]).filter(|to| *to != c)
+    })
 }
 
-/// `svg` with its declared colours replaced by `map_json`
-/// (`[[[r, g, b], [r, g, b]], …]`, from → to), every other byte kept.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = svgRecolor))]
-pub fn svg_recolor(svg: &str, map_json: &str) -> Result<String, String> {
-    let pairs: Vec<([u8; 3], [u8; 3])> =
-        serde_json::from_str(map_json).map_err(|e| format!("svg: unreadable colour map ({e})"))?;
-    paged_svg::paint::recolor(svg, &|c| {
-        pairs.iter().find(|(from, _)| *from == c).map(|(_, to)| *to)
-    })
+fn recolored(counts: &[(Rgb, u32)], how: &Value) -> Result<Vec<Rgb>, String> {
+    let rgb = |v: &Value| serde_json::from_value::<Rgb>(v.clone()).ok();
+    let used = |(rgb, n): &(Rgb, u32)| Used {
+        rgb: *rgb,
+        weight: f64::from(*n),
+    };
+    let used: Vec<Used> = counts.iter().map(used).collect();
+    if let Some(map) = how.get("map") {
+        let pairs: Vec<(Rgb, Rgb)> =
+            serde_json::from_value(map.clone()).map_err(|e| format!("svg: map ({e})"))?;
+        let to = |c: Rgb| pairs.iter().find(|(from, _)| *from == c).map(|(_, to)| *to);
+        return Ok(counts.iter().map(|(c, _)| to(*c).unwrap_or(*c)).collect());
+    }
+    if let Some(count) = how.get("count").and_then(Value::as_u64) {
+        let kept = harmony::reduced(&used, count.max(1) as usize);
+        return Ok(kept.into_iter().map(|i| counts[i].0).collect());
+    }
+    let rule = how.get("rule").and_then(Value::as_str).unwrap_or_default();
+    let rule = Rule::named(rule).ok_or_else(|| format!("svg: there is no rule {rule:?}"))?;
+    let own = how.get("base").and_then(rgb);
+    let Some(base) = own.or_else(|| harmony::base_of(&used)) else {
+        return Ok(Vec::new());
+    };
+    let rotate = how.get("rotate").and_then(Value::as_f64).unwrap_or(0.0);
+    let wheel = harmony::turned(&harmony::harmony(base, rule), rotate);
+    let neutrals = how.get("neutrals").and_then(Value::as_bool) == Some(true);
+    Ok(harmony::harmonized(&used, &wheel, neutrals))
 }
 
 #[cfg(test)]
@@ -135,13 +159,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_recolour_crosses_as_a_map_and_the_colours_as_rows() {
+    fn an_svg_takes_mapped_fewer_or_harmonious_colours() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg"><rect fill="#ff0000"/><rect fill="red" stroke="#00f"/></svg>"##;
-        assert_eq!(svg_colors_json(svg).unwrap(), "[[255,0,0,2],[0,0,255,1]]");
-        let out = svg_recolor(svg, "[[[255,0,0],[0,128,0]]]").unwrap();
+        let out = svg_recolor(svg, r#"{"map":[[[255,0,0],[0,128,0]]]}"#).unwrap();
         assert_eq!(out.matches("#008000").count(), 2, "{out}");
+        assert!(out.contains("#00f"), "{out}");
+        let one = svg_recolor(svg, r#"{"count":1}"#).unwrap();
+        assert!(!one.contains("#00f"), "{one}");
+        let turned = svg_recolor(svg, r#"{"rule":"triadic","rotate":120}"#).unwrap();
+        assert!(turned.contains("#00ff00"), "{turned}");
+        assert!(svg_recolor(svg, r#"{"rule":"clash"}"#).is_err());
+        assert!(svg_recolor("<html/>", r#"{"count":1}"#).is_err());
         assert!(svg_recolor(svg, "nope").is_err());
-        assert!(svg_colors_json("<html/>").is_err());
     }
 
     #[test]

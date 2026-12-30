@@ -183,3 +183,35 @@ export function pointAtLength(metric: PathMetric, s: number): PathPoint {
 export function pointAtFraction(metric: PathMetric, u: number): PathPoint {
   return pointAtLength(metric, (Number.isFinite(u) ? u : 0) * metric.length);
 }
+
+/** Handles and neighbours nearer than this give no direction. */
+const STILL = 1e-9;
+
+/**
+ * The stroke's tangent angle (radians) at anchor `index` of a committed
+ * run. A smooth (Catmull-Rom-fitted) anchor carries its true tangent in
+ * the handles — the `left → right` chord; a corner anchor (collapsed
+ * handles) falls back to the neighbor central difference (wrapping when
+ * `closed`, one-sided at open endpoints). A degenerate run answers 0.
+ */
+export function anchorTangentAngle(
+  anchors: readonly AnchorTriple[],
+  index: number,
+  closed = false,
+): number {
+  const a = anchors[index];
+  if (!a) return 0;
+  const hx = a.right[0] - a.left[0];
+  const hy = a.right[1] - a.left[1];
+  if (Math.hypot(hx, hy) > STILL) return Math.atan2(hy, hx);
+  const n = anchors.length;
+  if (n < 2) return 0;
+  const prev =
+    index > 0 ? anchors[index - 1] : closed ? anchors[n - 1] : anchors[index];
+  const next =
+    index < n - 1 ? anchors[index + 1] : closed ? anchors[0] : anchors[index];
+  const dx = next.anchor[0] - prev.anchor[0];
+  const dy = next.anchor[1] - prev.anchor[1];
+  if (Math.hypot(dx, dy) <= STILL) return 0;
+  return Math.atan2(dy, dx);
+}

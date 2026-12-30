@@ -479,7 +479,7 @@
                 }
               },
               "title": "Fills",
-              "summary": "Extra fill layers, bottom → top; the LAST one bakes to the frame's fill. Order is list order.",
+              "summary": "Every fill, bottom → top; the last one is the element's own.",
               "default": []
             },
             {
@@ -535,7 +535,7 @@
                 }
               },
               "title": "Strokes",
-              "summary": "Extra stroke layers, bottom → top; the LAST one bakes to the frame's stroke. Order is list order.",
+              "summary": "Every stroke, bottom → top; the last one is the element's own.",
               "default": []
             },
             {
@@ -555,14 +555,6 @@
               },
               "access": "derived",
               "summary": "True when the element was edited directly since its style was applied."
-            },
-            {
-              "path": "baked",
-              "type": {
-                "kind": "bool"
-              },
-              "access": "readOnly",
-              "summary": "True when the stack is baked into a group of real page items (release it to edit here)."
             }
           ]
         },
@@ -632,7 +624,7 @@
                 }
               },
               "title": "Fills",
-              "summary": "Fill layers, bottom → top.",
+              "summary": "The fills, bottom → top.",
               "default": []
             },
             {
@@ -688,7 +680,7 @@
                 }
               },
               "title": "Strokes",
-              "summary": "Stroke layers, bottom → top.",
+              "summary": "The strokes, bottom → top.",
               "default": []
             },
             {
@@ -697,7 +689,7 @@
                 "kind": "color"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseFillTint",
@@ -706,7 +698,7 @@
                 "unit": "percent"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseStroke",
@@ -714,7 +706,7 @@
                 "kind": "color"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseStrokeWeight",
@@ -722,7 +714,7 @@
                 "kind": "length"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseOpacity",
@@ -731,7 +723,7 @@
                 "unit": "percent"
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "baseBlendMode",
@@ -768,7 +760,7 @@
                 ]
               },
               "nullable": true,
-              "summary": "The object-level paint; a top fill / stroke layer claims its slot (the bake rule)."
+              "summary": "The object's own paint; the top fill or stroke, when a write names both."
             },
             {
               "path": "linkedCount",

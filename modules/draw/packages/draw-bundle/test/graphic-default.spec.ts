@@ -33,7 +33,7 @@ import {
   type GraphicPaint,
 } from "../src/handlers/graphic-default";
 import { insertPathMutationFor } from "../src/handlers/insert-path";
-import { outlineStrokeVariableMutationFor } from "../src/handlers/brush";
+import { outlineStrokeVariableMutationFor } from "../src/commands/path-ops";
 import {
   batchMutationFor,
   bindCreatedMutationFor,

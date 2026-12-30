@@ -33,6 +33,7 @@
 //! `framePath` value has `anchors` + `subpathStarts` and no
 //! `subpathOpen`, and a traced region is a FILL boundary anyway.
 
+use paged_geom::flatten::cubic_point_f64;
 use serde::Serialize;
 use visioncortex::{CompoundPath, CompoundPathElement, PathF64, PathI32, PointF64, Spline};
 
@@ -107,12 +108,9 @@ fn anchors_area(anchors: &[Anchor]) -> f64 {
         }
         for s in 1..AREA_SAMPLES {
             let t = s as f64 / AREA_SAMPLES as f64;
-            let u = 1.0 - t;
-            let w = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-            ring.push([
-                w[0] * a.anchor[0] + w[1] * a.right[0] + w[2] * b.left[0] + w[3] * b.anchor[0],
-                w[0] * a.anchor[1] + w[1] * a.right[1] + w[2] * b.left[1] + w[3] * b.anchor[1],
-            ]);
+            let ends = [a.anchor, a.right, b.left, b.anchor].map(|[x, y]| (x, y));
+            let (x, y) = cubic_point_f64(ends[0], ends[1], ends[2], ends[3], t);
+            ring.push([x, y]);
         }
     }
     ring_area(&ring)

@@ -45,6 +45,7 @@ their status says so.
 | [379](379-a-command-is-an-engine-operation.md) | A command that changes the document is an engine operation; this module keeps gestures, handles and panels | Accepted 2026-12-30 |
 | [380](380-recipes-are-made-and-updated-by-the-engine.md) | Repeats, patterns, blends and objects on a path are made, updated and released by the engine | Accepted 2026-12-30 |
 | [381](381-live-paint-over-the-engine.md) | Live paint, envelopes and perspective send the engine's operations and read its lookups | Accepted 2026-12-30 |
+| [382](382-shapes-brushes-styles-and-colour-over-the-engine.md) | Shapes, brushes, distortion, symbols, graphic styles and recolouring send the engine's operations | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

@@ -1097,6 +1097,19 @@
 //     `answers`. Additive.
 //   - Lookups `livePaint` (the regions, edges and gaps of a group, and what an update would ask)
 //     and `perspectiveGrids`.
+//
+// v93 — drawing from numbers and brushes (engine ADR 1555), distorting paths (engine ADR 1556),
+// symbols (engine ADR 1557), colours (engine ADR 1558) and graphic styles (engine ADR 1559),
+// riding the v93 bump:
+//   - Mutations `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare`,
+//     `paintStroke`, `eraseStroke`; `liquifyPaths`, `puppetWarp`; `replaceSymbol`, `spraySymbol`,
+//     `brushSymbols`; `recolorArtwork`, `replaceWithPicture`; `saveGraphicStyle`,
+//     `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`,
+//     `deleteGraphicStyle`, `mergeGraphicStyles`, `importGraphicStyles`. Additive.
+//   - Lookups `artworkColors` (the colours of items and what they would become) and
+//     `graphicStyles` (each with its look and what follows it, and a file of them).
+//   - Mutations `setAppearance` and `convertAppearances`, and the lookup `appearances` (the fills
+//     and strokes of items, each list the lowest first). Additive.
 // v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
 //   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
 //     on the word a caret touches. `WordBounds.word`.

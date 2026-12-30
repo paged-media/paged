@@ -18,14 +18,9 @@
 
 import { describe, expect, it } from "bun:test";
 
-import {
-  flareParts,
-  regularPolygonPath,
-  starPath,
-  STAR_MIN_POINTS,
-} from "../src";
+import { regularPolygonPath, starPath, STAR_MIN_POINTS } from "../src";
 
-describe("starPath / flareParts — Star and Flare geometry [plugin-draw.tool-wave-3]", () => {
+describe("starPath — Star geometry [plugin-draw.tool-wave-3]", () => {
   it("a 5-point star alternates Radius 1 and Radius 2, first tip straight up", () => {
     const t = starPath({
       cx: 100,
@@ -68,37 +63,5 @@ describe("starPath / flareParts — Star and Flare geometry [plugin-draw.tool-wa
     expect(t.anchors).toHaveLength(6);
     for (const a of t.anchors)
       expect(Math.hypot(...a.anchor)).toBeCloseTo(10, 9);
-  });
-
-  it("a flare has a centre, a larger halo, its rays and its rings toward the end point — the same every time", () => {
-    const spec = {
-      cx: 100,
-      cy: 100,
-      centreRadius: 10,
-      haloScale: 3,
-      rays: 12,
-      rayLength: 80,
-      rings: 4,
-      end: [300, 200] as [number, number],
-      ringRadius: 20,
-    };
-    const f = flareParts(spec);
-    expect(f.rays).toHaveLength(12);
-    expect(f.rings).toHaveLength(4);
-    expect(f.halo.anchors[0]!.anchor[0] - 100).toBeCloseTo(30, 9);
-    for (const r of f.rays) {
-      expect(r.anchors[0]!.anchor).toEqual([100, 100]);
-      const l = Math.hypot(
-        r.anchors[1]!.anchor[0] - 100,
-        r.anchors[1]!.anchor[1] - 100,
-      );
-      expect(l).toBeGreaterThanOrEqual(80 / 3 - 1e-9);
-      expect(l).toBeLessThanOrEqual(80);
-    }
-    // The last ring sits at the end point.
-    const last = f.rings.at(-1)!;
-    const cx = (last.anchors[0]!.anchor[0] + last.anchors[2]!.anchor[0]) / 2;
-    expect(cx).toBeCloseTo(300, 6);
-    expect(flareParts(spec)).toEqual(f);
   });
 });

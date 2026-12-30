@@ -298,6 +298,7 @@ fn read_corpus(rel: &str) -> Vec<u8> {
 mod composites;
 mod core_gaps;
 mod direct_layout;
+mod drawing;
 mod item_sets;
 const SWEEP_CMYK: &str = "Sweep CMYK";
 
@@ -1450,6 +1451,7 @@ fn cases() -> Vec<Case> {
     core_gaps::core_gap_cases(&mut c);
     item_sets::item_set_cases(&mut c);
     composites::composite_cases(&mut c);
+    drawing::drawing_cases(&mut c);
     c
 }
 

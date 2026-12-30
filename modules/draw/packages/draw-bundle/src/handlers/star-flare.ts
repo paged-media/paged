@@ -30,14 +30,18 @@ import type {
   CanvasPointerEvent,
   GestureHandler,
 } from "@paged-media/plugin-api";
-import { flareParts } from "@paged-media/vector-geometry";
 import {
   FlareMachine,
   type FlareGesture,
   type FlareSnapshot,
 } from "@paged-media/vector-tools";
 
-import { applyInsertFlare, type FlareParams } from "../commands/star-flare";
+import { drawingPreview } from "../commands/drawing";
+import {
+  applyInsertFlare,
+  flareMutation,
+  type FlareParams,
+} from "../commands/star-flare";
 import {
   lastUsedPathOptions,
   rememberPathOptions,
@@ -78,33 +82,42 @@ export function createFlareHandler(
   let machine: FlareMachine | null = null;
   let pageId: string | null = null;
 
+  /** What the drag asks for now, and what is drawn of it. */
+  let wanted: { params: FlareParams; page: string } | null = null;
+  let drawing = false;
+
   const reset = () => {
     machine = null;
     pageId = null;
+    wanted = null;
     host.overlay.setToolPreviews(null);
+  };
+
+  /** Draw the flare as the engine would, only the newest of a fast drag. */
+  const draw = async () => {
+    if (drawing) return;
+    drawing = true;
+    try {
+      while (wanted) {
+        const { params, page } = wanted;
+        const shapes = await drawingPreview(
+          host,
+          flareMutation(page, params),
+          page,
+        );
+        if (!wanted) return;
+        host.overlay.setToolPreviews(shapes);
+        if (wanted.params === params) return;
+      }
+    } finally {
+      drawing = false;
+    }
   };
 
   const preview = (g: FlareGesture, page: string) => {
     const p = flareParamsOfGesture(g, lastUsedPathOptions(host).flare);
-    const parts = flareParts({
-      cx: p.cx,
-      cy: p.cy,
-      centreRadius: p.centreRadius,
-      haloScale: p.haloScale,
-      rays: p.rays,
-      rayLength: p.rayLength,
-      rings: g.end ? p.rings : 0,
-      end: [p.endX, p.endY],
-      ringRadius: p.ringRadius,
-    });
-    host.overlay.setToolPreviews(
-      [parts.halo, parts.centre, ...parts.rings].map((t) => ({
-        pageId: page,
-        anchors: [...t.anchors],
-        close: true,
-        dashed: true,
-      })),
-    );
+    wanted = { params: g.end ? p : { ...p, rings: 0 }, page };
+    draw().catch((err) => host.log.warn(`flare: ${String(err)}`));
   };
 
   const sync = (snap: FlareSnapshot) => {

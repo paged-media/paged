@@ -51,7 +51,7 @@ fn is_vector(entry: &EffectEntrySpec) -> bool {
     effect.is_some_and(|e| !e.is_stroke_style())
 }
 
-fn stacked_on(id: &ElementId, entries: Vec<EffectEntrySpec>) -> Mutation {
+pub(super) fn stacked_on(id: &ElementId, entries: Vec<EffectEntrySpec>) -> Mutation {
     let entries = Value::EffectStack {
         entries,
         prev: None,

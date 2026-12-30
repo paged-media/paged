@@ -316,13 +316,13 @@ describe("DL-24.12 — Generative: the route says where data goes; a failed trac
     );
     expect(
       panel.get('[data-draw-generative-sends="Color/ugr"]').textContent,
-    ).toBe("Color/ugr · Scarlet · #ff00001 use");
+    ).toBe("Color/ugr · Scarlet · #FF00001 use");
     expect(asked).toHaveLength(0);
     panel.change("[data-draw-generative-wish]", "deep navy");
     await settle();
     await panel.click("[data-draw-generative-recolor]");
     await idle(panel);
     expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain('"Color/ugr": #ff0000 (Scarlet, used 1×)');
+    expect(asked[0]).toContain('"Color/ugr": #FF0000 (Scarlet, used 1×)');
   });
 });

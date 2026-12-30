@@ -16,44 +16,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The wire vocabulary — the identities and the operations every
-//! surface addresses the engine by.
+//! The wire vocabulary: the identities and the operations every surface (the
+//! command line, wasm, scripts, the plug-in host, the editor) addresses the
+//! engine by, in a leaf crate over the model and the mutation vocabulary.
 //!
-//! These types were spread across the two heaviest crates: `PageId` in
-//! `paged-renderer`, `ElementId` and the 117 `Mutation` ops in
-//! `paged-canvas`. Nothing about them needs either. What they ARE is
-//! the contract the CLI, the wasm wire, the Boa bridge, the plugin host
-//! and the editor all speak, and the capability catalog could not carry
-//! the op vocabulary at all because `paged-introspect` — light and
-//! published — must not drag in the canvas model to read a list of
-//! names.
-//!
-//! So they live here, in a leaf crate that depends on the model and the
-//! mutation vocabulary and nothing else. `paged-renderer` and
-//! `paged-canvas` re-export what they always exported, so no call site
-//! moves.
-//!
-//! ## Why `mutations` is a feature
-//!
-//! The crate has two halves. The IDENTITIES — `PageId`, `ElementId`,
-//! `SelectionMode`, `TextCellAddr`, `ByteBuf` — are plain newtypes over
-//! strings and bytes, and every surface names things with them. The
-//! OPERATIONS — `Mutation` and its roster — carry payload types from
-//! `paged-mutate`, so anything that wants them links the mutation
-//! engine.
-//!
-//! `paged-renderer` wants exactly one thing here: `PageId`. It is also
-//! the crate the READ-ONLY viewer SDK is built on, and `paged-sdk` is
-//! "sibling, not a shrunk app" by ratified design — no `paged-mutate`,
-//! no `paged-canvas`, no `paged-script` in its tree, enforced by a
-//! subset audit in the publish workflow. Merging `PageId` into this
-//! crate without a feature therefore put the whole mutation engine into
-//! the viewer's wasm, and the audit caught it while publishing v0.63.0.
-//!
-//! With `mutations` (default) the crate is what it was. Without it —
-//! `default-features = false`, which is how `paged-renderer` takes it —
-//! `paged-mutate` is not a dependency at all, and the viewer gets the
-//! identities and nothing else.
+//! The operations need `paged-mutate` and sit behind the feature `mutations`
+//! (default). `paged-renderer`, and with it the read-only viewer SDK, takes the
+//! crate without it, for the identities alone; the publish workflow's subset
+//! audit holds the SDK to that.
 
 use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
@@ -70,9 +40,12 @@ pub mod artwork_ops;
 mod find;
 pub mod item_ops;
 pub mod live_paint_ops;
+pub mod paint_ops;
 pub mod recipe_ops;
 mod references;
 mod selection;
+#[cfg(feature = "mutations")]
+pub mod style_ops;
 pub mod vector_ops;
 mod virtual_target;
 mod vocabulary;
@@ -89,19 +62,14 @@ pub mod schema;
 pub use address::{address_forms, Address, AddressForm, AddressKind, GrammarError, StyleFamily};
 pub mod selector;
 pub use selector::Selector;
-/// Selector evaluation against a document — the `query` feature, so the
-/// read-only viewer (which takes this crate with no default features)
-/// does not pick up a scene dependency it never asked for.
+/// Selector evaluation against a document, which needs a scene.
 #[cfg(feature = "query")]
 pub mod query;
-
 #[cfg(test)]
 mod tests;
 
-/// The `Set` target on the wire (ADR 131/132): the canonical address
-/// STRING (`"swatch:Color/Red"`, `"style:object/ObjectStyle/x"`, `"doc"`).
-/// Deserialisation also takes the protocol-70 `VirtualTarget` object
-/// (`{ "kind": "layer", "layerId": "ua" }`) as a deprecated alias.
+/// The `Set` target on the wire (ADR 131/132): the canonical address string;
+/// reading also takes the protocol-70 `VirtualTarget` object.
 pub mod address_wire;
 
 /// A content-space mutation.
@@ -1143,14 +1111,7 @@ pub enum Mutation {
         kind: paged_mutate::PathfinderKind,
     },
 
-    // ── B-22 (protocol v57) — the REGION Pathfinder row. Where the
-    //    Shape Modes above combine paths into one, these six resolve the
-    //    planar ARRANGEMENT of the inputs (the faces overlapping paths
-    //    divide the plane into) and operate per face. `element_ids` is
-    //    TOP-TO-BOTTOM stacking order — index 0 is the frontmost object,
-    //    the convention `PathfinderBoolean`'s `kept`-is-top already
-    //    sets. Each rides `Operation::PathfinderRegion`; one undo
-    //    restores every input.
+    // The region Pathfinder: `element_ids` is top to bottom, the frontmost first.
     /// Every face of the arrangement becomes its own object, keeping
     /// the attributes of the topmost input covering it.
     PathfinderDivide {
@@ -1208,11 +1169,6 @@ pub enum Mutation {
         pieces: Vec<paged_mutate::operation::PathPieceSpec>,
     },
 
-    // ── Collection mutations (swatches / gradients / colour groups /
-    //    styles) — route 1:1 to the matching `paged_mutate::Operation`.
-    //    The Swatches / Styles / Gradients panels emit these on their
-    //    new / edit / delete affordances. `restore_json` (style delete
-    //    undo) is engine-internal and never travels from the editor.
     CreateSwatch {
         spec: paged_mutate::SwatchSpec,
     },
@@ -1243,10 +1199,6 @@ pub enum Mutation {
     DeleteColorGroup {
         group_id: String,
     },
-    // W1.22 (engine gap 22) — numbering-list CRUD. New Mutation
-    // variants → new Operation variants. // rides v35 (added before
-    // first consumer sync; v35 bumped in W1.23 is not yet tagged /
-    // published — highest tag is v0.34.0).
     CreateNumberingList {
         spec: paged_mutate::NumberingListSpec,
     },
@@ -1339,7 +1291,6 @@ pub enum Mutation {
         path: paged_mutate::PropertyPath,
         value: paged_mutate::Value,
     },
-    // rides v76 (added before first consumer sync) — engine ADR 1018 / 1021.
     /// Engine ADR 1018 — re-parent style `style_id` of `collection` onto
     /// `based_on` (`None`: no parent). Refused when that would make the
     /// style inherit from itself. Undoable in one step.
@@ -1378,7 +1329,6 @@ pub enum Mutation {
     /// `$1`… in regex mode, `\1`… with wildcards), styled when asked. One
     /// undo step. Refused when nothing matches.
     FindReplace(FindReplace),
-    // rides v77 — engine ADR 1022.
     /// Engine ADR 1022 — Word's F9: recompute the Word fields' results
     /// (every story's, or story `storyId`'s, or only the field starting at
     /// story char `offset` of that story) over the current layout. `DATE`
@@ -1537,7 +1487,6 @@ pub enum Mutation {
         #[serde(default)]
         date: Option<String>,
     },
-    // rides v78 (added before first consumer sync): the ADR 1055 comment threads.
     /// Engine ADR 1055 — a comment thread on a page item, a page point, a
     /// region of an item or a module address (not on text: that is
     /// `InsertComment`). `threadKind` is `"comment"` (default) or `"note"`. The
@@ -1559,7 +1508,6 @@ pub enum Mutation {
     SetPerson {
         person: paged_mutate::operation::PersonSpec,
     },
-    // rides v78 (added before first consumer sync): the ADR 1056 theme.
     /// Engine ADR 1056 — replace the document's theme (twelve colour slots
     /// and a font scheme); the theme's source part is kept, marked edited.
     /// Undoable.
@@ -1578,7 +1526,6 @@ pub enum Mutation {
         which: String,
         fonts: paged_mutate::operation::ThemeFontsSpec,
     },
-    // rides v78 (added before first consumer sync): engine ADR 1057.
     /// Engine ADR 1057 — make a theme from swatches: each of `slots` takes
     /// its (plain RGB) swatch's colour and the swatch follows it; with
     /// `relink`, every other plain RGB swatch that is an exact Office tint
@@ -1598,7 +1545,6 @@ pub enum Mutation {
         #[serde(default)]
         which: Option<String>,
     },
-    // ── W0.5 wire-expansion ─────────────────────────────────────────
     /// W0.5 — insert an Oval (Ellipse tool). `page_id` + page-local
     /// `bounds` `(top, left, bottom, right)`; the model resolves the
     /// host spread and mints the self id (mirrors `InsertFrame`).
@@ -1942,7 +1888,6 @@ pub enum Mutation {
     DeleteSection {
         section_id: String,
     },
-    // ── W3.A1 table structure ───────────────────────────────────────
     /// W3.A1 — set a table row's height in pt (`None` clears the
     /// per-row override). Routes to `Operation::SetRowHeight`.
     SetRowHeight {
@@ -1992,10 +1937,6 @@ pub enum Mutation {
         table_id: String,
         at: u32,
     },
-    // ── W1.12a — header / footer row inserts ────────────────────────
-    // New Mutation variants → matching `paged_mutate::Operation`
-    // variants. // rides v35 (additive; v35 is unpublished — highest
-    // tag is v0.34.0, same posture as the W1.22 list-definition CRUD).
     /// W1.12a — insert an empty row at the top of the header band.
     /// Routes to `Operation::InsertHeaderRow`.
     InsertHeaderRow {
@@ -2020,7 +1961,6 @@ pub enum Mutation {
         story_id: String,
         table_id: String,
     },
-    // ── W1.12b — merge / split spans ────────────────────────────────
     /// W1.12b — set a cell's `RowSpan` / `ColumnSpan`. Routes to
     /// `Operation::SetCellSpan`. // rides v35.
     SetCellSpan {
@@ -2031,7 +1971,6 @@ pub enum Mutation {
         row_span: u32,
         column_span: u32,
     },
-    // ── S-03 — table CREATE (v37) ───────────────────────────────────
     /// S-03 — create a `<Table>` inside a story (the missing table-CREATE
     /// op; the row/column/band/span ops above all edit an EXISTING
     /// table). Routes to `Operation::InsertNode { parent:
@@ -2484,4 +2423,65 @@ pub enum Mutation {
     ReleaseFromPerspective {
         items: Vec<ElementId>,
     },
+    /// v93 (engine ADR 1555) — A part of an ellipse as a path.
+    InsertArc(paint_ops::InsertArc),
+    /// v93 (engine ADR 1555) — A spiral as a path.
+    InsertSpiral(paint_ops::InsertSpiral),
+    /// v93 (engine ADR 1555) — A grid of lines, every one a path of its own.
+    InsertRectGrid(paint_ops::InsertRectGrid),
+    /// v93 (engine ADR 1555) — Rings and spokes, every one a path of its own.
+    InsertPolarGrid(paint_ops::InsertPolarGrid),
+    /// v93 (engine ADR 1555) — A lens flare: a group of a halo, rays, rings and
+    /// a bright centre.
+    InsertFlare(paint_ops::InsertFlare),
+    /// v93 (engine ADR 1555) — What a brush paints along a line: a filled
+    /// shape, or the line with a width profile.
+    PaintStroke(paint_ops::PaintStroke),
+    /// v93 (engine ADR 1555) — A round eraser drawn over filled shapes.
+    EraseStroke(paint_ops::EraseStroke),
+    /// v93 (engine ADR 1556) — One drag of the Liquify brush over paths.
+    LiquifyPaths(paint_ops::LiquifyPaths),
+    /// v93 (engine ADR 1556) — Paths bent as one piece of rubber by pins.
+    PuppetWarp(paint_ops::PuppetWarp),
+    /// v93 (engine ADR 1557) — Another symbol for instances, or their own size
+    /// and angle again.
+    ReplaceSymbol(style_ops::ReplaceSymbol),
+    /// v93 (engine ADR 1557) — Instances of a symbol scattered along a line.
+    SpraySymbol(style_ops::SpraySymbol),
+    /// v93 (engine ADR 1557) — One drag of a symbolism tool over instances.
+    BrushSymbols(style_ops::BrushSymbols),
+    /// v93 (engine ADR 1558) — Other colours for artwork; what else uses its
+    /// swatches keeps them.
+    RecolorArtwork(style_ops::RecolorArtwork),
+    /// v93 (engine ADR 1558) — A picture in place of artwork.
+    ReplaceWithPicture(style_ops::ReplaceWithPicture),
+    /// v93 (engine ADR 1559) — A new graphic style with the look of an item.
+    SaveGraphicStyle(style_ops::SaveGraphicStyle),
+    /// v93 (engine ADR 1559) — Items take the look of a graphic style and
+    /// follow it.
+    ApplyGraphicStyle(style_ops::ApplyGraphicStyle),
+    /// v93 (engine ADR 1559) — A graphic style, and what follows it, takes the
+    /// look of an item.
+    RedefineGraphicStyle(style_ops::RedefineGraphicStyle),
+    /// v93 (engine ADR 1559) — Items keep their look and follow no graphic
+    /// style.
+    BreakGraphicStyleLink {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1559) — Another name for a graphic style.
+    RenameGraphicStyle(style_ops::RenameGraphicStyle),
+    /// v93 (engine ADR 1559) — A graphic style goes; what follows it keeps its
+    /// look.
+    DeleteGraphicStyle(style_ops::DeleteGraphicStyle),
+    /// v93 (engine ADR 1559) — A new graphic style with the looks of others
+    /// over each other.
+    MergeGraphicStyles(style_ops::MergeGraphicStyles),
+    /// v93 (engine ADR 1559) — The graphic styles of a file.
+    ImportGraphicStyles(style_ops::ImportGraphicStyles),
+    /// v93 (engine ADR 1559) — Items take these fills and strokes, the lowest
+    /// first.
+    SetAppearance(style_ops::SetAppearance),
+    /// v93 (engine ADR 1559) — The fills and strokes an older version kept
+    /// beside items become theirs.
+    ConvertAppearances(style_ops::ConvertAppearances),
 }

@@ -29,7 +29,7 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import {
   inMemoryToolSettings,
   type HeadlessHost,
@@ -52,11 +52,6 @@ const POLY = { kind: "polygon", id: "upoly" } as ElementId;
 const T = "media.paged.draw.tool";
 const ctx = (tool: string) => `paged.layout.tool:${T}.${tool}`;
 
-const flat = (ms: readonly Mutation[]): Mutation[] =>
-  ms.flatMap((m) =>
-    m.op === "batch" ? flat((m.args as { ops: Mutation[] }).ops) : [m],
-  );
-
 describe("DL-09.40 — Vector brush: the preset is the tool's, the stroke stays as drawn", () => {
   afterEach(() => teardownPanels(undefined));
 
@@ -71,19 +66,11 @@ describe("DL-09.40 — Vector brush: the preset is the tool's, the stroke stays 
     // The default nib (6 pt, 45°, 30 %, 2 px) is no preset.
     expect(bar.text()).toContain("Stays adjustable");
 
-    // A live stroke: the centreline, stroked, its widths a profile.
     r.reset();
     await g.drag({ from: [100, 100], to: [300, 160], steps: 8 }).settle();
-    const drawn = flat(r.leaves());
-    expect(drawn.map((m) => m.op)).toContain("insertPath");
-    expect(
-      drawn.some(
-        (m) =>
-          m.op === "setElementProperty" &&
-          (m.args as { path?: string }).path === "frameEffectStack",
-      ),
-    ).toBe(true);
-    expect(drawn.map((m) => m.op)).not.toContain("outlineStrokeVariable");
+    expect(r.sent()).toMatchObject([
+      { op: "paintStroke", args: { live: true } },
+    ]);
     const steps = r.steps();
     expect(steps).toBe(1);
 
@@ -140,10 +127,9 @@ describe("DL-09.40 — Vector brush: the preset is the tool's, the stroke stays 
     await settle();
     r.reset();
     await g.drag({ from: [100, 100], to: [300, 160], steps: 8 }).settle();
-    const defaults = flat(r.leaves()).find(
-      (m) => m.op === "setDocumentDefaults",
-    ) as { args: { strokeColor?: string } };
-    expect(defaults.args.strokeColor).toBe("Color/Vermilion");
+    expect(r.sent()).toMatchObject([
+      { op: "paintStroke", args: { fill: "Color/Vermilion" } },
+    ]);
   });
 });
 

@@ -262,3 +262,144 @@ fn build_and_reshape() {
     writes(&mut m, &pull, "true");
     throws(&mut m, &pull, "on no anchor or segment");
 }
+
+#[test]
+fn shapes_brushes_and_distortion() {
+    covers!("script:paged.insertArc");
+    covers!("script:paged.insertSpiral");
+    covers!("script:paged.insertRectGrid");
+    covers!("script:paged.insertPolarGrid");
+    covers!("script:paged.insertFlare");
+    covers!("script:paged.paintStroke");
+    covers!("script:paged.eraseStroke");
+    covers!("script:paged.liquifyPaths");
+    covers!("script:paged.puppetWarp");
+    let (mut m, pid, made) = drawn();
+    let square = &made[0];
+    for (call, count) in [
+        (
+            format!("paged.insertArc({pid:?}, [200, 300], [40, 30], {{ sweep: 90 }})"),
+            "1",
+        ),
+        (format!("paged.insertSpiral({pid:?}, [200, 300], 40)"), "1"),
+        (
+            format!(
+                "paged.insertRectGrid({pid:?}, [300, 100, 340, 140], {{ rows: 1, columns: 1 }})"
+            ),
+            "4",
+        ),
+        (
+            format!("paged.insertPolarGrid({pid:?}, [200, 300], 40, {{ rings: 1, spokes: 2 }})"),
+            "3",
+        ),
+        (
+            format!("paged.insertFlare({pid:?}, [200, 300], [300, 340], {{ rays: 2 }})"),
+            "1",
+        ),
+    ] {
+        writes(&mut m, &format!("{call}.length"), count);
+    }
+    let node = |x: u32| format!("{{ anchor: [{x}, 150], left: [{x}, 150], right: [{x}, 150] }}");
+    let line = format!("[{}, {}]", node(90), node(260));
+    let paint = format!("paged.paintStroke({pid:?}, {line}, {{ live: true }}).length");
+    writes(&mut m, &paint, "1");
+    let into = format!("paged.paintStroke({pid:?}, {line}, {{ uniteWith: ['polygon'] }})");
+    throws(&mut m, &into, "polygon: not a page item");
+    let erase = format!("paged.eraseStroke({pid:?}, {line}, [{square:?}])");
+    writes(&mut m, &erase, "true");
+    let bloat =
+        format!("paged.liquifyPaths({pid:?}, 'bloat', [[110, 110]], {{ items: [{square:?}] }})");
+    writes(&mut m, &bloat, "true");
+    let warp = format!("paged.puppetWarp([{square:?}], [{{ at: [110, 110] }}, {{ at: [190, 110], to: [190, 90] }}])");
+    writes(&mut m, &warp, "true");
+}
+
+#[test]
+fn symbols_and_colours() {
+    covers!("script:paged.replaceSymbol");
+    covers!("script:paged.spraySymbol");
+    covers!("script:paged.brushSymbols");
+    covers!("script:paged.recolorArtwork");
+    covers!("script:paged.replaceWithPicture");
+    let (mut m, pid, made) = drawn();
+    let define = format!(
+        "paged.createSymbol('S', [{:?}], {{ symbolId: 'Symbol/s', replace: true }})",
+        made[0]
+    );
+    ok(&mut m, &define);
+    let spray = format!("paged.spraySymbol({pid:?}, 'Symbol/s', [[400, 400]]).length > 0");
+    writes(&mut m, &spray, "true");
+    let stain =
+        format!("paged.brushSymbols({pid:?}, 'stain', [[400, 400]], {{ color: [0, 1, 0] }})");
+    writes(&mut m, &stain, "true");
+    throws(
+        &mut m,
+        "paged.replaceSymbol([], { symbol: 'Symbol/s' })",
+        "takes the instances",
+    );
+    let fill = format!(
+        "paged.setAppearance([{:?}], {{ fills: [{{ color: 'Color/Black' }}] }})",
+        made[1]
+    );
+    writes(&mut m, &fill, "true");
+    let recolor = format!("paged.recolorArtwork([{:?}], {{ settings: {{ map: [{{ from: 'Color/Black', to: '#336699' }}] }} }})", made[1]);
+    writes(&mut m, &recolor, "true");
+    let uri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    let picture = format!(
+        "paged.replaceWithPicture({pid:?}, [{:?}], [100, 150, 200, 250], {uri:?}).length",
+        made[1]
+    );
+    writes(&mut m, &picture, "1");
+}
+
+#[test]
+fn graphic_styles() {
+    covers!("script:paged.saveGraphicStyle");
+    covers!("script:paged.applyGraphicStyle");
+    covers!("script:paged.redefineGraphicStyle");
+    covers!("script:paged.breakGraphicStyleLink");
+    covers!("script:paged.renameGraphicStyle");
+    covers!("script:paged.deleteGraphicStyle");
+    covers!("script:paged.mergeGraphicStyles");
+    covers!("script:paged.importGraphicStyles");
+    covers!("script:paged.setAppearance");
+    covers!("script:paged.convertAppearances");
+    let (mut m, _, made) = drawn();
+    let (one, two) = (&made[0], &made[1]);
+    let save = format!("paged.saveGraphicStyle({{ from: {one:?}, items: [{one:?}] }})");
+    writes(&mut m, &save, "true");
+    writes(
+        &mut m,
+        &format!("paged.applyGraphicStyle('gs-1', [{two:?}])"),
+        "true",
+    );
+    let look = "paged.redefineGraphicStyle('gs-1', { look: { base: { opacity: 50 } } })";
+    writes(&mut m, look, "true");
+    let read = "JSON.parse(paged.lookup({ kind: 'graphicStyles' })).answer.styles[0].usedBy.length";
+    assert_eq!(ok(&mut m, read), "2");
+    writes(
+        &mut m,
+        &format!("paged.breakGraphicStyleLink([{two:?}])"),
+        "true",
+    );
+    writes(&mut m, "paged.renameGraphicStyle('gs-1', 'Half')", "true");
+    let file = "JSON.parse(paged.lookup({ kind: 'graphicStyles', file: [] })).answer.file";
+    writes(
+        &mut m,
+        &format!("paged.importGraphicStyles({file})"),
+        "true",
+    );
+    writes(&mut m, "paged.mergeGraphicStyles(['gs-1', 'gs-2'])", "true");
+    writes(
+        &mut m,
+        &format!("paged.setAppearance([{one:?}], {{ fills: [{{ color: 'Color/Black' }}] }})"),
+        "true",
+    );
+    no_op(&mut m, "paged.convertAppearances()", "true");
+    writes(&mut m, "paged.deleteGraphicStyle('gs-1')", "true");
+    throws(
+        &mut m,
+        "paged.deleteGraphicStyle('gs-1')",
+        "no graphic style",
+    );
+}

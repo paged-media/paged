@@ -79,7 +79,6 @@ import {
   type SymbolPlacePlan,
 } from "./symbols";
 import { readEngineSymbols } from "./symbols-engine";
-import { writeRecipeInPlace } from "../recipe-store";
 
 /** What a migration moved. */
 export interface SymbolMigration {
@@ -324,11 +323,7 @@ export async function migrateSymbolLibrary(
     await host.document.undo().catch(() => undefined);
     return null;
   }
-  await writeSymbolLibrary(
-    host,
-    { ...library, migrated: { ...done } },
-    writeRecipeInPlace,
-  );
+  await writeSymbolLibrary(host, { ...library, migrated: { ...done } });
   host.log.info(
     `${label}: ${creates.length} symbol(s) and ${moved} instance(s) moved onto the engine's symbols`,
   );

@@ -16,11 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! # paged.draw — IMAGE TRACE v0
+//! # Image Trace
 //!
-//! RGBA8 pixels in, cubic contour REGIONS out, in pixel space. Host-free
-//! and wasm-free: [`trace-js`](../trace_js/index.html) is the
-//! wasm-bindgen surface, draw-bundle is the document lowering.
+//! RGBA8 pixels in, cubic contour REGIONS out, in pixel space. No document
+//! and no wasm: `paged-canvas` makes the regions paths of the document, and
+//! draw's `trace-js` wraps this for a worker.
 //!
 //! ## What this is
 //!
@@ -33,13 +33,8 @@
 //! enforced, geometry lowered into the engine's anchor-triple shape,
 //! regions ordered and gated.
 //!
-//! ## What this is NOT (v0, stated so the command title can be honest)
+//! ## What this is NOT
 //!
-//! * **Not a live object by itself.** The kernel is a pure function; the
-//!   PRESETS (Illustrator's names, mapped onto these options) and the
-//!   re-trace that replaces a result live in draw-bundle
-//!   (`commands/image-trace.ts`), which keeps the options in the source's
-//!   record.
 //! * **Centreline is line art only.** [`TraceMode::Centerline`] thresholds,
 //!   thins and walks the skeleton ([`centerline`]): open strokes at ONE
 //!   mean width. A variable-width line is not reconstructed.
@@ -50,18 +45,12 @@
 //! * **Not transparency-aware.** Alpha is composited onto WHITE before
 //!   luminance/clustering; a traced PNG with a transparent background
 //!   behaves like one on a white page.
-//! * **Not incremental.** A trace is a one-shot lowering into ordinary
-//!   page items. Undo is the only "un-trace".
 //!
-//! ## Blocking — say it plainly
+//! ## Blocking
 //!
-//! [`trace_rgba`] is synchronous and CPU-bound, and the bundle calls it
-//! on the thread it is called from. In the editor that is the MAIN
-//! (UI) thread: the wasm is loaded in the bundle realm, not in a worker,
-//! so a trace at the [`MAX_PIXELS`] cap **stalls the UI for the duration**
-//! — hundreds of milliseconds up to seconds on a busy image. That is a
-//! real v0 cost, not a rounding error; moving the call behind
-//! `host.workers` is named as the v1 step and is not done here.
+//! [`trace_rgba`] is synchronous: hundreds of milliseconds up to seconds on
+//! a busy image at the [`MAX_PIXELS`] cap. The editor therefore runs it in a
+//! worker of its own.
 //!
 //! ## Caps
 //!

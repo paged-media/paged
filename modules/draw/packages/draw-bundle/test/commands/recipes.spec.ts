@@ -43,7 +43,6 @@ const B = { kind: "polygon", id: "ub" } as ElementId;
 const POLY = { kind: "polygon", id: "upoly" } as ElementId;
 /** What the rig's recipe made. */
 const MADE = { kind: "polygon", id: "umade" } as ElementId;
-const LINE = { kind: "graphicLine", id: "uline" } as ElementId;
 
 const doc = (): FakeElement[] => [
   rectEl("polygon", "ua", [100, 100, 300, 300]),
@@ -64,11 +63,8 @@ const doc = (): FakeElement[] => [
   ),
 ];
 
-const ops = (ms: Mutation[]) => ms.map((m) => m.op);
 const count = (ms: Mutation[], op: string) =>
   ms.filter((m) => m.op === op).length;
-const part = (r: ReturnType<typeof unitRig>, name: string) =>
-  JSON.stringify(r.parts()[`paged/media.paged.draw/${name}.json`] ?? null);
 
 /** What makes the rig's recipe again, with `args`. */
 const updates = (args: object) => ({
@@ -417,12 +413,8 @@ describe("paged.draw commands, no engine — symbols", () => {
     expect(r.steps()).toBe(1);
     expect(r.leaves()).toEqual([
       {
-        op: "setElementProperty",
-        args: {
-          elementId: I1,
-          path: "frameTransform",
-          value: { type: "transform", value: [1, 0, 0, 1, 500, 500] },
-        },
+        op: "replaceSymbol",
+        args: { items: [I1], resetTransform: true },
       },
     ]);
     await refuses([B], `${C}.resetSymbolTransform`);
@@ -450,81 +442,74 @@ describe("paged.draw commands, no engine — symbols", () => {
 });
 
 describe("paged.draw commands, no engine — graphic styles", () => {
-  async function styled() {
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.saveGraphicStyle`, { name: "Heavy" });
-    r.reset();
-    return r;
-  }
+  /** What the styles are is the engine's (`paged-canvas/tests/it/
+   *  graphic_styles.rs`); a command is one operation. */
+  const asks = async (
+    id: string,
+    payload: unknown,
+    mutation: object,
+    selection: ElementId[] = [A, POLY],
+  ) => {
+    covers(`command:${C}.${id}`);
+    const r = unitRig(doc(), { selection });
+    await r.run(`${C}.${id}`, payload);
+    expect(r.sent()).toEqual([mutation as Mutation]);
+  };
 
-  it("Save style records the selection's appearance in the library and links the source, in one write; nothing selected sends nothing", async () => {
-    covers("command:media.paged.draw.command.saveGraphicStyle");
-    const r = unitRig(doc(), { selection: [A] });
-    await r.run(`${C}.saveGraphicStyle`, { name: "Heavy" });
-    expect(r.steps()).toBe(1);
-    expect(part(r, "graphic-styles")).toContain("Heavy");
-    expect(r.metaOf(A)?.data).toHaveProperty("graphicStyle");
+  it("Save style takes the look of the first object, and the selection follows it; nothing selected sends nothing", async () => {
+    await asks(
+      "saveGraphicStyle",
+      { name: "Heavy" },
+      {
+        op: "saveGraphicStyle",
+        args: { from: A, name: "Heavy", items: [A, POLY] },
+      },
+    );
     await refuses([], `${C}.saveGraphicStyle`, { name: "Heavy" });
   });
 
-  it("Apply style paints and links the selection in one write; an unknown style sends nothing", async () => {
-    covers("command:media.paged.draw.command.applyGraphicStyle");
-    const r = await styled();
-    r.fake.setSelection([POLY]);
-    await r.run(`${C}.applyGraphicStyle`, { styleId: "gs-1" });
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "setElementProperty")).toBe(3);
-    expect(r.metaOf(POLY)?.data).toHaveProperty("graphicStyle");
-    await refuses([POLY], `${C}.applyGraphicStyle`, { styleId: "gs-404" });
+  it("Apply style is for the selection; without a style it sends nothing", async () => {
+    await asks(
+      "applyGraphicStyle",
+      { styleId: "gs-1" },
+      {
+        op: "applyGraphicStyle",
+        args: { style: "gs-1", items: [A, POLY] },
+      },
+    );
+    await refuses([POLY], `${C}.applyGraphicStyle`, {});
   });
 
-  it("Redefine style updates the library and repaints each linked element (DRW-3: one batch); an unknown style sends nothing", async () => {
-    covers("command:media.paged.draw.command.redefineGraphicStyle");
-    const r = await styled();
-    r.fake.setSelection([POLY]);
-    await r.run(`${C}.applyGraphicStyle`, { styleId: "gs-1" });
-    r.fake.setSelection([LINE]);
-    r.reset();
-    await r.run(`${C}.redefineGraphicStyle`, { styleId: "gs-1" });
-    // Two linked elements (the source and the polygon): one batch.
-    expect(r.steps()).toBe(1);
-    expect(count(r.leaves(), "setPluginMetadata")).toBe(2);
-    await refuses([LINE], `${C}.redefineGraphicStyle`, { styleId: "gs-404" });
+  it("Redefine style reads the first object", async () => {
+    await asks(
+      "redefineGraphicStyle",
+      { styleId: "gs-1" },
+      { op: "redefineGraphicStyle", args: { style: "gs-1", from: A } },
+    );
   });
 
-  it("Break style link drops the link and keeps the paint, in one write; an unlinked path sends nothing", async () => {
-    covers("command:media.paged.draw.command.breakGraphicStyleLink");
-    const r = await styled();
-    r.fake.setSelection([A]);
-    await r.run(`${C}.breakGraphicStyleLink`);
-    expect(r.steps()).toBe(1);
-    expect(ops(r.leaves())).toEqual(["setPluginMetadata"]);
-    expect(r.metaOf(A)?.data ?? {}).not.toHaveProperty("graphicStyle");
-    await refuses([POLY], `${C}.breakGraphicStyleLink`);
-  });
-
-  it("Rename style renames it in the library and writes nothing; an unknown style leaves it alone", async () => {
-    covers("command:media.paged.draw.command.renameGraphicStyle");
-    const r = await styled();
-    await r.run(`${C}.renameGraphicStyle`, {
-      styleId: "gs-1",
-      name: "Heavy rule",
+  it("Break style link is for the selection; nothing selected sends nothing", async () => {
+    await asks("breakGraphicStyleLink", undefined, {
+      op: "breakGraphicStyleLink",
+      args: { items: [A, POLY] },
     });
-    expect(r.sent()).toEqual([]);
-    expect(part(r, "graphic-styles")).toContain("Heavy rule");
-    const before = part(r, "graphic-styles");
-    await r.run(`${C}.renameGraphicStyle`, { styleId: "gs-404", name: "x" });
-    expect(part(r, "graphic-styles")).toBe(before);
+    await refuses([], `${C}.breakGraphicStyleLink`);
   });
 
-  it("Delete style breaks its link and drops it from the library; an unknown style sends nothing", async () => {
-    covers("command:media.paged.draw.command.deleteGraphicStyle");
-    const r = await styled();
-    await r.run(`${C}.deleteGraphicStyle`, { styleId: "gs-1" });
-    expect(r.steps()).toBe(1);
-    expect(ops(r.leaves())).toEqual(["setPluginMetadata"]);
-    expect(part(r, "graphic-styles")).not.toContain("Heavy");
-    await refuses([], `${C}.deleteGraphicStyle`, { styleId: "gs-404" });
+  it("Rename and Delete name the style", async () => {
+    await asks(
+      "renameGraphicStyle",
+      { styleId: "gs-1", name: "Heavy rule" },
+      {
+        op: "renameGraphicStyle",
+        args: { style: "gs-1", name: "Heavy rule" },
+      },
+    );
+    await asks(
+      "deleteGraphicStyle",
+      { styleId: "gs-1" },
+      { op: "deleteGraphicStyle", args: { style: "gs-1" } },
+    );
   });
 });
 

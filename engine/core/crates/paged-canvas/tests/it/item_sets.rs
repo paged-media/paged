@@ -136,6 +136,11 @@ pub(crate) fn once(m: &mut CanvasModel, mutation: Mutation) {
     assert_eq!(m.current_state_hash(), after, "redo is the same again");
 }
 
+/// An operation by its name and what it takes.
+pub(crate) fn op(name: &str, args: serde_json::Value) -> Mutation {
+    serde_json::from_value(serde_json::json!({ "op": name, "args": args })).expect("an operation")
+}
+
 pub(crate) fn unchanged(m: &mut CanvasModel, mutation: Mutation) {
     let (before, digest) = (steps(m), m.current_state_hash());
     let outcome = m.apply_mutation(&mutation).expect("applies");

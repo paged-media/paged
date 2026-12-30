@@ -16,27 +16,21 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Property tests for the three modules that turn a stroke into width
-// stops for `outlineStrokeVariable`: pressure.ts (pressure → width),
-// brush.ts (the calligraphic nib) and width.ts (the width tool's peaked
-// profile). One file because they share one contract: a stop is a finite,
-// non-negative width.
+// Property tests for what turns a stroke into width stops for
+// `outlineStrokeVariable`: pressure.ts (pressure → width), a line's
+// direction at an anchor, and width.ts (the width tool's peaked profile).
 
 import { describe, expect, it } from "bun:test";
 
 import {
-  MIN_BRUSH_WIDTH_RATIO,
   NEUTRAL_PRESSURE,
   anchorTangentAngle,
-  calligraphicWidth,
   clampPressure,
   peakedWidthProfile,
   smoothAnchorsThrough,
   strokeWidthFromPressure,
-  type NibProfile,
 } from "../src";
 import {
-  angleRad,
   assertClose,
   assertTrue,
   cornerOf,
@@ -118,168 +112,7 @@ describe("pressure — clampPressure / strokeWidthFromPressure (properties)", ()
   });
 });
 
-describe("brush — calligraphicWidth (properties)", () => {
-  const nib: fc.Arbitrary<NibProfile> = fc.record({
-    angle: angleRad,
-    roundness: unit,
-    size: real(0.1, 100),
-  });
-
-  it("is never thinner than the hairline floor nor wider than twice the nib", () => {
-    fc.assert(
-      fc.property(angleRad, nib, anyNumber, (tangent, n, pressure) => {
-        const w = calligraphicWidth(tangent, n, pressure);
-        assertTrue(
-          w >= n.size * MIN_BRUSH_WIDTH_RATIO && w <= 2 * n.size * (1 + 1e-12),
-          `width ${w} for a nib of ${n.size}`,
-        );
-      }),
-    );
-  });
-
-  it("at neutral pressure is the un-scaled model: size·(r + (1 − r)·|sin(tangent − θ)|)", () => {
-    fc.assert(
-      fc.property(angleRad, nib, (tangent, n) => {
-        const model =
-          n.size *
-          (n.roundness +
-            (1 - n.roundness) * Math.abs(Math.sin(tangent - n.angle)));
-        const expected = Math.max(model, n.size * MIN_BRUSH_WIDTH_RATIO);
-        assertClose(
-          calligraphicWidth(tangent, n),
-          expected,
-          1e-9 * n.size,
-          "default pressure",
-        );
-        assertClose(
-          calligraphicWidth(tangent, n, NEUTRAL_PRESSURE),
-          expected,
-          1e-9 * n.size,
-        );
-      }),
-    );
-  });
-
-  it("depends only on the angle BETWEEN stroke and nib, and not on the stroke's direction of travel", () => {
-    fc.assert(
-      fc.property(
-        angleRad,
-        nib,
-        unit,
-        angleRad,
-        (tangent, n, pressure, turn) => {
-          const w = calligraphicWidth(tangent, n, pressure);
-          const tol = 1e-9 * n.size;
-          // Turn the stroke and the nib together.
-          assertClose(
-            calligraphicWidth(
-              tangent + turn,
-              { ...n, angle: n.angle + turn },
-              pressure,
-            ),
-            w,
-            tol,
-            "turned together",
-          );
-          // Travel the other way along the same line.
-          assertClose(
-            calligraphicWidth(tangent + Math.PI, n, pressure),
-            w,
-            tol,
-            "reversed",
-          );
-        },
-      ),
-    );
-  });
-
-  it("is widest ACROSS the nib and thinnest ALONG it", () => {
-    fc.assert(
-      fc.property(angleRad, nib, unit, (tangent, n, pressure) => {
-        const w = calligraphicWidth(tangent, n, pressure);
-        const across = calligraphicWidth(n.angle + Math.PI / 2, n, pressure);
-        const along = calligraphicWidth(n.angle, n, pressure);
-        const tol = 1e-9 * n.size;
-        assertTrue(
-          w <= across + tol && w >= along - tol,
-          `${along} ≤ ${w} ≤ ${across} fails`,
-        );
-      }),
-    );
-  });
-
-  it("a round nib (roundness 1) does not care about the angle at all", () => {
-    fc.assert(
-      fc.property(angleRad, angleRad, nib, unit, (t1, t2, n, pressure) => {
-        const round = { ...n, roundness: 1 };
-        assertClose(
-          calligraphicWidth(t1, round, pressure),
-          calligraphicWidth(t2, round, pressure),
-          1e-12 * n.size,
-        );
-      }),
-    );
-  });
-
-  it("more pressure is never thinner; full pressure is twice neutral (above the floor)", () => {
-    fc.assert(
-      fc.property(angleRad, nib, unit, unit, (tangent, n, p1, p2) => {
-        const lo = calligraphicWidth(tangent, n, Math.min(p1, p2));
-        const hi = calligraphicWidth(tangent, n, Math.max(p1, p2));
-        assertTrue(lo <= hi + 1e-12 * n.size, `${lo} → ${hi}`);
-        const neutral = calligraphicWidth(tangent, n, NEUTRAL_PRESSURE);
-        if (neutral > n.size * MIN_BRUSH_WIDTH_RATIO) {
-          assertClose(
-            calligraphicWidth(tangent, n, 1),
-            2 * neutral,
-            1e-9 * n.size,
-            "full pressure",
-          );
-        }
-      }),
-    );
-  });
-
-  it("clamps roundness to [0, 1], reads a non-finite roundness as round, and a bad size as no width", () => {
-    fc.assert(
-      fc.property(
-        angleRad,
-        nib,
-        unit,
-        real(0, 5),
-        (tangent, n, pressure, over) => {
-          const tol = 1e-12 * n.size;
-          assertClose(
-            calligraphicWidth(tangent, { ...n, roundness: 1 + over }, pressure),
-            calligraphicWidth(tangent, { ...n, roundness: 1 }, pressure),
-            tol,
-          );
-          assertClose(
-            calligraphicWidth(tangent, { ...n, roundness: -over }, pressure),
-            calligraphicWidth(tangent, { ...n, roundness: 0 }, pressure),
-            tol,
-          );
-          assertClose(
-            calligraphicWidth(
-              tangent,
-              { ...n, roundness: Number.NaN },
-              pressure,
-            ),
-            calligraphicWidth(tangent, { ...n, roundness: 1 }, pressure),
-            tol,
-          );
-          for (const bad of [0, -n.size, Number.NaN, Infinity]) {
-            expect(
-              calligraphicWidth(tangent, { ...n, size: bad }, pressure),
-            ).toBe(0);
-          }
-        },
-      ),
-    );
-  });
-});
-
-describe("brush — anchorTangentAngle (properties)", () => {
+describe("along-path — anchorTangentAngle (properties)", () => {
   const sameDirection = (a: number, b: number): boolean =>
     Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 1e-9;
 

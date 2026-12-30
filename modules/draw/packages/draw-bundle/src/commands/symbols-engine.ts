@@ -45,7 +45,6 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { resolveTargetPage } from "../target-page";
-import { pageOriginOf } from "../page-origin";
 import { hostHere } from "../open-document";
 
 /** One symbol as the engine's `symbols` collection lists it. */
@@ -235,53 +234,29 @@ export async function engineBreakSymbolLinks(
   return done ? instances.length : 0;
 }
 
-/** The write that returns one instance to the symbol's own size and
- *  angle at its current position (null when its transform is unread). */
-async function resetTransformOp(
-  host: BundleHost,
-  elementId: ElementId,
-): Promise<Mutation | null> {
-  const props = (await host.document.elementProperties(elementId)) as {
-    entries?: { path: string; value: unknown }[];
-  } | null;
-  const entry = props?.entries?.find((e) => e.path === "frameTransform");
-  const t = (entry?.value as { value?: unknown } | null | undefined)?.value;
-  const tx = Array.isArray(t) && typeof t[4] === "number" ? t[4] : null;
-  const ty = Array.isArray(t) && typeof t[5] === "number" ? t[5] : null;
-  if (tx === null || ty === null) return null;
-  return {
-    op: "setElementProperty",
-    args: {
-      elementId,
-      path: "frameTransform",
-      value: { type: "transform", value: [1, 0, 0, 1, tx, ty] },
-    },
-  } as Mutation;
-}
-
 /** RESET TRANSFORM — every selected instance back to its definition's own
- *  size and angle, where it is (its translation kept), one batch. */
-export async function engineResetSymbolTransforms(
+ *  size and angle, where it is. Answers how many. */
+export const engineResetSymbolTransforms = (
   host: BundleHost,
   label: string,
+): Promise<number> => replaced(host, label, { resetTransform: true });
+
+/** Change what the selected instances draw, or how (`replaceSymbol`, engine
+ *  ADR 1557), one undo step. */
+async function replaced(
+  host: BundleHost,
+  label: string,
+  change: { symbol?: string; resetTransform?: boolean },
 ): Promise<number> {
   host = hostHere(host);
-  const instances = instancesIn(host.selection.get());
-  if (instances.length === 0) {
+  const items = instancesIn(host.selection.get());
+  if (items.length === 0) {
     host.log.debug(`${label}: no symbol instance in the selection — no-op`);
     return 0;
   }
-  const ops: Mutation[] = [];
-  for (const elementId of instances) {
-    const reset = await resetTransformOp(host, elementId);
-    if (reset) ops.push(reset);
-  }
-  if (ops.length === 0) return 0;
-  const done = await run(host, label, {
-    op: "batch",
-    args: { ops },
-  } as Mutation);
-  return done ? ops.length : 0;
+  const args = { items, ...change };
+  const done = await run(host, label, { op: "replaceSymbol", args });
+  return done ? items.length : 0;
 }
 
 // ------------------------------------------------------------- WP6.8
@@ -337,8 +312,6 @@ export async function engineInstanceIds(
 export interface InstanceState {
   id: ElementId;
   pageId: string;
-  /** The page's origin in its spread (`../page-origin.ts`). */
-  pageOrigin: readonly [number, number];
   /** Definition space → page pt. */
   matrix: [number, number, number, number, number, number];
   /** The definition's box `[x0, y0, x1, y1]` in definition space. */
@@ -388,7 +361,6 @@ export async function readInstanceStates(
     out.push({
       id,
       pageId: g.pageId,
-      pageOrigin: pageOriginOf(g),
       matrix: [t[0]!, t[1]!, t[2]!, t[3]!, t[4]!, t[5]!],
       box: [left, top, right, bottom],
       tint:
@@ -405,61 +377,19 @@ export async function readInstanceStates(
   return out;
 }
 
-/** The stored (spread-space) transform of a page-space instance matrix. */
-export function storedInstanceTransform(
-  m: readonly number[],
-  pageOrigin: readonly [number, number],
-): [number, number, number, number, number, number] {
-  return [
-    m[0]!,
-    m[1]!,
-    m[2]!,
-    m[3]!,
-    m[4]! + pageOrigin[0],
-    m[5]! + pageOrigin[1],
-  ];
-}
-
-/** REPLACE SYMBOL — every selected instance draws `symbolId` from now on
- *  (its id, transform and overrides kept), one batch. Answers how many. */
-export async function engineReplaceSymbol(
+/** REPLACE SYMBOL — every selected instance draws `symbolId` from now on (its
+ *  id and overrides kept, and its transform unless `keepTransforms` is
+ *  false). Answers how many. */
+export const engineReplaceSymbol = (
   host: BundleHost,
   label: string,
   symbolId: string,
   options: { keepTransforms?: boolean } = {},
-): Promise<number> {
-  host = hostHere(host);
-  const instances = instancesIn(host.selection.get());
-  if (instances.length === 0) {
-    host.log.debug(`${label}: no symbol instance in the selection — no-op`);
-    return 0;
-  }
-  const ops: Mutation[] = instances.map(
-    (elementId) =>
-      ({
-        op: "setElementProperty",
-        args: {
-          elementId,
-          path: "symbolInstanceSymbol",
-          value: { type: "text", value: symbolId },
-        },
-      }) as Mutation,
-  );
-  // Direct Layout 24.03 — "Keep instance transforms" off: each instance
-  // also returns to the symbol's own size and angle where it stands, in
-  // the same batch (one undo step), as Reset transform does.
-  if (options.keepTransforms === false) {
-    for (const elementId of instances) {
-      const reset = await resetTransformOp(host, elementId);
-      if (reset) ops.push(reset);
-    }
-  }
-  const done = await run(host, label, {
-    op: "batch",
-    args: { ops },
-  } as Mutation);
-  return done ? instances.length : 0;
-}
+): Promise<number> =>
+  replaced(host, label, {
+    symbol: symbolId,
+    resetTransform: options.keepTransforms === false,
+  });
 
 /** SYMBOL OPTIONS — a symbol's name and its 9-slice guides (`null`
  *  removes them; absent keeps them), one undo step. */

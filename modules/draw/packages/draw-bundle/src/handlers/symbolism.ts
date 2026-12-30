@@ -18,21 +18,20 @@
 
 // THE SYMBOLISM TOOLS — the Symbol Sprayer, Shifter, Scruncher, Sizer,
 // Spinner, Stainer and Screener (WP6.8, draw ADR 365): one host-routed
-// shim over vector-tools' `SymbolismMachine`, the kind fixed per tool and
-// the brush read from the tool's own options (Illustrator's Symbolism
-// Tools Options: double-click the rail slot).
+// shim, the kind fixed per tool and the brush read from the tool's own
+// options (Illustrator's Symbolism Tools Options: double-click the rail
+// slot). The gesture records where the brush goes; what that does to the
+// instances, in the preview and on release, is the engine's.
 //
 //   hover  → the brush circle follows the pointer
-//   press  → the instances are read (the selection's on the page, or
-//            every instance on it with none selected) and the first step
-//            runs; while the button is held a DWELL timer keeps stepping
-//            the tools that act in place (Sprayer, Scruncher, Sizer,
-//            Stainer, Screener). Alt is Illustrator's inverse: the
+//   press  → the stroke begins, over the selected instances or every one
+//            of the page; while the button is held a DWELL timer rests
+//            the brush for the tools that act in place (Sprayer, Scruncher,
+//            Sizer, Stainer, Screener). Alt is Illustrator's inverse: the
 //            Sprayer removes what it sweeps, the Scruncher pushes, the
 //            Sizer shrinks, the Stainer and Screener take their effect off
-//   drag   → a step per sample; the changed and new instances' boxes are
-//            previewed with the brush
-//   release→ ONE batch (`commands/symbolism.ts`): one drag, one undo step
+//   drag   → the changed and new instances' boxes with the brush
+//   release→ one operation (`commands/symbolism.ts`): one undo step
 //   Escape → nothing is written
 //
 // The tools act on the engine's instances (`document.symbols@1`).
@@ -41,54 +40,31 @@ import type {
   BundleHost,
   CanvasPointerEvent,
   GestureHandler,
-  ToolPreviewShape,
 } from "@paged-media/plugin-api";
-import {
-  SYMBOLISM_DEFAULTS,
-  SymbolismMachine,
-  type SymbolismSnapshot,
-  type SymbolismToolKind,
-  type SymbolismToolOptions,
-} from "@paged-media/vector-tools";
+import { defineMessages, t } from "@paged-media/strings";
 
 import {
-  symbolBox,
-  symbolismScope,
-  writeSymbolism,
-  type SymbolismScope,
-} from "../commands/symbolism";
+  draw,
+  plannedOutlines,
+  outlineShapes,
+  sayRefused,
+} from "../commands/drawing";
 import {
-  createToolOptionsReader,
-  SYMBOLISM_OPTIONS,
-  type ToolOptionsReader,
-} from "../tool-options";
-import { ellipseShape, polyShape } from "./preview-shapes";
-import { serial } from "./serial";
+  symbolismMutation,
+  symbolismOptionsOf,
+  type SymbolismStroke,
+  type SymbolismToolKind,
+} from "../commands/symbolism";
+import { currentSymbol, instancesIn } from "../commands/symbols-engine";
 import { hostHere } from "../open-document";
+import { createToolOptionsReader, SYMBOLISM_OPTIONS } from "../tool-options";
+import { ellipseShape } from "./preview-shapes";
+import { serial } from "./serial";
+
+const M = defineMessages("draw.symbolism", { spray: "place the symbols" });
 
 /** The dwell step interval (ms). */
 export const SYMBOLISM_DWELL_MS = 80;
-
-/** The machine options a tool's reader holds now. */
-export function symbolismOptionsOf(
-  kind: SymbolismToolKind,
-  r: ToolOptionsReader,
-): SymbolismToolOptions {
-  const has = (key: string) =>
-    SYMBOLISM_OPTIONS[kind].fields.some((f) => f.key === key);
-  const num = (key: string, d: number) => (has(key) ? r.number(key) : d);
-  return {
-    ...SYMBOLISM_DEFAULTS,
-    kind,
-    diameter: r.number("diameter"),
-    intensity: r.number("intensity"),
-    density: num("density", SYMBOLISM_DEFAULTS.density),
-    sizeScatter: num("sizeScatter", 0),
-    rotationScatter: num("rotationScatter", 0),
-    followDrag: has("orientation") && r.select("orientation") === "drag",
-    color: [num("red", 255) / 255, num("green", 0) / 255, num("blue", 0) / 255],
-  };
-}
 
 const DWELLS: ReadonlySet<SymbolismToolKind> = new Set([
   "sprayer",
@@ -110,8 +86,10 @@ export function createSymbolismHandler(
   const dwellMs = hooks.dwellMs ?? SYMBOLISM_DWELL_MS;
   const reader = createToolOptionsReader(SYMBOLISM_OPTIONS[kind]);
   const queue = serial(host, `symbolism ${kind}`);
-  let machine: SymbolismMachine | null = null;
-  let scope: SymbolismScope | null = null;
+  let stroke: SymbolismStroke | null = null;
+  let options = symbolismOptionsOf(kind, reader);
+  /** How much of the line is drawn; only the newest is. */
+  let drawn = 0;
   let timer: ReturnType<typeof setInterval> | null = null;
   /** The document of the last press, and whether the tool was put away
    *  since: a stroke the queue is still at work on lands in its own
@@ -126,45 +104,43 @@ export function createSymbolismHandler(
 
   const reset = () => {
     stopTimer();
-    machine = null;
-    scope = null;
+    stroke = null;
+    drawn = 0;
     host.overlay.setToolPreviews(null);
   };
 
-  const draw = (snap: SymbolismSnapshot, page: string) => {
-    if (away) return;
-    const shapes: ToolPreviewShape[] = [];
-    for (const q of snap.quads)
-      shapes.push(polyShape(page, q, { close: true, dashed: true }));
-    for (const q of snap.removing)
-      shapes.push(polyShape(page, q, { close: true }));
-    if (snap.brush)
-      shapes.push(
-        ellipseShape(
-          page,
-          snap.brush.center,
-          snap.brush.diameter / 2,
-          snap.brush.diameter / 2,
-        ),
-      );
-    host.overlay.setToolPreviews(shapes.length ? shapes : null);
+  const brushAt = (page: string, at: [number, number]) => {
+    const d = reader.number("diameter");
+    return ellipseShape(page, at, d / 2, d / 2);
   };
 
-  const sync = async (snap: SymbolismSnapshot) => {
-    if (!snap.active) {
-      const owned = scope;
-      const commit = snap.commit;
-      reset();
-      // The write is its own statement: inside `hooks.onCommit?.(…)` it
-      // would be skipped whenever no hook is given (the live tool).
-      const applied =
-        commit && owned
-          ? await writeSymbolism(here, kind, owned, commit)
-          : false;
-      hooks.onCommit?.(applied);
-      return;
+  const preview = async () => {
+    if (!stroke || away || stroke.line.length === drawn) return;
+    const { page, line, alt } = stroke;
+    drawn = line.length;
+    const asked = symbolismMutation(kind, options, stroke);
+    const outlines = asked ? await plannedOutlines(here, asked, page) : [];
+    if (!stroke || away) return;
+    // What goes is drawn solid.
+    const goes = kind === "sprayer" && alt;
+    host.overlay.setToolPreviews([
+      ...outlines.flatMap((o) => outlineShapes(page, o, !goes)),
+      brushAt(page, line[line.length - 1]!),
+    ]);
+  };
+
+  const commit = async () => {
+    const asked = stroke && symbolismMutation(kind, options, stroke);
+    reset();
+    if (!asked) return;
+    const done = await draw(here, asked);
+    if (!done.done) {
+      // A brush over no instance is no mistake worth a notice.
+      if (asked.op === "spraySymbol")
+        sayRefused(here, kind, t(M.spray), done.why);
+      else here.log.info(`${kind}: ${done.why}`);
     }
-    if (scope) draw(snap, scope.pageId);
+    hooks.onCommit?.(done.done);
   };
 
   return {
@@ -181,67 +157,62 @@ export function createSymbolismHandler(
       if (e.button !== 0 || !e.pageId || !e.pagePoint) return;
       here = hostHere(host);
       const page = e.pageId;
-      const point = e.pagePoint;
+      const [x, y] = e.pagePoint;
       const alt = e.modifiers.alt;
       queue.run(async () => {
-        scope = await symbolismScope(here, page);
-        if (kind === "sprayer" && !scope.symbol) {
-          host.log.warn(
+        const symbol =
+          kind === "sprayer" ? ((await currentSymbol(here))?.id ?? null) : null;
+        if (kind === "sprayer" && !symbol && !alt) {
+          here.log.warn(
             "Symbol Sprayer: the document has no symbol — define one first",
           );
-          scope = null;
           return;
         }
-        machine = new SymbolismMachine({
-          options: symbolismOptionsOf(kind, reader),
-          targets: scope.targets,
-          ...(scope.symbol ? { sprayBox: symbolBox(scope.symbol) } : {}),
-        });
-        await sync(machine.handle({ type: "down", point, alt }));
-        if (DWELLS.has(kind) && machine && dwellMs > 0 && !away) {
+        const items = instancesIn(here.selection.get());
+        options = symbolismOptionsOf(kind, reader);
+        stroke = { page, line: [[x, y]], items, symbol, alt };
+        if (DWELLS.has(kind) && dwellMs > 0 && !away) {
           stopTimer();
           timer = setInterval(() => {
-            queue.run(async () => {
-              if (machine) await sync(machine.handle({ type: "tick" }));
+            queue.run(() => {
+              const line = stroke?.line;
+              if (line) line.push(line[line.length - 1]!);
             });
+            queue.run(preview);
           }, dwellMs);
         }
       });
+      queue.run(preview);
     },
     onPointerMove(e: CanvasPointerEvent) {
       if (!e.pageId || !e.pagePoint) return;
       const page = e.pageId;
-      const point = e.pagePoint;
-      const alt = e.modifiers.alt;
-      queue.run(async () => {
-        if (machine && scope && page === scope.pageId) {
-          await sync(machine.handle({ type: "move", point, alt }));
-          return;
-        }
-        if (machine || away) return;
-        // Hover: just the brush.
-        const d = reader.number("diameter");
-        host.overlay.setToolPreviews([ellipseShape(page, point, d / 2, d / 2)]);
+      const [x, y] = e.pagePoint;
+      queue.run(() => {
+        if (stroke?.page === page) stroke.line.push([x, y]);
+        else if (!stroke && !away)
+          host.overlay.setToolPreviews([brushAt(page, [x, y])]);
       });
+      queue.run(preview);
     },
     onPointerUp(e: CanvasPointerEvent) {
       stopTimer();
       queue.run(async () => {
         stopTimer();
-        if (!machine) return;
-        const p = scope && e.pageId === scope.pageId ? e.pagePoint : null;
-        await sync(
-          p
-            ? machine.handle({ type: "up", point: p })
-            : machine.handle({ type: "key", key: "Escape" }),
-        );
+        if (!stroke) return;
+        if (e.pageId !== stroke.page || !e.pagePoint) return reset();
+        // The release point is the drag's last sample.
+        const [x, y] = e.pagePoint;
+        const last = stroke.line[stroke.line.length - 1]!;
+        if (x !== last[0] || y !== last[1]) stroke.line.push([x, y]);
+        await commit();
       });
     },
     onKey(e) {
       if (e.key !== "Escape") return;
       stopTimer();
-      queue.run(async () => {
-        if (machine) await sync(machine.handle({ type: "key", key: "Escape" }));
+      queue.run(() => {
+        if (stroke) reset();
       });
     },
   };

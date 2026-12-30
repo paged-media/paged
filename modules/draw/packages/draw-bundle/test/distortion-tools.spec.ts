@@ -17,18 +17,17 @@
  */
 
 // THE DISTORTION TOOLS through the gesture DSL, over the fake document
-// of `commands/unit-kit.ts` (no engine): what each tool's gesture SENDS —
-// ONE batch, ONE undo step that one undo takes back — and that Escape
-// mid-gesture sends nothing. The engine-backed versions are
+// of `commands/unit-kit.ts` (no engine): the one operation each tool's gesture
+// asks the engine for, and that Escape mid-gesture asks for none. The
+// engine-backed versions are
 // `test/headless/distortion-tools.spec.ts`.
 // [plugin-draw.distortion-tools]
 
-import { beforeAll, describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
 
-import { bootWarpKernel } from "../src/warp-kernel";
 import { rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
 import { gridReply } from "./recipe-records";
 
@@ -47,11 +46,6 @@ async function arm(r: UnitRig, g: GestureDsl, tool: string): Promise<void> {
   r.reset();
 }
 
-const paths = (ms: Mutation[]) =>
-  ms
-    .filter((m) => m.op === "setElementProperty")
-    .map((m) => (m as { args: { path: string } }).args.path);
-
 /** A drag sampled slowly so every queued sample resolves. */
 function slowDrag(
   g: GestureDsl,
@@ -68,12 +62,6 @@ function slowDrag(
       ])
       .settle();
   return q.up(to).settle();
-}
-
-async function oneUndoStep(r: UnitRig, before: string): Promise<void> {
-  expect(r.steps(), "one gesture, one undo step").toBe(1);
-  await r.undo();
-  expect(r.picture(), "one undo restores the document").toBe(before);
 }
 
 async function escapeSendsNothing(
@@ -96,12 +84,6 @@ async function escapeSendsNothing(
   expect(r.sent(), `${tool}: Escape mid-gesture committed`).toEqual([]);
 }
 
-// Liquify and Puppet Warp run on paged-warp in the draw wasm: boot it
-// once before the gestures, so a drag does not race the first compile.
-beforeAll(async () => {
-  await bootWarpKernel();
-}, 60_000);
-
 describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tools]", () => {
   const liquify = async (
     tool: string,
@@ -110,41 +92,39 @@ describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tool
   ) => {
     const { r, g } = rig([A]);
     await arm(r, g, `${T}.${tool}`);
-    const before = r.picture();
     await slowDrag(g, from, to);
     await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(r.sent()[0]!.op).toBe("batch");
-    expect(paths(r.leaves())).toEqual(["framePath", "frameBounds"]);
-    await oneUndoStep(r, before);
+    expect(r.sent()).toMatchObject([
+      { op: "liquifyPaths", args: { items: [A], kind: tool } },
+    ]);
     await escapeSendsNothing(`${T}.${tool}`, [A], from, to);
   };
 
-  it("Warp: a drag over the square's edge bends it in ONE framePath batch, one undo step", async () => {
+  it("Warp: one operation", async () => {
     covers("tool:media.paged.draw.tool.warp");
     await liquify("warp", [200, 100], [200, 140]);
   });
-  it("Twirl: a press on the square twirls it, one undo step", async () => {
+  it("Twirl: one operation", async () => {
     covers("tool:media.paged.draw.tool.twirl");
     await liquify("twirl", [300, 200], [300, 210]);
   });
-  it("Pucker: one batch, one undo step", async () => {
+  it("Pucker: one operation", async () => {
     covers("tool:media.paged.draw.tool.pucker");
     await liquify("pucker", [300, 200], [300, 205]);
   });
-  it("Bloat: one batch, one undo step", async () => {
+  it("Bloat: one operation", async () => {
     covers("tool:media.paged.draw.tool.bloat");
     await liquify("bloat", [300, 200], [300, 205]);
   });
-  it("Scallop: one batch, one undo step", async () => {
+  it("Scallop: one operation", async () => {
     covers("tool:media.paged.draw.tool.scallop");
     await liquify("scallop", [300, 200], [300, 205]);
   });
-  it("Crystallize: one batch, one undo step", async () => {
+  it("Crystallize: one operation", async () => {
     covers("tool:media.paged.draw.tool.crystallize");
     await liquify("crystallize", [300, 200], [300, 205]);
   });
-  it("Wrinkle: one batch, one undo step", async () => {
+  it("Wrinkle: one operation", async () => {
     covers("tool:media.paged.draw.tool.wrinkle");
     await liquify("wrinkle", [200, 100], [210, 100]);
   });
@@ -158,16 +138,15 @@ describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tool
 });
 
 describe("Puppet Warp through the gesture DSL [plugin-draw.distortion-tools]", () => {
-  it("dragging on the selection's mesh pins and bends it: ONE batch, one undo step; Escape sends nothing", async () => {
+  it("dragging on the selection's mesh pins and bends it: one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.puppetWarp");
     const { r, g } = rig([A]);
     await arm(r, g, `${T}.puppetWarp`);
-    const before = r.picture();
     await slowDrag(g, [290, 110], [330, 60]);
     await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(paths(r.leaves())).toEqual(["framePath", "frameBounds"]);
-    await oneUndoStep(r, before);
+    expect(r.sent()).toMatchObject([
+      { op: "puppetWarp", args: { items: [A] } },
+    ]);
     await escapeSendsNothing(`${T}.puppetWarp`, [A], [290, 110], [330, 60]);
   });
 

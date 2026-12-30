@@ -130,7 +130,7 @@ export function withoutAppearanceMigration(h: HeadlessHost): HeadlessHost {
   const doc = hostHere(h.host).document;
   const mutate = doc.mutate.bind(doc);
   (doc as { mutate: typeof doc.mutate }).mutate = (mutation, options) =>
-    options?.label === "Migrate appearances"
+    (mutation as { op?: string }).op === "convertAppearances"
       ? Promise.resolve({
           applied: false,
           error: { kind: "refused", message: "held off by the spec" },

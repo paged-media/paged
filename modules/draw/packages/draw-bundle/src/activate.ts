@@ -111,10 +111,6 @@ import {
 import { installSymbolMigration } from "./commands/symbols-migrate";
 import { installAppearanceMigration } from "./commands/appearance-migrate";
 import {
-  contributeGraphicStyleLibraryCommands,
-  GRAPHIC_STYLE_LIBRARY_COMMAND_IDS,
-} from "./commands/graphic-styles-native";
-import {
   contributeLivePaintCommands,
   LIVE_PAINT_COMMAND_IDS,
 } from "./commands/live-paint-commands";
@@ -445,17 +441,10 @@ export function activate(host: BundleHost): BundleHandle {
   // every host draws several fills and strokes natively
   // (`document.appearance@1`) and IDML export bakes them; a legacy bake
   // in an old document is released when it opens (appearance-migrate.ts).
-  // Illustrator Phase 2 — GRAPHIC STYLES (save / apply / redefine /
-  // break link / rename / delete). The library is a document-resident
-  // container part (`host.parts`, declared in contributes.partTypes) and
-  // the LINK is a reference on the element's own metadata envelope; a
-  // direct appearance edit marks the object OVERRIDDEN without breaking
-  // the link, and a redefine overwrites it. See commands/graphic-styles.ts
-  // for the persistence shape, the kind projection and the honest limits.
+  // GRAPHIC STYLES (save, apply, redefine, break link, rename, delete,
+  // import, export, merge): a named look objects follow, kept by the engine
+  // (engine ADR 1559).
   const graphicStyleCommandsSub = contributeGraphicStyleCommands(host);
-  // WP6.3 (draw ADR 367) — the library's import / export / merge.
-  const graphicStyleLibraryCommandsSub =
-    contributeGraphicStyleLibraryCommands(host);
   // Illustrator Phase 2 (§16.1) — SYMBOLS v0 (define / place / redefine /
   // break link / reset transform / rename / delete). Core has NO symbol
   // or instance model and IDML has no such primitive, and there is no
@@ -534,7 +523,7 @@ export function activate(host: BundleHost): BundleHandle {
   // Illustrator Phase 2 (last row) — IMAGE TRACE v0. The one capability
   // in this repo whose kernel is computer vision rather than path
   // algebra, so it is the one that ships a Rust/wasm artifact
-  // (crates/draw-trace + crates/trace-js over `visioncortex`, declared in
+  // (paged-trace + crates/trace-js over `visioncortex`, declared in
   // the manifest under capabilities.wasm[]). Pixels arrive through the
   // C-5 placed-asset door; holes come out as COMPOUND paths through
   // vector-geometry's `makeCompoundTable`, because the engine fills
@@ -634,7 +623,6 @@ export function activate(host: BundleHost): BundleHandle {
         PATTERN_COMMAND_IDS.length +
         REPEAT_COMMAND_IDS.length +
         GRAPHIC_STYLES_COMMAND_IDS.length +
-        GRAPHIC_STYLE_LIBRARY_COMMAND_IDS.length +
         SYMBOLS_COMMAND_IDS.length +
         LIVE_PAINT_COMMAND_IDS.length +
         TEXT_ON_PATH_COMMAND_IDS.length +
@@ -712,7 +700,6 @@ export function activate(host: BundleHost): BundleHandle {
       symbolMigrationSub.dispose();
       appearanceMigrationSub.dispose();
       graphicStyleCommandsSub.dispose();
-      graphicStyleLibraryCommandsSub.dispose();
       repeatCommandsSub.dispose();
       patternCommandsSub.dispose();
       compoundPathCommandsSub.dispose();

@@ -49,7 +49,7 @@ fn two(m: &mut CanvasModel) -> Vec<ElementId> {
 }
 
 /// A filled and outlined hexagon.
-fn hexagon(m: &mut CanvasModel) -> ElementId {
+pub(super) fn hexagon(m: &mut CanvasModel) -> ElementId {
     let color = some_color(m);
     m.apply_mutation(&Mutation::SetDocumentDefaults {
         fill_color: Some(color.clone()),

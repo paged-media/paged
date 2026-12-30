@@ -37,7 +37,6 @@ import {
   drawBundle,
   recipesOfKind,
 } from "../../src";
-import * as graphicStyles from "../../src/commands/graphic-styles";
 import * as symbols from "../../src/commands/symbols";
 import { checkRecipes } from "../../src/recipe-health";
 import { RECIPE_VERSIONS } from "../../src/recipe-store";
@@ -124,8 +123,7 @@ describe("the settings go with the artwork", () => {
 
 it("the store knows every library's version", () => {
   expect(RECIPE_VERSIONS).toEqual({
-    [graphicStyles.GRAPHIC_STYLES_PART]:
-      graphicStyles.GRAPHIC_STYLES_LIBRARY_VERSION_NATIVE,
+    "graphic-styles.json": 2,
     [symbols.SYMBOLS_PART]: symbols.SYMBOLS_LIBRARY_VERSION,
     "live-paint.json": 2,
     "pattern.json": 1,

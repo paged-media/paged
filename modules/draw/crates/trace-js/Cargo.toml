@@ -16,10 +16,12 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [dependencies]
-draw-trace = { path = "../draw-trace" }
+paged-trace = { workspace = true }
 # DXF interchange and the SVG paint reader (draw ADR 364).
 draw-dxf = { path = "../draw-dxf" }
 paged-svg = { workspace = true }
+# The colour rules of Recolor artwork, for an SVG (engine ADR 1558).
+paged-color = { workspace = true }
 # Puppet Warp and Liquify for the vector tools (one implementation with the
 # raster warps).
 paged-warp = { workspace = true }

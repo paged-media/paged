@@ -28,7 +28,7 @@ import { describe, expect, it } from "bun:test";
 import type { ElementId } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import { openEl, rectEl, unitRig, type FakeElement } from "./unit-kit";
+import { openEl, PAGE, rectEl, unitRig, type FakeElement } from "./unit-kit";
 
 const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
@@ -91,31 +91,30 @@ describe("paged.draw commands, no engine — compound paths", () => {
 });
 
 describe("paged.draw commands, no engine — inserted shapes", () => {
-  const inserts = async (id: string, paths: number) => {
+  const inserts = async (op: string) => {
     const r = rig([]);
-    await r.run(id);
-    expect(r.steps()).toBe(1);
-    expect(r.leaves().filter((m) => m.op === "insertPath")).toHaveLength(paths);
+    await r.run(`${C}.${op}`);
+    expect(r.sent()).toMatchObject([{ op, args: { page: PAGE } }]);
   };
 
-  it("Insert arc inserts one open path in one write", async () => {
+  it("Insert arc is one operation", async () => {
     covers("command:media.paged.draw.command.insertArc");
-    await inserts(`${C}.insertArc`, 1);
+    await inserts("insertArc");
   });
 
-  it("Insert spiral inserts one open path in one write", async () => {
+  it("Insert spiral is one operation", async () => {
     covers("command:media.paged.draw.command.insertSpiral");
-    await inserts(`${C}.insertSpiral`, 1);
+    await inserts("insertSpiral");
   });
 
-  it("Insert rectangular grid inserts its frame and dividers in ONE batch", async () => {
+  it("Insert rectangular grid is one operation", async () => {
     covers("command:media.paged.draw.command.insertRectGrid");
-    await inserts(`${C}.insertRectGrid`, 10);
+    await inserts("insertRectGrid");
   });
 
-  it("Insert polar grid inserts its rings and dividers in ONE batch", async () => {
+  it("Insert polar grid is one operation", async () => {
     covers("command:media.paged.draw.command.insertPolarGrid");
-    await inserts(`${C}.insertPolarGrid`, 9);
+    await inserts("insertPolarGrid");
   });
 });
 
@@ -158,10 +157,22 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
   const S = (id: string) => ({ kind: "polygon", id }) as ElementId;
   const R = (id: string) => ({ kind: "rectangle", id }) as ElementId;
   const env = (data: Record<string, unknown>) => ({ v: 1, data });
-  const stack = {
-    fills: [{ color: "Color/Red", tint: 100 }],
+  /** How the items are painted, as the engine answers it. */
+  const painted = (item: ElementId, look: string, style?: string) => ({
+    item,
+    fills: [],
     strokes: [],
-  };
+    look,
+    ...(style ? { style } : {}),
+  });
+  const appearances = [
+    painted(S("p1"), "half"),
+    painted(S("p2"), "half"),
+    painted(S("p3"), "plain"),
+    painted(S("p4"), "plain"),
+    painted(R("r1"), "red", "gs-1"),
+    painted(R("r2"), "red", "gs-1"),
+  ];
   /** Six squares and an oval-ish rectangle, varied one property at a time. */
   const many = (): FakeElement[] => [
     rectEl("polygon", "p1", [0, 0, 10, 10], {
@@ -182,11 +193,9 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     }),
     {
       ...rectEl("rectangle", "r1", [0, 40, 10, 50]),
-      meta: env({ graphicStyle: { id: "gs-1", rev: "x" }, appearance: stack }),
     },
     {
       ...rectEl("rectangle", "r2", [20, 40, 30, 50]),
-      meta: env({ graphicStyle: { id: "gs-1", rev: "y" }, appearance: stack }),
     },
     {
       ...rectEl("polygon", "s1", [0, 80, 10, 90]),
@@ -208,7 +217,18 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     },
   ];
   const run = async (id: string, selection: ElementId[]) => {
-    const r = unitRig(many(), { selection });
+    const r = unitRig(many(), {
+      selection,
+      reply: (m) => {
+        const q = m.payload as { kind: string; items?: ElementId[] };
+        if (m.kind !== "requestLookup" || q.kind !== "appearances") return;
+        const asked = new Set((q.items ?? []).map((i) => String(i.id)));
+        const answer = appearances.filter(
+          (row) => asked.size === 0 || asked.has(String(row.item.id)),
+        );
+        return { kind: "lookup", payload: { kind: q.kind, answer } } as never;
+      },
+    });
     await r.run(`${C}.${id}`);
     expect(r.sent()).toEqual([]);
     expect(r.steps()).toBe(0);
@@ -227,13 +247,10 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     expect(await run("selectSameBlendMode", [S("p3")])).toEqual(["p3", "p4"]);
   });
 
-  it("Select same appearance: the stack AND the base paint must agree", async () => {
+  it("Select same appearance follows the look the engine names", async () => {
     covers("command:media.paged.draw.command.selectSameAppearance");
-    // r1 and r2 carry the same stack over the same base paint.
     expect(await run("selectSameAppearance", [R("r1")])).toEqual(["r1", "r2"]);
-    // p3 and p4 differ only in how Normal is spelled: one appearance.
     expect(await run("selectSameAppearance", [S("p3")])).toEqual(["p3", "p4"]);
-    // p1 and p2 agree on paint, opacity and (case-blind) mode, no stack.
     expect(await run("selectSameAppearance", [S("p1")])).toEqual(["p1", "p2"]);
   });
 

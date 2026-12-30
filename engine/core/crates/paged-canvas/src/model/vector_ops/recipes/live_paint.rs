@@ -47,14 +47,12 @@ use crate::lookup::{
     LivePaintChange, LivePaintEdge, LivePaintFace, LivePaintFacts, LivePaintGap, LivePaintInfo,
     LivePaintQuestion, LivePaintTarget, PaintedEdge, PaintedFace,
 };
-use crate::model::vector_ops::{invert, is_shape, leaves, narrow, outline};
+use crate::model::vector_ops::{invert, is_shape, leaves, narrow, outline, BLACK};
 use crate::model::CanvasModel;
 use crate::PageId;
 
 /// How near a point is to be to an edge to name it, in points.
 const NEAR: f64 = 6.0;
-
-const BLACK: &str = "Color/Black";
 
 /// A painted region of the record.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

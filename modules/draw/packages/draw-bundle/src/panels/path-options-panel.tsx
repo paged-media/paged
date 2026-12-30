@@ -62,7 +62,7 @@ import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
 import * as React from "react";
 
 import { INSERT_SHAPE_LIMITS } from "../commands/insert-shapes";
-import { FLARE_MAX_RAYS, FLARE_MAX_RINGS } from "@paged-media/vector-geometry";
+import { FLARE_LIMITS } from "../commands/star-flare";
 import { MAX_STROKE_WEIGHT_TOLERANCE } from "../commands/select-same";
 import { MAX_RASTERIZE_PPI, MIN_RASTERIZE_PPI } from "../commands/rasterize";
 import {
@@ -731,12 +731,12 @@ export function makePathOptionsPanel(host: BundleHost): {
               })}
               {numberRow("flare", "rays", s.t(M.rays), {
                 min: 0,
-                max: FLARE_MAX_RAYS,
+                max: FLARE_LIMITS.rays,
               })}
               {numberRow("flare", "rayLength", s.t(M.rayLength), { min: 0 })}
               {numberRow("flare", "rings", s.t(M.rings), {
                 min: 0,
-                max: FLARE_MAX_RINGS,
+                max: FLARE_LIMITS.rings,
               })}
               {numberRow("flare", "ringRadius", s.t(M.ringRadius), { min: 0 })}
               {numberRow("flare", "endX", s.t(M.endX))}

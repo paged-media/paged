@@ -17,17 +17,16 @@
  */
 
 // THE SYMBOLISM TOOLS and the 9-SLICE GUIDES tool through the gesture DSL
-// (WP6.8, ADR 365), over the fake document of `commands/unit-kit.ts` in
-// its engine-symbols mode (instances with a transform, the `symbols`
-// collection): what each tool's drag SENDS — ONE batch of the ops it
-// owns — and that Escape mid-drag sends nothing; Replace Symbol and
-// Symbol Options as commands; and every tool option reaching the tool.
+// (WP6.8, ADR 365), over the fake document of `commands/unit-kit.ts`: the one
+// operation each tool's drag asks the engine for, and that Escape mid-drag
+// asks for none; Replace Symbol and Symbol Options as commands; and every tool
+// option reaching the tool.
 // The engine-backed versions are `test/headless/symbolism-tools.spec.ts`.
 // [plugin-draw.symbols]
 
 import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
 
 import {
@@ -35,7 +34,7 @@ import {
   SYMBOLISM_OPTIONS,
   type ToolOptionsDef,
 } from "../src";
-import { symbolismOptionsOf } from "../src/handlers/symbolism";
+import { symbolismOptionsOf } from "../src/commands/symbolism";
 import { unitRig, type FakeElement, type UnitRig } from "./commands/unit-kit";
 
 const T = "media.paged.draw.tool";
@@ -93,15 +92,6 @@ async function arm(r: UnitRig, g: GestureDsl, tool: string): Promise<void> {
   r.reset();
 }
 
-const ops = (ms: Mutation[]) => [...new Set(ms.map((m) => m.op))];
-const paths = (ms: Mutation[]) => [
-  ...new Set(
-    ms
-      .filter((m) => m.op === "setElementProperty")
-      .map((m) => (m as { args: { path: string } }).args.path),
-  ),
-];
-
 function slowDrag(
   g: GestureDsl,
   from: [number, number],
@@ -134,67 +124,56 @@ async function escapeSendsNothing(tool: string) {
   expect(r.sent(), `${tool}: Escape mid-drag committed`).toEqual([]);
 }
 
-/** One drag over the instance at (100, 100): ONE batch of `wantOps`
- *  (and, for a modifier, of `wantPath`), touching the near instance only. */
-async function drag(tool: string, wantOps: string[], wantPath?: string) {
+/** One drag asks for one operation, `want`, along the line it took. */
+async function drag(tool: string, want: object) {
   const { r, g } = rig();
   await arm(r, g, tool);
   await slowDrag(g, [100, 100], [112, 108]);
   await g.settle();
   expect(r.sent()).toHaveLength(1);
-  expect(r.sent()[0]!.op).toBe("batch");
-  expect(ops(r.leaves())).toEqual(wantOps);
-  if (wantPath) {
-    expect(paths(r.leaves())).toEqual([wantPath]);
-    // The far instance at (400, 400) was never under the brush.
-    expect(
-      r
-        .leaves()
-        .map((m) => (m as { args: { elementId?: ElementId } }).args.elementId)
-        .every((e) => e?.id === "i1"),
-    ).toBe(true);
-  }
+  expect(r.sent()[0]).toMatchObject(want);
+  const { line } = (r.sent()[0] as { args: { line: number[][] } }).args;
+  expect([line[0], line.at(-1)]).toEqual([
+    [100, 100],
+    [112, 108],
+  ]);
   await escapeSendsNothing(tool);
 }
+const brushed = (brush: string) => ({ op: "brushSymbols", args: { brush } });
 
 describe("the Symbolism tools through the gesture DSL [plugin-draw.symbols]", () => {
-  it("the Symbol Sprayer: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Sprayer: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolSprayer");
-    await drag(`${T}.symbolSprayer`, ["placeSymbolInstance"]);
+    await drag(`${T}.symbolSprayer`, {
+      op: "spraySymbol",
+      args: { symbol: SYM },
+    });
   });
-  it("the Symbol Shifter: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Shifter: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolShifter");
-    await drag(`${T}.symbolShifter`, ["setElementProperty"], "frameTransform");
+    await drag(`${T}.symbolShifter`, brushed("shift"));
   });
-  it("the Symbol Scruncher: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Scruncher: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolScruncher");
-    await drag(
-      `${T}.symbolScruncher`,
-      ["setElementProperty"],
-      "frameTransform",
-    );
+    await drag(`${T}.symbolScruncher`, brushed("scrunch"));
   });
-  it("the Symbol Sizer: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Sizer: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolSizer");
-    await drag(`${T}.symbolSizer`, ["setElementProperty"], "frameTransform");
+    await drag(`${T}.symbolSizer`, brushed("size"));
   });
-  it("the Symbol Spinner: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Spinner: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolSpinner");
-    await drag(`${T}.symbolSpinner`, ["setElementProperty"], "frameTransform");
+    await drag(`${T}.symbolSpinner`, brushed("spin"));
   });
-  it("the Symbol Stainer: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Stainer: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolStainer");
-    await drag(
-      `${T}.symbolStainer`,
-      ["setElementProperty"],
-      "symbolInstanceTint",
-    );
+    await drag(`${T}.symbolStainer`, brushed("stain"));
   });
-  it("the Symbol Screener: one drag is one batch; Escape sends nothing", async () => {
+  it("the Symbol Screener: one drag is one operation; Escape sends nothing", async () => {
     covers("tool:media.paged.draw.tool.symbolScreener");
-    await drag(`${T}.symbolScreener`, ["setElementProperty"], "frameOpacity");
+    await drag(`${T}.symbolScreener`, brushed("screen"));
   });
-  it("the Sprayer with Alt deletes the instances it sweeps, in one batch", async () => {
+  it("the Sprayer with Alt takes away the instances it sweeps", async () => {
     const { r, g } = rig();
     await arm(r, g, `${T}.symbolSprayer`);
     await g
@@ -205,10 +184,7 @@ describe("the Symbolism tools through the gesture DSL [plugin-draw.symbols]", ()
       .up([104, 100], { mods: ["alt"] })
       .settle();
     await g.settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(r.leaves()).toEqual([
-      { op: "deleteFrame", args: { frameId: "i1" } },
-    ]);
+    expect(r.sent()).toMatchObject([brushed("remove")]);
   });
 
   it("the 9-Slice Guides tool drags a guide of the selected instance's symbol: one redefineSymbol", async () => {
@@ -235,22 +211,14 @@ describe("the Symbolism tools through the gesture DSL [plugin-draw.symbols]", ()
 });
 
 describe("Replace Symbol and Symbol Options as commands [plugin-draw.symbols]", () => {
-  it("replaceSymbol: the selected instances draw the named symbol, one batch", async () => {
+  it("replaceSymbol: one operation for the selected instances", async () => {
     covers("command:media.paged.draw.command.replaceSymbol");
     const { r } = rig([I1]);
     r.reset();
     await r.run(`${C}.replaceSymbol`, { symbolId: "Symbol/s2" });
-    expect(r.leaves()).toEqual([
-      {
-        op: "setElementProperty",
-        args: {
-          elementId: I1,
-          path: "symbolInstanceSymbol",
-          value: { type: "text", value: "Symbol/s2" },
-        },
-      },
+    expect(r.sent()).toMatchObject([
+      { op: "replaceSymbol", args: { items: [I1], symbol: "Symbol/s2" } },
     ]);
-    expect(r.sent()).toHaveLength(1);
   });
 
   it("symbolOptions: values apply in one redefineSymbol; bare, it raises the Symbols panel", async () => {

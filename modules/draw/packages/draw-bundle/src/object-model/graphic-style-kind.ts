@@ -16,55 +16,30 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// `graphicStyle` — one entry of the graphic-style LIBRARY (ADR 323).
-//
-// PLUGIN STATE, written with the label-hash pattern (src/recipe-store.ts):
-// the new library in a content-addressed part + the document label in
-// the registry's ONE commit. Illustrator's semantics ride along in the
-// SAME commit: editing a style RE-APPLIES it to every linked element
-// (`applyGraphicStyleBatchFor` per follower — base paint, bake, stamp),
-// overrides included (commands/graphic-styles.ts decision 2), and
-// deleting one unlinks every follower first. So "change the style" and
-// "the page follows" are one undo step, where the commands pay one per
-// element plus an unundoable library write.
-//
-// The BASE paint follows the top layers (the bake rule): a write is
-// projected with the full rectangle vocabulary, exactly as Save reads a
-// rectangle, so `baseStroke*` of a style with strokes is its top stroke.
+// `graphicStyle` — one graphic style of the document (ADR 323). The lookup
+// `graphicStyles` answers it and the engine's operations write it (engine ADR
+// 1559): a new look reaches every object that follows the style in the same
+// undo step, objects changed directly too, and deleting one lets them keep
+// their look. `fills` and `strokes` are the whole look, the object's own fill
+// and stroke the last of each; `baseFill`, `baseStroke` and the rest are those
+// own ones.
 
 import type {
   BundleHost,
-  MutationInput,
+  FillPaint,
+  GraphicLook,
+  GraphicStyleInfo,
+  Mutation,
   ObjectKindContribution,
   ObjectOp,
   ObjectValue,
   PropertySchema,
+  StrokePaint,
 } from "@paged-media/plugin-api";
 
-import type { FillLayer, StrokeLayer } from "../commands/appearance";
-import { stampDrawMetadata } from "../commands/draw-metadata";
-import {
-  GRAPHIC_STYLES_PART,
-  GRAPHIC_STYLE_BASE_PATHS,
-  applyGraphicStyleBatchFor,
-  findGraphicStyle,
-  graphicStyleLinkCounts,
-  graphicStyleLinks,
-  graphicStyleRefusalOf,
-  mintGraphicStyleId,
-  projectGraphicAppearance,
-  readGraphicAppearance,
-  readGraphicStyleLibrary,
-  removeGraphicStyleFrom,
-  serializeGraphicStyleLibrary,
-  upsertGraphicStyle,
-  withGraphicStyleRef,
-  type GraphicStyle,
-  type GraphicStyleBase,
-  type GraphicStyleLibrary,
-} from "../commands/graphic-styles";
-import { kindBatch, plan, rejected, type Planned, type Planner } from "./plan";
+import { graphicStyles } from "../commands/graphic-styles";
 import { fullFill, fullStroke } from "./appearance-kind";
+import { kindBatch, plan, rejected, type Planned, type Planner } from "./plan";
 import {
   BLEND_MODE,
   COLOR,
@@ -84,10 +59,11 @@ import {
 
 export const GRAPHIC_STYLE_KIND = "graphicStyle";
 
-/** `base*` rows ↔ the `GraphicStyleBase` fields (exhaustive: a new base
- *  field fails typecheck until it has a row). */
+type Base = Required<NonNullable<GraphicLook["base"]>>;
+
+/** `base*` rows and the fields of a look's own paint. */
 const BASE_ROWS: Record<
-  keyof GraphicStyleBase,
+  keyof Base,
   { path: string; type: PropertySchema["type"] }
 > = {
   fill: { path: "baseFill", type: COLOR },
@@ -106,111 +82,56 @@ export const GRAPHIC_STYLE_SCHEMA: readonly PropertySchema[] = [
   row(
     "fills",
     { kind: "list", of: FILL_LAYER },
-    { title: "Fills", summary: "Fill layers, bottom → top.", default: [] },
+    { title: "Fills", summary: "The fills, bottom → top.", default: [] },
   ),
   row(
     "strokes",
     { kind: "list", of: STROKE_LAYER },
-    { title: "Strokes", summary: "Stroke layers, bottom → top.", default: [] },
+    { title: "Strokes", summary: "The strokes, bottom → top.", default: [] },
   ),
   ...Object.values(BASE_ROWS).map((b) =>
     row(b.path, b.type, {
       nullable: true,
       summary:
-        "The object-level paint; a top fill / stroke layer claims its slot (the bake rule).",
+        "The object's own paint; the top fill or stroke, when a write names both.",
     }),
   ),
   derived("linkedCount", INT, "How many elements follow this style."),
 ];
 
-const baseKeyOf = (path: string): keyof GraphicStyleBase | null => {
+const baseKeyOf = (path: string): keyof Base | null => {
   for (const [k, b] of Object.entries(BASE_ROWS))
-    if (b.path === path) return k as keyof GraphicStyleBase;
+    if (b.path === path) return k as keyof Base;
   return null;
 };
 
-type FullFill = ReturnType<typeof fullFill>;
-type FullStroke = ReturnType<typeof fullStroke>;
-
-const storedFill = (f: FullFill): FillLayer => ({
-  color: f.color,
-  tint: f.tint,
-  ...(f.opacity !== 100 ? { opacity: f.opacity } : {}),
-  ...(f.blendMode !== "Normal" ? { blendMode: f.blendMode } : {}),
-});
-const storedStroke = (s: FullStroke): StrokeLayer => ({
-  color: s.color,
-  weight: s.weight,
-  ...(s.opacity !== 100 ? { opacity: s.opacity } : {}),
-  ...(s.blendMode !== "Normal" ? { blendMode: s.blendMode } : {}),
-});
-
-/** Apply one write to a style (pure). `null` = no such path. */
-function applyPath(
-  style: GraphicStyle,
-  path: string,
-  value: unknown,
-): GraphicStyle | null {
-  const a = style.appearance;
-  if (path === "name") return { ...style, name: String(value) };
-  if (path === "fills") {
-    return {
-      ...style,
-      appearance: {
-        ...a,
-        stack: { ...a.stack, fills: (value as FullFill[]).map(storedFill) },
-      },
-    };
-  }
-  if (path === "strokes") {
-    return {
-      ...style,
-      appearance: {
-        ...a,
-        stack: {
-          ...a.stack,
-          strokes: (value as FullStroke[]).map(storedStroke),
-        },
-      },
-    };
-  }
-  const key = baseKeyOf(path);
-  if (!key) return null;
-  return { ...style, appearance: { ...a, base: { ...a.base, [key]: value } } };
+/** What the writes of one batch make of a style. */
+interface Draft {
+  name?: string;
+  look: GraphicLook;
+  painted: boolean;
 }
 
-/** The bake rule over the full rectangle vocabulary (what Save reads). */
-const project = (style: GraphicStyle): GraphicStyle => ({
-  ...style,
-  appearance: projectGraphicAppearance(
-    style.appearance,
-    GRAPHIC_STYLE_BASE_PATHS,
-  ),
-});
+/** One write into `draft`; false when a style has no such path. */
+function write(draft: Draft, path: string, value: unknown): boolean {
+  const key = baseKeyOf(path);
+  if (path === "name") draft.name = String(value);
+  else if (path === "fills") draft.look.fills = value as FillPaint[];
+  else if (path === "strokes") draft.look.strokes = value as StrokePaint[];
+  else if (key)
+    draft.look.base = { ...draft.look.base, [key]: value ?? undefined };
+  else return false;
+  draft.painted ||= path !== "name";
+  return true;
+}
 
 export function makeGraphicStyleKind(
   host: BundleHost,
 ): ObjectKindContribution & Planner {
-  const idOf = (address: string) => localIdOf(address, GRAPHIC_STYLE_KIND);
-
-  /** Re-apply `style` to every follower (Illustrator: a style edit
-   *  propagates, overrides included). Baked followers are skipped. */
-  async function propagate(style: GraphicStyle): Promise<MutationInput[]> {
-    const out: MutationInput[] = [];
-    for (const link of await graphicStyleLinks(host, style.id)) {
-      const read = await readGraphicAppearance(host, link.id);
-      if (graphicStyleRefusalOf(read.envelope)) continue;
-      const batch = applyGraphicStyleBatchFor({
-        elementId: link.id,
-        style,
-        supported: read.supported,
-        prev: read.envelope,
-        current: read.appearance,
-      });
-      out.push(...(batch.op === "batch" ? batch.args.ops : [batch]));
-    }
-    return out;
-  }
+  const find = async (address: string): Promise<GraphicStyleInfo | null> => {
+    const id = localIdOf(address, GRAPHIC_STYLE_KIND);
+    return (await graphicStyles(host)).find((s) => s.id === id) ?? null;
+  };
 
   return {
     kind: GRAPHIC_STYLE_KIND,
@@ -218,99 +139,62 @@ export function makeGraphicStyleKind(
     schema: GRAPHIC_STYLE_SCHEMA,
     hostOf: () => "doc",
     async list() {
-      return (await readGraphicStyleLibrary(host)).styles.map((s) =>
-        addressOf(GRAPHIC_STYLE_KIND, s.id),
-      );
+      const styles = await graphicStyles(host);
+      return styles.map((s) => addressOf(GRAPHIC_STYLE_KIND, s.id));
     },
     async get(address, path): Promise<ObjectValue> {
-      const id = idOf(address);
-      const style = id
-        ? findGraphicStyle(await readGraphicStyleLibrary(host), id)
-        : null;
+      const style = await find(address);
       if (!style)
         return refuse("unknownAddress", `no graphic style ${address}`);
       if (path === "name") return val(style.name);
-      if (path === "fills")
-        return val(style.appearance.stack.fills.map(fullFill));
-      if (path === "strokes")
-        return val(style.appearance.stack.strokes.map(fullStroke));
-      if (path === "linkedCount")
-        return val((await graphicStyleLinkCounts(host))[style.id] ?? 0);
+      if (path === "fills") return val(style.fills.map(fullFill));
+      if (path === "strokes") return val(style.strokes.map(fullStroke));
+      if (path === "linkedCount") return val(style.usedBy.length);
       const key = baseKeyOf(path);
-      if (key) return val(style.appearance.base[key]);
+      if (key) return val(style.look.base?.[key] ?? null);
       return refuse("unknownPath", `graphicStyle has no "${path}"`);
     },
-    batch: (ops: readonly ObjectOp[]) => kindBatch(host, planOps)(ops),
+    batch: (ops: readonly ObjectOp[]) => kindBatch(planOps)(ops),
     plan: (ops: readonly ObjectOp[]) => planOps(ops),
   };
 
   async function planOps(ops: readonly ObjectOp[]): Promise<Planned> {
-    let library: GraphicStyleLibrary = await readGraphicStyleLibrary(host);
-    const changed = new Set<string>();
-    const removed = new Set<string>();
+    const mutations: Mutation[] = [];
+    const drafts = new Map<string, Draft>();
     for (const op of ops) {
       if (op.op === "create") {
-        let style: GraphicStyle = {
-          id: mintGraphicStyleId(library),
-          name: `Graphic style ${library.styles.length + 1}`,
-          appearance: {
-            stack: { fills: [], strokes: [] },
-            base: {
-              fill: null,
-              fillTint: null,
-              stroke: null,
-              strokeWeight: null,
-              opacity: null,
-              blendMode: null,
-            },
-          },
-        };
-        for (const [path, value] of Object.entries(op.props ?? {})) {
-          const next = applyPath(style, path, value);
-          if (!next) return rejected(`graphicStyle has no writable "${path}"`);
-          style = next;
-        }
-        library = upsertGraphicStyle(library, project(style));
+        const draft: Draft = { look: {}, painted: false };
+        for (const [path, value] of Object.entries(op.props ?? {}))
+          if (!write(draft, path, value))
+            return rejected(`graphicStyle has no writable "${path}"`);
+        const { name, look } = draft;
+        const args = { look, ...(name === undefined ? {} : { name }) };
+        mutations.push({ op: "saveGraphicStyle", args });
         continue;
       }
-      const id = idOf(op.op === "invoke" ? "" : op.address);
-      const style = id ? findGraphicStyle(library, id) : null;
-      if (!style)
-        return rejected(
-          `no graphic style ${op.op === "invoke" ? "" : op.address}`,
-        );
+      const address = op.op === "invoke" ? "" : op.address;
+      const style = await find(address);
+      if (!style) return rejected(`no graphic style ${address}`);
       if (op.op === "delete") {
-        library = removeGraphicStyleFrom(library, style.id);
-        removed.add(style.id);
+        drafts.delete(style.id);
+        mutations.push({ op: "deleteGraphicStyle", args: { style: style.id } });
         continue;
       }
       if (op.op !== "set") return rejected(`graphicStyle cannot ${op.op}`);
-      const next = applyPath(style, op.path, op.value);
-      if (!next) return rejected(`graphicStyle has no writable "${op.path}"`);
-      library = upsertGraphicStyle(library, project(next));
-      if (op.path !== "name") changed.add(style.id);
+      const draft = drafts.get(style.id) ?? {
+        look: style.look,
+        painted: false,
+      };
+      if (!write(draft, op.path, op.value))
+        return rejected(`graphicStyle has no writable "${op.path}"`);
+      drafts.set(style.id, draft);
     }
-    const mutations: MutationInput[] = [];
-    for (const id of changed) {
-      if (removed.has(id)) continue;
-      mutations.push(...(await propagate(findGraphicStyle(library, id)!)));
+    for (const [style, { name, look, painted }] of drafts) {
+      if (painted)
+        mutations.push({ op: "redefineGraphicStyle", args: { style, look } });
+      if (name !== undefined)
+        mutations.push({ op: "renameGraphicStyle", args: { style, name } });
     }
-    for (const id of removed) {
-      for (const link of await graphicStyleLinks(host, id)) {
-        const env = await host.document.getMetadata(link.id).catch(() => null);
-        mutations.push(
-          stampDrawMetadata(link.id, withGraphicStyleRef(env, null)),
-        );
-      }
-    }
-    return plan({
-      mutations,
-      libraries: [
-        {
-          legacyPart: GRAPHIC_STYLES_PART,
-          bytes: serializeGraphicStyleLibrary(library),
-        },
-      ],
-    });
+    return plan({ mutations });
   }
 }

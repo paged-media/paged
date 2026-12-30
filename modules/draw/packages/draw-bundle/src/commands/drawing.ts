@@ -44,6 +44,8 @@ export type Drawing =
       made: ElementId[];
       /** The items it divided; the pieces cut off them are in `made`. */
       cut: ElementId[];
+      /** The items it only changed, when the engine names them. */
+      changed: ElementId[];
       /** The undo step it is in, when the host knows its number. */
       step: number | undefined;
     }
@@ -67,6 +69,13 @@ export function sayRefused(
   host.notify({ action, outcome: "blocked", reason, documentChanged: false });
 }
 
+/** The selection of the command `label`, which says so when there is none. */
+export function selected(host: BundleHost, label: string): ElementId[] {
+  const items = host.selection.get();
+  if (items.length === 0) host.log.info(`${label}: nothing is selected`);
+  return items;
+}
+
 /** Apply `mutation` as one undo step. */
 export async function draw(
   host: BundleHost,
@@ -81,7 +90,8 @@ export async function draw(
   for (const { pieceOf } of minted)
     if (pieceOf) cut.set(`${pieceOf.kind}:${String(pieceOf.id)}`, pieceOf);
   const step = outcome.appliedSeq;
-  return { done: true, made, cut: [...cut.values()], step };
+  const changed = outcome.changedIds ?? [];
+  return { done: true, made, cut: [...cut.values()], changed, step };
 }
 
 /** The document's page items that are not groups. */

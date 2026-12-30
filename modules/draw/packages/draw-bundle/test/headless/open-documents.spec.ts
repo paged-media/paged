@@ -30,7 +30,6 @@ import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
-  appearanceBakeOf,
   applyKnife,
   applyMakeRepeat,
   BIND_PATHFINDER_STATUS,
@@ -174,7 +173,8 @@ describe("draw conformance — several open documents", () => {
   describe("the appearance migration", () => {
     const legacy = () => new Uint8Array(LEGACY_BAKE);
     const baked = async (host: BundleHost) =>
-      appearanceBakeOf(await host.document.getMetadata(CARRIER)) !== null;
+      "appearanceBake" in
+      ((await host.document.getMetadata(CARRIER))?.data ?? {});
     /** The migration runs on its own when a document opens. */
     const moved = async (host: BundleHost) => {
       const deadline = Date.now() + 10_000;
@@ -209,7 +209,7 @@ describe("draw conformance — several open documents", () => {
       const sub = h.host.document.onDidOpen(() => {
         sub.dispose();
         second = keptHost(h);
-        showDuring(h, "tree", first.id);
+        showDuring(h, "mutate", first.id);
       });
       await h.documents.openBeside(legacy());
       await task(100);

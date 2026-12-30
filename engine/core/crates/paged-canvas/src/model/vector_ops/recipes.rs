@@ -42,7 +42,9 @@ use crate::model::item_ops::holder;
 use crate::model::CanvasModel;
 use crate::PageId;
 
+mod appearances;
 mod blend;
+mod graphic_styles;
 mod info;
 mod links;
 mod live_paint;
@@ -241,6 +243,16 @@ impl CanvasModel {
             Mutation::UpdateRecipes(u) => self.update_recipes(u),
             Mutation::SavePatternSwatch(s) => self.save_pattern_swatch(s),
             Mutation::ReleaseRecipe(r) => self.release_recipe(r),
+            Mutation::SetAppearance(s) => self.set_appearance(s),
+            Mutation::ConvertAppearances(c) => self.convert_appearances(c),
+            Mutation::SaveGraphicStyle(s) => self.save_graphic_style(s),
+            Mutation::ApplyGraphicStyle(a) => self.apply_graphic_style(a),
+            Mutation::RedefineGraphicStyle(r) => self.redefine_graphic_style(r),
+            Mutation::BreakGraphicStyleLink { items } => self.break_graphic_style_link(items),
+            Mutation::RenameGraphicStyle(r) => self.rename_graphic_style(r),
+            Mutation::DeleteGraphicStyle(d) => self.delete_graphic_style(&d.style),
+            Mutation::MergeGraphicStyles(m) => self.merge_graphic_styles(m),
+            Mutation::ImportGraphicStyles(i) => self.import_graphic_styles(&i.json),
             _ => return None,
         })
     }

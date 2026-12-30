@@ -17,7 +17,7 @@
  */
 
 // The IMAGE TRACE engine facade — a typed shape over the `trace-js`
-// wasm-bindgen surface (crates/trace-js), which wraps `draw-trace`, which
+// wasm-bindgen surface (crates/trace-js), which wraps `paged-trace`, which
 // wraps `visioncortex`. The rest of the bundle codes against THIS, so the
 // wasm boundary has exactly one call site and the conformance spec can
 // boot the real artifact in Node.
@@ -29,7 +29,7 @@
 // vtracer) is a mature implementation of exactly that. The plugin
 // contract already carries `capabilities.wasm[]`, and paged.image /
 // paged.sheet / paged.data all ship wasm, so this is the established
-// shape rather than a new one. See crates/draw-trace's module docs for
+// shape rather than a new one. See paged-trace's module docs for
 // the scope and the caps.
 //
 // BOOT (the paged.image / paged.sheet pattern, BREAKAGE I-07). The
@@ -138,7 +138,7 @@ export interface TraceOptions {
  *  asks for more. Chosen from the measured timings in the module header. */
 export const DEFAULT_TRACE_PIXELS = 1_048_576;
 
-/** The v0 defaults, mirrored from `draw_trace::TraceOptions::default` —
+/** The v0 defaults, mirrored from `paged_trace::TraceOptions::default` —
  *  the Rust side is the source of truth and applies them itself; this is
  *  what the UI/logs quote. Pinned against the real engine in the
  *  conformance spec. */
@@ -285,8 +285,7 @@ export interface TraceWasmModule {
   ) => string;
   dxfToSvg: (bytes: Uint8Array) => string;
   svgToDxf: (svg: string) => string;
-  svgColors: (svg: string) => string;
-  svgRecolor: (svg: string, mapJson: string) => string;
+  svgRecolor: (svg: string, howJson: string) => string;
   // The vector Puppet Warp and Liquify (paged-warp; `warp-kernel.ts` is
   // their facade, the flat layouts are crates/trace-js `warp.rs`'s).
   puppetMesh: (

@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The script functions of the drawing operations (engine ADRs 1550 to 1554). One row
+//! The script functions of the drawing operations (engine ADRs 1550 to 1559). One row
 //! each: the names its arguments have in the operation's payload, and those of
 //! the options object after them. An operation that makes items answers their
 //! addresses, any other `true`.
@@ -75,6 +75,38 @@ pub(crate) fn functions(
             on_document(release_from_perspective),
             1,
         ),
+        ("insertArc", on_document(insert_arc), 3),
+        ("insertSpiral", on_document(insert_spiral), 3),
+        ("insertRectGrid", on_document(insert_rect_grid), 2),
+        ("insertPolarGrid", on_document(insert_polar_grid), 3),
+        ("insertFlare", on_document(insert_flare), 3),
+        ("paintStroke", on_document(paint_stroke), 2),
+        ("eraseStroke", on_document(erase_stroke), 3),
+        ("liquifyPaths", on_document(liquify_paths), 3),
+        ("puppetWarp", on_document(puppet_warp), 2),
+        ("replaceSymbol", on_document(replace_symbol), 1),
+        ("spraySymbol", on_document(spray_symbol), 3),
+        ("brushSymbols", on_document(brush_symbols), 3),
+        ("recolorArtwork", on_document(recolor_artwork), 1),
+        ("replaceWithPicture", on_document(replace_with_picture), 4),
+        ("saveGraphicStyle", on_document(save_graphic_style), 0),
+        ("applyGraphicStyle", on_document(apply_graphic_style), 2),
+        (
+            "redefineGraphicStyle",
+            on_document(redefine_graphic_style),
+            1,
+        ),
+        (
+            "breakGraphicStyleLink",
+            on_document(break_graphic_style_link),
+            1,
+        ),
+        ("renameGraphicStyle", on_document(rename_graphic_style), 2),
+        ("deleteGraphicStyle", on_document(delete_graphic_style), 1),
+        ("mergeGraphicStyles", on_document(merge_graphic_styles), 1),
+        ("importGraphicStyles", on_document(import_graphic_styles), 1),
+        ("setAppearance", on_document(set_appearance), 1),
+        ("convertAppearances", on_document(convert_appearances), 0),
     ]
 }
 
@@ -108,6 +140,30 @@ drawing! {
     move_on_perspective = Mutation::MoveOnPerspective(_), changed, "moveOnPerspective", ["items", "from", "to"], [];
     draw_on_perspective = Mutation::DrawOnPerspective(_), made, "drawOnPerspective", ["page", "shape", "from", "to"], ["plane"];
     release_from_perspective = Mutation::ReleaseFromPerspective { .. }, changed, "releaseFromPerspective", ["items"], [];
+    insert_arc = Mutation::InsertArc(_), made, "insertArc", ["page", "center", "radii"], ["start", "sweep", "closed"];
+    insert_spiral = Mutation::InsertSpiral(_), made, "insertSpiral", ["page", "center", "radius"], ["decay", "turns", "segments"];
+    insert_rect_grid = Mutation::InsertRectGrid(_), made, "insertRectGrid", ["page", "bounds"], ["rows", "columns"];
+    insert_polar_grid = Mutation::InsertPolarGrid(_), made, "insertPolarGrid", ["page", "center", "radius"], ["rings", "spokes"];
+    insert_flare = Mutation::InsertFlare(_), made, "insertFlare", ["page", "center", "end"], ["radius", "halo", "rays", "rayLength", "rings", "ringRadius"];
+    paint_stroke = Mutation::PaintStroke(_), made, "paintStroke", ["page", "anchors"], ["pressures", "nib", "live", "fill", "uniteWith"];
+    erase_stroke = Mutation::EraseStroke(_), changed, "eraseStroke", ["page", "anchors", "items"], ["size"];
+    liquify_paths = Mutation::LiquifyPaths(_), changed, "liquifyPaths", ["page", "kind", "line"], ["strengths", "items", "settings"];
+    puppet_warp = Mutation::PuppetWarp(_), changed, "puppetWarp", ["items", "pins"], ["autoPins", "mode", "rest"];
+    replace_symbol = Mutation::ReplaceSymbol(_), changed, "replaceSymbol", ["items"], ["symbol", "resetTransform"];
+    spray_symbol = Mutation::SpraySymbol(_), made, "spraySymbol", ["page", "symbol", "line"], ["settings"];
+    brush_symbols = Mutation::BrushSymbols(_), changed, "brushSymbols", ["page", "brush", "line"], ["items", "diameter", "intensity", "reverse", "color"];
+    recolor_artwork = Mutation::RecolorArtwork(_), changed, "recolorArtwork", ["items"], ["settings"];
+    replace_with_picture = Mutation::ReplaceWithPicture(_), made, "replaceWithPicture", ["page", "items", "bounds", "uri"], ["keep"];
+    save_graphic_style = Mutation::SaveGraphicStyle(_), changed, "saveGraphicStyle", [], ["from", "look", "name", "items"];
+    apply_graphic_style = Mutation::ApplyGraphicStyle(_), changed, "applyGraphicStyle", ["style", "items"], [];
+    redefine_graphic_style = Mutation::RedefineGraphicStyle(_), changed, "redefineGraphicStyle", ["style"], ["from", "look"];
+    break_graphic_style_link = Mutation::BreakGraphicStyleLink { .. }, changed, "breakGraphicStyleLink", ["items"], [];
+    rename_graphic_style = Mutation::RenameGraphicStyle(_), changed, "renameGraphicStyle", ["style", "name"], [];
+    delete_graphic_style = Mutation::DeleteGraphicStyle(_), changed, "deleteGraphicStyle", ["style"], [];
+    merge_graphic_styles = Mutation::MergeGraphicStyles(_), changed, "mergeGraphicStyles", ["styles"], ["name"];
+    import_graphic_styles = Mutation::ImportGraphicStyles(_), changed, "importGraphicStyles", ["json"], [];
+    set_appearance = Mutation::SetAppearance(_), changed, "setAppearance", ["items"], ["fills", "strokes"];
+    convert_appearances = Mutation::ConvertAppearances(_), changed, "convertAppearances", [], ["items"];
 }
 
 /// The operation `op` of these arguments. Items are addresses here and
@@ -132,10 +188,12 @@ fn operation(
     }
     for (name, value) in &mut payload {
         match value {
-            Value::String(address) if ["item", "spine", "path"].contains(&name.as_str()) => {
+            Value::String(address)
+                if ["item", "spine", "path", "from"].contains(&name.as_str()) =>
+            {
                 *value = element(address)?;
             }
-            Value::Array(addresses) if name == "items" || name == "of" => {
+            Value::Array(addresses) if ["items", "of", "uniteWith"].contains(&name.as_str()) => {
                 for address in addresses {
                     if let Value::String(at) = &*address {
                         *address = element(at)?;

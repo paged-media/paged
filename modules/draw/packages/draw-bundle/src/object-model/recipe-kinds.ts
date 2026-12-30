@@ -331,7 +331,7 @@ function makeEngineKind(
       if (path in all) return val(all[path]);
       return refuse("unknownPath", `${kind} has no "${path}"`);
     },
-    batch: (ops: readonly ObjectOp[]) => kindBatch(host, planOps)(ops),
+    batch: (ops: readonly ObjectOp[]) => kindBatch(planOps)(ops),
     plan: (ops: readonly ObjectOp[]) => planOps(ops),
   };
 

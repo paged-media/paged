@@ -272,8 +272,7 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.paintbrush`);
     const before = r.picture();
     await g.drag({ from: [100, 700], to: [300, 700], steps: 6 }).settle();
-    expect(leafOps(r.leaves())).toContain("insertPath");
-    expect(paths(r.leaves())).toContain("outlineStrokeVariable");
+    expect(leafOps(r.leaves())).toEqual(["paintStroke"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.paintbrush`, [], [100, 700], [300, 700]);
   });
@@ -281,23 +280,15 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
   // Editor ADR "An accessible object tree" (UXI-A11Y-010): pressure is
   // the pen's. A mouse reports 0 on its release; the brush reads it as
   // the neutral 0.5, so a mouse stroke keeps one width to its end.
-  it("Paintbrush: a mouse stroke keeps its width to the end; a pen's pressure shapes it", async () => {
+  it("Paintbrush: a mouse stroke has one pressure to the end; a pen has its own", async () => {
     covers("tool:media.paged.draw.tool.paintbrush");
-    const widthsOf = (r: UnitRig): number[] => {
-      const op = r
-        .leaves()
-        .find(
-          (m) =>
-            m.op === "setElementProperty" &&
-            (m as { args: { path: string } }).args.path ===
-              "outlineStrokeVariable",
-        ) as { args: { value: { value: { widths: number[] } } } } | undefined;
-      return op?.args.value.value.widths ?? [];
-    };
+    const pressures = (r: UnitRig): number[] =>
+      (r.sent()[0] as Extract<Mutation, { op: "paintStroke" }>).args
+        .pressures ?? [];
     const mouse = rig([]);
     await arm(mouse.r, mouse.g, `${T}.paintbrush`);
     await mouse.g.drag({ from: [100, 700], to: [300, 700], steps: 6 }).settle();
-    const flat = widthsOf(mouse.r);
+    const flat = pressures(mouse.r);
     expect(flat.length).toBeGreaterThan(1);
     expect(Math.min(...flat)).toBeCloseTo(Math.max(...flat), 6);
     const pen = rig([]);
@@ -312,7 +303,7 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
         pressureAt: (i, n) => 0.3 + (0.6 * i) / n,
       })
       .settle();
-    const shaped = widthsOf(pen.r);
+    const shaped = pressures(pen.r);
     expect(shaped.length).toBeGreaterThan(2);
     expect(Math.max(...shaped)).toBeGreaterThan(Math.min(...shaped) * 1.5);
   });
@@ -323,12 +314,9 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.blobBrush`);
     const before = r.picture();
     await g.drag({ from: [150, 150], to: [250, 150], steps: 6 }).settle();
-    const union = r
-      .leaves()
-      .find((m) => m.op === "pathfinderBoolean") as Mutation & {
-      args: { kind: string };
-    };
-    expect(union.args.kind).toBe("union");
+    expect(r.sent()).toMatchObject([
+      { op: "paintStroke", args: { uniteWith: [A] } },
+    ]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.blobBrush`, [A], [150, 150], [250, 150]);
   });
@@ -339,15 +327,9 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.eraserBrush`);
     const before = r.picture();
     await g.drag({ from: [50, 200], to: [350, 200], steps: 6 }).settle();
-    expect(leafOps(r.leaves())).toEqual([
-      "insertPath",
-      "bindCreated",
-      "outlineStroke",
-      "pathfinderBoolean",
+    expect(r.sent()).toMatchObject([
+      { op: "eraseStroke", args: { items: [A] } },
     ]);
-    expect(
-      (r.leaves()[3] as Mutation & { args: { kind: string } }).args.kind,
-    ).toBe("subtract");
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.eraserBrush`, [A], [50, 200], [350, 200]);
   });
@@ -551,7 +533,7 @@ describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw
     await cancelCommitsNothing(`${T}.join`, [], [95, 498], [405, 498]);
   });
 
-  it("Flare: two drags insert the flare's parts grouped in one batch, one undo step; Escape in the first drag commits nothing", async () => {
+  it("Flare: two drags are one operation; Escape in the first drag commits nothing", async () => {
     covers("tool:media.paged.draw.tool.flare");
     const { r, g } = rig([]);
     await arm(r, g, `${T}.flare`);
@@ -559,8 +541,7 @@ describe("paged.draw tools through the gesture DSL — WP6.1 part 2 [plugin-draw
     await g.drag({ from: [450, 600], to: [480, 600], steps: 4 }).settle();
     expect(r.sent()).toEqual([]);
     await g.drag({ from: [500, 700], to: [520, 720], steps: 4 }).settle();
-    expect(r.sent()).toHaveLength(1);
-    expect(leafOps(r.leaves()).at(-1)).toBe("createGroup");
+    expect(leafOps(r.sent())).toEqual(["insertFlare"]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.flare`, [], [450, 600], [480, 600]);
   });

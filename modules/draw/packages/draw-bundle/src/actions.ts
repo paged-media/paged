@@ -47,22 +47,15 @@ import type {
   Disposable,
 } from "@paged-media/plugin-api";
 import {
-  harmonyOf,
-  isNeutral,
   parseCssColor,
-  recolorToHarmony,
-  reduceColors,
   rgbToHex,
-  rotateHues,
   serializePathData,
   HARMONY_RULES,
   type AnchorTable,
   type HarmonyRule,
-  type Rgb,
-  type WeightedColor,
 } from "@paged-media/vector-geometry";
 
-import { bootInterchange } from "./interchange-wasm";
+import { bootInterchange, type SvgRecolor } from "./interchange-wasm";
 import { decodeRasterBytes } from "./io/raster-decode";
 import { SVG_MIME } from "./io/svg";
 import {
@@ -198,54 +191,40 @@ const svgAsset = (svg: string): ActionAsset => ({
   mediaType: SVG_MIME,
 });
 
-/** The new colour of each of `colors` under the recolour parameters. */
-export function recolorPalette(
-  colors: readonly WeightedColor[],
+/** The recolour parameters of the action as the engine takes them. */
+function svgRecolorOf(
   params: Readonly<Record<string, unknown>>,
-  id: string = DRAW_ACTION_IDS.recolor,
-): Rgb[] {
+  id: string,
+): SvgRecolor {
   const mode = params.mode ?? "reduce";
-  if (colors.length === 0) return [];
   if (mode === "reduce") {
-    const n = Number(params.count ?? 3);
-    if (!Number.isInteger(n) || n < 1)
+    const count = Number(params.count ?? 3);
+    if (!Number.isInteger(count) || count < 1)
       throw new Error(`${id}: count is a whole number, 1 or more`);
-    return reduceColors(colors, n);
+    return { count };
   }
   if (mode === "harmony") {
     const rule = (params.rule ?? "complementary") as HarmonyRule;
     if (!HARMONY_RULES.includes(rule))
       throw new Error(`${id}: rule is one of ${HARMONY_RULES.join(", ")}`);
-    let base: Rgb | null = null;
-    if (typeof params.base === "string" && params.base !== "") {
-      base = parseCssColor(params.base);
-      if (!base) throw new Error(`${id}: base ${params.base} is not a color`);
-    } else {
-      // The heaviest chromatic colour, as the Recolor Artwork command picks.
-      const chromatic = colors.filter((c) => !isNeutral(c.rgb));
-      const heaviest = [...(chromatic.length ? chromatic : colors)].sort(
-        (a, b) => b.weight - a.weight,
-      )[0]!;
-      base = heaviest.rgb;
-    }
     const rotate = Number(params.rotate ?? 0);
     if (!Number.isFinite(rotate)) throw new Error(`${id}: rotate is degrees`);
-    return recolorToHarmony(colors, rotateHues(harmonyOf(base, rule), rotate), {
-      recolorNeutrals: params.recolorNeutrals === true,
-    });
+    const how = { rule, rotate, neutrals: params.recolorNeutrals === true };
+    if (typeof params.base !== "string" || params.base === "") return how;
+    const base = parseCssColor(params.base);
+    if (!base) throw new Error(`${id}: base ${params.base} is not a color`);
+    return { ...how, base };
   }
   if (mode === "map") {
-    const table = new Map<string, Rgb>();
-    for (const [from, to] of Object.entries(
-      (params.map ?? {}) as Record<string, unknown>,
-    )) {
+    const rows = Object.entries((params.map ?? {}) as Record<string, unknown>);
+    const map = rows.map(([from, to]) => {
       const f = parseCssColor(from);
       const t = typeof to === "string" ? parseCssColor(to) : null;
       if (!f || !t)
         throw new Error(`${id}: map takes color → color (${from} → ${to})`);
-      table.set(rgbToHex(f), t);
-    }
-    return colors.map((c) => table.get(rgbToHex(c.rgb)) ?? c.rgb);
+      return [f, t] as const;
+    });
+    return { map };
   }
   throw new Error(`${id}: mode is "reduce", "harmony" or "map"`);
 }
@@ -257,23 +236,14 @@ export async function recolorSvg(
   params: Readonly<Record<string, unknown>>,
   id: string = DRAW_ACTION_IDS.recolor,
 ): Promise<string> {
+  const how = svgRecolorOf(params, id);
   const engine = await bootInterchange();
-  let declared;
   try {
-    declared = engine.svgColors(svg);
-  } catch {
-    throw new Error(`${id}: the asset is not an SVG document`);
+    return engine.svgRecolor(svg, how);
+  } catch (e) {
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(`${id}: the asset is not an SVG document (${why})`);
   }
-  // One entry per distinct colour, weighted by how many places declare it.
-  const colors: WeightedColor[] = declared.map((c) => ({
-    rgb: c.rgb,
-    weight: c.count,
-  }));
-  const next = recolorPalette(colors, params, id);
-  const map = colors
-    .map((c, i) => [c.rgb, next[i]!] as const)
-    .filter(([from, to]) => rgbToHex(from) !== rgbToHex(to));
-  return map.length === 0 ? svg : engine.svgRecolor(svg, map);
 }
 
 /** The action definitions for one host (the trace runs through its

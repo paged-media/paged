@@ -1426,7 +1426,8 @@ fn apply_pathfinder(
         value: Value::FramePath {
             anchors: result_spec_anchors,
             subpath_starts: result_starts,
-            subpath_open: None,
+            // Every contour of a boolean is closed, whatever the kept path was.
+            subpath_open: Some(Vec::new()),
         },
     });
     for other in others {

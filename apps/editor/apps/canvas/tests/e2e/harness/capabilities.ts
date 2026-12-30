@@ -1175,6 +1175,126 @@ export const CAPABILITIES: Capability[] = [
     note: "ADR 1554; {items}",
   },
   {
+    op: "insertArc",
+    status: "supported",
+    note: "ADR 1555; {page, center, radii, start, sweep, closed}",
+  },
+  {
+    op: "insertSpiral",
+    status: "supported",
+    note: "ADR 1555; {page, center, radius, decay, turns, segments}",
+  },
+  {
+    op: "insertRectGrid",
+    status: "supported",
+    note: "ADR 1555; {page, bounds, rows, columns}",
+  },
+  {
+    op: "insertPolarGrid",
+    status: "supported",
+    note: "ADR 1555; {page, center, radius, rings, spokes}",
+  },
+  {
+    op: "insertFlare",
+    status: "supported",
+    note: "ADR 1555; {page, center, end, radius, halo, rays, rayLength, rings, ringRadius}",
+  },
+  {
+    op: "paintStroke",
+    status: "supported",
+    note: "ADR 1555; {page, anchors, pressures, nib, live, fill, uniteWith}",
+  },
+  {
+    op: "eraseStroke",
+    status: "supported",
+    note: "ADR 1555; {page, anchors, size, items}",
+  },
+  {
+    op: "liquifyPaths",
+    status: "supported",
+    note: "ADR 1556; {page, kind, line, strengths, items, settings}",
+  },
+  {
+    op: "puppetWarp",
+    status: "supported",
+    note: "ADR 1556; {items, pins, autoPins, mode, rest}",
+  },
+  {
+    op: "replaceSymbol",
+    status: "supported",
+    note: "ADR 1557; {items, symbol, resetTransform}",
+  },
+  {
+    op: "spraySymbol",
+    status: "supported",
+    note: "ADR 1557; {page, symbol, line, settings}",
+  },
+  {
+    op: "brushSymbols",
+    status: "supported",
+    note: "ADR 1557; {page, brush, line, items, diameter, intensity, reverse, color}",
+  },
+  {
+    op: "recolorArtwork",
+    status: "supported",
+    note: "ADR 1558; {items, settings}",
+  },
+  {
+    op: "replaceWithPicture",
+    status: "supported",
+    note: "ADR 1558; {page, items, bounds, uri, keep}",
+  },
+  {
+    op: "saveGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {from, look, name, items}",
+  },
+  {
+    op: "applyGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style, items}",
+  },
+  {
+    op: "redefineGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style, from, look}",
+  },
+  {
+    op: "breakGraphicStyleLink",
+    status: "supported",
+    note: "ADR 1559; {items}",
+  },
+  {
+    op: "renameGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style, name}",
+  },
+  {
+    op: "deleteGraphicStyle",
+    status: "supported",
+    note: "ADR 1559; {style}",
+  },
+  {
+    op: "mergeGraphicStyles",
+    status: "supported",
+    note: "ADR 1559; {styles, name}",
+  },
+  {
+    op: "importGraphicStyles",
+    status: "supported",
+    note: "ADR 1559; {json}",
+  },
+  {
+    op: "setAppearance",
+    status: "supported",
+    note: "ADR 1559; {items, fills, strokes}",
+  },
+  {
+    op: "convertAppearances",
+    status: "supported",
+    note: "ADR 1559; {items}",
+  },
+  {
     op: "arrangeArtboards",
     status: "supported",
     note: "ADR 1529; {columns, spacing}",

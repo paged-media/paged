@@ -343,6 +343,11 @@ is not written yet.
 | [1552](1552-live-paint-is-an-engine-operation.md) | Live paint is the fifth recipe kind, with `makeLivePaint`, `paintLivePaint` and `closeLivePaintGap`; the lookup `livePaint` answers regions, edges, gaps and what an update asks (extends 1551) | Accepted 2026-12-30 |
 | [1553](1553-envelopes-are-made-by-the-engine.md) | `makeEnvelope` (warp, mesh, or the frontmost item's outline) and `expandEnvelope`; an item is bent in its own box | Accepted 2026-12-30 |
 | [1554](1554-the-perspective-grid-is-in-the-engine.md) | The perspective grid of a page and artwork on its planes: five operations and the lookup `perspectiveGrids`; a grid is no undo step | Accepted 2026-12-30 |
+| [1555](1555-shapes-and-brushes-are-engine-operations.md) | Arcs, spirals, grids, flares, brush strokes and the eraser are seven operations over `paged-vector-ops` (extends 1550) | Accepted 2026-12-30 |
+| [1556](1556-distorting-paths-is-an-engine-operation.md) | `liquifyPaths` and `puppetWarp`: `paged-warp`'s kernels on whole paths, fitted again; a tool keeps the kernel for its preview | Accepted 2026-12-30 |
+| [1557](1557-instances-of-symbols-are-changed-by-operations.md) | `replaceSymbol`, `spraySymbol` and `brushSymbols` on the engine's instances (extends 1039) | Accepted 2026-12-30 |
+| [1558](1558-artwork-is-recoloured-and-replaced-by-operations.md) | `recolorArtwork` gives items other swatches and changes none; the lookup `artworkColors`; `replaceWithPicture` | Accepted 2026-12-30 |
+| [1559](1559-graphic-styles-are-kept-by-the-engine.md) | Graphic styles: eight operations and the lookup `graphicStyles`; stored form and digests unchanged (uses 1551) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

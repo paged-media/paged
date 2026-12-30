@@ -42,8 +42,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { oneBatchFor } from "./batch-handles";
-import { supportsPathOps } from "./path-ops";
-import { outlineStrokeVariableMutationFor } from "../handlers/brush";
+import { outlineStrokeVariableMutationFor, supportsPathOps } from "./path-ops";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
 import { hostHere } from "../open-document";

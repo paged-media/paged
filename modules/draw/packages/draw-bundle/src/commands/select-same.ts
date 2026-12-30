@@ -53,19 +53,13 @@
 //     (`frameBlendMode`, text — `""` is the engine's unset, read as
 //     Normal, and names compare case-blind) ride the SAME property pass
 //     as the three above: no extra read.
-//   · APPEARANCE is the COMPLETE appearance Graphic Styles digests — the
-//     ADR 354 metadata stack (`data.appearance`) plus the base paint the
-//     frame's own slots carry — compared through the one canonical form
-//     (`canonicalGraphicAppearance`, numbers to 4 dp). So two plain
-//     shapes with the same paint and no stack are the same appearance,
-//     and a stack layer more or less is a different one. It costs the
-//     property pass plus the link index's envelopes (free off the tree
-//     on an engine with C-65).
-//   · GRAPHIC STYLE matches every leaf LINKED to the reference's style
-//     (`data.graphicStyle.id`), overridden or not — "linked" is what the
-//     style panel counts too. SYMBOL matches every leaf of every
-//     instance of the reference's symbol (`data.symbolInstance.symbol`).
-//     Both read envelopes only; an unlinked reference is a no-op.
+//   · APPEARANCE is everything an object is painted with, its effects too,
+//     as the engine compares it, and GRAPHIC STYLE the style it follows,
+//     changed since or not: one lookup of the whole document answers both
+//     (`appearances`, engine ADR 1559).
+//   · SYMBOL matches every leaf of every instance of the reference's symbol
+//     (`data.symbolInstance.symbol`). It reads envelopes only; an unlinked
+//     reference is a no-op.
 //   · SHAPE KIND is the element's own kind (`rectangle`, `oval`,
 //     `polygon`, `graphicLine`, `textFrame`) and reads nothing. IDML
 //     stores a pen path and a drawn polygon alike as a `Polygon`, and no
@@ -98,7 +92,6 @@ import type {
   BundleHost,
   Disposable,
   ElementId,
-  PluginMetadataEnvelope,
   PropertyPath,
 } from "@paged-media/plugin-api";
 
@@ -106,15 +99,7 @@ import { leafIdsOf, linkIndex } from "../link-index";
 
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
-import { appearanceOf } from "./appearance";
-import { layersOfValue } from "./appearance-native";
-import { entriesOfValue } from "./envelope";
-import {
-  canonicalGraphicAppearance,
-  graphicStyleRefOf,
-  type GraphicStyleAppearance,
-  type GraphicStyleBase,
-} from "./graphic-styles";
+import { appearancesOf } from "./graphic-styles";
 import { symbolInstanceOf } from "./symbols";
 import { readEngineSymbols } from "./symbols-engine";
 import { hostHere } from "../open-document";
@@ -301,13 +286,8 @@ function sameValue(
   return a === b;
 }
 
-/** What one leaf's property table answers: every property criterion,
- *  plus the fill tint the appearance criterion's base paint needs. */
-type PaintFacts = Record<PaintCriterion, string | number | null> & {
-  fillTint: number | null;
-  /** The native parts (draw ADR 367): layers, object effects, targets. */
-  native?: Pick<GraphicStyleAppearance, "layers" | "effects" | "targets">;
-};
+/** What one leaf's property table answers: every property criterion. */
+type PaintFacts = Record<PaintCriterion, string | number | null>;
 
 const NO_FACTS: PaintFacts = {
   fill: null,
@@ -315,40 +295,15 @@ const NO_FACTS: PaintFacts = {
   strokeWeight: null,
   opacity: null,
   blendMode: null,
-  fillTint: null,
 };
 
-const factsOf = (props: PropertyTable): PaintFacts => {
-  const tint = rowValue(props, "frameFillTint");
-  const raw = (path: string) =>
-    props?.entries.find((e) => e.path === path)?.value ?? null;
-  const num = (path: PropertyPath) => {
-    const v = rowValue(props, path);
-    return typeof v === "number" ? v : null;
-  };
-  const txt = (path: PropertyPath) => {
-    const v = rowValue(props, path);
-    return typeof v === "string" && v.length > 0 ? v : null;
-  };
-  return {
-    fill: criterionValue(props, "fill"),
-    stroke: criterionValue(props, "stroke"),
-    strokeWeight: criterionValue(props, "strokeWeight"),
-    opacity: criterionValue(props, "opacity"),
-    blendMode: criterionValue(props, "blendMode"),
-    fillTint: typeof tint === "number" ? tint : null,
-    native: {
-      layers: layersOfValue(raw("frameAppearance")) ?? [],
-      effects: entriesOfValue(raw("frameEffectStack")) ?? [],
-      targets: {
-        fillOpacity: num("frameFillOpacity"),
-        fillBlendMode: txt("frameFillBlendMode"),
-        strokeOpacity: num("frameStrokeOpacity"),
-        strokeBlendMode: txt("frameStrokeBlendMode"),
-      },
-    },
-  };
-};
+const factsOf = (props: PropertyTable): PaintFacts => ({
+  fill: criterionValue(props, "fill"),
+  stroke: criterionValue(props, "stroke"),
+  strokeWeight: criterionValue(props, "strokeWeight"),
+  opacity: criterionValue(props, "opacity"),
+  blendMode: criterionValue(props, "blendMode"),
+});
 
 async function readFacts(host: BundleHost, id: ElementId): Promise<PaintFacts> {
   try {
@@ -358,46 +313,8 @@ async function readFacts(host: BundleHost, id: ElementId): Promise<PaintFacts> {
   }
 }
 
-/** The appearance criterion's value: the canonical form of the complete
- *  appearance (stack + base paint) Graphic Styles digests. A Normal blend
- *  is no blend, as there. */
-function appearanceValue(
-  facts: PaintFacts,
-  envelope: PluginMetadataEnvelope | null,
-): string {
-  const blend = typeof facts.blendMode === "string" ? facts.blendMode : null;
-  const base: GraphicStyleBase = {
-    fill: typeof facts.fill === "string" ? facts.fill : null,
-    fillTint: facts.fillTint,
-    stroke: typeof facts.stroke === "string" ? facts.stroke : null,
-    strokeWeight:
-      typeof facts.strokeWeight === "number" ? facts.strokeWeight : null,
-    opacity: typeof facts.opacity === "number" ? facts.opacity : null,
-    blendMode: blend === null || blend === "normal" ? null : blend,
-  };
-  // The native parts (draw ADR 367) too: two objects with the same
-  // fills, strokes and effects on the engine's appearance look the same.
-  return canonicalGraphicAppearance({
-    stack: appearanceOf(envelope),
-    base,
-    ...(facts.native ?? {}),
-  });
-}
-
-/** The value a LINK criterion reads off an envelope. */
-function linkValue(
-  envelope: PluginMetadataEnvelope | null,
-  c: "graphicStyle" | "symbol",
-): string | null {
-  return c === "graphicStyle"
-    ? (graphicStyleRefOf(envelope)?.id ?? null)
-    : (symbolInstanceOf(envelope)?.symbol ?? null);
-}
-
 const sameElement = (a: ElementId, b: ElementId): boolean =>
   a.kind === b.kind && a.id === b.id;
-
-const keyOf = (id: ElementId): string => `${id.kind}:${JSON.stringify(id.id)}`;
 
 /** Leaves read per parallel window — see `LEAF_READ_WINDOW` in
  *  `../link-index` for why a window and not all at once. */
@@ -486,27 +403,21 @@ export async function selectSameMatches(
         ({ kind: "instance", id: a.slice("instance:".length) }) as ElementId,
     );
   }
-  if (c === "graphicStyle" || c === "symbol") {
-    const refValue = linkValue(await index.envelopeOf(reference), c);
-    if (refValue === null) return [];
+  if (c === "symbol") {
+    const symbol = symbolInstanceOf(await index.envelopeOf(reference))?.symbol;
+    if (symbol === undefined) return [];
     const { leaves } = await index.snapshot();
     return leaves
-      .filter((leaf) => linkValue(leaf.envelope, c) === refValue)
+      .filter((leaf) => symbolInstanceOf(leaf.envelope)?.symbol === symbol)
       .map((leaf) => leaf.id);
   }
-  if (c === "appearance") {
-    const { facts, leaves } = await paintPass(host, reference, () => true);
-    if (!leaves) return [];
-    const refValue = appearanceValue(facts, await index.envelopeOf(reference));
-    const { leaves: linked } = await index.snapshot();
-    const envelopes = new Map(linked.map((l) => [keyOf(l.id), l.envelope]));
-    const out: ElementId[] = [];
-    for (const leaf of leaves) {
-      const envelope =
-        envelopes.get(keyOf(leaf.id)) ?? (await index.envelopeOf(leaf.id));
-      if (appearanceValue(leaf.facts, envelope) === refValue) out.push(leaf.id);
-    }
-    return out;
+  if (c === "appearance" || c === "graphicStyle") {
+    const field = c === "appearance" ? "look" : "style";
+    const [own] = await appearancesOf(host, [reference]);
+    const value = own?.[field] ?? null;
+    if (value === null) return [];
+    const every = await appearancesOf(host);
+    return every.filter((r) => r[field] === value).map((r) => r.item);
   }
   const slack = c === "strokeWeight" ? tolerance : 0;
   const { facts, leaves } = await paintPass(

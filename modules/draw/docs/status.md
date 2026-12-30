@@ -59,8 +59,7 @@ canary added is under [Releases](#releases).
   between two open ends joins them with a straight segment, over one path's two ends closes
   it, over the overhangs of two crossing paths trims both at the crossing and joins them
   there). In the Shape flyout: **Flare** (two drags: size, then the rings' end; centre, halo, rays and rings
-  as one group). Each is one undo step. The pure halves are vector-geometry (`simplify-fit`,
-  `path-locate`, `path-erase`, `reshape`, `shaper`) and vector-tools (`ScrubMachine`,
+  as one group). Each is one undo step. The pure halves are vector-geometry (`path-locate`, `shaper`) and vector-tools (`ScrubMachine`,
   `ReshapeMachine`, `FlareMachine`).
 - **Tool options.** Paintbrush, Blob Brush, Eraser, Width, Lasso Select, Reshape (falloff
   radius) publish their settings to the host's
@@ -129,7 +128,7 @@ canary added is under [Releases](#releases).
   twelve **presets** (Default, High and Low Fidelity Photo, 3 / 6 / 16 Colors, Shades of
   Gray, Black and White Logo, Sketched Art, Silhouettes, Line Art, Technical Drawing) map onto
   the kernel's options, and the colour counts snap the raster to that many colours first (a
-  deterministic k-means in `crates/draw-trace`); **centreline** tracing (Line Art, Technical
+  deterministic k-means in `paged-trace`); **centreline** tracing (Line Art, Technical
   Drawing) thins the ink to its skeleton (Zhang–Suen) and lowers it to OPEN stroked paths at
   the ink's mean width; **Re-trace** traces again with new options and replaces the previous
   result in one undo step (the record keeps the options, every region names its image);
@@ -142,13 +141,14 @@ canary added is under [Releases](#releases).
   harmony rule (complementary, analogous, triad, split complementary, tetrad,
   monochromatic, shades, tints) on an HSB wheel whose handles turn the whole harmony, by
   reduction to N colours (Lab k-means, deterministic, onto existing colours), or onto the
-  nearest swatches of a colour group. Apply is one batch: new swatches (a spot colour's
+  nearest swatches of a colour group. Apply is the engine's `recolorArtwork` ([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)):
+  new swatches (a spot colour's
   replacement is a spot), new gradients where stops change, the selection's refs
   re-pointed; an object's tint is kept, so a tint of a spot stays a tint. The Color Guide
   is the host's since 2026-11-02 (a section of its Color Wheel panel: the fill's harmony and
   its shades / tints, warm / cool and vivid / muted variations; a click fills the selection,
-  Alt-click strokes). The colour math stays vector-geometry's `color-harmony.ts`, shared with
-  Recolor Artwork.
+  Alt-click strokes). Its harmonies are vector-geometry's `color-harmony.ts`; the engine
+  chooses the colours of Recolor Artwork (`paged-color`).
 - **Interchange** ([ADR 364](adr/364-interchange-rides-the-engines-doors.md)). SVG in
   (`.svg`) and out (the selection) through the engine's `paged-svg`; DXF in (`.dxf`) and
   out (the selection, else the page) through the same doors and the draw wasm's

@@ -39,6 +39,7 @@ pub mod cmm;
 /// Conversions between ICC profiles: explicit intents, black-point
 /// compensation, soft proof and gamut check.
 pub mod cms;
+pub mod harmony;
 pub mod lab;
 pub mod math;
 /// Shared CMYK-profile discovery for TESTS across the workspace. Lives in

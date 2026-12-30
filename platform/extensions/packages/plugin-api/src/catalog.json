@@ -729,6 +729,174 @@
       "summary": "Keep artwork as it is seen on its perspective plane and let it forget the plane."
     },
     {
+      "name": "paged.insertArc",
+      "params": "(pageId, center, radii, { start?, sweep?, closed? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Draw a part of an ellipse as a path, painted as a new shape is; start and sweep are in degrees, clockwise from the right (0 and 270)."
+    },
+    {
+      "name": "paged.insertSpiral",
+      "params": "(pageId, center, radius, { decay?, turns?, segments? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Draw a spiral as a path: after a turn it is decay (0.8) as wide."
+    },
+    {
+      "name": "paged.insertRectGrid",
+      "params": "(pageId, bounds, { rows?, columns? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Draw a grid of lines, each a path of its own; bounds are [top, left, bottom, right]."
+    },
+    {
+      "name": "paged.insertPolarGrid",
+      "params": "(pageId, center, radius, { rings?, spokes? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Draw rings and spokes, each a path of its own."
+    },
+    {
+      "name": "paged.insertFlare",
+      "params": "(pageId, center, end, { radius?, halo?, rays?, rayLength?, rings?, ringRadius? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Draw a lens flare in one group: a halo, rays, a bright centre, and rings towards end."
+    },
+    {
+      "name": "paged.paintStroke",
+      "params": "(pageId, anchors, { pressures?, nib?, live?, fill?, uniteWith? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Paint along a line of anchors { anchor, left, right } with a nib { size, angle, roundness }: a filled shape, or with live: true the line with a width profile. uniteWith joins it to the first of these items that has the same fill."
+    },
+    {
+      "name": "paged.eraseStroke",
+      "params": "(pageId, anchors, itemIds, { size? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Draw a round eraser, size points wide (6), along a line of anchors { anchor, left, right } over filled shapes."
+    },
+    {
+      "name": "paged.liquifyPaths",
+      "params": "(pageId, 'warp' | 'twirl' | 'pucker' | 'bloat' | 'scallop' | 'crystallize' | 'wrinkle', line, { strengths?, items?, settings? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Drag the Liquify brush along points of the page over paths: the items, or every path under it."
+    },
+    {
+      "name": "paged.puppetWarp",
+      "params": "(itemIds, pins, { autoPins?, mode?, rest? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Bend paths as one piece of rubber: every pin { at, to?, angle? } is a point of the page that is held, moved or turned. mode is rigid, normal or distort."
+    },
+    {
+      "name": "paged.replaceSymbol",
+      "params": "(itemIds, { symbol?, resetTransform? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Let instances show another symbol, or with resetTransform: true their symbol at its own size and angle."
+    },
+    {
+      "name": "paged.spraySymbol",
+      "params": "(pageId, symbolId, line, { settings? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Scatter instances of a symbol along points of the page; settings { diameter, intensity, density, sizeScatter, rotationScatter, follow, seed }."
+    },
+    {
+      "name": "paged.brushSymbols",
+      "params": "(pageId, 'shift' | 'scrunch' | 'size' | 'spin' | 'stain' | 'screen' | 'remove', line, { items?, diameter?, intensity?, reverse?, color? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Drag a symbolism brush along points of the page: it changes the instances under it, those named or all of the page."
+    },
+    {
+      "name": "paged.recolorArtwork",
+      "params": "(itemIds, { settings? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give the colours of items other swatches: settings.way harmony { rule, base, rotate, neutrals }, reduce { count }, library { colorGroup } or map { map: [{ from, to }] }; locked and spots say what stays. paged.lookup({ kind: 'artworkColors', items, settings }) answers the colours and what they would become."
+    },
+    {
+      "name": "paged.replaceWithPicture",
+      "params": "(pageId, itemIds, bounds, uri, { keep? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Put a picture (a data: address) in place of artwork, at the stacking place of its topmost item; keep: true leaves the artwork under it."
+    },
+    {
+      "name": "paged.saveGraphicStyle",
+      "params": "({ from?, look?, name?, items? })",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Save the whole look of the item `from`, or the look given, as a graphic style, which the items then follow; paged.lookup({ kind: 'graphicStyles' }) answers the styles and their looks."
+    },
+    {
+      "name": "paged.applyGraphicStyle",
+      "params": "(styleId, itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give items the look of a graphic style and let them follow it."
+    },
+    {
+      "name": "paged.redefineGraphicStyle",
+      "params": "(styleId, { from?, look? })",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Give a graphic style, and every item that follows it, the look of the item `from`, or the look given."
+    },
+    {
+      "name": "paged.breakGraphicStyleLink",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Let items keep their look and follow no graphic style."
+    },
+    {
+      "name": "paged.renameGraphicStyle",
+      "params": "(styleId, name)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Give a graphic style another name."
+    },
+    {
+      "name": "paged.deleteGraphicStyle",
+      "params": "(styleId)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Remove a graphic style; what follows it keeps its look."
+    },
+    {
+      "name": "paged.mergeGraphicStyles",
+      "params": "(styleIds, { name? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make a new graphic style of the looks of others, the first the lowest."
+    },
+    {
+      "name": "paged.importGraphicStyles",
+      "params": "(json)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Add the graphic styles of a file; paged.lookup({ kind: 'graphicStyles', file: [] }) answers such a file."
+    },
+    {
+      "name": "paged.setAppearance",
+      "params": "(itemIds, { fills?, strokes? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Give items these fills { color, tint?, opacity?, blendMode? } and strokes { color, weight?, opacity?, blendMode? }, each list the lowest first; a list that is not given stays. paged.lookup({ kind: 'appearances', items }) answers them."
+    },
+    {
+      "name": "paged.convertAppearances",
+      "params": "({ items? }?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Turn the fills and strokes an older version kept beside items, or drew as items of their own, into the items' own; all of the document when it names none. The editor does this when it opens a document."
+    },
+    {
       "name": "paged.insertBarcode",
       "params": "(pageId, symbology, data, { quietZone?, width?, height?, center? }?)",
       "returns": "string | null",
@@ -3344,7 +3512,31 @@
     "putOnPerspective",
     "moveOnPerspective",
     "drawOnPerspective",
-    "releaseFromPerspective"
+    "releaseFromPerspective",
+    "insertArc",
+    "insertSpiral",
+    "insertRectGrid",
+    "insertPolarGrid",
+    "insertFlare",
+    "paintStroke",
+    "eraseStroke",
+    "liquifyPaths",
+    "puppetWarp",
+    "replaceSymbol",
+    "spraySymbol",
+    "brushSymbols",
+    "recolorArtwork",
+    "replaceWithPicture",
+    "saveGraphicStyle",
+    "applyGraphicStyle",
+    "redefineGraphicStyle",
+    "breakGraphicStyleLink",
+    "renameGraphicStyle",
+    "deleteGraphicStyle",
+    "mergeGraphicStyles",
+    "importGraphicStyles",
+    "setAppearance",
+    "convertAppearances"
   ],
   "elements": [
     {

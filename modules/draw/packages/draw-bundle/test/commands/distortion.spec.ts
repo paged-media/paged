@@ -39,7 +39,7 @@ const doc = () => [rectEl("polygon", "ua", [100, 100, 300, 300])];
 const ops = (r: UnitRig) => r.leaves().map((m) => m.op);
 
 describe("paged.draw commands, no engine — the distortion tools [plugin-draw.distortion-tools]", () => {
-  it("liquifyStroke: a pucker stroke over the square is one framePath batch", async () => {
+  it("liquifyStroke: a pucker stroke over the square is one operation", async () => {
     covers("command:media.paged.draw.command.liquifyStroke");
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.liquifyStroke`, {
@@ -51,27 +51,23 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
       ],
       intensity: 100,
     });
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual(["setElementProperty", "setElementProperty"]);
-    expect(r.steps()).toBe(1);
+    expect(r.sent()).toMatchObject([
+      {
+        op: "liquifyPaths",
+        args: { items: [A], kind: "pucker", settings: { intensity: 100 } },
+      },
+    ]);
   });
 
-  it("liquifyStroke refuses an unknown kind and a stroke that touches nothing", async () => {
+  it("liquifyStroke refuses an unknown kind", async () => {
     const r = unitRig(doc(), { selection: [A] });
     await expect(
       r.run(`${C}.liquifyStroke`, { kind: "melt", path: [[0, 0]] }),
     ).rejects.toThrow(/kind is one of/);
-    await expect(
-      r.run(`${C}.liquifyStroke`, {
-        kind: "bloat",
-        page: "page-1",
-        path: [[900, 900]],
-      }),
-    ).rejects.toThrow(/touches no path/);
     expect(r.sent()).toEqual([]);
   });
 
-  it("puppetWarp: two holding pins and a dragged one bend the square in one batch", async () => {
+  it("puppetWarp: two holding pins and a dragged one are one operation", async () => {
     covers("command:media.paged.draw.command.puppetWarp");
     const r = unitRig(doc(), { selection: [A] });
     await r.run(`${C}.puppetWarp`, {
@@ -83,8 +79,7 @@ describe("paged.draw commands, no engine — the distortion tools [plugin-draw.d
       to: [330, 150],
       autoPins: 0,
     });
-    expect(r.sent()).toHaveLength(1);
-    expect(ops(r)).toEqual(["setElementProperty", "setElementProperty"]);
+    expect(ops(r)).toEqual(["puppetWarp"]);
   });
 
   it("puppetWarp refuses an empty selection", async () => {

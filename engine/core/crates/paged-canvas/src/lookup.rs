@@ -60,6 +60,7 @@ use paged_wire::artwork_ops::PerspectiveHandle;
 use paged_wire::recipe_ops::{
     BlendSettings, OnPathSettings, PatternSettings, RecipeKind, RepeatSettings,
 };
+use paged_wire::style_ops::{ArtworkColors, GraphicStyles, ItemAppearance, RecolorSettings};
 use paged_wire::ElementId;
 
 use crate::channel::{Mutation, PathAnchorTriple};
@@ -177,6 +178,27 @@ pub enum LookupQuery {
         #[serde(default)]
         to: Option<[f32; 2]>,
     },
+    /// Engine ADR 1558 — the colours some artwork uses, the most used first,
+    /// and what `recolorArtwork` would make of them.
+    ArtworkColors {
+        items: Vec<ElementId>,
+        #[serde(default)]
+        settings: Option<RecolorSettings>,
+    },
+    /// Engine ADR 1559 — how items are painted, or every item of the
+    /// document: the fills and strokes of each and the graphic style it
+    /// follows.
+    Appearances {
+        #[serde(default)]
+        items: Vec<ElementId>,
+    },
+    /// Engine ADR 1559 — the graphic styles of the document, what follows
+    /// each and what of that has been changed since. `file`: with the text of
+    /// a file of these styles, of all when it names none.
+    GraphicStyles {
+        #[serde(default)]
+        file: Option<Vec<String>>,
+    },
     /// Engine ADR 1533 — the document's design constraints, measured:
     /// whether each holds, what was measured on which boxes, and the fix
     /// that would make it hold. `ids` keeps those.
@@ -262,6 +284,9 @@ pub enum LookupAnswer {
     Recipes(Vec<RecipeInfo>),
     LivePaint(LivePaintFacts),
     PerspectiveGrids(Vec<PerspectiveFacts>),
+    ArtworkColors(ArtworkColors),
+    Appearances(Vec<ItemAppearance>),
+    GraphicStyles(GraphicStyles),
     Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
@@ -316,6 +341,15 @@ impl CanvasModel {
             LookupQuery::PerspectiveGrids { page, handle, to } => {
                 let drag = handle.zip(*to);
                 LookupAnswer::PerspectiveGrids(self.perspective_facts(page.as_ref(), drag))
+            }
+            LookupQuery::ArtworkColors { items, settings } => {
+                LookupAnswer::ArtworkColors(self.artwork_colors(items, settings.as_ref()))
+            }
+            LookupQuery::Appearances { items } => {
+                LookupAnswer::Appearances(self.appearances(items))
+            }
+            LookupQuery::GraphicStyles { file } => {
+                LookupAnswer::GraphicStyles(self.graphic_styles(file.as_deref()))
             }
             LookupQuery::Constraints { ids } => {
                 LookupAnswer::Constraints(crate::constraints::measure(self, ids.as_deref()))

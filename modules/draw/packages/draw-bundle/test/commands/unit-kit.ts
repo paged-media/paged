@@ -122,6 +122,14 @@ export interface UnitRig {
   undo(): Promise<void>;
 }
 
+/** What the lookups answer of a document that has none of it. */
+const NOTHING_THERE: Record<string, unknown> = {
+  recipes: [],
+  graphicStyles: { styles: [] },
+  appearances: [],
+  artworkColors: { colors: [] },
+};
+
 const key = (id: ElementId) => `${id.kind}:${String(id.id)}`;
 
 const anchorTable = (e: FakeElement): PathAnchorsResult | null =>
@@ -211,6 +219,9 @@ export function unitRig(
       bytes: Uint8Array,
       maxDim?: number,
     ) => Promise<{ width: number; height: number; rgba: Uint8Array } | null>;
+    /** What a lookup of a kind answers (`graphicStyles`, …); by default
+     *  nothing is in the document. */
+    lookups?: Record<string, unknown>;
     /** Extra scripted replies (`requestPlanarRegions`, …). */
     reply?: (message: {
       kind: string;
@@ -485,11 +496,12 @@ export function unitRig(
   const reply = (message: { kind: string; payload?: unknown }) => {
     const scripted = options.reply?.(message);
     if (scripted) return scripted;
-    if (
-      message.kind === "requestLookup" &&
-      (message.payload as { kind: string }).kind === "recipes"
-    )
-      return { kind: "lookup", payload: { kind: "recipes", answer: [] } };
+    if (message.kind === "requestLookup") {
+      const { kind } = message.payload as { kind: string };
+      const answer = { ...NOTHING_THERE, ...options.lookups }[kind];
+      if (answer !== undefined)
+        return { kind: "lookup", payload: { kind, answer } } as never;
+    }
     const p = (message.payload ?? {}) as Record<string, unknown>;
     switch (message.kind) {
       case "mutate":
@@ -663,15 +675,14 @@ export function unitRig(
     });
   }
   setRecipeAutoUpdate(host, false);
-  // The appearance migration on open (draw ADR 367) is background work
-  // too: it would move a seeded metadata stack before the command under
-  // test runs. Off here; its own specs run it on the engine
-  // (test/headless/graphic-styles-native.spec.ts).
+  // The conversion of older appearances on open (draw ADR 367) is background
+  // work too. Off here; its own specs run it on the engine
+  // (test/headless/appearance.spec.ts).
   {
     const doc = host.document;
     const mutate = doc.mutate.bind(doc);
     (doc as { mutate: typeof doc.mutate }).mutate = (mutation, opts) =>
-      opts?.label === "Migrate appearances"
+      (mutation as { op?: string }).op === "convertAppearances"
         ? Promise.resolve({
             applied: false,
             error: { kind: "refused", message: "held off by the rig" },

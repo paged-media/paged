@@ -301,7 +301,7 @@ describe("Symbols panel — rendered against the engine", () => {
       await panel.click(`[data-draw-symbol-target="${second}"]`);
       panel.reset();
       await panel.click("[data-draw-symbol-replace]");
-      expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+      expect(panel.work.mutations.map((m) => m.op)).toEqual(["replaceSymbol"]);
       await panel.click('[data-draw-symbols-tab="definition"]');
       expect(
         panel.attr(
@@ -410,8 +410,7 @@ describe("DL-24.03 — Symbols: selected instances apart from the definition", (
     );
     panel.reset();
     await panel.click("[data-draw-symbol-replace]");
-    // One batch: one undo step.
-    expect(panel.work.mutations.map((m) => m.op)).toEqual(["batch"]);
+    expect(panel.work.mutations.map((m) => m.op)).toEqual(["replaceSymbol"]);
     expect(await countOf(solid)).toBe(5);
     expect(await countOf(outline)).toBe(6);
     // The replaced instances kept their place.

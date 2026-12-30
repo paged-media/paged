@@ -137,31 +137,24 @@ describe("Envelope distort and Expand appearance, no engine [plugin-draw.envelop
 });
 
 describe("the graphic-style library as a file, no engine [plugin-draw.graphic-styles]", () => {
-  it("export answers the library file; import adds its styles under new ids; merge makes a new one", async () => {
+  it("export answers the library file; import and merge are one operation each", async () => {
     covers("command:media.paged.draw.command.exportGraphicStyles");
     covers("command:media.paged.draw.command.importGraphicStyles");
     covers("command:media.paged.draw.command.mergeGraphicStyles");
+    const FILE = '{"paged":"graphicStyles","v":2,"styles":[]}';
     const r = unitRig([rectEl("polygon", "ua", [100, 100, 300, 300])], {
       selection: [A],
+      lookups: { graphicStyles: { styles: [], file: FILE } },
     });
-    await r.run(`${C}.saveGraphicStyle`, { name: "One" });
-    await r.run(`${C}.saveGraphicStyle`, { name: "Two" });
     const text = await exportGraphicStyles(r.host, [], false);
-    expect(JSON.parse(text)).toMatchObject({ paged: "graphicStyles" });
-    await r.run(`${C}.exportGraphicStyles`, { save: false });
+    expect(text).toBe(FILE);
+    expect(await r.run(`${C}.exportGraphicStyles`, { save: false })).toBe(FILE);
     await r.run(`${C}.importGraphicStyles`, { json: text });
     await r.run(`${C}.mergeGraphicStyles`, { styles: ["gs-1", "gs-2"] });
-    const lib = Object.entries(r.parts()).find(([k]) =>
-      k.endsWith("graphic-styles.json"),
-    )![1] as { styles: { id: string; name: string }[] };
-    expect(lib.styles.map((s) => s.name)).toEqual([
-      "One",
-      "Two",
-      "One 2",
-      "Two 2",
-      "One + Two",
-    ]);
-    expect(lib.styles.at(-1)!.id).toBe("gs-5");
+    expect(r.sent()).toEqual([
+      { op: "importGraphicStyles", args: { json: FILE } },
+      { op: "mergeGraphicStyles", args: { styles: ["gs-1", "gs-2"] } },
+    ] as Mutation[]);
   });
 });
 

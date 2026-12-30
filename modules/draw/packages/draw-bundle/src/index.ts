@@ -75,19 +75,11 @@ export {
   CUT_TOOL_IDS,
 } from "./tools";
 export { insertPathMutationFor } from "./handlers/insert-path";
-// Brush tools v0 — the sweep handler factories, the exact
-// outlineStrokeVariable wire builder and the fixed nib profiles,
-// exported for the conformance specs (the no-second-copy rule).
 export {
   createPaintbrushHandler,
   createBlobBrushHandler,
   createEraserBrushHandler,
-  outlineStrokeVariableMutationFor,
-  PAINTBRUSH_NIB,
-  ERASER_NIB,
-  FALLBACK_FILL_REF,
   nibFromOptions,
-  eraserNibFromOptions,
 } from "./handlers/brush";
 // TOOL OPTIONS — the per-tool definitions (the contract's spec plus the
 // defaults it has no room for), the one structural probe for the host's
@@ -194,9 +186,7 @@ export {
   applyRasterize,
   contributeRasterizeCommand,
   pngDataUri,
-  rasterizeBatchFor,
   rasterizeParamsFrom,
-  removalOf,
   type RasterizeParams,
 } from "./commands/rasterize";
 export { rawTextOutlines, type TextOutlinesWire } from "./raw-wire";
@@ -466,124 +456,40 @@ export {
   cornerStyleMutationFor,
   type CornerStyleToken,
 } from "./commands/live-corners";
-// Phase 9 (Tier B) — Appearance model: the stack model + bake builders +
-// envelope round-trip helpers, exported for the conformance spec.
-export {
-  appearanceOf,
-  withAppearance,
-  bakeAppearanceMutations,
-  commitAppearance,
-  type AppearanceStack,
-  type AppearanceLayerKind,
-  type FillLayer,
-  type StrokeLayer,
-} from "./commands/appearance";
-// paged.draw's in-batch metadata stamp, and the READ side of draw ADR
-// 354's legacy group bakes (the bake itself is gone: native appearance).
+// paged.draw's in-batch metadata stamp.
 export { DRAW_METADATA_KEY, stampDrawMetadata } from "./commands/draw-metadata";
-export {
-  appearanceBakeOf,
-  appearanceLayerOf,
-  withAppearanceBake,
-  bakedLayersOf,
-  releaseBatchFor,
-  releaseBakedWithStack,
-  groupChildren,
-  resolveAppearanceCarrier,
-  type AppearanceBakeRecord,
-  type AppearanceLayerMarker,
-} from "./commands/appearance-legacy";
-// Engine ADR 1043 — the metadata stack's migration to the engine's native
-// appearance (the switch of the commands and panel is plan WP6.3).
-export {
-  nativeAppearanceOf,
-  migrateAppearanceMutations,
-  type NativePaintLayer,
-  APPEARANCE_KINDS,
-  layersOfValue,
-  readNativeAppearance,
-  explicitLayers,
-  appearanceMutation,
-} from "./commands/appearance-native";
-export {
-  graphicStyleFileOf,
-  parseGraphicStyleFile,
-  importStylesInto,
-  mergeGraphicStyles,
-  importGraphicStyles,
-  exportGraphicStyles,
-  mergeGraphicStylesIn,
-  IMPORT_GRAPHIC_STYLES_COMMAND_ID,
-  EXPORT_GRAPHIC_STYLES_COMMAND_ID,
-  MERGE_GRAPHIC_STYLES_COMMAND_ID,
-  GRAPHIC_STYLE_LIBRARY_COMMAND_IDS,
-} from "./commands/graphic-styles-native";
-export {
-  migrateAppearanceStacks,
-  installAppearanceMigration,
-  type AppearanceMigration,
-} from "./commands/appearance-migrate";
-// Illustrator Phase 2 — GRAPHIC STYLES: a named, LINKED complete
-// appearance. The library is a `.paged` CONTAINER part (document-
-// resident, so it travels with the file); the link is a reference on the
-// element's own metadata envelope, and a direct appearance edit marks
-// the element OVERRIDDEN without breaking it. Pure model + the exact
-// wire builder exported for the conformance spec (the no-second-copy
-// rule).
+export { installAppearanceMigration } from "./commands/appearance-migrate";
+// GRAPHIC STYLES: a named look that objects follow, kept by the engine
+// (engine ADR 1559).
 export {
   GRAPHIC_STYLES_COMMAND_IDS,
   GRAPHIC_STYLES_COMMAND_CATEGORY,
-  GRAPHIC_STYLES_PART,
-  GRAPHIC_STYLES_LIBRARY_VERSION,
-  GRAPHIC_STYLE_BASE_PATHS,
-  EMPTY_GRAPHIC_STYLE_BASE,
   SAVE_GRAPHIC_STYLE_COMMAND_ID,
   APPLY_GRAPHIC_STYLE_COMMAND_ID,
   REDEFINE_GRAPHIC_STYLE_COMMAND_ID,
   BREAK_GRAPHIC_STYLE_LINK_COMMAND_ID,
   RENAME_GRAPHIC_STYLE_COMMAND_ID,
   DELETE_GRAPHIC_STYLE_COMMAND_ID,
-  graphicStyleBaseOf,
-  graphicStyleAppearanceOf,
-  parseGraphicStyleLibrary,
-  serializeGraphicStyleLibrary,
-  mintGraphicStyleId,
-  findGraphicStyle,
-  upsertGraphicStyle,
-  renameGraphicStyleIn,
-  removeGraphicStyleFrom,
-  projectGraphicAppearance,
-  canonicalGraphicAppearance,
-  graphicAppearanceDigest,
-  graphicStyleRefOf,
-  withGraphicStyleRef,
-  graphicStyleOverridden,
-  graphicStyleRefusalOf,
-  graphicStyleBaseMutations,
-  applyGraphicStyleBatchFor,
-  readGraphicStyleLibrary,
-  writeGraphicStyleLibrary,
-  readGraphicAppearance,
-  graphicStyleLinks,
-  linkGraphicStyle,
+  IMPORT_GRAPHIC_STYLES_COMMAND_ID,
+  EXPORT_GRAPHIC_STYLES_COMMAND_ID,
+  MERGE_GRAPHIC_STYLES_COMMAND_ID,
+  graphicStyles,
+  appearancesOf,
   applySaveGraphicStyle,
   applyGraphicStyleToSelection,
   applyRedefineGraphicStyle,
   applyBreakGraphicStyleLink,
   applyRenameGraphicStyle,
   applyDeleteGraphicStyle,
+  importGraphicStyles,
+  exportGraphicStyles,
+  mergeGraphicStyles,
   contributeGraphicStyleCommands,
-  type GraphicStyle,
-  type GraphicStyleAppearance,
-  type GraphicStyleBase,
-  type GraphicStyleLibrary,
-  type GraphicStyleRef,
-  type GraphicStyleRefusal,
-  type GraphicAppearanceRead,
+  type GraphicStyleInfo,
+  type ItemAppearance,
 } from "./commands/graphic-styles";
 // The GRAPHIC STYLES panel (React, the Layers/Appearance idiom) — the
-// view over the library + the selection's link, with the not-undoable
-// library and the unbuilt catalog verbs stated inline.
+// view over the library + the selection's link.
 export {
   makeGraphicStylesPanel,
   graphicStyleRowLabel,
@@ -656,11 +562,10 @@ export {
 // tools' document lane, the instance reads, Replace Symbol, Symbol
 // Options, and the migration of a v0 library onto engine symbols.
 export {
-  symbolismScope,
-  symbolismBatchFor,
-  writeSymbolism,
-  symbolBox,
-  type SymbolismScope,
+  symbolismMutation,
+  symbolismOptionsOf,
+  type SymbolismStroke,
+  type SymbolismToolKind,
 } from "./commands/symbolism";
 export {
   readEngineSymbols,
@@ -776,29 +681,19 @@ export {
   INSERT_SPIRAL_COMMAND_ID,
   INSERT_RECT_GRID_COMMAND_ID,
   INSERT_POLAR_GRID_COMMAND_ID,
-  INSERT_SHAPE_DEFAULTS,
   INSERT_SHAPE_LIMITS,
   ARC_PARAM_DEFAULTS,
   SPIRAL_PARAM_DEFAULTS,
   RECT_GRID_PARAM_DEFAULTS,
   POLAR_GRID_PARAM_DEFAULTS,
-  arcDefaultTable,
-  spiralDefaultTable,
-  rectGridDefaultTables,
-  polarGridDefaultTables,
   arcParamsFrom,
   spiralParamsFrom,
   rectGridParamsFrom,
   polarGridParamsFrom,
-  arcTablesFor,
-  spiralTablesFor,
-  rectGridTablesFor,
-  polarGridTablesFor,
   applyInsertArc,
   applyInsertSpiral,
   applyInsertRectGrid,
   applyInsertPolarGrid,
-  insertTablesMutationFor,
   contributeInsertShapeCommands,
   type ArcParams,
   type SpiralParams,
@@ -1048,26 +943,14 @@ export {
   RECOLOR_ARTWORK_OPTIONS_COMMAND_ID,
   RECOLOR_COMMAND_IDS,
   RECOLOR_PANEL_ID,
-  RECOLOR_DEFAULTS,
-  RECOLOR_MODES,
-  readArtworkColors,
-  selectionLeaves,
-  recolorRequestFrom,
-  recolorTargetsFor,
-  recolorBatchFor,
-  recolorLibraryOf,
-  requestHarmony,
-  harmonyBaseOf,
+  RECOLOR_WAYS,
+  artworkColors,
+  recolorSettingsFrom,
+  recolorSelection,
   applyRecolorArtwork,
   contributeRecolorCommands,
   type ArtworkColor,
-  type ArtworkRead,
-  type PaintSlot,
-  type RecolorTarget,
-  type RecolorMode,
-  type RecolorRequest,
-  type RecolorMint,
-  type RecolorPlan,
+  type RecolorWay,
   type RecolorOutcome,
 } from "./commands/recolor";
 export { makeRecolorPanel, RECOLOR_PANEL_NOTE } from "./panels/recolor-panel";
@@ -1103,7 +986,6 @@ export {
   type BrushType,
 } from "./commands/brushes";
 export { makeBrushesPanel, BRUSHES_PANEL_NOTE } from "./panels/brushes-panel";
-export { liveStrokeOpsFor } from "./handlers/brush";
 // The pure tree-parentage resolver Appearance bake + Symbols read,
 // exported for the conformance spec. "Select: Parent group" itself is
 // the host's now (`paged.object.selectParentGroup`) — see
@@ -1205,13 +1087,9 @@ export {
 } from "./commands/drawing";
 export {
   applyInsertFlare,
-  flareBatchFor,
-  flareHandle,
+  flareMutation,
   flareParamsFrom,
   FLARE_PARAM_DEFAULTS,
-  FLARE_PAPER,
-  FLARE_RAY_OPACITY,
-  FLARE_RING_OPACITY,
   INSERT_FLARE_COMMAND_ID,
   STAR_FLARE_COMMAND_IDS,
   type FlareParams,
@@ -1248,18 +1126,13 @@ export {
 export {
   distortTargetsOn,
   readDistortTargets,
-  writeDistorted,
-  rewriteFromPage,
-  tableThrough,
   type DistortTarget,
 } from "./commands/distort-shared";
 export {
   applyLiquifyStroke,
-  liquifyOptionsFrom,
   runLiquifyStroke,
   LIQUIFY_STROKE_COMMAND_ID,
   LIQUIFY_COMMAND_IDS,
-  type LiquifyResult,
 } from "./commands/liquify";
 export {
   applyPuppetWarp,

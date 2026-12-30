@@ -218,8 +218,8 @@ fn the_script_surface_reaches_all_operations_but_two() {
     // composites (engine ADR 1529); repairConstraint (engine ADR 1533);
     // the drawing operations (engine ADR 1550);
     // formatInsertedText (engine ADR 1517) has no fn.
-    assert_eq!(ops_the_bridge_names().len(), 275);
-    assert_eq!(paged_wire::MUTATION_NAMES.len(), 277);
+    assert_eq!(ops_the_bridge_names().len(), 299);
+    assert_eq!(paged_wire::MUTATION_NAMES.len(), 301);
 }
 
 /// The names the bridge actually installs, read out of `install_bridge`

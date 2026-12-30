@@ -17,7 +17,7 @@ the machines in thin `GestureHandler` shims.
 Since Image Trace (2026-08-04) there is ALSO a Rust half, in `crates/`
 (members of `engine/core`'s Cargo workspace since PM-0017; this directory has
 no `Cargo.toml`):
-`draw-trace` (the tracer kernel over the `visioncortex` crate — colour
+`paged-trace` of the engine (the tracer kernel over the `visioncortex` crate — colour
 clustering, boundary walking, spline fitting), `draw-dxf` (DXF ↔ SVG over
 the `dxf` crate and `paged-svg`'s walker, ADR 364) and `trace-js` (the
 wasm-bindgen surface of both, plus `paged-svg::paint` for the recolor
@@ -38,12 +38,11 @@ Appearance/Dash/Path-Ops/Select-Same/Live-Corners commands, the
 Compound-Path pair (Make / Release), the RECIPES (pattern
 fields, repeats, blends, objects on a path, live paint: see RECIPES below),
 IMAGE TRACE v0,
-GRAPHIC STYLES (a named, LINKED complete appearance — the library is a
-document-resident `.paged` container part written through `host.parts`
-and declared in `contributes.partTypes`; the link is a reference on the
-element's own metadata envelope, a direct appearance edit marks the
-element OVERRIDDEN without breaking the link, and a redefine overwrites
-that override), SYMBOLS (the engine's, see LIVE SYMBOLS
+GRAPHIC STYLES (a named, LINKED complete appearance, kept by the engine,
+ADR 1559: the library is a `.paged` container part declared in
+`contributes.partTypes`, the link a reference in the element's own
+metadata; a direct edit marks the element OVERRIDDEN without breaking
+the link, and a redefine overwrites it), SYMBOLS (the engine's, see LIVE SYMBOLS
 below; a v0 document is migrated on open), TYPE ON
 A PATH (the protocol-58 row — see the v58 seam note below; opacity masks are the
 host's Transparency panel, PM-0017),
@@ -180,25 +179,23 @@ Eyedropper) and `k` (a dead Measure). The current global picture:
   Spinner, Stainer, Screener and the 9-Slice Guides tool, one `symbolism`
   flyout) are KEYLESS too: Illustrator's `shift+s` is draw's already.
 
-**APPEARANCE RUNS ON THE ENGINE (WP6.3, ADR 367).** On a host with
-`document.appearance@1` the appearance commands write the native
-`frameAppearance` (engine ADR 1043) and there is no draw Appearance panel —
-the host's lists every fill and stroke (editor ADR 312). Metadata stacks
-(ADR 354), baked or not, and the graphic-style library move over on open
-(`commands/appearance-migrate.ts`, one undo step). Envelope Distort is an
-effect-stack entry (`warp`, or the engine's `envelope` mesh), made by the
-Object ▸ Envelope distort rows and bent with the Envelope Mesh tool;
-graphic styles carry the native layers, the object effects and the targets,
-and import / export / merge as a library file. Specs of the metadata lane run
-through `withoutNativeAppearance` (test/headless/host.ts); the unit rig
-answers no native appearance.
+**APPEARANCE AND GRAPHIC STYLES RUN ON THE ENGINE** (engine ADRs 1043 and
+1559, draw ADRs 367 and 382). There is no draw Appearance panel: the host's
+lists every fill and stroke (editor ADR 312). The kinds `appearance` and
+`graphicStyle`, the Graphic styles panel and Select Same read the lookups
+`appearances` and `graphicStyles`; every write is one operation. What an older
+Draw kept beside an element (a stack in its label, a group drawn from one) is
+converted by the engine's `convertAppearances` as part of opening
+(`commands/appearance-migrate.ts`). Envelope Distort is an effect-stack entry
+(`warp`, or the engine's `envelope` mesh), made by the Object ▸ Envelope distort
+rows and bent with the Envelope Mesh tool.
 
 **LIVE SYMBOLS (WP6.8, ADR 365) run on the engine's instance node**
-(`document.symbols@1`, engine ADR 1039). The Symbolism tools change only
-what an instance carries — `frameTransform`, `symbolInstanceTint`,
-`frameOpacity` — and the Sprayer places / deletes instances; one drag is one
-batch. Replace Symbol is the `symbolInstanceSymbol` path (so the
-`symbolChoice` template field keeps its target id), Symbol Options is the
+(`document.symbols@1`, engine ADR 1039). The Symbolism tools send the line
+they took as one operation (engine ADR 1557): `brushSymbols` changes what the
+instances under it carry, `spraySymbol` places new ones. Replace Symbol is
+`replaceSymbol`: the instances keep their ids (so the
+`symbolChoice` template field keeps its target), Symbol Options is the
 Symbols panel's options section (no dialog door) and a symbol's 9-slice
 guides are `redefineSymbol { nineSlice }`. The 9-slice mapping is the
 renderer's formula in `vector-geometry/src/nine-slice.ts`, held to Illustrator
@@ -223,19 +220,9 @@ handle inside a creating operation's `args` is ignored. A handle resolves in
 every id position: an `ElementId.id`, a bare-string id, a
 `createGroup.memberIds` entry, both ends of `pasteInto`.
 
-THE APPEARANCE BAKE AND IMAGE TRACE ARE ONE BATCH (ADR 360). Their
-records used to name the ids the batch minted inside JSON metadata, where
-a `$h:` handle is never resolved, so each took two. The records name no
-minted id now: a bake's layers carry `appearanceLayer.of` (the carrier)
-and are found in its group (`bakedLayersOf`); a trace's regions carry
+A TRACE'S RECORD NAMES NO MINTED ID (ADR 360): a trace's regions carry
 `tracedRegion.of` (the image). A record written before ADR 360 still
 lists its ids and is still read.
-
-COMPOUND-PATH RELEASE IS ONE BATCH FOR THE WHOLE SELECTION (`release
-BatchForAll`): per element, contour 0 back onto the survivor and every
-other contour inserted, named and painted by name. It was two batches PER
-ELEMENT. Nothing is deleted, so no ordering rule binds; the two-per-
-element lane is the fallback.
 
 SYMBOLS RUN ON THE ENGINE (engine ADR 1039): each verb is one wire op,
 one undo step (`commands/symbols-engine.ts`). The re-emitted v0 lane is
@@ -448,7 +435,7 @@ bun ../../platform/extensions/packages/plugin-sdk/bin/paged-plugin.mjs validate 
 # The Rust half (the wasm is build output: run build-wasm.sh before specs that boot it)
 moon run draw:test        # Rust (nextest + doctests) and the TS tests, from anywhere
 # The crates are members of the engine's Cargo workspace (PM-0017): cargo runs
-# in engine/core with `-p draw-trace -p draw-dxf -p trace-js`, as the Moon tasks do.
+# in engine/core with `-p paged-trace -p draw-dxf -p trace-js`, as the Moon tasks do.
 moon run draw:rust-fmt && moon run draw:rust-lint && moon run draw:rust-test
 ./scripts/build-wasm.sh   # → packages/draw-bundle/wasm/, enforces the size budget
 ```

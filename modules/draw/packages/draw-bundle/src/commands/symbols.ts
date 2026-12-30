@@ -92,7 +92,7 @@ import {
 import { registerCommand } from "../command-registry";
 import {
   readRecipeBytes,
-  writeRecipeBytes,
+  writeRecipeInPlace,
   type RecipeHost,
 } from "../recipe-store";
 import { defineMessages } from "@paged-media/strings";
@@ -605,10 +605,13 @@ export async function readSymbolLibrary(
 export async function writeSymbolLibrary(
   host: PartsHost,
   library: SymbolLibrary,
-  write = writeRecipeBytes,
 ): Promise<boolean> {
   try {
-    await write(host, SYMBOLS_PART, serializeSymbolLibrary(library));
+    await writeRecipeInPlace(
+      host,
+      SYMBOLS_PART,
+      serializeSymbolLibrary(library),
+    );
     // A part write is not a document event — and Define and Rename write
     // NOTHING else, so without this an open panel hears nothing at all.
     announceRecipeChange(host);

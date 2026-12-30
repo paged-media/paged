@@ -580,7 +580,7 @@ pub fn anchor_neighbour(mesh: &PuppetMesh, nb: &[Vec<u32>], vertex: u32) -> Opti
 /// vertex farthest from every pin so far (farthest-point sampling).
 pub fn auto_pins(mesh: &PuppetMesh, count: usize) -> Vec<u32> {
     let v = &mesh.vertices;
-    if v.is_empty() {
+    if v.is_empty() || count == 0 {
         return Vec::new();
     }
     let (mut cx, mut cy) = (0.0, 0.0);
@@ -758,6 +758,7 @@ mod tests {
         let (lo, hi) = (x(pins[1]).min(x(pins[2])), x(pins[1]).max(x(pins[2])));
         assert!(lo < 5.0 && hi > 195.0, "{lo} {hi}");
         assert!(auto_pins(&PuppetMesh::default(), 3).is_empty());
+        assert!(auto_pins(&m.mesh, 0).is_empty());
     }
 
     #[test]
