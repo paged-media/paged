@@ -3656,6 +3656,9 @@ export function createBundleHost(
       const heard = documentEvents.subscribe((msg) => {
         if (msg.kind === "elementSelectionApplied") {
           listener(msg.payload.ids);
+        } else if (msg.kind === "scriptResult" && msg.payload.selection) {
+          // A script that moved the selection (engine ADR 1538).
+          listener(msg.payload.selection);
         }
       });
       const next = documentEvents.onSelectionOfNext(listener);

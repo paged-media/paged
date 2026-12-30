@@ -334,6 +334,7 @@ is not written yet.
 | [1533](1533-the-engine-judges-a-design.md) | The engine judges a design: constraints measured by a lookup and repaired by an operation, the `design` preflight profile for small and faint text, size overrides and undescribed pictures (applies PM-0026, extends 1352) | Accepted 2026-12-29 |
 | [1534](1534-one-list-of-image-formats.md) | One list of image formats: a page renders to PNG, JPEG, WebP, TIFF, GIF, BMP, TGA, JPEG XL and SVG on every surface (extends 1356, applies PM-0026) | Accepted 2026-12-29 |
 | [1536](1536-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
+| [1538](1538-a-script-says-when-it-moved-the-selection.md) | A script run's reply names the items selected when the run left another selection than it found; nobody asks after it |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

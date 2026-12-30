@@ -2320,6 +2320,12 @@ pub enum WorkerToMainKind {
         /// foreign edit split, and from older workers.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         applied_seq: Option<u64>,
+        /// v93 (engine ADR 1538) — the items selected after the run, when it
+        /// left another selection than it found. Absent when it left the
+        /// selection alone, so a read-only run says nothing about it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[tsify(optional)]
+        selection: Option<Vec<ElementId>>,
         /// v91 (engine ADR 1389) — the document and its revision after the
         /// run (a script's writes arrive with no other reply). Absent with
         /// no document.

@@ -1804,6 +1804,7 @@ impl WorkerCore {
                         writes: None,
                         page_ids: None,
                         applied_seq: None,
+                        selection: None,
                         doc_id: None,
                         revision: None,
                     });
@@ -1867,6 +1868,7 @@ impl WorkerCore {
                         writes: None,
                         page_ids: None,
                         applied_seq: None,
+                        selection: None,
                         doc_id: None,
                         revision: None,
                     });
@@ -2331,6 +2333,8 @@ impl WorkerCore {
                 page_ids: result.page_ids,
                 // ADR 1004 amendment — the one step the run ended in.
                 applied_seq: result.applied_seq,
+                // Engine ADR 1538 — the selection it left, if it moved it.
+                selection: result.selection,
                 // Engine ADR 1389 — filled by `stamp_revision`.
                 doc_id: None,
                 revision: None,
@@ -2351,6 +2355,7 @@ impl WorkerCore {
                 writes: None,
                 page_ids: None,
                 applied_seq: None,
+                selection: None,
                 doc_id: None,
                 revision: None,
             },

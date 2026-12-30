@@ -741,7 +741,11 @@ function makeEngineEditor(
       // `mutate`/`undo`/`redo`) reaches the subscribers, as the editor's
       // client hands every reply to them (ADR 327). Pure reads (hitTest,
       // requestSceneTree, a read-only script, …) do not.
-      if (documentChangeOf(reply) !== null) fanOut(reply);
+      // So does the selection a script left (engine ADR 1538).
+      const selected =
+        reply.kind === "scriptResult" ? reply.payload.selection : undefined;
+      if (selected) elementSelection = selected;
+      if (selected || documentChangeOf(reply) !== null) fanOut(reply);
       return reply;
     },
     subscribe(listener) {

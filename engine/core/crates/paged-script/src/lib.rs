@@ -144,6 +144,12 @@ pub struct ScriptResult {
     /// run that moved the history, and one a foreign edit split.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub applied_seq: Option<u64>,
+    /// Engine ADR 1538 — the items selected after the run, when it left
+    /// another selection than it found (`paged.setElementSelection`, an
+    /// undo that removed a selected item). Absent when the selection is
+    /// what it was, and from a run on a host's documents.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selection: Option<Vec<paged_canvas::ElementId>>,
 }
 
 // SAFETY pattern: Boa runs host functions synchronously inside the
@@ -261,6 +267,8 @@ pub struct ScriptSession {
     writes: u64,
     changed_pages: std::collections::BTreeSet<paged_canvas::PageId>,
     rounds: u32,
+    /// The items selected when the run began.
+    selected: Vec<paged_canvas::ElementId>,
     /// The plug-in the run acts for (`paged.runAs`), kept while it waits.
     caller: Option<paged_canvas::ScriptCaller>,
     // Last: everything above may hold GC handles of this context.
@@ -292,6 +300,7 @@ pub fn start_script(
 ) -> (ScriptStep, Option<ScriptSession>) {
     let undo_mark = model.last_applied_seq();
     let history_mark = model.history_moves();
+    let selected = model.element_selection.ids.clone();
     model.begin_page_change_tracking();
     let _segment = enter_segment(model, &budget, clock);
     host_bridge::open_queue(host_objects);
@@ -312,6 +321,7 @@ pub fn start_script(
         writes: 0,
         changed_pages: std::collections::BTreeSet::new(),
         rounds: 0,
+        selected,
         caller: None,
         ctx,
     };
@@ -408,6 +418,8 @@ impl ScriptSession {
             writes: Some(u32::try_from(self.writes).unwrap_or(u32::MAX)),
             page_ids: Some(model.in_document_order(&self.changed_pages)),
             applied_seq,
+            selection: (model.element_selection.ids != self.selected)
+                .then(|| model.element_selection.ids.clone()),
         }
     }
 }
