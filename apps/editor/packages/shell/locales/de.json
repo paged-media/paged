@@ -330,7 +330,6 @@
   "shell.cockpit.document": "Dokument",
   "shell.cockpit.fields": "Felder",
   "shell.cockpit.hidePreview": "Vorschau ausblenden",
-  "shell.cockpit.noSpreads": "Öffnen Sie ein Dokument, um durch seine Druckbögen zu navigieren.",
   "shell.cockpit.panelUnavailable": "Dieses Bedienfeld ist nicht verfügbar. Es gehört möglicherweise zu einem Plug-in, das nicht geladen werden konnte.",
   "shell.cockpit.resizeFields": "Breite der Felder ändern",
   "shell.cockpit.scrollPagesLeft": "Seiten nach links blättern",

@@ -35,6 +35,7 @@ import {
   CAPTION_BASELINE_PX,
   CAPTION_ROOM_PX,
   captionPlace,
+  captionThatFits,
 } from "../../src/overlays/page-decorations";
 import { layoutPageRects } from "../../src/cockpit/canvas-frame/page-layout";
 
@@ -101,6 +102,15 @@ describe("page names (F-57)", () => {
       { x: 700, y: 0, w: 612, h: 792 },
     ];
     expect(captionPlace(row, 0, 0.05)).toBe("below");
+  });
+
+  test("beside a page the caption is whole: its words, its number, or nothing", () => {
+    // A phone fits the page to its width with 40 px at each side.
+    expect(captionThatFits("Page 1", 1, 40)).toBe("1");
+    expect(captionThatFits("Page 1", 1, 60)).toBe("Page 1");
+    expect(captionThatFits("Page 1", 1, 6)).toBeNull();
+    // Zoomed in, the page's edge is off screen, and so is its caption.
+    expect(captionThatFits("Page 1", 1, -200)).toBeNull();
   });
 
   test("a caption under its page is nearer that page than the next one", () => {

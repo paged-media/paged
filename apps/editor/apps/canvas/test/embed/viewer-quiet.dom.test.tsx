@@ -142,6 +142,24 @@ describe("a viewer is canvas-only and quiet", () => {
     expect(root.querySelector("[data-paged-viewport]")).not.toBeNull();
   });
 
+  test("on a touch screen the viewer has the zoom buttons, beside its pages and not over the canvas", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { editor } = await mount({ profile: "viewer" });
+      const zoom = editor.root().querySelector("[data-touch-zoom]");
+      expect(zoom).not.toBeNull();
+      expect(zoom!.closest(THUMBNAILS)).not.toBeNull();
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   test("the full editor is unchanged: Selection in hand, its hints and the wells", async () => {
     const { editor } = await mount({});
     expect(editor.state.paged.tool.effectiveTool).toBe(SELECT_TOOL_ID);

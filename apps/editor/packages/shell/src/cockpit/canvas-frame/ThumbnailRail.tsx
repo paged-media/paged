@@ -32,10 +32,20 @@
 // surface of its own. Its ring marks the spread in view (the module's
 // eye), and a click picks the spread's pages into the editor's page
 // selection, the one the module's verbs name.
+//
+// A thumbnail has its page's shape. The arrows are there while the strip
+// scrolls, and each only works while there is more that way. A document of
+// one page has no strip (CanvasColumn).
 
 import { useStrings } from "@paged-media/strings";
 import { COCKPIT, PAGES } from "../messages";
-import { Fragment, ViewTransition } from "react";
+import {
+  Fragment,
+  useEffect,
+  useState,
+  ViewTransition,
+  type ReactNode,
+} from "react";
 
 import { Icon } from "../../icons";
 import { useDocument } from "../../state/document-context";
@@ -51,13 +61,65 @@ import {
   directionOf,
   transitionWith,
 } from "../../view-transitions";
-import { queryEditor, useEditorRoot } from "../../state/editor-root";
 import { setPageSelection } from "../../state/page-selection";
 import { useCurrentPage } from "../../state/use-current-page";
 import { useEditorScope } from "../../state/editor-scope";
 
-export function ThumbnailRail() {
-  const root = useEditorRoot();
+/** The box a page's thumbnail fits in, CSS px. */
+const THUMB_W = 72;
+const THUMB_H = 48;
+
+/** A page's thumbnail in the strip: its own shape, in the box. */
+export function thumbnailSize([w, h]: readonly [number, number]): {
+  width: number;
+  height: number;
+} {
+  if (!(w > 0 && h > 0)) return { width: 33, height: THUMB_H };
+  const scale = Math.min(THUMB_W / w, THUMB_H / h);
+  return {
+    width: Math.max(4, Math.round(w * scale)),
+    height: Math.max(4, Math.round(h * scale)),
+  };
+}
+
+/** Where a scrolling strip can still go; null while everything fits. */
+interface Overflow {
+  left: boolean;
+  right: boolean;
+}
+
+function useOverflow(el: HTMLElement | null, content: number) {
+  const [overflow, setOverflow] = useState<Overflow | null>(null);
+  useEffect(() => {
+    if (!el) return;
+    const read = () => {
+      const room = el.scrollWidth - el.clientWidth;
+      const at = el.scrollLeft;
+      setOverflow((was) => {
+        if (room <= 1) return null;
+        const now = { left: at > 1, right: at < room - 1 };
+        return was?.left === now.left && was.right === now.right ? was : now;
+      });
+    };
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    const size =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read);
+    size?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", read);
+      size?.disconnect();
+    };
+  }, [el, content]);
+  return overflow;
+}
+
+export function ThumbnailRail({
+  end,
+}: {
+  /** What stands at the strip's end (the zoom buttons of a touch screen). */
+  end?: ReactNode;
+}) {
   const navigateToPages = usePageNavigation();
   const strings = useStrings();
   const { handle, snapshots } = useDocument();
@@ -71,9 +133,10 @@ export function ThumbnailRail() {
   const selected =
     entries.find((e) => e.pageIndices.includes(current.index))?.key ?? null;
 
+  const [strip, setStrip] = useState<HTMLDivElement | null>(null);
+  const overflow = useOverflow(strip, entries.length);
   const scrollBy = (dir: -1 | 1) => {
-    const el = queryEditor<HTMLElement>(root, "[data-thumbnail-strip]");
-    el?.scrollBy({ left: dir * 260, behavior: "smooth" });
+    strip?.scrollBy({ left: dir * 260, behavior: "smooth" });
   };
 
   return (
@@ -90,27 +153,31 @@ export function ThumbnailRail() {
         flexShrink: 0,
       }}
     >
-      <RailArrow
-        name="ui-chevron-left"
-        label={strings.t(COCKPIT.scrollPagesLeft)}
-        onClick={() => scrollBy(-1)}
-      />
+      {overflow && (
+        <RailArrow
+          name="ui-chevron-left"
+          label={strings.t(COCKPIT.scrollPagesLeft)}
+          disabled={!overflow.left}
+          onClick={() => scrollBy(-1)}
+        />
+      )}
       <div
+        ref={setStrip}
         data-thumbnail-strip
         style={{
           flex: 1,
+          minWidth: 0,
           display: "flex",
           alignItems: "center",
           gap: 14,
           overflowX: "auto",
           height: "100%",
-          paddingTop: 12,
+          // Room for the ring around the first and the last thumbnail.
+          padding: "0 4px",
           scrollbarWidth: "none",
         }}
       >
-        {entries.length === 0 ? (
-          <span className="pg-ui-xs">{strings.t(COCKPIT.noSpreads)}</span>
-        ) : (
+        {entries.length > 0 && (
           <Fragment ref={observeNear}>
             {entries.map((e, index) => {
               const sel = selected === e.key;
@@ -121,6 +188,15 @@ export function ThumbnailRail() {
                   data-near={e.key}
                   data-thumbnail-spread={e.key}
                   data-selected={sel || undefined}
+                  aria-label={
+                    noun
+                      ? e.name
+                      : strings.t(
+                          e.pageIndices.length > 1 ? PAGES.pages : PAGES.page,
+                          { range: e.range },
+                        )
+                  }
+                  aria-current={sel ? "page" : undefined}
                   onClick={() => {
                     const from = entries.findIndex((x) => x.key === selected);
                     const order = handle!.pageIds.map(String);
@@ -175,6 +251,9 @@ export function ThumbnailRail() {
                       </ViewTransition>
                     )}
                     {e.pageIndices.slice(0, 2).map((i) => {
+                      const size = thumbnailSize(
+                        handle?.pageSizesPt[i] ?? [0, 0],
+                      );
                       const url =
                         handle && isNear(e.key, index)
                           ? snapshots.get(handle.pageIds[i])
@@ -185,19 +264,13 @@ export function ThumbnailRail() {
                           src={url}
                           alt=""
                           draggable={false}
-                          style={{
-                            width: 33,
-                            height: 48,
-                            objectFit: "cover",
-                            display: "block",
-                          }}
+                          style={{ ...size, display: "block" }}
                         />
                       ) : (
                         <span
                           key={i}
                           style={{
-                            width: 33,
-                            height: 48,
+                            ...size,
                             background: "var(--pg-muted)",
                             display: "block",
                           }}
@@ -214,7 +287,7 @@ export function ThumbnailRail() {
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {e.name === strings.t(PAGES.cover) ? e.name : e.range}
+                    {e.range}
                   </span>
                 </button>
               );
@@ -222,36 +295,47 @@ export function ThumbnailRail() {
           </Fragment>
         )}
       </div>
-      <RailArrow
-        name="ui-chevron-right"
-        label={strings.t(COCKPIT.scrollPagesRight)}
-        onClick={() => scrollBy(1)}
-      />
+      {overflow && (
+        <RailArrow
+          name="ui-chevron-right"
+          label={strings.t(COCKPIT.scrollPagesRight)}
+          disabled={!overflow.right}
+          onClick={() => scrollBy(1)}
+        />
+      )}
+      {end}
     </div>
   );
 }
 
+/** 44 px on a touch screen (styles/theme.css `--target`). */
+const ARROW = "var(--target, 28px)";
+
 function RailArrow({
   name,
   label,
+  disabled,
   onClick,
 }: {
   name: string;
   label: string;
+  disabled: boolean;
   onClick: () => void;
 }) {
   return (
     <IconButton
       label={label}
+      disabled={disabled}
       onClick={onClick}
       style={{
-        width: 26,
-        height: 26,
+        width: ARROW,
+        height: ARROW,
         borderRadius: "50%",
         border: "1px solid var(--pg-border)",
         background: "var(--pg-bg)",
         color: "var(--chrome-icon)",
-        cursor: "pointer",
+        cursor: disabled ? "default" : "pointer",
+        opacity: disabled ? 0.45 : 1,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
