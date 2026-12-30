@@ -266,6 +266,17 @@ pub(crate) fn prepare(bytes: &[u8], options: &PipelineOptions<'_>) -> Option<Eps
     })
 }
 
+/// What the EPS `bytes` draw by themselves, one unit a point from their
+/// box's top-left corner, with the box's size: the display list a frame
+/// that shows them would hold. `None` for other bytes and for a program the
+/// interpreter refuses.
+pub fn list(bytes: &[u8], options: &PipelineOptions<'_>) -> Option<(DisplayList, f32, f32)> {
+    let art = is_eps(bytes).then(|| prepare(bytes, options))??;
+    let mut list = DisplayList::default();
+    draw(&art, Transform::IDENTITY, &mut list);
+    Some((list, art.width, art.height))
+}
+
 /// Lay `art` into `list`: `t` maps its image space (points, y down from
 /// the bounding box's top-left) into page space.
 pub(crate) fn draw(art: &EpsArt, t: Transform, list: &mut DisplayList) {

@@ -110,6 +110,12 @@ export interface EngineCanvasWorker {
     doc?: string,
   ): string;
   readPagedPartDirect?(path: string, doc?: string): Uint8Array | undefined;
+  pictureInfoDirect?(
+    bytes: Uint8Array,
+    page?: number,
+  ):
+    | { format: string; width: number; height: number; pages: number }
+    | undefined;
   placedAssetBytesDirect?(
     elementId: string,
     doc?: string,

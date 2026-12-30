@@ -3,4 +3,4 @@ $ paged place doc.paged rectangle:u5 pic.idml
 --- stdout
 (empty)
 --- stderr
-Error: the engine decodes png / jpg / jpeg / webp / tif / tiff / gif / bmp and imports .svg — pic.idml is a .idml. Transcode it first; placing bytes it cannot decode leaves the frame blank.
+Error: pic.idml is no picture Paged reads (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, SVG, DXF, WebP, AVIF, JPEG XL, GIF, BMP, DNG, OpenEXR, Radiance HDR, TGA, QOI, Windows icon) and no Word, RTF or OpenDocument text

@@ -17,9 +17,9 @@
  */
 
 // Journey: one job of three artboards, in the full editor and in paged.draw
-// on its own (publish ADR 658 and editor ADR 213, amended 2026-12-24). An
-// Illustrator file of three boards asks which one; the one chosen lands as
-// artwork. Three boards are named, saved and opened again, and leave as SVG,
+// on its own (publish ADR 658 and editor ADR 213, amended 2026-12-24).
+// Importing an Illustrator file of three boards asks which one; the one
+// chosen lands as artwork. Three boards are named, saved and opened again, and leave as SVG,
 // PNG at 1x and 2x, and one PDF of three pages at the boards' sizes.
 
 import { expect, test, type Page } from "@playwright/test";
@@ -38,6 +38,7 @@ type Canvas = {
       exportPaged(): Promise<Uint8Array>;
       exportPdf(options: unknown): Promise<{ bytes: Uint8Array }>;
     };
+    registries: { commands: { invoke(id: string): Promise<unknown> } };
   };
 };
 
@@ -104,10 +105,23 @@ for (const [where, search] of [
     if (!search) await designer.newDocument();
     await expect.poll(async () => (await boards(page)).length).toBe(1);
 
-    // ── Open: which board? Nothing lands until that is answered. ──
+    // ── Import artwork: which board? Nothing lands until that is answered. ──
     const before = await items(page);
-    await open(page, "job.ai", boardsPdf(SIZES));
+    await page.evaluate(() =>
+      (globalThis as unknown as Canvas).__canvas.registries.commands.invoke(
+        "media.paged.pdf.command.importVectors",
+      ),
+    );
     const picker = page.locator("[data-pdf-vectors-panel]");
+    const chooser = page.waitForEvent("filechooser");
+    await picker.locator("[data-pdf-vectors-choose]").click();
+    await (
+      await chooser
+    ).setFiles({
+      name: "job.ai",
+      mimeType: "application/illustrator",
+      buffer: Buffer.from(boardsPdf(SIZES)),
+    });
     const choice = picker.locator("[data-pdf-vectors-page]");
     await expect(choice.locator("option")).toHaveCount(3, { timeout: 60_000 });
     await expect(picker.locator("[data-pdf-vectors-file]")).toHaveText(

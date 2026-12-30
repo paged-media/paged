@@ -44,7 +44,7 @@ paged inspect <doc> [--json]
 paged script  <doc> <script.js> [-o out.paged|.idml|.pdf] [--render p.png]
 paged export  <doc> -o <file.pdf|.idml|.paged> [--format idml|paged|pdf]
 paged new     [--size letter|a4|WxH] [--format paged|idml] -o <file>
-paged place   <doc> <frame> <image|.svg> [--fit MODE] -o <file>   # bytes in; SVG as native items
+paged place   <doc> <frame> <picture> [--fit MODE] [--page N] [--artwork] -o <file>   # bytes in; an SVG as native items
 paged diff    <reference.png> <candidate.png> [--json] [--heatmap f.png]
 paged gen     emit --sample NAME | emit-all [--out DIR]
 paged read    <question> <doc> [args]     # the engine's diagnostic reads
@@ -171,11 +171,15 @@ file it writes carries its pictures wherever it goes. A link no file
 serves stays a link and is reported. `paged links embed` embeds a
 document's links on their own.
 
-An `.svg`, there or through `paged place`, is drawing rather than a
+What a file is, its content says, not its name (engine ADR 1537). An SVG
+or a DXF, there or through `paged place`, is a drawing rather than a
 picture: it goes through the engine's SVG import (`RequestSvgImport`,
 engine ADR 1031) as native, editable page items, fitted proportionally
 and centred in the frame's box, and the frame is removed. Its colours
 become swatches; anything the import approximates is reported.
+`--artwork` does the same with an EPS or a page of a PDF or Illustrator
+file, which go into the frame as pictures otherwise; `--page N` picks the
+page either way.
 
 `paged place --layers <doc> <frame> file.psd` places a PSD's LAYERS
 instead (`RequestPsdLayersPlace`, engine ADR 1099): each pixel layer a

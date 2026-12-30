@@ -62,9 +62,10 @@ pub enum Notice {
     /// A line the PDF writer reported.
     PdfDiagnostic { line: String },
     /// One thing another application's file held that the document does not,
-    /// or the document holds that its file cannot.
+    /// or the document holds that its file cannot. `format` is that file's:
+    /// an [`crate::ExportFormat`]'s name, or a picture format's.
     FileLoss {
-        format: crate::ExportFormat,
+        format: &'static str,
         message: String,
     },
     /// One thing an SVG export approximated or left out.
@@ -306,6 +307,11 @@ impl DocSession {
                 model.undo();
             }
         }
+    }
+
+    /// What a load of this session builds with, `font` its fallback face.
+    pub(crate) fn load_options(&self, font: Option<Vec<u8>>) -> paged_canvas::CanvasOptions {
+        self.core.load_options(font, None)
     }
 
     /// The face registry the session seeds every load with: what

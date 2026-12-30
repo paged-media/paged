@@ -1515,15 +1515,10 @@ fn build_json_report(
 /// embedded images into the asset resolver so LinkResourceURIs that
 /// point inside the package resolve without an external Links/ dir.
 fn is_image_path(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    matches!(
-        std::path::Path::new(&lower)
-            .extension()
-            .and_then(|s| s.to_str()),
-        Some(
-            "png" | "jpg" | "jpeg" | "gif" | "tif" | "tiff" | "bmp" | "webp" | "pdf" | "psd" | "ai"
-        )
-    )
+    std::path::Path::new(path)
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|ext| paged_sniff::picture::picture_with_extension(ext).is_some())
 }
 
 fn page_output_path(base: &std::path::Path, page_index: usize) -> std::path::PathBuf {

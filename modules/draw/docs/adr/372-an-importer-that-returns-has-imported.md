@@ -1,6 +1,6 @@
 # ADR 372 — An importer that returns has imported
 
-- **Status:** Accepted 2026-12-23; amended 2026-12-24 (points 4 and 5).
+- **Status:** Accepted 2026-12-23; amended 2026-12-24 (points 4 and 5) and 2026-12-30 (AI and EPS).
 - **Scope:** `packages/draw-bundle/src/io/{svg,dxf,vector-files}.ts` (the SVG, DXF, AI and EPS
   importers), `src/io/refusal.ts`. Builds on ADR 364 (the engine reads and writes SVG).
 
@@ -30,3 +30,8 @@ read, with nothing on the page.
 
 - The engine answers an unreadable and an empty SVG the same way, so one message names both.
 - An EPS the engine cannot turn into paths still lands as placed PostScript, which is an import.
+
+## Amendment — 2026-12-30
+
+There is no `importAi` any more, and `importEps` places nothing on the way (ADR 364, amendment). An EPS
+the engine draws nothing from is refused like an empty SVG.

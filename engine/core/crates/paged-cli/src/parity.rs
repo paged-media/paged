@@ -795,6 +795,8 @@ pub const OPTION_MAPS: &[OptionMap] = &[
         fields: &[
             ("fit", &["fit"]),
             ("transform", &["transform"]),
+            ("page", &["page"]),
+            ("artwork", &["artwork"]),
             ("layers", &["layers"]),
         ],
         unflagged: &[],

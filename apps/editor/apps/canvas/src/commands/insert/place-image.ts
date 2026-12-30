@@ -20,7 +20,7 @@
 // Place…: the picked bytes into a frame, by click, drag or drop (facts 3
 // and 4, `./index.ts`).
 
-import type { ImporterContribution, PagedEditor } from "@paged-media/shell";
+import type { PagedEditor } from "@paged-media/shell";
 import {
   awaitPlacementPoint,
   placementDestinationAt,
@@ -31,6 +31,7 @@ import { mutateAndSelect } from "@paged-media/tools";
 import { pickFiles, type PickedFile } from "../../document/shell-file-picker";
 import type { PlaceDropPayload } from "@paged-media/shell";
 import { fileNameOf } from "@paged-media/panel-kit";
+import { pictureAccept } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 import { M } from "./messages";
 import {
@@ -48,57 +49,9 @@ import {
   outcomeOf,
   refusedTap,
 } from "./guards";
-import { rollBackFirstStep } from "./table";
 import { askReplacePicture, type ReplacePictureFacts } from "./replace-picture";
 import { STEP } from "../step-names";
 
-/** Natural pixel size of picked image bytes, via `createImageBitmap`
- *  (the browser's decoder — no format sniffing of our own). */
-async function naturalImageSize(
-  bytes: Uint8Array,
-  mimeType: string,
-): Promise<{ width: number; height: number } | null> {
-  try {
-    const bitmap = await createImageBitmap(
-      new Blob([bytes.slice().buffer as ArrayBuffer], {
-        type: mimeType || "application/octet-stream",
-      }),
-    );
-    const size = { width: bitmap.width, height: bitmap.height };
-    bitmap.close();
-    return size.width > 0 && size.height > 0 ? size : null;
-  } catch {
-    // A picture the browser cannot decode has no size here: the caller
-    // tries a PSD header, then reports that it cannot decode the file.
-    return null;
-  }
-}
-
-/** A Photoshop file's pixel size, read from its header — browsers decode
- *  neither PSD nor PSB, so `createImageBitmap` cannot size one. The
- *  header is `8BPS`, version, six reserved bytes, the channel count, then
- *  height and width as big-endian u32 at bytes 14 and 18. */
-export function psdHeaderSize(
-  bytes: Uint8Array,
-): { width: number; height: number } | null {
-  if (bytes.length < 26) return null;
-  if (
-    bytes[0] !== 0x38 ||
-    bytes[1] !== 0x42 ||
-    bytes[2] !== 0x50 ||
-    bytes[3] !== 0x53
-  ) {
-    return null;
-  }
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const height = view.getUint32(14);
-  const width = view.getUint32(18);
-  return width > 0 && height > 0 ? { width, height } : null;
-}
-
-/** Is `payload` a file to place without a picker (F-03): dropped at a
- *  point (ADR 258) or filling a page minted for it (ADR 262)? Anything
- *  else (a palette run passes none) is an ordinary Place. */
 /** What the replace question names: the frame, the incoming and the
  *  current picture, the frame's size. */
 async function replaceFacts(
@@ -128,6 +81,9 @@ async function replaceFacts(
   };
 }
 
+/** Is `payload` a file to place without a picker (F-03): dropped at a
+ *  point (ADR 258) or pasted? Anything else (a palette run passes none) is
+ *  an ordinary Place. */
 export function isPlaceDropPayload(
   payload: unknown,
 ): payload is PlaceDropPayload {
@@ -142,11 +98,6 @@ export function isPlaceDropPayload(
   }
   const at =
     !!p.at && Number.isFinite(p.at.clientX) && Number.isFinite(p.at.clientY);
-  const fill =
-    !!p.fillPage &&
-    typeof p.fillPage.pageId === "string" &&
-    p.fillPage.widthPt > 0 &&
-    p.fillPage.heightPt > 0;
   const centered =
     typeof p.centered?.pageId === "string" &&
     p.centered.center.every(Number.isFinite);
@@ -154,7 +105,7 @@ export function isPlaceDropPayload(
   const into =
     p.into === undefined ||
     (typeof p.into?.kind === "string" && typeof p.into?.id === "string");
-  return (at || fill || centered) && into;
+  return (at || centered) && into;
 }
 
 /** Smallest frame (pt) a place drag draws; a smaller box is a click. */
@@ -241,12 +192,9 @@ async function selectedEmptyFrame(
  * frame. And with exactly one empty graphic frame selected there is
  * nothing to ask: the picture goes into that frame.
  *
- * FORMATS THE BROWSER CANNOT DECODE (IMG-2). A PSD sized through the
- * browser's decoder failed, so Place stopped with a message in a panel
- * nobody had open. Now a file an importer claims (paged.image claims
- * .psd / .psb) is sized from its header, the frame is minted and selected
- * as for any image, and the bytes go to that importer with the frame as
- * their target. Errors reach the user:
+ * WHAT IT TAKES (engine ADR 1537): every picture the engine draws in a
+ * frame, a Photoshop file, a PDF, an EPS and an SVG among them, known and
+ * sized by the engine from its bytes. A file it cannot draw is refused:
  * the host's report opens the Problems panel.
  *
  * A click that misses every page still places — page-local bounds may
@@ -265,10 +213,7 @@ export async function placeImage(
     const outcome = await placeFile(paged, report, dropped.file, [], dropped);
     return outcome === CANCELLED ? REFUSED : outcome;
   }
-  const files = await pickFiles({
-    accept: ["image/*", ".psd", ".psb"],
-    multiple: true,
-  });
+  const files = await pickFiles({ accept: pictureAccept(), multiple: true });
   // THE LOADED CURSOR (Direct Layout 09.25): the files are placed one per
   // click, in the order picked; the bar and the cursor name the next and
   // where it would go. Escape puts down the rest, placing nothing more.
@@ -294,77 +239,37 @@ async function placeFile(
   loaded: readonly PickedFile[],
   dropped?: PlaceDropPayload,
 ): Promise<InsertOutcome | typeof CANCELLED> {
-  // The browser decodes PNG, JPEG and the like itself. What it cannot
-  // decode, an importer may: its size then comes from the file's header.
-  let size = await naturalImageSize(file.bytes, file.mimeType);
-  let importer: ImporterContribution | null = null;
-  if (!size) {
-    const psd = psdHeaderSize(file.bytes);
-    if (psd) {
-      importer = paged.registries.importers.resolve(file.name, file.mimeType);
-      if (!importer) {
-        report("error", t(M.psdNoPlugin, { name: file.name }));
-        return REFUSED;
-      }
-      size = psd;
-    }
-  }
+  const size = await paged.pictureInfo(file.bytes);
   if (!size) {
     report("error", t(M.cannotDecode, { name: file.name }));
     return REFUSED;
   }
 
-  /** Put the file into `frame`, in the place of what it holds when
-   *  `replaces`. False when that refused. */
-  const fill = async (frame: ElementId, replaces = false): Promise<boolean> => {
-    if (importer) {
-      try {
-        await importer.import({
-          name: file.name,
-          bytes: file.bytes,
-          mimeType: file.mimeType,
-          intent: replaces ? "replace" : "place",
-          target: frame,
-        });
-        return true;
-      } catch (err) {
-        report(
-          "error",
-          t(M.importerFailed, {
-            importer: importer.title,
-            name: file.name,
-            error: err instanceof Error ? err.message : String(err),
-          }),
-        );
-        return false;
-      }
-    }
+  /** Put the file into `frame`, in the place of what it holds. False when
+   *  that refused. */
+  const fill = async (frame: ElementId): Promise<boolean> => {
     const reply = await mutateAndSelect(
       paged,
       {
         op: "replaceImageBytes",
-        args: {
-          elementId: frame.id as string,
-          bytes: Array.from(file.bytes),
-        },
+        args: { elementId: frame.id as string, bytes: [] },
       },
       "placeImage",
       refusedTap(report, "Place image"),
+      file.bytes,
     );
     return outcomeOf(reply).applied;
   };
 
-  /** Mint a frame on `pageId` at `bounds` holding the file, selected. A
-   *  picture the engine decodes is ONE batch, one undo step (09.25): the
-   *  frame, then its bytes through the batch handle. An importer's file
-   *  goes to the importer once the frame is minted and selected, and a
-   *  refusal there rolls the frame back. */
+  /** Mint a frame on `pageId` at `bounds` holding the file, selected: ONE
+   *  batch, one undo step (09.25), the frame, then its bytes through the
+   *  batch handle. */
   const mint = async (
     pageId: string,
     bounds: [number, number, number, number],
-  ): Promise<InsertOutcome> => {
-    if (!importer) {
-      const reply = await mutateAndSelect(
+  ): Promise<InsertOutcome> =>
+    outcomeOf(
+      await mutateAndSelect(
         paged,
         {
           op: "batch",
@@ -374,7 +279,7 @@ async function placeFile(
               { op: "bindCreated", args: { handle: "frame" } },
               {
                 op: "replaceImageBytes",
-                args: { elementId: "$h:frame", bytes: Array.from(file.bytes) },
+                args: { elementId: "$h:frame", bytes: [] },
               },
             ],
             label: t(STEP.placePicture),
@@ -382,44 +287,17 @@ async function placeFile(
         },
         "placeImage",
         refusedTap(report, "Place image"),
-      );
-      return outcomeOf(reply);
-    }
-    const reply = await mutateAndSelect(
-      paged,
-      { op: "insertFrame", args: { pageId, bounds } },
-      "placeImage(frame)",
-      refusedTap(report, "Place image"),
+        file.bytes,
+      ),
     );
-    const frame = outcomeOf(reply);
-    if (!frame.applied || !frame.createdId) return REFUSED;
-    if (!(await fill(frame.createdId))) {
-      if (reply?.kind === "mutationApplied")
-        await rollBackFirstStep(paged, reply.payload.appliedSeq);
-      return REFUSED;
-    }
-    return frame;
-  };
 
   /** Fill `frame`, selected afterwards as a minted one is. */
-  const fillSelected = async (
-    frame: ElementId,
-    replaces: boolean,
-  ): Promise<InsertOutcome> => {
+  const fillSelected = async (frame: ElementId): Promise<InsertOutcome> => {
     const ids = await paged.client.setElementSelection([frame], "replace");
     paged.selection.setElementSelection(ids);
     paged.selection.setElementGeometry(await paged.client.elementGeometry(ids));
-    return (await fill(frame, replaces))
-      ? { applied: true, createdId: frame }
-      : REFUSED;
+    return (await fill(frame)) ? { applied: true, createdId: frame } : REFUSED;
   };
-
-  // A picture opened with nothing open (F-03, ADR 262) fills the page
-  // minted for it, edge to edge.
-  if (dropped?.fillPage) {
-    const { pageId, widthPt, heightPt } = dropped.fillPage;
-    return mint(pageId, [0, 0, heightPt, widthPt]);
-  }
 
   // Where the picture goes when no new frame is minted. A DROP decides by
   // the frame UNDER THE POINTER (editor ADR 1205): the drop zone resolved
@@ -443,7 +321,7 @@ async function placeFile(
   if (into) {
     // The frame that takes the picture is the selection afterwards, as
     // a minted one is.
-    if (dropped) return fillSelected(into, dropped.replaces === true);
+    if (dropped) return fillSelected(into);
     return (await fill(into)) ? { applied: true, createdId: into } : REFUSED;
   }
 
@@ -510,14 +388,14 @@ async function placeFile(
     ).catch(() => ({ destination: null }));
     const frame = destination?.intent.frame as ElementId | undefined;
     if (frame && destination?.intent.intent === "place-in-frame")
-      return fillSelected(frame, false);
+      return fillSelected(frame);
     if (frame && destination?.intent.intent === "replace-frame-content") {
       const answer = await askReplacePicture(
         scopeOf(paged),
         await replaceFacts(paged, frame, file.name),
       );
       if (answer === "cancel") return CANCELLED;
-      if (answer === "replace") return fillSelected(frame, true);
+      if (answer === "replace") return fillSelected(frame);
     }
   }
 

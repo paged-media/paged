@@ -33,6 +33,9 @@ pub mod dsc;
 /// Office and PDF documents, told by their content.
 pub mod office;
 
+/// What a page takes as a picture, vector art included.
+pub mod picture;
+
 /// A raster container.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Format {
@@ -68,6 +71,26 @@ pub enum Format {
 }
 
 impl Format {
+    /// Every container.
+    pub const ALL: [Format; 16] = [
+        Format::Tiff,
+        Format::Png,
+        Format::Jpeg,
+        Format::WebP,
+        Format::Gif,
+        Format::Bmp,
+        Format::Psd,
+        Format::Eps,
+        Format::Dng,
+        Format::Avif,
+        Format::Jxl,
+        Format::Tga,
+        Format::Qoi,
+        Format::Ico,
+        Format::Hdr,
+        Format::Exr,
+    ];
+
     /// Floating-point samples of this format are scene-linear light, not
     /// sRGB-encoded values.
     pub fn is_scene_linear(self) -> bool {

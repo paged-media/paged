@@ -133,6 +133,43 @@ pub struct ApiCatalog {
     /// with every spelling a surface needs: the one list the editor's
     /// menus and the modules' schemas read instead of keeping their own.
     pub blend_modes: Vec<BlendModeRow>,
+    /// Engine ADR 1537 — the formats a page takes as a picture, the ones a
+    /// designer meets most first: the one list the editor's pickers and
+    /// drop zones and the modules read instead of keeping their own.
+    pub picture_formats: Vec<PictureFormatRow>,
+}
+
+/// One picture format as the catalog publishes it
+/// (`paged_sniff::picture::PictureFormat`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PictureFormatRow {
+    /// The format's id: its usual extension.
+    pub name: &'static str,
+    /// Its name in a sentence.
+    pub label: &'static str,
+    /// Its extensions, the usual one first, without the dot.
+    pub extensions: &'static [&'static str],
+    /// Its media types, the usual one first.
+    pub media_types: &'static [&'static str],
+    /// A graphic frame can hold it.
+    pub in_a_frame: bool,
+    /// It can become page items: paths, groups and text.
+    pub as_items: bool,
+}
+
+fn picture_formats() -> Vec<PictureFormatRow> {
+    paged_sniff::picture::PICTURE_FORMATS
+        .iter()
+        .map(|f| PictureFormatRow {
+            name: f.name,
+            label: f.label,
+            extensions: f.extensions,
+            media_types: f.media_types,
+            in_a_frame: f.placed.in_a_frame(),
+            as_items: f.placed.as_items(),
+        })
+        .collect()
 }
 
 /// One blend mode as the catalog publishes it (`paged_blend::BlendMode`).
@@ -206,6 +243,7 @@ pub fn api_catalog() -> ApiCatalog {
         property_schemas: crate::virtual_paths::property_schemas(),
         object_schemas: crate::object_schema::object_schemas(),
         blend_modes: blend_modes(),
+        picture_formats: picture_formats(),
         effect_kinds: crate::effect_kinds::effect_kinds(),
         effect_categories: crate::effect_kinds::EFFECT_CATEGORIES,
     }
@@ -786,7 +824,7 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.packageDocument", "(handle, folder, options?)", "package report JSON", "document",
            "Collect the document, its links and its fonts into a new folder with PackageOptions (instructions, noPaged). The package `paged package` writes."),
         f!("paged.placeFile", "(frame, path, options?)", "{kind, bytes | items, notes} JSON", "document",
-           "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform, layers): a picture in the frame, an SVG or a PSD's layers as page items in its place. What `paged place` does."),
+           "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform; page: a PDF's or an Illustrator file's, from 1; artwork: a PDF's page or an EPS as page items; layers: a PSD's as frames): a picture in the frame, or page items in its place, which a drawing (SVG, DXF) and a Word file always are. What the file is, its content says. What `paged place` does."),
         f!("paged.fillTemplate", "(values)", "true", "document",
            "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."),
         f!("paged.dataMerge", "(input, options?)", "merge report JSON", "document",

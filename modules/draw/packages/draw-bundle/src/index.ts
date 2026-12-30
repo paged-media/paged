@@ -918,6 +918,8 @@ export {
   importSvg,
   importSvgFile,
   exportSvg,
+  importEps,
+  EPS_IMPORTER_ID,
   SVG_IMPORTER_ID,
   SVG_EXPORTER_ID,
   SVG_MIME,
@@ -931,18 +933,6 @@ export {
   DXF_IMPORTER_ID,
   DXF_EXPORTER_ID,
 } from "./io/dxf";
-export {
-  contributeVectorFileImporters,
-  importAi,
-  importEps,
-  epsBoundingBox,
-  epsPlacementFor,
-  AI_IMPORTER_ID,
-  EPS_IMPORTER_ID,
-  PDF_CHOOSE_PAGE,
-  PDF_INSPECT,
-  PDF_PLACE_VECTORS,
-} from "./io/vector-files";
 export {
   bootInterchange,
   type InterchangeEngine,

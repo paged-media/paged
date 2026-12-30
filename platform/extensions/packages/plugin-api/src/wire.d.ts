@@ -9103,6 +9103,13 @@ export class CanvasWorker {
      */
     perfCounters(): object;
     /**
+     * Engine ADR 1537 — what `bytes` are as a picture, by their
+     * content: `{ format, width, height, pages }`, the size in points
+     * (a pixel is one) of a PDF's 1-based `page` (absent: the first);
+     * `undefined` when the engine does not draw them. A pure read.
+     */
+    pictureInfoDirect(bytes: Uint8Array | number[], page?: number | null): object | undefined;
+    /**
      * v66 — a frame's placed image as `{ uri, width, height, encoded }`
      * with `encoded` a `Uint8Array`, or `undefined` when there is none
      * (the cases `placedAssetBytes` answers `found: false`).
@@ -9353,6 +9360,7 @@ export interface InitOutput {
     readonly canvasworker_pageCount: (a: number) => number;
     readonly canvasworker_pageInfo: (a: number, b: number) => any;
     readonly canvasworker_perfCounters: (a: number) => any;
+    readonly canvasworker_pictureInfoDirect: (a: number, b: number, c: number, d: number) => any;
     readonly canvasworker_placedAssetBytesDirect: (a: number, b: number, c: number, d: number, e: number) => any;
     readonly canvasworker_presentFrame: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly canvasworker_protocolVersion: (a: number) => number;
@@ -9402,7 +9410,7 @@ export interface InitOutput {
     readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___js_sys_c5387360eaefd09b___Function_fn_wasm_bindgen_5d66c0cf9d9c3b96___JsValue_____wasm_bindgen_5d66c0cf9d9c3b96___sys__Undefined___js_sys_c5387360eaefd09b___Function_fn_wasm_bindgen_5d66c0cf9d9c3b96___JsValue_____wasm_bindgen_5d66c0cf9d9c3b96___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true__50: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wasm_bindgen_5d66c0cf9d9c3b96___sys__JsNullable_wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true__51: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuDevice__GpuDevice__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_5d66c0cf9d9c3b96___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen_5d66c0cf9d9c3b96___convert__closures_____invoke___wgpu_e9d2ce2ac7cb1cf8___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

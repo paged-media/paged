@@ -31,47 +31,79 @@
 //! vocabulary is unchanged and `Session::send` is still the only door
 //! this crate mutates through.
 //!
-//! An `.svg` is not a picture for a frame but drawing: it goes through
-//! the engine's SVG import (`RequestSvgImport`) as native, editable page
-//! items fitted into the frame's box, and replaces the frame. `paged
-//! script` does the same for every link `paged.placeImage` names. Both
-//! are the host's place (`paged_host::place`, engine ADR 1317); the flags
-//! are its `PlaceOptions`.
+//! What the file is, its content says (engine ADR 1537). A drawing (SVG,
+//! DXF; with `--artwork` a PDF's page or an EPS) is not a picture for a
+//! frame: it lands as native, editable page items fitted into the frame's
+//! box and replaces the frame. `paged script` does the same for every link
+//! `paged.placeImage` names. Both are the host's place
+//! (`paged_host::place`, engine ADR 1317); the flags are its
+//! `PlaceOptions`.
 
+use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use paged_host::link::{check_placeable_file, frame_address, parse_transform};
+use paged_host::link::{check_placeable, frame_address, parse_transform};
 use paged_host::{PlaceOptions, Placed};
 
 use crate::engine::Session;
 use crate::export::PdfOptions;
 use crate::options::DocumentOptions;
 
-#[allow(clippy::too_many_arguments)]
+/// `paged place`'s flags.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct PlaceFlags {
+    /// `<FrameFittingOption>` fitting mode, e.g. FillProportionally.
+    #[arg(long)]
+    fit: Option<String>,
+    /// The placed image's own transform, `a,b,c,d,tx,ty` — how a
+    /// crop is expressed exactly rather than approximated by a fit.
+    #[arg(long, value_name = "A,B,C,D,TX,TY")]
+    transform: Option<String>,
+    /// The page of a PDF or an Illustrator file, from 1 (default the
+    /// first).
+    #[arg(long, value_name = "N")]
+    page: Option<NonZeroU32>,
+    /// A PDF's or an Illustrator file's page, or an EPS, as page items to
+    /// edit instead of a picture in the frame: paths, pictures and text,
+    /// fitted into the frame's box; the frame goes. An SVG and a DXF
+    /// always are.
+    #[arg(long, conflicts_with_all = ["fit", "transform", "layers"])]
+    artwork: bool,
+    /// A PSD's LAYERS as frames (engine ADR 1099): each pixel layer a
+    /// frame with its pixels, blend mode, opacities and layer style,
+    /// the canvas's top-left at the frame's; the frame goes.
+    #[arg(long)]
+    layers: bool,
+}
+
+impl PlaceFlags {
+    fn options(&self) -> Result<PlaceOptions> {
+        Ok(PlaceOptions {
+            fit: self.fit.clone(),
+            transform: self.transform.as_deref().map(parse_transform).transpose()?,
+            page: self.page,
+            artwork: self.artwork,
+            layers: self.layers,
+        })
+    }
+}
+
 pub fn run(
     doc: &Path,
     assets: &DocumentOptions,
     frame: &str,
     image: &Path,
-    fit: Option<&str>,
-    transform: Option<&str>,
-    layers: bool,
+    flags: &PlaceFlags,
     out: Option<&PathBuf>,
     pdf: &PdfOptions,
 ) -> Result<()> {
     let bytes = std::fs::read(image).with_context(|| format!("read {}", image.display()))?;
-    if !layers {
-        check_placeable_file(image, &bytes)?;
-    }
-    // Parsed before the session opens: a typo in the address should
-    // cost a message, not a document load.
+    // Checked before the session opens: a typo in the address or a file
+    // that cannot be placed should cost a message, not a document load.
+    let opts = flags.options()?;
+    check_placeable(image, &bytes, &opts)?;
     frame_address(frame)?;
-    let opts = PlaceOptions {
-        fit: fit.map(str::to_string),
-        transform: transform.map(parse_transform).transpose()?,
-        layers,
-    };
 
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
@@ -84,13 +116,13 @@ pub fn run(
             }
             format!("PSD, {} layers", done.items)
         }
-        // An SVG becomes native page items in the frame's box; the
+        // A drawing becomes native page items in the frame's box; the
         // frame it stood in for goes.
-        Placed::Svg(done) => {
+        Placed::Artwork(format, done) => {
             for note in &done.notes {
-                eprintln!("svg: {note}");
+                eprintln!("{}: {note}", format.name);
             }
-            format!("SVG, {} items", done.items)
+            format!("{}, {} items", format.label, done.items)
         }
         // A Word file's text takes the frame's box; the frame goes.
         Placed::Word(done) => {

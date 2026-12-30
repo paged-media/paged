@@ -38,6 +38,7 @@ import {
   contributeSchemaPanel,
 } from "@paged-media/plugin-sdk";
 import { withCanvasCapture } from "./canvas-capture";
+import { RASTER_IMPORT } from "./picture-files";
 import { contributeTool as placeTool, IMAGE_TOOL_IDS } from "./tool-families";
 import {
   imagePropertiesPanel,
@@ -315,46 +316,6 @@ const IO = defineMessages("image.io", {
   pngAdjustedPixels: "PNG (adjusted pixels)",
   jpegAdjustedPixels: "JPEG (adjusted pixels)",
 });
-
-/** The extensions the raster importer accepts: every format paged-raster
- *  decodes (ADR 468). Exported for the bundle's own test. */
-export const RASTER_IMPORT_EXTENSIONS = [
-  ".psd",
-  ".psb",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".tif",
-  ".tiff",
-  ".webp",
-  ".gif",
-  ".bmp",
-  ".tga",
-  ".qoi",
-  ".ico",
-  ".hdr",
-  ".exr",
-  ".avif",
-  ".jxl",
-  ".dng",
-  ".eps",
-] as const;
-
-export const RASTER_IMPORT_MIME_TYPES = [
-  "image/vnd.adobe.photoshop",
-  "image/png",
-  "image/jpeg",
-  "image/tiff",
-  "image/webp",
-  "image/gif",
-  "image/bmp",
-  "image/avif",
-  "image/jxl",
-  "image/x-adobe-dng",
-  "image/x-exr",
-  "image/vnd.radiance",
-  "image/x-tga",
-] as const;
 
 // The commands' category stays English (an identity); the shell shows it
 // through its category labels.
@@ -2035,8 +1996,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.image.importer.raster",
     title: t(IO.imagePsdPngJpeg),
     // Every format the engine's paged-raster decodes (ADR 468).
-    extensions: [...RASTER_IMPORT_EXTENSIONS],
-    mimeTypes: [...RASTER_IMPORT_MIME_TYPES],
+    ...RASTER_IMPORT,
     import: (file) => openPicture(host, session, PANEL_ID, file),
   });
   // SAVE-BACK exporters — the delivery lane for the adjusted pixels.

@@ -44,6 +44,7 @@ import {
   type OverlayContribution,
   type OverlayProps,
 } from "@paged-media/shell";
+import { pictureAccept } from "@paged-media/plugin-sdk";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { PREFLIGHT, findingText } from "../panels/data/template/messages";
@@ -53,17 +54,6 @@ const M = defineMessages("app.overlaysTemplateFields", {
   replace: "Replace…",
   alternate: "{label}: {member}",
 });
-
-const IMAGE_TYPES = [
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".gif",
-  ".tif",
-  ".tiff",
-  ".psd",
-  ".webp",
-];
 
 function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
   const role = useSessionRole();
@@ -102,7 +92,7 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
   const k = 1 / Math.max(props.camera.scale, 1e-6);
 
   const replace = async (elementId: string) => {
-    const [file] = await chooseFiles({ accept: IMAGE_TYPES });
+    const [file] = await chooseFiles({ accept: pictureAccept() });
     if (!file) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
     await client.mutateWithBytes(

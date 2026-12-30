@@ -402,14 +402,13 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
         ...Array<string>(7).fill("controlGroup"),
         ...Array<string>(35).fill("control"),
         // Interchange (K-2, ADR 364), recorded through the harness's
-        // recording importer/exporter registries: SVG in and out, DXF in
-        // and out, then the Illustrator and EPS importers.
+        // recording importer/exporter registries: SVG and EPS in, SVG out,
+        // DXF in and out.
+        "importer",
         "importer",
         "exporter",
         "importer",
         "exporter",
-        "importer",
-        "importer",
         // ADR 323 — the Draw properties schema panel (property rows over
         // host.objects), registered after the object model.
         "panel",
@@ -444,15 +443,13 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       const importers = harness.importersContributed();
       expect(importers.map((i) => i.id)).toEqual([
         "media.paged.draw.importer.svg",
-        "media.paged.draw.importer.dxf",
-        "media.paged.draw.importer.ai",
         "media.paged.draw.importer.eps",
+        "media.paged.draw.importer.dxf",
       ]);
       expect(importers.map((i) => i.extensions)).toEqual([
         [".svg"],
-        [".dxf"],
-        [".ai"],
         [".eps", ".epsf"],
+        [".dxf"],
       ]);
       expect(importers.map((i) => i.id)).toEqual(
         drawBundle.manifest.contributes?.importers,

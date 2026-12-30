@@ -142,6 +142,9 @@ impl FontName for Fonts {
     }
 }
 
+/// Why an EPS gave no items.
+const EPS_NOT_READ: &str = "its PostScript program cannot be read as artwork";
+
 /// Why an SVG export could not be written.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SvgExportError {
@@ -164,21 +167,33 @@ impl std::fmt::Display for SvgExportError {
 impl CanvasModel {
     /// Engine ADR 1031 — plan the import of `svg` onto `page_id`: one
     /// batch (apply it with `Mutate`, one undo step) and the report of
-    /// what was approximated or left out. Reads only.
+    /// what was approximated or left out. Reads only. An EPS is taken too:
+    /// what its program draws becomes the items (engine ADR 1537).
     pub fn svg_import_plan(
         &self,
         page_id: &PageId,
         svg: &[u8],
         options: &SvgImportOptions,
     ) -> SvgImportPlan {
+        let refused = |why: String| SvgImportPlan {
+            mutation: None,
+            report: SvgReport::default(),
+            width: 0.0,
+            height: 0.0,
+            error: Some(why),
+        };
         let Some((_, origin, _)) = self.page_insert_context(page_id) else {
-            return SvgImportPlan {
-                mutation: None,
-                report: SvgReport::default(),
-                width: 0.0,
-                height: 0.0,
-                error: Some(format!("no page {}", page_id.0)),
+            return refused(format!("no page {}", page_id.0));
+        };
+        let drawn;
+        let (svg, lost) = if paged_sniff::dsc::is_postscript(svg) {
+            let Some((text, report)) = self.eps_as_svg(svg) else {
+                return refused(EPS_NOT_READ.into());
             };
+            drawn = text;
+            (drawn.as_bytes(), report.losses)
+        } else {
+            (svg, Vec::new())
         };
         let size = self
             .pages()
@@ -202,7 +217,35 @@ impl CanvasModel {
                 });
             }
         }
-        paged_svg::plan_import(svg, &target, options, &fonts, &Swatches(self.scene()))
+        let doc = Swatches(self.scene());
+        let mut plan = paged_svg::plan_import(svg, &target, options, &fonts, &doc);
+        plan.report.losses.splice(0..0, lost);
+        plan
+    }
+
+    /// What the program of the EPS `bytes` draws, as an SVG of its box.
+    fn eps_as_svg(&self, bytes: &[u8]) -> Option<(String, SvgReport)> {
+        let resolver = self.asset_resolver();
+        let providers = HashMap::new();
+        let options = self.pipeline_options(
+            crate::model::PipelinePurpose::Export,
+            resolver
+                .as_ref()
+                .map(|r| r as &dyn paged_renderer::AssetResolver),
+            &providers,
+        );
+        let (list, width, height) = paged_renderer::pipeline::placed_eps_list(bytes, &options)?;
+        let input = ExportInput {
+            list: &list,
+            width,
+            height,
+            fonts: &Fonts(HashMap::new()),
+            fit_to_content: false,
+        };
+        Some(paged_svg::export_display_list(
+            &input,
+            &SvgExportOptions::default(),
+        ))
     }
 
     /// Engine ADR 1031 — the page `page_id` as an SVG document; with

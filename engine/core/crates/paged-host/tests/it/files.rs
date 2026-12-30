@@ -125,15 +125,7 @@ fn what_a_reader_leaves_out_is_a_notice() {
         .diagnostics;
     let told = said
         .iter()
-        .filter(|n| {
-            matches!(
-                n,
-                Notice::FileLoss {
-                    format: ExportFormat::Pptx,
-                    ..
-                }
-            )
-        })
+        .filter(|n| matches!(n, Notice::FileLoss { format: "pptx", .. }))
         .count();
     assert_eq!(told, losses.len(), "{said:?}");
 }

@@ -841,7 +841,6 @@
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
       "baseline": [
         "engine/core/crates/paged-raster/src/eps.rs",
-        "modules/draw/packages/draw-bundle/src/io/vector-files.ts",
         "platform/shared/ooxml/src/media.rs"
       ]
     },

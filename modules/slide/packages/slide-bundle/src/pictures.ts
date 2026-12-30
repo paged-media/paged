@@ -31,34 +31,16 @@ import type {
   ElementId,
   MutationInput,
 } from "@paged-media/plugin-api";
+import { FRAME_PICTURE_FORMATS, pictureAccept } from "@paged-media/plugin-sdk";
 import { bytesToBase64 } from "@paged-media/helpers";
 
 import type { RasterNeed, SlideEngine } from "./engine.js";
 
-/** What Insert ▸ Pictures asks the picker for: every format the engine
- *  reads, by extension and media type. */
-export const PICTURE_ACCEPT: readonly string[] = [
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".bmp",
-  ".tif",
-  ".tiff",
-  ".webp",
-  ".svg",
-  ".ico",
-  ".psd",
-  ".tga",
-  ".qoi",
-  ".avif",
-  ".jxl",
-  ".hdr",
-  ".exr",
-  ".dng",
-  ".eps",
-  "image/*",
-];
+/** What Insert ▸ Pictures asks the picker for: every picture the engine
+ *  draws in a frame (engine ADR 1537) but a page of a PDF. */
+export const PICTURE_ACCEPT: readonly string[] = pictureAccept(
+  FRAME_PICTURE_FORMATS.filter((f) => f.name !== "pdf" && f.name !== "ai"),
+);
 
 /** A picture whose header gives no size: 4 × 3 in. */
 const FALLBACK_SIZE: readonly [number, number] = [288, 216];

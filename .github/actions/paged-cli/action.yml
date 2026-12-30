@@ -49,7 +49,10 @@ runs:
           paged-cli-v1-${{ runner.os }}-${{ runner.arch }}-${{
           hashFiles('engine/core/crates/**', 'engine/core/vendor/**', 'engine/core/corpus/**',
           'engine/core/Cargo.toml', 'engine/core/Cargo.lock', 'engine/core/rust-toolchain.toml',
+          'modules/doc/doc-*/**', 'modules/doc/docx-*/**', 'modules/draw/crates/**',
+          'modules/publish/crates/pdf-import/**',
           'modules/sheet/sheet-*/**', 'modules/sheet/registry/functions/**',
+          'modules/slide/pptx-*/**', 'modules/slide/slide-*/**',
           'platform/shared/dml-*/**', 'platform/shared/ooxml/**',
           '.cargo/config.toml', 'tooling/rust/**') }}
 

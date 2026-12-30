@@ -11040,7 +11040,7 @@
         },
         {
           "defaults": [],
-          "help": "The file: PNG, JPEG, WebP, TIFF, GIF, BMP or another picture the engine decodes, an SVG, or a .docx, .rtf or .odt",
+          "help": "The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF, Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a drawing (SVG, DXF), or a .docx, .rtf or .odt",
           "long": null,
           "name": "image",
           "positional": true,
@@ -11078,6 +11078,34 @@
           "takesValues": true,
           "valueNames": [
             "A,B,C,D,TX,TY"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The page of a PDF or an Illustrator file, from 1 (default the first)",
+          "long": "page",
+          "name": "page",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A PDF's or an Illustrator file's page, or an EPS, as page items to edit instead of a picture in the frame: paths, pictures and text, fitted into the frame's box; the frame goes. An SVG and a DXF always are",
+          "long": "artwork",
+          "name": "artwork",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "ARTWORK"
           ]
         },
         {

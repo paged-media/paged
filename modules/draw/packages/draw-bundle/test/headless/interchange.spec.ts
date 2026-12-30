@@ -32,18 +32,13 @@ import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import {
-  AI_IMPORTER_ID,
   DXF_EXPORTER_ID,
   DXF_IMPORTER_ID,
   EPS_IMPORTER_ID,
   MAX_SVG_BYTES,
-  PDF_INSPECT,
-  PDF_PLACE_VECTORS,
   SVG_IMPORTER_ID,
   bootInterchange,
   drawBundle,
-  epsBoundingBox,
-  importAi,
   importDxf,
   importEps,
   importSvg,
@@ -278,12 +273,11 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
   });
   afterAll(() => h?.dispose());
 
-  it("registers the SVG, DXF, AI and EPS importers and the SVG and DXF exporters", () => {
+  it("registers the SVG, DXF and EPS importers and the SVG and DXF exporters", () => {
     expect(h.importersContributed().map((c) => c.id)).toEqual(
       expect.arrayContaining([
         SVG_IMPORTER_ID,
         DXF_IMPORTER_ID,
-        AI_IMPORTER_ID,
         EPS_IMPORTER_ID,
       ]),
     );
@@ -416,125 +410,19 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
     },
   );
 
-  it("an EPS's bounding box is read from its DSC comments, the trailer's when deferred", () => {
-    const enc = (s: string) => new TextEncoder().encode(s);
-    expect(epsBoundingBox(enc(EPS))).toEqual([0, 0, 100, 50]);
-    expect(
-      epsBoundingBox(
-        enc(
-          "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: (atend)\n%%EndComments\n%%Trailer\n%%BoundingBox: 5 5 25 15\n",
-        ),
-      ),
-    ).toEqual([5, 5, 25, 15]);
-    expect(epsBoundingBox(enc("%!PS\n"))).toBeNull();
-  });
-
   it("an EPS lands as editable paths through the engine's PostScript, in one undo step", async () => {
     covers("importer:media.paged.draw.importer.eps");
     const before = (await leaves()).length;
     const { host, warnings } = logging(h.host);
     const ids = await importEps(host, file("art.eps", EPS));
     const added = (await leaves()).slice(before);
-    expect(warnings.filter((w) => /placed as PostScript/.test(w))).toEqual([]);
-    // The rectangle and the circle, as paths: the placement is gone.
+    expect(warnings).toEqual([]);
+    // The rectangle and the circle, as paths.
     expect(added.length).toBeGreaterThanOrEqual(2);
     expect(added.every((id) => id.kind === "polygon")).toBe(true);
     expect(ids.length).toBeGreaterThanOrEqual(2);
     await h.host.document.undo();
     expect((await leaves()).length).toBe(before);
-  });
-
-  it("an Illustrator file is handed to paged.pdf's placement, its losses logged", async () => {
-    covers("importer:media.paged.draw.importer.ai");
-    const calls: { command: string; args: Record<string, unknown> }[] = [];
-    const root: ElementId = { kind: "group", id: "g-ai" } as ElementId;
-    const fake = new Proxy(h.host, {
-      get(target, key, receiver) {
-        if (key === "supports")
-          return (f: string) => f === "objects.shared@1" || target.supports(f);
-        if (key === "objects")
-          return {
-            ...target.objects,
-            invoke: async (command: string, args: Record<string, unknown>) => {
-              calls.push({ command, args });
-              if (command === PDF_INSPECT) return { pages: [{}] };
-              return {
-                placed: true,
-                root,
-                losses: [
-                  {
-                    code: "aiPrivate",
-                    count: 1,
-                    message: "Illustrator's own data is not read",
-                  },
-                ],
-              };
-            },
-          };
-        const v = Reflect.get(target, key, receiver);
-        return typeof v === "function" ? v.bind(target) : v;
-      },
-    });
-    const { host, warnings } = logging(fake);
-    const bytes = new TextEncoder().encode("%PDF-1.5\n");
-    const placed = await importAi(host, {
-      name: "art.ai",
-      bytes,
-      mimeType: "application/illustrator",
-    });
-    expect(placed).toEqual(root);
-    expect(calls.map((c) => c.command)).toEqual([
-      PDF_INSPECT,
-      PDF_PLACE_VECTORS,
-    ]);
-    expect(calls[1]!.args).toMatchObject({ bytes, name: "art.ai", page: 1 });
-    expect(warnings.some((w) => /Illustrator's own data/.test(w))).toBe(true);
-  });
-
-  // The first artboard of several is not the file (publish ADR 658,
-  // amendment 2026-12-24).
-  it("an Illustrator file of several artboards goes to the page picker, never its first page to the document", async () => {
-    const calls: string[] = [];
-    let picker = true;
-    let inspect: () => unknown = () => ({ pages: [{}, {}, {}] });
-    const fake = new Proxy(h.host, {
-      get(target, key, receiver) {
-        if (key === "supports")
-          return (f: string) => f === "objects.shared@1" || target.supports(f);
-        if (key === "objects")
-          return {
-            ...target.objects,
-            invoke: async (command: string) => {
-              calls.push(command);
-              if (command === PDF_INSPECT) return inspect();
-              return { opened: picker, pageCount: 3 };
-            },
-          };
-        const v = Reflect.get(target, key, receiver);
-        return typeof v === "function" ? v.bind(target) : v;
-      },
-    });
-    const { host } = logging(fake);
-    const boards = file("boards.ai", "%PDF-1.5\n");
-    const before = await leaves();
-    // The host hears "nothing imported, nothing wrong".
-    await expect(importAi(host, boards)).rejects.toMatchObject({
-      name: "AbortError",
-    });
-    // Nobody to ask: refused, with the way to choose.
-    picker = false;
-    await expect(importAi(host, boards)).rejects.toThrow(
-      /has 3 pages; choose one/,
-    );
-    expect(calls).not.toContain(PDF_PLACE_VECTORS);
-    // Saved without PDF content: said so, not "damaged".
-    inspect = () => {
-      throw new Error("aiWithoutPdf: no PDF");
-    };
-    await expect(importAi(host, boards)).rejects.toThrow(
-      /Create PDF Compatible File/,
-    );
-    expect(await leaves()).toEqual(before);
   });
 
   it("a file past the SVG door's size is refused before it reaches the engine", async () => {
@@ -551,18 +439,6 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
     expect((await leaves()).length).toBeGreaterThan(0);
   });
 
-  it("without paged.pdf an Illustrator file is refused by name", async () => {
-    const { host, warnings } = logging(h.host);
-    await expect(
-      importAi(host, {
-        name: "art.ai",
-        bytes: new TextEncoder().encode("%PDF-1.5\n"),
-        mimeType: "application/illustrator",
-      }),
-    ).rejects.toThrow(/PDF module, which is not loaded/);
-    expect(warnings.join("\n")).toMatch(/art\.ai not imported/);
-  });
-
   // Draw ADR 372: the host reports an import as done when the importer's
   // promise resolves, so one that landed nothing has to reject.
   it.each([
@@ -573,8 +449,11 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
       '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>',
       /damaged, empty or not a drawing/,
     ],
-    ["no-box.eps", "%!PS-Adobe-3.0 EPSF-3.0\nshowpage\n", /bounding box/],
-    ["art.ai", "%PDF-1.5\n", /PDF module/],
+    [
+      "no-box.eps",
+      "%!PS-Adobe-3.0 EPSF-3.0\nshowpage\n",
+      /damaged, empty or not a drawing/,
+    ],
   ])(
     "the importer of %s rejects and changes nothing",
     async (name, text, why) => {
@@ -646,7 +525,7 @@ describe("draw interchange through the engine's doors [plugin-draw.interchange-v
     const empty = await openHost();
     try {
       empty.loadBundle(drawBundle);
-      for (const name of ["a.svg", "a.dxf", "a.ai", "a.eps"]) {
+      for (const name of ["a.svg", "a.dxf", "a.eps"]) {
         const importer = empty
           .importersContributed()
           .find((c) => c.extensions.some((e) => name.endsWith(e)))!;

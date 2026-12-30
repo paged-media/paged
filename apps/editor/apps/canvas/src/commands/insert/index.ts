@@ -132,12 +132,7 @@ export {
   tableSizeOf,
   type TableSize,
 } from "./table";
-export {
-  isPlaceDropPayload,
-  placeDragBox,
-  placeImage,
-  psdHeaderSize,
-} from "./place-image";
+export { isPlaceDropPayload, placeDragBox, placeImage } from "./place-image";
 export {
   addPage,
   addPageAfter,

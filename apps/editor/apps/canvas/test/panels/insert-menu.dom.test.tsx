@@ -50,23 +50,14 @@ const PNG = Uint8Array.from(
   (c) => c.charCodeAt(0),
 );
 
-// happy-dom decodes no pictures: the browser's decode, for a 1 × 1 PNG.
-const bitmaps = globalThis as { createImageBitmap?: unknown };
-const realBitmap = bitmaps.createImageBitmap;
 const realClick = HTMLInputElement.prototype.click;
 afterEach(() => {
-  bitmaps.createImageBitmap = realBitmap;
   HTMLInputElement.prototype.click = realClick;
   unmountAll();
 });
 
 /** Every file chooser opened answers with `file`. */
 function chooseEvery(file: File): void {
-  bitmaps.createImageBitmap = async () => ({
-    width: 1,
-    height: 1,
-    close() {},
-  });
   HTMLInputElement.prototype.click = function (this: HTMLInputElement) {
     Object.defineProperty(this, "files", { value: [file] });
     queueMicrotask(() => this.dispatchEvent(new Event("change")));

@@ -90,11 +90,16 @@ mod ruby;
 /// Two copies of this format that drift apart is exactly the bug C-26 was:
 /// the renderer caching an embedded payload under a name no reader could produce.
 pub use images::{cached_picture, inline_image_cache_key};
+/// What an EPS draws by itself.
+pub use placed_eps::list as placed_eps_list;
 /// The page count of a placed PDF's bytes (`None`: not a PDF), what the
 /// object model's derived `pdfPageCount` answers (engine ADR 1003).
 pub use placed_pdf::page_count as placed_pdf_page_count;
 /// One page of a PDF as a frame draws it: the decoded-pixels door's pages.
-pub use placed_pdf::{is_pdf as is_placed_pdf, page_list as placed_pdf_page_list};
+pub use placed_pdf::{
+    is_pdf as is_placed_pdf, page_list as placed_pdf_page_list,
+    size_of_page as placed_pdf_page_size,
+};
 mod links;
 mod metrics;
 mod nested_styles;

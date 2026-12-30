@@ -281,7 +281,9 @@ impl DocSession {
         title: &str,
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
-        let read = crate::files::read(&bytes, title, opts.pdf)?;
+        let font = opts.fallback_font()?;
+        let faces = || self.load_options(font.clone().map(|f| f.into_vec()));
+        let read = crate::files::read(&bytes, title, opts.pdf, faces)?;
         self.made_from = match &read {
             None => MadeFrom::Itself,
             Some(r) if r.template => MadeFrom::Template,
@@ -297,7 +299,6 @@ impl DocSession {
                 (bytes, faces)
             }
         };
-        let font = opts.fallback_font()?;
         self.set_for_output(opts.for_output);
 
         // A profile given as a file is handed to the load; the ones the

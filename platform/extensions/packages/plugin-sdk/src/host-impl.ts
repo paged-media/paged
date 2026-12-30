@@ -213,6 +213,7 @@ import {
   createMlSurface,
   type MlBackend,
 } from "./doors-ml.js";
+import { pictureDoors, pictureFeatures } from "./doors-pictures.js";
 import { documentChangeOf } from "./document-change.js";
 import {
   createDocumentEvents,
@@ -5190,32 +5191,7 @@ export function createBundleHost(
         return null;
       }
     },
-    async decodeImage(bytes, options) {
-      // Extensions ADR 1105 — the engine's decoder; null without one.
-      const decode = getEditor().decodeImage;
-      if (typeof decode !== "function") return null;
-      const max = options?.maxDimension;
-      try {
-        const out = await decode.call(
-          getEditor(),
-          bytes,
-          max !== undefined && max > 0 ? Math.floor(max) : undefined,
-          options?.page,
-        );
-        if (!out) return null;
-        return {
-          width: out.width,
-          height: out.height,
-          data: new Uint8ClampedArray(
-            out.rgba.buffer,
-            out.rgba.byteOffset,
-            out.rgba.byteLength,
-          ),
-        };
-      } catch {
-        return null;
-      }
-    },
+    ...pictureDoors(getEditor),
   };
 
   // --------------------------------------------------------- images
@@ -6161,10 +6137,7 @@ export function createBundleHost(
     // for the engine session (ADR 328, `@1` only).
     featureSet.add("assets.documentFont@2");
   }
-  if (typeof getEditor().decodeImage === "function") {
-    // Extensions ADR 1105 — the engine decodes bytes for a bundle.
-    featureSet.add("assets.decodeImage@1");
-  }
+  for (const flag of pictureFeatures(getEditor())) featureSet.add(flag);
   if (typeof getEditor().mutateWithBytes === "function") {
     // Protocol 66 — the binary commit lane. `document.mutateWithBytes`
     // always exists (it splices a `number[]` into the JSON mutate without

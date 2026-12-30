@@ -151,6 +151,7 @@ export type {
 export type * from "./model.generated.js";
 
 export type { BlendModeInfo } from "./blend-modes.js";
+export type { PictureFormatInfo, PictureInfo } from "./picture-formats.js";
 export type { BundleHandle, PagedBundle } from "./bundle.js";
 export type {
   EditContextCommitResult,

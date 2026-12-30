@@ -42,6 +42,7 @@ import {
   type StyleOptions,
   type StylePreset,
 } from "./layer-style";
+import { PIXEL_FILES } from "./picture-files";
 import type {
   BundleHost,
   ColorPickerProps,
@@ -4807,9 +4808,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         setStatus(t(S.thisHostWiresNoFilePicker));
         return false;
       }
-      const picked = await host.shell.pickFile({
-        accept: [".png", ".jpg", ".jpeg", ".webp", ".psd", ".tif", ".tiff"],
-      });
+      const picked = await host.shell.pickFile({ accept: PIXEL_FILES });
       const file = picked[0];
       if (!file || openFilter() !== d) {
         setStatus(t(S.noFilterImageChosen));

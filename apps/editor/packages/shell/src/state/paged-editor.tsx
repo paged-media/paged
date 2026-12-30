@@ -231,6 +231,15 @@ export interface PagedEditor {
   ): ReturnType<CanvasClient["decodeImageBinary"]>;
 
   /**
+   * Engine ADR 1537 — what bytes are as a picture and how large
+   * (`client.pictureInfoBinary`), which `host.assets.pictureInfo` answers.
+   */
+  pictureInfo(
+    bytes: Uint8Array,
+    page?: number,
+  ): ReturnType<CanvasClient["pictureInfoBinary"]>;
+
+  /**
    * Engine ADR 1004 amendment — `mutateWithBytes` applied INTO the undo step
    * `appliedSeq` names (`client.amendWithBytes`). Satisfies the optional
    * `Api.PagedEditor.amendWithBytes` the plugin-sdk host routes

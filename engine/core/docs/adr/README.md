@@ -335,6 +335,7 @@ is not written yet.
 | [1534](1534-one-list-of-image-formats.md) | One list of image formats: a page renders to PNG, JPEG, WebP, TIFF, GIF, BMP, TGA, JPEG XL and SVG on every surface (extends 1356, applies PM-0026) | Accepted 2026-12-29 |
 | [1535](1535-other-applications-files.md) | Other applications' files on every surface: the host reads them by their content through the module that owns them and writes them back; a document carries the fonts its source embedded (extends 1317, 1331, 1526 and 1534, applies PM-0026) | Accepted 2026-12-29 |
 | [1536](1536-one-set-of-pdf-options-and-one-page-list.md) | Every native surface takes `PdfExportOptions`, refuses an option it does not know, and reads one page list, counted from 1 (amends 1317) | Accepted 2026-12-29 |
+| [1537](1537-a-picture-is-known-by-its-content-from-one-table.md) | A picture is known by its content, from one table of formats; the engine says its size and opens it as a document, and an EPS can become page items (amends 1030, editor 262, draw 364 and 372, image 490) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

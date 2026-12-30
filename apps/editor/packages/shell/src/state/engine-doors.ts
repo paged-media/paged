@@ -32,6 +32,7 @@ export type EngineDoors = Pick<
   | "sceneLayers"
   | "parts"
   | "decodeImage"
+  | "pictureInfo"
   | "mutateWithBytes"
   | "amendWithBytes"
   | "images"
@@ -69,6 +70,7 @@ export function engineDoorsOf(client: CanvasClient): EngineDoors {
     },
     decodeImage: (bytes, maxDim, page) =>
       client.decodeImageBinary(bytes, maxDim, page),
+    pictureInfo: (bytes, page) => client.pictureInfoBinary(bytes, page),
     mutateWithBytes: (mutation, bytes, transfer) =>
       client.mutateWithBytes(mutation, bytes, transfer),
     amendWithBytes: (appliedSeq, mutation, bytes, transfer) =>

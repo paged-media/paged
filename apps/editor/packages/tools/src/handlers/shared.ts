@@ -260,16 +260,20 @@ export type MutateReply = Awaited<ReturnType<PagedEditor["client"]["mutate"]>>;
  * reports refusals to the Problems panel rather than the console —
  * can inspect it; `onRefused` fires on `mutationFailed` for callers
  * that route the refusal to a user-visible channel. Both are additive:
- * the drawing-tool handlers ignore them.
+ * the drawing-tool handlers ignore them. `bytes` fill the mutation's first
+ * `replaceImageBytes` whose `bytes` is `[]` (`client.mutateWithBytes`).
  */
 export function mutateAndSelect(
   paged: PagedEditor,
   mutation: Parameters<PagedEditor["client"]["mutate"]>[0],
   label: string,
   onRefused?: (reply: MutateReply) => void,
+  bytes?: Uint8Array,
 ): Promise<MutateReply | null> {
-  return paged.client
-    .mutate(mutation)
+  const sent = bytes
+    ? paged.client.mutateWithBytes(mutation, bytes)
+    : paged.client.mutate(mutation);
+  return sent
     .then((reply) => {
       if (reply.kind === "mutationFailed") {
         // eslint-disable-next-line no-console

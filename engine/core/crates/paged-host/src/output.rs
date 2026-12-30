@@ -29,16 +29,19 @@ use std::path::Path;
 use crate::error::{Error, ErrorKind, Result};
 use crate::link::extension;
 
-/// Extensions that name a file format: paged's own, and those of the files
-/// that sit beside a publication. An extension not listed (`book.v2`,
-/// `Report 1.5`) is part of a name.
+/// Extensions that name a file format besides the pictures': paged's own,
+/// and those of the files that sit beside a publication. An extension not
+/// listed (`book.v2`, `Report 1.5`) is part of a name.
 const FILE_FORMATS: &[&str] = &[
-    "7z", "ai", "avif", "bmp", "csv", "doc", "docm", "docx", "dotx", "eps", "epub", "gif", "gz",
-    "heic", "htm", "html", "icml", "idml", "idms", "indd", "indt", "jpeg", "jpg", "json", "jxl",
-    "key", "md", "numbers", "odp", "ods", "odt", "paged", "pages", "pdf", "png", "pot", "potx",
-    "ppt", "pptx", "ps", "psb", "psd", "rar", "rtf", "svg", "svgz", "tar", "tga", "tgz", "tif",
-    "tiff", "txt", "webp", "xls", "xlsm", "xlsx", "xml", "zip",
+    "7z", "csv", "doc", "docm", "docx", "dotx", "epub", "gz", "heic", "htm", "html", "icml",
+    "idml", "idms", "indd", "indt", "json", "key", "md", "numbers", "odp", "ods", "odt", "paged",
+    "pages", "pot", "potx", "ppt", "pptx", "ps", "rar", "rtf", "tar", "tgz", "txt", "xls", "xlsm",
+    "xlsx", "xml", "zip",
 ];
+
+fn names_a_format(ext: &str) -> bool {
+    FILE_FORMATS.contains(&ext) || paged_sniff::picture::picture_with_extension(ext).is_some()
+}
 
 fn refused(message: String) -> Error {
     Error::new(ErrorKind::Output, message)
@@ -49,7 +52,7 @@ fn refused(message: String) -> Error {
 /// another format.
 pub(crate) fn check_file(out: &Path, format: &str, own: &[&str]) -> Result<()> {
     let ext = extension(out);
-    if own.contains(&ext.as_str()) || !FILE_FORMATS.contains(&ext.as_str()) {
+    if own.contains(&ext.as_str()) || !names_a_format(&ext) {
         return Ok(());
     }
     Err(refused(format!(
@@ -82,7 +85,7 @@ pub(crate) fn unknown_format(asked: &str, writes: &str) -> Error {
 /// format. A folder that is there keeps its name.
 pub(crate) fn check_folder_name(out: &Path, what: &str) -> Result<()> {
     let ext = extension(out);
-    if out.is_dir() || !FILE_FORMATS.contains(&ext.as_str()) {
+    if out.is_dir() || !names_a_format(&ext) {
         return Ok(());
     }
     Err(refused(format!(

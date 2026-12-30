@@ -30,7 +30,7 @@ use paged_color::cms::Rendering;
 use paged_compose::DecodedImage;
 use paged_scene::Document;
 
-use super::image_decode::{decode_image_bytes_with, is_eps, is_svg_magic, DECODE_MAX_RASTER_PX};
+use super::image_decode::{decode_image_bytes_with, is_eps, is_svg, DECODE_MAX_RASTER_PX};
 use super::images::{image_rendering, inline_image_cache_key, rendering_key};
 use super::PipelineOptions;
 
@@ -104,7 +104,7 @@ fn wanted(
                 return;
             };
             // These draw from their vectors.
-            let vector = is_svg_magic(bytes) || is_eps(bytes) || bytes.starts_with(b"%PDF");
+            let vector = is_svg(bytes) || is_eps(bytes) || bytes.starts_with(b"%PDF");
             if vector || !visible(layer.as_deref()) {
                 return;
             }

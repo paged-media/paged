@@ -59,6 +59,13 @@ impl CanvasModel {
         first: Option<&[usize]>,
     ) -> Result<Self, LoadError> {
         let doc_id = doc_id.into();
+        // Engine ADR 1537 — a picture opens as a document of its size.
+        if let Some(made) = crate::picture::document(bytes, &opts) {
+            let (paged, notes) = made?;
+            let mut model = Self::load_with(doc_id, &paged, opts, first)?;
+            model.import_notes.splice(0..0, notes);
+            return Ok(model);
+        }
         let t_parse = phase_now();
         // Load-time sniff (N3): a `.paged` carrying the native model part
         // (`document.pgm`) reconstructs the model from it with **no source

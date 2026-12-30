@@ -142,6 +142,19 @@ impl SvgReadError {
     }
 }
 
+/// The natural size of the SVG `data` in points, a user unit (a CSS pixel)
+/// one of them, as the import sizes it. `None` when it cannot be read.
+pub fn natural_size(data: &[u8]) -> Option<(f32, f32)> {
+    let opt = usvg::Options {
+        dpi: 72.0,
+        ..usvg::Options::default()
+    };
+    let size = read_tree(data, &opt, usvg::Resolvers::default())
+        .ok()?
+        .size();
+    Some((size.width(), size.height()))
+}
+
 /// Parse `data` (an SVG or SVGZ) with `opt` under the default limits.
 pub fn read_tree(
     data: &[u8],

@@ -40,6 +40,7 @@
 // face the document has (DESIGN.md §13.7).
 
 import type { Disposable } from "./host.js";
+import type { PictureInfo } from "./picture-formats.js";
 import type { PageId } from "./wire.js";
 
 /** What `host.assets` can serve. `"fonts"` gates `getFontFace` (W-06);
@@ -169,6 +170,19 @@ export interface AssetSurface {
     bytes: Uint8Array,
     options?: { maxDimension?: number; page?: number },
   ): Promise<DecodedImage | null>;
+  /**
+   * Engine ADR 1537 — what `bytes` are as a picture, by their content, and
+   * how large: the format's name (`PICTURE_FORMATS` lists them), the size in
+   * points (a pixel is one) and the page count; of a PDF the size of its
+   * 1-based `page` (absent: the first). `null` when the engine does not draw
+   * them (a DXF is read by paged.draw), or the page is not there. A pure
+   * read, like {@link decodeImage}. Probe
+   * `supports("assets.pictureInfo@1")`.
+   */
+  pictureInfo?(
+    bytes: Uint8Array,
+    options?: { page?: number },
+  ): Promise<PictureInfo | null>;
   /**
    * W-15 — the ONE write on this door: hand the engine a face (the bytes
    * the bundle ships or the user supplied) that SCENE-LAYER text — the

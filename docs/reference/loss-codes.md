@@ -20,7 +20,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-352 codes in 27 components.
+355 codes in 27 components.
 
 ## doc/doc-file
 
@@ -297,47 +297,50 @@ keeping every meaning, and a new code fails until its meaning is written.
 
 ## publish/pdf-import
 
-| Code                         | Severity | Meaning                                                                                   |
-| ---------------------------- | -------- | ----------------------------------------------------------------------------------------- |
-| `gradient.nonuniform`        | dropped  | A gradient was placed under an uneven scale.                                              |
-| `image.stencil_pattern`      | dropped  | A pattern-painted image mask was painted grey.                                            |
-| `image.undecodable`          | dropped  | A image could not be decoded and was left out.                                            |
-| `mask.backdrop`              | dropped  | A soft mask's backdrop color was not carried.                                             |
-| `mask.complex_dropped`       | dropped  | A soft mask of several objects was left out; the masked artwork shows unmasked.           |
-| `mask.nested_dropped`        | dropped  | A mask under another mask was left out.                                                   |
-| `mask.per_item`              | dropped  | A soft mask over several objects was applied to each object on its own.                   |
-| `mask.text_target`           | dropped  | A masked text frame shows unmasked (a text frame cannot take an opacity mask).            |
-| `mask.too_deep`              | dropped  | A nested soft mask was left out.                                                          |
-| `mask.transfer`              | dropped  | A soft mask's transfer function was not carried.                                          |
-| `page.unreadable`            | dropped  | A page of a PDF could not be read and is empty.                                           |
-| `pattern.tiling_expanded`    | dropped  | A pattern fill was expanded into copies of its tile.                                      |
-| `pattern.tiling_flattened`   | dropped  | A pattern fill with too many tiles was filled with the tile's color.                      |
-| `pattern.too_deep`           | dropped  | A nested pattern was left out.                                                            |
-| `shading.degenerate`         | dropped  | A gradient without a length was sampled to an image.                                      |
-| `shading.focal_sampled`      | dropped  | A radial gradient with a moved centre was sampled to an image.                            |
-| `shading.function_sampled`   | dropped  | A function shading was sampled to an image.                                               |
-| `shading.mesh_background`    | dropped  | A mesh shading has a background color the native mesh does not paint.                     |
-| `shading.mesh_function`      | dropped  | A mesh shading maps its colors through a curve; the native mesh blends the corner colors. |
-| `shading.mesh_patches`       | dropped  | A mesh arrives as separate patches, not as one editable grid.                             |
-| `shading.mesh_sampled`       | dropped  | A mesh shading was sampled to an image.                                                   |
-| `shading.mesh_too_large`     | dropped  | A mesh shading with too many patches was sampled to an image.                             |
-| `shading.no_extend`          | dropped  | A gradient stops at its ends in the PDF; the native gradient continues its end colors.    |
-| `shading.skewed_sampled`     | dropped  | A skewed radial gradient was sampled to an image.                                         |
-| `stroke.dash_phase`          | dropped  | A dash pattern starts at an offset that native dashes do not carry.                       |
-| `stroke.gradient`            | dropped  | A gradient stroke was given its first color.                                              |
-| `stroke.hairline`            | dropped  | A hairline was given a width of 0.25 pt.                                                  |
-| `stroke.nonuniform`          | dropped  | A stroke was drawn under an uneven scale; the width is an average.                        |
-| `stroke.pattern`             | dropped  | A patterned stroke was given a solid color.                                               |
-| `text.invisible`             | dropped  | A run of invisible text (a scan's text layer) was left out.                               |
-| `text.missing_font`          | dropped  | A text frame is set in a font the document lacks and will show a substitute.              |
-| `text.missing_font_outlined` | dropped  | A text frame in a font the document lacks was placed as outlines.                         |
-| `text.nonuniform_scale`      | dropped  | A text frame was placed under an uneven scale; the type is scaled evenly.                 |
-| `text.pattern_fill`          | dropped  | A run of pattern-filled text was set in black.                                            |
-| `text.rotated_outlined`      | dropped  | A rotated text frame was placed as outlines.                                              |
-| `text.stroked`               | dropped  | A run of outlined text keeps only its fill.                                               |
-| `text.type3_as_paths`        | dropped  | A Type 3 glyph run arrived as paths.                                                      |
-| `text.unmatched_outlined`    | dropped  | A text run the text reader did not recover was placed as outlines.                        |
-| `text.unreadable_font`       | dropped  | Text in a font that cannot be read was left out.                                          |
+| Code                         | Severity     | Meaning                                                                                     |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------- |
+| `comment.page_left_out`      | dropped      | A comment on a page that was not read is left out.                                          |
+| `comment.region`             | approximated | A comment on marked text stands at the text's top left; the marked area itself is not kept. |
+| `gradient.nonuniform`        | approximated | A gradient was placed under an uneven scale.                                                |
+| `image.stencil_pattern`      | approximated | A pattern-painted image mask was painted grey.                                              |
+| `image.undecodable`          | dropped      | A image could not be decoded and was left out.                                              |
+| `mask.backdrop`              | dropped      | A soft mask's backdrop color was not carried.                                               |
+| `mask.complex_dropped`       | dropped      | A soft mask of several objects was left out; the masked artwork shows unmasked.             |
+| `mask.nested_dropped`        | dropped      | A mask under another mask was left out.                                                     |
+| `mask.per_item`              | approximated | A soft mask over several objects was applied to each object on its own.                     |
+| `mask.text_target`           | dropped      | A masked text frame shows unmasked (a text frame cannot take an opacity mask).              |
+| `mask.too_deep`              | dropped      | A nested soft mask was left out.                                                            |
+| `mask.transfer`              | dropped      | A soft mask's transfer function was not carried.                                            |
+| `page.limit`                 | dropped      | A page past the number of pages asked for is left out.                                      |
+| `page.unreadable`            | dropped      | A page of a PDF could not be read and is empty.                                             |
+| `pattern.tiling_expanded`    | info         | A pattern fill was expanded into copies of its tile.                                        |
+| `pattern.tiling_flattened`   | approximated | A pattern fill with too many tiles was filled with the tile's color.                        |
+| `pattern.too_deep`           | dropped      | A nested pattern was left out.                                                              |
+| `shading.degenerate`         | approximated | A gradient without a length was sampled to an image.                                        |
+| `shading.focal_sampled`      | approximated | A radial gradient with a moved centre was sampled to an image.                              |
+| `shading.function_sampled`   | approximated | A function shading was sampled to an image.                                                 |
+| `shading.mesh_background`    | dropped      | A mesh shading has a background color the native mesh does not paint.                       |
+| `shading.mesh_function`      | approximated | A mesh shading maps its colors through a curve; the native mesh blends the corner colors.   |
+| `shading.mesh_patches`       | info         | A mesh arrives as separate patches, not as one editable grid.                               |
+| `shading.mesh_sampled`       | approximated | A mesh shading was sampled to an image.                                                     |
+| `shading.mesh_too_large`     | approximated | A mesh shading with too many patches was sampled to an image.                               |
+| `shading.no_extend`          | approximated | A gradient stops at its ends in the PDF; the native gradient continues its end colors.      |
+| `shading.skewed_sampled`     | approximated | A skewed radial gradient was sampled to an image.                                           |
+| `stroke.dash_phase`          | approximated | A dash pattern starts at an offset that native dashes do not carry.                         |
+| `stroke.gradient`            | approximated | A gradient stroke was given its first color.                                                |
+| `stroke.hairline`            | info         | A hairline was given a width of 0.25 pt.                                                    |
+| `stroke.nonuniform`          | approximated | A stroke was drawn under an uneven scale; the width is an average.                          |
+| `stroke.pattern`             | approximated | A patterned stroke was given a solid color.                                                 |
+| `text.invisible`             | dropped      | A run of invisible text (a scan's text layer) was left out.                                 |
+| `text.missing_font`          | approximated | A text frame is set in a font the document lacks and will show a substitute.                |
+| `text.missing_font_outlined` | approximated | A text frame in a font the document lacks was placed as outlines.                           |
+| `text.nonuniform_scale`      | approximated | A text frame was placed under an uneven scale; the type is scaled evenly.                   |
+| `text.pattern_fill`          | approximated | A run of pattern-filled text was set in black.                                              |
+| `text.rotated_outlined`      | approximated | A rotated text frame was placed as outlines.                                                |
+| `text.stroked`               | approximated | A run of outlined text keeps only its fill.                                                 |
+| `text.type3_as_paths`        | approximated | A Type 3 glyph run arrived as paths.                                                        |
+| `text.unmatched_outlined`    | approximated | A text run the text reader did not recover was placed as outlines.                          |
+| `text.unreadable_font`       | dropped      | Text in a font that cannot be read was left out.                                            |
 
 ## publish/publish-bundle
 

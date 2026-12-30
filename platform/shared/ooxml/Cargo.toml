@@ -35,6 +35,8 @@ serde = ["dep:serde", "paged-math/serde"]
 paged-colour-math = { path = "../../../engine/core/crates/paged-colour-math" }
 # The embedded-font sniff and OS/2 `fsType` table (dependency-free).
 pptx-fonts = { path = "../../../engine/core/crates/pptx-fonts" }
+# Which picture is which (engine ADR 1537), std only.
+paged-sniff = { path = "../../../engine/core/crates/paged-sniff" }
 # XML escaping: the engine's one escaper, std only.
 paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
 # The neutral math tree the OMML reader builds (engine ADR 1090).

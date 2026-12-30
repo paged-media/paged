@@ -49,9 +49,7 @@ export const M = defineMessages("app.insertCommands", {
   keepOnePage: "a document keeps at least one page.",
   deletePagesLabel:
     "{count, plural, one {Delete page {range}…} other {Delete pages {range}…}}",
-  psdNoPlugin: `Place image: "{name}" is a Photoshop file, and no loaded plugin reads one.`,
   cannotDecode: `Place image: could not decode "{name}" as an image.`,
-  importerFailed: `Place image: {importer} could not read "{name}" — {error}`,
 });
 
 // The words of this file's menu rows; the shell's menu bar shows each

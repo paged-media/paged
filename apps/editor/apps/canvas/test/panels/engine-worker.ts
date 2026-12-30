@@ -210,6 +210,7 @@ export class EngineWorker {
         // A frame's placed picture, as the real worker reads it.
         const pictures = this.engine as unknown as {
           placedAssetBytesDirect?(elementId: string): unknown;
+          pictureInfoDirect?(bytes: Uint8Array, page?: number): unknown;
         };
         if (data.op === "placedAssetBytes" && pictures.placedAssetBytesDirect) {
           const asset = pictures.placedAssetBytesDirect(data.elementId!);
@@ -217,6 +218,17 @@ export class EngineWorker {
             kind: "directBytesReply",
             seq: data.seq,
             asset: asset ?? null,
+          });
+          return;
+        }
+        // What a file is as a picture (engine ADR 1537).
+        if (data.op === "pictureInfo" && pictures.pictureInfoDirect) {
+          this.emit({
+            kind: "directBytesReply",
+            seq: data.seq,
+            asset:
+              pictures.pictureInfoDirect(data.bytes!, data.page ?? undefined) ??
+              null,
           });
           return;
         }
@@ -412,6 +424,7 @@ type Incoming =
       path?: string;
       caller?: string | null;
       elementId?: string;
+      page?: number | null;
       family?: string;
       style?: string | null;
       scope?: string | null;

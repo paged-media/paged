@@ -167,16 +167,14 @@ fn a_bad_address_is_refused_before_anything_is_loaded() {
 fn a_format_the_engine_cannot_decode_is_refused_rather_than_placed_blank() {
     let d = dir("place-jpx");
     let (blank, img) = (d.join("blank.paged"), d.join("photo.jp2"));
-    // Content is irrelevant: the refusal is on the format, and it
-    // happens before the file is read.
-    std::fs::write(&img, b"not really a jp2").unwrap();
+    std::fs::write(&img, b"\0\0\0\x0cjP  \r\n\x87\n").unwrap();
     let s = |p: &PathBuf| p.to_str().unwrap().to_string();
     paged(&["new", "--size", "a5", "-o", &s(&blank)]);
 
     let out = run(&["place", &s(&blank), "rectangle:u1", &s(&img)]);
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("Transcode"), "{err}");
+    assert!(err.contains("photo.jp2 is no picture Paged reads"), "{err}");
 }
 
 /// The placed image's stored transform after `paged place --fit <fit>`

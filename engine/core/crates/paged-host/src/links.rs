@@ -46,19 +46,10 @@ use crate::session::DocSession;
 /// The kind of file a link names, by its name.
 pub fn format_of(name: &str) -> String {
     let ext = crate::link::extension(Path::new(name));
-    match ext.as_str() {
-        "jpg" | "jpeg" => "JPEG".into(),
-        "png" => "PNG".into(),
-        "tif" | "tiff" => "TIFF".into(),
-        "psd" | "psb" => "Photoshop".into(),
-        "eps" => "EPS".into(),
-        "ai" => "Illustrator".into(),
-        "pdf" => "PDF".into(),
-        "svg" | "svgz" => "SVG".into(),
-        "gif" => "GIF".into(),
-        "webp" => "WebP".into(),
-        "" => "unknown".into(),
-        other => other.to_ascii_uppercase(),
+    match paged_sniff::picture::picture_with_extension(&ext) {
+        Some(format) => format.label.into(),
+        None if ext.is_empty() => "unknown".into(),
+        None => ext.to_ascii_uppercase(),
     }
 }
 

@@ -27,8 +27,10 @@
 
 use std::collections::BTreeMap;
 
+use paged_canvas::CanvasOptions;
 use paged_host_api::options::{PdfOpenMode, PdfOpenOptions};
 use paged_sniff::office::{document_file, zip_names, DocumentFile};
+use paged_sniff::picture::{picture_of, PictureFormat};
 
 use crate::error::{Error, Result};
 use crate::export::ExportFormat;
@@ -47,15 +49,24 @@ pub(crate) struct Read {
 const OLD_OFFICE: &str = "is in the binary format Office wrote before 2007, which Paged does not \
      read: open it in Word, PowerPoint or Excel and save it as .docx, .pptx or .xlsx";
 
-/// Read the file `bytes` into the document `name`, a PDF as `pdf` says;
-/// `None` for a package the engine loads itself.
-pub(crate) fn read(bytes: &[u8], name: &str, pdf: PdfOpenOptions) -> Result<Option<Read>> {
+/// Read the file `bytes` into the document `name`, a PDF as `pdf` says, a
+/// drawing's text set in `fonts`; `None` for a package the engine loads
+/// itself.
+pub(crate) fn read(
+    bytes: &[u8],
+    name: &str,
+    pdf: PdfOpenOptions,
+    fonts: impl FnOnce() -> CanvasOptions,
+) -> Result<Option<Read>> {
     match document_file(bytes) {
         Some(DocumentFile::Presentation) => read_presentation(bytes, name).map(Some),
         Some(DocumentFile::Pdf) => read_pdf(bytes, name, pdf).map(Some),
         _ if is_word(bytes) => read_word(bytes, name).map(Some),
         Some(DocumentFile::OldOffice) => Err(Error::invalid(format!("{name} {OLD_OFFICE}"))),
-        _ => Ok(None),
+        _ => match picture_of(bytes) {
+            Some(format) => read_picture(bytes, name, format, fonts()).map(Some),
+            None => Ok(None),
+        },
     }
 }
 
@@ -70,10 +81,44 @@ pub(crate) fn is_word(bytes: &[u8]) -> bool {
 /// What a reader or writer of `format` said it lost, as notices.
 fn lost(format: ExportFormat, losses: Vec<paged_model::report::LossEntry>) -> Vec<Notice> {
     let said = losses.into_iter().map(|loss| Notice::FileLoss {
-        format,
+        format: format.as_str(),
         message: loss.message,
     });
     said.collect()
+}
+
+/// A picture as a document of its size (engine ADR 1537): the engine's
+/// loader makes it, a DXF read as a drawing first.
+fn read_picture(
+    bytes: &[u8],
+    name: &str,
+    format: &'static PictureFormat,
+    fonts: CanvasOptions,
+) -> Result<Read> {
+    let failed = |why: String| Error::engine(format!("read the picture {name}: {why}"));
+    let mut said: Vec<String> = Vec::new();
+    let drawing;
+    let bytes = if format.name == "dxf" {
+        let read = draw_dxf::dxf_to_svg(bytes).map_err(|e| failed(e.to_string()))?;
+        said.extend(read.report.losses.iter().map(ToString::to_string));
+        drawing = read.svg;
+        drawing.as_bytes()
+    } else {
+        bytes
+    };
+    let (paged, notes) = paged_canvas::picture::document(bytes, &fonts)
+        .ok_or_else(|| failed("it is no picture".into()))?
+        .map_err(|e| failed(e.to_string()))?;
+    said.extend(notes);
+    let lost = said.into_iter().map(|message| Notice::FileLoss {
+        format: format.name,
+        message,
+    });
+    Ok(Read {
+        paged,
+        template: false,
+        lost: lost.collect(),
+    })
 }
 
 fn read_presentation(bytes: &[u8], name: &str) -> Result<Read> {
@@ -110,7 +155,7 @@ fn read_pdf(bytes: &[u8], name: &str, how: PdfOpenOptions) -> Result<Read> {
     let pdf = pdf_import::open(bytes, name, how)
         .map_err(|e| Error::engine(format!("read the PDF {name}: {e}")))?;
     let said = pdf.report.lines().map(|message| Notice::FileLoss {
-        format: ExportFormat::Pdf,
+        format: ExportFormat::Pdf.as_str(),
         message,
     });
     Ok(Read {

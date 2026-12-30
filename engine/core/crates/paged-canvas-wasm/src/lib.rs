@@ -545,6 +545,28 @@ mod wasm {
             Some(out)
         }
 
+        /// Engine ADR 1537 — what `bytes` are as a picture, by their
+        /// content: `{ format, width, height, pages }`, the size in points
+        /// (a pixel is one) of a PDF's 1-based `page` (absent: the first);
+        /// `undefined` when the engine does not draw them. A pure read.
+        #[wasm_bindgen(js_name = pictureInfoDirect)]
+        pub fn picture_info_direct(
+            &self,
+            bytes: &[u8],
+            page: Option<u32>,
+        ) -> Option<js_sys::Object> {
+            let info = paged_canvas::picture::picture_info(bytes, page)?;
+            let out = js_sys::Object::new();
+            let set = |k: &str, v: JsValue| {
+                let _ = js_sys::Reflect::set(&out, &JsValue::from_str(k), &v);
+            };
+            set("format", JsValue::from_str(&info.format));
+            set("width", JsValue::from_f64(info.width as f64));
+            set("height", JsValue::from_f64(info.height as f64));
+            set("pages", JsValue::from_f64(info.pages as f64));
+            Some(out)
+        }
+
         /// v66 — apply one wire `Mutation` (JSON; a `batch` too) whose
         /// first `replaceImageBytes` with `bytes: []` takes `bytes` — the
         /// commit lane for processed pixels without a `number[]`. Returns

@@ -30,6 +30,7 @@ on:
       # image-kernels are generated from. engine/core/Cargo.toml is the list;
       # tooling/ci/engine-workspace-paths.test.mjs holds these lines to it.
       - "modules/data/data-*/**"
+      - "modules/doc/doc-*/**"
       - "modules/doc/docx-*/**"
       - "modules/draw/crates/**"
       - "modules/image/image-*/**"
@@ -62,6 +63,7 @@ on:
       # image-kernels are generated from. engine/core/Cargo.toml is the list;
       # tooling/ci/engine-workspace-paths.test.mjs holds these lines to it.
       - "modules/data/data-*/**"
+      - "modules/doc/doc-*/**"
       - "modules/doc/docx-*/**"
       - "modules/draw/crates/**"
       - "modules/image/image-*/**"

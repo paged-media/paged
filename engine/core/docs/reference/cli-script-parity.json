@@ -1631,6 +1631,18 @@
         },
         {
           "fields": [
+            "page"
+          ],
+          "flag": "page"
+        },
+        {
+          "fields": [
+            "artwork"
+          ],
+          "flag": "artwork"
+        },
+        {
+          "fields": [
             "layers"
           ],
           "flag": "layers"

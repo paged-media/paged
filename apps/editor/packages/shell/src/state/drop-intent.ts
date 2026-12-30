@@ -43,6 +43,7 @@
 // intent decided without the name is `provisional` and the drop decides it
 // again from the name.
 
+import { pictureFormatOf } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
 import { DROP } from "./messages";
@@ -93,6 +94,9 @@ export interface DropIntentInput {
   /** A picture can be placed (the Place command is registered and
    *  offered). */
   readonly canPlace: boolean;
+  /** The files are the Place command's own: artwork goes into a frame as
+   *  a picture does. */
+  readonly placing?: boolean;
   /** A file may be opened or imported: the editor offers File ▸ Open. A
    *  host that withholds it closes this door too (editor ADR 1253).
    *  Absent: it may. */
@@ -117,8 +121,6 @@ const DOCUMENT_TYPES = new Set([
   "application/x-paged+zip",
   "application/vnd.adobe.indesign-idml-package",
 ]);
-/** Raster pictures a drop places (ADR 258): what `dropPlaces` places. */
-const PICTURE_EXTENSIONS = /\.(png|jpe?g|gif|webp|bmp|tiff?|psd|psb)$/i;
 
 /** The file's extension, lowercased with its dot, or "". */
 export function extensionOf(name: string | null): string {
@@ -126,15 +128,13 @@ export function extensionOf(name: string | null): string {
   return m ? m[0].toLowerCase() : "";
 }
 
-function isSvg(file: DropFile): boolean {
-  return /svg/i.test(file.type) || /\.svg$/i.test(file.name ?? "");
-}
-
-/** A picture a drop places (not an SVG: its importer draws it). */
-export function isPicture(file: DropFile): boolean {
-  if (isSvg(file)) return false;
-  if (file.name && PICTURE_EXTENSIONS.test(file.name)) return true;
-  return /^image\//i.test(file.type);
+/** A picture a drop places (ADR 258), by the engine's list (engine ADR
+ *  1537). Artwork (a PDF, an EPS, an SVG, a DXF) is not one: its importer
+ *  opens it or draws it. The Place command places both (`placing`). */
+export function isPicture(file: DropFile, placing = false): boolean {
+  const format = pictureFormatOf(file.name ?? "", file.type);
+  if (!format) return false;
+  return placing ? format.inAFrame : !format.asItems;
 }
 
 /** A file the engine opens as a document itself (`.paged`, `.idml`). */
@@ -167,7 +167,7 @@ export function resolveDropIntent(input: DropIntentInput): DropIntent {
   const named = file.name !== null;
   const name = file.name ?? "";
 
-  if (isPicture(file)) {
+  if (isPicture(file, input.placing)) {
     if (!open && !opens) return closed();
     if (!open)
       return {

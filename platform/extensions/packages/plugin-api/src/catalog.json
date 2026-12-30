@@ -2021,7 +2021,7 @@
       "params": "(frame, path, options?)",
       "returns": "{kind, bytes | items, notes} JSON",
       "kind": "document",
-      "summary": "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform, layers): a picture in the frame, an SVG or a PSD's layers as page items in its place. What `paged place` does."
+      "summary": "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform; page: a PDF's or an Illustrator file's, from 1; artwork: a PDF's page or an EPS as page items; layers: a PSD's as frames): a picture in the frame, or page items in its place, which a drawing (SVG, DXF) and a Word file always are. What the file is, its content says. What `paged place` does."
     },
     {
       "name": "paged.fillTemplate",
@@ -42049,6 +42049,259 @@
       "css": "luminosity",
       "psd": "lum ",
       "separable": false
+    }
+  ],
+  "pictureFormats": [
+    {
+      "name": "jpg",
+      "label": "JPEG",
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "jfif"
+      ],
+      "mediaTypes": [
+        "image/jpeg"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "png",
+      "label": "PNG",
+      "extensions": [
+        "png"
+      ],
+      "mediaTypes": [
+        "image/png"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "tif",
+      "label": "TIFF",
+      "extensions": [
+        "tif",
+        "tiff"
+      ],
+      "mediaTypes": [
+        "image/tiff"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "psd",
+      "label": "Photoshop",
+      "extensions": [
+        "psd",
+        "psb"
+      ],
+      "mediaTypes": [
+        "image/vnd.adobe.photoshop",
+        "application/x-photoshop"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "pdf",
+      "label": "PDF",
+      "extensions": [
+        "pdf"
+      ],
+      "mediaTypes": [
+        "application/pdf"
+      ],
+      "inAFrame": true,
+      "asItems": true
+    },
+    {
+      "name": "ai",
+      "label": "Illustrator",
+      "extensions": [
+        "ai"
+      ],
+      "mediaTypes": [
+        "application/illustrator",
+        "application/vnd.adobe.illustrator"
+      ],
+      "inAFrame": true,
+      "asItems": true
+    },
+    {
+      "name": "eps",
+      "label": "EPS",
+      "extensions": [
+        "eps",
+        "epsf"
+      ],
+      "mediaTypes": [
+        "application/postscript",
+        "image/x-eps"
+      ],
+      "inAFrame": true,
+      "asItems": true
+    },
+    {
+      "name": "svg",
+      "label": "SVG",
+      "extensions": [
+        "svg",
+        "svgz"
+      ],
+      "mediaTypes": [
+        "image/svg+xml"
+      ],
+      "inAFrame": true,
+      "asItems": true
+    },
+    {
+      "name": "dxf",
+      "label": "DXF",
+      "extensions": [
+        "dxf"
+      ],
+      "mediaTypes": [
+        "image/vnd.dxf",
+        "application/dxf"
+      ],
+      "inAFrame": false,
+      "asItems": true
+    },
+    {
+      "name": "webp",
+      "label": "WebP",
+      "extensions": [
+        "webp"
+      ],
+      "mediaTypes": [
+        "image/webp"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "avif",
+      "label": "AVIF",
+      "extensions": [
+        "avif"
+      ],
+      "mediaTypes": [
+        "image/avif"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "jxl",
+      "label": "JPEG XL",
+      "extensions": [
+        "jxl"
+      ],
+      "mediaTypes": [
+        "image/jxl"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "gif",
+      "label": "GIF",
+      "extensions": [
+        "gif"
+      ],
+      "mediaTypes": [
+        "image/gif"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "bmp",
+      "label": "BMP",
+      "extensions": [
+        "bmp"
+      ],
+      "mediaTypes": [
+        "image/bmp"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "dng",
+      "label": "DNG",
+      "extensions": [
+        "dng"
+      ],
+      "mediaTypes": [
+        "image/x-adobe-dng"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "exr",
+      "label": "OpenEXR",
+      "extensions": [
+        "exr"
+      ],
+      "mediaTypes": [
+        "image/x-exr"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "hdr",
+      "label": "Radiance HDR",
+      "extensions": [
+        "hdr"
+      ],
+      "mediaTypes": [
+        "image/vnd.radiance"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "tga",
+      "label": "TGA",
+      "extensions": [
+        "tga"
+      ],
+      "mediaTypes": [
+        "image/x-tga"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "qoi",
+      "label": "QOI",
+      "extensions": [
+        "qoi"
+      ],
+      "mediaTypes": [
+        "image/qoi"
+      ],
+      "inAFrame": true,
+      "asItems": false
+    },
+    {
+      "name": "ico",
+      "label": "Windows icon",
+      "extensions": [
+        "ico"
+      ],
+      "mediaTypes": [
+        "image/vnd.microsoft.icon",
+        "image/x-icon"
+      ],
+      "inAFrame": true,
+      "asItems": false
     }
   ]
 }

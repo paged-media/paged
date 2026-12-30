@@ -23,6 +23,10 @@ repeated here.
   untitled. What could not be read is in the report.
 - **Command line:** `paged place` puts a Word, RTF or OpenDocument file into a frame's place, with the fonts it
   embeds. A document with text is written as a new Word file (`-o x.docx`).
+- **Every surface:** a picture is known by its content, whatever its name: JPEG, PNG, TIFF, Photoshop, PDF,
+  Illustrator, EPS, SVG, DXF, WebP, AVIF, JPEG XL, GIF, BMP, DNG, OpenEXR, HDR, TGA, QOI and ICO. Opened, it is a
+  document of its size, never written over. `paged place` takes them all; `--page` picks a PDF's page, and
+  `--artwork` turns a PDF page or an EPS into editable items.
 - **PDF:** a PDF opens as a document with threaded text, styles, master pages, pictures and comments, whatever
   its length. `--pdf-mode`, `--pdf-max-pages` and `--no-pdf-comments` (a script's `pdf` option) say how.
 - **Every surface:** pages are drawn as WebP, TIFF, GIF, BMP, TGA, JPEG XL and SVG beside PNG and JPEG (`paged

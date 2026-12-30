@@ -1224,15 +1224,27 @@
       "meaning": "Fonts the document does not have, so the text set in them is drawn as outlines (the message names them)."
     },
     {
-      "code": "gradient.nonuniform",
+      "code": "comment.page_left_out",
       "component": "publish/pdf-import",
       "severity": "dropped",
+      "meaning": "A comment on a page that was not read is left out."
+    },
+    {
+      "code": "comment.region",
+      "component": "publish/pdf-import",
+      "severity": "approximated",
+      "meaning": "A comment on marked text stands at the text's top left; the marked area itself is not kept."
+    },
+    {
+      "code": "gradient.nonuniform",
+      "component": "publish/pdf-import",
+      "severity": "approximated",
       "meaning": "A gradient was placed under an uneven scale."
     },
     {
       "code": "image.stencil_pattern",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A pattern-painted image mask was painted grey."
     },
     {
@@ -1262,7 +1274,7 @@
     {
       "code": "mask.per_item",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A soft mask over several objects was applied to each object on its own."
     },
     {
@@ -1284,6 +1296,12 @@
       "meaning": "A soft mask's transfer function was not carried."
     },
     {
+      "code": "page.limit",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A page past the number of pages asked for is left out."
+    },
+    {
       "code": "page.unreadable",
       "component": "publish/pdf-import",
       "severity": "dropped",
@@ -1292,13 +1310,13 @@
     {
       "code": "pattern.tiling_expanded",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "info",
       "meaning": "A pattern fill was expanded into copies of its tile."
     },
     {
       "code": "pattern.tiling_flattened",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A pattern fill with too many tiles was filled with the tile's color."
     },
     {
@@ -1310,19 +1328,19 @@
     {
       "code": "shading.degenerate",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A gradient without a length was sampled to an image."
     },
     {
       "code": "shading.focal_sampled",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A radial gradient with a moved centre was sampled to an image."
     },
     {
       "code": "shading.function_sampled",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A function shading was sampled to an image."
     },
     {
@@ -1334,67 +1352,67 @@
     {
       "code": "shading.mesh_function",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A mesh shading maps its colors through a curve; the native mesh blends the corner colors."
     },
     {
       "code": "shading.mesh_patches",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "info",
       "meaning": "A mesh arrives as separate patches, not as one editable grid."
     },
     {
       "code": "shading.mesh_sampled",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A mesh shading was sampled to an image."
     },
     {
       "code": "shading.mesh_too_large",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A mesh shading with too many patches was sampled to an image."
     },
     {
       "code": "shading.no_extend",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A gradient stops at its ends in the PDF; the native gradient continues its end colors."
     },
     {
       "code": "shading.skewed_sampled",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A skewed radial gradient was sampled to an image."
     },
     {
       "code": "stroke.dash_phase",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A dash pattern starts at an offset that native dashes do not carry."
     },
     {
       "code": "stroke.gradient",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A gradient stroke was given its first color."
     },
     {
       "code": "stroke.hairline",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "info",
       "meaning": "A hairline was given a width of 0.25 pt."
     },
     {
       "code": "stroke.nonuniform",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A stroke was drawn under an uneven scale; the width is an average."
     },
     {
       "code": "stroke.pattern",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A patterned stroke was given a solid color."
     },
     {
@@ -1406,49 +1424,49 @@
     {
       "code": "text.missing_font",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A text frame is set in a font the document lacks and will show a substitute."
     },
     {
       "code": "text.missing_font_outlined",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A text frame in a font the document lacks was placed as outlines."
     },
     {
       "code": "text.nonuniform_scale",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A text frame was placed under an uneven scale; the type is scaled evenly."
     },
     {
       "code": "text.pattern_fill",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A run of pattern-filled text was set in black."
     },
     {
       "code": "text.rotated_outlined",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A rotated text frame was placed as outlines."
     },
     {
       "code": "text.stroked",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A run of outlined text keeps only its fill."
     },
     {
       "code": "text.type3_as_paths",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A Type 3 glyph run arrived as paths."
     },
     {
       "code": "text.unmatched_outlined",
       "component": "publish/pdf-import",
-      "severity": "dropped",
+      "severity": "approximated",
       "meaning": "A text run the text reader did not recover was placed as outlines."
     },
     {

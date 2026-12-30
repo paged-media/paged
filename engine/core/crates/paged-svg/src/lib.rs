@@ -74,5 +74,6 @@ pub use import::{
     plan_import, ImportDocument, ImportFont, ImportTarget, SvgImportOptions, SvgImportPlan,
     SvgImportText,
 };
+pub use limits::natural_size;
 #[cfg(any(feature = "import", feature = "export"))]
 pub use report::{SvgNote, SvgNoteSeverity, SvgReport};

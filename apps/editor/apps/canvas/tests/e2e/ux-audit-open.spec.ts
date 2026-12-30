@@ -28,8 +28,6 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { covers } from "@paged-media/test-kit";
-
 import { openShell } from "./harness/shell-surface";
 
 type Handle = { pageCount: number; pageSizesPt: Array<[number, number]> };
@@ -67,7 +65,6 @@ test.describe("F-03 — a picture opened with no document", () => {
   test("a dropped PNG opens as a page its own size with the picture on it", async ({
     page,
   }) => {
-    covers("command:paged.insert.placeImage");
     await openShell(page, { doc: false });
     expect(await handle(page)).toBeNull();
     await page.evaluate(async () => {

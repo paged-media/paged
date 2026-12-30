@@ -17,6 +17,8 @@ render = ["dep:paged-renderer", "dep:paged-raster", "dep:paged-compose"]
 [dependencies]
 paged-blend = { path = "../paged-blend" }
 paged-model = { path = "../paged-model" }
+# The picture formats a page takes (engine ADR 1537).
+paged-sniff = { path = "../paged-sniff" }
 paged-scene = { path = "../paged-scene" }
 paged-mutate = { path = "../paged-mutate" }
 paged-wire = { path = "../paged-wire" }

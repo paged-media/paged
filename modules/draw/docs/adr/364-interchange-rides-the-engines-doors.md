@@ -1,6 +1,6 @@
 # ADR 364 — Interchange rides the engine's doors: one SVG reader and writer, DXF through SVG, AI and EPS through the host
 
-- **Status:** Accepted 2026-10-28.
+- **Status:** Accepted 2026-10-28; amended 2026-12-30 (point 4).
 - **Scope:** `packages/draw-bundle/src/io/{svg,dxf,vector-files}.ts`, `src/interchange-wasm.ts`,
   `src/actions.ts` (recolor, the trace's SVG), `src/target-page.ts`; `crates/draw-dxf` (new),
   `crates/trace-js` (its DXF and SVG-paint exports); `packages/draw-geometry` (`svg-doc.ts` and
@@ -101,3 +101,12 @@ PDF and AI as vectors (paged.pdf, publish ADR 658) and draws placed EPS from its
   `app.open` refuses the preference object, a suppressed dialog cancels the open, placing
   refuses the file). The export's readability rests on the round trip through the `dxf`
   crate and the importer, and on a manual check in Illustrator, which is a follow-up.
+
+## Amendment — 2026-12-30
+
+Point 4 is replaced ([engine ADR 1537](../../../../engine/core/docs/adr/1537-a-picture-is-known-by-its-content-from-one-table.md)).
+`document.importSvg` takes an EPS and lands what its program paints, so the `.eps` importer is one
+call: no placement, export and undo before it, and no bounding-box reader here. An EPS that paints
+nothing is refused; File ▸ Place still puts it into a frame. Paged.pdf reads Illustrator files (publish
+ADR 661): File ▸ Open opens one as a document, File ▸ Import artwork ▸ PDF or AI as vectors places a
+page of it. The `.ai` importer, which could only ask paged.pdf, is gone.

@@ -27,6 +27,7 @@ use std::path::PathBuf;
 
 use clap::{CommandFactory, Parser, Subcommand};
 use paged_host_api::DOCUMENT_EXTENSIONS;
+use paged_sniff::picture::PICTURE_FORMATS;
 use serde_json::{json, Value};
 
 use crate::export::PdfOptions;
@@ -35,12 +36,16 @@ use crate::script::ScriptOptions;
 
 /// The files a command that takes a document opens.
 fn opened_files() -> String {
-    // InDesign's own are in the list to be refused with what to do.
-    let opened = DOCUMENT_EXTENSIONS.iter().filter(|e| !e.starts_with("ind"));
-    let all: Vec<String> = opened.map(|e| format!(".{e}")).collect();
+    let dotted = |exts: &mut dyn Iterator<Item = &'static str>| {
+        exts.map(|e| format!(".{e}")).collect::<Vec<_>>().join(", ")
+    };
+    let names = PICTURE_FORMATS.iter().map(|f| f.name);
+    let mut pictures = names.filter(|e| !DOCUMENT_EXTENSIONS.contains(e));
     format!(
-        "Documents it opens (by content, whatever the name says): {}",
-        all.join(", ")
+        "Documents it opens (by content, whatever the name says): {}; a picture opens as a \
+         document of its size: {}",
+        dotted(&mut DOCUMENT_EXTENSIONS.into_iter()),
+        dotted(&mut pictures),
     )
 }
 
@@ -351,21 +356,12 @@ pub enum Command {
         /// The graphic frame, as `rectangle:<id>` (also oval:/polygon:, and
         /// textFrame: for a Word document).
         frame: String,
-        /// The file: PNG, JPEG, WebP, TIFF, GIF, BMP or another picture the
-        /// engine decodes, an SVG, or a .docx, .rtf or .odt.
+        /// The file: a picture (JPEG, PNG, TIFF, Photoshop, PDF,
+        /// Illustrator, EPS, WebP, AVIF, … — `paged --help` lists them), a
+        /// drawing (SVG, DXF), or a .docx, .rtf or .odt.
         image: PathBuf,
-        /// `<FrameFittingOption>` fitting mode, e.g. FillProportionally.
-        #[arg(long)]
-        fit: Option<String>,
-        /// The placed image's own transform, `a,b,c,d,tx,ty` — how a
-        /// crop is expressed exactly rather than approximated by a fit.
-        #[arg(long, value_name = "A,B,C,D,TX,TY")]
-        transform: Option<String>,
-        /// A PSD's LAYERS as frames (engine ADR 1099): each pixel layer a
-        /// frame with its pixels, blend mode, opacities and layer style,
-        /// the canvas's top-left at the frame's; the frame goes.
-        #[arg(long)]
-        layers: bool,
+        #[command(flatten)]
+        how: crate::place::PlaceFlags,
         /// Write the result here. The format follows the extension.
         #[arg(short, long)]
         out: Option<PathBuf>,

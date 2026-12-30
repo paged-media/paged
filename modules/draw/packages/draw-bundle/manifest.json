@@ -230,9 +230,8 @@
     ],
     "importers": [
       "media.paged.draw.importer.svg",
-      "media.paged.draw.importer.dxf",
-      "media.paged.draw.importer.ai",
-      "media.paged.draw.importer.eps"
+      "media.paged.draw.importer.eps",
+      "media.paged.draw.importer.dxf"
     ],
     "exporters": [
       "media.paged.draw.exporter.svg",

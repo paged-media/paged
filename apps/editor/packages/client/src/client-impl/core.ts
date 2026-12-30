@@ -71,6 +71,7 @@ const SESSION_KINDS: ReadonlySet<string> = new Set([
   "closeDocument",
   "activateDocument",
   "decodeImage",
+  "pictureInfo",
 ]);
 
 /** What an editor's clients share (editor ADR 1250, decision 4): the one

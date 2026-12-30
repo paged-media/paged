@@ -1410,13 +1410,8 @@ export class CanvasClient {
 
   /** v66 — a frame's placed image as bytes (`encoded`), or `null` when the
    *  element holds none. */
-  placedAssetBytesBinary(elementId: string): Promise<{
-    uri: string;
-    width: number;
-    height: number;
-    encoded: Uint8Array;
-  } | null> {
-    return this.core.postDirectBytes({ op: "placedAssetBytes", elementId });
+  placedAssetBytesBinary(elementId: string) {
+    return bytesImpl.placedAssetBytes(this.core, elementId);
   }
 
   /** Extensions ADR 1105 — `bytes` decoded by the engine as it decodes a
@@ -1424,17 +1419,15 @@ export class CanvasClient {
    *  when given, of a PDF its 1-based `page`; `null` when they do not
    *  decode. The bytes are copied to
    *  the worker; the pixels come back as a transferred buffer. */
-  decodeImageBinary(
-    bytes: Uint8Array,
-    maxDim?: number,
-    page?: number,
-  ): Promise<{ width: number; height: number; rgba: Uint8Array } | null> {
-    return this.core.postDirectBytes({
-      op: "decodeImage",
-      bytes,
-      maxDim: maxDim ?? null,
-      page: page ?? null,
-    });
+  decodeImageBinary(bytes: Uint8Array, maxDim?: number, page?: number) {
+    return bytesImpl.decodeImage(this.core, bytes, maxDim, page);
+  }
+
+  /** Engine ADR 1537 — what `bytes` are as a picture, by their content, and
+   *  their size in points (a pixel is one; of a PDF its 1-based `page`);
+   *  `null` when the engine does not draw them. */
+  pictureInfoBinary(bytes: Uint8Array, page?: number) {
+    return bytesImpl.pictureInfo(this.core, bytes, page);
   }
 
   /**

@@ -81,6 +81,7 @@ type CanvasGlobal = {
           content?: {
             paragraphs: Array<{ runs: Array<{ text: string }> }>;
           } | null;
+          encoded?: number[];
         };
       }>;
       caretGeometry: (
@@ -95,18 +96,6 @@ type CanvasGlobal = {
     };
     registries: {
       commands: { invoke: (id: string) => Promise<unknown> };
-      importers: {
-        resolve: (
-          name: string,
-          mime?: string,
-        ) => {
-          import: (req: {
-            name: string;
-            bytes: Uint8Array;
-            mimeType?: string;
-          }) => Promise<void>;
-        } | null;
-      };
     };
     debugContext: () => { panels: { open: string[] } };
   };
@@ -193,53 +182,17 @@ async function emptyFrame(
   return created as ElementId;
 }
 
-/** Record every call the importer claiming `.psd` receives, then let the
- *  real importer run. */
-async function spyOnPsdImporter(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (
-            globalThis as unknown as CanvasGlobal
-          ).__canvas.registries.importers.resolve("x.psd") != null,
-      ),
-    )
-    .toBe(true);
-  await page.evaluate(() => {
-    const c = (globalThis as unknown as CanvasGlobal).__canvas;
-    const w = globalThis as unknown as {
-      __psdImports: Array<{ name: string; size: number; selected: string[] }>;
-    };
-    w.__psdImports = [];
-    const imp = c.registries.importers.resolve("x.psd")!;
-    const real = imp.import.bind(imp);
-    imp.import = async (req) => {
-      w.__psdImports.push({
-        name: req.name,
-        size: req.bytes.length,
-        selected: (
-          globalThis as unknown as CanvasGlobal
-        ).__canvas.elementSelection.map((e) => e.id),
-      });
-      return real(req);
-    };
-  });
-}
-
-const psdImports = (page: Page) =>
-  page.evaluate(
-    () =>
-      (
-        globalThis as unknown as {
-          __psdImports: Array<{
-            name: string;
-            size: number;
-            selected: string[];
-          }>;
-        }
-      ).__psdImports,
-  );
+/** The first four bytes of what `frame` holds, as text. */
+const magicOf = (page: Page, frame: ElementId) =>
+  page.evaluate(async (elementId) => {
+    const reply = await (
+      globalThis as unknown as CanvasGlobal
+    ).__canvas.client.send({
+      kind: "requestPlacedAssetBytes",
+      payload: { elementId },
+    });
+    return String.fromCharCode(...(reply.payload.encoded ?? []).slice(0, 4));
+  }, frame);
 
 test.describe("File ▸ Place… (film defects ED-6, IMG-2)", () => {
   // Filming the home film: File ▸ Place… sometimes opened no chooser at
@@ -365,12 +318,10 @@ test.describe("File ▸ Place… (film defects ED-6, IMG-2)", () => {
     expect(await itemCount(page)).toBe(before);
   });
 
-  test("IMG-2 — Place with a .psd mints a frame at the PSD's size and hands the file to the importer that claims it @feat:images-graphics.placed-images @feat:image.psd.mutatable @level:happy", async ({
+  test("IMG-2 — Place with a .psd mints a frame at the PSD's size and puts the file into it @feat:images-graphics.placed-images @feat:image.psd.mutatable @level:happy", async ({
     page,
   }) => {
     await openText(page);
-    await spyOnPsdImporter(page);
-
     const chooser = page.waitForEvent("filechooser");
     const placed = invoke(page, "paged.insert.placeImage");
     await (await chooser).setFiles(PSD);
@@ -381,29 +332,21 @@ test.describe("File ▸ Place… (film defects ED-6, IMG-2)", () => {
     const outcome = await placed;
     expect(outcome.applied).toBe(true);
     const frame = outcome.createdId!;
-    // Sized from the header: the browser cannot decode a PSD, and the
-    // size used to come from the browser's decoder alone.
+    // The engine reads the size: the browser cannot decode a PSD.
     const geo = await geometryOf(page, frame);
     const [top, left, bottom, right] = geo!.bounds;
     expect(Math.abs(left - 60)).toBeLessThan(3);
     expect(Math.abs(top - 80)).toBeLessThan(3);
     expect((right - left) / (bottom - top)).toBeCloseTo(PSD_W / PSD_H, 2);
     expect(right - left).toBeLessThanOrEqual(PSD_W + 0.01);
-
-    // The importer got the whole file, with the new frame — and only it —
-    // selected, which is how paged.image knows where the layers go.
-    await expect.poll(() => psdImports(page)).toHaveLength(1);
-    const [call] = await psdImports(page);
-    expect(call.name).toBe("annual-layers.psd");
-    expect(call.size).toBe(27654);
-    expect(call.selected).toEqual([frame.id]);
+    // The Photoshop file itself, so its layers open from the frame.
+    expect(await magicOf(page, frame)).toBe("8BPS");
   });
 
-  test("IMG-2 — a .psd placed with an empty frame selected goes to the importer with that frame @feat:images-graphics.placed-images @feat:image.psd.mutatable @level:edge", async ({
+  test("IMG-2 — a .psd placed with an empty frame selected goes into that frame @feat:images-graphics.placed-images @feat:image.psd.mutatable @level:edge", async ({
     page,
   }) => {
     const pageId = await openText(page);
-    await spyOnPsdImporter(page);
     const frame = await emptyFrame(page, pageId, [400, 100, 520, 300]);
     const before = await itemCount(page);
 
@@ -418,8 +361,7 @@ test.describe("File ▸ Place… (film defects ED-6, IMG-2)", () => {
     const outcome = await placed;
     expect(outcome.applied).toBe(true);
     expect(outcome.createdId?.id).toBe(frame.id);
-    await expect.poll(() => psdImports(page)).toHaveLength(1);
-    expect((await psdImports(page))[0].selected).toEqual([frame.id]);
+    expect(await magicOf(page, frame)).toBe("8BPS");
     expect(await itemCount(page)).toBe(before);
   });
 

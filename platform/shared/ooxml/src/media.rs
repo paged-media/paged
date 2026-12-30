@@ -22,10 +22,12 @@
 //! The engine decodes every format `paged-raster` reads (and draws an SVG
 //! as vectors), but a deck may only hold what PowerPoint opens: PNG, JPEG,
 //! GIF, BMP and TIFF as `a:blip` parts, an SVG as an `asvg:svgBlip` beside
-//! a PNG fallback. Everything else is written as a PNG of the picture. The
-//! slide crates may not build on the engine's raster crates, so the format
-//! is sniffed here by the same signatures `paged-sniff` uses, and only the
-//! header is read.
+//! a PNG fallback. Everything else is written as a PNG of the picture.
+//! Which format a picture is, the engine's one table says (`paged-sniff`,
+//! engine ADR 1537); its size is read here, off the header, since the slide
+//! crates may not build on the engine's raster crates.
+
+use paged_sniff::picture::{picture_of, picture_with_extension, PictureFormat};
 
 /// A picture file's format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,27 +75,14 @@ impl PicFormat {
         }
     }
 
+    /// The format's row in the one table of pictures (engine ADR 1537).
+    fn row(self) -> &'static PictureFormat {
+        picture_with_extension(self.extension()).expect("every format is in the table")
+    }
+
     /// The media type (`[Content_Types].xml`, the file picker).
     pub fn mime(self) -> &'static str {
-        match self {
-            PicFormat::Png => "image/png",
-            PicFormat::Jpeg => "image/jpeg",
-            PicFormat::Gif => "image/gif",
-            PicFormat::Bmp => "image/bmp",
-            PicFormat::Tiff => "image/tiff",
-            PicFormat::WebP => "image/webp",
-            PicFormat::Svg => "image/svg+xml",
-            PicFormat::Ico => "image/vnd.microsoft.icon",
-            PicFormat::Psd => "image/vnd.adobe.photoshop",
-            PicFormat::Tga => "image/x-tga",
-            PicFormat::Qoi => "image/qoi",
-            PicFormat::Avif => "image/avif",
-            PicFormat::Jxl => "image/jxl",
-            PicFormat::Hdr => "image/vnd.radiance",
-            PicFormat::Exr => "image/x-exr",
-            PicFormat::Dng => "image/x-adobe-dng",
-            PicFormat::Eps => "application/postscript",
-        }
+        self.row().media_types[0]
     }
 
     /// PowerPoint opens a picture part of this format as it is.
@@ -159,117 +148,14 @@ fn le32(b: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?))
 }
 
-/// What `bytes` are, by their signature.
+/// What `bytes` are, by their content; `None` for what no Office file holds
+/// as a picture part (a PDF, a drawing, a compressed SVG).
 pub fn sniff(b: &[u8]) -> Option<PicFormat> {
-    if b.starts_with(&[0xFF, 0x0A]) || b.starts_with(b"\0\0\0\x0CJXL \r\n\x87\n") {
-        return Some(PicFormat::Jxl);
+    if b.starts_with(&[0x1F, 0x8B]) {
+        return None;
     }
-    let head = b.get(..4)?;
-    match head {
-        [b'I', b'I', 42 | 43, 0] | [b'M', b'M', 0, 42 | 43] => {
-            return Some(if tiff_has_tag(b, 50706) {
-                PicFormat::Dng
-            } else {
-                PicFormat::Tiff
-            });
-        }
-        b"8BPS" => return Some(PicFormat::Psd),
-        [0x89, b'P', b'N', b'G'] => return Some(PicFormat::Png),
-        [0xFF, 0xD8, 0xFF, _] => return Some(PicFormat::Jpeg),
-        b"GIF8" => return Some(PicFormat::Gif),
-        [0xC5, 0xD0, 0xD3, 0xC6] | [b'%', b'!', b'P', b'S'] => return Some(PicFormat::Eps),
-        b"qoif" => return Some(PicFormat::Qoi),
-        [0x76, 0x2F, 0x31, 0x01] => return Some(PicFormat::Exr),
-        [0, 0, 1, 0] if b.len() >= 22 && b[4..6] != [0, 0] => return Some(PicFormat::Ico),
-        _ => {}
-    }
-    if b.len() >= 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP" {
-        return Some(PicFormat::WebP);
-    }
-    if b.starts_with(b"BM") && b.len() >= 26 {
-        return Some(PicFormat::Bmp);
-    }
-    if b.starts_with(b"#?RADIANCE") || b.starts_with(b"#?RGBE") {
-        return Some(PicFormat::Hdr);
-    }
-    if b.get(4..8) == Some(b"ftyp") {
-        let end = (be32(b, 0).unwrap_or(0) as usize).clamp(8, b.len().min(256));
-        let brands = &b[8..end];
-        if brands
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .enumerate()
-            .any(|(i, c)| i != 1 && (c == b"avif" || c == b"avis"))
-        {
-            return Some(PicFormat::Avif);
-        }
-    }
-    if is_svg(b) {
-        return Some(PicFormat::Svg);
-    }
-    if is_tga(b) {
-        return Some(PicFormat::Tga);
-    }
-    None
-}
-
-/// An SVG document: text whose first element is `svg` (after an XML
-/// declaration, comments and a doctype).
-fn is_svg(b: &[u8]) -> bool {
-    let head = &b[..b.len().min(4096)];
-    let Ok(s) =
-        std::str::from_utf8(head).or_else(|e| std::str::from_utf8(&head[..e.valid_up_to()]))
-    else {
-        return false;
-    };
-    let mut s = s.trim_start_matches('\u{feff}').trim_start();
-    loop {
-        if let Some(r) = s.strip_prefix("<?") {
-            match r.find("?>") {
-                Some(i) => s = r[i + 2..].trim_start(),
-                None => return false,
-            }
-        } else if let Some(r) = s.strip_prefix("<!--") {
-            match r.find("-->") {
-                Some(i) => s = r[i + 3..].trim_start(),
-                None => return false,
-            }
-        } else if let Some(r) = s.strip_prefix("<!") {
-            match r.find('>') {
-                Some(i) => s = r[i + 1..].trim_start(),
-                None => return false,
-            }
-        } else {
-            break;
-        }
-    }
-    let Some(r) = s.strip_prefix('<') else {
-        return false;
-    };
-    let name: String = r
-        .chars()
-        .take_while(|c| !c.is_whitespace() && *c != '>' && *c != '/')
-        .collect();
-    name == "svg" || name.ends_with(":svg")
-}
-
-/// TGA has no magic: the version-2 footer, or a consistent header.
-fn is_tga(b: &[u8]) -> bool {
-    if b.len() >= 26 && b.ends_with(b"TRUEVISION-XFILE.\0") {
-        return true;
-    }
-    if b.len() < 18 {
-        return false;
-    }
-    let (cmap, kind, depth) = (b[1], b[2], b[16]);
-    let (w, h) = (le16(b, 12).unwrap_or(0), le16(b, 14).unwrap_or(0));
-    cmap <= 1
-        && matches!(kind, 1 | 2 | 3 | 9 | 10 | 11)
-        && matches!(depth, 8 | 15 | 16 | 24 | 32)
-        && w > 0
-        && h > 0
-        && (cmap == 1) == matches!(kind, 1 | 9)
+    let row = picture_of(b)?;
+    PicFormat::ALL.into_iter().find(|f| f.row() == row)
 }
 
 /// The first IFD of a TIFF: its entries as (tag, value) for the integer
@@ -298,10 +184,6 @@ fn tiff_entries(b: &[u8]) -> Vec<(u32, u32)> {
             Some((tag, v))
         })
         .collect()
-}
-
-fn tiff_has_tag(b: &[u8], tag: u32) -> bool {
-    tiff_entries(b).iter().any(|(t, _)| *t == tag)
 }
 
 /// The picture's size in pixels, read from its header (an SVG's in CSS

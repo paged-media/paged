@@ -48,6 +48,16 @@ export function typedClient(
 ): CanvasClient {
   const client = Object.create(CanvasClient.prototype) as CanvasClient;
   Object.defineProperty(client, "send", { value: send });
+  // The byte lane, recorded as the mutation it is: its bytes in the first
+  // `replaceImageBytes`.
+  client.mutateWithBytes = (mutation, bytes) => {
+    const filled = structuredClone(mutation);
+    const ops = filled.op === "batch" ? filled.args.ops : [filled];
+    const target = ops.find((m) => m.op === "replaceImageBytes");
+    if (target?.op === "replaceImageBytes")
+      target.args.bytes = Array.from(bytes);
+    return client.mutate(filled);
+  };
   return client;
 }
 

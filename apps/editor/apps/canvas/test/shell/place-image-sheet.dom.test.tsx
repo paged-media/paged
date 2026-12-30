@@ -130,21 +130,20 @@ describe("Direct Layout 13.09: Place image", () => {
     // What reaches the engine from here on: a picture written is a
     // replaceImageBytes on the frame.
     const written: Array<{ elementId: string; bytes: number[] }> = [];
-    const send = s.client.mutate.bind(s.client);
-    s.client.mutate = ((m: { op: string; args: never }, ...rest: never[]) => {
-      if (m.op === "replaceImageBytes") written.push(m.args);
-      return send(m as never, ...rest);
-    }) as typeof s.client.mutate;
+    const send = s.client.mutateWithBytes.bind(s.client);
+    s.client.mutateWithBytes = ((
+      m: { op: string; args: { elementId: string } },
+      bytes: Uint8Array,
+      ...rest: never[]
+    ) => {
+      if (m.op === "replaceImageBytes")
+        written.push({ ...m.args, bytes: Array.from(bytes) });
+      return send(m as never, bytes, ...rest);
+    }) as typeof s.client.mutateWithBytes;
     expect(before.frameOpacity).toEqual(len(55));
     expect(before.frameDropShadow).toEqual(bool(true));
 
-    // Place, as a drop runs it; the browser decodes the picture's size.
-    const decode = globalThis.createImageBitmap;
-    globalThis.createImageBitmap = (async () => ({
-      width: 2,
-      height: 2,
-      close() {},
-    })) as unknown as typeof createImageBitmap;
+    // Place, as a drop runs it.
     const reports: string[] = [];
     await act(async () => {
       s.registries.commands.register({
@@ -181,44 +180,40 @@ describe("Direct Layout 13.09: Place image", () => {
         );
       });
     };
-    try {
-      // Dropped, and cancelled: the old picture stays.
-      let done = drop();
-      await until(() => sheet() !== null, "the sheet asks");
-      const fact = (id: string) =>
-        sheet()!.querySelector(`[data-replace-picture-fact="${id}"] dd`)
-          ?.textContent;
-      expect(fact("incoming")).toBe("fold-red.png");
-      expect(fact("current")).toBe("Embedded picture");
-      expect(fact("size")).toBe("101.6 × 135.5 mm");
-      expect(fact("effects")).toBe("Kept");
-      expect(sheet()!.textContent).toContain(
-        "Only the picture inside this frame will change.",
-      );
-      await answer("cancel");
-      await act(async () => {
-        await done;
-      });
-      expect(sheet()).toBeNull();
-      expect(written).toEqual([]);
-      expect(await kept()).toEqual(before);
+    // Dropped, and cancelled: the old picture stays.
+    let done = drop();
+    await until(() => sheet() !== null, "the sheet asks");
+    const fact = (id: string) =>
+      sheet()!.querySelector(`[data-replace-picture-fact="${id}"] dd`)
+        ?.textContent;
+    expect(fact("incoming")).toBe("fold-red.png");
+    expect(fact("current")).toBe("Embedded picture");
+    expect(fact("size")).toBe("101.6 × 135.5 mm");
+    expect(fact("effects")).toBe("Kept");
+    expect(sheet()!.textContent).toContain(
+      "Only the picture inside this frame will change.",
+    );
+    await answer("cancel");
+    await act(async () => {
+      await done;
+    });
+    expect(sheet()).toBeNull();
+    expect(written).toEqual([]);
+    expect(await kept()).toEqual(before);
 
-      // Dropped again, and replaced: only the picture changes.
-      done = drop();
-      await until(() => sheet() !== null, "the sheet asks again");
-      await answer("replace");
-      await act(async () => {
-        await done;
-      });
-      await settle();
-      expect(sheet()).toBeNull();
-      expect(written).toHaveLength(1);
-      expect(written[0]!.elementId).toBe(frame.id);
-      expect(written[0]!.bytes).toEqual(Array.from(RED));
-      expect(await kept()).toEqual(before);
-      expect(reports).toEqual([]);
-    } finally {
-      globalThis.createImageBitmap = decode;
-    }
+    // Dropped again, and replaced: only the picture changes.
+    done = drop();
+    await until(() => sheet() !== null, "the sheet asks again");
+    await answer("replace");
+    await act(async () => {
+      await done;
+    });
+    await settle();
+    expect(sheet()).toBeNull();
+    expect(written).toHaveLength(1);
+    expect(written[0]!.elementId).toBe(frame.id);
+    expect(written[0]!.bytes).toEqual(Array.from(RED));
+    expect(await kept()).toEqual(before);
+    expect(reports).toEqual([]);
   });
 });

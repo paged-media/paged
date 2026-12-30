@@ -61,6 +61,7 @@ export async function placementDestinationAt(
     needsSave: false,
     role: "author",
     canPlace: true,
+    placing: true,
     canOpen: false,
     importer: () => null,
   });

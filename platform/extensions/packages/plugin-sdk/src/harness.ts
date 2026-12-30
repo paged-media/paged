@@ -139,6 +139,7 @@ import {
   type DataBackend,
 } from "./doors-data-actions.js";
 import { createMlRegistry, type MlBackend } from "./doors-ml.js";
+import { pictureReads } from "./doors-pictures.js";
 import {
   createCommentAnchorRegistry,
   type CommentAnchorBackend,
@@ -880,13 +881,7 @@ function makeEngineEditor(
     };
   }
 
-  // Extensions ADR 1105 — the engine's decoder, as the editor's worker
-  // serves it (`host.assets.decodeImage`).
-  const decodeImageDirect = worker.decodeImageDirect?.bind(worker);
-  if (decodeImageDirect) {
-    editor.decodeImage = async (bytes, maxDim, page) =>
-      decodeImageDirect(bytes, maxDim, page) ?? null;
-  }
+  Object.assign(editor, pictureReads(worker));
 
   return { editor, fanOut, loads, dispatch, addressed };
 }

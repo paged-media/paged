@@ -999,7 +999,7 @@ pub use paged_merge::DataMergeOptions;
 
 /// How a file goes into a frame: the command line's `paged place` flags
 /// fill it, and a script's option object deserialises into it (`fit`,
-/// `transform`, `layers`).
+/// `transform`, `page`, `artwork`, `layers`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PlaceOptions {
@@ -1009,6 +1009,12 @@ pub struct PlaceOptions {
     /// The placed picture's own transform, `[a, b, c, d, tx, ty]` in the
     /// order IDML writes an `ItemTransform`; it wins over `fit`'s.
     pub transform: Option<[f32; 6]>,
+    /// The page of a PDF or an Illustrator file, from 1. Absent, the first.
+    pub page: Option<std::num::NonZeroU32>,
+    /// A PDF's or an Illustrator file's page, or an EPS, as page items to
+    /// edit instead of a picture in the frame; the frame goes. An SVG and a
+    /// DXF always are.
+    pub artwork: bool,
     /// A PSD's layers as frames (engine ADR 1099) instead of its
     /// composite in the frame.
     pub layers: bool,

@@ -352,7 +352,7 @@ impl WorkerCore {
     }
 
     /// The options a load builds with: the session's faces and profiles.
-    fn load_options(&self, font: Option<Vec<u8>>, cmyk: Option<Vec<u8>>) -> CanvasOptions {
+    pub fn load_options(&self, font: Option<Vec<u8>>, cmyk: Option<Vec<u8>>) -> CanvasOptions {
         CanvasOptions {
             fonts: font.map(|b| vec![b]).unwrap_or_default(),
             font_registry: self.font_registry.clone(),

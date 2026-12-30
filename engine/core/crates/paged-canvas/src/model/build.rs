@@ -69,7 +69,7 @@ impl CanvasModel {
     /// ADR 027 §5 — the ONE place the model turns its state into
     /// [`PipelineOptions`]. The live rebuild, the export build and the
     /// digest gate's cold build all start here, so they cannot drift apart.
-    pub(super) fn pipeline_options<'a>(
+    pub(crate) fn pipeline_options<'a>(
         &'a self,
         purpose: PipelinePurpose,
         assets: Option<&'a dyn paged_renderer::AssetResolver>,
@@ -1296,7 +1296,7 @@ pub(super) enum Invalidation {
 
 /// What a model build is for (ADR 027 §5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum PipelinePurpose {
+pub(crate) enum PipelinePurpose {
     /// The interactive canvas build: emit caches on, proof condition,
     /// degraded-asset markers, the camera's resource scale.
     Live,

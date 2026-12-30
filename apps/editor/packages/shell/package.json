@@ -38,6 +38,7 @@
     "@paged-media/helpers": "workspace:*",
     "@paged-media/panel-kit": "workspace:*",
     "@paged-media/plugin-api": "workspace:*",
+    "@paged-media/plugin-sdk": "workspace:*",
     "@paged-media/react-live": "workspace:*",
     "@paged-media/repository": "workspace:*",
     "@paged-media/ui": "workspace:*",

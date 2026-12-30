@@ -337,6 +337,16 @@ export {
   blendModeByName,
   blendModeGroups,
 } from "./blend-modes.js";
+// Engine ADR 1537 — the one list of picture formats.
+export {
+  FRAME_PICTURE_FORMATS,
+  PICTURE_FORMATS,
+  PIXEL_PICTURE_FORMATS,
+  pictureAccept,
+  pictureFileTypes,
+  pictureFormat,
+  pictureFormatOf,
+} from "./picture-formats.js";
 export { FALLBACK_WIDGETS } from "./widgets-fallback.js";
 export {
   createRecordableAssetSource,

@@ -253,6 +253,12 @@ interface CanvasWorkerInstance {
     maxDim: number | undefined,
     page: number | undefined,
   ): { width: number; height: number; rgba: Uint8Array } | undefined;
+  pictureInfoDirect?(
+    bytes: Uint8Array,
+    page: number | undefined,
+  ):
+    | { format: string; width: number; height: number; pages: number }
+    | undefined;
   mutateWithBytesDirect?(
     seq: number,
     mutationJson: string,
@@ -619,6 +625,13 @@ type DirectMessage = { doc?: string | null } & (
       seq: number;
       bytes: Uint8Array;
       maxDim: number | null;
+      page: number | null;
+    }
+  | {
+      kind: "direct";
+      op: "pictureInfo";
+      seq: number;
+      bytes: Uint8Array;
       page: number | null;
     }
   | {
@@ -1120,6 +1133,12 @@ function dispatchDirect(w: CanvasWorkerInstance, m: DirectMessage): void {
         { kind: "directBytesReply", seq: m.seq, asset },
         asset ? [asset.rgba.buffer] : [],
       );
+      return;
+    }
+    case "pictureInfo": {
+      if (!w.pictureInfoDirect) return missing();
+      const asset = w.pictureInfoDirect(m.bytes, m.page ?? undefined) ?? null;
+      scope.postMessage({ kind: "directBytesReply", seq: m.seq, asset });
       return;
     }
   }

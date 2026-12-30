@@ -40,15 +40,11 @@ use std::path::{Path, PathBuf};
 use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
 pub use paged_host_api::options::PlaceOptions;
 use paged_mutate::{PropertyPath, Value};
+use paged_sniff::picture::{picture_of, PictureFormat, PICTURE_FORMATS};
 use paged_wire::{ElementId, PageId};
 
 use crate::error::{Error, ErrorKind, IoContext, Result};
 use crate::session::DocSession;
-
-/// Raster formats the engine decodes, from the workspace `image`
-/// features. JPEG 2000 is deliberately absent — it is not in that
-/// feature list, so a `.jp2` would place and render nothing.
-pub const DECODABLE: &[&str] = &["png", "jpg", "jpeg", "webp", "tif", "tiff", "gif", "bmp"];
 
 /// The lower-case extension of `path`, or "".
 pub fn extension(path: &Path) -> String {
@@ -58,37 +54,68 @@ pub fn extension(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Whether `path` is an SVG (or gzipped SVGZ) file.
-pub fn is_svg(path: &Path) -> bool {
-    matches!(extension(path).as_str(), "svg" | "svgz")
+/// What [`place`] makes of a file, by its content.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Content {
+    /// Text the Word reader takes.
+    Word,
+    /// A picture, as the one table lists it (engine ADR 1537).
+    Picture(&'static PictureFormat),
 }
 
-/// Whether the engine can place `image`: a raster it decodes, or an SVG.
-pub fn check_placeable(image: &Path) -> Result<()> {
-    let ext = extension(image);
-    if DECODABLE.contains(&ext.as_str()) || is_svg(image) {
-        return Ok(());
-    }
-    Err(Error::invalid(format!(
-        "the engine decodes {} and imports .svg — {} is {}. Transcode it first; \
-         placing bytes it cannot decode leaves the frame blank.",
-        DECODABLE.join(" / "),
-        image.display(),
-        if ext.is_empty() {
-            "unnamed".to_string()
-        } else {
-            format!("a .{ext}")
-        }
-    )))
+/// Whether [`place`] takes the file `path`, whose contents are `bytes`, as
+/// `opts` ask for: what can be said before a document is loaded.
+pub fn check_placeable(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<()> {
+    content_of(path, bytes, opts).map(|_| ())
 }
 
-/// Whether [`place`] takes the file `image`, whose contents are `bytes`: a
-/// picture ([`check_placeable`]) or text the Word reader takes.
-pub fn check_placeable_file(image: &Path, bytes: &[u8]) -> Result<()> {
-    if crate::files::is_word(bytes) {
-        return Ok(());
+/// Whether a frame can draw the file `path`, whose contents are `bytes`, as
+/// its link: a picture, or an SVG as it is.
+pub fn check_drawn(path: &Path, bytes: &[u8]) -> Result<()> {
+    match content_of(path, bytes, &PlaceOptions::default())? {
+        Content::Picture(format) if format.placed.in_a_frame() => Ok(()),
+        _ => Err(Error::invalid(format!(
+            "{} is no picture a frame can show",
+            path.display()
+        ))),
     }
-    check_placeable(image)
+}
+
+fn content_of(path: &Path, bytes: &[u8], opts: &PlaceOptions) -> Result<Content> {
+    let refused = |why: &str| Err(Error::invalid(format!("{} {why}", path.display())));
+    let word = crate::files::is_word(bytes);
+    let picture = picture_of(bytes).filter(|_| !word);
+    if picture.is_none() && !word {
+        let known: Vec<&str> = PICTURE_FORMATS.iter().map(|f| f.label).collect();
+        return refused(&format!(
+            "is no picture Paged reads ({}) and no Word, RTF or OpenDocument text",
+            known.join(", ")
+        ));
+    }
+    let label = picture.map_or("a text document", |f| f.label);
+    if opts.layers && picture.is_none_or(|f| f.name != "psd") {
+        return refused(&format!("has no layers to place as frames: it is {label}"));
+    }
+    if opts.page.is_some() && picture.is_none_or(|f| f.name != "pdf") {
+        return refused(&format!("has no pages to choose from: it is {label}"));
+    }
+    let Some(format) = picture else {
+        return Ok(Content::Word);
+    };
+    if opts.artwork && !format.placed.as_items() {
+        return refused(&format!("is no drawing to place as items: it is {label}"));
+    }
+    // A DXF is read when it is placed.
+    let page = opts.page.map(std::num::NonZeroU32::get);
+    if format.name != "dxf" && paged_canvas::picture::picture_info(bytes, page).is_none() {
+        return refused(&match page {
+            Some(page) if paged_canvas::picture::picture_info(bytes, None).is_some() => {
+                format!("has no page {page}")
+            }
+            _ => format!("cannot be read as {label}"),
+        });
+    }
+    Ok(Content::Picture(format))
 }
 
 /// `a,b,c,d,tx,ty`, the spelling of [`PlaceOptions::transform`] on a
@@ -127,8 +154,9 @@ pub fn frame_address(frame: &str) -> Result<ElementId> {
 pub enum Placed {
     /// The picture's bytes, in the frame.
     Raster { bytes: usize },
-    /// An SVG's page items, in the frame's place.
-    Svg(PlacedItems),
+    /// A drawing's page items (SVG, DXF; a PDF's or an EPS's artwork), in
+    /// the frame's place.
+    Artwork(&'static PictureFormat, PlacedItems),
     /// A PSD's layers as frames, in the frame's place.
     PsdLayers(PlacedItems),
     /// A Word file's text and floats, in the frame's place.
@@ -137,12 +165,12 @@ pub enum Placed {
 
 impl Placed {
     /// What was placed, as a report: `{ kind: "raster", bytes }` or
-    /// `{ kind: "svg" | "psd" | "word", items, notes }`.
+    /// `{ kind: "svg" | "dxf" | "pdf" | "eps" | "psd" | "word", items, notes }`.
     pub fn report(&self) -> serde_json::Value {
         match self {
             Placed::Raster { bytes } => serde_json::json!({ "kind": "raster", "bytes": bytes }),
-            Placed::Svg(done) => {
-                serde_json::json!({ "kind": "svg", "items": done.items, "notes": done.notes })
+            Placed::Artwork(format, done) => {
+                serde_json::json!({ "kind": format.name, "items": done.items, "notes": done.notes })
             }
             Placed::PsdLayers(done) => {
                 serde_json::json!({ "kind": "psd", "items": done.items, "notes": done.notes })
@@ -154,9 +182,7 @@ impl Placed {
     }
 }
 
-/// [`place`] from a file: the checks `paged place` makes (a file the
-/// engine can place, unless its layers are asked for; a frame address),
-/// the file read, then the place.
+/// [`place`] from a file: the file read, then the place.
 pub fn place_file(
     session: &mut DocSession,
     frame: &str,
@@ -164,18 +190,15 @@ pub fn place_file(
     opts: &PlaceOptions,
 ) -> Result<Placed> {
     let bytes = std::fs::read(image).io_context(|| format!("read {}", image.display()))?;
-    if !opts.layers {
-        check_placeable_file(image, &bytes)?;
-    }
-    frame_address(frame)?;
     place(session, frame, image, bytes, opts)
 }
 
 /// Put the file `image`, whose contents are `bytes`, into the graphic
-/// frame `frame`: a PSD's layers as frames with `layers`, an SVG as page
-/// items, anything else as the picture in the frame. The checks that
-/// need no document ([`check_placeable_file`], [`frame_address`]) are the
-/// caller's to make first, so a mistake costs no load.
+/// frame `frame`: a picture into it, a drawing (SVG, DXF; with `artwork` a
+/// PDF's page or an EPS) and a PSD's layers (`layers`) as items in its
+/// place, a Word file as text frames. What it is, its content says. The
+/// checks that need no document ([`check_placeable`], [`frame_address`])
+/// a caller may make first, so a mistake costs no load.
 pub fn place(
     session: &mut DocSession,
     frame: &str,
@@ -183,30 +206,29 @@ pub fn place(
     bytes: Vec<u8>,
     opts: &PlaceOptions,
 ) -> Result<Placed> {
-    Ok(if opts.layers {
-        Placed::PsdLayers(place_psd_layers(session, frame, bytes)?)
-    } else if is_svg(image) {
-        Placed::Svg(place_svg(session, frame, bytes)?)
-    } else if crate::files::is_word(&bytes) {
-        Placed::Word(place_word(session, frame, image, &bytes)?)
-    } else {
-        let n = bytes.len();
-        // The picture keeps the file as its link source, its bytes in the
-        // document: what `paged links embed` leaves, so the link is named
-        // by its file as InDesign's place names it (engine ADR 1373).
-        let source = image
-            .canonicalize()
-            .ok()
-            .map(|p| crate::links::file_uri(&p));
-        place_picture(
-            session,
-            frame,
-            bytes,
-            source,
-            opts.fit.as_deref(),
-            opts.transform,
-        )?;
-        Placed::Raster { bytes: n }
+    let content = content_of(image, &bytes, opts)?;
+    frame_address(frame)?;
+    Ok(match content {
+        Content::Word => Placed::Word(place_word(session, frame, image, &bytes)?),
+        Content::Picture(_) if opts.layers => {
+            Placed::PsdLayers(place_psd_layers(session, frame, bytes)?)
+        }
+        Content::Picture(format) if opts.artwork || format.placed.is_drawing() => {
+            let placed = place_artwork(session, frame, image, format, bytes, opts.page)?;
+            Placed::Artwork(format, placed)
+        }
+        Content::Picture(_) => {
+            let n = bytes.len();
+            // The picture keeps the file as its link source, its bytes in the
+            // document: what `paged links embed` leaves, so the link is named
+            // by its file as InDesign's place names it (engine ADR 1373).
+            let source = image
+                .canonicalize()
+                .ok()
+                .map(|p| crate::links::file_uri(&p));
+            place_picture(session, frame, bytes, source, opts)?;
+            Placed::Raster { bytes: n }
+        }
     })
 }
 
@@ -431,30 +453,19 @@ fn fitted_transform(
     }))
 }
 
-/// Put raster `bytes` into the graphic frame `frame` (`rectangle:<id>`,
-/// also `oval:` / `polygon:`), with an optional fitting and an optional
-/// explicit image transform (which wins over the fitting's).
-pub fn place_bytes(
-    session: &mut DocSession,
-    frame: &str,
-    bytes: Vec<u8>,
-    fit: Option<&str>,
-    transform: Option<[f32; 6]>,
-) -> Result<()> {
-    place_picture(session, frame, bytes, None, fit, transform)
-}
-
-/// [`place_bytes`], the picture's link source set to `source` when given
-/// (a relink with the bytes, engine ADR 1308), else kept as the frame has
-/// it.
+/// Put the picture `bytes` into the graphic frame `frame` (`rectangle:<id>`,
+/// also `oval:` / `polygon:`): the page of a PDF, the fitting and the
+/// explicit image transform (which wins over the fitting's) as `opts` say.
+/// Its link source is `source` when given (a relink with the bytes, engine
+/// ADR 1308), else kept as the frame has it.
 fn place_picture(
     session: &mut DocSession,
     frame: &str,
     bytes: Vec<u8>,
     source: Option<String>,
-    fit: Option<&str>,
-    transform: Option<[f32; 6]>,
+    opts: &PlaceOptions,
 ) -> Result<()> {
+    let (fit, transform) = (opts.fit.as_deref(), opts.transform);
     let element_id = frame_address(frame)?;
     let picture = match source {
         Some(uri) => Mutation::RelinkImage {
@@ -469,6 +480,14 @@ fn place_picture(
     };
     let reply = session.send(MainToWorkerKind::Mutate(picture))?;
     applied(reply, "place the image")?;
+    if let Some(page) = opts.page {
+        let reply = session.send(MainToWorkerKind::Mutate(Mutation::SetElementProperty {
+            element_id: element_id.clone(),
+            path: PropertyPath::FramePdfPage,
+            value: Value::Length(Some(page.get() as f32)),
+        }))?;
+        applied(reply, "choose the page")?;
+    }
     // Fit and transform are ordinary properties; they ride the same
     // `SetElementProperty` a script would use.
     if let Some(fit) = fit {
@@ -567,15 +586,132 @@ pub fn frame_box(session: &DocSession, self_id: &str, text: bool) -> Result<(Pag
     )))
 }
 
-/// What an import into a frame made, for the report line.
+/// What an import into a frame made, for the report line. The groups are
+/// items too.
 pub struct PlacedItems {
     pub items: u32,
     pub notes: Vec<String>,
 }
 
-/// Import the SVG `bytes` as native page items fitted proportionally and
-/// centred in the box of the frame `frame`, then remove that frame.
-pub fn place_svg(session: &mut DocSession, frame: &str, bytes: Vec<u8>) -> Result<PlacedItems> {
+/// Import the drawing `bytes` of `format` (for a PDF its 1-based `page`) as
+/// native page items fitted proportionally and centred in the box of the
+/// frame `frame`, then remove that frame.
+fn place_artwork(
+    session: &mut DocSession,
+    frame: &str,
+    file: &Path,
+    format: &PictureFormat,
+    bytes: Vec<u8>,
+    page: Option<std::num::NonZeroU32>,
+) -> Result<PlacedItems> {
+    match format.name {
+        "pdf" => place_pdf_items(session, frame, file, &bytes, page),
+        "dxf" => {
+            let drawing = draw_dxf::dxf_to_svg(&bytes)
+                .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
+            // The drawing's layers are its top-level items.
+            let mut placed = place_svg(session, frame, drawing.svg.into_bytes(), false)?;
+            let lost = drawing.report.losses.iter().map(ToString::to_string);
+            placed.notes.splice(0..0, lost);
+            Ok(placed)
+        }
+        _ => place_svg(session, frame, bytes, true),
+    }
+}
+
+/// Place a page of the PDF (or of the Illustrator file) `bytes` as items in
+/// the box of the frame `frame`, which they replace (publish ADR 658).
+fn place_pdf_items(
+    session: &mut DocSession,
+    frame: &str,
+    file: &Path,
+    bytes: &[u8],
+    page: Option<std::num::NonZeroU32>,
+) -> Result<PlacedItems> {
+    let self_id = frame_address(frame)?.raw_id().to_string();
+    let (page_id, [t, l, b, r]) = frame_box(session, &self_id, false)?;
+    let page = page.map_or(1, std::num::NonZeroU32::get);
+    let size = paged_canvas::picture::picture_info(bytes, Some(page))
+        .ok_or_else(|| Error::invalid(format!("{} has no page {page}", file.display())))?;
+    let (bw, bh) = (r - l, b - t);
+    let scale = (bw / size.width).min(bh / size.height);
+    let at = [
+        l + (bw - size.width * scale) / 2.0,
+        t + (bh - size.height * scale) / 2.0,
+    ];
+    let mut request = pdf_import::snippet::PlaceRequest {
+        page: page as usize - 1,
+        page_box: None,
+        placement: [scale, 0.0, 0.0, scale, at[0], at[1]].map(f64::from),
+        missing_fonts: Vec::new(),
+        text: None,
+        group: None,
+        name: file.file_stem().map(|n| n.to_string_lossy().into_owned()),
+        clip: None,
+        sample_ppi: None,
+    };
+    let lower = |request: &pdf_import::snippet::PlaceRequest| {
+        pdf_import::snippet::place(bytes, request)
+            .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))
+    };
+    let paste = |session: &mut DocSession, snippet: String| -> Result<()> {
+        let ops = vec![
+            Mutation::PasteElements {
+                snippet,
+                page_id: page_id.clone(),
+                center: None,
+            },
+            Mutation::DeleteFrame {
+                frame_id: self_id.clone(),
+                with_story: false,
+            },
+        ];
+        let batch = Mutation::Batch { ops, label: None };
+        applied(
+            session.send(MainToWorkerKind::Mutate(batch))?,
+            "place the artwork",
+        )
+    };
+    let mark = session.model()?.last_applied_seq();
+    let mut art = lower(&request)?;
+    paste(session, art.snippet.clone())?;
+    // Text in a font the document does not have is outlined: whether it has
+    // one, the document says once the text is in it.
+    request.missing_fonts = session
+        .model()?
+        .fonts()
+        .into_iter()
+        .filter(|f| f.is_missing && art.fonts.contains(&f.family))
+        .map(|f| f.family)
+        .collect();
+    let mut notes = Vec::new();
+    if !request.missing_fonts.is_empty() {
+        session.take_back(mark);
+        art = lower(&request)?;
+        paste(session, art.snippet.clone())?;
+        notes.push(format!(
+            "text in {} became outlines: the document has no such font",
+            request.missing_fonts.join(", ")
+        ));
+    }
+    notes.extend(art.losses.iter().map(ToString::to_string));
+    let made = &art.counts;
+    let groups = made.groups + made.clip_groups;
+    Ok(PlacedItems {
+        items: (made.paths + made.images + made.text_frames + groups) as u32,
+        notes,
+    })
+}
+
+/// Import the SVG `bytes`, or the EPS, as native page items (one `group`
+/// round them) fitted proportionally and centred in the box of the frame
+/// `frame`, then remove that frame.
+fn place_svg(
+    session: &mut DocSession,
+    frame: &str,
+    bytes: Vec<u8>,
+    group: bool,
+) -> Result<PlacedItems> {
     let element_id = frame_address(frame)?;
     let self_id = element_id.raw_id().to_string();
     let (page_id, [t, l, b, r]) = frame_box(session, &self_id, false)?;
@@ -605,6 +741,7 @@ pub fn place_svg(session: &mut DocSession, frame: &str, bytes: Vec<u8>) -> Resul
     let fitted = plan(paged_svg::SvgImportOptions {
         origin: Some([l + (bw - w) / 2.0, t + (bh - h) / 2.0]),
         scale: Some(scale),
+        group: Some(group),
         ..Default::default()
     })?;
     let mutation = fitted.mutation.ok_or_else(|| {
@@ -749,24 +886,36 @@ pub fn embed_links(session: &mut DocSession, links: &LinkResolution) -> Result<E
                 .push(format!("{frame} → {} (no such file)", link.uri));
             continue;
         };
-        if let Err(e) = check_placeable(&path) {
-            done.unresolved.push(format!("{frame} → {e}"));
-            continue;
-        }
         let bytes = std::fs::read(&path).io_context(|| format!("read {}", path.display()))?;
-        if is_svg(&path) {
-            let svg = place_svg(session, &frame, bytes)?;
-            done.placed.push(format!(
-                "{frame} ← {} (SVG, {} items)",
-                path.display(),
-                svg.items
-            ));
-        } else {
-            let fit = fitting_of(session, &frame);
+        let mut opts = PlaceOptions::default();
+        let format = match content_of(&path, &bytes, &opts) {
+            Ok(Content::Picture(format)) => format,
+            Ok(Content::Word) => {
+                done.unresolved.push(format!(
+                    "{frame} → {} is a text document, not a picture",
+                    path.display()
+                ));
+                continue;
+            }
+            Err(e) => {
+                done.unresolved.push(format!("{frame} → {e}"));
+                continue;
+            }
+        };
+        if !format.placed.is_drawing() {
+            opts.fit = fitting_of(session, &frame);
             let n = bytes.len();
-            place_bytes(session, &frame, bytes, fit.as_deref(), None)?;
+            place_picture(session, &frame, bytes, None, &opts)?;
             done.placed
                 .push(format!("{frame} ← {} ({n} bytes)", path.display()));
+        } else {
+            let art = place_artwork(session, &frame, &path, format, bytes, None)?;
+            done.placed.push(format!(
+                "{frame} ← {} ({}, {} items)",
+                path.display(),
+                format.label,
+                art.items
+            ));
         }
     }
     Ok(done)
@@ -791,11 +940,36 @@ mod tests {
     use super::*;
 
     #[test]
-    fn jpeg_2000_is_refused_and_svg_is_taken() {
-        let err = check_placeable(Path::new("/tmp/photo.jp2")).expect_err("refused");
-        assert!(err.to_string().contains("Transcode"), "{err}");
-        check_placeable(Path::new("/tmp/photo.JPG")).expect("case-insensitive");
-        check_placeable(Path::new("/tmp/logo.svg")).expect("svg");
+    fn a_file_is_checked_by_its_content() {
+        const SVG: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"9\" height=\"9\"/>";
+        const JP2: &[u8] = b"\0\0\0\x0cjP  \r\n\x87\n";
+        const EPS: &[u8] = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 9 9\n";
+        let plain = PlaceOptions::default();
+        let artwork = PlaceOptions {
+            artwork: true,
+            ..Default::default()
+        };
+        let layers = PlaceOptions {
+            layers: true,
+            ..Default::default()
+        };
+        let second = PlaceOptions {
+            page: std::num::NonZeroU32::new(2),
+            ..Default::default()
+        };
+        let says = |name: &str, bytes: &[u8], opts: &PlaceOptions| {
+            let checked = check_placeable(Path::new(name), bytes, opts);
+            checked.err().map(|e| e.to_string()).unwrap_or_default()
+        };
+        // The name says nothing.
+        assert_eq!(says("photo.jpg", SVG, &plain), "");
+        assert_eq!(says("logo.svg", SVG, &artwork), "");
+        assert_eq!(says("logo.eps", EPS, &artwork), "");
+        assert_eq!(says("drawing.dxf", b"0\nSECTION\n", &plain), "");
+        assert!(says("photo.jpg", JP2, &plain).contains("no picture Paged reads (JPEG, PNG"));
+        assert!(says("logo.svg", SVG, &layers).contains("no layers"));
+        assert!(says("logo.eps", EPS, &second).contains("no pages"));
+        assert!(says("logo.svg", b"<svg", &plain).contains("cannot be read as SVG"));
     }
 
     #[test]

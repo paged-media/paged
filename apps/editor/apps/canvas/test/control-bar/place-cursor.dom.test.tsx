@@ -52,13 +52,7 @@ const seen = {
   selection: [] as readonly ElementId[],
 };
 
-const realBitmap = (globalThis as { createImageBitmap?: unknown })
-  .createImageBitmap;
-afterEach(() => {
-  unmountAll();
-  (globalThis as { createImageBitmap?: unknown }).createImageBitmap =
-    realBitmap;
-});
+afterEach(unmountAll);
 
 /** The bar, the canvas's viewport (where a press places), the cursor's
  *  label and File ▸ Place, as the app registers it. */
@@ -94,8 +88,6 @@ function Placing() {
 async function mount(): Promise<H> {
   localStorage.clear();
   reports.length = 0;
-  (globalThis as { createImageBitmap?: unknown }).createImageBitmap =
-    async () => ({ width: 40, height: 20, close() {} });
   return (await mountPanel(Placing, {
     id: "paged.test.placing",
     scene: richScene,

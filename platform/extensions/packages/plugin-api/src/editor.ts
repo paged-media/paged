@@ -47,6 +47,7 @@ import type {
   SceneImage,
   SceneImageTile,
 } from "./host.js";
+import type { PictureInfo } from "./picture-formats.js";
 import type {
   CollectionName,
   ContentSelection,
@@ -1728,6 +1729,10 @@ export interface PagedEditor {
     maxDim?: number,
     page?: number,
   ): Promise<{ width: number; height: number; rgba: Uint8Array } | null>;
+  /** Engine ADR 1537 — what bytes are as a picture and how large
+   *  (canvas-wasm `pictureInfoDirect`), or null. Optional: absent on an
+   *  older host, and `host.assets.pictureInfo` then answers null. */
+  pictureInfo?(bytes: Uint8Array, page?: number): Promise<PictureInfo | null>;
   /** Engine ADR 1004 amendment — {@link mutateWithBytes} applied INTO the
    *  undo step `appliedSeq` names (canvas-wasm `amendWithBytesDirect`), as
    *  the `amendMutation` message does for a JSON mutation. Optional: absent

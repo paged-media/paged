@@ -56,6 +56,8 @@
 // builtins keeps this module import-safe everywhere; the Node-only code
 // paths still resolve the real builtins on first call.
 
+import type { PictureInfo } from "@paged-media/plugin-api";
+
 /** The engine's workspace package: the vendored wire is stamped with it. */
 export const CANVAS_WASM_PKG = "@paged-media/canvas-wasm";
 
@@ -140,6 +142,11 @@ export interface HeadlessCanvasWorker {
     maxDim: number | undefined,
     page: number | undefined,
   ): { width: number; height: number; rgba: Uint8Array } | undefined;
+  /** Engine ADR 1537 — what bytes are as a picture. Optional, likewise. */
+  pictureInfoDirect?(
+    bytes: Uint8Array,
+    page: number | undefined,
+  ): PictureInfo | undefined;
   free(): void;
 }
 

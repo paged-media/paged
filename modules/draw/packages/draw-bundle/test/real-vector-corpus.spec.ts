@@ -118,12 +118,12 @@ function vectorFiles(exts: string[]): string[] {
   return out;
 }
 
-const svgs = vectorFiles([".svg"]);
-const foreign = vectorFiles([".ai", ".eps"]);
+const svgs = vectorFiles([".svg", ".eps"]);
+const foreign = vectorFiles([".ai"]);
 const gated = svgs.length > 0;
 
-describe.skipIf(!gated)("real SVG corpus — the import", () => {
-  it("imports every real SVG without throwing, and one undo takes each back", async () => {
+describe.skipIf(!gated)("real SVG and EPS corpus — the import", () => {
+  it("imports every real SVG and EPS without throwing, and one undo takes each back", async () => {
     const h = await openHost();
     try {
       await h.load(F4_OVERLAP.bytes());
@@ -161,15 +161,13 @@ describe.skipIf(!gated)("real SVG corpus — the import", () => {
       }
 
       console.log(
-        `real SVG corpus, imported: ${files} of ${svgs.length} file(s), ` +
+        `real SVG and EPS corpus, imported: ${files} of ${svgs.length} file(s), ` +
           `${items} items — one undo step each`,
       );
-      expect(threw, `SVG files that THREW:\n  ${threw.join("\n  ")}`).toEqual(
-        [],
-      );
+      expect(threw, `files that THREW:\n  ${threw.join("\n  ")}`).toEqual([]);
       expect(
         wrong,
-        `real SVGs that did NOT leave in one undo step:\n  ${wrong.join("\n  ")}`,
+        `real files that did NOT leave in one undo step:\n  ${wrong.join("\n  ")}`,
       ).toEqual([]);
       expect(files).toBeGreaterThan(0);
     } finally {
@@ -179,9 +177,9 @@ describe.skipIf(!gated)("real SVG corpus — the import", () => {
 });
 
 describe.skipIf(foreign.length === 0)(
-  "foreign vector formats are refused by the SVG importer, not half-read",
+  "an Illustrator file is refused by the SVG importer, not half-read",
   () => {
-    it("the engine's SVG reader applies nothing for .ai and .eps", async () => {
+    it("the engine's SVG reader applies nothing for .ai", async () => {
       const h = await openHost();
       try {
         await h.load(F4_OVERLAP.bytes());
@@ -199,10 +197,10 @@ describe.skipIf(foreign.length === 0)(
             await h.host.document.undo();
           }
         }
-        console.log(`foreign vector formats: ${foreign.length} file(s)`);
+        console.log(`Illustrator files: ${foreign.length} file(s)`);
         expect(
           halfRead,
-          `${halfRead.length} foreign file(s) were read as SVG:\n  ${halfRead.join("\n  ")}`,
+          `${halfRead.length} Illustrator file(s) were read as SVG:\n  ${halfRead.join("\n  ")}`,
         ).toEqual([]);
       } finally {
         h.dispose();

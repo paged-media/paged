@@ -1227,7 +1227,7 @@ fn placed_svg(
     key: &str,
     decoded_cache: &mut HashMap<String, paged_compose::DecodedImage>,
 ) -> Option<ImageResolution> {
-    if !super::image_decode::is_svg_magic(bytes) {
+    if !super::image_decode::is_svg(bytes) {
         return None;
     }
     let art = super::placed_svg::prepare(bytes)?;

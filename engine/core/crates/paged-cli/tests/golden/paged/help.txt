@@ -45,6 +45,6 @@ Options:
   -h, --help     Print help
   -V, --version  Print version
 
-Documents it opens (by content, whatever the name says): .paged, .idml, .pptx, .potx, .ppsx, .docx, .dotx, .docm, .dotm, .rtf, .odt, .ott, .pdf, .ai
+Documents it opens (by content, whatever the name says): .paged, .idml, .pptx, .potx, .ppsx, .docx, .dotx, .docm, .dotm, .rtf, .odt, .ott, .pdf, .ai; a picture opens as a document of its size: .jpg, .png, .tif, .psd, .eps, .svg, .dxf, .webp, .avif, .jxl, .gif, .bmp, .dng, .exr, .hdr, .tga, .qoi, .ico
 --- stderr
 (empty)

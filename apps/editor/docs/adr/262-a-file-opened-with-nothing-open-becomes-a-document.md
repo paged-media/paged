@@ -1,6 +1,6 @@
 # ADR 262 — A file opened with nothing open becomes a document
 
-- **Status:** Accepted 2026-10-20.
+- **Status:** Accepted 2026-10-20; amended 2026-12-23 and 2026-12-30.
 - **Scope:** `packages/shell/src/state/commands/file-commands.ts` (`openFile`, `dropFile`,
   `PlaceDropPayload.fillPage`), `packages/shell/src/state/picture-size.ts`,
   `createBlankDocument` (now resolves to the new handle), the command registry's
@@ -69,3 +69,15 @@ two, the `target`. Place used to select the frame and let the importer read the 
 that found a picture there previewed the new one instead of replacing it, after the person had answered
 Replace. An importer that is given an intent resolves only when the content is in the document
 ([image ADR 490](../../../../modules/image/docs/adr/490-a-picture-goes-where-it-was-asked-to.md)).
+
+## Amendment — 2026-12-30
+
+**The engine opens the picture** ([engine ADR 1537](../../../../engine/core/docs/adr/1537-a-picture-is-known-by-its-content-from-one-table.md)).
+The editor no longer reads the size, makes a page and places the picture on it. It hands the file to
+the loader, which answers the same document `paged` and scripts open. One rule for what counts: every
+format made of pixels always; an SVG or an EPS where there is no document its importer would draw it
+into; a PDF, an Illustrator file and a DXF go to their readers.
+
+Place asks the engine for the size and puts every picture's own bytes into the frame, a Photoshop file
+and an SVG among them, in one undo step. It no longer goes through an importer, so `ImportRequest`'s
+`place` and `replace` intents are used by plug-ins only.

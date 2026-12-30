@@ -41,6 +41,7 @@ import {
   useObjectModel,
   type ShellObjectsSurface,
 } from "@paged-media/shell";
+import { pictureAccept } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 import { KitCheckbox, NumberInput } from "@paged-media/ui";
 
@@ -286,7 +287,7 @@ export function ModuleFieldControl({
             type="button"
             data-field-replace={name}
             onClick={async () => {
-              const [file] = await chooseFiles({ accept: ["image/*"] });
+              const [file] = await chooseFiles({ accept: pictureAccept() });
               if (!file) return;
               commit({
                 name: file.name,

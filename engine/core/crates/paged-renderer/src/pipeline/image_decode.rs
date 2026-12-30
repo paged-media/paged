@@ -27,6 +27,7 @@
 //! preview (engine ADR 1005).
 
 use super::*;
+pub(super) use paged_sniff::picture::is_svg;
 
 /// Track 1a: longest-edge cap for raster decode. JPEGs whose declared
 /// dimensions exceed this on either axis are decoded through
@@ -99,7 +100,7 @@ fn peek_image_lazy(
     // parse is fast (XML-only, no pixel buffer) and we'd parse twice
     // anyway in lazy mode. The cost of the actual rasterize stays
     // bounded — vector → bitmap at the configured max_px.
-    if is_svg_magic(bytes) {
+    if is_svg(bytes) {
         return decode_svg_bytes(bytes, max_px);
     }
     let (width, height) = peek_image_dimensions(bytes, max_px)?;
@@ -111,19 +112,6 @@ fn peek_image_lazy(
         icc: extract_icc(bytes),
         rendering: Some(rendering),
     })
-}
-
-/// Sniff for SVG: skip BOM + leading whitespace, then look for the
-/// XML preamble or a bare `<svg` root. Adobe-embedded SVGs always
-/// carry the XML declaration; loose-format SVGs in arbitrary IDMLs
-/// may not.
-pub(super) fn is_svg_magic(bytes: &[u8]) -> bool {
-    let head = &bytes[..bytes.len().min(512)];
-    let Ok(s) = std::str::from_utf8(head) else {
-        return false;
-    };
-    let s = s.trim_start_matches('\u{FEFF}').trim_start();
-    s.starts_with("<?xml") || s.starts_with("<svg") || s.starts_with("<!DOCTYPE svg")
 }
 
 /// Decode an SVG: usvg parses it and `paged_gpu::svg` draws it with
@@ -245,7 +233,7 @@ pub(crate) fn decode_image_bytes_with(
     max_px: u32,
     rendering: paged_color::cms::Rendering,
 ) -> Option<paged_compose::DecodedImage> {
-    if is_svg_magic(bytes) {
+    if is_svg(bytes) {
         return decode_svg_bytes(bytes, max_px);
     }
     if is_jpeg_magic(bytes) {

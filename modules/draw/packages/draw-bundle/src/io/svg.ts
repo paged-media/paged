@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// paged.draw's SVG importer and exporter (File ▸ Open / Export, the K-2
+// paged.draw's SVG and EPS importers and SVG exporter (File ▸ Open / Export, the K-2
 // registry) — and since draw ADR 364 NOTHING BUT DOORS: the engine's
 // `paged-svg` (engine ADR 1031) reads and writes SVG for every module.
 //
@@ -28,6 +28,9 @@
 //     report. The drawing lands where it is drawn (the SVG's corner on
 //     the page's, a user unit a point) and each top-level shape stays its
 //     own element (`group: false`), as the bundle's imports always did.
+//   · `.eps` goes through the same door: the engine runs its PostScript and
+//     lands what it draws as a drawing (engine ADR 1537), in one group,
+//     centred on the page.
 //   · EXPORT claims `.svg` and asks `document.exportSvg` for what the
 //     selection draws.
 //
@@ -38,8 +41,8 @@
 // before protocol 77) the importer and the exporter are not registered,
 // and the log says why — a refusal, never a second SVG reader.
 //
-// `importSvgFile` is the one import lane: the DXF importer (`dxf.ts`) and
-// the EPS importer (`postscript.ts`) land their SVG through it too.
+// `importSvgFile` is the one import lane: the DXF importer (`dxf.ts`)
+// lands its SVG through it too.
 
 import type {
   BundleHost,
@@ -52,6 +55,7 @@ import type {
   SvgImportResult,
 } from "@paged-media/plugin-api";
 
+import { pictureFileTypes, pictureFormat } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 import { resolveTargetPage, waitsForDocument } from "../target-page";
 import { hostHere } from "../open-document";
@@ -60,12 +64,15 @@ import { ImportRefusal } from "./refusal";
 
 const M = defineMessages("draw.svg", {
   importerTitle: "SVG (Scalable Vector Graphics)",
+  epsTitle: "EPS (Encapsulated PostScript)",
   exporterTitle: "SVG (selection)",
 });
 
 export const SVG_IMPORTER_ID = "media.paged.draw.importer.svg";
+export const EPS_IMPORTER_ID = "media.paged.draw.importer.eps";
 export const SVG_EXPORTER_ID = "media.paged.draw.exporter.svg";
 export const SVG_MIME = "image/svg+xml";
+const EPS_FILES = pictureFileTypes([pictureFormat("eps")]);
 
 /**
  * The largest file handed to the engine's SVG door. The door carries the
@@ -167,6 +174,24 @@ export async function importSvg(
   return ids;
 }
 
+/** Import an `.eps` file as editable paths: one group, centred on the page,
+ *  one undo step. Answers the minted element ids; throws an `ImportRefusal`
+ *  when nothing landed. */
+export async function importEps(
+  host: BundleHost,
+  file: ImportRequest,
+): Promise<ElementId[]> {
+  const { ids, refusal } = await importSvgFile(
+    host,
+    EPS_IMPORTER_ID,
+    file.name,
+    file.bytes,
+    { group: true },
+  );
+  if (refusal) throw refusal;
+  return ids;
+}
+
 /** The file name an export offers: the document's, else "drawing". */
 export async function exportFileName(
   host: BundleHost,
@@ -204,7 +229,7 @@ export async function exportSvg(
   };
 }
 
-/** Register the SVG importer and exporter through the K-2 doors, each
+/** Register the SVG and EPS importers and the SVG exporter through the K-2 doors, each
  *  only where the host has both its registry door and the engine's SVG
  *  door. Returns a Disposable dropping both. */
 export function contributeSvgIo(host: BundleHost): Disposable {
@@ -217,6 +242,14 @@ export function contributeSvgIo(host: BundleHost): Disposable {
       mimeTypes: [SVG_MIME],
       import: async (file) => {
         if (!(await waitsForDocument(host, file))) await importSvg(host, file);
+      },
+    }),
+    host.contribute.importer({
+      id: EPS_IMPORTER_ID,
+      title: t(M.epsTitle),
+      ...EPS_FILES,
+      import: async (file) => {
+        if (!(await waitsForDocument(host, file))) await importEps(host, file);
       },
     }),
     host.contribute.exporter({

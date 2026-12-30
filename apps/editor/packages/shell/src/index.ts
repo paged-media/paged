@@ -838,7 +838,6 @@ export {
   mintBlankDocument,
   dropFile,
   dropFileAs,
-  dropPlaces,
   PLACE_DROPPED_COMMAND,
   type PlaceDropPayload,
   PAGED_FILE_NEW_FROM_BRIEF,

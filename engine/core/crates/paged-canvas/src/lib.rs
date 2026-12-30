@@ -82,6 +82,8 @@ pub mod mutate;
 pub mod package_plan;
 mod paint_v2_export;
 mod pattern_export;
+/// A picture by itself: what it is, and the document it opens as.
+pub mod picture;
 pub mod press;
 pub mod preview;
 pub mod provenance;
@@ -135,7 +137,7 @@ pub use view::{ViewMode, ViewSettings};
 /// first page), no side larger than `max_dim` when given. A PDF, and an
 /// Illustrator file through the PDF it carries, is drawn: its 1-based `page`
 /// (absent: the first) over nothing, the longer side `max_dim` pixels, or a
-/// pixel a point without one. `None` when the bytes do not decode, or the
+/// pixel a point without one. So is an EPS. `None` when the bytes do not decode, or the
 /// page is not there. A bundle's image trace reads its pixels here instead
 /// of the browser's decoders.
 pub fn decode_image_rgba8(
@@ -146,7 +148,13 @@ pub fn decode_image_rgba8(
     if paged_renderer::pipeline::is_placed_pdf(bytes) {
         let page = (page.unwrap_or(1) as usize).checked_sub(1)?;
         let (list, w, h) = paged_renderer::pipeline::placed_pdf_page_list(bytes, page)?;
-        return pdf_page_rgba8(&list, w, h, max_dim);
+        return page_rgba8(&list, w, h, max_dim);
+    }
+    // An EPS is drawn from its program; one the interpreter refuses shows
+    // the preview it carries.
+    let options = paged_renderer::pipeline::PipelineOptions::default();
+    if let Some((list, w, h)) = paged_renderer::pipeline::placed_eps_list(bytes, &options) {
+        return page_rgba8(&list, w, h, max_dim);
     }
     // A JPEG is read at full size by `decode_rgba8`: one larger than
     // `max_dim` is decoded once, at the size asked, from its header's
@@ -186,7 +194,7 @@ const PAGE_PIXELS: f64 = 1e8;
 
 /// The page `list` of `w` × `h` points as straight sRGB pixels.
 #[cfg(feature = "cpu")]
-fn pdf_page_rgba8(
+fn page_rgba8(
     list: &paged_compose::DisplayList,
     w: f32,
     h: f32,
@@ -216,7 +224,7 @@ fn pdf_page_rgba8(
 }
 
 #[cfg(not(feature = "cpu"))]
-fn pdf_page_rgba8(
+fn page_rgba8(
     _: &paged_compose::DisplayList,
     _: f32,
     _: f32,

@@ -1291,13 +1291,6 @@
       "why": "the repeat's parameters the handle changed"
     },
     {
-      "file": "modules/draw/packages/draw-bundle/src/io/vector-files.ts",
-      "in": "epsPlacementFor",
-      "kind": "core",
-      "function": "paged.placeFile",
-      "why": "makes the frame and puts the EPS picture in it"
-    },
-    {
       "file": "modules/draw/packages/draw-bundle/src/object-model/template-fields.ts",
       "in": "graphicStyleKind",
       "kind": "ui",

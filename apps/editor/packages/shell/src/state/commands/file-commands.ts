@@ -22,9 +22,10 @@
 // contribution so there's a single load path.
 
 import { pageSize } from "@paged-media/helpers";
+import { pictureFormatOf } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 import { COMMANDS, DROP, FEEDBACK_ACTIONS, LOAD, REPLACE } from "../messages";
-import type { DropIntent } from "../drop-intent";
+import { isPicture, type DropIntent } from "../drop-intent";
 import { getAiAvailability } from "../../ai/availability";
 import { documentRecordOf } from "../document-context";
 import {
@@ -49,7 +50,6 @@ import {
 import { importReplaceAllowed, setPendingImportSource } from "../import-source";
 import { notifyImported } from "../import-hooks";
 import { operationFeedbackOf } from "../operation-feedback";
-import { pageForPicture, pictureSize } from "../picture-size";
 import {
   confirmClose,
   confirmDiscard,
@@ -236,19 +236,9 @@ export async function openFile(
     });
     return;
   }
-  // UX audit F-03 (ADR 262, amended 2026-12-23): a picture that is opened
-  // becomes a document, one page the picture's size with the picture placed
-  // on it, beside whatever is open. (Placing it into an open document is
-  // File ▸ Place and a drop.)
-  if (await openPictureAsDocument(editor, file, sinks, nothingOpen)) {
-    await notifyImported(liveDocumentOf(editor).scope, {
-      name: file.name,
-      via: "picture",
-    });
-    return;
-  }
   const importer = editor.registries.importers.resolve(file.name, file.type);
-  if (importer) {
+  const picture = opensAsPicture(file, nothingOpen || !importer);
+  if (importer && !picture) {
     // The importer builds its document through the doors that address the
     // one on screen: that one stays there until it is done (ADR 1250).
     const release = documentSessionsOf(editor.scope).hold();
@@ -262,7 +252,7 @@ export async function openFile(
   // UXI-FIL-001 — a file the engine would only fail on (a .txt, a
   // truncated or renamed package) is refused before anything is asked or
   // reset: the open document stays as it was, and the reason is visible.
-  if (!isPackage(head)) {
+  if (!picture && !isPackage(head)) {
     sinks.pushWarning(t(LOAD.notAPackage, { name: file.name }));
     sinks.setStatus(`open failed: ${file.name} is no package`);
     return;
@@ -286,7 +276,10 @@ export async function openFile(
     // A rule's action plays on the document on screen: this one, by then.
     if (documentSessionsOf(editor.scope).multiple())
       await editorOnScreen(editor);
-    await notifyImported(opened.scope, { name: file.name, via: "document" });
+    await notifyImported(opened.scope, {
+      name: file.name,
+      via: picture ? "picture" : "document",
+    });
   }
 }
 
@@ -375,9 +368,8 @@ export async function openDocumentFile(
 }
 
 /** A picture handed to Place without a picker (UX audit F-03): dropped on
- *  the canvas at a point (ADR 258), opened with nothing open, to fill the
- *  page minted for it (ADR 262), or pasted (ADR 231). One of `at`,
- *  `fillPage` and `centered` is set. */
+ *  the canvas at a point (ADR 258) or pasted (ADR 231). One of `at` and
+ *  `centered` is set. */
 export interface PlaceDropPayload {
   file: { name: string; bytes: Uint8Array; mimeType: string };
   /** Where it was dropped: the picture's top-left lands there. */
@@ -390,8 +382,6 @@ export interface PlaceDropPayload {
   /** The frame under the pointer holds a picture, which this one replaces:
    *  Place asks first (Direct Layout 13.09). */
   replaces?: boolean;
-  /** The page it fills, edge to edge. */
-  fillPage?: { pageId: string; widthPt: number; heightPt: number };
   /** The page it goes on, and where its middle lands, in the page's own
    *  points. */
   centered?: { pageId: string; center: [number, number] };
@@ -400,16 +390,18 @@ export interface PlaceDropPayload {
 /** The command a dropped picture is placed through. */
 export const PLACE_DROPPED_COMMAND = "paged.insert.placeImage";
 
-/** Raster pictures a drop places rather than opens. An SVG stays with its
- *  importer (it opens or is drawn as native paths), as does every other
- *  file. */
-const PLACEABLE = /\.(png|jpe?g|gif|webp|bmp|tiff?|psd|psb)$/i;
-
-/** Does a drop of `file` onto an open document mean Place, as it does in
- *  InDesign? */
-export function dropPlaces(file: { name: string; type: string }): boolean {
-  if (/svg/i.test(file.type) || /\.svg$/i.test(file.name)) return false;
-  return PLACEABLE.test(file.name) || /^image\//i.test(file.type);
+/** Pictures the engine opens as a document of their size (engine ADR
+ *  1537; UX audit F-03, ADR 262): every one but a PDF or an Illustrator
+ *  file, whose reader brings its pages, and a DXF, which paged.draw reads.
+ *  A drawing or an EPS does so only where there is no document it would be
+ *  imported into. */
+function opensAsPicture(
+  file: { name: string; type: string },
+  byItself: boolean,
+): boolean {
+  const format = pictureFormatOf(file.name, file.type);
+  if (!format || ["pdf", "ai", "dxf"].includes(format.name)) return false;
+  return byItself || !format.asItems;
 }
 
 /** Route a file dropped at `at` (UX audit F-03): with a document open and
@@ -428,7 +420,7 @@ export async function dropFile(
     at &&
     handle &&
     handle.pageCount > 0 &&
-    dropPlaces(file) &&
+    isPicture(file) &&
     editor.registries.commands.get(PLACE_DROPPED_COMMAND) &&
     (editor.registries.commands.offered?.(PLACE_DROPPED_COMMAND) ?? true)
   ) {
@@ -718,54 +710,6 @@ async function editorWhere(
     if (holds(live) || Date.now() > deadline) return live;
     await new Promise((resolve) => setTimeout(resolve, 16));
   }
-}
-
-/**
- * Open a picture with nothing open (UX audit F-03, ADR 262): mint one page
- * the picture's size (a point per pixel, as Place sizes a picture at its
- * natural size) and place the picture on it, edge to edge. False when this
- * is no picture, its size cannot be read, or Place is not available; the
- * caller then opens it the ordinary way.
- */
-async function openPictureAsDocument(
-  editor: PagedEditor,
-  file: File,
-  sinks: {
-    setStatus: (s: string) => void;
-    pushWarning: (w: string) => void;
-    from?: string;
-  },
-  nothingOpen: boolean,
-): Promise<boolean> {
-  if (!dropPlaces(file)) return false;
-  if (!editor.registries.commands.get(PLACE_DROPPED_COMMAND)) return false;
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const size = await pictureSize(bytes, file.type);
-  if (!size) return false;
-  // Where one document is open at a time, it is asked about first, as for
-  // any file that is opened.
-  if (
-    !nothingOpen &&
-    !(await confirmOpen(editor.scope, editor.client, {
-      action: t(REPLACE.opening, { name: file.name }),
-      documentName: file.name,
-      from: sinks.from ?? null,
-    }))
-  )
-    return true;
-  const [widthPt, heightPt] = pageForPicture(size);
-  const handle = await mintBlankDocument(editor, [widthPt, heightPt], sinks);
-  const pageId = handle?.pageIds[0];
-  if (!handle || !pageId) return true; // the mint said why in the status
-  // The document is named after the picture, as an opened file is.
-  const live = await editorWithDocument(editor, handle);
-  live.document.setSourceName(file.name);
-  const payload: PlaceDropPayload = {
-    file: { name: file.name, bytes, mimeType: file.type },
-    fillPage: { pageId, widthPt, heightPt },
-  };
-  await live.registries.commands.invoke(PLACE_DROPPED_COMMAND, payload);
-  return true;
 }
 
 /** File ▸ New from a brief… (ADR 221) — opens the AI Assistant panel in

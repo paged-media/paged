@@ -167,6 +167,52 @@ export async function deletePagedPart(
   throw new Error(`unexpected reply: ${r.kind}`);
 }
 
+/** `CanvasClient.placedAssetBytesBinary`. */
+export function placedAssetBytes(
+  core: ClientCore,
+  elementId: string,
+): Promise<{
+  uri: string;
+  width: number;
+  height: number;
+  encoded: Uint8Array;
+} | null> {
+  return core.postDirectBytes({ op: "placedAssetBytes", elementId });
+}
+
+/** `CanvasClient.decodeImageBinary`. */
+export function decodeImage(
+  core: ClientCore,
+  bytes: Uint8Array,
+  maxDim?: number,
+  page?: number,
+): Promise<{ width: number; height: number; rgba: Uint8Array } | null> {
+  return core.postDirectBytes({
+    op: "decodeImage",
+    bytes,
+    maxDim: maxDim ?? null,
+    page: page ?? null,
+  });
+}
+
+/** `CanvasClient.pictureInfoBinary`. */
+export function pictureInfo(
+  core: ClientCore,
+  bytes: Uint8Array,
+  page?: number,
+): Promise<{
+  format: string;
+  width: number;
+  height: number;
+  pages: number;
+} | null> {
+  return core.postDirectBytes({
+    op: "pictureInfo",
+    bytes,
+    page: page ?? null,
+  });
+}
+
 /** `CanvasClient.mutateWithBytes`. */
 export async function mutateWithBytes(
   core: ClientCore,

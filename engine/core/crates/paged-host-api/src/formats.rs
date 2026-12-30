@@ -247,12 +247,20 @@ impl std::fmt::Display for ExportFormat {
     }
 }
 
-/// The extensions of the files a person means as a document: those the host
-/// opens, and InDesign's own (which it refuses, naming IDML).
-pub const DOCUMENT_EXTENSIONS: [&str; 16] = [
+/// The extensions of the documents the host opens, besides the pictures
+/// (each a document of its size, engine ADR 1537).
+pub const DOCUMENT_EXTENSIONS: [&str; 14] = [
     "paged", "idml", "pptx", "potx", "ppsx", "docx", "dotx", "docm", "dotm", "rtf", "odt", "ott",
-    "pdf", "ai", "indd", "indt",
+    "pdf", "ai",
 ];
+
+/// Whether `ext` is the extension of a file a person means as a document:
+/// one the host opens, or InDesign's own (which it refuses, naming IDML).
+pub fn names_a_document(ext: &str) -> bool {
+    let mut known = DOCUMENT_EXTENSIONS.iter().chain(&["indd", "indt"]);
+    known.any(|e| e.eq_ignore_ascii_case(ext))
+        || paged_sniff::picture::picture_with_extension(ext).is_some()
+}
 
 #[cfg(test)]
 mod tests {

@@ -16,6 +16,7 @@ import { hostHere } from "@paged-media/helpers";
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { DecodedInfo, ImageEngine, LayerInfo } from "./engine";
+import { PIXEL_FILES } from "./picture-files";
 import type { FilterContext, FilterId, FilterValues } from "./filters-schema";
 import { filterDef, filterDefaults } from "./filters";
 import { pageToImage, resolveFrameFit } from "./frame-fit";
@@ -361,18 +362,7 @@ export function createSmartController(deps: SmartDeps): SmartController {
       deps.emit();
       return null;
     }
-    const picked = await host.shell.pickFile({
-      accept: [
-        ".psd",
-        ".psb",
-        ".png",
-        ".jpg",
-        ".jpeg",
-        ".tif",
-        ".tiff",
-        ".webp",
-      ],
-    });
+    const picked = await host.shell.pickFile({ accept: PIXEL_FILES });
     return src && isOpen(src) ? (picked[0] ?? null) : null;
   };
 

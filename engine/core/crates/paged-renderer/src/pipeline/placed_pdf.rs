@@ -106,6 +106,15 @@ pub fn page_list(bytes: &[u8], page: usize) -> Option<(DisplayList, f32, f32)> {
     Some((list, w, h))
 }
 
+/// The size (pt) of the crop box of page `page` (0-based).
+pub fn size_of_page(bytes: &[u8], page: usize) -> Option<(f32, f32)> {
+    let view = PdfView {
+        page,
+        ..PdfView::default()
+    };
+    page_size(bytes, view)
+}
+
 /// The size (pt) of the viewed page's box, or `None`.
 pub(crate) fn page_size(bytes: &[u8], view: PdfView) -> Option<(f32, f32)> {
     let pdf = Pdf::new(bytes.to_vec()).ok()?;

@@ -124,6 +124,8 @@ jpeg-decoder = "0.3"
 # TIFF decode (and the ICC extraction of JPEG, PNG and TIFF): the decoder
 # paged-gpu uses at raster time too, so native and wasm32 agree.
 paged-raster = { path = "../paged-raster" }
+# Which bytes are an SVG (engine ADR 1537).
+paged-sniff = { path = "../paged-sniff" }
 # SVG parsing; paged-gpu's `svg` feature draws the tree with vello_cpu.
 # Pure-Rust, compiles on wasm32. No `text` feature: with no font database
 # (the browser sandbox reads no system fonts) usvg drew no SVG text

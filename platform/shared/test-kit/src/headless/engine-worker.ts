@@ -364,6 +364,17 @@ export function createEngineWorker(
             engine.placedAssetBytesDirect(m["elementId"] as string, doc) ??
             null,
         });
+      case "pictureInfo":
+        if (!engine.pictureInfoDirect) return missing();
+        return postBack({
+          kind: "directBytesReply",
+          seq,
+          asset:
+            engine.pictureInfoDirect(
+              m["bytes"] as Uint8Array,
+              (m["page"] as number | null | undefined) ?? undefined,
+            ) ?? null,
+        });
       case "registerFont":
         if (!engine.registerFontDirect) return missing();
         return settleJson(

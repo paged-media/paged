@@ -107,7 +107,8 @@ pub fn apply_import(
 /// `href` names stays a link, as InDesign keeps it, and an export writes
 /// it back as the `href`.
 fn place_link(session: &mut DocSession, frame: &str, file: &Path) -> Result<()> {
-    crate::link::check_placeable(file)?;
+    let bytes = std::fs::read(file).io_context(|| format!("read {}", file.display()))?;
+    crate::link::check_drawn(file, &bytes)?;
     let absolute = file
         .canonicalize()
         .io_context(|| format!("resolve {}", file.display()))?;

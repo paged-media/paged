@@ -64,6 +64,7 @@ import {
   useWidthBand,
 } from "@paged-media/shell";
 
+import { pictureAccept } from "@paged-media/plugin-sdk";
 import { useStrings } from "@paged-media/strings";
 import { KitCheckbox } from "@paged-media/ui";
 
@@ -77,17 +78,6 @@ import { fieldFilled, formProgress, nextIncomplete } from "./progress";
 import { ModuleFieldControl } from "./module-field";
 import { StyledTextControl, type Breaks, type StyledRun } from "./styled-text";
 
-const IMAGE_TYPES = [
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".gif",
-  ".tif",
-  ".tiff",
-  ".psd",
-  ".webp",
-];
-
 /** Whether an engine id names the same item: the two replies that carry
  *  ids spell their keys in a different order. */
 function sameElement(a: unknown, b: unknown): boolean {
@@ -98,7 +88,8 @@ function sameElement(a: unknown, b: unknown): boolean {
 }
 
 /** A picture input as a button (editor ADR 294): `capture` makes a phone
- *  offer its camera; without it, the phone's library and files. */
+ *  offer its camera; without it, the phone's library and files. A phone
+ *  offers those for `image/*`, not for a list of formats. */
 function PictureInput({
   field,
   capture,
@@ -339,7 +330,7 @@ function FieldRow({
   };
 
   const replacePicture = async () => {
-    const [file] = await chooseFiles({ accept: IMAGE_TYPES });
+    const [file] = await chooseFiles({ accept: pictureAccept() });
     if (file) await placePicture(file);
   };
 

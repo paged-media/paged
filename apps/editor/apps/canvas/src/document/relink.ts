@@ -24,17 +24,12 @@
 // bytes, which the editor has and the engine cannot fetch. One undo step.
 
 import type { PagedEditor } from "@paged-media/shell";
+import { pictureAccept } from "@paged-media/plugin-sdk";
 
 import { pickFiles, type PickedFile } from "./shell-file-picker";
 
-/** What a relink picker accepts: the picture formats the engine reads. */
-export const RELINK_ACCEPT: readonly string[] = [
-  "image/*",
-  ".tif",
-  ".tiff",
-  ".psd",
-  ".psb",
-];
+/** What a relink picker accepts: every picture a frame can hold. */
+export const RELINK_ACCEPT: readonly string[] = pictureAccept();
 
 /** Relink the picture of the graphic frame `elementId` to `file`. True
  *  when the engine applied it. */

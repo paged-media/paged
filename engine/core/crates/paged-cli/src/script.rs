@@ -54,7 +54,6 @@ use anyhow::{bail, Context, Result};
 use paged_host::{App, AppOptions, ConsoleSink, LinkResolution, Mount, NoticeSink, OpenOptions};
 
 use paged_canvas::channel::ScriptBudgetWire;
-use paged_host_api::DOCUMENT_EXTENSIONS;
 
 use crate::export::PdfOptions;
 use crate::options::{DocumentOptions, RoleOption};
@@ -151,7 +150,7 @@ fn budget(opts: &ScriptOptions) -> Result<ScriptBudgetWire> {
 pub fn names_a_document(path: &Path) -> bool {
     path.extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| DOCUMENT_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+        .is_some_and(paged_host_api::names_a_document)
 }
 
 pub fn run(

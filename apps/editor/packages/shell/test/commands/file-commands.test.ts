@@ -43,13 +43,13 @@ import {
   buildOpenIdmlCommand,
   dropFile,
   dropFileAs,
-  dropPlaces,
   PLACE_DROPPED_COMMAND,
 } from "../../src/state/commands/file-commands";
 import {
   allowImportReplace,
   takePendingImportSource,
 } from "../../src/state/import-source";
+import { isPicture } from "../../src/state/drop-intent";
 import { createEditorScope } from "../../src/state/editor-scope";
 import { documentRecordOf } from "../../src/state/document-context";
 import { openFailureKey } from "../../src/state/document-loader";
@@ -613,13 +613,21 @@ describe("a file dropped on the canvas (F-03)", () => {
       type: "image/png",
     });
 
-  test("pictures place, SVG and documents do not", () => {
-    expect(dropPlaces({ name: "a.png", type: "image/png" })).toBe(true);
-    expect(dropPlaces({ name: "a.JPG", type: "" })).toBe(true);
-    expect(dropPlaces({ name: "layers.psd", type: "" })).toBe(true);
-    expect(dropPlaces({ name: "art.svg", type: "image/svg+xml" })).toBe(false);
-    expect(dropPlaces({ name: "doc.idml", type: "" })).toBe(false);
-    expect(dropPlaces({ name: "book.xlsx", type: "" })).toBe(false);
+  // The engine's list (engine ADR 1537), so a camera's DNG and an AVIF are
+  // pictures here as they are everywhere.
+  test("pictures place, artwork and documents do not", () => {
+    const places = (name: string, type = "") => isPicture({ name, type });
+    expect(places("a.png", "image/png")).toBe(true);
+    for (const name of ["a.JPG", "layers.psd", "a.avif", "a.dng", "a.jxl"])
+      expect([name, places(name)]).toEqual([name, true]);
+    for (const name of ["a.svg", "a.pdf", "a.ai", "a.eps", "a.dxf"])
+      expect([name, places(name)]).toEqual([name, false]);
+    expect(places("doc.idml")).toBe(false);
+    expect(places("book.xlsx")).toBe(false);
+    // The Place command puts artwork into a frame, all but a DXF.
+    for (const name of ["a.png", "a.svg", "a.pdf", "a.ai", "a.eps"])
+      expect([name, isPicture({ name, type: "" }, true)]).toEqual([name, true]);
+    expect(isPicture({ name: "a.dxf", type: "" }, true)).toBe(false);
   });
 
   const editor = (pageCount: number | null) => {
@@ -691,32 +699,14 @@ describe("a file dropped on the canvas (F-03)", () => {
 });
 
 // UX audit F-03, no document open (ADR 262): every accepted file gives a
-// document. A picture opens as one page its own size with the picture
-// placed edge to edge; a file whose importer only adds content (a
-// workbook) gets a US Letter document and is imported into it; an importer
-// that opens a document of its own (Word, PowerPoint, PDF, IDML) is left
-// to do so.
+// document. A picture is one to the engine, a page of its size (engine ADR
+// 1537); a file whose importer only adds content (a workbook) gets a US
+// Letter document and is imported into it; an importer that opens a
+// document of its own (Word, PowerPoint, PDF, IDML) is left to do so.
 describe("a file opened with no document (F-03)", () => {
-  /** A PNG header declaring `w` × `h` pixels. */
-  const pngOf = (w: number, h: number, name = "photo.png") => {
-    const b = new Uint8Array(24);
-    b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
-    b.set([0x49, 0x48, 0x44, 0x52], 12);
-    const v = new DataView(b.buffer);
-    v.setUint32(16, w);
-    v.setUint32(20, h);
-    return new File([b], name, { type: "image/png" });
-  };
-  const withPlace = (h: ReturnType<typeof harness>) => {
-    const placed: Array<Record<string, unknown>> = [];
-    h.registry.register({
-      id: PLACE_DROPPED_COMMAND,
-      title: "Place image…",
-      handler: (_e, payload) =>
-        void placed.push(payload as Record<string, unknown>),
-    });
-    return placed;
-  };
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const picture = (name = "photo.png", type = "image/png") =>
+    new File([new Uint8Array(PNG)], name, { type });
   const importerInto = (
     h: ReturnType<typeof harness>,
     ext: string,
@@ -738,71 +728,68 @@ describe("a file opened with no document (F-03)", () => {
   };
   const sinks = { setStatus: () => {}, pushWarning: () => {} };
 
-  test("a dropped picture opens as a page its own size, the picture filling it", async () => {
-    covers("command:paged.insert.placeImage");
-    const h = harness({ noDocument: true });
-    const placed = withPlace(h);
-    const imported = importerInto(h, ".png", false);
-    await dropFile(
-      h.editor as never,
-      pngOf(800, 600),
-      { clientX: 30, clientY: 40 },
-      sinks,
-    );
-    expect(h.calls.newBlankDocument?.map((c) => c.slice(0, 2))).toEqual([
-      [800, 600],
-    ]);
-    expect(h.calls.setSourceName?.at(-1)).toEqual(["photo.png"]);
-    expect(imported).toEqual([]);
-    expect(placed).toHaveLength(1);
-    expect(placed[0]!.fillPage).toEqual({
-      pageId: "p1",
-      widthPt: 800,
-      heightPt: 600,
-    });
-    expect(placed[0]!.at).toBeUndefined();
-    expect(h.prompts).toEqual([]);
-  });
-
-  test("File ▸ Open… of a picture with nothing open does the same", async () => {
+  test("a picture opens as the engine's document of it, however it arrives", async () => {
     covers("command:paged.file.openIdml");
-    const h = harness({ noDocument: true });
-    const placed = withPlace(h);
-    h.pick(pngOf(300, 900, "tall.png"));
-    await h.registry.invoke("paged.file.openIdml");
-    expect(h.calls.newBlankDocument?.map((c) => c.slice(0, 2))).toEqual([
-      [300, 900],
-    ]);
-    expect(placed).toHaveLength(1);
+    for (const how of ["dropped", "File ▸ Open…"] as const) {
+      const h = harness({ noDocument: true });
+      const imported = importerInto(h, ".png", false);
+      if (how === "dropped") {
+        const at = { clientX: 30, clientY: 40 };
+        await dropFile(h.editor as never, picture(), at, sinks);
+      } else {
+        h.pick(picture());
+        await h.registry.invoke("paged.file.openIdml");
+      }
+      expect(h.calls.loadDocument?.map((c) => c[0])).toEqual([PNG]);
+      expect(h.calls.newBlankDocument).toBeUndefined();
+      expect(imported).toEqual([]);
+      expect(h.prompts).toEqual([]);
+      // Named after the picture, and never saved over it.
+      expect(h.calls.setSourceName?.at(-1)).toEqual(["photo"]);
+      expect(importedSourceName(h.editor.scope)).toBe("photo.png");
+      expect(getOpenFileHandle(h.editor.scope)).toBeNull();
+    }
   });
 
   test("with a document open, a picture that is opened is a document too, never a preview beside it (ADR 262, amended)", async () => {
     const h = harness({ dirty: true, confirm: true });
-    const placed = withPlace(h);
     const imported = importerInto(h, ".png", false);
-    await dropFile(h.editor as never, pngOf(800, 600), null, sinks);
+    await dropFile(h.editor as never, picture(), null, sinks);
     expect(h.prompts).toHaveLength(1);
-    expect(h.calls.newBlankDocument).toHaveLength(1);
-    expect(placed[0]!.fillPage).toBeDefined();
+    expect(h.calls.loadDocument).toHaveLength(1);
     expect(imported).toEqual([]);
   });
 
   test("where that would replace an edited document, 'no' keeps it", async () => {
     const h = harness({ dirty: true, confirm: false });
-    const placed = withPlace(h);
-    await dropFile(h.editor as never, pngOf(800, 600), null, sinks);
+    await dropFile(h.editor as never, picture(), null, sinks);
     expect(h.prompts).toHaveLength(1);
-    expect(h.calls.newBlankDocument).toBeUndefined();
-    expect(placed).toEqual([]);
+    expect(h.calls.loadDocument).toBeUndefined();
   });
 
-  test("a picture larger than InDesign's largest page opens scaled down whole", async () => {
-    const h = harness({ noDocument: true });
-    withPlace(h);
-    await dropFile(h.editor as never, pngOf(31104, 7776), null, sinks);
-    expect(h.calls.newBlankDocument?.map((c) => c.slice(0, 2))).toEqual([
-      [15552, 3888],
-    ]);
+  test("a drawing goes to its importer with a document open, and is a document without one", async () => {
+    const svg = () => picture("art.svg", "image/svg+xml");
+    const over = harness({});
+    const into = importerInto(over, ".svg", false);
+    await dropFile(over.editor as never, svg(), null, sinks);
+    expect(into).toEqual(["d1"]);
+    expect(over.calls.loadDocument).toBeUndefined();
+
+    const empty = harness({ noDocument: true });
+    const none = importerInto(empty, ".svg", false);
+    await dropFile(empty.editor as never, svg(), null, sinks);
+    expect(none).toEqual([]);
+    expect(empty.calls.loadDocument).toHaveLength(1);
+  });
+
+  test("a PDF, an Illustrator file and a DXF go to their readers", async () => {
+    for (const ext of [".pdf", ".ai", ".dxf"]) {
+      const h = harness({ noDocument: true });
+      const runs = importerInto(h, ext, true);
+      await dropFile(h.editor as never, picture(`art${ext}`, ""), null, sinks);
+      expect([ext, runs]).toEqual([ext, [null]]);
+      expect(h.calls.loadDocument).toBeUndefined();
+    }
   });
 
   test("a workbook gets a US Letter document and is imported into it", async () => {
@@ -920,19 +907,13 @@ describe("a file opened with no document (F-03)", () => {
     expect(h.calls.markSaved).toBeUndefined();
   });
 
-  test("a file that is no picture after all opens the ordinary way", async () => {
-    const h = harness({ noDocument: true });
-    const placed = withPlace(h);
-    const imported = importerInto(h, ".png", true);
-    await dropFile(
-      h.editor as never,
-      new File([new Uint8Array([1, 2, 3])], "broken.png", {
-        type: "image/png",
-      }),
-      null,
-      sinks,
-    );
-    expect(placed).toEqual([]);
-    expect(imported).toEqual([null]);
+  test("a picture the engine cannot read says so and opens nothing", async () => {
+    const h = harness({ noDocument: true, loadFails: true });
+    await dropFile(h.editor as never, picture("broken.png"), null, {
+      ...sinks,
+      pushWarning: (w) => void h.warnings.push(w),
+    });
+    expect(h.calls.setHandle).toBeUndefined();
+    expect(h.warnings.join()).toContain("broken.png could not be opened");
   });
 });

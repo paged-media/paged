@@ -332,6 +332,8 @@ slide-js = { path = "../../modules/slide/slide-js" }
 slide-anim = { path = "../../modules/slide/slide-anim" }
 slide-output = { path = "../../modules/slide/slide-output" }
 slide-file = { path = "../../modules/slide/slide-file" }
+# paged.draw (modules/draw)
+draw-dxf = { path = "../../modules/draw/crates/draw-dxf" }
 # paged.publish (modules/publish)
 pdf-import = { path = "../../modules/publish/crates/pdf-import" }
 # paged.sheet (modules/sheet)

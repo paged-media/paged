@@ -44,6 +44,8 @@ paged-svg = { path = "../paged-svg" }
 # Editor ADR 288 — a snapshot encoded as JPEG, WebP or TIFF (asset export):
 # the engine's one raster encoder.
 paged-raster = { path = "../paged-raster" }
+# Engine ADR 1537 — the one table of picture formats.
+paged-sniff = { path = "../paged-sniff" }
 # Engine ADR 1099 — "Place PSD layers as frames": the file read, its layers
 # lowered and their styles mapped onto the effect stack at the PSD boundary.
 paged-psd = { path = "../paged-psd" }

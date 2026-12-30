@@ -27,11 +27,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import type { ElementId, Mutation } from "@paged-media/client";
-import {
-  createCommandRegistry,
-  createImporterRegistry,
-  type PagedEditor,
-} from "@paged-media/shell";
+import { createCommandRegistry } from "@paged-media/shell";
 import {
   covers,
   expectNoCommit,
@@ -56,7 +52,6 @@ import {
   insertTable,
   insertTextFrame,
   placeImage,
-  psdHeaderSize,
   type InsertReport,
 } from "../../../src/commands/insert";
 import { appliedWith, id, refused, scriptedFake, typedClient } from "./support";
@@ -88,6 +83,9 @@ function inserts(
     collections?: (name: string, call: number) => unknown[] | undefined;
     geometry?: (id: ElementId) => unknown;
     reply?: (m: { kind: string; payload?: unknown }) => unknown;
+    /** What the engine says a file is (200 × 100 px unless said); null: no
+     *  picture. */
+    picture?: { width: number; height: number } | null;
   } = {},
 ): InsertHarness {
   const pages = opts.pages ?? 1;
@@ -134,7 +132,10 @@ function inserts(
     document: { handle },
     camera: { camera, viewportSize: [1000, 800] },
     editContext: opts.editContext ?? null,
-    registries: { importers: createImporterRegistry() },
+    pictureInfo: async () =>
+      opts.picture === null
+        ? null
+        : { format: "png", pages: 1, width: 200, height: 100, ...opts.picture },
     selection: {
       get elementSelection() {
         return selected;
@@ -480,11 +481,6 @@ describe("Place image", () => {
   test("with one empty graphic frame selected, the picture goes INTO it: one replaceImageBytes", async () => {
     covers("command:paged.insert.placeImage");
     pick([{ name: "photo.png", bytes: PNG, type: "image/png" }]);
-    stubGlobal("createImageBitmap", async () => ({
-      width: 400,
-      height: 300,
-      close() {},
-    }));
     const frame = id("rectangle", "uR");
     const h = inserts({
       selection: [frame],
@@ -524,11 +520,6 @@ describe("Place image", () => {
           ? { getBoundingClientRect: () => ({ left: 10, top: 20 }) }
           : null,
     });
-    stubGlobal("createImageBitmap", async () => ({
-      width: 200,
-      height: 100,
-      close() {},
-    }));
     const h = inserts({
       geometry: (e) => ({
         id: e,
@@ -568,11 +559,6 @@ describe("Place image", () => {
   test("UXI-T62: a picture dropped over a frame goes into THAT frame, not the selected empty one", async () => {
     covers("command:paged.insert.placeImage");
     viewportAt(0, 0);
-    stubGlobal("createImageBitmap", async () => ({
-      width: 200,
-      height: 100,
-      close() {},
-    }));
     const selectedFrame = id("rectangle", "uSel");
     const underPointer = id("rectangle", "uHit");
     const h = inserts({
@@ -602,11 +588,6 @@ describe("Place image", () => {
   test("a picture dropped where no frame is mints one there, even with an empty frame selected", async () => {
     covers("command:paged.insert.placeImage");
     viewportAt(0, 0);
-    stubGlobal("createImageBitmap", async () => ({
-      width: 200,
-      height: 100,
-      close() {},
-    }));
     const h = inserts({
       selection: [id("rectangle", "uSel")],
       geometry: (e) => ({
@@ -625,35 +606,6 @@ describe("Place image", () => {
     expect(ops).toEqual(["batch"]);
   });
 
-  // UX audit F-03 (ADR 262): a picture opened with nothing open fills the
-  // page minted for it, edge to edge — whatever is selected, wherever the
-  // viewport is.
-  test("F-03: a picture opened as a document fills its page", async () => {
-    covers("command:paged.insert.placeImage");
-    stubGlobal("createImageBitmap", async () => ({
-      width: 800,
-      height: 600,
-      close() {},
-    }));
-    const h = inserts({
-      geometry: (e) => ({
-        id: e,
-        pageId: "p1",
-        bounds: [0, 0, 600, 800],
-        itemTransform: null,
-        hasImage: false,
-      }),
-    });
-    const outcome = (await h.invoke("paged.insert.placeImage", {
-      file: { name: "photo.png", bytes: PNG, mimeType: "image/png" },
-      fillPage: { pageId: "p1", widthPt: 800, heightPt: 600 },
-    })) as { applied: boolean };
-    expect(outcome.applied).toBe(true);
-    expect(h.fake.mutations()).toEqual([
-      placeBatch("p1", [0, 0, 600, 800], PNG),
-    ]);
-  });
-
   test("a cancelled picker places nothing and says nothing", async () => {
     covers("command:paged.insert.placeImage");
     pick([]);
@@ -663,79 +615,14 @@ describe("Place image", () => {
     expect(h.reports).toEqual([]);
   });
 
-  test("a file the browser cannot decode is reported", async () => {
+  test("a file the engine cannot draw is reported, and no frame is made for it", async () => {
     covers("command:paged.insert.placeImage");
     pick([{ name: "broken.png", bytes: PNG, type: "image/png" }]);
-    stubGlobal("createImageBitmap", async () => {
-      throw new Error("decode");
-    });
-    const h = inserts();
+    const h = inserts({ picture: null });
     await h.invoke("paged.insert.placeImage");
     expect(h.fake.mutations()).toEqual([]);
     expect(h.reports).toEqual([
       ["error", 'Place image: could not decode "broken.png" as an image.'],
-    ]);
-  });
-
-  test("a file its importer cannot read leaves no frame, not even in Redo", async () => {
-    covers("command:paged.insert.placeImage");
-    const psd = new Uint8Array(26);
-    psd.set([0x38, 0x42, 0x50, 0x53]);
-    new DataView(psd.buffer).setUint32(14, 50);
-    new DataView(psd.buffer).setUint32(18, 80);
-    stubGlobal("createImageBitmap", async () => {
-      throw new Error("decode");
-    });
-    const minted = appliedWith(id("rectangle", "uNew"));
-    const h = inserts({
-      mutate: () =>
-        ({
-          ...minted,
-          payload: { ...minted.payload, appliedSeq: 9 },
-        }) as typeof minted,
-    });
-    const paged = h.paged as unknown as PagedEditor;
-    paged.registries.importers.register({
-      id: "test.psd",
-      title: "Reader",
-      extensions: [".psd"],
-      import: async () => {
-        throw new Error("damaged file");
-      },
-    } as never);
-    const taken: number[] = [];
-    paged.client.withdrawStep = async (step) => {
-      taken.push(step);
-      return minted;
-    };
-    await h.invoke("paged.insert.placeImage", {
-      file: { name: "layers.psd", bytes: psd, mimeType: "image/x-psd" },
-      fillPage: { pageId: "p1", widthPt: 612, heightPt: 792 },
-    });
-    expect(taken).toEqual([9]);
-    expect(h.reports.at(-1)?.[1]).toContain("damaged file");
-  });
-
-  test("a PSD with no plugin to read it is reported by name", async () => {
-    covers("command:paged.insert.placeImage");
-    const psd = new Uint8Array(26);
-    psd.set([0x38, 0x42, 0x50, 0x53]);
-    new DataView(psd.buffer).setUint32(14, 50);
-    new DataView(psd.buffer).setUint32(18, 80);
-    expect(psdHeaderSize(psd)).toEqual({ width: 80, height: 50 });
-    pick([
-      { name: "layers.psd", bytes: psd, type: "image/vnd.adobe.photoshop" },
-    ]);
-    stubGlobal("createImageBitmap", async () => {
-      throw new Error("decode");
-    });
-    const h = inserts();
-    await h.invoke("paged.insert.placeImage");
-    expect(h.reports).toEqual([
-      [
-        "error",
-        'Place image: "layers.psd" is a Photoshop file, and no loaded plugin reads one.',
-      ],
     ]);
   });
 });
