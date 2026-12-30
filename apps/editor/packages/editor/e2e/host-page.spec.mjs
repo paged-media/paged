@@ -93,32 +93,39 @@ function look() {
       );
     return path.join(">");
   };
-  const out = {};
+  // Not what moves while the page is looked at, nor where the page above has
+  // pushed it, nor a property's second name.
+  const passing =
+    /^(-webkit-|animation|transition|perspective|transform-origin|(top|right|bottom|left)$)|inset|block|inline/;
+  // Sorted: a page lists the editor's own variables in an order of its own.
+  const names = [...getComputedStyle(root)]
+    .filter((k) => !passing.test(k))
+    .sort();
+  const everywhere = new Set(names);
+  const elements = {};
   for (const e of [root, ...root.querySelectorAll("*")])
     for (const pseudo of [null, "::before", "::after"]) {
       const style = getComputedStyle(e, pseudo);
       if (pseudo && style.content === "none") continue;
-      out[`${place(e)}${pseudo ?? ""} ${e.getAttribute("class") ?? ""}`] =
-        Object.fromEntries(
-          [...style]
-            // Not what moves while the page is looked at, nor where the
-            // page above has pushed it, nor a property's second name.
-            .filter(
-              (k) =>
-                !/^(-webkit-|animation|transition|perspective|transform-origin|(top|right|bottom|left)$)|inset|block|inline/.test(
-                  k,
-                ),
-            )
-            .map((k) => [k, style.getPropertyValue(k)]),
+      // One string an element: a full editor has a million of these values.
+      const own = [...style]
+        .filter((k) => k.startsWith("--") && !everywhere.has(k))
+        .sort()
+        .map((k) => `${k}: ${style.getPropertyValue(k)}`);
+      elements[`${place(e)}${pseudo ?? ""} ${e.getAttribute("class") ?? ""}`] =
+        [...names.map((k) => style.getPropertyValue(k)), own.join("; ")].join(
+          "\n",
         );
     }
-  return out;
+  return { names, elements };
 }
 
 for (const preset of ["template-fill", "full"])
   test(`the page's own styles stop at the editor (${preset})`, async ({
     browser,
   }) => {
+    // Three editors drawn at once, on CI without a graphics card.
+    test.setTimeout(150_000);
     const seen = await Promise.all(
       ["", "shop", "reset"].map(async (styles) => {
         const page = await browser.newPage();
@@ -132,14 +139,21 @@ for (const preset of ["template-fill", "full"])
       }),
     );
     const [bare, ...styled] = seen;
-    expect(Object.keys(bare).length).toBeGreaterThan(150);
+    const places = Object.keys(bare.elements);
+    expect(places.length).toBeGreaterThan(150);
     for (const other of styled) {
-      expect(Object.keys(other)).toEqual(Object.keys(bare));
-      const changed = Object.keys(bare).flatMap((at) =>
-        Object.keys(bare[at])
-          .filter((k) => bare[at][k] !== other[at][k])
-          .map((k) => `${at} ${k}: ${bare[at][k]} → ${other[at][k]}`),
-      );
+      expect(Object.keys(other.elements)).toEqual(places);
+      expect(other.names).toEqual(bare.names);
+      const changed = places
+        .filter((at) => bare.elements[at] !== other.elements[at])
+        .flatMap((at) => {
+          const [was, is] = [bare, other].map((l) =>
+            l.elements[at].split("\n"),
+          );
+          return [...bare.names, "own variables"].flatMap((k, i) =>
+            was[i] === is[i] ? [] : [`${at} ${k}: ${was[i]} → ${is[i]}`],
+          );
+        });
       expect(changed.slice(0, 10)).toEqual([]);
     }
   });
