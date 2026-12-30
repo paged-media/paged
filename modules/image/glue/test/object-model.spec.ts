@@ -26,21 +26,14 @@ import type { BundleHost, PluginManifest } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import { imageBundle } from "../src/index";
-import {
-  bootEngine,
-  freshIdentityParams,
-  type ImageEngine,
-} from "../src/engine";
+import { bootEngine, type ImageEngine } from "../src/engine";
+import type { FrameOp } from "../src/object-engine";
 import manifestJson from "../manifest.json";
-import {
-  contributeImageObjectModel,
-  engineCodec,
-} from "../src/object-model/contribute";
-import { readPgil, writePgil } from "../src/object-model/pgil";
-import { readAdjust } from "../src/object-model/adjust";
+import { contributeImageObjectModel } from "../src/object-model/contribute";
 import { IMAGE_PANEL_FIELDS } from "../src/panels/properties-panel";
 import { sha256Hex } from "@paged-media/helpers";
 import { minimalIdml } from "./fixtures/minimal-idml";
+import results from "./fixtures/object-results.json";
 
 // The engine is this package's own @paged-media/canvas-wasm devDependency.
 // Without an anchor the headless harness resolves it from plugin-sdk's
@@ -125,46 +118,27 @@ async function imageDoc(
 const placedSha = async (h: HeadlessHost) =>
   sha256Hex((await h.host.assets.getPlacedImage(FRAME))!.bytes);
 
-lane("the PGIL codec is the engine's", () => {
-  it("re-encodes a real engine export byte for byte, every layer kind included", async () => {
-    const img = engine.ingestRgba8(8, 8, solid(8, 8, [10, 20, 30, 255]));
-    try {
-      engine.layersOpen(img.handle);
-      engine.layerAdd("Top");
-      engine.layerSetOpacity(1, 0.5);
-      engine.layerSetBlend(1, "multiply");
-      engine.layerSetName(1, "Überschrift"); // non-ASCII survives
-      engine.layerAddMask(1, false);
-      const params = freshIdentityParams();
-      params.exposureEv = 0.5;
-      params.posterizeLevels = 4;
-      engine.layersAddAdjustment("Exposure", params);
-      engine.layerMakeSmart(0);
-      const [manifest, ...buffers] = engine.layersExport();
-      const stack = readPgil(manifest!, buffers);
-      expect(stack.layers.map((l) => [l.name, l.kind])).toEqual([
-        ["Background", "smart"],
-        ["Überschrift", "pixels"],
-        ["Exposure", "adjustment"],
-      ]);
-      expect(stack.layers[1]!.blend).toBe("compose.multiply");
-      expect(readAdjust(stack.layers[2]!.adjust!, "exposure.ev")).toBe(0.5);
-      expect(readAdjust(stack.layers[2]!.adjust!, "posterize.enabled")).toBe(
-        true,
-      );
-      expect(readAdjust(stack.layers[2]!.adjust!, "posterize.levels")).toBe(4);
-      const again = writePgil(stack);
-      expect(again.length).toBe(buffers.length + 1);
-      expect(Buffer.from(again[0]!).equals(Buffer.from(manifest!))).toBe(true);
-      again
-        .slice(1)
-        .forEach((b, i) =>
-          expect(Buffer.from(b).equals(Buffer.from(buffers[i]!))).toBe(true),
-        );
-    } finally {
-      engine.layersClose();
-      engine.freeImage(img.handle);
+lane("the object model gives the native results", () => {
+  // Written by image-engine/tests/it/object.rs from the native build.
+  it("writes the same revisions and the same pictures, step by step", async () => {
+    let picture = Uint8Array.from(Buffer.from(results.picture, "base64"));
+    let frame = engine.openFrame(
+      results.frame,
+      picture,
+      await sha256Hex(picture),
+      "",
+      null,
+    );
+    for (const step of results.steps) {
+      const plan = await frame.plan(step.ops as unknown as FrameOp[]);
+      picture = plan.picture as typeof picture;
+      expect(await sha256Hex(picture)).toBe(step.picture);
+      expect(plan.label).toBe(step.label);
+      expect(plan.parts.at(-1)!.path).toBe(plan.frame.record!);
+      frame.release();
+      frame = plan.frame;
     }
+    frame.release();
   });
 });
 
@@ -256,26 +230,37 @@ lane("the object model on the real plugin, headless", () => {
     expect(await h.objects.get(L, "name")).toEqual(value("Logo"));
   });
 
-  it("a write whose composite is the identity bakes it into the frame; one that blends is stored pending", async () => {
+  it("every write bakes its composite into the frame", async () => {
     const h = await imageDoc();
     const L = `${P}/layer/${FRAME}/1`;
+    const image = `${P}/image/${FRAME}`;
     const before = await placedSha(h);
-    // Hidden: nothing contributes — a transparent canvas, baked here.
+    const pixel = async () => {
+      const shown = (await h.host.assets.getPlacedImage(FRAME))!.bytes;
+      return Array.from(decode(shown).px.subarray(0, 4));
+    };
+    // Hidden: nothing contributes — a transparent canvas.
     await h.objects.set(L, "visible", false);
-    const hidden = decode((await h.host.assets.getPlacedImage(FRAME))!.bytes);
-    expect(Array.from(hidden.px.subarray(0, 4))).toEqual([0, 0, 0, 0]);
-    expect(await h.objects.get(`${P}/image/${FRAME}`, "pending")).toEqual(
-      value(false),
-    );
+    expect(await pixel()).toEqual([0, 0, 0, 0]);
     await h.host.document.undo();
     expect(await placedSha(h)).toBe(before);
-    // 40 % opacity is a blend (a GPU fold): the frame keeps its image.
+    // Half shown, and a layer that blends: composed without a GPU.
     await h.objects.set(L, "opacity", 40);
-    expect(await placedSha(h)).toBe(before);
-    expect(await h.objects.get(`${P}/image/${FRAME}`, "pending")).toEqual(
-      value(true),
-    );
-    expect(await h.objects.get(L, "opacity")).toEqual(value(40));
+    expect(await pixel()).toEqual([128, 128, 128, 102]);
+    await h.objects.set(L, "opacity", 100);
+    await h.objects.batch([
+      {
+        op: "create",
+        kind: `${P}/layer`,
+        within: image,
+        props: {
+          pixelSource: dataUrl(png(4, 4, [128, 128, 128, 255])),
+          blendMode: "multiply",
+        },
+      },
+    ]);
+    expect(await pixel()).toEqual([64, 64, 64, 255]);
+    expect(await h.objects.get(image, "pending")).toEqual(value(false));
   });
 
   it("refuses values outside the schema, and read-only paths, without writing", async () => {
@@ -304,7 +289,7 @@ lane("the object model on the real plugin, headless", () => {
     );
   });
 
-  it("pixel replacement: bytes, a data: URL or a placed image, placed as is and centred", async () => {
+  it("pixel replacement: bytes or a data: URL, placed as is and centred", async () => {
     covers("command:media.paged.image.command.replaceLayerPixels");
     const h = await imageDoc();
     const L = `${P}/layer/${FRAME}/1`;
@@ -411,7 +396,7 @@ lane("the object model on the real plugin, headless", () => {
       await h.objects.set(S, "source", dataUrl(png(6, 3, [0, 255, 0, 255]))),
     ).toMatchObject({ applied: true });
     expect(await h.objects.get(S, "sourceWidth")).toEqual(value(6));
-    expect(await h.objects.get(S, "renderPending")).toEqual(value(true));
+    expect(await h.objects.get(S, "renderPending")).toEqual(value(false));
     // Delete a layer; the last one is refused.
     expect(
       await h.objects.batch([
@@ -527,7 +512,7 @@ async function omDoc() {
         probe.partWrites++,
         write(p, b)
       );
-      probe.om = contributeImageObjectModel(host, [], engineCodec());
+      probe.om = contributeImageObjectModel(host, [], bootEngine);
       return {
         dispose: () => (
           probe.om?.objects.dispose(),
@@ -628,6 +613,25 @@ lane("SDK 0.2.43 contract fix-ups (DESIGN.md §21.8)", () => {
   });
 });
 
+lane("what listens to a write", () => {
+  it("reads the image the write leaves, also when its picture stays the same", async () => {
+    const { h } = await omDoc();
+    const L = `${P}/layer/${FRAME}/1`;
+    expect(await h.objects.get(L, "hasMask")).toEqual(value(false));
+    const heard: Promise<unknown>[] = [];
+    const sub = h.objects.onDidChange(() =>
+      heard.push(h.objects.get(L, "hasMask")),
+    );
+    await h.objects.invoke("media.paged.image.command.addLayerMask", {
+      layer: L,
+    });
+    sub.dispose();
+    expect(heard.length).toBeGreaterThan(0);
+    expect(await heard.at(-1)).toEqual(value(true));
+    h.dispose();
+  });
+});
+
 lane("count budgets", () => {
   it("a 10-op batch is one engine mutation, one undo step, and a bounded number of reads", async () => {
     const { h, probe } = await omDoc();
@@ -675,18 +679,13 @@ lane("count budgets", () => {
     expect(changes).toBe(1);
     // Reads: one tree; one placed-image read to re-validate the stack the
     // previous write left (the frame could have changed under it); no
-    // stored-session read and no decode (that stack is cached under its
-    // marker); no encode (two blended layers: the bake is pending).
+    // stored-session read (that stack is cached under its marker).
     // One planner call for the whole batch (the plugin-level `batch`).
     expect(spent).toEqual({
       treeReads: 1,
       placedReads: 1,
       sessionReads: 0,
-      decodes: 0,
-      encodes: 0,
       plans: 1,
-      filters: 0,
-      gpuFilters: 0,
     });
     // Parts: the changed manifest + the record (unchanged pixels are
     // stored once, by content).

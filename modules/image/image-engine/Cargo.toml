@@ -67,6 +67,9 @@ image-cms = { path = "../image-cms" }
 # window path). rgba16float source tiles + the f16→u8 downconvert.
 image-graph = { path = "../image-graph", default-features = false }
 half = { workspace = true }
+bytemuck = { workspace = true }
+# A picture handed to the object model as text.
+base64 = { workspace = true }
 thiserror = { workspace = true }
 harfrust = { workspace = true }
 skrifa = { workspace = true }
@@ -100,7 +103,6 @@ image-gpu = { path = "../image-gpu", features = ["test-support"] }
 jpeg-encoder = "0.7.0"
 # The actions' results, as the bundle's test reads them
 # (glue/test/fixtures/action-results.json).
-base64 = { workspace = true }
 sha2 = "0.11"
 criterion = { workspace = true }
 

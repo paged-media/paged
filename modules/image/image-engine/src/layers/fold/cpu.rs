@@ -38,8 +38,9 @@
 //! the chain, and LAYER STYLES: their effects are the engine's layer-style
 //! evaluator's (`paged-layer-fx`, engine ADR 1099) on its CPU device, the
 //! same dispatches the GPU fold runs. The direct adjustments (Gradient
-//! Map, Selective Color, Color Lookup) and Dissolve are refused by name:
-//! their kernels have no shipped twin.
+//! Map, Selective Color, Color Lookup) and fill layers not rendered yet run
+//! where the build has their twins (`super::twins`: every build but the
+//! browser's); a Develop layer and Dissolve are refused by name.
 
 use half::f16;
 use image_kernels::compose_twin::{composite, composite_normal_gamma, from_kernel_id, Blend};
@@ -58,6 +59,7 @@ use paged_layer_fx::{source_alpha_native as source_alpha, FxError, Source};
 
 use super::{CovKey, Frame, Step};
 use crate::ingest::IngestError;
+use crate::layers::{twins, Layer, LayerStack};
 use crate::pixels::Pixels;
 use image_core::Region;
 
@@ -87,31 +89,39 @@ fn mixed(a: Px, r: Px, m: f32) -> Px {
     q4(Px(std::array::from_fn(|c| a.0[c] * (1.0 - m) + r.0[c] * m)))
 }
 
-impl crate::layers::LayerStack {
+impl LayerStack {
     /// Can the composite run without a GPU — the trivial stack, or one
-    /// the CPU fold covers (no style, no direct adjustment, no fill layer
-    /// waiting for its render)? The doors that must not change a document
+    /// the CPU fold covers (module docs)? The doors that must not change a document
     /// whose composite they could not then compute ask this.
     pub fn composite_runs_without_gpu(&self) -> bool {
         if self.composite_is_trivial() {
             return true;
         }
-        if self
-            .layers
-            .iter()
-            .any(|l| l.enabled() && l.fill().is_some_and(|f| f.stale))
-        {
+        let stale = |l: &Layer| l.enabled() && l.fill().is_some_and(|f| f.stale);
+        if !twins::FILLS && self.layers.iter().any(stale) {
             return false;
         }
         let (steps, _) = self.plan_fold(&self.plates_indexed(None));
-        supported(&steps).is_ok()
+        beyond(&steps).is_none()
     }
 }
 
-/// Can the CPU fold run this plan? Names what it cannot.
-pub(super) fn supported(steps: &[Step]) -> Result<(), IngestError> {
+impl LayerStack {
+    /// Why this stack does not compose without a device, or `None` when it
+    /// does.
+    pub fn needs_a_device(&self) -> Option<&'static str> {
+        if self.composite_runs_without_gpu() {
+            return None;
+        }
+        let (steps, _) = self.plan_fold(&self.plates_indexed(None));
+        Some(beyond(&steps).unwrap_or("a fill layer that has to be drawn"))
+    }
+}
+
+/// The first thing in this plan the CPU fold cannot run.
+fn beyond(steps: &[Step]) -> Option<&'static str> {
     for s in steps {
-        let why = match s {
+        return Some(match s {
             Step::Effect { fx, .. }
                 if fx
                     .fx
@@ -120,27 +130,38 @@ pub(super) fn supported(steps: &[Step]) -> Result<(), IngestError> {
             {
                 "a layer style's Dissolve"
             }
-            Step::Direct { .. } => "a Gradient Map, Selective Color or Color Lookup layer",
+            Step::Direct { ops, .. } => match ops.iter().find(|(def, _)| !twins::runs(def)) {
+                None => continue,
+                Some((def, _)) if def.id.starts_with("develop.") => "a Develop layer",
+                Some(_) => "a Gradient Map, Selective Color or Color Lookup layer",
+            },
             Step::Pixel {
                 blend, gamma: None, ..
             }
             | Step::ClipClose { blend, .. }
                 if from_kernel_id(blend.id).is_none() =>
             {
-                "a blend mode without a CPU twin"
+                "a layer in the blend mode Dissolve"
             }
             Step::Close {
                 blend: Some((def, _)),
                 ..
-            } if from_kernel_id(def.id).is_none() => "a blend mode without a CPU twin",
+            } if from_kernel_id(def.id).is_none() => "a layer in the blend mode Dissolve",
             _ => continue,
-        };
-        return Err(IngestError::Unsupported(format!(
+        });
+    }
+    None
+}
+
+/// Can the CPU fold run this plan? Names what it cannot.
+pub(super) fn supported(steps: &[Step]) -> Result<(), IngestError> {
+    match beyond(steps) {
+        None => Ok(()),
+        Some(why) => Err(IngestError::Unsupported(format!(
             "compositing {why} needs a GPU — call init_gpu first (the CPU fold covers pixel, \
              adjustment, group and clipping layers and layer styles)"
-        )));
+        ))),
     }
-    Ok(())
 }
 
 fn f16_tex(bytes: &[u8]) -> Tex {
@@ -486,6 +507,20 @@ pub(super) fn fold_window(
                 }
                 st.acc = Some(premultiply(&f16_tex(&adjusted)));
             }
+            Step::Direct {
+                ops, opacity, cov, ..
+            } => {
+                let acc = st.acc.take().unwrap_or_else(|| zeros(n));
+                let mut cur = tex_f16(&acc);
+                for (def, params) in ops.iter() {
+                    cur = twins::run(def, &[&cur], params, w, h)?;
+                }
+                let cur = f16_tex(&cur);
+                st.acc = Some(match scaled(mask_of(cov, w, h), *opacity, n) {
+                    None => cur,
+                    Some(m) => take(&acc, &cur, &m),
+                });
+            }
             Step::Effect {
                 layer,
                 px,
@@ -552,12 +587,6 @@ pub(super) fn fold_window(
                     None => acc,
                     Some(m) => take(&backdrop, &acc, &m),
                 });
-            }
-            Step::Direct { .. } => {
-                // `supported` refused the plan before any window ran.
-                return Err(IngestError::Unsupported(
-                    "this step needs a GPU (see `supported`)".into(),
-                ));
             }
         }
     }

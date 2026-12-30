@@ -37,6 +37,7 @@ import {
   blobPath,
   type CommittedMarker,
   MARKER_KEY,
+  parseMarker,
   type SessionRecord,
 } from "./session-store";
 
@@ -53,18 +54,8 @@ export async function committedFrames(
   const walk = (nodes: readonly SceneTreeNode[]): void => {
     for (const n of nodes) {
       const value = n.pluginMetadata?.find((e) => e.key === MARKER_KEY)?.value;
-      if (value && n.id) {
-        try {
-          const label = JSON.parse(value) as {
-            v?: number;
-            data?: Partial<CommittedMarker>;
-          };
-          if (label.v === 2 && label.data)
-            out.push({ id: n.id as ElementId, marker: label.data });
-        } catch {
-          // Not a marker of ours to read.
-        }
-      }
+      const marker = value && n.id ? parseMarker(value) : null;
+      if (marker?.record) out.push({ id: n.id as ElementId, marker });
       if (n.children) walk(n.children);
     }
   };

@@ -31,7 +31,7 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import manifest from "../manifest.json";
-import { KIND_PREFIX, KIND_ROWS } from "../src/object-model/image-objects";
+import { KIND_PREFIX, KIND_ROWS } from "../src/object-model/kinds";
 import {
   BIND,
   IMAGE_PANEL_FIELDS,
@@ -97,8 +97,9 @@ describe("image properties panel (property rows)", () => {
     // The image kind's writable rows are canvas operations (crop, canvas
     // size, rotate / flip) on the whole stack, reached by typed commands;
     // this panel edits one layer. The layer's `filter` is an action too
-    // (a region filter, reached by the typed `filterRegion`).
-    const ACTIONS = new Set(["layer.filter"]);
+    // (a region filter, reached by the typed `filterRegion`), and `content`
+    // is the pixels, which are painted.
+    const ACTIONS = new Set(["layer.filter", "layer.content", "mask.content"]);
     const writable = Object.entries(KIND_ROWS)
       .filter(([kind]) => kind !== "image")
       .flatMap(([kind, rows]) =>

@@ -37,11 +37,9 @@ import type {
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
 import { createImageSession } from "../src/session";
-import { pointAfter } from "../src/object-model/canvas-ops";
 import {
   hitsType,
   layoutBox,
-  mapTypeSource,
   storyOf,
   type TypeSource,
 } from "../src/type-layer";
@@ -124,30 +122,6 @@ describe("type layers [image.layers.type]", () => {
       runs: session.typeLayerSource(index)!.runs,
     });
     expect(session.state().source!.width).toBe(width);
-  });
-
-  it("the headless canvas operation maps a source as the engine does", async () => {
-    for (const [op, kind] of [
-      ["rotate-cw", "rotateCw"],
-      ["rotate-ccw", "rotateCcw"],
-      ["rotate-180", "rotate180"],
-      ["flip-h", "flipHorizontal"],
-      ["flip-v", "flipVertical"],
-    ] as const) {
-      const { session } = await open();
-      const { index } = typeRows(session)[0]!;
-      const { width, height } = session.state().source!;
-      const before = session.typeLayerSource(index)!;
-      await session.canvasOp("rotate-cw");
-      const once = session.typeLayerSource(index)!;
-      await session.canvasOp(op);
-      expect(
-        mapTypeSource(once, (x, y) =>
-          pointAfter({ kind }, height, width, x, y),
-        ),
-      ).toEqual(session.typeLayerSource(index)!);
-      expect(before.transform).toBeUndefined();
-    }
   });
 
   it("an edit re-renders through the engine, and a session is one undo step", async () => {

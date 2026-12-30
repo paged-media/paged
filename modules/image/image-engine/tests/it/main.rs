@@ -11,6 +11,7 @@ mod encode_opt;
 mod ingest;
 mod ingest_16bit;
 mod ingest_formats;
+mod object;
 mod object_schema;
 mod psd_write;
 mod stroke_tapes;

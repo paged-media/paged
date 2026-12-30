@@ -111,6 +111,21 @@ pub struct HistoryMark {
 }
 
 impl LayerStack {
+    /// The document as it is now, with a history of its own that has not
+    /// begun: what a write works on beside the one that is shown. The
+    /// buffers are shared until one side edits them.
+    pub fn fork(&self) -> LayerStack {
+        let first = &self.layers[0];
+        let mut out = LayerStack::blank(self.width, self.height, first.rgba.clone());
+        out.restore(self.snapshot());
+        out
+    }
+
+    /// The id the next new layer takes.
+    pub fn next_layer_id(&self) -> u32 {
+        self.next_id
+    }
+
     /// The stack as it is now, for [`Self::history_restore`].
     pub fn history_mark(&self) -> HistoryMark {
         HistoryMark {
@@ -261,6 +276,15 @@ impl LayerStack {
             }
         }
         bytes
+    }
+
+    /// The bytes of the layers' own pixels, masks and smart contents.
+    pub fn weight(&self) -> usize {
+        let of = |l: &super::Layer| {
+            let smart = l.smart_source().map_or(0, |s| s.rgba.len());
+            l.rgba.stored_bytes() + l.mask.as_ref().map_or(0, |m| m.stored_bytes()) + smart
+        };
+        self.layers.iter().map(of).sum()
     }
 
     // ── past states ─────────────────────────────────────────────────

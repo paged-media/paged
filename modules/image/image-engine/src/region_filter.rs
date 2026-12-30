@@ -51,14 +51,16 @@
 use std::sync::Arc;
 
 use half::f16;
+use image_core::SampleDepth;
 use image_gpu::{CombineMode, GpuContext, SelectionCoverage};
 use image_kernels::cpu::{self, Px};
 use image_kernels::families::conv::{ConvGaussianParams, GAUSSIAN_MAX_RADIUS};
 
 use crate::ingest::{
-    adjust_rgba8_uncached, adjust_stages, apply_curve_luts_masked, AdjustParams, AdjustStage,
-    DecodedImage,
+    adjust_f16, adjust_rgba8_uncached, adjust_stages, apply_curve_luts_masked, AdjustParams,
+    AdjustStage, DecodedImage,
 };
+use crate::pixels::Pixels;
 
 /// A pixel rectangle `[x, x + w) × [y, y + h)` of the image.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -663,6 +665,44 @@ fn run_stage(mut work: Work, mask: &Mask, stage: &AdjustStage) -> Work {
         }
     }
     work
+}
+
+/// The chain under `cov` at the picture's own depth, on `ctx` or by the CPU
+/// twins: an 8-bit picture as above, a deeper one on its f16 samples
+/// ([`crate::ingest::adjust_f16`]). Pixels with coverage 0 keep their
+/// samples.
+pub async fn filter_pixels(
+    ctx: Option<&GpuContext>,
+    (width, height): (u32, u32),
+    px: &Pixels,
+    params: &AdjustParams,
+    cov: SelectionCoverage,
+) -> Result<Pixels, String> {
+    if px.depth() == SampleDepth::U8 {
+        let mut rgba = px.raw().to_vec();
+        match ctx {
+            Some(ctx) => filter_masked_gpu(ctx, width, height, &mut rgba, params, cov).await?,
+            None => filter_masked_cpu(width, height, &mut rgba, params, &cov)?,
+        }
+        return Ok(Pixels::from_rgba8(rgba.into()));
+    }
+    check_coverage(width, height, &cov)?;
+    let f16 = px.to_f16();
+    let cov = Arc::new(cov);
+    let out = match ctx {
+        Some(ctx) => adjust_f16(ctx, width, height, &f16, params, Some(Arc::clone(&cov)))
+            .await
+            .map_err(|e| e.to_string())?,
+        None => adjust_f16_cpu(width, height, &f16, params, Some(&cov)),
+    };
+    let filtered = Pixels::from_f16(&out, px.depth());
+    let bpp = px.bytes_per_pixel();
+    let mut samples = px.raw().to_vec();
+    for (i, _) in cov.data().iter().enumerate().filter(|(_, c)| **c != 0) {
+        let at = i * bpp..(i + 1) * bpp;
+        samples[at.clone()].copy_from_slice(&filtered.raw()[at]);
+    }
+    Ok(Pixels::from_raw(samples.into(), px.depth()))
 }
 
 /// The rectangle as a selection coverage over the whole image (255

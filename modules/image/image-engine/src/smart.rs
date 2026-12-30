@@ -105,6 +105,19 @@ impl SmartFile {
         }
     }
 
+    /// `bytes` in place of the file `current` holds, which keeps its uuid;
+    /// `link` names the file they were read from, or is empty.
+    pub fn replacing(current: Option<&SmartFile>, bytes: &[u8], name: &str, link: &str) -> Self {
+        let uuid = current.map_or_else(|| new_uuid(name.as_bytes()), |f| f.uuid.clone());
+        Self::new(
+            uuid,
+            name,
+            image_psd::smart_object::file_type_of(bytes),
+            Arc::from(bytes),
+            (!link.is_empty()).then(|| link.to_string()),
+        )
+    }
+
     /// The same file with its decode already known (the caller decoded
     /// it, or holds the pixels it encodes).
     pub fn with_raster(self, raster: SourceRaster) -> Self {

@@ -65,6 +65,9 @@ const REGION_TS = fileURLToPath(
 const ACTION_TS = fileURLToPath(
   new URL("../src/action-engine.ts", import.meta.url),
 );
+const OBJECT_TS = fileURLToPath(
+  new URL("../src/object-engine.ts", import.meta.url),
+);
 
 /**
  * wasm-bindgen's `--target web` glue also exports its init machinery,
@@ -134,6 +137,7 @@ function declaredInTs(): string[] {
     ...declaredIn(WARP_TS, "WarpWasm"),
     ...declaredIn(REGION_TS, "RegionWasm"),
     ...declaredIn(ACTION_TS, "ActionWasm"),
+    ...declaredIn(OBJECT_TS, "ObjectWasm"),
     ...declaredIn(ML_TS, "MlWasm"),
   ];
 }

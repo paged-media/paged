@@ -274,21 +274,24 @@ export const FRAME = "urect";
  * two-colour PNG placed in its rectangle (one document undo step, so the
  * frame's ORIGINAL image is what a later document undo comes back to),
  * the rectangle selected. `changes` counts document changes from here on.
+ * `file` opens that document as it is instead, its `frame` selected.
  */
-export async function bundleOnHeadless() {
+export async function bundleOnHeadless(file?: Uint8Array, frame = FRAME) {
   const h: HeadlessHost = await createHeadlessHost({
     resolveFrom: ENGINE_ANCHOR,
     console: silentConsole,
   });
-  await h.load(minimalIdml());
+  await h.load(file ?? minimalIdml());
   h.loadBundle(imageBundle);
   const session = lastSession();
-  const placed = await h.host.document.mutate({
-    op: "replaceImageBytes",
-    args: { elementId: FRAME, bytes: Array.from(await twoColourPng()) },
-  } as never);
-  expect(placed.applied).toBe(true);
-  await h.host.selection.set([{ kind: "rectangle", id: FRAME } as never]);
+  if (!file) {
+    const placed = await h.host.document.mutate({
+      op: "replaceImageBytes",
+      args: { elementId: frame, bytes: Array.from(await twoColourPng()) },
+    } as never);
+    expect(placed.applied).toBe(true);
+  }
+  await h.host.selection.set([{ kind: "rectangle", id: frame } as never]);
   let changes = 0;
   const sub = h.host.document.onDidChange(() => void changes++);
   const handler = (id: string): Handler => {
@@ -311,7 +314,7 @@ export async function bundleOnHeadless() {
   };
   /** The frame's placed image, decoded. */
   const framePixels = async () =>
-    decoded((await h.host.assets.getPlacedImage(FRAME))!.bytes);
+    decoded((await h.host.assets.getPlacedImage(frame))!.bytes);
   /** Commit the image's edits to the document. */
   const commit = () => run(`${C}.commitImage`);
   const dispose = () => {

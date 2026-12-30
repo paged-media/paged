@@ -218,9 +218,6 @@ import {
   type WarpCanvasEnv,
   type WarpDrag,
 } from "./warp-canvas";
-import { readPgil } from "./object-model/pgil";
-import { coverageAt } from "./object-model/image-objects";
-import type { CanvasOp } from "./object-model/canvas-ops";
 import { createDecodePool, type DecodePool } from "./decode-pool";
 import { createCropMachine, type CropMachine } from "./crop-machine";
 import {
@@ -1402,7 +1399,7 @@ export interface ImageSession
     frameId: string,
     from: string | null,
     to: string,
-    ops: readonly CanvasOp[],
+    ops: readonly string[],
   ): void;
   /** Select the whole image (an explicit full-extent selection). */
   selectAll(): boolean;
@@ -2179,36 +2176,18 @@ export function createImageSession(host: BundleHost): ImageSession {
     }
     if (!isOpen(src)) return;
     historyOps.resetAutoSnapshot();
-    // A revision written through the OBJECT MODEL in a realm without a
-    // GPU (object-model/image-objects.ts): smart objects whose source was
-    // replaced still carry the old render, and the frame still shows the
-    // previous composite. This realm has the device — finish both, and
+    // A revision an EARLIER VERSION's object model wrote without a GPU:
+    // smart objects whose source was replaced still carry the old render,
+    // and the frame still shows the previous composite. Finish both, and
     // leave the result to be committed like any other edit.
-    const record = stored.record as {
-      pending?: boolean;
-      pendingRender?: number[];
-    };
+    const { pending, pendingRender } = stored.record;
     let finished = false;
-    if (record.pendingRender?.length) {
-      const smart = readPgil(stored.manifest, stored.buffers).layers;
-      for (const id of record.pendingRender) {
-        const index = engine.layers().layers.findIndex((l) => l.id === id);
-        const scale = smart.find((l) => l.id === id)?.smart?.scale ?? 1;
-        if (index < 0) continue;
-        try {
-          await engine.layerRenderSmart(index, scale);
-          finished = true;
-        } catch (err) {
-          host.log.warn(
-            `image: re-rendering smart object ${id} failed: ${err}`,
-          );
-        }
-      }
+    if (pendingRender?.length) {
+      finished = engine.layersRerenderSmart(pendingRender) > 0;
       if (finished) await engine.layersComposite();
       if (!isOpen(src)) return;
     }
-    if (record.pending || (data as { pending?: boolean }).pending || finished)
-      markPixelsEdited();
+    if (pending || data.pending || finished) markPixelsEdited();
     refreshLayers();
     refreshHistogram();
     bumpTiles();
@@ -2789,7 +2768,10 @@ export function createImageSession(host: BundleHost): ImageSession {
 
   // The selections of the frames whose image closed (kept-selections.ts),
   // each document's its own, and the store the open picture's goes to.
-  const keptHere = perDocument(host, createKeptSelections);
+  const keptHere = perDocument(host, () =>
+    // Nothing is kept before the engine is up.
+    createKeptSelections((op, sel) => engine?.selectionAfter(op, sel) ?? null),
+  );
   let keptSelections = keptHere.current;
   /** The stored revision the open frame shows (`frameRecordOf`), and
    *  whether a canvas operation changed it since. */
@@ -2814,14 +2796,14 @@ export function createImageSession(host: BundleHost): ImageSession {
   // A frame's image opens again: the selection it kept becomes the live
   // selection, as if it had never closed — at the image's size, or
   // resampled when the frame now holds the same image at another size
-  // (`coverageAt`). Another crop of the image cannot say where it lies:
+  // (`selectionAt`). Another crop of the image cannot say where it lies:
   // that one is dropped, as a crop drops a live selection.
   const restoreSelection = (kept: KeptSelection) => {
     const src = state.source;
     if (!engine || !src) return;
     try {
       engine.selectionSetCoverage(
-        coverageAt(kept, src.width, src.height),
+        engine.selectionAt(kept, src.width, src.height),
         "replace",
       );
     } catch (err) {
@@ -4296,7 +4278,7 @@ export function createImageSession(host: BundleHost): ImageSession {
         );
         return false;
       }
-      const { path, written } = await commitRevision(here, {
+      const { path, written } = await commitRevision(here, engine, {
         frameId,
         ref,
         rev,

@@ -202,19 +202,19 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
 ## Object model, commands and template fields
 
 Every image frame's layer stack is addressable through `host.objects` (kinds `image`,
-`layer`, `mask`, `adjustment`, `smartObject`; `glue/src/object-model/`), headless and
-without a GPU: a stack whose composite is not the identity is stored `pending` and the
-frame keeps its previous image until a GPU realm re-composites it.
+`layer`, `mask`, `adjustment`, `smartObject`), headless and without a GPU, and in scripts,
+jobs, on the command line and over MCP (engine ADR 1571). What a path reads and writes is
+`image-engine/src/object` ([ADR 497](adr/497-the-object-model-is-the-engines.md)); every write
+composes the picture on the CPU in the same undo step, and one that cannot be composed there
+(a Develop layer, Dissolve, a smart object's smart filters) is refused with the reason.
 
 - **Canvas operations on a named image.** The image kind's `transform` (a quarter turn or a
   flip), `crop` and `canvasSize` rows rotate, flip, crop and resize the canvas of every
-  layer and mask at once, in one undo step (`object-model/canvas-ops.ts`; pixels move,
-  none is computed). The typed `rotateCw`, `rotateCcw`, `rotate180`, `flipHorizontal` and
-  `flipVertical` take an optional `image`; `cropImage` and `canvasSize` are new. A stack
-  holding a smart object is refused (its placement moves with the op, which the headless
-  manifest edit does not draw; the editor's canvas ops do, ADR 482).
+  layer and mask at once, in one undo step (pixels move, none is computed). The typed
+  `rotateCw`, `rotateCcw`, `rotate180`, `flipHorizontal` and `flipVertical` take an optional `image`; `cropImage` and `canvasSize` are new. A smart object
+  moves with them and is drawn again from its source.
 - **A typed `replaceLayerPixels`** `{ layer, source }` replaces a pixel layer's pixels from
-  an asset (a data: URL, or the address of a page item whose placed image supplies them),
+  an asset (the file's bytes, base64 or a data: URL),
   placed as is and centred, in one undo step; it is the layer kind's `pixelSource` row
   (`object-model/contribute.ts`, `image-objects.ts`).
 - **A typed `applyAdjustment`** `{ image, name?, params }` adds one adjustment layer with
@@ -227,7 +227,8 @@ frame keeps its previous image until a GPU realm re-composites it.
   Node CLI, the SDK's host) on the shipped CPU twins of the same nineteen kernels
   ([ADR 465](adr/465-cpu-twins-for-region-filters.md)), each within its kernel's tolerance of
   the reference, the two paths within one 8-bit level of each other. Adjustment layers, smart
-  objects, locked and 16-bit layers are refused, and so is a filter that changes nothing.
+  objects and locked layers are refused, and so is a filter that changes nothing. A 16-bit layer
+  is filtered at 16 bits.
   A selection is data headless: `mask` takes `polygons` (`[x, y]` image pixels,
   anti-aliased), `alpha` (one coverage byte per canvas pixel, or an image of the canvas size
   whose luminance times alpha is the coverage; `paged-node invoke` reads it from a file as

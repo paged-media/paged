@@ -19,7 +19,7 @@ import {
 
 import { imageBundle } from "../src/index";
 import { manifestObjectModel } from "../src/object-model/contribute";
-import { KIND_ROWS, type ImageKind } from "../src/object-model/image-objects";
+import { KIND_ROWS, type ImageKind } from "../src/object-model/kinds";
 import { minimalIdml } from "./fixtures/minimal-idml";
 
 // The engine is this package's own @paged-media/canvas-wasm devDependency.

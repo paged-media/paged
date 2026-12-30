@@ -17,7 +17,8 @@
  */
 
 //! A FILL LAYER's render: its source painted over the canvas by the
-//! `gen.*` kernels, GPU-only like every other pixel the stack composites.
+//! `gen.*` kernels, on the device or, where the build has them, by their
+//! scalar twins (`twins`).
 //!
 //! * SOLID — `gen.solid`.
 //! * GRADIENT — the style's generator from black to white along the
@@ -72,24 +73,27 @@ pub(crate) fn gradient_geometry(w: u32, h: u32, g: &GradientFill) -> ((f32, f32)
 }
 
 async fn dispatch(
-    ctx: &GpuContext,
+    ctx: Option<&GpuContext>,
     def: &'static KernelDef,
     inputs: &[&[u8]],
     params: &[u8],
     w: u32,
     h: u32,
 ) -> Result<Vec<u8>, IngestError> {
+    let Some(ctx) = ctx else {
+        return super::twins::run(def, inputs, params, w, h);
+    };
     let tiles: Vec<TileInput> = inputs.iter().map(|b| TileInput { f16_bytes: b }).collect();
     image_gpu::execute_tile_once_async(ctx, def, &tiles, params, None, w, h)
         .await
         .map_err(|e| IngestError::Pipeline(e.to_string()))
 }
 
-/// Render `src` at `w × h` as straight RGBA8 (GPU-only: every pixel is a
-/// `gen.*` dispatch). A canvas larger than the device's texture or
+/// Render `src` at `w × h` as straight RGBA8 (every pixel is a `gen.*`
+/// dispatch, or its twin without a device). A canvas larger than the device's texture or
 /// buffer limit renders in bands, each in canvas coordinates (ADR 480).
 pub async fn render_fill(
-    ctx: &GpuContext,
+    ctx: Option<&GpuContext>,
     w: u32,
     h: u32,
     src: &FillSource,
@@ -97,21 +101,26 @@ pub async fn render_fill(
     if w == 0 || h == 0 {
         return Err(IngestError::Unsupported("a fill on an empty canvas".into()));
     }
-    let fits = w.max(h) <= ctx.max_texture_dim()
-        && u64::from(w) * u64::from(h) * 8 <= ctx.max_buffer_size();
-    if fits {
+    if ctx.is_none() && !super::twins::FILLS {
+        return Err(IngestError::Unsupported(
+            "rendering a fill layer is GPU-only (the gen.* kernels) — call init_gpu first".into(),
+        ));
+    }
+    let limits = ctx.map(|c| (c.max_texture_dim(), c.max_buffer_size()));
+    let past = limits
+        .filter(|(side, buffer)| w.max(h) > *side || u64::from(w) * u64::from(h) * 8 > *buffer);
+    let Some((side, _)) = past else {
         return Ok(Arc::from(
             render_window(ctx, w, h, Region::new(0, 0, w, h), src)
                 .await?
                 .into_boxed_slice(),
         ));
-    }
+    };
     // A pattern's tile must fit inside one window.
-    let side = match src {
+    let side = side.min(match src {
         FillSource::Pattern(p) => super::fold::TILE_SIDE.max(p.width.max(p.height)),
         _ => super::fold::TILE_SIDE,
-    }
-    .min(ctx.max_texture_dim());
+    });
     let mut out = vec![0u8; w as usize * h as usize * 4];
     for y in (0..h).step_by(side as usize) {
         for x in (0..w).step_by(side as usize) {
@@ -129,7 +138,7 @@ pub async fn render_fill(
 
 /// `win` of `src` rendered on a `cw × ch` canvas, straight RGBA8.
 async fn render_window(
-    ctx: &GpuContext,
+    ctx: Option<&GpuContext>,
     cw: u32,
     ch: u32,
     win: Region,
@@ -247,7 +256,7 @@ async fn render_window(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layers::kinds::ColorStop;
+    use crate::layers::kinds::{ColorStop, PatternFill};
 
     fn fill(angle: f32, scale: f32) -> GradientFill {
         GradientFill {
@@ -291,7 +300,7 @@ mod tests {
             return;
         };
         let solid = pollster::block_on(render_fill(
-            ctx,
+            Some(ctx),
             4,
             2,
             &FillSource::Solid { rgb: [10, 200, 30] },
@@ -300,7 +309,7 @@ mod tests {
         assert!(solid.chunks(4).all(|p| p == [10, 200, 30, 255]));
         // A 0° black→white linear fill: dark on the left, light on the right.
         let g = pollster::block_on(render_fill(
-            ctx,
+            Some(ctx),
             16,
             1,
             &FillSource::Gradient(fill(0.0, 100.0)),
@@ -310,5 +319,56 @@ mod tests {
         assert!(g.chunks(4).all(|p| p[3] == 255));
         let mid = g[8 * 4];
         assert!((110..=150).contains(&mid), "{mid}");
+    }
+
+    /// Without a device the generators' scalar twins draw the same fill, to
+    /// within the kernels' tolerances.
+    #[test]
+    #[allow(non_snake_case)]
+    fn a_fill_renders_the_same_without_a_device__feat__image_layers_photoshop_parity() {
+        let device = image_gpu::test_support::device_or_skip("fill layers");
+        let tile: Vec<u8> = (0..6 * 5)
+            .flat_map(|i| {
+                [
+                    i as u8 * 8,
+                    255 - i as u8 * 8,
+                    90,
+                    if i % 3 == 0 { 120 } else { 255 },
+                ]
+            })
+            .collect();
+        let mut sources = vec![
+            FillSource::Solid { rgb: [10, 200, 30] },
+            FillSource::Pattern(PatternFill {
+                tile: tile.into(),
+                width: 6,
+                height: 5,
+                scale: 150.0,
+                angle: 20.0,
+                name: String::new(),
+            }),
+        ];
+        for style in [
+            GradientKind::Linear,
+            GradientKind::Radial,
+            GradientKind::Angular,
+            GradientKind::Reflected,
+            GradientKind::Diamond,
+        ] {
+            let g = fill(30.0, 80.0);
+            sources.push(FillSource::Gradient(GradientFill { style, ..g }));
+        }
+        for src in &sources {
+            let ours = pollster::block_on(render_fill(None, 33, 21, src)).expect("twins");
+            assert!(ours.chunks(4).any(|p| p != &ours[..4]) || src.kind_name() == "solid");
+            let Some(ctx) = device else { continue };
+            let theirs = pollster::block_on(render_fill(Some(ctx), 33, 21, src)).expect("device");
+            let most = ours
+                .iter()
+                .zip(theirs.iter())
+                .map(|(a, b)| a.abs_diff(*b))
+                .max();
+            assert!(most <= Some(1), "{}: {most:?}", src.kind_name());
+        }
     }
 }

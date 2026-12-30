@@ -21,8 +21,10 @@ import type {
   ElementId,
   PartsSurface,
 } from "@paged-media/plugin-api";
-import { sha256Hex, sha256HexPrefix } from "@paged-media/helpers";
+import { sha256Hex } from "@paged-media/helpers";
 import { refusalText } from "@paged-media/panel-kit";
+
+import type { ObjectEngine } from "./object-engine";
 
 /** One stored revision (`f/<frameId>/r<rev>-<hash>.json`). */
 export interface SessionRecord {
@@ -37,6 +39,11 @@ export interface SessionRecord {
   sizes?: number[];
   /** Hash of the baked image bytes placed in the frame. */
   baked: string;
+  /** Smart objects an earlier version stored with an older render than
+   *  their contents. */
+  pendingRender?: number[];
+  /** That version left the frame its previous picture. */
+  pending?: boolean;
 }
 
 /** The frame marker's `data` once a session has been committed. */
@@ -45,9 +52,26 @@ export interface CommittedMarker {
   rev: number;
   record: string;
   baked: string;
+  /** The frame still shows the previous picture (an earlier version). */
+  pending?: boolean;
 }
 
 type MarkerHost = Pick<BundleHost, "document">;
+
+/** The committed session a marker's value names, or null when it is not a
+ *  marker of ours. */
+export function parseMarker(value: string): Partial<CommittedMarker> | null {
+  try {
+    return committed(JSON.parse(value));
+  } catch {
+    return null;
+  }
+}
+
+type Envelope = { v?: number; data?: Partial<CommittedMarker> } | null;
+
+const committed = (marker: Envelope): Partial<CommittedMarker> | null =>
+  marker?.v === 2 ? (marker.data ?? {}) : null;
 
 /** The committed session `ref`'s marker names. Null when it carries none,
  *  and when it cannot be read. */
@@ -55,11 +79,9 @@ export async function readMarker(
   host: MarkerHost,
   ref: ElementId,
 ): Promise<Partial<CommittedMarker> | null> {
-  type Stored = { v?: number; data?: Partial<CommittedMarker> } | null;
-  const marker = (await host.document
-    .getMetadata(ref)
-    .catch(() => null)) as unknown as Stored;
-  return marker?.v === 2 ? (marker.data ?? {}) : null;
+  return committed(
+    (await host.document.getMetadata(ref).catch(() => null)) as Envelope,
+  );
 }
 
 /** The revision the frame's marker names, or null when it carries no
@@ -105,53 +127,6 @@ export async function frameRecordOf(
 export const blobPath = (sha: string) => `px/${sha}.bin`;
 /** The frame label a committed session is kept in. */
 export const MARKER_KEY = "x-paged:media.paged.image";
-/** A revision's record, named by its content: an undo followed by another
- *  edit gives two revisions of one number, and both stay (ADR 491). */
-export const recordPath = async (
-  frameId: string,
-  rev: number,
-  record: Uint8Array,
-): Promise<string> =>
-  `f/${frameId.replace(/[^A-Za-z0-9_-]/g, "_")}/r${rev}-${await sha256HexPrefix(record, 16)}.json`;
-
-/**
- * Write a session: every buffer not already stored, then the record.
- * `exported` is the engine's `layersExport()` — manifest first.
- * Returns the record's path and how many buffers were new.
- */
-export async function writeSession(
-  parts: PartsSurface,
-  frameId: string,
-  rev: number,
-  exported: Uint8Array[],
-  size: { width: number; height: number },
-  bakedSha: string,
-): Promise<{ path: string; written: number }> {
-  const have = new Set(await parts.list("px/"));
-  const hashes = await Promise.all(exported.map(sha256Hex));
-  let written = 0;
-  for (let i = 0; i < exported.length; i++) {
-    const p = blobPath(hashes[i]);
-    if (have.has(p)) continue;
-    await parts.write(p, exported[i]);
-    have.add(p);
-    written++;
-  }
-  const record: SessionRecord = {
-    v: 1,
-    width: size.width,
-    height: size.height,
-    manifest: hashes[0],
-    buffers: hashes.slice(1),
-    sizes: exported.map((b) => b.length),
-    baked: bakedSha,
-  };
-  const bytes = new TextEncoder().encode(JSON.stringify(record));
-  const path = await recordPath(frameId, rev, bytes);
-  await parts.write(path, bytes);
-  return { path, written };
-}
-
 /** One revision as the engine held it when its commit began. */
 export interface Revision {
   frameId: string;
@@ -166,27 +141,38 @@ export interface Revision {
   layers: Uint8Array[];
 }
 
-/** Store `r`, then move the frame's image and marker to it in one undo
- *  step. Throws when the document refuses the step. */
+/** Store `r` (every buffer not already stored, then the record), then move
+ *  the frame's image and marker to it in one undo step. A record is named by
+ *  its content: an undo followed by another edit gives two revisions of one
+ *  number, and both stay (ADR 491). Gives the record's path and how many
+ *  buffers were new. Throws when the document refuses the step. */
 export async function commitRevision(
   host: Pick<BundleHost, "document" | "parts">,
-  r: Revision,
+  engine: Pick<ObjectEngine, "storeSession">,
+  { frameId, ref, rev, width, height, png, layers }: Revision,
 ): Promise<{ path: string; written: number }> {
-  const baked = await sha256Hex(r.png);
-  const stored = await writeSession(
-    host.parts,
-    r.frameId,
-    r.rev,
-    r.layers,
-    { width: r.width, height: r.height },
+  const baked = await sha256Hex(png);
+  const have = new Set(await host.parts.list("px/"));
+  const hashes = await Promise.all(layers.map(sha256Hex));
+  let written = 0;
+  for (let i = 0; i < layers.length; i++) {
+    const p = blobPath(hashes[i]);
+    if (have.has(p)) continue;
+    await host.parts.write(p, layers[i]);
+    have.add(p);
+    written++;
+  }
+  const sizes = layers.map((b) => b.length);
+  const { path, record, label } = engine.storeSession({
+    frameId,
+    rev,
+    width,
+    height,
+    hashes,
+    sizes,
     baked,
-  );
-  const marker: CommittedMarker = {
-    owns: "pixels",
-    rev: r.rev,
-    record: stored.path,
-    baked,
-  };
+  });
+  await host.parts.write(path, record);
   // The PNG crosses as bytes where the host takes them, else as the
   // JSON lane's number[] (the SDK's `mutateWithBytes` splices it in).
   const outcome = await host.document.mutateWithBytes(
@@ -194,26 +180,23 @@ export async function commitRevision(
       op: "batch",
       args: {
         ops: [
-          {
-            op: "replaceImageBytes",
-            args: { elementId: r.frameId, bytes: [] },
-          },
+          { op: "replaceImageBytes", args: { elementId: frameId, bytes: [] } },
           {
             op: "setPluginMetadata",
             args: {
-              elementId: r.ref,
+              elementId: ref,
               key: MARKER_KEY,
-              value: JSON.stringify({ v: 2, data: marker }),
+              value: label,
               caller: "media.paged.image",
             },
           },
         ],
       },
     },
-    r.png,
+    png,
   );
   if (outcome.applied === false) throw new Error(refusalText(outcome.error));
-  return stored;
+  return { path, written };
 }
 
 /** Read a session back: the record, the manifest and the buffers, each
@@ -226,6 +209,8 @@ export async function readSession(
   | {
       ok: true;
       record: SessionRecord;
+      /** The record as it is stored. */
+      raw: Uint8Array;
       manifest: Uint8Array;
       buffers: Uint8Array[];
     }
@@ -253,7 +238,7 @@ export async function readSession(
   try {
     const manifest = await fetch(record.manifest);
     const buffers = await Promise.all(record.buffers.map(fetch));
-    return { ok: true, record, manifest, buffers };
+    return { ok: true, record, raw, manifest, buffers };
   } catch (err) {
     return {
       ok: false,

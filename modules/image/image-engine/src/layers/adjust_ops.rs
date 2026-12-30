@@ -80,9 +80,27 @@ pub const ADJUSTMENT_KINDS: [&str; 17] = [
 pub const CHAIN_SHARPEN_RADIUS: f32 = 1.5;
 
 /// An adjustment layer's ops, applied in order (module docs).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct AdjustmentOps {
     pub ops: Vec<RasterOp>,
+    /// The parameters it was stated in, when they were
+    /// ([`AdjustmentOps::of_block`]).
+    pub stated: Stated,
+}
+
+/// The parameter block (`AdjustParams::to_wire`) an adjustment was written
+/// in, kept beside the ops it became: a parameter reads back as it was set
+/// though the ops say it otherwise (a hue rotation is a channel mixer's
+/// matrix) or not at all (a posterize level while posterize is off). Two
+/// adjustments of the same ops are the same adjustment, so it always
+/// compares equal.
+#[derive(Debug, Clone, Default)]
+pub struct Stated(Option<std::sync::Arc<[f32]>>);
+
+impl PartialEq for Stated {
+    fn eq(&self, _: &Stated) -> bool {
+        true
+    }
 }
 
 /// How the layer fold evaluates an adjustment layer on the GPU.
@@ -361,10 +379,176 @@ fn direct_ops(op: &RasterOp) -> Option<Vec<(&'static KernelDef, Vec<u8>)>> {
     })
 }
 
+impl From<Vec<RasterOp>> for AdjustmentOps {
+    fn from(ops: Vec<RasterOp>) -> AdjustmentOps {
+        AdjustmentOps {
+            ops,
+            stated: Stated::default(),
+        }
+    }
+}
+
 impl AdjustmentOps {
     /// A layer of one op.
     pub fn one(op: RasterOp) -> AdjustmentOps {
-        AdjustmentOps { ops: vec![op] }
+        AdjustmentOps::from(vec![op])
+    }
+
+    /// The adjustment a parameter block states (its length is checked),
+    /// which it is read back from and stored in ([`Self::block`]).
+    pub fn of_block(block: &[f32]) -> Result<AdjustmentOps, IngestError> {
+        let mut a = AdjustmentOps::of_chain(&AdjustParams::from_wire(block)?);
+        a.stated = Stated(Some(block.into()));
+        Ok(a)
+    }
+
+    /// The block it was stated in, while it still says the ops.
+    pub(crate) fn stated_block(&self) -> Option<&[f32]> {
+        let block = self.stated.0.as_deref()?;
+        let chain = AdjustParams::from_wire(block).ok()?;
+        (AdjustmentOps::of_chain(&chain).ops == self.ops).then_some(block)
+    }
+
+    /// The parameters that make these ops: the block it was stated in, or
+    /// the one block whose ops they are. `None` for ops the parameters
+    /// cannot say (a Gradient Map, Photoshop's Brightness/Contrast, …).
+    pub fn block(&self) -> Option<Vec<f32>> {
+        if let Some(block) = self.stated_block() {
+            return Some(block.to_vec());
+        }
+        let p = self.as_params()?;
+        (AdjustmentOps::of_chain(&p).ops == self.ops).then(|| p.to_wire())
+    }
+
+    /// [`Self::of_chain`] backwards, one op to its parameters; the caller
+    /// checks that they say the same ops.
+    fn as_params(&self) -> Option<AdjustParams> {
+        let table = |points: &[[f32; 2]]| -> Option<[u8; 256]> {
+            let mut out = [0u8; 256];
+            (points.len() == 256).then(|| {
+                for (o, p) in out.iter_mut().zip(points) {
+                    *o = (p[1] * 255.0).round() as u8;
+                }
+                out
+            })
+        };
+        let mut p = AdjustParams::default();
+        for op in &self.ops {
+            match op {
+                RasterOp::Exposure { ev, .. } => p.exposure_ev = *ev,
+                RasterOp::WhiteBalance { temperature, tint } => {
+                    (p.temp, p.tint) = (*temperature, *tint);
+                }
+                RasterOp::Levels {
+                    in_black,
+                    in_white,
+                    gamma,
+                    out_black,
+                    out_white,
+                    channels: None,
+                } => {
+                    p.levels = LevelsParams {
+                        in_black: *in_black,
+                        in_white: *in_white,
+                        gamma: *gamma,
+                        out_black: *out_black,
+                        out_white: *out_white,
+                    };
+                }
+                RasterOp::Levels {
+                    channels: Some(c), ..
+                } => {
+                    let [r, g, b] = c.map(|c| [c.in_black, c.in_white, c.gamma]);
+                    p.levels_rgb = LevelsRgbParams { r, g, b };
+                }
+                RasterOp::BrightnessContrast {
+                    brightness,
+                    contrast,
+                    ..
+                } => (p.brightness, p.contrast) = (*brightness, *contrast),
+                RasterOp::ColorBalance {
+                    shadows,
+                    midtones,
+                    highlights,
+                    ..
+                } => {
+                    p.color_balance = ColorBalanceParams {
+                        shadows: *shadows,
+                        midtones: *midtones,
+                        highlights: *highlights,
+                    };
+                }
+                RasterOp::PhotoFilter {
+                    color,
+                    density,
+                    preserve_luminosity,
+                } => {
+                    p.photo_filter = PhotoFilterParams {
+                        density: *density,
+                        color: *color,
+                        preserve_luminosity: *preserve_luminosity,
+                    };
+                }
+                RasterOp::ChannelMixer {
+                    red, green, blue, ..
+                } => {
+                    p.channel_mixer = ChannelMixerParams {
+                        r: *red,
+                        g: *green,
+                        b: *blue,
+                    };
+                }
+                RasterOp::Vibrance {
+                    vibrance,
+                    saturation,
+                } => (p.vibrance, p.saturation) = (*vibrance, saturation + 1.0),
+                RasterOp::BlackWhite {
+                    reds,
+                    yellows,
+                    greens,
+                    cyans,
+                    blues,
+                    magentas,
+                    ..
+                } => {
+                    p.black_white = BlackWhiteParams {
+                        enabled: true,
+                        weights: [*reds, *yellows, *greens, *cyans, *blues, *magentas],
+                    };
+                }
+                RasterOp::Posterize { levels } => p.posterize = Some(*levels),
+                RasterOp::Threshold { level } => p.threshold = Some(*level),
+                RasterOp::HueSaturation {
+                    hue,
+                    saturation,
+                    lightness,
+                    ranges,
+                    colorize,
+                } => {
+                    let h = &mut p.hue_sat;
+                    h.master = [*hue, *saturation, *lightness, 0.0];
+                    for (to, r) in h.ranges.iter_mut().zip(ranges.iter().flatten()) {
+                        *to = [r[0], r[1], r[2], 0.0];
+                    }
+                    if let Some(c) = colorize {
+                        h.colorize = [1.0, c[0], c[1], c[2]];
+                    }
+                }
+                RasterOp::Invert => p.invert = true,
+                RasterOp::Blur { radius } => p.blur_sigma = *radius,
+                RasterOp::Sharpen { amount, .. } => p.sharpen_amount = *amount,
+                RasterOp::Curves { points, channels } => {
+                    if !points.is_empty() {
+                        p.curve_lut = Some(table(points)?);
+                    }
+                    if let Some([r, g, b]) = channels {
+                        p.curve_rgb = Some(Box::new([table(r)?, table(g)?, table(b)?]));
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(p)
     }
 
     /// The Adjust panel's chain as ops, in the order the chain evaluates
@@ -510,7 +694,7 @@ impl AdjustmentOps {
                     .map(|c| [every(&c[0]), every(&c[1]), every(&c[2])]),
             });
         }
-        AdjustmentOps { ops }
+        AdjustmentOps::from(ops)
     }
 
     /// The wire name of the layer's kind: its op's, for a layer of one op
@@ -1415,12 +1599,10 @@ mod tests {
             tolerance: 0.0,
         });
         assert_eq!(replace.gpu_plan(), None);
-        let mixed = AdjustmentOps {
-            ops: vec![
-                RasterOp::Invert,
-                AdjustmentOps::default_for("gradientMap").expect("kind").ops[0].clone(),
-            ],
-        };
+        let mixed = AdjustmentOps::from(vec![
+            RasterOp::Invert,
+            AdjustmentOps::default_for("gradientMap").expect("kind").ops[0].clone(),
+        ]);
         assert_eq!(mixed.gpu_plan(), None);
     }
 }

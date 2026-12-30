@@ -109,9 +109,15 @@ impl LayerStack {
     /// GPU pass from its source, in place (no undo step: the import's
     /// stale-render recovery). Answers how many were drawn.
     pub fn rerender_smart_objects(&mut self) -> usize {
+        let every: Vec<u32> = self.layers.iter().map(|l| l.id).collect();
+        self.rerender_smart(&every)
+    }
+
+    /// The same for the layers with these ids.
+    pub fn rerender_smart(&mut self, ids: &[u32]) -> usize {
         let (w, h) = (self.width, self.height);
         let mut n = 0;
-        for l in &mut self.layers {
+        for l in self.layers.iter_mut().filter(|l| ids.contains(&l.id)) {
             let ok = l.smart_source().is_some_and(|s| {
                 !s.warped
                     && s.live_filters().is_none()

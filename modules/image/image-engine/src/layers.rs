@@ -155,6 +155,7 @@ pub use type_layer::{TypeFrame, TypeLayer, TypeParagraph, TypeRun, TypeSource, T
 mod fill_render;
 // Layer styles: the effects' fold steps and their GPU recipes (WP5.4).
 mod styles;
+mod twins;
 pub use fill_render::render_fill;
 pub use styles::{style_from_json, style_to_json};
 // The Layer menu's verbs (merges, via copy/cut, comps, align, links).
@@ -1339,7 +1340,13 @@ impl LayerStack {
                 rgba.len()
             )));
         }
-        Ok(LayerStack {
+        let px = crate::pixels::Pixels::from_rgba8(rgba);
+        Ok(LayerStack::blank(width, height, px.into()))
+    }
+
+    /// One Background layer of `rgba`, which fits the canvas.
+    fn blank(width: u32, height: u32, rgba: crate::pixels::LayerPixels) -> LayerStack {
+        LayerStack {
             groups: Vec::new(),
             width,
             height,
@@ -1350,7 +1357,7 @@ impl LayerStack {
                 locked: false,
                 opacity: 1.0,
                 blend: &COMPOSE_NORMAL,
-                rgba: crate::pixels::Pixels::from_rgba8(rgba).into(),
+                rgba,
                 kind: LayerKind::Pixels,
                 // A new layer is unmasked; the mask is authored later.
                 mask: None,
@@ -1378,7 +1385,7 @@ impl LayerStack {
             next_step_id: 1,
             mode: Default::default(),
             workspace: Default::default(),
-        })
+        }
     }
 
     /// Open a stack from a PSD's imported layer plates
@@ -3824,12 +3831,6 @@ impl LayerStack {
             let Some(f) = l.fill().filter(|f| f.stale && l.enabled()) else {
                 continue;
             };
-            let ctx = ctx.ok_or_else(|| {
-                IngestError::Unsupported(
-                    "rendering a fill layer is GPU-only (the gen.* kernels) — call init_gpu first"
-                        .into(),
-                )
-            })?;
             out.push((
                 i,
                 render_fill(ctx, self.width, self.height, &f.source).await?,
@@ -3840,7 +3841,8 @@ impl LayerStack {
 
     /// Render every stale fill layer into its pixels (not an undo step:
     /// the render follows from the source the step already changed).
-    /// Answers whether anything was rendered; GPU-only when there is.
+    /// Answers whether anything was rendered; without a device, by the
+    /// generators' scalar twins where the build has them (`twins`).
     pub async fn refresh_fills(&mut self, ctx: Option<&GpuContext>) -> Result<bool, IngestError> {
         let (w, h) = (self.width, self.height);
         let mut any = false;
@@ -3852,12 +3854,6 @@ impl LayerStack {
             else {
                 continue;
             };
-            let ctx = ctx.ok_or_else(|| {
-                IngestError::Unsupported(
-                    "rendering a fill layer is GPU-only (the gen.* kernels) — call init_gpu first"
-                        .into(),
-                )
-            })?;
             let px = render_fill(ctx, w, h, &src).await?;
             let l = &mut self.layers[i];
             l.rgba = crate::pixels::Pixels::from_rgba8(px).into();

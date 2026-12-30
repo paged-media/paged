@@ -45,7 +45,7 @@ import {
   PLUGIN_ID,
   parseImageAddress,
   layerAddress,
-} from "../object-model/image-objects";
+} from "../object-model/kinds";
 import type { LayerInfo } from "../engine";
 import { COLOR_LABELS } from "../engine";
 import { ADJUST_ROWS, IMAGE_SCHEMA } from "../object-model/adjust";

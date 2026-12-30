@@ -24,8 +24,8 @@
 // parts of edited images, the session takes the FILLER role, and each field
 // is read and written through `host.objects` — so every write is checked
 // against the policy. A value outside a field's choices is refused with a
-// sentence; a write outside the fields is refused by the engine. A stack
-// whose composite needs a GPU is reported `pending`, never hidden.
+// sentence; a write outside the fields is refused by the engine. Every
+// write composes the picture at once, without a GPU (image ADR 497).
 
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -202,21 +202,22 @@ lane("paged.image — template field kinds, filled as a filler", () => {
     ).toEqual({ ok: false, problem: "choose an image file" });
   });
 
-  it("layerVisibility: hiding the top layer leaves an identity composite, so it bakes", async () => {
-    expect((await pending(frames.visibility!)).value).toBe(true);
+  it("layerVisibility: hides the layer it names, and the picture follows", async () => {
+    const before = await placedSha(frames.visibility!);
     expect((await h.objects.readTemplateField(fields.logo!)).value).toBe(true);
     expect(await h.objects.writeTemplateField(fields.logo!, false)).toEqual({
       ok: true,
     });
     expect((await h.objects.readTemplateField(fields.logo!)).value).toBe(false);
     expect((await pending(frames.visibility!)).value).toBe(false);
+    expect(await placedSha(frames.visibility!)).not.toBe(before);
     expect(await h.objects.writeTemplateField(fields.logo!, "no")).toEqual({
       ok: false,
       problem: "the value is on or off",
     });
   });
 
-  it("adjustmentPreset: creates, then re-sets, one named adjustment layer — reported pending", async () => {
+  it("adjustmentPreset: creates, then re-sets, one named adjustment layer, in the picture at once", async () => {
     const read = await h.objects.readTemplateField(fields.look!);
     expect(read.control).toEqual({
       kind: "choice",
@@ -224,6 +225,7 @@ lane("paged.image — template field kinds, filled as a filler", () => {
     });
     expect(read.value).toBeNull();
 
+    const before = await placedSha(frames.preset!);
     expect(await h.objects.writeTemplateField(fields.look!, "Warm")).toEqual({
       ok: true,
     });
@@ -232,7 +234,8 @@ lane("paged.image — template field kinds, filled as a filler", () => {
     );
     const adjustments = await h.objects.query(`${P}/adjustment`);
     expect(adjustments).toHaveLength(1);
-    expect((await pending(frames.preset!)).value).toBe(true);
+    expect((await pending(frames.preset!)).value).toBe(false);
+    expect(await placedSha(frames.preset!)).not.toBe(before);
 
     expect(await h.objects.writeTemplateField(fields.look!, "Mono")).toEqual({
       ok: true,
@@ -265,11 +268,11 @@ lane("paged.image — template field kinds, filled as a filler", () => {
     });
   });
 
-  it("picture: a stack that needs a GPU is stored and read back pending", async () => {
+  it("picture: under an adjustment, the picture is composed at once", async () => {
     const field = { ...fields.photo!, targetId: frames.preset! };
     // The preset frame's own field is the preset, not the picture: the
     // engine refuses nothing here because the image module's label is the
-    // one it writes, but the frame keeps its image (pending).
+    // one it writes.
     const out = await h.objects.writeTemplateField(field, {
       name: "blue.png",
       bytes: png(4, 4, [0, 0, 255, 255]),
@@ -277,7 +280,7 @@ lane("paged.image — template field kinds, filled as a filler", () => {
     expect(out).toEqual({ ok: true });
     expect((await h.objects.readTemplateField(field)).value).toEqual({
       name: "Background",
-      pending: true,
+      pending: false,
     });
   });
 

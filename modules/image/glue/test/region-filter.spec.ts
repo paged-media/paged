@@ -30,11 +30,7 @@ import { covers } from "@paged-media/test-kit";
 
 import { imageBundle } from "../src/index";
 import { bootEngine, type ImageEngine } from "../src/engine";
-import { defaultAdjust, writeAdjust } from "../src/object-model/adjust";
-import {
-  contributeImageObjectModel,
-  engineCodec,
-} from "../src/object-model/contribute";
+import { contributeImageObjectModel } from "../src/object-model/contribute";
 import type {
   SelectionFollow,
   SelectionSource,
@@ -146,18 +142,6 @@ lane("filterRegion, headless (the CPU twins)", () => {
       }
     expect(inside).toBeGreaterThan(40);
 
-    // The object model baked what the engine computes for the same chain.
-    const wire = defaultAdjust();
-    writeAdjust(wire, "gaussianBlur.sigma", 1.5);
-    writeAdjust(wire, "unsharp.amount", 0.5);
-    const direct = await engine.filterRegion(stripes(), W, H, wire, {
-      x: 3,
-      y: 2,
-      w: 10,
-      h: 6,
-    });
-    expect(Buffer.from(after).equals(Buffer.from(direct))).toBe(true);
-
     await h.host.document.undo();
     expect(Buffer.from(await shown(h)).equals(Buffer.from(before))).toBe(true);
   });
@@ -217,7 +201,7 @@ function withSelection(
       const om = contributeImageObjectModel(
         host,
         [],
-        engineCodec(),
+        bootEngine,
         undefined,
         selection,
         selectionFollow,
@@ -238,14 +222,8 @@ const where = (pred: (x: number, y: number) => boolean) => {
 };
 
 const INVERT = { "invert.enabled": true };
-const invertWire = () => {
-  const wire = defaultAdjust();
-  writeAdjust(wire, "invert.enabled", true);
-  return wire;
-};
-
 lane("filterRegion with a mask, headless", () => {
-  it("a polygon: only its pixels change, as the engine computes; a feather reaches further", async () => {
+  it("a polygon: only its pixels change; a feather reaches further", async () => {
     covers("command:media.paged.image.command.filterRegion");
     const h = await imageDoc();
     const before = await shown(h);
@@ -269,24 +247,6 @@ lane("filterRegion with a mask, headless", () => {
       expect(differs(before, after, x, y), `(${x}, ${y})`).toBe(false);
     // Well inside: inverted exactly.
     expect(Array.from(after.subarray(0, 4))).toEqual([55, 195, 235, 255]);
-    const direct = await engine.filterRegion(
-      stripes(),
-      W,
-      H,
-      invertWire(),
-      { x: 0, y: 0, w: W, h: H },
-      {
-        polygons: [
-          [
-            [0, 0],
-            [8, 0],
-            [0, 12],
-          ],
-        ],
-      },
-    );
-    expect(Buffer.from(after).equals(Buffer.from(direct))).toBe(true);
-
     // The same triangle feathered changes pixels the hard one left.
     await h.host.document.undo();
     await h.objects.invoke(FILTER, {
@@ -461,7 +421,7 @@ lane("filterRegion with a mask, headless", () => {
     const [frameId, from, to, ops] = follows[0]!;
     expect(frameId).toBe(FRAME);
     expect(to).not.toBe(from);
-    expect(ops).toEqual([{ kind: "flipHorizontal" }]);
+    expect(ops).toEqual(["flipHorizontal"]);
     await h.objects.invoke(FILTER, {
       layer: L,
       params: INVERT,
@@ -572,7 +532,7 @@ lane("filterRegion's polygons: a fill rule and ops", () => {
       );
   });
 
-  it("ops: subtract cuts, intersect keeps the overlap, and the engine computes the same", async () => {
+  it("ops: subtract cuts, intersect keeps the overlap", async () => {
     const cut = await filtered({
       polygons: [outer, inner],
       ops: ["add", "subtract"],
@@ -589,25 +549,6 @@ lane("filterRegion's polygons: a fill rule and ops", () => {
     const allBut = await filtered({ polygons: [inner], ops: ["subtract"] });
     for (const [x, y] of where(() => true))
       expect(allBut(x, y), `(${x}, ${y})`).toBe(!inInner(x, y));
-
-    const h = await imageDoc();
-    await h.objects.invoke(FILTER, {
-      layer: L,
-      params: INVERT,
-      mask: { polygons: [outer, inner], fillRule: "evenodd" },
-    });
-    const direct = await engine.filterRegion(
-      stripes(),
-      W,
-      H,
-      invertWire(),
-      { x: 0, y: 0, w: W, h: H },
-      {
-        polygons: [outer, inner] as Array<Array<[number, number]>>,
-        fillRule: "evenodd",
-      },
-    );
-    expect(Buffer.from(await shown(h)).equals(Buffer.from(direct))).toBe(true);
   });
 
   it("refuses with a reason: ops of the wrong length or word, a fill rule without polygons or of another name", async () => {

@@ -93,6 +93,7 @@ mod wasm {
     mod warps;
     // The actions (ADR 496).
     mod action_doors;
+    mod object_doors;
     // Fills, the bucket and the regions a click would change (ADR 487).
     mod document_doors;
     mod fill_doors;
@@ -197,91 +198,6 @@ mod wasm {
     #[wasm_bindgen]
     pub fn gpu_ready() -> bool {
         GPU.with(|g| g.borrow().is_some())
-    }
-
-    /// A filter on a region (ADR 465): the adjustment chain whose
-    /// parameters are the adjustment-layer wire block (`AdjustParams::
-    /// to_wire`) applied to the rectangle `x, y, w, h` of a straight
-    /// RGBA8 image, narrowed by a mask given as data; returns the whole
-    /// image. The mask: `polygons` (flat `x, y` pairs in image pixels,
-    /// `polygon_lens` points each), their ops (`polygon_ops`, one byte
-    /// per polygon or empty: 0 add, 1 subtract, 2 intersect) and how the
-    /// add polygons fill (`fill_rule`: 0 each alone, unioned; 1 non-zero;
-    /// 2 even–odd), `alpha` (`width · height`
-    /// coverage bytes, empty for none; intersected) and `feather` (σ px,
-    /// 0 for none) — `region_filter::mask_coverage`. Partial coverage
-    /// blends filtered and original pixels. On the GPU when `init_gpu`
-    /// succeeded, otherwise on the shipped CPU twins of the same kernels
-    /// — the one place a kernel runs without a device. Pixels the mask
-    /// leaves at 0 are returned unchanged.
-    #[wasm_bindgen]
-    #[allow(clippy::too_many_arguments)]
-    pub async fn filter_region_rgba8(
-        width: u32,
-        height: u32,
-        rgba: Vec<u8>,
-        wire: Vec<f32>,
-        x: u32,
-        y: u32,
-        w: u32,
-        h: u32,
-        polygons: Vec<f32>,
-        polygon_lens: Vec<u32>,
-        polygon_ops: Vec<u8>,
-        fill_rule: u8,
-        alpha: Vec<u8>,
-        feather: f32,
-    ) -> Result<js_sys::Uint8Array, JsValue> {
-        use crate::region_filter::{
-            filter_masked_cpu, filter_masked_gpu, mask_coverage, FillRule, PixelRect, PolygonOp,
-            RegionMask,
-        };
-        let params =
-            AdjustParams::from_wire(&wire).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        let rect = PixelRect { x, y, w, h };
-        if rgba.len() != width as usize * height as usize * 4 {
-            return Err(JsValue::from_str(&format!(
-                "expected {width}×{height} RGBA8, got {} bytes",
-                rgba.len()
-            )));
-        }
-        let total: usize = polygon_lens.iter().map(|&n| n as usize).sum();
-        if total * 2 != polygons.len() {
-            return Err(JsValue::from_str(&format!(
-                "polygon_lens name {total} points, polygons carries {} numbers",
-                polygons.len()
-            )));
-        }
-        let ops = polygon_ops
-            .iter()
-            .map(|&o| PolygonOp::from_u8(o))
-            .collect::<Option<Vec<_>>>()
-            .ok_or_else(|| {
-                JsValue::from_str("a polygon op is 0 (add), 1 (subtract) or 2 (intersect)")
-            })?;
-        let fill_rule = FillRule::from_u8(fill_rule).ok_or_else(|| {
-            JsValue::from_str("a fill rule is 0 (union), 1 (non-zero) or 2 (even-odd)")
-        })?;
-        let mut pts = polygons.as_chunks::<2>().0.iter().map(|&[x, y]| (x, y));
-        let mask = RegionMask {
-            polygons: polygon_lens
-                .iter()
-                .map(|&n| pts.by_ref().take(n as usize).collect())
-                .collect(),
-            ops,
-            fill_rule,
-            feather,
-            alpha: (!alpha.is_empty()).then_some(alpha),
-        };
-        let cov = mask_coverage(width, height, rect, &mask).map_err(|e| JsValue::from_str(&e))?;
-        let mut px = rgba;
-        let ctx = GPU.with(|g| g.borrow().clone());
-        match ctx {
-            Some(ctx) => filter_masked_gpu(&ctx, width, height, &mut px, &params, cov).await,
-            None => filter_masked_cpu(width, height, &mut px, &params, &cov),
-        }
-        .map_err(|e| JsValue::from_str(&e))?;
-        Ok(js_sys::Uint8Array::from(&px[..]))
     }
 
     /// A decoded image's identity on the surface: the handle keys the

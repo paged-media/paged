@@ -280,29 +280,13 @@ pub fn layers_smart_replace(
     name: &str,
     link: &str,
 ) -> Result<bool, JsValue> {
-    let file_type = image_psd::smart_object::file_type_of(bytes);
     let current = with_stack(|d| {
-        Ok(d.stack
-            .layers()
-            .get(index)
-            .and_then(|l| l.smart_source())
-            .and_then(|s| s.file.as_ref().map(|f| (f.uuid.clone(), f.link.clone()))))
+        let smart = d.stack.layers().get(index).and_then(|l| l.smart_source());
+        Ok(smart.and_then(|s| s.file.clone()))
     })?;
-    let uuid = current.as_ref().map_or_else(
-        || crate::smart::new_uuid(name.as_bytes()),
-        |(u, _)| u.clone(),
-    );
-    let same_link = current
-        .as_ref()
-        .and_then(|(_, l)| l.as_deref())
-        .is_some_and(|l| !link.is_empty() && l == link);
-    let file = crate::smart::SmartFile::new(
-        uuid,
-        name,
-        file_type,
-        Arc::from(bytes.to_vec().into_boxed_slice()),
-        (!link.is_empty()).then(|| link.to_string()),
-    );
+    let same_link =
+        !link.is_empty() && current.as_ref().and_then(|f| f.link.as_deref()) == Some(link);
+    let file = crate::smart::SmartFile::replacing(current.as_deref(), bytes, name, link);
     // Decode up front: a file paged cannot read changes nothing.
     file.raster().map_err(ingest_err)?;
     // Reading the same link again is Update Modified Content.

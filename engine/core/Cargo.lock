@@ -3276,6 +3276,7 @@ version = "0.0.0"
 dependencies = [
  "ab_glyph_rasterizer",
  "base64 0.23.1",
+ "bytemuck",
  "crc32fast",
  "criterion",
  "half",

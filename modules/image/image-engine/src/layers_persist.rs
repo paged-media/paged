@@ -109,7 +109,7 @@ use super::{
     LayerComp, LayerExt, LayerGroup, LayerKind, LayerLocks, LayerStack, SmartSource, TypeLayer,
     TypeSource,
 };
-use crate::ingest::{AdjustParams, IngestError};
+use crate::ingest::IngestError;
 
 const MAGIC: &[u8; 4] = b"PGIL";
 const VERSION: u32 = 11;
@@ -491,6 +491,8 @@ fn needs_ops_json(a: &AdjustmentOps) -> bool {
 fn kind_code(kind: &LayerKind, version: u32) -> u8 {
     match kind {
         LayerKind::Pixels => 0,
+        // What was stated in parameters is stored in them.
+        LayerKind::Adjustment(a) if a.stated_block().is_some() => 1,
         LayerKind::Adjustment(a) if version >= 10 && needs_ops_json(a) => 6,
         LayerKind::Adjustment(a) if version >= 4 && a.kind_name() != "chain" => 4,
         // An older version writes what it can: the chain it evaluates
@@ -638,6 +640,13 @@ impl LayerStack {
                             .map_or(-1, |b| i64::from(slot(Arc::clone(b)))),
                     );
                     w.u8(u8::from(t.stale));
+                }
+                LayerKind::Adjustment(a) if a.stated_block().is_some() => {
+                    let block = a.stated_block().unwrap_or_default();
+                    w.u32(block.len() as u32);
+                    for v in block {
+                        w.f32(*v);
+                    }
                 }
                 LayerKind::Adjustment(a) if version >= 10 && needs_ops_json(a) => {
                     w.str(&paged_model::image_adjust::adjustments_to_json(&a.ops));
@@ -1001,10 +1010,10 @@ impl LayerStack {
                     // Length-checked against the manifest before anything
                     // is allocated for the count it declares.
                     let block = f32s(&mut r)?;
-                    let chain = AdjustParams::from_wire(&block)?;
                     // MIGRATION: a stored chain opens as its stages' ops
-                    // (one stage is its typed layer).
-                    LayerKind::Adjustment(Box::new(AdjustmentOps::of_chain(&chain)))
+                    // (one stage is its typed layer), which keep the
+                    // parameters they were stated in.
+                    LayerKind::Adjustment(Box::new(AdjustmentOps::of_block(&block)?))
                 }
                 3 if version >= 4 => {
                     let kind = r.str()?;
@@ -1038,7 +1047,7 @@ impl LayerStack {
                     // Read leniently: the fold clamps, as the renderer does.
                     let ops: Vec<paged_model::RasterOp> = serde_json::from_str(&json)
                         .map_err(|e| IngestError::Decode(format!("adjustment layer ops: {e}")))?;
-                    LayerKind::Adjustment(Box::new(AdjustmentOps { ops }))
+                    LayerKind::Adjustment(Box::new(AdjustmentOps::from(ops)))
                 }
                 5 if version >= 7 => {
                     let source = TypeSource::from_json(&r.str()?).map_err(IngestError::Decode)?;
@@ -1393,14 +1402,15 @@ fn depth_code(d: SampleDepth) -> u8 {
     }
 }
 
-// The TypeScript codec's fixtures (glue/test/fixtures/pgil-parity.json).
+// The stored form, byte for byte (tests/fixtures/stored-layers.json).
 #[cfg(test)]
-#[path = "layers/pgil_parity.rs"]
-mod pgil_parity;
+#[path = "layers/stored_layers.rs"]
+mod stored_layers;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ingest::AdjustParams;
     use image_core::Region;
 
     fn px(w: u32, h: u32, v: u8) -> Arc<[u8]> {

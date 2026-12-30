@@ -273,7 +273,7 @@ describe("the session selection surface (real engine wasm)", () => {
     expect(session.liveSelection("u1", null)).toMatchObject({ width: 2 });
     // A flip committed through the object model: carried along, and the
     // revision before it (an undo) still has the selection as it was.
-    session.followCanvasOps("u1", null, "r1", [{ kind: "flipHorizontal" }]);
+    session.followCanvasOps("u1", null, "r1", ["flipHorizontal"]);
     expect(session.liveSelection("u1", "r1")).toEqual({
       width: 2,
       height: 1,
@@ -284,7 +284,7 @@ describe("the session selection surface (real engine wasm)", () => {
       height: 1,
       coverage: new Uint8Array([a!, b!]),
     });
-    session.followCanvasOps("u1", "r1", "r2", [{ kind: "rotateCcw" }]);
+    session.followCanvasOps("u1", "r1", "r2", ["rotateCcw"]);
     expect(session.liveSelection("u1", "r2")).toEqual({
       width: 1,
       height: 2,
@@ -292,9 +292,7 @@ describe("the session selection surface (real engine wasm)", () => {
     });
     // A crop drops it, as in the editor; so does any revision it was not
     // carried to.
-    session.followCanvasOps("u1", "r2", "r3", [
-      { kind: "crop", x: 0, y: 0, width: 1, height: 1 },
-    ]);
+    session.followCanvasOps("u1", "r2", "r3", ["crop"]);
     for (const record of ["r3", "elsewhere"])
       expect(session.liveSelection("u1", record)).toMatchObject({
         refused: expect.stringMatching(/has changed since its selection/),

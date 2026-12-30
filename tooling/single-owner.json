@@ -639,10 +639,8 @@
     },
     {
       "name": "layer-manifest-codec",
-      "description": "read and write paged.image's layer manifest (PGIL) with image-engine layers_persist.rs (LayerStack::export / import); the object model's field-level mirror pgil.ts is held to it by the fixtures the owner writes (image-js src/layers/pgil_parity.rs -> glue/test/fixtures/pgil-parity.json, glue/test/pgil-parity.spec.ts); the patterns are the format's magic",
+      "description": "read and write paged.image's layer manifest (PGIL) with image-engine layers_persist.rs (LayerStack::export / import); the object model reads and writes a stored stack with the engine (image ADR 497); the patterns are the format's magic",
       "owner": ["modules/image/image-engine/src/layers_persist.rs"],
-      "allowReason": "the object model edits a stored stack headless, field by field, without the realm's one stack slot, and the engine's reader normalises into the session model (a one-stage chain opens as its typed op); the mirror is held byte for byte to fixtures the owner writes",
-      "allow": ["modules/image/glue/src/object-model/pgil.ts"],
       "patterns": ["b\"PGIL\"", "0x50, 0x47, 0x49, 0x4c"],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
       "baseline": []

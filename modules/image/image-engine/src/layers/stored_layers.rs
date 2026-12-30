@@ -16,14 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The layer manifest's fixtures for the TypeScript codec
-//! (`glue/src/object-model/pgil.ts`), which reads and edits a stored stack
-//! headless. This codec owns the format; the fixtures are its exports of
-//! stacks that use every field the format has, with what its reader decodes
-//! from them, and `glue/test/pgil-parity.spec.ts` holds the TypeScript
-//! codec to both: the same structure out of the bytes, the same bytes back.
+//! The layer manifest as documents store it: this codec's exports of stacks
+//! that use every field the format has, kept as bytes. A change of the
+//! format shows here, and what is stored already must go on opening.
 //!
-//! `PAGED_WRITE_PGIL_FIXTURES=1` rewrites the file; without it the test
+//! `PAGED_WRITE_STORED_LAYERS=1` rewrites the file; without it the test
 //! fails when the file is not what this codec writes now.
 
 use std::sync::Arc;
@@ -35,11 +32,11 @@ use super::super::{
     BlendIf, BoundedMask, FillSource, Knockout, LayerGroup, LayerKind, LayerLocks, LayerMask,
     LayerStack, PatternFill, TypeSource, VectorMaskStart,
 };
-use super::{comp_flags, encode_mode_table, kind_code, smart_flags, vector_json, VERSION};
+use super::{kind_code, VERSION};
 use crate::color_mode::{ColorMode, DocMode, ModeTable};
 use crate::ingest::AdjustParams;
 use crate::masking::{PathAnchor, SubOp, SubPath};
-use crate::pixels::{LayerPixels, Pixels};
+use crate::pixels::Pixels;
 use crate::smart::{rect_quad, SmartFile, SmartFilterStack, VectorSource};
 use image_gpu::SelectionCoverage;
 use paged_model::RasterOp;
@@ -48,7 +45,7 @@ const W: u32 = 3;
 const H: u32 = 2;
 const FIXTURES: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../glue/test/fixtures/pgil-parity.json"
+    "/tests/fixtures/stored-layers.json"
 );
 
 fn px(w: u32, h: u32, f: impl Fn(u32) -> [u8; 4]) -> Arc<[u8]> {
@@ -169,9 +166,7 @@ fn layers() -> LayerStack {
     );
     s.add_adjustment_layer(
         "Ops",
-        crate::layers::AdjustmentOps {
-            ops: vec![RasterOp::Invert, RasterOp::exposure(0.5)],
-        },
+        crate::layers::AdjustmentOps::from(vec![RasterOp::Invert, RasterOp::exposure(0.5)]),
         None,
     );
 
@@ -345,279 +340,21 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-fn f(x: f32) -> Value {
-    json!(f64::from(x))
-}
-
-fn floats(v: &[f32]) -> Value {
-    Value::Array(v.iter().copied().map(f).collect())
-}
-
-fn rect(r: Region) -> Value {
-    json!({ "x": r.x, "y": r.y, "w": r.w, "h": r.h })
-}
-
-/// The buffer a layer's (or a comp entry's) pixels are stored as, and the
-/// rectangle they cover (`None`: the canvas).
-fn stored(p: &LayerPixels) -> (Arc<[u8]>, Option<Region>) {
-    match p.bounded() {
-        Some(b) => (b.px.raw_arc(), Some(b.rect)),
-        None => (p.raw_arc(), None),
-    }
-}
-
-fn depth(p: &LayerPixels) -> u8 {
-    super::depth_code(p.depth())
-}
-
-fn blend_if(b: Option<&BlendIf>) -> Value {
-    b.map_or(Value::Null, |b| json!(hex(&b.to_bytes())))
-}
-
-/// What this codec's reader decoded, field by field, in the TypeScript
-/// codec's terms (its `PgilStack`: buffers by content, f32 as their exact
-/// f64, the ext block's trailing bytes left out — the bytes check them).
-fn decoded(s: &LayerStack) -> Value {
-    let groups: Vec<Value> = s
-        .groups
-        .iter()
-        .map(|g| {
-            json!({
-                "id": g.id,
-                "name": g.name,
-                "visible": g.visible,
-                "opacity": f(g.opacity),
-                "blend": g.blend.id,
-                "passThrough": g.pass_through,
-                "parent": g.parent,
-                "maskEnabled": g.mask_enabled,
-                "mask": g.mask.as_ref().map(|m| hex(m.data())),
-                "color": g.color,
-            })
-        })
-        .collect();
-    let layers: Vec<Value> = s.layers.iter().map(layer).collect();
-    let comps: Vec<Value> = s
-        .comps
-        .iter()
-        .map(|c| {
-            let entries: Vec<Value> = c
-                .entries
-                .iter()
-                .map(|e| {
-                    let (pixels, r, d) = match &e.pixels {
-                        Some(p) => {
-                            let (b, r) = stored(p);
-                            (json!(hex(&b)), r, depth(p))
-                        }
-                        None => (Value::Null, None, 8),
-                    };
-                    json!({
-                        "id": e.id,
-                        "visible": e.visible,
-                        "pixels": pixels,
-                        "depth": d,
-                        "rect": r.map(rect),
-                        "appearance": e.appearance.as_ref().map(|a| json!({
-                            "opacity": f(a.opacity),
-                            "fillOpacity": f(a.fill_opacity),
-                            "blend": a.blend.id,
-                            "knockout": a.knockout.code(),
-                            "blendIf": blend_if(a.blend_if.as_deref()),
-                        })),
-                    })
-                })
-                .collect();
-            json!({ "id": c.id, "name": c.name, "flags": comp_flags(c), "entries": entries })
-        })
-        .collect();
-    let patterns: Vec<Value> = s
-        .styles
-        .patterns
-        .iter()
-        .map(|p| {
-            json!({
-                "name": p.name,
-                "width": p.width,
-                "height": p.height,
-                "scale": f(p.scale),
-                "angle": f(p.angle),
-                "tile": hex(&p.tile),
-            })
-        })
-        .collect();
-    let trailer = if s.masking.doc.is_empty() && s.workspace.is_empty() {
-        Value::Null
-    } else {
-        let channels: Vec<Value> = s
-            .masking
-            .doc
-            .channels
-            .iter()
-            .map(|c| json!({ "id": c.id, "name": c.name, "data": hex(c.data.data()) }))
-            .collect();
-        json!({ "channels": channels })
-    };
-    json!({
-        "version": VERSION,
-        "width": s.width,
-        "height": s.height,
-        "active": s.active,
-        "nextId": s.next_id,
-        "groups": groups,
-        "layers": layers,
-        "comps": comps,
-        "styles": {
-            "angle": f(s.styles.global_light.angle),
-            "altitude": f(s.styles.global_light.altitude),
-            "patterns": patterns,
-        },
-        "mode": {
-            "color": s.mode.mode.code(),
-            "profile": s.mode.profile.as_deref().map(hex),
-            "table": s.mode.table.as_deref().map(|t| hex(&encode_mode_table(t))),
-        },
-        "trailer": trailer,
-    })
-}
-
-fn layer(l: &super::super::Layer) -> Value {
-    let code = kind_code(&l.kind, VERSION);
-    let (pixels, r) = stored(&l.rgba);
-    let (mask, mask_rect) = match &l.mask {
-        Some(LayerMask::Canvas(c)) => (json!(hex(c.data())), Value::Null),
-        Some(LayerMask::Bounded(b)) => (
-            json!(hex(&b.data)),
-            json!({ "x": b.rect.x, "y": b.rect.y, "w": b.rect.w, "h": b.rect.h, "outside": b.outside }),
-        ),
-        None => (Value::Null, Value::Null),
-    };
-    let (mut adjust, mut typed, mut ops) = (Value::Null, Value::Null, Value::Null);
-    let (mut fill, mut smart, mut type_layer) = (Value::Null, Value::Null, Value::Null);
-    let kind = match &l.kind {
-        LayerKind::Pixels => "pixels",
-        LayerKind::Adjustment(a) => {
-            match code {
-                1 => adjust = floats(&a.to_chain().unwrap_or_default().to_wire()),
-                4 => {
-                    typed = json!({
-                        "kind": a.kind_name(),
-                        "values": floats(&a.values()),
-                        "blob": floats(a.blob().unwrap_or(&[])),
-                        "label": a.label(),
-                    })
-                }
-                _ => ops = json!(paged_model::image_adjust::adjustments_to_json(&a.ops)),
-            }
-            "adjustment"
-        }
-        LayerKind::Fill(fl) => {
-            let (tile, tw, th, name) = match &fl.source {
-                FillSource::Pattern(p) => (json!(hex(&p.tile)), p.width, p.height, p.name.as_str()),
-                _ => (Value::Null, 0, 0, ""),
-            };
-            fill = json!({
-                "kind": fl.source.kind_name(),
-                "values": floats(&fl.source.values()),
-                "tile": tile,
-                "tileWidth": tw,
-                "tileHeight": th,
-                "name": name,
-                "stale": fl.stale,
-            });
-            "fill"
-        }
-        LayerKind::Smart(src) => {
-            let filter_mask = src.filters.as_ref().and_then(|fs| fs.mask.as_ref()).map(|m| {
-                let (data, r, outside) = match m {
-                    LayerMask::Canvas(c) => (c.data().to_vec(), None, 0),
-                    LayerMask::Bounded(b) => (b.data.clone(), Some(b.rect), b.outside),
-                };
-                let (x, y, w, h) = r.map_or((-1, -1, 0, 0), |r| (r.x, r.y, r.w, r.h));
-                json!({ "data": hex(&data), "x": x, "y": y, "w": w, "h": h, "outside": outside })
-            });
-            smart = json!({
-                "width": src.width,
-                "height": src.height,
-                "scale": f(src.scale),
-                "source": hex(&src.rgba),
-                "ext": {
-                    "placement": src.placement.map(|q| q.to_vec()),
-                    "file": src.file.as_ref().map(|fl| json!({
-                        "bytes": hex(&fl.bytes),
-                        "name": fl.name,
-                        "type": u32::from_be_bytes(fl.file_type),
-                        "uuid": fl.uuid,
-                        "linked": fl.link.is_some(),
-                        "path": fl.link.as_deref().unwrap_or(""),
-                    })),
-                    "filters": src.filters.as_ref().map_or(String::new(), |fs| fs.to_json().to_string()),
-                    "filterMask": filter_mask,
-                    "vector": src.vector.as_deref().map(vector_json).unwrap_or_default(),
-                    "flags": smart_flags(src),
-                    "record": src.record.as_ref().map(|r| hex(&r.to_payload())),
-                },
-            });
-            "smart"
-        }
-        LayerKind::Type(t) => {
-            type_layer = json!({
-                "source": t.source.to_json(),
-                "psd": t.psd.as_deref().map(hex),
-                "stale": t.stale,
-            });
-            "type"
-        }
-    };
-    json!({
-        "id": l.id,
-        "name": l.name,
-        "visible": l.visible,
-        "locked": l.locked,
-        "opacity": f(l.opacity),
-        "blend": l.blend.id,
-        "clipped": l.clipped,
-        "group": l.group,
-        "maskEnabled": l.mask_enabled,
-        "kind": kind,
-        "kindCode": code,
-        "depth": depth(&l.rgba),
-        "pixels": hex(&pixels),
-        "rect": r.map(rect),
-        "blendGamma": f(l.blend_gamma.unwrap_or(0.0)),
-        "mask": mask,
-        "maskRect": mask_rect,
-        "adjust": adjust,
-        "typed": typed,
-        "ops": ops,
-        "fill": fill,
-        "smart": smart,
-        "type": type_layer,
-        "inks": l.ext.inks.0.as_ref().and_then(|k| k.stored(&l.rgba)).map(|b| hex(&b)),
-        "ext": {
-            "fillOpacity": f(l.ext.fill_opacity),
-            "knockout": l.ext.knockout.code(),
-            "locks": l.ext.locks.bits(),
-            "color": l.ext.color,
-            "link": l.ext.link,
-            "blendIf": blend_if(l.ext.blend_if.as_deref()),
-        },
-    })
-}
-
-/// Every fixture: this codec's export of the stack, and what its reader
-/// decodes from those bytes.
-fn fixtures() -> Value {
-    let stacks: [(&str, LayerStack); 6] = [
+fn stacks() -> [(&'static str, LayerStack); 6] {
+    [
         ("from-image", base()),
         ("layers", layers()),
         ("kinds", kinds()),
         ("document", document()),
         ("indexed", indexed()),
         ("float", float()),
-    ];
+    ]
+}
+
+/// Every stack as this codec stores it.
+fn fixtures() -> Value {
     let mut codes = std::collections::BTreeSet::new();
-    let list: Vec<Value> = stacks
+    let list: Vec<Value> = stacks()
         .iter()
         .map(|(name, s)| {
             let (manifest, buffers) = s.export();
@@ -629,7 +366,6 @@ fn fixtures() -> Value {
                 "name": name,
                 "manifest": hex(&manifest),
                 "buffers": buffers.iter().map(|b| hex(b)).collect::<Vec<_>>(),
-                "decoded": decoded(&back),
             })
         })
         .collect();
@@ -638,27 +374,70 @@ fn fixtures() -> Value {
         vec![0, 1, 2, 3, 4, 5, 6],
         "the fixtures store every layer kind code"
     );
-    json!({
-        "about": "Generated by modules/image/image-engine/src/layers/pgil_parity.rs (PAGED_WRITE_PGIL_FIXTURES=1): the engine's layer manifests and what its reader decodes from them. glue/test/pgil-parity.spec.ts holds the TypeScript codec to them.",
-        "version": VERSION,
-        "fixtures": list,
-    })
+    json!({ "version": VERSION, "stacks": list })
 }
 
 #[test]
 #[allow(non_snake_case)]
-fn the_typescript_codec_fixtures_are_what_this_codec_writes__feat__image_editor_layers() {
+fn the_stored_layers_are_what_this_codec_writes__feat__image_editor_layers() {
     // Compared as text: the file is exactly what this test writes.
     let now = serde_json::to_string_pretty(&fixtures()).expect("json") + "\n";
-    if std::env::var_os("PAGED_WRITE_PGIL_FIXTURES").is_some_and(|v| v == "1") {
+    if std::env::var_os("PAGED_WRITE_STORED_LAYERS").is_some_and(|v| v == "1") {
         std::fs::write(FIXTURES, now).expect("write the fixtures");
         return;
     }
     let committed = std::fs::read_to_string(FIXTURES)
-        .expect("the fixtures file (PAGED_WRITE_PGIL_FIXTURES=1 writes it)");
+        .expect("the fixtures file (PAGED_WRITE_STORED_LAYERS=1 writes it)");
     assert!(
         committed == now,
-        "glue/test/fixtures/pgil-parity.json is not what the layer manifest codec writes now: \
-         rerun this test with PAGED_WRITE_PGIL_FIXTURES=1 and run the glue's pgil-parity spec"
+        "tests/fixtures/stored-layers.json is not what the layer manifest codec writes now: \
+         rerun this test with PAGED_WRITE_STORED_LAYERS=1, and raise VERSION if an older \
+         reader could not open it"
     );
+}
+
+/// A quarter turn and its reverse, or a flip twice, bring every layer and
+/// mask back, at every depth; the comps lose their recorded positions and
+/// keep the rest.
+#[test]
+#[allow(non_snake_case)]
+fn a_canvas_operation_and_its_reverse_keep_every_layer__feat__image_editor_layers() {
+    use super::super::CanvasOp::{FlipHorizontal, FlipVertical, Rotate180, RotateCcw, RotateCw};
+    let every = [
+        (RotateCw, RotateCcw),
+        (Rotate180, Rotate180),
+        (FlipHorizontal, FlipHorizontal),
+        (FlipVertical, FlipVertical),
+    ];
+    for (name, stack) in stacks() {
+        for (op, back) in every {
+            let mut s = stack.fork();
+            if s.transform_canvas(op).is_err() {
+                // An operation the stack cannot follow changes nothing.
+                assert_eq!(s.export().0, stack.export().0, "{name}: {op:?}");
+                continue;
+            }
+            assert!(s
+                .comps
+                .iter()
+                .flat_map(|c| &c.entries)
+                .all(|e| e.pixels.is_none()));
+            s.transform_canvas(back).expect("the reverse");
+            for (was, is) in stack.layers.iter().zip(&s.layers) {
+                let at = format!("{name}: {op:?} on {}", was.name);
+                assert_eq!(was.rgba.depth(), is.rgba.depth(), "{at}");
+                let canvas = |l: &super::super::Layer| {
+                    let whole = l.rgba.bounded().map(|b| b.expand().raw_arc());
+                    whole.unwrap_or_else(|| l.rgba.raw_arc())
+                };
+                assert_eq!(canvas(was), canvas(is), "{at}");
+                let mask = |l: &super::super::Layer| l.mask.as_ref().map(|m| m.to_canvas());
+                let same = match (mask(was), mask(is)) {
+                    (Some(a), Some(b)) => a.data() == b.data(),
+                    (a, b) => a.is_none() && b.is_none(),
+                };
+                assert!(same, "{at}: its mask");
+            }
+        }
+    }
 }

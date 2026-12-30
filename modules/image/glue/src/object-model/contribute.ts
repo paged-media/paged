@@ -20,28 +20,27 @@ import type {
   ValueType,
 } from "@paged-media/plugin-api";
 
+import { base64ToBytes } from "@paged-media/helpers";
+
 import { bootEngine } from "../engine";
+import type { ObjectEngine } from "../object-engine";
 import {
   createImageObjects,
+  type ImageObjects,
+  type SelectionFollow,
+  type SelectionSource,
+} from "./image-objects";
+import {
+  ANCHORS,
   FILTER_FIELDS,
   KIND_CONTENT,
   KIND_PREFIX,
   KIND_ROWS,
   KIND_TITLES,
-  parseImageAddress,
-  imageAddress,
-  layerAddress,
-  type ImageCodec,
+  QUARTER_TURNS,
   type ImageKind,
-  type ImageObjects,
-  type SelectionFollow,
-  type SelectionSource,
-} from "./image-objects";
-import { ANCHORS, QUARTER_OPS } from "./canvas-ops";
+} from "./kinds";
 import { IMAGE_TEMPLATE_FIELDS, imageTemplateFields } from "./template-fields";
-
-/** A native handler's answer "no target named: run the interactive twin". */
-const INTERACTIVE = Symbol("interactive");
 
 /** Interactive twins that work with no image open (they open one). */
 const STARTS_A_SESSION = new Set(["media.paged.image.command.openImage"]);
@@ -79,15 +78,7 @@ export const TYPED_ARGS: Record<string, { args: ValueType; title?: string }> = {
     args: { kind: "struct", fields: { layer: LAYER_REF } },
   },
   ...Object.fromEntries(
-    (
-      [
-        "rotateCw",
-        "rotateCcw",
-        "rotate180",
-        "flipHorizontal",
-        "flipVertical",
-      ] as const
-    ).map((suffix) => [
+    QUARTER_TURNS.map((suffix) => [
       `media.paged.image.command.${suffix}`,
       {
         args: {
@@ -143,181 +134,56 @@ export const TYPED_ARGS: Record<string, { args: ValueType; title?: string }> = {
   },
 };
 
-/** The CPU codec over the engine wasm (booted once; no GPU requested). */
-export function engineCodec(): () => Promise<ImageCodec> {
-  let booted: Promise<ImageCodec> | null = null;
-  return () =>
-    (booted ??= bootEngine().then((e) => ({
-      decode(bytes: Uint8Array) {
-        const d = e.decode(bytes);
-        try {
-          return {
-            width: d.width,
-            height: d.height,
-            rgba: e.tile(d.handle, 0, 0, d.width, d.height),
-          };
-        } finally {
-          e.freeImage(d.handle);
-        }
-      },
-      encodePng: (rgba: Uint8Array, width: number, height: number) =>
-        e.encode(rgba, width, height, "png"),
-      // The GPU when this realm's engine has a device (the editor's
-      // session requested one); the CPU twins otherwise (ADR 465).
-      async filterRegion(rgba, width, height, wire, rect, mask) {
-        const gpu = e.gpuReady();
-        return {
-          rgba: await e.filterRegion(rgba, width, height, wire, rect, mask),
-          gpu,
-        };
-      },
-    })));
-}
-
 const fail = (r: { applied: boolean; reason?: string; code?: string }) => {
   if (!r.applied)
     throw new Error(`${r.code ?? "failed"}: ${r.reason ?? "not applied"}`);
   return r;
 };
 
-function nativeHandlers(
-  codec: () => Promise<ImageCodec>,
-): Record<string, TypedCommandContribution["handler"]> {
-  const frameOf = (layer: string) => {
-    const a = parseImageAddress(layer);
-    if (!a || a.kind !== "layer")
-      throw new Error(`invalidValue: ${layer} is not a paged.image layer`);
-    return a.frameId;
-  };
-  return {
-    "media.paged.image.command.addLayer": async ({ objects }, args) => {
-      const { image, name } = args as { image: string; name: string };
-      return fail(
-        await objects.batch([
-          { op: "create", kind: q("layer"), within: image, props: { name } },
-        ]),
-      );
-    },
-    "media.paged.image.command.addLayerMask": async ({ objects }, args) => {
-      const { layer } = args as { layer: string };
-      frameOf(layer);
-      return fail(
-        await objects.batch([{ op: "create", kind: q("mask"), within: layer }]),
-      );
-    },
-    "media.paged.image.command.addLayerMaskHideAll": async (
-      { objects },
-      args,
-    ) => {
-      const { layer } = args as { layer: string };
-      const image = imageAddress(frameOf(layer));
-      const [w, h] = await Promise.all([
-        objects.get(image, "width"),
-        objects.get(image, "height"),
-      ]);
-      if (w.kind !== "value" || h.kind !== "value")
-        throw new Error(`unknownAddress: ${image}`);
-      const [W, H] = [w.value as number, h.value as number];
-      const black = new Uint8Array(W * H * 4);
-      for (let i = 3; i < black.length; i += 4) black[i] = 255;
-      const png = (await codec()).encodePng(black, W, H);
-      const mask = layer.replace(`${KIND_PREFIX}layer/`, `${KIND_PREFIX}mask/`);
-      return fail(
-        await objects.batch([
-          { op: "create", kind: q("mask"), within: layer },
-          { op: "set", address: mask, path: "content", value: png },
-        ]),
-      );
-    },
-    "media.paged.image.command.convertLayerToSmart": async (
-      { objects },
-      args,
-    ) => {
-      const { layer } = args as { layer: string };
-      frameOf(layer);
-      return fail(
-        await objects.batch([
-          { op: "create", kind: q("smartObject"), within: layer },
-        ]),
-      );
-    },
-    ...Object.fromEntries(
-      QUARTER_OPS.map((op) => [
-        `media.paged.image.command.${op}`,
-        async (
-          { objects }: { objects: ObjectsSurface },
-          args: unknown,
-        ): Promise<unknown> => {
-          const { image } = args as { image?: string };
-          if (image === undefined) return INTERACTIVE;
-          return fail(await objects.set(image, "transform", op));
-        },
-      ]),
-    ),
-    "media.paged.image.command.cropImage": async ({ objects }, args) => {
-      const { image, bounds } = args as { image: string; bounds: number[] };
-      return fail(await objects.set(image, "crop", bounds));
-    },
-    "media.paged.image.command.canvasSize": async ({ objects }, args) => {
-      const { image, ...size } = args as {
-        image: string;
-        width: number;
-        height: number;
-        anchor: string;
-      };
-      return fail(await objects.set(image, "canvasSize", size));
-    },
-    "media.paged.image.command.applyAdjustment": async ({ objects }, args) => {
-      const { image, name, params } = args as {
-        image: string;
-        name?: string;
-        params: Record<string, unknown>;
-      };
-      const a = parseImageAddress(image);
-      if (!a || a.kind !== "image")
-        throw new Error(`invalidValue: ${image} is not a paged.image image`);
-      const ops: ObjectOp[] = [
-        { op: "create", kind: q("adjustment"), within: image, props: params },
-      ];
-      if (name !== undefined) {
-        const next = await objects.get(image, "nextLayerId");
-        if (next.kind !== "value") throw new Error(`unknownAddress: ${image}`);
-        ops.push({
-          op: "set",
-          address: layerAddress("layer", a.frameId, next.value as number),
-          path: "name",
-          value: name,
-        });
-      }
-      return fail(await objects.batch(ops));
-    },
-    "media.paged.image.command.filterRegion": async ({ objects }, args) => {
-      const { layer, ...filter } = args as {
-        layer: string;
-        params: Record<string, unknown>;
-      };
-      frameOf(layer);
-      return fail(await objects.set(layer, "filter", filter));
-    },
-    "media.paged.image.command.replaceLayerPixels": async (
-      { objects },
-      args,
-    ) => {
-      const { layer, source } = args as { layer: string; source: string };
-      return fail(await objects.set(layer, "pixelSource", source));
-    },
-  };
+/** What the engine says of a command's arguments, a refusal under its code. */
+const said = <T>(ask: () => T): T => {
+  try {
+    return ask();
+  } catch (e) {
+    throw new Error(`invalidValue: ${(e as Error).message}`);
+  }
+};
+
+/** Run a typed command that names what it changes: the engine says which
+ *  object operations it is (ADR 497). Null when it names nothing, and acts
+ *  on the image open in the editor. */
+async function runTargeted(
+  engine: () => Promise<ObjectEngine>,
+  objects: ObjectsSurface,
+  id: string,
+  args: unknown,
+): Promise<unknown> {
+  const e = await engine();
+  const facts = { width: 0, height: 0, nextLayerId: 0 };
+  const image = said(() => e.commandAsks(id, args));
+  if (image !== null)
+    for (const path of ["width", "height", "nextLayerId"] as const) {
+      const got = await objects.get(image, path);
+      if (got.kind !== "value") throw new Error(`unknownAddress: ${image}`);
+      facts[path] = got.value as number;
+    }
+  const ops = said(() => e.commandOps(id, args, facts));
+  if (!ops) return null;
+  // The registry takes a kind's `content` as bytes.
+  for (const op of ops)
+    if (op.path === "content" && typeof op.value === "string")
+      op.value = base64ToBytes(op.value);
+  return fail(await objects.batch(ops as unknown as ObjectOp[]));
 }
 
 /** The typed commands: one twin per untyped command, plus the new ones. */
 export function typedCommands(
   untyped: readonly UntypedCommand[],
-  codec: () => Promise<ImageCodec>,
+  engine: () => Promise<ObjectEngine>,
   /** Whether an image is open in the editor's session (the interactive
    *  twins act on it). Headless, nothing is: they refuse. */
   live: () => boolean = () => true,
 ): TypedCommandContribution[] {
-  const native = nativeHandlers(codec);
   const out: TypedCommandContribution[] = untyped.map((c) => {
     // The interactive twin: the same action on the image in the edit
     // context. It returns nothing; its effect is the session's. With no
@@ -331,16 +197,13 @@ export function typedCommands(
       c.handler(null, undefined);
       return null;
     };
-    const own = native[c.id];
     return {
       id: c.id,
       title: c.title,
       args: TYPED_ARGS[c.id]?.args ?? NO_ARGS,
-      handler: own
-        ? async (ctx, args) => {
-            const r = await own(ctx, args);
-            return r === INTERACTIVE ? interactive() : r;
-          }
+      handler: TYPED_ARGS[c.id]
+        ? async ({ objects }, args) =>
+            (await runTargeted(engine, objects, c.id, args)) ?? interactive()
         : interactive,
     };
   });
@@ -350,7 +213,7 @@ export function typedCommands(
       id,
       title: spec.title ?? id,
       args: spec.args,
-      handler: native[id]!,
+      handler: ({ objects }, args) => runTargeted(engine, objects, id, args),
     });
   }
   return out;
@@ -358,7 +221,7 @@ export function typedCommands(
 
 /** The interactive twins that also take a target and then run headless. */
 const TARGETED = new Set(
-  QUARTER_OPS.map((op) => `media.paged.image.command.${op}`),
+  QUARTER_TURNS.map((op) => `media.paged.image.command.${op}`),
 );
 
 /** `contributes.objectModel` as the manifest declares it (the kinds'
@@ -394,16 +257,16 @@ export { KIND_CONTENT };
 export function contributeImageObjectModel(
   host: BundleHost,
   untyped: readonly UntypedCommand[],
-  codec: () => Promise<ImageCodec> = engineCodec(),
+  engine: () => Promise<ObjectEngine> = bootEngine,
   live?: () => boolean,
   selection?: SelectionSource,
   selectionFollow?: SelectionFollow,
 ): { handle: ObjectModelHandle; objects: ImageObjects } {
-  const objects = createImageObjects(host, codec, selection, selectionFollow);
+  const objects = createImageObjects(host, engine, selection, selectionFollow);
   const handle = host.contribute.objectModel({
     kinds: objects.kinds,
     batch: objects.batch,
-    commands: typedCommands(untyped, codec, live),
+    commands: typedCommands(untyped, engine, live),
     templateFields: imageTemplateFields(),
   });
   return {

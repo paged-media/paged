@@ -104,6 +104,6 @@
       "kind": "bool"
     },
     "access": "readOnly",
-    "summary": "The frame still shows an older composite: this stack needs a GPU realm to bake."
+    "summary": "The frame still shows an older composite: a revision of an earlier version, which the editor finishes when the frame opens there."
   }
 ]

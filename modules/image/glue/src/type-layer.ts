@@ -62,34 +62,6 @@ export type TypeTransform = [number, number, number, number];
 
 const UPRIGHT: TypeTransform = [1, 0, 0, 1];
 
-/** `src` after the canvas was turned, mirrored or moved by whole pixels
- *  under it; `point` says where a canvas point lands (image-js
- *  `TypeSource::mapped`, which the resampling operations take too). */
-export function mapTypeSource(
-  src: TypeSource,
-  point: (x: number, y: number) => [number, number],
-): TypeSource {
-  const { x, y } = src.frame;
-  const [ox, oy] = point(x, y);
-  const [ax, ay] = point(x + 1, y);
-  const [bx, by] = point(x, y + 1);
-  const e = [ax - ox, ay - oy, bx - ox, by - oy].map(Math.round);
-  const m = src.transform ?? UPRIGHT;
-  const transform: TypeTransform = [
-    e[0]! * m[0] + e[2]! * m[1] + 0,
-    e[1]! * m[0] + e[3]! * m[1] + 0,
-    e[0]! * m[2] + e[2]! * m[3] + 0,
-    e[1]! * m[2] + e[3]! * m[3] + 0,
-  ];
-  const { transform: _, ...rest } = src;
-  const upright = transform.every((v, i) => v === UPRIGHT[i]);
-  return {
-    ...rest,
-    frame: { ...src.frame, x: ox, y: oy },
-    ...(upright ? {} : { transform }),
-  };
-}
-
 /** The text's own upright point under canvas point `(x, y)`. */
 function uprightPoint(src: TypeSource, x: number, y: number): [number, number] {
   const [xx, xy, yx, yy] = src.transform ?? UPRIGHT;

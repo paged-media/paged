@@ -16,7 +16,38 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The module's object model without a document: what an address's path
-//! means on the image module's own data.
+//! The module's object model on its own data (image ADR 497): what an
+//! address's path reads and writes in a frame's image, the revisions a
+//! document stores of it, and the typed commands as operations. The editor's
+//! bundle reaches it through the wasm, the native host directly; neither
+//! holds a rule of its own.
 
 pub mod adjust_rows;
+mod canvas;
+pub mod commands;
+mod edit;
+mod filter;
+mod frame;
+mod read;
+pub mod record;
+mod selection;
+mod source;
+
+pub use canvas::QUARTER_TURNS;
+pub use edit::{Kind, ObjectOp};
+pub use filter::GivenSelection;
+pub use frame::{Frame, Plan, StoredRevision, NEEDS_A_DEVICE};
+pub use read::Read;
+pub use selection::Selection;
+pub use source::Blobs;
+
+use crate::ingest::IngestError;
+
+/// The engine's reason, without the stage it comes from.
+fn why(e: IngestError) -> String {
+    match e {
+        IngestError::Decode(why) | IngestError::Unsupported(why) | IngestError::Pipeline(why) => {
+            why
+        }
+    }
+}

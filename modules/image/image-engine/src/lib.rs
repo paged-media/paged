@@ -62,6 +62,7 @@ pub mod masking;
 pub mod mip;
 pub mod object;
 pub mod orient;
+pub mod output;
 #[cfg(test)]
 mod own_space_tests;
 pub mod patchmatch;
