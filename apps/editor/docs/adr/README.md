@@ -29,7 +29,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [205](205-client-packaged-as-write-sdk.md) | The editor's wasm client is packaged as the write SDK | Accepted, recorded retroactively 2026-10-02; amended by PM-0008 (2026-10-18) |
 | [206](206-package-layering-lint-zones.md) | Package layering is enforced by lint zones that have their own tests | Accepted, recorded retroactively 2026-10-02 |
 | [207](207-honest-seams.md) | Unbacked UI ships as a visible, inert seam | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1208; 2026-12-18 by 1255: planned tools leave the rail for All tools) |
-| [208](208-tools-are-data-plus-gesture-handler.md) | Tools are data plus a gesture handler | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-18) |
+| [208](208-tools-are-data-plus-gesture-handler.md) | Tools are data plus a gesture handler | Accepted, recorded retroactively 2026-10-02 (amended 2026-10-18, 2026-12-18, 2026-12-30: a tool that throws is dropped, not the editor) |
 | [209](209-command-is-the-action-primitive.md) | The command is the single action primitive | Accepted, recorded retroactively 2026-10-02 |
 | [210](210-design-token-bridge.md) | One token file bridges the brand system to the UI substrate | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-13 by 1209; 2026-12-17 by 1248: blue interface accent, Direct Layout roles, System theme) |
 | [211](211-no-backend.md) | The editor has no backend: documents are local files | Accepted, recorded retroactively 2026-10-02 |
@@ -93,7 +93,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [275](275-features-gate-what-is-offered.md) | Features gate what is offered, over surface ids | Accepted 2026-10-22 |
 | [276](276-filling-a-template.md) | Filling a template | Accepted 2026-10-22 (amended 2026-12-17 by 1253: jobs, the preview on a copy) |
 | [277](277-the-editor-mounts-as-an-instance.md) | The editor mounts as an instance | Accepted 2026-10-23 |
-| [281](281-the-canvas-mounts-frame-surfaces.md) | The canvas mounts a bundle's frame surface over the active frame | Accepted 2026-10-22 (amended 2026-11-13 by 1214) |
+| [281](281-the-canvas-mounts-frame-surfaces.md) | The canvas mounts a bundle's frame surface over the active frame | Accepted 2026-10-22 (amended 2026-11-13 by 1214; 2026-12-30) |
 | [282](282-enter-enters-owned-content.md) | Enter enters the content a plugin owns | Accepted 2026-10-23 (amended 2026-11-13 by 1201 and 1215) |
 | [283](283-a-frame-surface-goes-full-screen.md) | A frame surface goes full screen through a chrome override | Accepted 2026-10-23 |
 | [284](284-the-breadcrumb-stays-under-the-title-bar.md) | The edit-context breadcrumb stays under the title bar; full screen carries its own | Accepted 2026-10-24 (amended 2026-11-13 by 1215) |
@@ -114,7 +114,7 @@ and 024 predate that scheme and keep their numbers. Records 200–217 were writt
 | [303](303-find-and-replace.md) | Find & Replace | Accepted 2026-10-25; amended 2026-12-17 (Go to page reads the printed label, by section; ADR 1248) |
 | [304](304-a-module-presentation-fills-the-screen.md) | A module's presentation fills the screen | Accepted 2026-10-25 |
 | [305](305-the-audience-gets-a-window-of-its-own.md) | The audience gets a window of its own | Accepted 2026-10-25 |
-| [306](306-module-views-replace-the-canvas.md) | Module views replace the canvas | Accepted 2026-10-25 |
+| [306](306-module-views-replace-the-canvas.md) | Module views replace the canvas | Accepted 2026-10-25 (amended 2026-12-30) |
 | [307](307-the-slide-profile.md) | The slide profile: PowerPoint's Normal view and its keys | Accepted 2026-10-25 |
 | [308](308-video-export-runner.md) | Video export runner: the show drawn offline, WebCodecs, an MP4 muxer, progress and Cancel | Accepted 2026-10-28 |
 | [309](309-effects-transparency-and-appearance-panels.md) | The Effects, Transparency and Appearance panels and the Effect menu: kinds from core's catalog, the mask's options and Clip, every edit context | Accepted 2026-10-29 |

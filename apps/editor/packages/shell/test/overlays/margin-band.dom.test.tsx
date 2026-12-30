@@ -23,7 +23,7 @@
 // mutation moves the text; emphasised while the caret touches the anchor.
 
 import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import type {
   CanvasClient,
@@ -237,6 +237,44 @@ describe("the margin band", () => {
     expect(
       view.container.querySelector('[data-test-balloon="c1"]')!.textContent,
     ).toBe("c1*");
+  });
+
+  test("a band whose balloon throws is gone, by its name and once; the other band stays", async () => {
+    const quiet = spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const { view, registries } = await mount();
+      const band = (id: string, render: () => React.ReactNode) =>
+        registries.marginBands.register({
+          id,
+          scope: { editContext: "wordDocument" },
+          items: () =>
+            [1, 2].map((n) => ({
+              id: `${id}-${n}`,
+              anchor: { storyId: "s", start: n, end: n + 1 },
+            })),
+          onDidChange: () => ({ dispose() {} }),
+          render,
+        });
+      await act(async () => {
+        band("com.example.notes.band", () => {
+          throw new TypeError("no author");
+        });
+        band("media.paged.test.markup", () => <span>ok</span>);
+      });
+      await act(async () => {});
+      expect(
+        [...view.container.querySelectorAll("[data-margin-balloon]")].map((b) =>
+          b.getAttribute("data-margin-balloon"),
+        ),
+      ).toEqual(["media.paged.test.markup-1", "media.paged.test.markup-2"]);
+      expect(
+        quiet.mock.calls
+          .map((c: unknown[]) => String(c[0]))
+          .filter((line: string) => line.includes("caught:")),
+      ).toEqual(["[balloon:com.example.notes.band] caught:"]);
+    } finally {
+      quiet.mockRestore();
+    }
   });
 
   test("shows nothing for another context", async () => {

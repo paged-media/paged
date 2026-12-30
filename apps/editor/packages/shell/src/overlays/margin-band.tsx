@@ -40,6 +40,7 @@ import type {
 import { onDocumentChange } from "@paged-media/client";
 import type * as Api from "@paged-media/plugin-api";
 
+import { ContributionErrorBoundary } from "../chrome/ContainedError";
 import {
   pageNeighbours,
   spreadOnCanvas,
@@ -389,77 +390,84 @@ export function MarginBandView(
     });
   }
   const tops = layoutBalloons(inputs, gapPt);
+  const balloon = (it: BandItem) => {
+    const anchor = anchors.get(it.key);
+    const top = tops.get(it.key);
+    const pr = anchor
+      ? props.pageRects.get(anchor.pageId as Api.PageId)
+      : undefined;
+    const place = anchor ? places.get(anchor.pageId) : undefined;
+    if (!anchor || top === undefined || !pr || !place) return null;
+    const widthPx = it.band.width ?? BALLOON_WIDTH_PX;
+    const off = columns.get(it.band.id) ?? gapPt;
+    const onLeft = place.side === "left";
+    // The last place on screen on its side, in page space.
+    const minX = (BALLOON_GAP_PX - props.camera.tx) * inv;
+    const maxX =
+      viewWidthPx === null
+        ? Infinity
+        : (viewWidthPx - widthPx - BALLOON_GAP_PX - props.camera.tx) * inv;
+    const widthPt = widthPx * inv;
+    const bx = onLeft
+      ? Math.min(
+          pr.x + pr.w - widthPt,
+          viewWidthPx === null
+            ? place.edgePt - off - widthPt
+            : Math.max(place.edgePt - off - widthPt, minX),
+        )
+      : Math.max(pr.x, Math.min(place.edgePt + off, maxX));
+    const by = top;
+    const hPx = heights.get(it.key) ?? BALLOON_HEIGHT_PX;
+    const ax = pr.x + anchor.leftPt + (onLeft ? 0 : anchor.widthPt);
+    const ay = pr.y + anchor.topPt + anchor.heightPt;
+    const active = anchorTouched(contentSelection, it.item.anchor);
+    const color = it.item.color ?? "var(--overlay-selection)";
+    return (
+      <g key={it.key}>
+        <polyline
+          points={`${ax},${ay} ${place.edgePt},${ay} ${onLeft ? bx + widthPt : bx},${by + 10 * inv}`}
+          fill="none"
+          stroke={color}
+          strokeWidth={(active ? 1.5 : 1) * inv}
+          strokeDasharray={active ? undefined : `${2 * inv} ${2 * inv}`}
+          pointerEvents="none"
+          data-margin-leader={it.item.id}
+        />
+        <foreignObject
+          x={bx}
+          y={by}
+          width={widthPt}
+          height={(hPx + 2) * inv}
+          pointerEvents="auto"
+        >
+          <div
+            style={{
+              transform: `scale(${inv})`,
+              transformOrigin: "0 0",
+              width: widthPx,
+            }}
+          >
+            <Balloon
+              entry={it}
+              editContext={editContext}
+              active={active}
+              widthPx={widthPx}
+              onHeight={onHeight}
+            />
+          </div>
+        </foreignObject>
+      </g>
+    );
+  };
   return (
     <g ref={groupRef} data-margin-band={editContext}>
-      {items.map((it) => {
-        const anchor = anchors.get(it.key);
-        const top = tops.get(it.key);
-        const pr = anchor
-          ? props.pageRects.get(anchor.pageId as Api.PageId)
-          : undefined;
-        const place = anchor ? places.get(anchor.pageId) : undefined;
-        if (!anchor || top === undefined || !pr || !place) return null;
-        const widthPx = it.band.width ?? BALLOON_WIDTH_PX;
-        const off = columns.get(it.band.id) ?? gapPt;
-        const onLeft = place.side === "left";
-        // The last place on screen on its side, in page space.
-        const minX = (BALLOON_GAP_PX - props.camera.tx) * inv;
-        const maxX =
-          viewWidthPx === null
-            ? Infinity
-            : (viewWidthPx - widthPx - BALLOON_GAP_PX - props.camera.tx) * inv;
-        const widthPt = widthPx * inv;
-        const bx = onLeft
-          ? Math.min(
-              pr.x + pr.w - widthPt,
-              viewWidthPx === null
-                ? place.edgePt - off - widthPt
-                : Math.max(place.edgePt - off - widthPt, minX),
-            )
-          : Math.max(pr.x, Math.min(place.edgePt + off, maxX));
-        const by = top;
-        const hPx = heights.get(it.key) ?? BALLOON_HEIGHT_PX;
-        const ax = pr.x + anchor.leftPt + (onLeft ? 0 : anchor.widthPt);
-        const ay = pr.y + anchor.topPt + anchor.heightPt;
-        const active = anchorTouched(contentSelection, it.item.anchor);
-        const color = it.item.color ?? "var(--overlay-selection)";
-        return (
-          <g key={it.key}>
-            <polyline
-              points={`${ax},${ay} ${place.edgePt},${ay} ${onLeft ? bx + widthPt : bx},${by + 10 * inv}`}
-              fill="none"
-              stroke={color}
-              strokeWidth={(active ? 1.5 : 1) * inv}
-              strokeDasharray={active ? undefined : `${2 * inv} ${2 * inv}`}
-              pointerEvents="none"
-              data-margin-leader={it.item.id}
-            />
-            <foreignObject
-              x={bx}
-              y={by}
-              width={widthPt}
-              height={(hPx + 2) * inv}
-              pointerEvents="auto"
-            >
-              <div
-                style={{
-                  transform: `scale(${inv})`,
-                  transformOrigin: "0 0",
-                  width: widthPx,
-                }}
-              >
-                <Balloon
-                  entry={it}
-                  editContext={editContext}
-                  active={active}
-                  widthPx={widthPx}
-                  onHeight={onHeight}
-                />
-              </div>
-            </foreignObject>
-          </g>
-        );
-      })}
+      {/* A band is one contribution: one whose balloon throws is gone with
+          all of them, said once, and the other bands stay. */}
+      {bands.map((band) => (
+        <ContributionErrorBoundary key={band.id} part="balloon" id={band.id}>
+          {items.filter((it) => it.band.id === band.id).map(balloon)}
+        </ContributionErrorBoundary>
+      ))}
     </g>
   );
 }

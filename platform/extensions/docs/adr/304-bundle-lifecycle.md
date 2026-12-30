@@ -150,6 +150,10 @@ was switched off. What changed:
   (`packages/plugin-sdk/test/api-range.spec.ts`; [ADR 303](303-manifest-schema.md)). A range the
   host cannot read used to pass `validate` and fail at load.
 
+What a loaded plug-in throws later, from a tool, an overlay, a view or a frame surface, is the
+editor's to contain (editor ADR 208, amendment 2026-12-30): that part goes, and the plug-in's
+other parts stay.
+
 Pinned by `packages/plugin-sdk/test/load-and-dispose.spec.ts`. Known limit: with several documents
 open, the editor's sink files a bundle's rows under the document on screen, so rows set while
 another document was shown go when that document closes, not with the bundle.

@@ -118,3 +118,35 @@ synchronous factory.
 - `@paged-media/tools` re-exports no handler module, because a module re-exported by a barrel
   that loads with the page is counted as loaded with it. Tests and hosts that drive a handler
   by hand import it from `@paged-media/tools/handlers`.
+
+## Amendment, 2026-12-30: a tool that throws is dropped, not the editor
+
+A handler is a tool's own code, and most calls into it come from an effect (the swap when the
+tool changes, a document that comes on screen). An exception there reached the shell's root error
+boundary: one plug-in's `gesture()`, `onActivate` or `onDeactivate` replaced the whole editor, and
+the open document with it, by the crash screen. A throw from a pointer or key callback did not
+(React reports an event handler's error and carries on), but the broken tool stayed in hand and
+threw again on every move.
+
+- **The gesture spine runs every handler call under one guard** (`run`, `putDown` in
+  `packages/shell/src/tools/gesture-spine.ts`), a lazy handler's late replay included. A tool that
+  throws is unmounted. A drag it had begun is cancelled the way Escape cancels one, so nothing is
+  committed, and it is put down once; what it throws then is ignored. The tool the user picked is
+  in hand although the one before it threw on leaving.
+- **Another tool takes its place** (`useGestureSpine.ts`): a held key's tool is popped, a picked
+  one gives way to the tool the editor starts on (`startToolOf`). That tool is not tried again if
+  it is the one that failed, so nothing loops.
+- **It is said once**: `reportToolFailure` (`packages/shell/src/chrome/ContainedError.tsx`) writes
+  the tool's id and the error to the console, the id and the error's kind to the journal
+  (`shell.panel.crash`), and names the tool in a notice that Problems keeps. Picking the tool again
+  tries again.
+- **What a plug-in draws has the same net.** `ContributionErrorBoundary` stands around each
+  overlay, each margin band ([ADR 300](300-markup-margin-band.md)) and each frame surface and its
+  bar ([ADR 281](281-the-canvas-mounts-frame-surfaces.md)): the one that throws disappears, the
+  rest stays, and the notice offers "Try again". A module view has its notice in its own place
+  ([ADR 306](306-module-views-replace-the-canvas.md)).
+
+Proven by `packages/shell/test/tools/gesture-containment.test.ts` and, on the mounted editor,
+`apps/canvas/test/tools/contained-plugins.dom.test.tsx`. This contains accidents. It is no
+isolation: a plug-in runs in the editor's realm (extensions ADR 319), and one that never returns
+still stops the page.

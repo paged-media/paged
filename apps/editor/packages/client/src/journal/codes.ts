@@ -202,7 +202,7 @@ export const CODES: Readonly<Record<string, CodeSpec>> = {
     data: ["n", "avgMs", "maxMs"],
   },
   "shell.panel.crash": {
-    text: "A React subtree threw and was replaced by the error boundary",
+    text: "A part of the editor threw and was replaced or taken away (label says which)",
     policy: ALWAYS,
     data: ["label", "error"],
     severity: "error",

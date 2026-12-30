@@ -196,7 +196,10 @@ application on the main thread; no bundle is discovered or loaded from a URL at 
   still fit the published contract.
 - Each load is wrapped by `apps/canvas/src/plugins/plugin-load-guard.ts`: a bundle that throws
   during activation (the SDK's loader answers a handle that is not active) is reported to the
-  journal, the Problems panel and one notice, and the rest load.
+  journal, the Problems panel and one notice, and the rest load. What a loaded bundle throws
+  later is contained where it stands: a panel, a tool, an overlay, a frame surface or a module
+  view that fails goes, and the rest of the editor stays
+  ([ADR 208](adr/208-tools-are-data-plus-gesture-handler.md), amendment of 2026-12-30).
 - The worker backend resolves a bundle's declared module path only from a table the editor
   ships; the table has one entry, the image plugin's decode worker.
 - Every bundle, the contract and the engine's wasm packages are workspace packages

@@ -46,3 +46,11 @@ through the exit resolver (`leave("click-outside")`), not a plain commit; the se
 away leaves it the same way (`leaveAll("selection-change")`), and only when the selection lies
 outside the context's scope. A dirty context whose module asks to be asked puts up the resolve
 prompt instead.
+
+## Amendment 2026-12-30: a surface that throws
+
+The surface and its bar each stand inside an error net (`ContributionErrorBoundary`, amendment of
+the same date to [ADR 208](208-tools-are-data-plus-gesture-handler.md)). A surface that throws is
+gone with the box the host gave it, so presses reach the canvas and the frame again; full screen
+ends with it. The context stays entered, the bar stays, and the notice's "Try again" draws the
+surface anew.
