@@ -16,6 +16,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 paged-ooxml = { path = "../../../platform/shared/ooxml", features = ["deflate-flate2", "serde"] }
+paged-module-model.workspace = true
 pptx-core.workspace = true
 pptx-import.workspace = true
 base64.workspace = true

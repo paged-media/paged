@@ -28,7 +28,7 @@
 // boot says so.
 
 import type { LossEntry } from "@paged-media/plugin-api";
-import { bytesToBase64 } from "@paged-media/helpers";
+import { bytesToBase64, type ModelCall } from "@paged-media/helpers";
 import {
   wasmBindgenModule,
   type WasmBindgenGlue,
@@ -351,7 +351,7 @@ export interface SlideWasmModule extends WasmBindgenGlue {
   importPptx(bytes: Uint8Array, name: string): WasmImported;
   live(request: string): string;
   readThemes(bytes: Uint8Array): string;
-  model(request: string): string;
+  ModelCall: new () => ModelCall;
   anim(request: string): string;
   AnimPlayer: new (input: string) => WasmAnimPlayer;
   embeddedFonts(deck: Uint8Array): WasmDeckFonts;
@@ -415,9 +415,9 @@ export class SlideEngine {
     }
   }
 
-  /** One step of the deck's model (model.ts). */
-  model<T>(request: object): T {
-    return JSON.parse(this.mod.model(JSON.stringify(request))) as T;
+  /** A question to the deck's model (model.ts). */
+  call(): ModelCall {
+    return new this.mod.ModelCall();
   }
 
   /** The themes of a `.thmx`, `.potx` or `.pptx` (Browse for Themes). */

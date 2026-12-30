@@ -102,9 +102,8 @@ pub(crate) fn insert_picture(from: &From, args: &Args, icon: bool) -> Answer<Wri
         ),
     ];
     Ok(Write {
-        ops,
         bytes: true,
-        then: Then::Item("picture"),
+        ..Write::new(ops, Then::Item("picture"))
     })
 }
 

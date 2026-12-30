@@ -117,11 +117,7 @@ fn edit(from: &From, args: &Args, edit: Value, then: Then) -> Answer<Write> {
     let after = serde_json::to_value(after.unwrap_or_default());
     let after = after.map_err(|e| failed(e.to_string()))?;
     label.insert("timing".into(), after);
-    Ok(Write {
-        ops: vec![label_op(&slide.id, label)?],
-        bytes: false,
-        then,
-    })
+    Ok(Write::new(vec![label_op(&slide.id, label)?], then))
 }
 
 /// The edits of the Animation Pane beside the commands: `edit` with `from`,

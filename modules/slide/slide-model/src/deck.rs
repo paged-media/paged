@@ -55,11 +55,11 @@ impl Slide {
 }
 
 /// The deck.
-pub(crate) struct Deck<'a> {
+pub(crate) struct Deck {
     /// The document's own label.
     pub label: Option<Data>,
     /// The import report a deck of an earlier version keeps.
-    pub report: &'a Value,
+    pub report: Value,
     pub slides: Vec<Slide>,
 }
 
@@ -85,11 +85,19 @@ fn string(row: &Value, key: &str) -> String {
     row[key].as_str().unwrap_or_default().to_string()
 }
 
+/// The import report's place in the document.
+const REPORT: &str = "import/report.json";
+
 impl<'a> From<'a> {
     /// The deck, `None` when the document is none.
-    pub fn deck_if_any(&self) -> Answer<Option<Deck<'a>>> {
+    pub fn deck_if_any(&self) -> Answer<Option<Deck>> {
         let pages = Read::Collection("pages".into());
-        let [label, report, rows] = self.read([Read::DeckLabel, Read::Report, pages])?;
+        let report = Read::Part(REPORT.into());
+        let [label, rows, _] = self.read([Read::DocumentLabel, pages, report])?;
+        // One that does not read is a cache lost.
+        let report = self.part(REPORT)?;
+        let report = report.and_then(|r| serde_json::from_slice(r).ok());
+        let report: Value = report.unwrap_or_default();
         let mut rows: Vec<&Value> = rows.as_array().into_iter().flatten().collect();
         rows.sort_by_key(|row| row["index"].as_u64());
         let slides: Vec<Slide> = rows
@@ -101,6 +109,7 @@ impl<'a> From<'a> {
                 label: self::label(row),
             })
             .collect();
+        let reported = !report.is_null();
         let deck = Deck {
             label: label.as_str().and_then(paged_deck::data),
             report,
@@ -113,11 +122,11 @@ impl<'a> From<'a> {
                     .any(|k| label.contains_key(*k))
         };
         let labelled = deck.slides.iter().filter_map(|s| s.label.as_ref());
-        let is_one = deck.label.is_some() || !report.is_null() || labelled.into_iter().any(a_slide);
+        let is_one = deck.label.is_some() || reported || labelled.into_iter().any(a_slide);
         Ok(is_one.then_some(deck))
     }
 
-    pub fn deck(&self) -> Answer<Deck<'a>> {
+    pub fn deck(&self) -> Answer<Deck> {
         self.deck_if_any()?
             .ok_or_else(|| failed("this document is not a slide deck"))
     }
@@ -242,7 +251,7 @@ fn placeholder(label: &Data) -> Option<(&str, Option<u64>)> {
     Some((placeholder["type"].as_str()?, placeholder["idx"].as_u64()))
 }
 
-impl Deck<'_> {
+impl Deck {
     pub fn position(&self, id: &str) -> Option<usize> {
         self.slides.iter().position(|s| s.id == id)
     }

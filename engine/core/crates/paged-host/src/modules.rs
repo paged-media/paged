@@ -27,6 +27,7 @@
 
 mod core;
 mod manifest;
+mod model;
 mod publish;
 mod registry;
 mod slide;

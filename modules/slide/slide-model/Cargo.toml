@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 base64.workspace = true
 paged-deck.workspace = true
+paged-module-model.workspace = true
 pptx-core.workspace = true
 pptx-import.workspace = true
 serde.workspace = true

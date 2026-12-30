@@ -1415,8 +1415,7 @@
       "file": "modules/slide/packages/slide-bundle/src/model.ts",
       "in": "DeckModel",
       "kind": "door",
-      "count": 2,
-      "why": "sends the operations the deck's model (slide-model, in Rust) answers for a command or a write"
+      "why": "properties of several slides, set through the deck's model (slide-model, in Rust) in one undo step"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/preset-migration.ts",
@@ -1510,6 +1509,12 @@
       "in": "withGraphicPaint",
       "kind": "ui",
       "why": "a drawn shape takes the graphic default's paint"
+    },
+    {
+      "file": "platform/shared/helpers/src/module-model.ts",
+      "in": "ModuleModel",
+      "kind": "door",
+      "why": "applies the batch a module's Rust model planned (paged-module-model), as one undo step"
     },
     {
       "file": "platform/shared/helpers/src/sampled-style.ts",

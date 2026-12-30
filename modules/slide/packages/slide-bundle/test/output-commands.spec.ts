@@ -224,7 +224,7 @@ describe("[plugin-slide.output] typed commands", () => {
       ],
     });
     const section = (id: string, args: object) =>
-      run(id, args).then(() => deck.sent.at(-1));
+      run(id, args).then(() => deck.ops().at(-1));
     expect(
       await section(OUTPUT_TYPED.renameSection, { name: "Body", to: "Main" }),
     ).toEqual({ op: "setSlideSection", args: { slide: "p3", name: "Main" } });
@@ -251,7 +251,7 @@ describe("[plugin-slide.output] typed commands", () => {
     await expect(run(OUTPUT_CMD.addSection, { name: "N" })).rejects.toThrow(
       /could not be added/,
     );
-    expect(deck.sent.at(-1)).toEqual({
+    expect(deck.ops().at(-1)).toEqual({
       op: "setSlideSection",
       args: { slide: "p2", name: "N" },
     });

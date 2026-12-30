@@ -487,11 +487,7 @@ pub(crate) fn write(from: &From, ops: &[Value]) -> Answer<Write> {
         label.remove("slides");
         out.push(deck_label_op(label));
     }
-    Ok(Write {
-        ops: out,
-        bytes: false,
-        then: nothing_to_say(),
-    })
+    Ok(Write::new(out, nothing_to_say()))
 }
 
 const PLACEHOLDERS: &str = "placeholders come from layouts; they are not created or deleted here";

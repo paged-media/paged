@@ -117,6 +117,12 @@ export {
 } from "./dash.ts";
 export { listingHost } from "./listing-host.ts";
 export {
+  ModelRefusal,
+  ModuleModel,
+  type ModelCall,
+  type ModuleModelOptions,
+} from "./module-model.ts";
+export {
   gradientSpecWithStop,
   type GradientRead,
   type GradientStopRead,

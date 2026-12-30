@@ -126,11 +126,7 @@ pub(crate) fn add(from: &From, args: &Args) -> Answer<Write> {
             }),
         ),
     ];
-    Ok(Write {
-        ops,
-        bytes: false,
-        then: Then::Value(json!({ "comment": id })),
-    })
+    Ok(Write::new(ops, Then::Value(json!({ "comment": id }))))
 }
 
 pub(crate) fn reply(from: &From, args: &Args) -> Answer<Write> {
@@ -151,11 +147,7 @@ pub(crate) fn reply(from: &From, args: &Args) -> Answer<Write> {
             }),
         ),
     ];
-    Ok(Write {
-        ops,
-        bytes: false,
-        then: Then::Value(json!({ "reply": id })),
-    })
+    Ok(Write::new(ops, Then::Value(json!({ "reply": id }))))
 }
 
 pub(crate) fn resolve(from: &From, args: &Args) -> Answer<Write> {

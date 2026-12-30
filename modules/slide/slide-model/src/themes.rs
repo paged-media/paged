@@ -78,8 +78,11 @@ fn gallery(from: &From, themed: &Themed) -> Vec<GalleryTheme> {
         theme: own.clone(),
         variants: theme::variants(own),
     });
-    let read = from.around.themes.iter().cloned();
-    own.chain(theme::gallery()).chain(read).collect()
+    let read = from.around.own.get("themes").cloned();
+    let read = read.and_then(|t| serde_json::from_value::<Vec<GalleryTheme>>(t).ok());
+    own.chain(theme::gallery())
+        .chain(read.into_iter().flatten())
+        .collect()
 }
 
 /// `{ gallery, current, missing }` for a panel: whole themes, and each missing
@@ -229,9 +232,8 @@ pub(crate) fn remap(from: &From, args: &Args) -> Answer<Step> {
         label.insert("deckTheme".into(), json!(theme));
     }
     label.insert("theme".into(), shown);
-    Ok(Step::Write(Write {
-        ops: vec![deck_label_op(label)],
-        bytes: false,
-        then: Then::Value(json!({ "applied": true })),
-    }))
+    Ok(Step::Write(Write::new(
+        vec![deck_label_op(label)],
+        Then::Value(json!({ "applied": true })),
+    )))
 }

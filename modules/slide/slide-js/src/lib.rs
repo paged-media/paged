@@ -474,11 +474,39 @@ pub fn read_themes(bytes: &[u8]) -> Result<String, JsError> {
     serde_json::to_string(&themes).map_err(|e| JsError::new(&e.to_string()))
 }
 
-/// The deck's objects and commands (`slide-model`): one JSON request, one JSON
-/// answer, `{ ask, around, reads }` to a step of the model.
-#[wasm_bindgen(js_name = model)]
-pub fn model(request: &str) -> Result<String, JsError> {
-    slide_model::step_json(request).map_err(|e| JsError::new(&e))
+/// A question to the deck's objects and commands (`slide-model`): each step
+/// takes `{ ask, around, reads }` and answers what to read, write or say
+/// (`paged-module-model`).
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct ModelCall(paged_module_model::Call);
+
+#[wasm_bindgen]
+impl ModelCall {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> ModelCall {
+        ModelCall::default()
+    }
+
+    /// A file the model asked for.
+    pub fn file(&mut self, path: String, bytes: Vec<u8>) {
+        self.0.file(path, bytes);
+    }
+
+    /// The file the command brings.
+    pub fn data(&mut self, bytes: Vec<u8>) {
+        self.0.data(bytes);
+    }
+
+    pub fn step(&mut self, request: &str) -> Result<String, JsError> {
+        let step = self.0.step(slide_model::model, request);
+        step.map_err(|e| JsError::new(&e))
+    }
+
+    /// A file it writes.
+    pub fn part(&mut self, path: &str) -> Vec<u8> {
+        self.0.part(path)
+    }
 }
 
 #[cfg(test)]

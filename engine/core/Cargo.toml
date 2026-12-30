@@ -38,6 +38,7 @@ members = [
     "crates/paged-mutate",
     "crates/paged-template",
     "crates/paged-deck",
+    "crates/paged-module-model",
     "crates/paged-introspect",
     "crates/paged-introspect-wasm",
     "crates/paged-gen",
@@ -336,6 +337,7 @@ slide-anim = { path = "../../modules/slide/slide-anim" }
 slide-output = { path = "../../modules/slide/slide-output" }
 slide-model = { path = "../../modules/slide/slide-model" }
 paged-deck = { path = "crates/paged-deck" }
+paged-module-model = { path = "crates/paged-module-model" }
 sheet-file = { path = "../../modules/sheet/sheet-file" }
 slide-file = { path = "../../modules/slide/slide-file" }
 # paged.draw (modules/draw)

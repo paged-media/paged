@@ -35,9 +35,11 @@ pdf-import.workspace = true
 draw-dxf.workspace = true
 slide-file.workspace = true
 slide-model.workspace = true
+# The one shape in which a module answers its objects and commands (engine
+# ADR 1582).
+paged-module-model.workspace = true
 slide-output.workspace = true
 pptx-export.workspace = true
-paged-deck.workspace = true
 sheet-file.workspace = true
 # The key patterns of a module's declared maps (engine ADR 1539).
 regress = "0.12.0"

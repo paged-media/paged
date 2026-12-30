@@ -23,11 +23,11 @@
 // themselves.
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
-import { hostHere } from "@paged-media/helpers";
+import { hostHere, ModelRefusal } from "@paged-media/helpers";
 import { fromElementId } from "@paged-media/plugin-sdk";
 
 import type { SlideEngine } from "../engine.js";
-import { DeckRefusal, type DeckModel } from "../model.js";
+import type { DeckModel } from "../model.js";
 import type { SlidesStore } from "../slides-model.js";
 import type {
   EffectList,
@@ -105,7 +105,7 @@ export class AnimationAuthoring {
     try {
       await this.model.run(command, args, here);
     } catch (e) {
-      const why = e instanceof DeckRefusal ? e.reason : String(e);
+      const why = e instanceof ModelRefusal ? e.reason : String(e);
       return { ok: false, reason: why };
     }
     await this.store.refresh();

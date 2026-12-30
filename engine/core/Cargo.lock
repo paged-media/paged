@@ -4777,13 +4777,13 @@ dependencies = [
  "paged-data-core",
  "paged-data-session",
  "paged-data-store",
- "paged-deck",
  "paged-fmt",
  "paged-gen",
  "paged-host-api",
  "paged-introspect",
  "paged-merge",
  "paged-model",
+ "paged-module-model",
  "paged-mutate",
  "paged-pixel",
  "paged-preflight",
@@ -4972,6 +4972,14 @@ dependencies = [
  "serde_json",
  "tsify-next",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "paged-module-model"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7153,6 +7161,7 @@ name = "slide-js"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "paged-module-model",
  "paged-ooxml",
  "pptx-core",
  "pptx-export",
@@ -7176,6 +7185,7 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "paged-deck",
+ "paged-module-model",
  "pptx-core",
  "pptx-import",
  "serde",

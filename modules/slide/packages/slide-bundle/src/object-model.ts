@@ -42,7 +42,7 @@ import type {
   PropertySchema,
   TypedCommandContribution,
 } from "@paged-media/plugin-api";
-import { labelKey } from "@paged-media/helpers";
+import { labelKey, ModelRefusal } from "@paged-media/helpers";
 import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
 import { t } from "@paged-media/strings";
 
@@ -50,7 +50,7 @@ import type { CommentsLift } from "./comments-model.js";
 import type { ImportReport } from "./engine.js";
 import { lossLines } from "./losses.js";
 import { COMMENTS, MODEL } from "./messages.js";
-import { DeckRefusal, type DeckModel } from "./model.js";
+import type { DeckModel } from "./model.js";
 import { slideTemplateFields } from "./template-fields.js";
 import { modelled, typed } from "./typed.js";
 
@@ -179,7 +179,7 @@ export function contributeSlideObjectModel(
         try {
           return await model.get(name, idOf(address) ?? "", path);
         } catch (e) {
-          if (!(e instanceof DeckRefusal)) throw e;
+          if (!(e instanceof ModelRefusal)) throw e;
           const { code, reason } = e;
           return { kind: "refused", code, reason };
         }
@@ -315,7 +315,7 @@ export function contributeSlideObjectModel(
         );
         return { kind: "mutations", mutations };
       } catch (e) {
-        if (!(e instanceof DeckRefusal)) throw e;
+        if (!(e instanceof ModelRefusal)) throw e;
         return { kind: "rejected", reason: e.reason };
       }
     },

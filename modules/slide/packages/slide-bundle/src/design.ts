@@ -39,13 +39,13 @@ import type {
   MutationInput,
   TypedCommandContribution,
 } from "@paged-media/plugin-api";
-import { base64ToBytes, hostHere } from "@paged-media/helpers";
+import { base64ToBytes, hostHere, ModelRefusal } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import type { GalleryTheme, SlideEngine, ThemeIr } from "./engine.js";
 import { DESIGN } from "./messages.js";
 import { routeExtras, type SlideMenuRow } from "./menu-routes.js";
-import { DeckRefusal, type DeckModel } from "./model.js";
+import type { DeckModel } from "./model.js";
 import { modelled, typed } from "./typed.js";
 
 import emptyStruct from "../schema/empty.json" with { type: "json" };
@@ -246,7 +246,7 @@ export class DesignStore implements Disposable {
         if (g.id === DECK_THEME_ID) g.name = t(DESIGN.thisPresentation);
       return all.current ? all : null;
     } catch (err) {
-      if (!(err instanceof DeckRefusal))
+      if (!(err instanceof ModelRefusal))
         this.host.log.warn(`paged.slide design: ${String(err)}`);
       return null;
     }

@@ -26,6 +26,11 @@ use crate::{
     Then, Write,
 };
 
+const MADE: Then = Then::Page {
+    name: "slide",
+    kind: "slide",
+};
+
 pub(crate) fn new(from: &From, args: &Args) -> Answer<Write> {
     let deck = from.deck()?;
     let after = match text(args, "after") {
@@ -37,7 +42,7 @@ pub(crate) fn new(from: &From, args: &Args) -> Answer<Write> {
         None => None,
     };
     let args = json!({ "afterPageId": after.map(|s| &s.id), "layout": layout });
-    Ok(one("insertSlide", args, Then::Slide("slide")))
+    Ok(one("insertSlide", args, MADE))
 }
 
 pub(crate) fn duplicate(from: &From, args: &Args) -> Answer<Write> {
@@ -48,11 +53,7 @@ pub(crate) fn duplicate(from: &From, args: &Args) -> Answer<Write> {
         op("bindCreated", json!({ "handle": "copy" })),
         op("movePage", json!({ "page": "$h:copy", "after": source })),
     ];
-    Ok(Write {
-        ops,
-        bytes: false,
-        then: Then::Slide("slide"),
-    })
+    Ok(Write::new(ops, MADE))
 }
 
 /// A section: its id, its name, and its slides from the one it starts at.
@@ -167,11 +168,7 @@ pub(crate) fn move_section(from: &From, args: &Args) -> Answer<Write> {
         ops.push(op("movePage", json!({ "page": slide.id, "after": after })));
         after = Some(id(slide));
     }
-    Ok(Write {
-        ops,
-        bytes: false,
-        then: nothing_to_say(),
-    })
+    Ok(Write::new(ops, nothing_to_say()))
 }
 
 pub(crate) fn delete_section(from: &From, args: &Args) -> Answer<Write> {
@@ -232,11 +229,7 @@ fn write_shows(deck: Deck, shows: Vec<Show>, then: Then) -> Write {
         true => label.remove("customShows"),
         false => label.insert("customShows".into(), Value::from(rows)),
     };
-    Write {
-        ops: vec![deck_label_op(label)],
-        bytes: false,
-        then,
-    }
+    Write::new(vec![deck_label_op(label)], then)
 }
 
 pub(crate) fn set_show(from: &From, args: &Args) -> Answer<Write> {
