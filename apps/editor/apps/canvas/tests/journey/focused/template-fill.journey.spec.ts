@@ -111,9 +111,12 @@ test.describe("journey · template fill", () => {
     await expect(page.locator('[role="menubar"]')).toHaveCount(0);
     await expect(page.locator("[data-h-ruler]")).toHaveCount(0);
     await expect(page.locator("[data-command-trigger]")).toHaveCount(0);
-    await expect(page.locator("[data-template-form-empty]")).toBeVisible();
+    // The form speaks of a document's fields once there is a document.
+    const noFields = page.locator("[data-template-form-empty]");
+    await expect(noFields).toHaveCount(0);
 
     await designer.newDocument();
+    await expect(noFields).toBeVisible();
     await makeTemplate(page);
     const input = page.locator('[data-field-input="headline"]');
     await expect(input).toHaveValue("Old title", { timeout: 15_000 });
