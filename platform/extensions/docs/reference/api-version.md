@@ -36,6 +36,9 @@ contract change that does not raise `API_VERSION`.
 | `0.2.557`  | That revision only. Rarely what you want.         |
 | `*`        | Every host. For tools, not for extensions.        |
 
+Nothing else is a range here: `~0.2`, `>=0.2 <0.4`, `0.2.x` and `latest` are refused, by
+`paged-plugin validate`, by the manifest's JSON Schema and by the host, with the same message.
+
 Name the revision of the SDK you built against when the extension cannot run without
 surface that revision added: an older host then refuses the bundle at load, with a message
 that says the host is behind, where it would otherwise fail later on a missing member. To
