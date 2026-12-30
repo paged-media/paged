@@ -113,8 +113,8 @@ pub(crate) fn source(model: &CanvasModel, id: &ElementId) -> Option<Source> {
 
 /// The module's envelope in the document's metadata.
 pub(crate) fn metadata(model: &CanvasModel) -> Option<String> {
-    let entries = model.document_meta().plugin_metadata.into_iter().flatten();
-    entries.filter(|e| e.key == LABEL).last().map(|e| e.value)
+    let mut entries = model.document_meta().plugin_metadata.into_iter().flatten();
+    entries.rfind(|e| e.key == LABEL).map(|e| e.value)
 }
 
 /// The values the document keeps itself.

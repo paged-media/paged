@@ -31,8 +31,9 @@ TypeScript, so a script, a job, `/run`, MCP and the command line had none of it.
    that both sides report. The bundle's catalogue is held equal to it and has the translations.
 5. **One command is the editor's:** `openWebSource` opens its panel. A `renderWebFrame` without an
    editor lays the frame out and hands the engine its layer; the layer is no edit, as in the editor.
-6. **`templateVar/data.*` is null without a dataset provider**, and a write of it is refused with the
-   editor's words: the value comes from the provider's first record. The provider is the editor's for now.
+6. **`templateVar/data.*` is null without an editor**, and a write of it is refused with the editor's
+   words. The value is the first record of a dataset provider, which a person publishes in the Data panel
+   for as long as the document is open; the document does not hold it.
 
 ## What changed for the editor
 
