@@ -8,7 +8,7 @@
   SDK's type. The ids and the ops are unchanged.
 - **Scope:** `sheet-xlsx/src/parts/chart.rs` (the Excel profile's `c:spPr` reading),
   `sheet-chart/src/{model,native,geometry,style,cartesian,radial}.rs`, `sheet-xlsx/src/chart_write.rs`
-  (the splice), `sheet-xlsx/src/parts/pictures.rs` and `sheet-js/src/core/annotations.rs`
+  (the splice), `sheet-xlsx/src/parts/pictures.rs` and `sheet-file/src/session/annotations.rs`
   (pictures), the host model's `chart.ts`, `palette.ts` and `table-pictures.ts`, the bundle's
   `lower-chart.ts`, `lower.ts` and `swatch-mints.ts`, and `platform/shared/dml-native`
   (`axis_start`).

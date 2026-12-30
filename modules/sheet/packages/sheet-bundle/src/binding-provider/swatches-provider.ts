@@ -45,7 +45,7 @@
 // shows THE WORKBOOK PALETTE: the colours this spreadsheet actually
 // uses, as real document swatches at the deterministic ids the lowering
 // already mints (`Color/uPagedSheetChart<HEX>`,
-// `Color/uPagedSheetDataBar<HEX>` — see `sheet-host-model/palette.ts`).
+// `Color/uPagedSheetDataBar<HEX>` — see `sheet-file`'s `page::palette`).
 // This is not a second rendering of the document's swatch list; it is a
 // different list, which is what makes the retarget falsifiable rather
 // than decorative.
@@ -53,7 +53,7 @@
 // It is also not aspirational. ADR 023 chose colour as the third proof
 // BECAUSE paged.sheet was already minting document swatches from
 // production code with no panel to drive them from
-// (`lower-to-mutations.ts` for data bars, `chart.ts` for chart series).
+// (for data bars and chart series).
 // This is that work getting its surface.
 //
 // WHAT IT DOES NOT SERVE — the honest half, stated rather than
@@ -105,11 +105,7 @@ import type {
   Mutation,
   SwatchSummary,
 } from "@paged-media/plugin-api";
-import {
-  paletteEntryToSpec,
-  paletteEntryToSummary,
-  type PaletteEntry,
-} from "../../../sheet-host-model/src";
+import type { PaletteEntry } from "../page-doors";
 
 import type {
   BindingCollection,
@@ -167,8 +163,12 @@ export function makeSwatchesBindingProvider(
       return null;
     }
     if (palette.length === 0) return null;
-    byId = new Map(palette.map((e) => [e.selfId, e]));
-    served = palette.map(paletteEntryToSummary);
+    byId = new Map(palette.map((e) => [e.spec.selfId, e]));
+    served = palette.map(({ spec: { selfId, name } }) => ({
+      selfId,
+      name,
+      kind: "process",
+    }));
     return served;
   };
 
@@ -263,7 +263,7 @@ export function makeSwatchesBindingProvider(
             // The panel's own spec, with the palette's id pinned on: the
             // panel already carries `selfId`, and pinning it again means
             // a spec that somehow lost it still mints at the right id.
-            args: { spec: { ...paletteEntryToSpec(entry), ...spec } },
+            args: { spec: { ...entry.spec, ...spec } },
           } as Mutation);
       const outcome = await host.document.mutate(write);
       return { kind: "applied", outcome };

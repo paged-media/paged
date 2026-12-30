@@ -43,9 +43,9 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use sheet_core::{CellValue, DateSystem, Locale};
+use sheet_file::session::{SheetSession, StylePatchArg};
 use sheet_format::entry::{parse_entry, EntryCtx};
 use sheet_format::serial::ymd_to_serial;
-use sheet_js::core::{SheetSession, StylePatchArg};
 
 fn oracle_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("oracle/excel")

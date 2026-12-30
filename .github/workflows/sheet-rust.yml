@@ -15,8 +15,11 @@ on:
     branches: [main]
     paths:
       - "modules/sheet/**"
-      # The shared formatting crate (engine/core/crates/paged-fmt), a path dependency.
-      - "engine/core/crates/paged-fmt/**"
+      # sheet-file writes the engine's operations (paged-wire, sheet ADR 537) and
+      # depends through them on engine/core's crates and workspace.
+      - "engine/core/Cargo.toml"
+      - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       - ".github/workflows/sheet-rust.yml"
       # The tool versions (Bun, Node, moon) a job installs.
       - ".prototools"
@@ -34,10 +37,9 @@ on:
       - "platform/shared/ooxml/**"
       # The shared DrawingML chart reader, a path dependency (slide ADR 709).
       - "platform/shared/dml-chart/**"
-      # The shared DrawingML paint and effect mapper and the engine model it
-      # lowers onto, path dependencies of sheet-chart (sheet ADR 527).
+      # The shared DrawingML paint and effect mapper, a path dependency (sheet
+      # ADR 527).
       - "platform/shared/dml-native/**"
-      - "engine/core/crates/paged-model/**"
       # Prose under docs/ builds and tests nothing (test inputs are not .md there).
       - "!modules/sheet/docs/**/*.md"
   # Pre-merge gate (audit finding: this lane was push-main-only, so a PR
@@ -45,8 +47,11 @@ on:
   pull_request:
     paths:
       - "modules/sheet/**"
-      # The shared formatting crate (engine/core/crates/paged-fmt), a path dependency.
-      - "engine/core/crates/paged-fmt/**"
+      # sheet-file writes the engine's operations (paged-wire, sheet ADR 537) and
+      # depends through them on engine/core's crates and workspace.
+      - "engine/core/Cargo.toml"
+      - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       - ".github/workflows/sheet-rust.yml"
       # The tool versions (Bun, Node, moon) a job installs.
       - ".prototools"
@@ -64,10 +69,9 @@ on:
       - "platform/shared/ooxml/**"
       # The shared DrawingML chart reader, a path dependency (slide ADR 709).
       - "platform/shared/dml-chart/**"
-      # The shared DrawingML paint and effect mapper and the engine model it
-      # lowers onto, path dependencies of sheet-chart (sheet ADR 527).
+      # The shared DrawingML paint and effect mapper, a path dependency (sheet
+      # ADR 527).
       - "platform/shared/dml-native/**"
-      - "engine/core/crates/paged-model/**"
       # Prose under docs/ builds and tests nothing (test inputs are not .md there).
       - "!modules/sheet/docs/**/*.md"
   workflow_dispatch:
@@ -106,8 +110,8 @@ jobs:
           prefix-key: v0-rust-sheet
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo fmt -p sheet-core -p sheet-parser -p sheet-calc -p sheet-fn -p sheet-format -p sheet-xlsx -p sheet-lower -p sheet-grid -p sheet-chart -p sheet-js -p sheet-conformance --check
-      - run: cargo clippy -p sheet-core -p sheet-parser -p sheet-calc -p sheet-fn -p sheet-format -p sheet-xlsx -p sheet-lower -p sheet-grid -p sheet-chart -p sheet-js -p sheet-conformance --all-targets -- -D warnings
+      - run: cargo fmt -p sheet-core -p sheet-parser -p sheet-calc -p sheet-fn -p sheet-format -p sheet-xlsx -p sheet-lower -p sheet-grid -p sheet-chart -p sheet-file -p sheet-js -p sheet-conformance --check
+      - run: cargo clippy -p sheet-core -p sheet-parser -p sheet-calc -p sheet-fn -p sheet-format -p sheet-xlsx -p sheet-lower -p sheet-grid -p sheet-chart -p sheet-file -p sheet-js -p sheet-conformance --all-targets -- -D warnings
       # Each guard fails explicitly. They used to be two `! (… | grep …)`
       # lines: bash's errexit ignores a `!`-negated command, so only the
       # LAST line's status reached the step and the sheet-fn guard could
@@ -157,7 +161,7 @@ jobs:
         run: |
           echo "PAGED_SKIP_LOG=$RUNNER_TEMP/paged-skips.tsv" >> "$GITHUB_ENV"
           PAGED_SKIP_LOG="$RUNNER_TEMP/paged-skips.tsv" \
-            cargo nextest run -p sheet-core -p sheet-parser -p sheet-calc -p sheet-fn -p sheet-format -p sheet-xlsx -p sheet-lower -p sheet-grid -p sheet-chart -p sheet-js -p sheet-conformance --profile ci --no-tests=fail
+            cargo nextest run -p sheet-core -p sheet-parser -p sheet-calc -p sheet-fn -p sheet-format -p sheet-xlsx -p sheet-lower -p sheet-grid -p sheet-chart -p sheet-file -p sheet-js -p sheet-conformance --profile ci --no-tests=fail
       - name: lane report
         if: ${{ !cancelled() && steps.nextest.outcome != 'skipped' }}
         run: python3 ../../tooling/rust/skip-report.py --lane "sheet nextest" --junit target/nextest/ci/junit.xml

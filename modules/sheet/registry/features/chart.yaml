@@ -157,7 +157,7 @@
 - id: sheet.chart.kind-set
   title: The advertised chart-kind set is a superset of Illustrator's nine graph types
   ruling: >
-    ONE list (`sheet_js::core::CHART_KIND_TAGS`) is the tag vocabulary the
+    ONE list (`sheet_file::session::CHART_KIND_TAGS`) is the tag vocabulary the
     parser, the printer and the panel all read: one tag per kind and grouping
     (column, stackedColumn, percentStackedColumn, the same for bar, line and
     area, then scatter, bubble, pie, donut, pieOfPie, barOfPie, radar,
@@ -165,7 +165,7 @@
     histogram, pareto, boxWhisker). The test authors EVERY advertised tag
     against a real workbook and renders it.
   status: implemented
-  provenance: ["Illustrator capability catalog §16.4", "sheet-js/src/core.rs::CHART_KIND_TAGS"]
+  provenance: ["Illustrator capability catalog §16.4", "sheet-file/src/session.rs::CHART_KIND_TAGS"]
   tests:
     rust: ["sheet-conformance/tests/it/chart.rs::sheet_chart_kind_set"]
 
@@ -179,7 +179,7 @@
     then (Y, size) pairs, the single-series chartEx kinds their first series.
     Legend on with more than one series.
   status: implemented
-  provenance: ["spec §8.4", "sheet-js/src/core.rs::add_chart"]
+  provenance: ["spec §8.4", "sheet-file/src/session.rs::add_chart"]
   tests:
     rust:
       - "sheet-conformance/tests/it/chart.rs::sheet_chart_authoring"
@@ -197,7 +197,7 @@
     the preservation invariant forbids in spirit.) An unknown orientation is a
     boundary error, not a silent default.
   status: implemented
-  provenance: ["Illustrator capability catalog §16.4 (transpose rows/columns)", "sheet-js/src/core.rs::add_chart"]
+  provenance: ["Illustrator capability catalog §16.4 (transpose rows/columns)", "sheet-file/src/session.rs::add_chart"]
   tests:
     rust: ["sheet-conformance/tests/it/chart.rs::sheet_chart_series_orientation"]
 
@@ -245,18 +245,19 @@
 
 - id: sheet.chart.lower.paged-draw
   title: Lower chart geometry to paged.draw native path ops (insertPath/insertOval/insertLine)
-  ruling: "paged.draw is reached as a CORE SDK surface (the TS translator chartGeometryToMutations emits insertPath + insertTextFrame native wire ops), NEVER via another plugin (spec §2.1) — the same two-surface rule as the sheet itself. Rect/Line/Polygon/Wedge lower to insertPath (wedge arc-flattened to a closed ring); Text two-phases through insertTextFrame + insertText. The Rust test proves the geometry IR wire shape the TS translator consumes; the vitest pointer proves the translation. Charts are document-native vector art, regenerated on recalc, never rasterized."
+  ruling: "paged.draw is reached as a CORE SDK surface (sheet_file::page::chart draws it as insertPath + insertTextFrame native wire ops, ADR 537), NEVER via another plugin (spec §2.1) — the same two-surface rule as the sheet itself. Rect/Line/Polygon/Wedge lower to insertPath (wedge arc-flattened to a closed ring); Text two-phases through insertTextFrame + insertText. One Rust test proves the geometry, the other the operations. Charts are document-native vector art, regenerated on recalc, never rasterized."
   status: implemented
-  provenance: ["spec §8.4, §2.1 (paged.draw is core, not a plugin)", "packages/sheet-host-model/src/chart.ts"]
+  provenance: ["spec §8.4, §2.1 (paged.draw is core, not a plugin)", "sheet-file/src/page/chart.rs"]
   tests:
-    rust: ["sheet-conformance/tests/it/chart.rs::sheet_chart_lower_paged_draw"]
-    vitest: ["packages/sheet-host-model/test/chart.spec.ts"]
+    rust:
+      - "sheet-conformance/tests/it/chart.rs::sheet_chart_lower_paged_draw"
+      - "sheet-file/tests/it/page_doors.rs::a_chart_is_drawn_as_items_with_its_labels"
 
 - id: sheet.chart.grid-view
   title: Chart geometry rendered in the sheets-mode grid view (the same generator, the §8.1 surface)
-  ruling: "One generator, two projections (spec §8.4): the grid view consumes the SAME geometry IR the page lowering does. sheet-js's get_chart_geometry resolves a parsed chart's series ranges against the live model and runs sheet_chart::generate (sheet-js/src/core.rs); the bundle facade exposes listCharts + getChartGeometry."
+  ruling: "One generator, two projections (spec §8.4): the grid view consumes the SAME geometry IR the page lowering does. sheet-js's get_chart_geometry resolves a parsed chart's series ranges against the live model and runs sheet_chart::generate (sheet-file/src/session.rs); the bundle facade exposes listCharts + getChartGeometry."
   status: implemented
-  provenance: ["spec §8.4, §8.1", "sheet-js/src/core.rs"]
+  provenance: ["spec §8.4, §8.1", "sheet-file/src/session.rs"]
   tests:
     rust: ["sheet-conformance/tests/it/chart.rs::sheet_chart_grid_view"]
 
@@ -264,7 +265,7 @@
   title: Charts are live to recalculation (series ranges re-resolve and the geometry regenerates)
   ruling: "get_chart_geometry resolves the series RangeRefs against the LIVE engine model each call, so editing a value cell regenerates the geometry (the value scale + bars track the recalculated values) — spec §8.4."
   status: implemented
-  provenance: ["spec §8.4 (charts live to recalculation)", "sheet-js/src/core.rs"]
+  provenance: ["spec §8.4 (charts live to recalculation)", "sheet-file/src/session.rs"]
   tests:
     rust: ["sheet-conformance/tests/it/chart.rs::sheet_chart_recalc_live"]
 
@@ -344,13 +345,13 @@
   title: Chart colour and text roles carry document swatch / style references beside the concrete value
   ruling: "The shared ColorRef / TextStyleRef (sheet-core visual, ADR 518) on every role; the geometry carries fillSwatchRef/strokeSwatchRef/colorSwatchRef/paragraphStyle/characterStyle beside the resolved colour; the page lowering references the swatch (never mints it) and applies the style with an auto-sizing label frame. Paged's c:extLst records references; a reference is restored on import only while the concrete value is unchanged (ADR 519)."
   status: implemented
-  provenance: ["ADR 519", "packages/sheet-host-model/src/chart.ts"]
+  provenance: ["ADR 519", "sheet-file/src/page/chart.rs"]
   tests:
     rust:
       - "sheet-chart/tests/kinds.rs::style_refs_ride_beside_the_colour"
       - "sheet-xlsx/src/parts/chart_tests.rs::document_references_return_only_while_the_value_holds"
       - "sheet-chart/src/colors.rs::theme_refs_resolve_with_their_swatch"
-    vitest: ["packages/sheet-host-model/test/chart.spec.ts"]
+      - "sheet-file/tests/it/page_doors.rs::a_chart_is_drawn_as_items_with_its_labels"
 
 - id: sheet.chart.sparklines
   title: Sparklines (x14 line, column, win/loss) read and drawn in a cell box

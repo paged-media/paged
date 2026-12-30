@@ -23,9 +23,9 @@
 #![allow(non_snake_case)]
 
 use proptest::prelude::*;
-use sheet_js::core::filter::{ConditionArg, CriterionArg, DateGroupArg};
-use sheet_js::core::sort::{SortKeyArg, SortSpec};
-use sheet_js::core::{SheetSession, StylePatchArg};
+use sheet_file::session::filter::{ConditionArg, CriterionArg, DateGroupArg};
+use sheet_file::session::sort::{SortKeyArg, SortSpec};
+use sheet_file::session::{SheetSession, StylePatchArg};
 use std::io::Read;
 
 fn read_part(bytes: &[u8], name: &str) -> String {
@@ -212,7 +212,7 @@ fn value_list_filter_hides_rows_and_writes_autofilter__feat__sheet_filter_criter
     assert!(row3[..row3.find('>').unwrap()].contains(r#"hidden="1""#));
     // Reloaded: the filter is known, clearing it shows exactly its rows.
     let mut back = SheetSession::load_xlsx(&bytes).unwrap();
-    back.set_hidden(0, sheet_js::core::outline::Axis::Rows, 6, 6, true)
+    back.set_hidden(0, sheet_file::session::outline::Axis::Rows, 6, 6, true)
         .unwrap();
     assert_eq!(
         back.filter_state(0).unwrap().unwrap().hidden_rows,

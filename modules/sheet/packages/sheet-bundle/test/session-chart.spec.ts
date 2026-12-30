@@ -31,12 +31,14 @@ import { describe, expect, it } from "bun:test";
 import { createWorkbookSession, type SheetEngine } from "../src";
 
 import { fakeBundleHost } from "./fake-host";
+import { placementDoors } from "./page-door";
 /** Records every addChart call and serves a fixed kind list. `chartKinds`
  *  can be made to throw, to prove the session degrades rather than taking
  *  the panel down with it. */
 function recordingEngine(opts: { kindsThrow?: boolean } = {}) {
   const authored: unknown[][] = [];
   const engine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: () => ({ changed: [] }),

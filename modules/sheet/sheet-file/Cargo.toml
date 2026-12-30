@@ -1,0 +1,72 @@
+[package]
+name = "sheet-file"
+workspace = "../../../engine/core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "paged.sheet: the workbook session, a workbook's cells and charts on a page, and a workbook as a Paged document."
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+sheet-core = { path = "../sheet-core" }
+# The calendar, the locale table and digit grouping (engine/core/crates/paged-fmt).
+paged-fmt = { path = "../../../engine/core/crates/paged-fmt" }
+sheet-parser = { path = "../sheet-parser" }
+sheet-calc = { path = "../sheet-calc" }
+sheet-fn = { path = "../sheet-fn" }
+sheet-format = { path = "../sheet-format" }
+sheet-xlsx = { path = "../sheet-xlsx", default-features = false }
+# The workbook theme on the wire (`setTheme`'s argument, engine ADR 1056).
+dml-native = { path = "../../../platform/shared/dml-native", features = ["ops"] }
+# Engine ADR 1037 — the filter stack the grid draws a picture through, the
+# engine's one evaluator, and its op type.
+paged-image-adjust = { path = "../../../engine/core/crates/paged-image-adjust" }
+paged-model = { path = "../../../engine/core/crates/paged-model" }
+paged-ooxml = { path = "../../../platform/shared/ooxml" }
+# A drawing shape's outline (the 187 presets and custom geometry, sheet ADR 530).
+dml-geom = { path = "../../../platform/shared/dml-geom" }
+# Engine ADR 1096 — a preset item's anchors as the engine draws its live preset.
+paged-preset-geom = { path = "../../../engine/core/crates/paged-preset-geom" }
+sheet-lower = { path = "../sheet-lower" }
+sheet-grid = { path = "../sheet-grid" }
+# The M2 charts track (spec §8.4): sheet-js resolves a parsed chart's series
+# RangeRefs to PlotData and calls the pure `sheet_chart::generate` to produce
+# the geometry IR that crosses the wasm door (the lowering / grid view consume
+# it). Pure leaf crate (deps = core+format), no SDK, no inter-plugin contact.
+sheet-chart = { path = "../sheet-chart" }
+# Sheet ADR 535 — a dataset snapshot's records, typed: the data model's
+# RecordSet and Value (a leaf crate), compared in `snapshot.rs`.
+paged-data-core = { path = "../../../engine/core/crates/paged-data-core" }
+# What a placement writes: the engine's own operations (sheet ADR 537).
+paged-wire = { path = "../../../engine/core/crates/paged-wire" }
+paged-mutate = { path = "../../../engine/core/crates/paged-mutate" }
+# FNV-1a, the hash a placed table's content is known by.
+paged-pixel = { path = "../../../engine/core/crates/paged-pixel" }
+serde.workspace = true
+# A placed table's content is kept as JSON and compared with what the workbook
+# gives now: a number must read back as the one that was written.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[features]
+default = ["ods"]
+# The OpenDocument spreadsheet reader (`load_ods`, sheet ADR 521).
+ods = ["sheet-xlsx/ods"]
+
+[dev-dependencies]
+# The package tests write and read parts.
+zip.workspace = true
+# tests/perf_budgets.rs reads sheet_calc::perf; a dev-dependency feature
+# never reaches a build that ships.
+sheet-calc = { path = "../sheet-calc", features = ["perf-counters"] }
+# Wall-clock benches (benches/): trended, never gated; the gates are the
+# count budgets in tests/perf_budgets.rs. No plotters/rayon.
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+
+[[bench]]
+name = "session"
+harness = false

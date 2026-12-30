@@ -1699,13 +1699,13 @@
     },
     {
       "code": "xlsx.shape.lineEnd",
-      "component": "sheet/sheet-js",
+      "component": "sheet/sheet-file",
       "severity": "dropped",
       "meaning": "A shape's line end of a type the engine has no head for is not drawn."
     },
     {
       "code": "xlsx.shape.text",
-      "component": "sheet/sheet-js",
+      "component": "sheet/sheet-file",
       "severity": "dropped",
       "meaning": "The text of a shape is not drawn on the page yet."
     },

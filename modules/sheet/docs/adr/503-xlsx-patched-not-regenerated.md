@@ -1,7 +1,7 @@
 # ADR 503 — XLSX is patched, never regenerated
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `71f37d7`.
-- **Scope:** `sheet-xlsx`, and `load_xlsx` / `save_xlsx` in `sheet-js/src/core.rs`
+- **Scope:** `sheet-xlsx`, and `load_xlsx` / `save_xlsx` in `sheet-file/src/session.rs`
 
 ## Context
 
@@ -47,7 +47,7 @@ that holds an edited cell is encoded again from the model, and the calc chain is
   part is a dirty worksheet or references the calc chain); `encode_worksheet`
 - `sheet-xlsx/src/parts/worksheet.rs:69`, `:108-116` — the four modelled worksheet children;
   every other child is captured with a before/after anchor
-- `sheet-js/src/core.rs:482-513` — edited cells printed back, their sheets marked dirty
+- `sheet-file/src/session.rs:482-513` — edited cells printed back, their sheets marked dirty
 - `sheet-xlsx/src/lib.rs:104-162` — the read-only models and why they are never re-emitted
 - `sheet-conformance/tests/it/xlsx_roundtrip.rs:222-239`, `:247-290`, `:337-381` — unknown
   parts, a pivot cache, and zero-edit identity over six fixtures (`:34-41`)
@@ -70,7 +70,7 @@ unchanged. The two numbers agree only when entry 0 of `cellXfs` equals the defau
 
 Never written from the model, so they leave the file as they came in: styles, the workbook part and shared strings
 (`sheet-xlsx/src/write.rs:120-122`), conditional formats, data validations and comments. Every literal text cell of an edited sheet, loaded or new,
-is written as an inline string (`:325-335`). A chart authored in the editor is not written to the workbook (`sheet-js/src/core.rs:1439-1441`). The
+is written as an inline string (`:325-335`). A chart authored in the editor is not written to the workbook (`sheet-file/src/session.rs:1439-1441`). The
 six fixtures of the identity test are written by the repository's own generator, `corpus/xlsx-corpus/generate.py`.
 
 Comments that the code contradicts:
@@ -79,7 +79,7 @@ Comments that the code contradicts:
   `:63-66` says they are not, and the code never rebuilds them.
 - `sheet-xlsx/src/parts/worksheet.rs:332-336` says a shared-formula member receives the master's text unchanged
   and that `sheet-js` re-derives the references. The member is given the master's text (`:344-355`), `load_xlsx`
-  parses that text as it stands (`sheet-js/src/core.rs:432-439`), and no other code handles shared formulas.
+  parses that text as it stands (`sheet-file/src/session.rs:432-439`), and no other code handles shared formulas.
 
 ## Related
 
@@ -110,7 +110,7 @@ The decision stands. Three things a re-encoded worksheet writes changed.
 `cm` is the one per-cell attribute a re-encode now regenerates; the others named under
 Consequences are still dropped. Evidence: `sheet-xlsx/src/parts/metadata.rs`,
 `sheet-xlsx/src/write.rs` (`ArrayForm`, `root_attrs`, `stored_error`),
-`sheet-js/src/core.rs` (`spill_areas`, `live_dynamic_arrays`, `read_unmarked_spill_caches`),
+`sheet-file/src/session.rs` (`spill_areas`, `live_dynamic_arrays`, `read_unmarked_spill_caches`),
 `sheet-conformance/tests/it/spill_roundtrip.rs` and the Excel-saved
 `corpus/xlsx-dynamic/dynamic-arrays.excel.xlsx`.
 

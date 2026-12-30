@@ -51,7 +51,7 @@
 - id: sheet.grid.cell-input-reprint
   title: get_cell_input re-prints a cell's enterable text (formula =-prefixed, literals verbatim) — the ADR-012 undo journal's faithful inverse
   status: implemented
-  provenance: ["ADR-012 (K-1 §8.0 undo coalescing, Tier 0/1)", "sheet-js/src/core.rs::get_cell_input"]
+  provenance: ["ADR-012 (K-1 §8.0 undo coalescing, Tier 0/1)", "sheet-file/src/session.rs::get_cell_input"]
   tests:
     rust: ["sheet-conformance/tests/it/js_surface.rs::sheet_grid_cell_input_reprint_round_trips"]
 
@@ -67,7 +67,7 @@
   status: implemented
   provenance:
     - "RFI §6 K-6 / S-14 — host.clipboard with a { text, tabular } payload"
-    - "sheet-js/src/core.rs::get_range_values (the engine-owned range read)"
+    - "sheet-file/src/session.rs::get_range_values (the engine-owned range read)"
   tests:
     rust: ["sheet-conformance/tests/it/js_surface.rs::sheet_grid_clipboard_copy_range_values"]
     vitest: ["packages/sheet-bundle/test/clipboard.spec.ts"]

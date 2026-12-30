@@ -37,19 +37,7 @@ fn js_number(n: &serde_json::Number) -> String {
     if let Some(u) = n.as_u64() {
         return u.to_string();
     }
-    let f = n.as_f64().unwrap_or(0.0);
-    if f == f.trunc() && f.abs() < 1e21 {
-        return format!("{f:.0}");
-    }
-    let a = f.abs();
-    if !(1e-6..1e21).contains(&a) {
-        // JavaScript's exponent form: 1e+21, 1.5e-7.
-        let s = format!("{f:e}");
-        let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
-        let e: i32 = e.parse().unwrap_or(0);
-        return format!("{m}e{}{}", if e < 0 { "-" } else { "+" }, e.abs());
-    }
-    format!("{f}")
+    paged_fmt::json::js_number(n.as_f64().unwrap_or(0.0))
 }
 
 fn write(v: &Value, out: &mut String) {

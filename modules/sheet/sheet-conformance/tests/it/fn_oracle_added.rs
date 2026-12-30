@@ -24,7 +24,7 @@
 //! expected value recorded on Excel 16 by the oracle lane
 //! (`oracle/excel/recorded/stat.tsv`; the goldens replay the same cases).
 
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 fn session(cells: &[(u32, u32, &str)]) -> SheetSession {
     let mut s = SheetSession::new();

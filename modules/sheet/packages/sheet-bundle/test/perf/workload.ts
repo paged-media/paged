@@ -388,27 +388,21 @@ export function withoutBandCounts(host: BundleHost): BundleHost {
   });
 }
 
-/** A host whose core refuses a batch naming the in-batch TABLE handle
- *  (`$h:t`): the one-call placement is refused whole and nothing lands.
- *  Anything else passes through. */
-export function refusingTableHandles(host: BundleHost): BundleHost {
+/** A host whose core refuses, while `refuse` says so, every batch that puts a
+ *  table on the page: nothing of it lands. Anything else passes through. */
+export function refusingTables(
+  host: BundleHost,
+  refuse: () => boolean,
+): BundleHost {
   const raw = host.document;
-  const namesTableHandle = (v: unknown): boolean =>
-    v === "$h:t" ||
-    (Array.isArray(v)
-      ? v.some(namesTableHandle)
-      : !!v &&
-        typeof v === "object" &&
-        Object.values(v).some(namesTableHandle));
   const document = new Proxy(raw, {
     get(o, p, r) {
       if (p === "mutate") {
         return async (m: Parameters<typeof raw.mutate>[0]) =>
-          namesTableHandle(m)
-            ? {
-                applied: false as const,
-                error: "unresolved handle $h:t (pre-66 core)",
-              }
+          refuse() &&
+          m.op === "batch" &&
+          m.args.ops.some((o) => o.op === "insertTable")
+            ? { applied: false as const, error: "refused" }
             : raw.mutate(m);
       }
       return Reflect.get(o, p, r);

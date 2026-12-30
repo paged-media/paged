@@ -31,6 +31,7 @@
 // both; a follow-up should standardize one).
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { createElement } from "react";
 import {
   act,
@@ -63,6 +64,7 @@ let bootShouldThrow = false;
 
 function makeFakeEngine(): SheetEngine {
   return {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => {

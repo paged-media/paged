@@ -46,6 +46,7 @@ already-computed output into committed host mutations.
 | `sheet-format`                  | ECMA-376 number-format engine (T0 core), General semantics, 1900/1904 date serials (leap-bug ruling)                    |
 | `sheet-xlsx`                    | OPC/zip + SpreadsheetML parse, preservation model, writer — zero-edit round-trip byte-identical                         |
 | `sheet-lower`                   | pure range → `LoweredContent` IR (formatted text, widths, rules) for the page surface                                   |
+| `sheet-file`                    | the workbook session, and what a range or a chart writes on a page as engine operations (ADR 537)                       |
 | `sheet-js`                      | wasm-bindgen surface consumed by the bundle (`SheetHandle`: load/save xlsx, set_cell, get_range_lowered, …)             |
 | `sheet-conformance`             | TEST-ONLY: golden corpora, property tests, the Excel differential oracle (recorded Excel values), the coverage gate     |
 | `@paged-media/sheet-host-model` | pure TS: `LoweredContent` → `Mutation[]` translation (no spreadsheet semantics)                                         |

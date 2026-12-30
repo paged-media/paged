@@ -28,7 +28,7 @@
 //! attribute in the same commit — the record cannot go stale silently. No
 //! `#[ignore]`.
 
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 /// Found by `xlsx_roundtrip_prop` (minimal case below). A cell whose range
 /// includes itself (`A3 = SUM($A$1:B3)`) is a cycle. The workbook entered

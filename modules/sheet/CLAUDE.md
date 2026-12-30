@@ -22,16 +22,16 @@ the original planning paper is not in this repository).
 Where code and spec differ, `docs/status.md` and `docs/design/analysis-2026-10-04.md` say how.
 SDK gap tracker: the cross-repo RFI (the internal gap register) (S-NN ids in §6; per-plugin BREAKAGE_LOG retired 2026-06-12).
 
-**STATUS: M0–M3 shipped** (11 Rust crates, ~1272 nextest; the registry
+**STATUS: M0–M3 shipped** (12 Rust crates, ~1272 nextest; the registry
 rows below are the live ledger). Rust crates (members of `engine/core`'s Cargo workspace
 since PM-0017, in directories at this module's top level per spec §4): `sheet-core` (frozen types + AST), `sheet-parser`,
 `sheet-calc`, `sheet-fn`, `sheet-format`, `sheet-xlsx`, `sheet-lower`,
 `sheet-grid` (windowed GridScene — the in-frame surface), `sheet-chart`
 (plotters + a custom paged.draw `DrawingBackend` → a frozen ChartGeometry
-IR — NOT charming, NOT hand-rolled SVG), `sheet-js` (wasm-bindgen
+IR — NOT charming, NOT hand-rolled SVG), `sheet-file` (the workbook session and what it writes on a page, ADR 537), `sheet-js` (wasm-bindgen
 surface), `sheet-conformance` (TEST-ONLY). TS packages (`packages/*`, in the root Bun workspace,
-draw/web convention): `sheet-host-model` (pure LoweredContent→Mutation
-translation) + `sheet-bundle` (manifest + `activate(host)` + workbook
+draw/web convention): `sheet-host-model` (the IRs, the grid, reading
+bindings) + `sheet-bundle` (manifest + `activate(host)` + workbook
 panel + grid panel + datasets panel + 12 commands + engine boot).
 
 What landed (verified — see `cockpit/docs/features/sheet/`):

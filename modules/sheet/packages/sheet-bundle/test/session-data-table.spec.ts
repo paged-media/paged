@@ -24,6 +24,7 @@
 // fake below.
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { beforeEach, describe, expect, it, vi, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
 
@@ -44,6 +45,7 @@ const setCellCalls: Array<[number, number, number, string]> = [];
 
 function makeFakeEngine(): SheetEngine {
   return {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => {

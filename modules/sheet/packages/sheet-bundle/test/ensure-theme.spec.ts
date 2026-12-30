@@ -24,7 +24,7 @@ import { describe, expect, it } from "bun:test";
 import type { Mutation } from "@paged-media/plugin-api";
 
 import type { SheetEngine, WorkbookTheme } from "../src/engine";
-import { ensureDocumentTheme } from "../src/lower";
+import { ensureDocumentTheme } from "../src/page-reads";
 
 import { fakeBundleHost } from "./fake-host";
 const THEME: WorkbookTheme = {

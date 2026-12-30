@@ -20,7 +20,7 @@
 // base a snapshot of a published dataset keeps with the document, and the
 // typed three-way comparison (base, the cells now, the incoming revision) a
 // newer revision is reviewed with. The Rust engine decides everything
-// (sheet-js `snapshot.rs`); the camelCase facade below is spread into
+// (`sheet_file::snapshot`); the camelCase facade below is spread into
 // `wrapEngine`'s. Optional on the facade, so a test fake or an older
 // artifact without them stays a valid engine.
 

@@ -103,6 +103,8 @@ function fakeDoc(
       async collection(name: string) {
         if (name === "stories")
           return stories.map((selfId) => ({ selfId })) as never;
+        if (name === "pages")
+          return [{ selfId: "Page/u1", sizePt: [612, 792] }] as never;
         return [] as never;
       },
       async tree() {
@@ -364,7 +366,7 @@ describe.skipIf(!built)(
       await advanceTimersByTimeAsync(vi, REFRESH_DEBOUNCE_MS + 50);
       await session.refreshPlacements();
       expect(
-        ops(mutations.slice(firstBatch)).filter((m) => m.op === "deleteFrame"),
+        ops(mutations.slice(firstBatch)).filter((m) => m.op === "deleteItems"),
       ).toHaveLength(0);
 
       // An edit to a series value (B2) replaces the chart.
@@ -373,7 +375,9 @@ describe.skipIf(!built)(
       await session.refreshPlacements();
 
       const after = mutations.slice(firstBatch);
-      const deletes = ops(after).filter((m) => m.op === "deleteFrame");
+      const deletes = ops(after).flatMap((m) =>
+        m.op === "deleteItems" ? m.args.items : [],
+      );
       expect(deletes.length).toBeGreaterThanOrEqual(created);
       expect(ops(after).filter((m) => m.op === "insertPath").length).toBe(
         created,

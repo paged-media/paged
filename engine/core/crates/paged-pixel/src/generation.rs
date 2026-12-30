@@ -96,6 +96,14 @@ pub fn fnv1a_32(bytes: &[u8]) -> u32 {
     fnv1a_32_update(FNV1A_32_OFFSET, bytes)
 }
 
+/// The FNV-1a 32 `fnv1a32` gives a JavaScript string: over its UTF-16 units.
+/// It is [`fnv1a_32`] of the text while the text is ASCII.
+pub fn fnv1a_32_utf16(text: &str) -> u32 {
+    text.encode_utf16().fold(FNV1A_32_OFFSET, |h, unit| {
+        (h ^ u32::from(unit)).wrapping_mul(FNV1A_32_PRIME)
+    })
+}
+
 /// Continue an FNV-1a 32 hash `h` over `bytes`.
 pub fn fnv1a_32_update(mut h: u32, bytes: &[u8]) -> u32 {
     for &b in bytes {

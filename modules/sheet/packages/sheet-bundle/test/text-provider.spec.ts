@@ -51,6 +51,9 @@ import {
 import type { CellStylePatch } from "../src/engine";
 
 import { fakeBundleHost } from "./fake-host";
+import { page } from "./page-door";
+
+const textProps = (styles: LoweredStyle[]) => page("textProps", { styles });
 const silentHost = fakeBundleHost({
   log: { debug() {}, info() {}, warn() {}, error() {} },
 });
@@ -104,6 +107,7 @@ function providerOver(
   range = "A1:B1",
 ) {
   return makeTextBindingProvider(silentHost, {
+    textProps,
     textSelectionRange: () => ({ sheet: 0, range }),
     lowerRange: () => content(styles, keys),
   }).provider;
@@ -133,6 +137,7 @@ describe("paged.sheet text provider — the declaration", () => {
   it("with a write door (P7) the valued paths write the selected cells", async () => {
     const patches: CellStylePatch[] = [];
     const p = makeTextBindingProvider(silentHost, {
+      textProps,
       textSelectionRange: () => ({ sheet: 0, range: "A1" }),
       lowerRange: () => content([DEFAULT], [[0]]),
       applyStyle: (patch) => {
@@ -326,6 +331,7 @@ describe("paged.sheet text provider — reads", () => {
       ],
     };
     const p = makeTextBindingProvider(silentHost, {
+      textProps,
       textSelectionRange: () => ({ sheet: 0, range: "A1:A2" }),
       lowerRange: () => sparse,
     }).provider;
@@ -336,6 +342,7 @@ describe("paged.sheet text provider — reads", () => {
 
   it("no workbook / nothing lowered DECLINES — there is no cell here to own", async () => {
     const p = makeTextBindingProvider(silentHost, {
+      textProps,
       textSelectionRange: () => null,
       lowerRange: () => null,
     }).provider;
@@ -348,6 +355,7 @@ describe("paged.sheet text provider — reads", () => {
 
   it("a lowering that THROWS declines rather than wedging the panel", async () => {
     const p = makeTextBindingProvider(silentHost, {
+      textProps,
       textSelectionRange: () => ({ sheet: 0, range: "A1" }),
       lowerRange: () => {
         throw new Error("engine gone");

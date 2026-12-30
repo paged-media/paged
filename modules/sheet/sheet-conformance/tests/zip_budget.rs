@@ -52,7 +52,7 @@ fn zip_entry_claiming_a_huge_size_does_not_allocate_it__feat__sheet_xlsx_roundtr
         if let Ok(doc) = sheet_xlsx::XlsxDocument::open(&bytes) {
             let _ = doc.save();
         }
-        let _ = sheet_js::core::SheetSession::load_xlsx(&bytes);
+        let _ = sheet_file::session::SheetSession::load_xlsx(&bytes);
         let peak = PeakAlloc::largest();
         assert!(
             peak < CEILING,

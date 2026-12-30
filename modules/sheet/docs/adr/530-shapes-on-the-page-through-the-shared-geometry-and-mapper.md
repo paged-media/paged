@@ -4,8 +4,8 @@
   but not drawn, so there is nothing yet to lower"); builds on slide ADR 717 (`dml-geom`),
   slide ADR 722 (`dml-native`) and engine ADR 1047.
 - **Scope:** `sheet-xlsx/src/parts/shapes.rs` (new), `sheet-xlsx/src/parts/pictures.rs`
-  (`anchor_of`), `sheet-chart/src/native.rs` (`shape_look`), `sheet-js/src/core/shapes.rs` (new),
-  `sheet-js/src/core/annotations.rs` (`place_anchor`), the host model's `lowered.ts`,
+  (`anchor_of`), `sheet-chart/src/native.rs` (`shape_look`), `sheet-file/src/session/shapes.rs` (new),
+  `sheet-file/src/session/annotations.rs` (`place_anchor`), the host model's `lowered.ts`,
   `table-shapes.ts` (new) and `chart.ts` (`chartGradientMintOps`), the bundle's `lower.ts`.
 
 ## Context
@@ -55,7 +55,7 @@ maps the paint (fills, gradients, outlines, effects) onto the engine's items.
 - The gradient's start is left to the engine's default placement (the page's spread origin is not
   at hand where the table's art is made); a linear gradient on a box that is not axis aligned
   therefore starts at the box corner.
-- Evidence: `sheet-js/tests/it/w3_shapes.rs` (read, lowered paint, anchor box, turned and rounded
+- Evidence: `sheet-file/tests/it/w3_shapes.rs` (read, lowered paint, anchor box, turned and rounded
   outline, the page filter, losses), `packages/sheet-host-model/test/table-shapes.spec.ts`.
 
 ## Amendment (2026-11-11): a preset is the engine's live preset, and a shape is kept
@@ -89,5 +89,5 @@ Engine ADR 1096 makes an Office preset an engine live shape (`Polygon::preset`).
   `set_shape_preset`) writes a shape's `a:prstGeom` + `a:avLst` into its drawing part, every other
   byte kept; the bundle's `writeShapePresets` reads the page's live presets and calls it. The
   size and anchor of a resized shape are not written.
-- Evidence: `sheet-js/tests/it/w3_shapes.rs` (the live preset, the detail part, the heads, the
+- Evidence: `sheet-file/tests/it/w3_shapes.rs` (the live preset, the detail part, the heads, the
   preset written into the drawing), `packages/sheet-host-model/test/table-shapes.spec.ts`.

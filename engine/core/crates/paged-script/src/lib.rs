@@ -103,7 +103,6 @@ use paged_canvas::{CanvasModel, PageId};
 pub use paged_merge::set_plan as plan;
 use path_ops::*;
 use plan::SetRefusal;
-use serde::{Deserialize, Serialize};
 
 // The capability catalog is owned by `paged-introspect` (the neutral, published
 // home — ADR 019); re-exported here so existing consumers (`paged-run`) and the

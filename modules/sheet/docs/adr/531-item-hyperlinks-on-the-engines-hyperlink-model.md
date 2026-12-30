@@ -34,7 +34,7 @@ is a different thing: it belongs to the worksheet (`<hyperlinks>`, ADR 526) and 
 - A linked picture or shape on a placed range is a clickable item in the exported PDF. Evidence:
   `paged-canvas/tests/it/item_hyperlink_in_batch.rs` (a frame and its link in one batch, one
   undo removes both), `batch_handles::an_item_hyperlink_takes_the_bound_item`,
-  `sheet-js/tests/it/w3_shapes.rs` (`an_items_click_action_is_its_external_url`),
+  `sheet-file/tests/it/w3_shapes.rs` (`an_items_click_action_is_its_external_url`),
   `table-pictures.spec.ts`, `table-shapes.spec.ts`.
 - The link is not written back to the workbook (the page's items are regenerated from the file).
 - A link of a cell inside a placed table is still not clickable on the page (ADR 526): the wire's

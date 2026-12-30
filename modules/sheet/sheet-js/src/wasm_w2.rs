@@ -23,13 +23,13 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::core::filter::{CriterionArg, FilterViewInfo};
-use crate::core::outline::Axis;
-use crate::core::protect::ProtectOptions;
-use crate::core::sort::SortSpec;
-use crate::core::tables::TableStyleArg;
-use crate::core::validation::ValidationRuleArg;
 use crate::wasm::{map_err, to_js, SheetEngine};
+use sheet_file::session::filter::{CriterionArg, FilterViewInfo};
+use sheet_file::session::outline::Axis;
+use sheet_file::session::protect::ProtectOptions;
+use sheet_file::session::sort::SortSpec;
+use sheet_file::session::tables::TableStyleArg;
+use sheet_file::session::validation::ValidationRuleArg;
 
 fn axis(s: &str) -> Result<Axis, JsValue> {
     Axis::parse(s).map_err(map_err)

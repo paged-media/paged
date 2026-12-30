@@ -23,7 +23,7 @@ libfuzzer-sys = "0.4"
 sheet-core = { path = "../sheet-core" }
 sheet-parser = { path = "../sheet-parser" }
 sheet-xlsx = { path = "../sheet-xlsx" }
-sheet-js = { path = "../sheet-js" }
+sheet-file = { path = "../sheet-file" }
 
 [[bin]]
 name = "parse_formula"

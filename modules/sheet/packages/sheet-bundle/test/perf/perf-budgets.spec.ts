@@ -83,7 +83,6 @@ import {
   report,
   type WorkLog,
 } from "./counting-host";
-import { tableRefreshOps } from "@paged-media/sheet-host-model";
 import { engineCounters, resetEngineCounters } from "./perf-engine";
 import {
   ENGINE_BUILT,
@@ -228,7 +227,7 @@ describe.skipIf(!ENGINE_BUILT)(
       return e;
     };
 
-    // COVERS: lower.ts placeInOneCall — core resolves `$h:t` in a tableId
+    // COVERS: lower.ts lowerAreasToFrames — core resolves `$h:t` in a tableId
     // position (0eff96b), so the frame, binding, table, pour, decor and text
     // styles are ONE batch, the frame and table named by the outcome's
     // `minted`. (Until B3b a two-batch scenario measured the lane a pre-66
@@ -260,14 +259,15 @@ describe.skipIf(!ENGINE_BUILT)(
       }
       expectBudget("place 50x20 (66)", work, {
         "document.meta": 1,
-        "text.measureString": 20,
+        "text.measureStrings": 1, // was one call per column
         "document.mutate": 1, // was 2 (0.64): frame + table, then the content
         "selection.set": 1,
-        // ADR 510: a window frame lowers its range's tracks as a frame page.
-        "engine.getTracksPage": 1,
-        // W4: a sheet's sparklines, read once per engine (a refresh asks
-        // no more) so the page can draw them in their cells.
-        "engine.listSparklines": 1,
+        // ADR 510: a window frame shows its range's tracks as a frame page.
+        "engine.placedRange": 1,
+        "engine.firstRows": 1,
+        // Sheet ADR 537: where it goes, whether it flows over pages, what to
+        // read of the document, and the operations.
+        "engine.page": 4,
         "selection.get": 1,
         "engine.listSheets": 1,
         // The swatch read before the fill mints, and the pages' heights
@@ -277,7 +277,7 @@ describe.skipIf(!ENGINE_BUILT)(
         // (null here: no theme part, so no document read and no setTheme).
         "engine.getTheme": 1,
         "=mutations": 1,
-        "=engineCalls": 4,
+        "=engineCalls": 8,
         "=reads": 3, // no frame-chain read: `minted` names the frame
         "=bytesWritten": 0,
         "=sceneItems": 0,
@@ -311,11 +311,13 @@ describe.skipIf(!ENGINE_BUILT)(
         "engine.setCells": 1,
         "engine.listSheets": 1,
         // ADR 510: a window frame refreshes from its frame page.
-        "engine.getFramePage": 1,
-        "text.measureString": 3,
+        "engine.placedWindow": 1,
+        // Sheet ADR 537: what to read of the document, and the operations.
+        "engine.page": 2,
+        "text.measureStrings": 1, // was one call per column
         "document.mutate": 1,
         "=mutations": 1,
-        "=engineCalls": 3,
+        "=engineCalls": 5,
         "=reads": 0,
         "=bytesWritten": 0,
         "=sceneItems": 0,
@@ -325,8 +327,8 @@ describe.skipIf(!ENGINE_BUILT)(
 
     // COVERS: the page side of a frame window (ADR 510, render on leave):
     // the frame page before and after a 3-column horizontal scroll, and the
-    // in-place refresh between them (table-refresh.ts aligns columns by
-    // their sheet index). Plan budget: ≤ 6 column ops — 3 deletes where the
+    // in-place refresh between them (columns are matched by their sheet
+    // index). Plan budget: ≤ 6 column ops — 3 deletes where the
     // window left, 3 inserts where it arrived; only the new columns' cells
     // are re-poured.
     it("refresh after a 3-column scroll [sheet.lower.page]", async () => {
@@ -335,31 +337,36 @@ describe.skipIf(!ENGINE_BUILT)(
         "A1:C3",
       );
       const engine = engineOf(s);
-      const spec = { topRow: 0, leftCol: 0, widthPt: 400, heightPt: 200 };
-      const before = engine.getFramePage!(0, spec);
-      const after = engine.getFramePage!(0, { ...spec, leftCol: 3 });
+      const boxes = [{ widthPt: 400, heightPt: 200 }];
+      const window = (col: number) =>
+        engine.placedWindow(0, { row: 0, col, boxes }).content;
+      const before = window(0);
+      const after = window(3);
       const work = take("refresh after 3-column scroll");
-      const widths = (c: typeof before) => c.cols.map((x) => x.widthPt);
-      const ops = tableRefreshOps(
-        before,
-        after,
-        "s",
-        "t",
-        widths(before),
-        widths(after),
-      );
-      const columnOps = ops.structure.filter(
-        (o) => o.op === "insertTableColumn" || o.op === "deleteTableColumn",
-      );
+      const { ops } = engine.page("refresh", {
+        placed: {
+          frameId: "f",
+          storyId: "s",
+          tableId: "t",
+          sheet: 0,
+          shown: { content: before, widths: before.cols.map((c) => c.widthPt) },
+        },
+        next: after,
+        metrics: [],
+        binding: { sheet: "Sheet1", range: "D1", sizing: "window" },
+        known: {},
+      });
+      const written = (op: string) => ops.filter((o) => o.op === op).length;
       // The two windows show the same rows; the second starts at column D.
       expect(after.cols[0].index).toBe(3);
       expect(after.cols.length).toBe(before.cols.length);
-      expect(columnOps.length).toBe(6);
-      expect(ops.structure.some((o) => o.op.endsWith("TableRow"))).toBe(false);
-      expect(ops.rewrittenCells).toBe(3 * after.rows.length);
-      expect(ops.replace).toBe(false);
+      expect(written("insertTableColumn")).toBe(3);
+      expect(written("deleteTableColumn")).toBe(3);
+      expect(ops.some((o) => o.op.endsWith("TableRow"))).toBe(false);
+      expect(ops.some((o) => o.op === "insertTable")).toBe(false);
+      expect(written("insertText")).toBe(3 * after.rows.length);
       expectBudget("refresh after 3-column scroll", work, {
-        "engine.getFramePage": 2,
+        "engine.placedWindow": 2,
         "=mutations": 0,
         "=engineCalls": 2,
         "=reads": 0,
@@ -482,7 +489,7 @@ describe.skipIf(!ENGINE_BUILT)(
 
     // COVERS: session.sortRange → engine.sortRange (one wasm call), whose
     // Rust apply lane re-enters every moved cell and recalcs the SUM once per
-    // cell (counted in sheet-js/tests/perf_budgets.rs), then the persist.
+    // cell (counted in sheet-file/tests/perf_budgets.rs), then the persist.
     it("sort 1000 rows under a SUM [sheet.edit.ops]", async () => {
       const s = await open(
         await authorWorkbook(1000, 1, (r) => String(1000 - r), [
@@ -500,7 +507,7 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(e.getCellDisplay(0, 999, 0)).toBe("1000");
       expect(e.getCellDisplay(0, 0, 2)).toBe("500500");
       expectBudget("sort 1000 rows", work, {
-        "engine.sortRange": 1, // one call — the per-cell recalcs are inside it (sheet-js perf_budgets)
+        "engine.sortRange": 1, // one call — the per-cell recalcs are inside it (sheet-file perf_budgets)
         "engine.saveXlsx": 1,
         "blob.write": 1,
         "parts.write": 2,
@@ -564,7 +571,7 @@ describe.skipIf(!ENGINE_BUILT)(
 
     // COVERS: the fill handle (session.fillSelectionTo → engine.fillRange,
     // Wave 5): the series is planned and written in Rust through one
-    // set_cells batch — one engine call, one recalc (sheet-js perf_budgets
+    // set_cells batch — one engine call, one recalc (sheet-file perf_budgets
     // pins the inside), one undo group, then the filled range is selected.
     it("fill a series down 998 rows under a SUM [sheet.edit.fill]", async () => {
       const s = await open(
@@ -740,13 +747,15 @@ describe.skipIf(!ENGINE_BUILT)(
         // 10 / 10 / 10 / 20 / 10 / 60 / 10 / 1291 — every reflow re-lowered
         // every page as a NEW table and the old ones stayed. Wave 9: each
         // table's refresh (reshape + text + decor) is ONE batch — 5 → 2.
+        // Sheet ADR 537: the pass is one batch, its texts one call a page.
         "document.frameChain": 1,
         "document.elementGeometry": 1,
-        "text.measureString": 6,
+        "text.measureStrings": 2,
         "engine.paginate": 1,
-        "document.mutate": 2,
-        "=mutations": 2,
-        "=engineCalls": 1,
+        "engine.page": 3, // what to read for each page, then the operations
+        "document.mutate": 1,
+        "=mutations": 1,
+        "=engineCalls": 4,
         "=reads": 2,
         "=bytesWritten": 0,
         "=sceneItems": 0,

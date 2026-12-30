@@ -22,9 +22,9 @@
 
 #![allow(non_snake_case)]
 
-use sheet_js::core::outline::Axis;
-use sheet_js::core::protect::ProtectOptions;
-use sheet_js::core::{SheetSession, StylePatchArg};
+use sheet_file::session::outline::Axis;
+use sheet_file::session::protect::ProtectOptions;
+use sheet_file::session::{SheetSession, StylePatchArg};
 use std::io::Read;
 
 fn read_part(bytes: &[u8], name: &str) -> String {
@@ -177,7 +177,7 @@ fn protected_sheet_refuses_locked_cells__feat__sheet_protect_sheet() {
     s.set_cell(0, 1, 1, "ok").unwrap();
     assert!(s.set_style(0, "B1", StylePatchArg::default()).is_err());
     assert!(s
-        .structural_edit(0, sheet_js::core::StructuralEdit::InsertRows, 0, 1)
+        .structural_edit(0, sheet_file::session::StructuralEdit::InsertRows, 0, 1)
         .is_err());
     assert!(s.group(0, Axis::Rows, 0, 1).is_err());
 
@@ -212,7 +212,7 @@ fn allow_flags_let_actions_through__feat__sheet_protect_sheet() {
     assert!(s.set_hidden(0, Axis::Rows, 2, 2, true).is_ok());
     assert!(s.set_hidden(0, Axis::Cols, 2, 2, true).is_err());
     assert!(s
-        .structural_edit(0, sheet_js::core::StructuralEdit::InsertRows, 20, 1)
+        .structural_edit(0, sheet_file::session::StructuralEdit::InsertRows, 20, 1)
         .is_ok());
     // No password: unprotect with any.
     s.unprotect_sheet(0, "").unwrap();

@@ -147,9 +147,9 @@ pub const DATABAR_INSET_PT: f64 = 1.5;
 
 /// The complete lowered region for one frame (spec §8.2). Column + row
 /// geometry, grid rules, and merges — pure data the host translator
-/// (`lower-to-mutations.ts`) compiles into Mutations. It computes none of
+/// (`sheet_file::page`) compiles into Mutations. It computes none of
 /// this; the engine already did.
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredContent {
     pub cols: Vec<LoweredCol>,
@@ -161,6 +161,7 @@ pub struct LoweredContent {
     /// one-entry table (`[LoweredStyle::default_key0()]`); the style-map
     /// track populates real styles in Phase B. Additive — the TS mirror
     /// keeps it optional so existing fixtures stay valid.
+    #[serde(default)]
     pub styles: Vec<LoweredStyle>,
     /// Conditional-formatting DATA BARS as drawn rects (spec §8.2/§10.4, the
     /// page-draw geometry lane). Each is one proportional rect inside a cell,
@@ -170,17 +171,18 @@ pub struct LoweredContent {
     /// numeric cell in the range; the unstyled/styled lowering paths leave it
     /// empty (data bars come only from [`lower_range_condfmt`]). Additive on
     /// the wire (the TS mirror keeps it optional).
+    #[serde(default)]
     pub databars: Vec<DataBarRect>,
     /// Conditional-format ICONS (W2.4, icon sets): each cell's icon as
     /// filled polygons in content space — the page draws them as paths, the
     /// grid fills them. Omitted on the wire when empty.
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub icons: Vec<IconRect>,
     /// How many leading rows are table HEADER rows (they repeat on every
     /// continuation frame of a threaded table): the frozen rows a frame
     /// window shows, plus the printed column-heading row. Only
     /// [`lower_tracks`] sets it; omitted on the wire when 0 (additive).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "is_zero")]
     pub header_rows: u32,
 }
 
@@ -189,7 +191,7 @@ fn is_zero(n: &u32) -> bool {
 }
 
 /// One column's geometry: its range-relative index and lowered width (pt).
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredCol {
     pub index: u32,
@@ -199,7 +201,7 @@ pub struct LoweredCol {
 /// One row's geometry plus its cells. The `cells` vector covers the FULL
 /// range width positionally (empty cells carry `text: ""`) so the host
 /// tab-joiner aligns columns (spec §8.3 / S-03 degradation).
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredRow {
     pub index: u32,
@@ -210,7 +212,7 @@ pub struct LoweredRow {
 /// One lowered cell: the range-relative column, the FORMATTED text (the
 /// number-format output IS the text, spec §8.3), and the resolved
 /// alignment.
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredCell {
     pub col: u32,
@@ -218,7 +220,10 @@ pub struct LoweredCell {
     /// Serialized as the lowercase variant name to match `lowered.ts`'s
     /// `Align` union — `sheet_core::Align`'s own derive would emit
     /// PascalCase, so we override only the wire form here.
-    #[serde(serialize_with = "serialize_align")]
+    #[serde(
+        serialize_with = "serialize_align",
+        deserialize_with = "deserialize_align"
+    )]
     pub align: Align,
     /// Index into [`LoweredContent::styles`] (IR v2, M1 style-map track).
     /// `0` = the default style. T0 emits `0` everywhere (real per-cell
@@ -231,17 +236,17 @@ pub struct LoweredCell {
     /// at its right edge, and the character repeats between (the page puts a
     /// right tab stop with this leader at the cell's inner width; the grid
     /// painter repeats it). Omitted when the format has no fill.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill: Option<String>,
     /// A rich-text cell's runs (W2.2): each run's text and style key; their
     /// texts spell `text`. Omitted for plain text.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runs: Option<Vec<LoweredRun>>,
 }
 
 /// One run of a rich-text cell: its text and its style (a key into the same
 /// styles table).
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredRun {
     pub text: String,
@@ -266,7 +271,7 @@ pub fn stack_text(text: &str) -> String {
 /// default_key0`]); the XLSX visual-parse + IR-styles track fills real
 /// entries in Phase B. All `Option`/`bool` fields are additive on the wire
 /// (the TS mirror keeps them optional).
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct LoweredStyle {
     pub key: u32,
@@ -281,69 +286,69 @@ pub struct LoweredStyle {
     pub border_bottom: bool,
     pub border_left: bool,
     /// Underlined text (Wave 6; omitted on the wire when false).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub underline: bool,
     /// Vertical alignment (`"top"` / `"center"` / `"bottom"`); omitted when
     /// the default.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v_align: Option<String>,
     /// Wrap text inside the cell (omitted when false).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub wrap: bool,
     /// Per-edge border lines (style, weight, colour); omitted when no edge
     /// carries one. The `border_*` flags above stay the presence summary.
-    #[serde(skip_serializing_if = "BorderLines::is_empty")]
+    #[serde(default, skip_serializing_if = "BorderLines::is_empty")]
     pub border_lines: BorderLines,
     // ---- W2.2 (sheet ADR 518), each omitted on the wire when default. ----
     /// The document swatch the fill names: the page uses it instead of a
     /// minted content-addressed swatch (ADR 508 mints only without one).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_swatch: Option<String>,
     /// The document swatch the text colour names.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_swatch: Option<String>,
     /// The theme slot (and DrawingML transforms) the fill colour follows
     /// (engine ADR 1056): the page mints the fill's swatch with this
     /// reference, so applying a theme recolours the cell. Only where the
     /// workbook's theme resolves it to `fill_rgb`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_theme: Option<sheet_format::ThemeRef>,
     /// The same for the text colour.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_theme: Option<sheet_format::ThemeRef>,
     /// A pattern fill (not solid); `fill_rgb` holds its blend.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_pattern: Option<style::FillPattern>,
     /// A gradient fill; `fill_rgb` holds its mean colour.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fill_gradient: Option<style::FillGradient>,
     /// The indent in points.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub indent_pt: Option<f64>,
     /// `textRotation` (1–180, 255 = stacked).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation: Option<u32>,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shrink: bool,
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub strike: bool,
     /// `"superscript"` / `"subscript"`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vert_align: Option<String>,
     /// `"double"` / `"singleAccounting"` / `"doubleAccounting"`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub underline_style: Option<String>,
     /// `"fill"` / `"justify"` / `"centerContinuous"` / `"distributed"`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub h_align: Option<String>,
     /// The Excel named cell style (not Normal).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub named_style: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc_char_style: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc_para_style: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc_cell_style: Option<String>,
 }
 
@@ -395,7 +400,7 @@ impl LoweredStyle {
 /// edges (a publishing-clean bar that does not touch the grid rules). `fill`
 /// is the bar colour as `#RRGGBB`. The host lowers each to a `paged.draw`
 /// `insertPath` (the native-vector lane), NOT a style fill.
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct DataBarRect {
     /// The cell's range-relative `(row, col)` (for host hit-testing / debug).
@@ -412,26 +417,26 @@ pub struct DataBarRect {
     /// The bar fill colour, `#RRGGBB`.
     pub fill: String,
     /// A negative bar (W2.4; omitted when false).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub negative: bool,
     /// Drawn as a gradient fading to white (the 2006 look).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gradient: bool,
     /// The bar's border colour, `#RRGGBB`.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub border: Option<String>,
     /// The axis x (content-space pt) when the bar range holds negatives.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axis_x: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axis_color: Option<String>,
     /// The document swatch the bar colour names.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub swatch: Option<String>,
 }
 
 /// The horizontal/vertical rule sets (spec §8.2 grid rules).
-#[derive(serde::Serialize, PartialEq, Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct RuleSet {
     /// Horizontal rules — run along x at a given y (`at`).
@@ -443,7 +448,7 @@ pub struct RuleSet {
 /// One drawn line. `at` is the offset along the rule's cross-axis (y for an
 /// h-rule, x for a v-rule); `from`..`to` is the extent along its own axis.
 /// All content-space pt with origin at the range's top-left.
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct Rule {
     pub at: f64,
@@ -453,7 +458,7 @@ pub struct Rule {
 
 /// A merged span anchored at its top-left cell, re-based to range-relative
 /// coordinates (spec §8.2).
-#[derive(serde::Serialize, PartialEq, Debug, Clone)]
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct MergeSpan {
     pub row: u32,
@@ -513,6 +518,20 @@ where
     S: serde::Serializer,
 {
     s.serialize_str(align_str(*align))
+}
+
+/// The inverse of [`serialize_align`]; an unknown name is General.
+fn deserialize_align<'de, D>(d: D) -> Result<Align, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let s: std::borrow::Cow<'de, str> = serde::Deserialize::deserialize(d)?;
+    Ok(match s.as_ref() {
+        "left" => Align::Left,
+        "center" => Align::Center,
+        "right" => Align::Right,
+        _ => Align::General,
+    })
 }
 
 /// `Align` -> its lowercase wire token.

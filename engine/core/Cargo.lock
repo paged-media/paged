@@ -1472,7 +1472,9 @@ version = "0.0.0"
 dependencies = [
  "paged-loss",
  "paged-model",
+ "paged-mutate",
  "paged-ooxml",
+ "paged-wire",
  "serde",
  "serde_json",
 ]
@@ -4213,6 +4215,7 @@ name = "paged-action"
 version = "0.0.0"
 dependencies = [
  "boa_engine",
+ "paged-fmt",
  "serde",
  "serde_json",
  "sha2",
@@ -6834,10 +6837,10 @@ dependencies = [
  "sheet-calc",
  "sheet-chart",
  "sheet-core",
+ "sheet-file",
  "sheet-fn",
  "sheet-format",
  "sheet-grid",
- "sheet-js",
  "sheet-lower",
  "sheet-parser",
  "sheet-xlsx",
@@ -6854,6 +6857,37 @@ dependencies = [
  "serde_norway",
  "smallvec",
  "thiserror",
+]
+
+[[package]]
+name = "sheet-file"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "criterion",
+ "dml-geom",
+ "dml-native",
+ "paged-data-core",
+ "paged-fmt",
+ "paged-image-adjust",
+ "paged-model",
+ "paged-mutate",
+ "paged-ooxml",
+ "paged-pixel",
+ "paged-preset-geom",
+ "paged-wire",
+ "serde",
+ "serde_json",
+ "sheet-calc",
+ "sheet-chart",
+ "sheet-core",
+ "sheet-fn",
+ "sheet-format",
+ "sheet-grid",
+ "sheet-lower",
+ "sheet-parser",
+ "sheet-xlsx",
+ "zip",
 ]
 
 [[package]]
@@ -6905,31 +6939,18 @@ dependencies = [
 name = "sheet-js"
 version = "0.0.0"
 dependencies = [
- "base64",
  "console_error_panic_hook",
- "criterion",
- "dml-geom",
- "dml-native",
- "paged-data-core",
- "paged-fmt",
  "paged-image-adjust",
  "paged-model",
- "paged-ooxml",
- "paged-preset-geom",
  "serde",
  "serde-wasm-bindgen",
- "serde_json",
  "sheet-calc",
- "sheet-chart",
  "sheet-core",
- "sheet-fn",
- "sheet-format",
+ "sheet-file",
  "sheet-grid",
  "sheet-lower",
- "sheet-parser",
  "sheet-xlsx",
  "wasm-bindgen",
- "zip",
 ]
 
 [[package]]

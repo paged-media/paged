@@ -2,7 +2,7 @@
 
 - **Status:** Accepted, 2026-11-01. Amends 526 (decision 3: threads were preserved and their note refused).
 - **Scope:** `sheet-xlsx/src/threaded/`, `sheet-xlsx/src/comment_edit.rs`,
-  `sheet-js/src/core/annotations.rs` (the session and wasm doors); the editor wiring is the amendment at the end.
+  `sheet-file/src/session/annotations.rs` (the session and wasm doors); the editor wiring is the amendment at the end.
 
 ## Context
 

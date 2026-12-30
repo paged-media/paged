@@ -22,8 +22,8 @@
 
 #![allow(non_snake_case)]
 
-use sheet_js::core::validation::ValidationRuleArg;
-use sheet_js::core::SheetSession;
+use sheet_file::session::validation::ValidationRuleArg;
+use sheet_file::session::SheetSession;
 use std::io::Read;
 use std::path::PathBuf;
 

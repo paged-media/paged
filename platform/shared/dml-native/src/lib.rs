@@ -83,6 +83,8 @@ pub use paged_loss::{LossEntry, LossLog, LossSeverity};
 
 pub mod crop;
 pub mod native;
+#[cfg(feature = "ops")]
+pub mod ops;
 pub mod pattern;
 pub mod picture;
 pub mod theme;

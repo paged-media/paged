@@ -25,9 +25,11 @@ import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 import type { SheetEngine } from "../src";
 
 import { fakeBundleHost } from "./fake-host";
+import { placementDoors } from "./page-door";
 
 export function fakeEngine(sheetCount = 2): SheetEngine {
   return {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: () => ({ changed: [] }),

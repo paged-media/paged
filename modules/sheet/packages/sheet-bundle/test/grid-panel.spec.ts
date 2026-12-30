@@ -29,6 +29,7 @@
 // exercised), and a fake host records nothing host-side beyond logging.
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { createElement } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "bun:test";
@@ -92,6 +93,7 @@ function fakeEngine() {
   const setCellCalls: Array<[number, number, number, string]> = [];
   const setSelCalls: Array<[number, number, number, number, number]> = [];
   const engine: SheetEngine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell(sheet, row, col, input) {

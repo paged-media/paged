@@ -4,7 +4,7 @@
   `condfmt` module); supersedes the T2 subset of `sheet-lower/src/condfmt.rs` (kept as the
   static fallback for callers without an engine).
 - **Scope:** `sheet-core/src/condfmt.rs`, `sheet-xlsx/src/parts/cf_model.rs`, `sheet-calc/src/cf.rs`,
-  `sheet-lower/src/{cfdraw,styler,lib,tracks}.rs`, `sheet-grid`, `sheet-js/src/core/cf.rs`, the host
+  `sheet-lower/src/{cfdraw,styler,lib,tracks}.rs`, `sheet-grid`, `sheet-file/src/session/cf.rs`, the host
   model's bar / icon lanes and the grid painter.
 
 ## Context

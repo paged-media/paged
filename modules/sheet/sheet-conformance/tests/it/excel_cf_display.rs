@@ -23,7 +23,7 @@
 //! the session (the evaluator in `sheet_calc::cf`, the styles through the
 //! shared styler). Disagreements are rulings in `cf-display-divergences.tsv`.
 
-use sheet_js::core::{LowerOptions, SheetSession};
+use sheet_file::session::{LowerOptions, SheetSession};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

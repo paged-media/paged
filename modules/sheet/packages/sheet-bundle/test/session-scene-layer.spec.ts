@@ -24,6 +24,7 @@
 // can assert what core would compose.
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { describe, expect, it } from "bun:test";
 
 import type {
@@ -75,6 +76,7 @@ function fakeEngine() {
   const setSelCalls: Array<[number, number, number, number, number]> = [];
   const setCellCalls: Array<[number, number, number, string]> = [];
   const engine: SheetEngine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => {

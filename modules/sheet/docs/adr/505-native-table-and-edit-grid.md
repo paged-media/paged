@@ -75,7 +75,7 @@ that this gave up single-undo atomicity. Parts of the design are not built:
   predicate. The in-frame grid shows the session's active sheet from its first row and column
   (`packages/sheet-bundle/src/session.ts:727-750`, `:934`), whatever range the frame was lowered
   from. The chart lowering writes the same envelope (`packages/sheet-bundle/src/lower-chart.ts:104`).
-- `get_range_lowered` resolves no visual styles (`sheet-js/src/core.rs:1090`, `:1100-1108`)
+- `get_range_lowered` resolves no visual styles (`sheet-file/src/session.rs:1090`, `:1100-1108`)
   and the grid scene carries the default style only (`sheet-grid/src/lib.rs:401-403`,
   `:524-526`). Workbook fonts, fills and text colours reach neither surface.
 - A user cannot reach pagination across a frame chain: only tests call `lowerPaginatedToChain`

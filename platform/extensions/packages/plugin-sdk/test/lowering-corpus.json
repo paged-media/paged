@@ -1,0 +1,3190 @@
+{
+  "hex": [
+    {
+      "text": " #abc ",
+      "body": "AABBCC"
+    },
+    {
+      "text": "ff8000",
+      "body": "FF8000"
+    },
+    {
+      "text": "#12345",
+      "body": null
+    },
+    {
+      "text": "#GGGGGG",
+      "body": null
+    },
+    {
+      "text": "",
+      "body": null
+    },
+    {
+      "text": "#FFfFff",
+      "body": "FFFFFF"
+    },
+    {
+      "text": "##abc",
+      "body": null
+    }
+  ],
+  "looks": [
+    {
+      "name": "empty, page item",
+      "fx": {},
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": true,
+      "ops": []
+    },
+    {
+      "name": "empty, anchored frame",
+      "fx": {},
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [0, 0],
+      "filled": true,
+      "ops": []
+    },
+    {
+      "name": "empty, own fill",
+      "fx": {},
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": false,
+      "origin": null,
+      "filled": true,
+      "ops": []
+    },
+    {
+      "name": "empty, line",
+      "fx": {},
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": false,
+      "ops": []
+    },
+    {
+      "name": "solid, page item",
+      "fx": {
+        "fill": "#0f0"
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t00FF00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "solid, anchored frame",
+      "fx": {
+        "fill": "#0f0"
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [0, 0],
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t00FF00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "solid, own fill",
+      "fx": {
+        "fill": "#0f0"
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": false,
+      "origin": null,
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t00FF00"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "solid, line",
+      "fx": {
+        "fill": "#0f0"
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": false,
+      "ops": []
+    },
+    {
+      "name": "everything, page item",
+      "fx": {
+        "fill": "#123456",
+        "gradient": {
+          "kind": "linear",
+          "stops": [
+            [0, "#4472C4"],
+            [33.3, "#abc"],
+            [100, "#203864"]
+          ],
+          "angle": -90,
+          "length": 100,
+          "start": [30.25, 20]
+        },
+        "stroke": {
+          "color": "#FFFFFF",
+          "weight": 4,
+          "kind": "StrokeStyle/$ID/Dashed",
+          "dash": [6, 3],
+          "cap": "RoundEndCap",
+          "join": "BevelEndJoin",
+          "miterLimit": 8
+        },
+        "opacity": 80,
+        "dropShadow": {
+          "xOffset": 2,
+          "yOffset": -3,
+          "size": 4,
+          "opacity": 40,
+          "color": "#000000"
+        },
+        "innerShadow": {
+          "angle": 135,
+          "distance": 4,
+          "size": 2.5,
+          "opacity": 50,
+          "color": "#111111"
+        },
+        "outerGlow": {
+          "size": 5,
+          "opacity": 60,
+          "color": "#FFC000"
+        },
+        "feather": 2.5,
+        "gradientFeather": {
+          "gradientType": "Linear",
+          "angle": -90,
+          "stops": [
+            [0, 100],
+            [100, 25]
+          ]
+        },
+        "effectStack": [
+          {
+            "kind": "dropShadow"
+          },
+          {
+            "kind": "gaussianBlur",
+            "radiusPt": 3
+          },
+          {
+            "kind": "colorOverlay",
+            "blendMode": "Normal",
+            "color": "#FF0000"
+          },
+          {
+            "kind": "reflection",
+            "distancePt": 2,
+            "sizePct": 50,
+            "startOpacityPct": 60,
+            "endOpacityPct": 0,
+            "blurPt": 1,
+            "opacityPct": 90
+          },
+          {
+            "kind": "gradientFeather"
+          }
+        ]
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Gradient/tL-0-4472C4-33p3-AABBCC-100-203864"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillAngle",
+            "value": {
+              "type": "length",
+              "value": -90
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillLength",
+            "value": {
+              "type": "length",
+              "value": 100
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillStart",
+            "value": {
+              "type": "lengths",
+              "value": [130.25, 220]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFFFFF"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeType",
+            "value": {
+              "type": "text",
+              "value": "StrokeStyle/$ID/Dashed"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeDashArray",
+            "value": {
+              "type": "lengths",
+              "value": [6, 3]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeEndCap",
+            "value": {
+              "type": "text",
+              "value": "RoundEndCap"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeJoin",
+            "value": {
+              "type": "text",
+              "value": "BevelEndJoin"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeMiterLimit",
+            "value": {
+              "type": "length",
+              "value": 8
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOpacity",
+            "value": {
+              "type": "length",
+              "value": 80
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadow",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowXOffset",
+            "value": {
+              "type": "length",
+              "value": 2
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowYOffset",
+            "value": {
+              "type": "length",
+              "value": -3
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowSize",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t000000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowAngle",
+            "value": {
+              "type": "length",
+              "value": 135
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowDistance",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowSize",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 50
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t111111"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowSize",
+            "value": {
+              "type": "length",
+              "value": 5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowOpacity",
+            "value": {
+              "type": "length",
+              "value": 60
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFC000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherWidth",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFeather",
+            "value": {
+              "type": "gradientFeather",
+              "value": {
+                "gradientType": "Linear",
+                "angleDeg": -90,
+                "stops": [
+                  {
+                    "locationPct": 0,
+                    "alphaPct": 100
+                  },
+                  {
+                    "locationPct": 100,
+                    "alphaPct": 25
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameEffectStack",
+            "value": {
+              "type": "effectStack",
+              "value": {
+                "entries": [
+                  {
+                    "kind": "dropShadow"
+                  },
+                  {
+                    "kind": "gaussianBlur",
+                    "radiusPt": 3
+                  },
+                  {
+                    "kind": "colorOverlay",
+                    "blendMode": "Normal",
+                    "color": "Color/tFF0000"
+                  },
+                  {
+                    "kind": "reflection",
+                    "distancePt": 2,
+                    "sizePct": 50,
+                    "startOpacityPct": 60,
+                    "endOpacityPct": 0,
+                    "blurPt": 1,
+                    "opacityPct": 90
+                  },
+                  {
+                    "kind": "gradientFeather"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "everything, anchored frame",
+      "fx": {
+        "fill": "#123456",
+        "gradient": {
+          "kind": "linear",
+          "stops": [
+            [0, "#4472C4"],
+            [33.3, "#abc"],
+            [100, "#203864"]
+          ],
+          "angle": -90,
+          "length": 100,
+          "start": [30.25, 20]
+        },
+        "stroke": {
+          "color": "#FFFFFF",
+          "weight": 4,
+          "kind": "StrokeStyle/$ID/Dashed",
+          "dash": [6, 3],
+          "cap": "RoundEndCap",
+          "join": "BevelEndJoin",
+          "miterLimit": 8
+        },
+        "opacity": 80,
+        "dropShadow": {
+          "xOffset": 2,
+          "yOffset": -3,
+          "size": 4,
+          "opacity": 40,
+          "color": "#000000"
+        },
+        "innerShadow": {
+          "angle": 135,
+          "distance": 4,
+          "size": 2.5,
+          "opacity": 50,
+          "color": "#111111"
+        },
+        "outerGlow": {
+          "size": 5,
+          "opacity": 60,
+          "color": "#FFC000"
+        },
+        "feather": 2.5,
+        "gradientFeather": {
+          "gradientType": "Linear",
+          "angle": -90,
+          "stops": [
+            [0, 100],
+            [100, 25]
+          ]
+        },
+        "effectStack": [
+          {
+            "kind": "dropShadow"
+          },
+          {
+            "kind": "gaussianBlur",
+            "radiusPt": 3
+          },
+          {
+            "kind": "colorOverlay",
+            "blendMode": "Normal",
+            "color": "#FF0000"
+          },
+          {
+            "kind": "reflection",
+            "distancePt": 2,
+            "sizePct": 50,
+            "startOpacityPct": 60,
+            "endOpacityPct": 0,
+            "blurPt": 1,
+            "opacityPct": 90
+          },
+          {
+            "kind": "gradientFeather"
+          }
+        ]
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [0, 0],
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Gradient/tL-0-4472C4-33p3-AABBCC-100-203864"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillAngle",
+            "value": {
+              "type": "length",
+              "value": -90
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillLength",
+            "value": {
+              "type": "length",
+              "value": 100
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillStart",
+            "value": {
+              "type": "lengths",
+              "value": [30.25, 20]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFFFFF"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeType",
+            "value": {
+              "type": "text",
+              "value": "StrokeStyle/$ID/Dashed"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeDashArray",
+            "value": {
+              "type": "lengths",
+              "value": [6, 3]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeEndCap",
+            "value": {
+              "type": "text",
+              "value": "RoundEndCap"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeJoin",
+            "value": {
+              "type": "text",
+              "value": "BevelEndJoin"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeMiterLimit",
+            "value": {
+              "type": "length",
+              "value": 8
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOpacity",
+            "value": {
+              "type": "length",
+              "value": 80
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadow",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowXOffset",
+            "value": {
+              "type": "length",
+              "value": 2
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowYOffset",
+            "value": {
+              "type": "length",
+              "value": -3
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowSize",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t000000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowAngle",
+            "value": {
+              "type": "length",
+              "value": 135
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowDistance",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowSize",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 50
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t111111"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowSize",
+            "value": {
+              "type": "length",
+              "value": 5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowOpacity",
+            "value": {
+              "type": "length",
+              "value": 60
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFC000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherWidth",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFeather",
+            "value": {
+              "type": "gradientFeather",
+              "value": {
+                "gradientType": "Linear",
+                "angleDeg": -90,
+                "stops": [
+                  {
+                    "locationPct": 0,
+                    "alphaPct": 100
+                  },
+                  {
+                    "locationPct": 100,
+                    "alphaPct": 25
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameEffectStack",
+            "value": {
+              "type": "effectStack",
+              "value": {
+                "entries": [
+                  {
+                    "kind": "dropShadow"
+                  },
+                  {
+                    "kind": "gaussianBlur",
+                    "radiusPt": 3
+                  },
+                  {
+                    "kind": "colorOverlay",
+                    "blendMode": "Normal",
+                    "color": "Color/tFF0000"
+                  },
+                  {
+                    "kind": "reflection",
+                    "distancePt": 2,
+                    "sizePct": 50,
+                    "startOpacityPct": 60,
+                    "endOpacityPct": 0,
+                    "blurPt": 1,
+                    "opacityPct": 90
+                  },
+                  {
+                    "kind": "gradientFeather"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "everything, own fill",
+      "fx": {
+        "fill": "#123456",
+        "gradient": {
+          "kind": "linear",
+          "stops": [
+            [0, "#4472C4"],
+            [33.3, "#abc"],
+            [100, "#203864"]
+          ],
+          "angle": -90,
+          "length": 100,
+          "start": [30.25, 20]
+        },
+        "stroke": {
+          "color": "#FFFFFF",
+          "weight": 4,
+          "kind": "StrokeStyle/$ID/Dashed",
+          "dash": [6, 3],
+          "cap": "RoundEndCap",
+          "join": "BevelEndJoin",
+          "miterLimit": 8
+        },
+        "opacity": 80,
+        "dropShadow": {
+          "xOffset": 2,
+          "yOffset": -3,
+          "size": 4,
+          "opacity": 40,
+          "color": "#000000"
+        },
+        "innerShadow": {
+          "angle": 135,
+          "distance": 4,
+          "size": 2.5,
+          "opacity": 50,
+          "color": "#111111"
+        },
+        "outerGlow": {
+          "size": 5,
+          "opacity": 60,
+          "color": "#FFC000"
+        },
+        "feather": 2.5,
+        "gradientFeather": {
+          "gradientType": "Linear",
+          "angle": -90,
+          "stops": [
+            [0, 100],
+            [100, 25]
+          ]
+        },
+        "effectStack": [
+          {
+            "kind": "dropShadow"
+          },
+          {
+            "kind": "gaussianBlur",
+            "radiusPt": 3
+          },
+          {
+            "kind": "colorOverlay",
+            "blendMode": "Normal",
+            "color": "#FF0000"
+          },
+          {
+            "kind": "reflection",
+            "distancePt": 2,
+            "sizePct": 50,
+            "startOpacityPct": 60,
+            "endOpacityPct": 0,
+            "blurPt": 1,
+            "opacityPct": 90
+          },
+          {
+            "kind": "gradientFeather"
+          }
+        ]
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": false,
+      "origin": null,
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t123456"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillAngle",
+            "value": {
+              "type": "length",
+              "value": -90
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillLength",
+            "value": {
+              "type": "length",
+              "value": 100
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFFFFF"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeType",
+            "value": {
+              "type": "text",
+              "value": "StrokeStyle/$ID/Dashed"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeDashArray",
+            "value": {
+              "type": "lengths",
+              "value": [6, 3]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeEndCap",
+            "value": {
+              "type": "text",
+              "value": "RoundEndCap"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeJoin",
+            "value": {
+              "type": "text",
+              "value": "BevelEndJoin"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeMiterLimit",
+            "value": {
+              "type": "length",
+              "value": 8
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOpacity",
+            "value": {
+              "type": "length",
+              "value": 80
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadow",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowXOffset",
+            "value": {
+              "type": "length",
+              "value": 2
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowYOffset",
+            "value": {
+              "type": "length",
+              "value": -3
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowSize",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t000000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowAngle",
+            "value": {
+              "type": "length",
+              "value": 135
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowDistance",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowSize",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 50
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t111111"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowSize",
+            "value": {
+              "type": "length",
+              "value": 5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowOpacity",
+            "value": {
+              "type": "length",
+              "value": 60
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFC000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherWidth",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFeather",
+            "value": {
+              "type": "gradientFeather",
+              "value": {
+                "gradientType": "Linear",
+                "angleDeg": -90,
+                "stops": [
+                  {
+                    "locationPct": 0,
+                    "alphaPct": 100
+                  },
+                  {
+                    "locationPct": 100,
+                    "alphaPct": 25
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameEffectStack",
+            "value": {
+              "type": "effectStack",
+              "value": {
+                "entries": [
+                  {
+                    "kind": "dropShadow"
+                  },
+                  {
+                    "kind": "gaussianBlur",
+                    "radiusPt": 3
+                  },
+                  {
+                    "kind": "colorOverlay",
+                    "blendMode": "Normal",
+                    "color": "Color/tFF0000"
+                  },
+                  {
+                    "kind": "reflection",
+                    "distancePt": 2,
+                    "sizePct": 50,
+                    "startOpacityPct": 60,
+                    "endOpacityPct": 0,
+                    "blurPt": 1,
+                    "opacityPct": 90
+                  },
+                  {
+                    "kind": "gradientFeather"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "everything, line",
+      "fx": {
+        "fill": "#123456",
+        "gradient": {
+          "kind": "linear",
+          "stops": [
+            [0, "#4472C4"],
+            [33.3, "#abc"],
+            [100, "#203864"]
+          ],
+          "angle": -90,
+          "length": 100,
+          "start": [30.25, 20]
+        },
+        "stroke": {
+          "color": "#FFFFFF",
+          "weight": 4,
+          "kind": "StrokeStyle/$ID/Dashed",
+          "dash": [6, 3],
+          "cap": "RoundEndCap",
+          "join": "BevelEndJoin",
+          "miterLimit": 8
+        },
+        "opacity": 80,
+        "dropShadow": {
+          "xOffset": 2,
+          "yOffset": -3,
+          "size": 4,
+          "opacity": 40,
+          "color": "#000000"
+        },
+        "innerShadow": {
+          "angle": 135,
+          "distance": 4,
+          "size": 2.5,
+          "opacity": 50,
+          "color": "#111111"
+        },
+        "outerGlow": {
+          "size": 5,
+          "opacity": 60,
+          "color": "#FFC000"
+        },
+        "feather": 2.5,
+        "gradientFeather": {
+          "gradientType": "Linear",
+          "angle": -90,
+          "stops": [
+            [0, 100],
+            [100, 25]
+          ]
+        },
+        "effectStack": [
+          {
+            "kind": "dropShadow"
+          },
+          {
+            "kind": "gaussianBlur",
+            "radiusPt": 3
+          },
+          {
+            "kind": "colorOverlay",
+            "blendMode": "Normal",
+            "color": "#FF0000"
+          },
+          {
+            "kind": "reflection",
+            "distancePt": 2,
+            "sizePct": 50,
+            "startOpacityPct": 60,
+            "endOpacityPct": 0,
+            "blurPt": 1,
+            "opacityPct": 90
+          },
+          {
+            "kind": "gradientFeather"
+          }
+        ]
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": false,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFFFFF"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeType",
+            "value": {
+              "type": "text",
+              "value": "StrokeStyle/$ID/Dashed"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeDashArray",
+            "value": {
+              "type": "lengths",
+              "value": [6, 3]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeEndCap",
+            "value": {
+              "type": "text",
+              "value": "RoundEndCap"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeJoin",
+            "value": {
+              "type": "text",
+              "value": "BevelEndJoin"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeMiterLimit",
+            "value": {
+              "type": "length",
+              "value": 8
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOpacity",
+            "value": {
+              "type": "length",
+              "value": 80
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadow",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowXOffset",
+            "value": {
+              "type": "length",
+              "value": 2
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowYOffset",
+            "value": {
+              "type": "length",
+              "value": -3
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowSize",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameDropShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t000000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowAngle",
+            "value": {
+              "type": "length",
+              "value": 135
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowDistance",
+            "value": {
+              "type": "length",
+              "value": 4
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowSize",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowOpacity",
+            "value": {
+              "type": "length",
+              "value": 50
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameInnerShadowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t111111"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowBlendMode",
+            "value": {
+              "type": "text",
+              "value": "Normal"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowSize",
+            "value": {
+              "type": "length",
+              "value": 5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowOpacity",
+            "value": {
+              "type": "length",
+              "value": 60
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameOuterGlowColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/tFFC000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherEnabled",
+            "value": {
+              "type": "bool",
+              "value": true
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFeatherWidth",
+            "value": {
+              "type": "length",
+              "value": 2.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameEffectStack",
+            "value": {
+              "type": "effectStack",
+              "value": {
+                "entries": [
+                  {
+                    "kind": "dropShadow"
+                  },
+                  {
+                    "kind": "gaussianBlur",
+                    "radiusPt": 3
+                  },
+                  {
+                    "kind": "colorOverlay",
+                    "blendMode": "Normal",
+                    "color": "Color/tFF0000"
+                  },
+                  {
+                    "kind": "reflection",
+                    "distancePt": 2,
+                    "sizePct": 50,
+                    "startOpacityPct": 60,
+                    "endOpacityPct": 0,
+                    "blurPt": 1,
+                    "opacityPct": 90
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "radial, page item",
+      "fx": {
+        "gradient": {
+          "kind": "radial",
+          "stops": [
+            [12.5, "#abc"],
+            [100, "#000000"]
+          ],
+          "length": 40,
+          "start": [5, 6]
+        },
+        "gradientFeather": {
+          "gradientType": "Radial",
+          "stops": [[0, 0]]
+        },
+        "stroke": {
+          "color": "#010203",
+          "weight": 0.5
+        }
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Gradient/tR-12p5-AABBCC-100-000000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillLength",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillStart",
+            "value": {
+              "type": "lengths",
+              "value": [105, 206]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t010203"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 0.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFeather",
+            "value": {
+              "type": "gradientFeather",
+              "value": {
+                "gradientType": "Radial",
+                "stops": [
+                  {
+                    "locationPct": 0,
+                    "alphaPct": 0
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "radial, anchored frame",
+      "fx": {
+        "gradient": {
+          "kind": "radial",
+          "stops": [
+            [12.5, "#abc"],
+            [100, "#000000"]
+          ],
+          "length": 40,
+          "start": [5, 6]
+        },
+        "gradientFeather": {
+          "gradientType": "Radial",
+          "stops": [[0, 0]]
+        },
+        "stroke": {
+          "color": "#010203",
+          "weight": 0.5
+        }
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [0, 0],
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameFillColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Gradient/tR-12p5-AABBCC-100-000000"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillLength",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillStart",
+            "value": {
+              "type": "lengths",
+              "value": [5, 6]
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t010203"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 0.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFeather",
+            "value": {
+              "type": "gradientFeather",
+              "value": {
+                "gradientType": "Radial",
+                "stops": [
+                  {
+                    "locationPct": 0,
+                    "alphaPct": 0
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "radial, own fill",
+      "fx": {
+        "gradient": {
+          "kind": "radial",
+          "stops": [
+            [12.5, "#abc"],
+            [100, "#000000"]
+          ],
+          "length": 40,
+          "start": [5, 6]
+        },
+        "gradientFeather": {
+          "gradientType": "Radial",
+          "stops": [[0, 0]]
+        },
+        "stroke": {
+          "color": "#010203",
+          "weight": 0.5
+        }
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": false,
+      "origin": null,
+      "filled": true,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFillLength",
+            "value": {
+              "type": "length",
+              "value": 40
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t010203"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 0.5
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameGradientFeather",
+            "value": {
+              "type": "gradientFeather",
+              "value": {
+                "gradientType": "Radial",
+                "stops": [
+                  {
+                    "locationPct": 0,
+                    "alphaPct": 0
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "radial, line",
+      "fx": {
+        "gradient": {
+          "kind": "radial",
+          "stops": [
+            [12.5, "#abc"],
+            [100, "#000000"]
+          ],
+          "length": 40,
+          "start": [5, 6]
+        },
+        "gradientFeather": {
+          "gradientType": "Radial",
+          "stops": [[0, 0]]
+        },
+        "stroke": {
+          "color": "#010203",
+          "weight": 0.5
+        }
+      },
+      "target": {
+        "kind": "rectangle",
+        "id": "$h:item"
+      },
+      "gradient": true,
+      "origin": [100, 200],
+      "filled": false,
+      "ops": [
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeColor",
+            "value": {
+              "type": "colorRef",
+              "value": "Color/t010203"
+            }
+          }
+        },
+        {
+          "op": "setElementProperty",
+          "args": {
+            "elementId": {
+              "kind": "rectangle",
+              "id": "$h:item"
+            },
+            "path": "frameStrokeWeight",
+            "value": {
+              "type": "length",
+              "value": 0.5
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "gradients": {
+    "specs": [
+      {
+        "kind": "linear",
+        "stops": [
+          [0, "#4472C4"],
+          [33.3, "#abc"],
+          [100, "#203864"]
+        ],
+        "angle": -90,
+        "length": 100,
+        "start": [30.25, 20]
+      },
+      {
+        "kind": "radial",
+        "stops": [
+          [12.5, "#abc"],
+          [100, "#000000"]
+        ],
+        "length": 40,
+        "start": [5, 6]
+      },
+      {
+        "kind": "linear",
+        "stops": [
+          [0, "#4472C4"],
+          [33.3, "#abc"],
+          [100, "#203864"]
+        ],
+        "angle": -90,
+        "length": 100,
+        "start": [30.25, 20]
+      }
+    ],
+    "mints": [
+      {
+        "known": [],
+        "ops": [
+          {
+            "op": "createGradient",
+            "args": {
+              "spec": {
+                "selfId": "Gradient/tL-0-4472C4-33p3-AABBCC-100-203864",
+                "name": "ramp 1",
+                "kind": "Linear",
+                "stops": [
+                  {
+                    "stopColor": "Color/t4472C4",
+                    "locationPct": 0
+                  },
+                  {
+                    "stopColor": "Color/tAABBCC",
+                    "locationPct": 33.3
+                  },
+                  {
+                    "stopColor": "Color/t203864",
+                    "locationPct": 100
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "op": "createGradient",
+            "args": {
+              "spec": {
+                "selfId": "Gradient/tR-12p5-AABBCC-100-000000",
+                "name": "ramp 2",
+                "kind": "Radial",
+                "stops": [
+                  {
+                    "stopColor": "Color/tAABBCC",
+                    "locationPct": 12.5
+                  },
+                  {
+                    "stopColor": "Color/t000000",
+                    "locationPct": 100
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "known": ["Gradient/tL-0-4472C4-33p3-AABBCC-100-203864"],
+        "ops": [
+          {
+            "op": "createGradient",
+            "args": {
+              "spec": {
+                "selfId": "Gradient/tR-12p5-AABBCC-100-000000",
+                "name": "ramp 1",
+                "kind": "Radial",
+                "stops": [
+                  {
+                    "stopColor": "Color/tAABBCC",
+                    "locationPct": 12.5
+                  },
+                  {
+                    "stopColor": "Color/t000000",
+                    "locationPct": 100
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "known": null,
+        "ops": []
+      }
+    ]
+  },
+  "swatches": {
+    "specs": [
+      {
+        "selfId": "Color/a",
+        "name": "Color/a",
+        "space": "RGB",
+        "value": [1, 2, 3]
+      },
+      {
+        "selfId": "Color/b",
+        "name": "Color/b",
+        "space": "RGB",
+        "value": [1, 2, 3]
+      },
+      {
+        "selfId": "Color/a",
+        "name": "Color/a",
+        "space": "RGB",
+        "value": [1, 2, 3]
+      },
+      {
+        "selfId": "Color/c",
+        "name": "Color/c",
+        "space": "RGB",
+        "value": [1, 2, 3]
+      }
+    ],
+    "mints": [
+      {
+        "known": [],
+        "ops": [
+          {
+            "op": "createSwatch",
+            "args": {
+              "spec": {
+                "selfId": "Color/a",
+                "name": "Color/a",
+                "space": "RGB",
+                "value": [1, 2, 3]
+              }
+            }
+          },
+          {
+            "op": "createSwatch",
+            "args": {
+              "spec": {
+                "selfId": "Color/b",
+                "name": "Color/b",
+                "space": "RGB",
+                "value": [1, 2, 3]
+              }
+            }
+          },
+          {
+            "op": "createSwatch",
+            "args": {
+              "spec": {
+                "selfId": "Color/c",
+                "name": "Color/c",
+                "space": "RGB",
+                "value": [1, 2, 3]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "known": ["Color/b"],
+        "ops": [
+          {
+            "op": "createSwatch",
+            "args": {
+              "spec": {
+                "selfId": "Color/a",
+                "name": "Color/a",
+                "space": "RGB",
+                "value": [1, 2, 3]
+              }
+            }
+          },
+          {
+            "op": "createSwatch",
+            "args": {
+              "spec": {
+                "selfId": "Color/c",
+                "name": "Color/c",
+                "space": "RGB",
+                "value": [1, 2, 3]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "known": null,
+        "ops": []
+      }
+    ]
+  },
+  "table": {
+    "story": "$h:f",
+    "table": "$h:t",
+    "ops": [
+      {
+        "op": "insertText",
+        "args": {
+          "storyId": "$h:f",
+          "offset": 0,
+          "text": "Größe",
+          "cell": {
+            "tableId": "$h:t",
+            "row": 2,
+            "col": 1
+          }
+        }
+      },
+      {
+        "op": "setElementProperty",
+        "args": {
+          "elementId": {
+            "kind": "tableCell",
+            "id": {
+              "story_id": "$h:f",
+              "table_id": "$h:t",
+              "row": 0,
+              "col": 3
+            }
+          },
+          "path": "cellFillColor",
+          "value": {
+            "type": "colorRef",
+            "value": "Color/a"
+          }
+        }
+      },
+      {
+        "op": "setCellSpan",
+        "args": {
+          "storyId": "$h:f",
+          "tableId": "$h:t",
+          "row": 1,
+          "col": 0,
+          "rowSpan": 2,
+          "columnSpan": 3
+        }
+      },
+      {
+        "op": "setRowHeight",
+        "args": {
+          "storyId": "$h:f",
+          "tableId": "$h:t",
+          "row": 4,
+          "height": 12.5,
+          "autoGrow": false
+        }
+      },
+      {
+        "op": "setRowHeight",
+        "args": {
+          "storyId": "$h:f",
+          "tableId": "$h:t",
+          "row": 4,
+          "height": null,
+          "autoGrow": true
+        }
+      }
+    ]
+  }
+}

@@ -22,7 +22,7 @@
 // rows after the last frame are not placed anywhere).
 
 import { rectOfA1 } from "../../sheet-host-model/src";
-import type { ChainLowerResult } from "./lower";
+import type { ChainLowerResult } from "./chain-lower";
 
 export interface ChainPlacementSummary {
   storyId: string;

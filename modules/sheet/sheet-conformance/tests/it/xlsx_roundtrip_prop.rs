@@ -32,7 +32,7 @@
 //! match, and a second save of the reloaded workbook reloads equal again.
 
 use proptest::prelude::*;
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 /// One generated cell input, already in the canonical form the session
 /// prints back (`get_cell_input`), so equality is exact.

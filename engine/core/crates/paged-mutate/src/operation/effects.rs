@@ -244,7 +244,8 @@ impl EffectKind {
         }
     }
 
-    fn from_name(name: &str) -> Option<Self> {
+    /// The kind a wire name stands for.
+    pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|k| k.name() == name)
     }
 }

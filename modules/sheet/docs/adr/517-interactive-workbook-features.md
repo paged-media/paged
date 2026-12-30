@@ -66,7 +66,7 @@ captured XML. The engine gains a mutable view door (`Engine::sheet_view_mut`) ne
 
 ## Evidence
 
-- Outline, visibility, protection: `sheet-js/src/core/outline.rs`, `sheet-js/src/core/protect.rs`,
+- Outline, visibility, protection: `sheet-file/src/session/outline.rs`, `sheet-file/src/session/protect.rs`,
   `sheet-xlsx/src/parts/protection.rs` (SHA-512 and the legacy hash, with FIPS 180-4 vectors and
   the hashes Excel writes for `test` and `password`), `sheet-xlsx/src/protect_doc.rs`,
   `sheet-conformance/tests/it/w2_outline_protect.rs` (group/collapse/expand and level buttons
@@ -74,14 +74,14 @@ captured XML. The engine gains a mutable view door (`Engine::sheet_view_mut`) ne
   refused and unlocked ones accepted, allow flags, workbook structure, wrong passwords).
 
 - Data validation: `sheet-xlsx/src/parts/validation.rs` (the rule model, `sqref` arithmetic,
-  the write that keeps each untouched rule's element), `sheet-js/src/core/validation.rs`,
+  the write that keeps each untouched rule's element), `sheet-file/src/session/validation.rs`,
   `sheet-calc/src/adhoc.rs` (`Engine::eval_formula_at` / `eval_formula_block_at` /
   `eval_reference_at`: a formula evaluated as if it stood in a cell, nothing stored),
   `sheet-conformance/tests/it/w2_validation.rs` (every kind, the three alert styles, inline and
   dynamic lists, custom rules with the entry in place, Circle Invalid Data, authoring that moves
   cells between rules, the round trip, the corpus workbook's own rules enforced and its zero-edit
   save unchanged).
-- Sort and filter: `sheet-js/src/core/sort.rs`, `sheet-js/src/core/filter.rs`,
+- Sort and filter: `sheet-file/src/session/sort.rs`, `sheet-file/src/session/filter.rs`,
   `sheet-xlsx/src/parts/autofilter.rs` (every criterion read and written, a byte-identical round
   trip of Excel's forms), `sheet-xlsx/src/style_edit.rs` (`color_dxf`: the differential format a
   colour sort or filter names), `sheet-conformance/tests/it/w2_sort_filter.rs` (two-level, custom
@@ -92,10 +92,10 @@ captured XML. The engine gains a mutable view door (`Engine::sheet_view_mut`) ne
   relationship, content type and `<tablePart>`), `sheet-xlsx/src/table_style.rs` (the 60 built-in
   styles as a family model over the theme, a workbook's `<tableStyles>`),
   `sheet-lower/src/table_band.rs` (the style under the cell's own, folded by the shared
-  `CellStyler` through `SheetCondFmt::tables`), `sheet-js/src/core/tables.rs`,
+  `CellStyler` through `SheetCondFmt::tables`), `sheet-file/src/session/tables.rs`,
   `sheet-conformance/tests/it/w2_tables.rs`.
 - What-if: `sheet-xlsx/src/parts/worksheet.rs` (`DataTableDef`), `sheet-xlsx/src/patch.rs` (a data
-  table's `<f>` kept on its cell), `sheet-js/src/core/whatif.rs`,
+  table's `<f>` kept on its cell), `sheet-file/src/session/whatif.rs`,
   `sheet-conformance/oracle/excel/whatif.applescript` and `recorded/whatif.excel.xlsx` (Excel
   built the tables and ran the seeks), `sheet-conformance/tests/it/excel_whatif.rs`.
 - External links were already evaluated from their caches before this record: a formula over

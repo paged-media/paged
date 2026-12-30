@@ -394,7 +394,7 @@ keeping every meaning, and a new code fails until its meaning is written.
 | `dml.line.gradient`      | approximated | A gradient line is drawn in its first color (lines take no gradient yet). |
 | `xlsx.chart.patternLine` | approximated | A pattern line is drawn in its foreground color.                          |
 
-## sheet/sheet-js
+## sheet/sheet-file
 
 | Code                 | Severity | Meaning                                                               |
 | -------------------- | -------- | --------------------------------------------------------------------- |

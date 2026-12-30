@@ -26,7 +26,7 @@
 //!
 //! The geometry generator is PURE Rust (`sheet_chart::generate`); its
 //! `paged.draw` LOWERING half is the TS `chartGeometryToMutations`
-//! (`packages/sheet-host-model/test/chart.spec.ts`, the registry's vitest
+//! (`sheet-file/tests/it/page_doors.rs`, the registry's vitest
 //! pointer). This file proves the Rust contract that lowering translates.
 
 use std::path::PathBuf;
@@ -34,7 +34,7 @@ use std::path::PathBuf;
 use sheet_chart::model::{ChartKind, ChartModel, ColorRef, Grouping, Legend, Series};
 use sheet_chart::{generate, ChartGeometry, PlotData, Primitive};
 use sheet_core::{CellRef, RangeRef};
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 use sheet_xlsx::XlsxDocument;
 
 // ── fixtures ────────────────────────────────────────────────────────────────
@@ -588,7 +588,7 @@ fn sheet_chart_authoring_add_chart_generates() {
 /// (`sheet.chart.kind-set`).
 #[test]
 fn sheet_chart_kind_set_every_advertised_kind_authors_and_renders() {
-    use sheet_js::core::CHART_KIND_TAGS;
+    use sheet_file::session::CHART_KIND_TAGS;
     for want in [
         "column",
         "stackedColumn",

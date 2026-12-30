@@ -23,7 +23,7 @@
 // incoming revision. A cell both the author and the provider changed
 // OVERLAPS: the update would replace a local edit.
 //
-// The engine compares (sheet-js `snapshot.rs`): records matched by their
+// The engine compares (`sheet_file::snapshot`): records matched by their
 // key field (the first), fields by name, every value typed — a numeric
 // field's "4.50" is 4.5, the text "0042" is not the number 42 — and a local
 // edit is a cell whose typed content is no longer what the seed left. This

@@ -8,12 +8,8 @@
 
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
 
-import {
-  normalizePaletteHex,
-  styleProps,
-  swatchMintOps,
-  type KnownSwatchIds,
-} from "../../sheet-host-model/src";
+import type { LoweredStyle } from "../../sheet-host-model/src";
+import type { KnownIds, PageDoor } from "./page-doors";
 import type {
   DocReferences,
   DocStyleMap,
@@ -175,17 +171,18 @@ export function missingDocReferences(
  *  basic paragraph style. A name the document already uses is mapped to,
  *  never minted twice. */
 export function createDocStylesPlan(
+  page: PageDoor,
   usage: readonly NamedStyleUsage[],
   map: DocStyleMap,
   lists: DocumentStyleLists,
-  knownSwatches: KnownSwatchIds,
+  known: KnownIds,
 ): { ops: Mutation[]; entries: Record<string, DocStyleTarget> } {
   const mapped = new Set(Object.keys(map.entries).map((k) => k.toLowerCase()));
   const ids = new Set(lists.paragraph.map((p) => p.id));
   const basic = basicParagraphStyle(lists);
   const ops: Mutation[] = [];
   const entries: Record<string, DocStyleTarget> = {};
-  const hexes: string[] = [];
+  const made: { styleId: string; style: LoweredStyle }[] = [];
   for (const u of usage) {
     if (u.cells === 0 || mapped.has(u.name.toLowerCase())) continue;
     const existing = lists.paragraph.find(
@@ -198,45 +195,40 @@ export function createDocStylesPlan(
     let id = `ParagraphStyle/${u.name}`;
     for (let n = 2; ids.has(id); n++) id = `ParagraphStyle/${u.name} ${n}`;
     ids.add(id);
-    const hex = u.color ? normalizePaletteHex(u.color) : null;
-    if (hex && !hexes.includes(hex)) hexes.push(hex);
     ops.push({
       op: "createParagraphStyle",
       args: { selfId: id, name: u.name, ...(basic ? { basedOn: basic } : {}) },
     });
-    for (const p of styleProps({
-      key: 0,
-      bold: u.bold,
-      italic: u.italic,
-      fontName: u.fontName ?? null,
-      fontSizePt: u.fontSize ?? null,
-      textRgb: hex ? `#${hex}` : null,
-    } as Parameters<typeof styleProps>[0])) {
-      ops.push({
-        op: "setStyleProperty",
-        args: {
-          collection: "paragraph",
-          styleId: id,
-          path: p.path,
-          value: p.value,
-        },
-      });
-    }
+    made.push({
+      styleId: id,
+      style: {
+        key: 0,
+        bold: u.bold,
+        italic: u.italic,
+        fontName: u.fontName ?? null,
+        fontSizePt: u.fontSize ?? null,
+        textRgb: u.color ?? null,
+        borderTop: false,
+        borderRight: false,
+        borderBottom: false,
+        borderLeft: false,
+      },
+    });
     entries[u.name] = { para: id };
   }
-  // The colours the new styles name, minted first (absent ones only; a
-  // failed swatch read mints none and the styles keep the default colour).
-  const known = knownSwatches === null ? null : new Set(knownSwatches ?? []);
-  const mints = swatchMintOps("cellText", hexes, known);
-  const kept =
-    known === null
-      ? ops.filter(
-          (op) =>
-            !(
-              op.op === "setStyleProperty" &&
-              (op.args as { path: string }).path === "characterFillColor"
-            ),
-        )
-      : ops;
-  return { ops: [...mints, ...kept], entries };
+  // The colours the new styles name, minted first, those the document lacks.
+  // Its swatches unread, none is, and the styles keep the default colour.
+  const colors = made.flatMap(({ style }) => style.textRgb ?? []);
+  const mints = page("swatches", { facet: "cellText", colors, known }).ops;
+  const props = page("textProps", { styles: made.map((m) => m.style) });
+  made.forEach(({ styleId }, i) => {
+    for (const { path, value } of props[i]!) {
+      if (path === "characterFillColor" && !known.colors) continue;
+      ops.push({
+        op: "setStyleProperty",
+        args: { collection: "paragraph", styleId, path, value },
+      });
+    }
+  });
+  return { ops: [...mints, ...ops], entries };
 }

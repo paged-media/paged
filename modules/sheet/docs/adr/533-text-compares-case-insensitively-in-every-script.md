@@ -154,7 +154,7 @@ the root collation puts it (`å`, `ø` with `a`, `o`; `þ` after `z`; `ı` after
 
 - Evidence: `sheet-core/src/casefold.rs` (unit tests of the measured pairs),
   `sheet-calc/tests/it/text_folds.rs` (the formulas above through the engine),
-  `sheet-js/src/core/filter.rs` (the custom filter and Find), the lexer and parser tests for
+  `sheet-file/src/session/filter.rs` (the custom filter and Find), the lexer and parser tests for
   names, and the conformance suite, unchanged in its results.
 - A workbook that relied on `"Ä"<>"ä"`, on `"ß"<>"ss"` or on `"Ａ"<>"A"` computes differently;
   Excel computes it the new way.

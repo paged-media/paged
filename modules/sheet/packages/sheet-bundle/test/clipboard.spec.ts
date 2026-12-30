@@ -26,6 +26,7 @@
 // range → host.clipboard.write, and host.clipboard.read → journaled cells.
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { describe, expect, it } from "bun:test";
 
 import type { BundleHost, ClipboardPayload } from "@paged-media/plugin-api";
@@ -40,6 +41,7 @@ function fakeEngine() {
   const setCellCalls: Array<[number, number, number, string]> = [];
   const inputs = new Map<string, string>(); // "row:col" -> input text
   const engine: SheetEngine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => {

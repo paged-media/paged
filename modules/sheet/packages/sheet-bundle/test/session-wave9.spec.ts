@@ -28,7 +28,7 @@ import {
   storyOfFrame,
   type WorkbookSession,
 } from "../src";
-import { tableUnderFrame } from "../src/lower";
+import { tableUnderFrame } from "../src/page-reads";
 import { countingHost, Tally } from "./perf/counting-host";
 
 import {

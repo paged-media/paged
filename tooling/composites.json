@@ -1355,103 +1355,18 @@
     {
       "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
       "in": "lowerChartToFrame",
-      "count": 2,
       "kind": "core",
       "function": "paged.placeSheetChart",
       "missing": true,
-      "why": "draws a workbook's chart as page items, or draws it again in the old one's place"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
-      "in": "pourLabels",
-      "kind": "core",
-      "function": "paged.placeSheetChart",
-      "missing": true,
-      "why": "the chart's texts, for a host that cannot name what a batch makes"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower-chart.ts",
-      "in": "removePlacedChart",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.placeSheetChart",
-      "missing": true,
-      "why": "deletes the placed chart's elements"
+      "why": "applies what the chart's page door answers, in the old one's place where there is one"
     },
     {
       "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "applyTableRefresh",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.refreshSheetTables",
-      "missing": true,
-      "why": "writes what changed in the workbook into the placed table"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "deleteTables",
-      "kind": "core",
-      "function": "paged.refreshSheetTables",
-      "missing": true,
-      "why": "deletes the tables a shorter range no longer needs"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "lowerAreasToFrames",
+      "in": "applyBatch",
       "kind": "core",
       "function": "paged.placeSheetRange",
       "missing": true,
-      "why": "several ranges, a frame each"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "lowerPhased",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding, for a host that cannot name what a batch makes"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "lowerSelectionToFrame",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "paginateInOneCall",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "a long range as one table per frame of the chain"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "placeInOneCall",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "pourCellContent",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "a sheet range as a native table: the frame, the cells, their looks and the binding"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-bundle/src/lower.ts",
-      "in": "replaceLoweredTable",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.refreshSheetTables",
-      "missing": true,
-      "why": "a new table in the place of one that cannot be refreshed"
+      "why": "applies what the page doors answer for a range, its refresh or a chain (sheet_file::page writes the operations)"
     },
     {
       "file": "modules/sheet/packages/sheet-bundle/src/panels/chart-style-section.tsx",
@@ -1478,39 +1393,6 @@
       "function": "paged.setSheetCells",
       "missing": true,
       "why": "a workbook edit: the placed tables it changes and the label naming the stored version"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-host-model/src/chart.ts",
-      "in": "chartGeometryToMutations",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.placeSheetChart",
-      "missing": true,
-      "why": "the chart's shapes as page items"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-host-model/src/lower-to-mutations.ts",
-      "in": "lowerToMutations",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "a sheet range as tabbed text with drawn rules"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-host-model/src/lower-to-table.ts",
-      "in": "tableCellOps",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "the cells' texts"
-    },
-    {
-      "file": "modules/sheet/packages/sheet-host-model/src/lower-to-table.ts",
-      "in": "tableContentBatch",
-      "kind": "core",
-      "function": "paged.placeSheetRange",
-      "missing": true,
-      "why": "the cells' texts, spans, fills and edges"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/charts-model.ts",

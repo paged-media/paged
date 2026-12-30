@@ -18,7 +18,7 @@
 
 //! sheet-js surface conformance (spec §4, the final Rust join). The
 //! `#[wasm_bindgen]` `SheetEngine` is a thin `cfg(wasm32)` shim; ALL logic
-//! lives in the native [`sheet_js::core::SheetSession`], which this test drives
+//! lives in the native [`sheet_file::session::SheetSession`], which this test drives
 //! through the FULL load → recalc → set → save → lower loop against the corpus
 //! fixtures. Test-fn names are the `registry/features/*.yaml` pointers (the
 //! coverage gate greps the `sheet_js_*` prefixes).
@@ -27,7 +27,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::PathBuf;
 
-use sheet_js::core::{
+use sheet_file::session::{
     FrameBoxArg, GridSceneOptions, LowerOptions, PaginateOptionsArg, SheetSession,
 };
 
@@ -1164,7 +1164,7 @@ fn sheet_js_save_xlsx_future_function_prefixes() {
 /// row pinned above a scrolled body.
 #[test]
 fn sheet_grid_scene_styles_merges_freeze_via_js_surface() {
-    use sheet_js::core::StylePatchArg;
+    use sheet_file::session::StylePatchArg;
     let mut s = SheetSession::new();
     s.set_cell(0, 0, 0, "Region").unwrap();
     s.set_cell(0, 0, 1, "Total").unwrap();

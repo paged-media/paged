@@ -26,7 +26,7 @@
 //
 // Coordinates are content-space points (pt): widths/heights and rule
 // offsets are relative to the lowered region's own top-left origin. The
-// translator (lower-to-mutations.ts) adds the frame's page-local bounds
+// page modules (`sheet_file::page`) add the frame's page-local bounds
 // origin to place them on the page (spec §8.5 content-space principle:
 // the plugin always works in frame-content coordinates).
 //
@@ -41,9 +41,9 @@
  *  `"general"` is Excel's default (numbers right, text left), resolved
  *  in Rust; the lowered text is already the formatted value, so the
  *  translator treats alignment as an opaque tag it forwards. */
-import type { LossEntry, RasterOp } from "@paged-media/plugin-api";
+import type { LossEntry, PageId, RasterOp } from "@paged-media/plugin-api";
 
-import type { NativeFx } from "./chart";
+import type { ChartPrimitive, NativeFx } from "./chart";
 
 export type Align = "general" | "left" | "center" | "right";
 
@@ -291,16 +291,16 @@ export interface LoweredContent {
    *  frames): a frame page's frozen rows plus its printed heading row.
    *  ADDITIVE — absent means 0 (range lowerings, paginated pages). */
   headerRows?: number;
-  /** Set by the bundle (not the engine) on a frame page printed without
+  /** Set on a frame page printed without
    *  gridlines (ADR 510): the table writes every cell edge as no line
    *  instead of leaving it to the document's default stroke. Absent on
    *  every other lowering, whose missing rules mean "unspecified". */
   noGridlines?: true;
-  /** Set by the bundle (not the engine) on a frame page: the left and
+  /** Set on a frame page: the left and
    *  right text inset of every cell with text, pt — the grid's own text
    *  padding, so the page sets the text where the grid drew it (ADR 510). */
   textInsetPt?: number;
-  /** Set by the bundle (not the engine): the sparklines in this content's
+  /** The sparklines in this content's
    *  cells (sheet indices), each with its chart primitives in its cell box
    *  (W4 `sparklineGeometry`). The page draws them over the table like
    *  data bars. */
@@ -309,7 +309,7 @@ export interface LoweredContent {
     col: number;
     wPt: number;
     hPt: number;
-    prims: unknown[];
+    prims: ChartPrimitive[];
   }[];
   /** W2.3 — the pictures anchored in this content's cells (tracks and
    *  frame pages), each at its anchor cell plus an offset, with the image as
@@ -461,13 +461,34 @@ export interface Page {
   area?: number;
 }
 
-/** Total content width (pt) — the sum of column widths. Pure geometry,
- *  used by default placement. */
-export function totalWidthPt(content: LoweredContent): number {
-  return content.cols.reduce((sum, c) => sum + c.widthPt, 0);
+/** The row and column a sheet cell has in the table of `content`, or null
+ *  for a cell that is not in it. */
+export function tableCellPositionOf(
+  content: LoweredContent,
+  sheetRow: number,
+  sheetCol: number,
+): { row: number; col: number } | null {
+  const row = content.rows.findIndex((r) => r.index === sheetRow);
+  const col = content.cols.findIndex((c) => c.index === sheetCol);
+  return row < 0 || col < 0 ? null : { row, col };
 }
 
-/** Total content height (pt) — the sum of row heights. */
-export function totalHeightPt(content: LoweredContent): number {
-  return content.rows.reduce((sum, r) => sum + r.heightPt, 0);
+/** A box on a page, `[top, left, bottom, right]` in pt. */
+export type Bounds = [number, number, number, number];
+
+/** A page and a box on it. */
+export interface Placement {
+  pageId: PageId;
+  bounds: Bounds;
+}
+
+/** The id of the document swatch that follows theme reference `ref` for a
+ *  cell's fill or text (engine ADR 1056); the page modules mint it. */
+export function themeSwatchId(
+  facet: "cellFill" | "cellText",
+  ref: ThemeRefIr,
+): string {
+  const steps = (ref.transforms ?? []).map(([op, v]) => `${op}${v}`).join("");
+  const prefix = facet === "cellFill" ? "CellFill" : "CellText";
+  return `Color/uPagedSheet${prefix}Theme${ref.slot}${steps}`;
 }

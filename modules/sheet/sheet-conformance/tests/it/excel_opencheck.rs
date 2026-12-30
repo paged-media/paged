@@ -40,7 +40,7 @@
 
 use std::path::PathBuf;
 
-use sheet_js::core::{ChartPatch, SeriesArg, SheetSession, StructuralEdit, CHART_KIND_TAGS};
+use sheet_file::session::{ChartPatch, SeriesArg, SheetSession, StructuralEdit, CHART_KIND_TAGS};
 
 fn corpus(name: &str) -> Vec<u8> {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -112,7 +112,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.set_hyperlink(
             0,
             "A5",
-            sheet_js::core::annotations::HyperlinkArg {
+            sheet_file::session::annotations::HyperlinkArg {
                 url: Some("https://paged.media/?a=1&b=2".into()),
                 tooltip: Some("Open".into()),
                 ..Default::default()
@@ -122,7 +122,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.set_hyperlink(
             0,
             "B5:C6",
-            sheet_js::core::annotations::HyperlinkArg {
+            sheet_file::session::annotations::HyperlinkArg {
                 location: Some("Sheet1!A1".into()),
                 ..Default::default()
             },
@@ -139,7 +139,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.set_hyperlink(
             0,
             "A1",
-            sheet_js::core::annotations::HyperlinkArg {
+            sheet_file::session::annotations::HyperlinkArg {
                 url: Some("mailto:office@example.com".into()),
                 ..Default::default()
             },
@@ -162,7 +162,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
             .unwrap();
         s.set_table_style(
             "Sales",
-            sheet_js::core::tables::TableStyleArg {
+            sheet_file::session::tables::TableStyleArg {
                 banded_columns: Some(true),
                 first_column: Some(true),
                 ..Default::default()
@@ -176,7 +176,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.set_table_totals("Renamed", !t.totals_row).unwrap();
     }));
     v.push(("w2-validation", "01-minimal.xlsx", |s| {
-        use sheet_js::core::validation::ValidationRuleArg;
+        use sheet_file::session::validation::ValidationRuleArg;
         s.set_validation(
             0,
             "D2:D9",
@@ -216,7 +216,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         .unwrap();
     }));
     v.push(("w2-validation-edit", "12-datavalidation.xlsx", |s| {
-        use sheet_js::core::validation::ValidationRuleArg;
+        use sheet_file::session::validation::ValidationRuleArg;
         s.update_validation(
             0,
             0,
@@ -233,7 +233,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.set_style(
             0,
             "B2:B4",
-            sheet_js::core::StylePatchArg {
+            sheet_file::session::StylePatchArg {
                 locked: Some(false),
                 formula_hidden: Some(true),
                 ..Default::default()
@@ -242,7 +242,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         .unwrap();
         s.protect_sheet(
             0,
-            sheet_js::core::protect::ProtectOptions {
+            sheet_file::session::protect::ProtectOptions {
                 password: Some("pw".into()),
                 format_rows: Some(true),
                 sort: Some(true),
@@ -253,13 +253,13 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.protect_workbook("book", true, false).unwrap();
     }));
     v.push(("w2-sort-filter", "01-minimal.xlsx", |s| {
-        use sheet_js::core::filter::{ConditionArg, CriterionArg};
-        use sheet_js::core::sort::{SortKeyArg, SortSpec};
+        use sheet_file::session::filter::{ConditionArg, CriterionArg};
+        use sheet_file::session::sort::{SortKeyArg, SortSpec};
         fill_sales(s);
         s.set_style(
             0,
             "A12",
-            sheet_js::core::StylePatchArg {
+            sheet_file::session::StylePatchArg {
                 fill: Some("#FFC000".into()),
                 ..Default::default()
             },
@@ -330,7 +330,7 @@ fn scenarios() -> Vec<(&'static str, &'static str, Step)> {
         s.set_filter_column(0, "A10:C14", 0, None).unwrap();
     }));
     v.push(("w2-outline", "01-minimal.xlsx", |s| {
-        use sheet_js::core::outline::Axis;
+        use sheet_file::session::outline::Axis;
         fill_sales(s);
         s.group(0, Axis::Rows, 11, 13).unwrap();
         s.set_group_collapsed(0, Axis::Rows, 12, true).unwrap();
@@ -468,7 +468,7 @@ fn chart_data(s: &mut SheetSession) {
 }
 
 fn w2_styles(s: &mut SheetSession) {
-    use sheet_js::core::{DocSwatchArg, EdgeArg, GradientArg, GradientStopArg, StylePatchArg};
+    use sheet_file::session::{DocSwatchArg, EdgeArg, GradientArg, GradientStopArg, StylePatchArg};
     let doc = DocSwatchArg {
         id: "Color/Brand".into(),
         model: "spot".into(),
@@ -537,7 +537,7 @@ fn w2_styles(s: &mut SheetSession) {
 fn w2_cf(s: &mut SheetSession) {
     use sheet_core::condfmt::*;
     use sheet_core::visual::{CellFill, ColorRef, DifferentialFormat, PatternKind};
-    use sheet_js::core::cf::CfRuleSpec;
+    use sheet_file::session::cf::CfRuleSpec;
     let dxf = || {
         Some(DifferentialFormat {
             fill: Some(CellFill::Pattern {

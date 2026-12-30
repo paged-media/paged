@@ -52,28 +52,24 @@
   # RULING (S-03 RESOLVED): the wire carries native table ops (core
   # protocol v37+; plugin-data D-02 is the sibling precedent). Column
   # widths/row heights ride the insertTable args (no separate
-  # setColumnWidth/setRowHeight ops needed at creation). The tab-text
-  # degradation is RETAINED as the explicit fallback lane (`lane:
-  # "tab-text"`, plus the runtime fallback when a host rejects
-  # insertTable) — selectable and tested, never the default.
-  # HONEST IR GAP: Rule/LoweredStyle borders carry geometry/booleans only —
-  # no stroke weight/colour; the translator uses a documented hairline
-  # default (CELL_EDGE_STROKE_PT). Lowering real weights/colours is a
-  # sheet-lower (Rust) follow-on, not a TS decision.
+  # setColumnWidth/setRowHeight ops needed at creation). The operations
+  # are sheet_file::page's (ADR 537); the tab-text lane went with it.
   provenance:
     - "plugin-api wire.d.ts: insertTable / TextCellAddr / setCellSpan / tableCell ElementId / cell* PropertyPaths"
     - "RFI §6 S-03 (resolved)"
-    - "spec §8.2 + §2.2 (degradation retained as fallback)"
+    - "spec §8.2 + §2.2"
   tests:
+    rust:
+      - "sheet-file/tests/it/page_table.rs::a_new_table_is_sized_filled_and_drawn"
+      - "sheet-file/tests/it/page_table.rs::a_changed_cell_is_the_only_one_written"
     vitest:
-      - "packages/sheet-host-model/test/lower-to-table.spec.ts"
       - "packages/sheet-bundle/test/lower-flow.spec.ts"
 
 # RULING (measured against core's REAL engine — paged-run + the CPU
 # rasterizer — over the exact ops this plugin emits, not read off the
 # source). AN IDEMPOTENT-*LOOKING* MINT INSIDE A BATCH IS NOT IDEMPOTENT.
 # Every swatch paged.sheet mints sits at a deterministic, content-addressed
-# id (palette.ts), so a second lowering asks for ids the document already
+# id (page/palette.rs), so a second lowering asks for ids the document already
 # has. Core refuses a `createSwatch` whose selfId exists
 # (`OperationError::DuplicateNodeId`) and a refused child fails the WHOLE
 # `Operation::Batch`: `apply_batch` rolls back every sibling. The damage is
@@ -89,7 +85,7 @@
 # That last row licenses the degradation: an unresolvable colorRef is a
 # paint miss, not an op error. So every minting lane READS the document's
 # swatches first and emits only the absent ids, and a FAILED read
-# (`KnownSwatchIds === null`) mints NOTHING — never gamble the batch to
+# (`KnownIds` is `None`) mints NOTHING — never gamble the batch to
 # save a colour. After the fix, same harness: re-lower applied:true,
 # 18 -> 34 nodes, swatch count unchanged; second chart applied:true,
 # 18 -> 33 nodes, one new swatch.
@@ -101,9 +97,11 @@
     - "core paged-mutate apply/layer.rs::apply_create_swatch — DuplicateNodeId on an existing selfId"
     - "core paged-mutate apply/layer.rs::apply_batch — a child failure rolls back the whole batch"
     - "core paged-canvas model.rs::apply_mixed_batch / roll_back_batch — the same all-or-nothing on the mixed lane"
-    - "palette.ts::swatchMintOps — the one pure mint-list implementation (chart / dataBar / cellFill / cellText)"
-    - "sheet-bundle swatch-mints.ts::readKnownSwatchIds — the one host read, shared by the page lower and the chart lower"
+    - "sheet-file/src/page/palette.rs::Colors::mint — the one mint list (chart / dataBar / cellFill / cellText)"
+    - "sheet-bundle page-reads.ts::knownIds — the one host read, shared by the page lower and the chart lower"
   tests:
+    rust:
+      - "sheet-file/tests/it/page_table.rs::a_colour_is_made_once_and_only_when_the_document_lacks_it"
+      - "sheet-file/tests/it/page_doors.rs::the_palette_is_what_a_placement_makes"
     vitest:
-      - "packages/sheet-host-model/test/palette.spec.ts"
       - "packages/sheet-bundle/test/lower-flow.spec.ts"

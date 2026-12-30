@@ -72,7 +72,7 @@ the code today:
   `sheet-conformance/tests/it/extlink.rs`; the engine never resolves an external reference
   through the parsed cache. What a user sees is the value cached in the cell. A formula
   that fails to parse on load is counted in `unparsed_formulas` and keeps its raw text and
-  cached value (`sheet-js/src/core.rs:440-455`); no test runs an external-reference
+  cached value (`sheet-file/src/session.rs:440-455`); no test runs an external-reference
   formula through that path.
 - A validation rule is written back unchanged; edits to its cells are not checked against it.
 - `registry/features/pivot.yaml:35-37` says pivot caches are exercised in

@@ -60,7 +60,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createWorkbookSession, type WorkbookSession } from "../src";
-import { CHART_SIZE_PT } from "../src/lower-chart";
+import { chartSizeOf } from "../src/lower-chart";
 import {
   ENGINE_BUILT,
   WASM,
@@ -286,7 +286,7 @@ describe.skipIf(!ENGINE_BUILT)(
         // The legend sits right of the plot (Excel's default position),
         // so a legend label may end past the art: inside the chart's box.
         expect(r, `${key(g.id)} ends inside the chart`).toBeLessThanOrEqual(
-          Math.min(...geom.map((x) => x.bounds[1])) + CHART_SIZE_PT[0] + 0.5,
+          Math.min(...geom.map((x) => x.bounds[1])) + chartSizeOf()[0] + 0.5,
         );
         expect(right).toBeGreaterThan(left);
         const storyId = (g as { storyId?: string | null }).storyId;

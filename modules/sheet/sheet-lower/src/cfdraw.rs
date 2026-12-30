@@ -182,7 +182,7 @@ impl CellCfSource for NoCf {
 
 /// One drawn icon in content space: its cell, its box and the shapes to
 /// fill (polygons in content-space pt, each with its colour).
-#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct IconRect {
     pub row: u32,
@@ -196,7 +196,7 @@ pub struct IconRect {
 }
 
 /// One filled polygon of an icon.
-#[derive(serde::Serialize, Clone, Debug, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct IconShape {
     pub points: Vec<[f64; 2]>,

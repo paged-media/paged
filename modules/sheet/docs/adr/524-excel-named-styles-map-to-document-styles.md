@@ -4,7 +4,7 @@
   (colour and text-style references, the one resolver) and [ADR 520](520-document-styles-in-the-frame.md)
   (the document's styles inside the frame); the persistence follows [ADR 503](503-xlsx-patched-not-regenerated.md).
 - **Scope:** `sheet-lower/src/docmap.rs`, `sheet-lower/src/table_band.rs`, `sheet-xlsx/src/parts/{style_model,styles}.rs`,
-  `sheet-xlsx/src/doc_style_map.rs`, `sheet-js/src/core/docstyles.rs` (+ the wasm doors), the bundle's
+  `sheet-xlsx/src/doc_style_map.rs`, `sheet-file/src/session/docstyles.rs` (+ the wasm doors), the bundle's
   `engine-docstyles.ts`, `doc-styles.ts`, `session.ts`, `panels/doc-styles-section.tsx`,
   `surface/doc-style-looks.ts`.
 

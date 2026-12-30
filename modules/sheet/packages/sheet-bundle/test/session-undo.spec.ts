@@ -24,6 +24,7 @@
 // no wasm: a stateful fake engine stores inputs so the inverses are real.
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { describe, expect, it } from "bun:test";
 
 import { createWorkbookSession, type SheetEngine } from "../src";
@@ -37,6 +38,7 @@ function statefulEngine() {
   const cells = new Map<string, string>();
   const key = (s: number, r: number, c: number) => `${s}:${r}:${c}`;
   const engine: SheetEngine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => {

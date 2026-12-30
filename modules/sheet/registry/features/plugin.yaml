@@ -9,15 +9,16 @@
     vitest: ["packages/sheet-bundle/test/activate.spec.ts"]
 
 - id: sheet.plugin.lower.mutations
-  title: "LoweredContent -> Mutation[] translation: native-table lane (default; see sheet.lower.native-table) + tab-text lane retained as the explicit fallback"
+  title: "LoweredContent -> Mutation[] translation (native table; see sheet.lower.native-table)"
   status: implemented
   provenance:
-    ["plugin-api wire.d.ts mutation vocabulary", "RFI §6 S-03 (resolved; tab-text degradation retained as fallback)"]
+    ["plugin-api wire.d.ts mutation vocabulary", "RFI §6 S-03 (resolved)", "ADR 537"]
   tests:
+    rust:
+      - "sheet-file/tests/it/page_doors.rs::a_placement_is_one_batch_with_its_binding"
+      - "sheet-file/tests/it/page_doors.rs::a_refresh_keeps_the_table_and_draws_the_rest_again"
+      - "sheet-file/tests/it/page_binding.rs::a_table_that_reaches_past_its_page_starts_in_the_margins"
     vitest:
-      - "packages/sheet-host-model/test/lower-to-table.spec.ts"
-      - "packages/sheet-host-model/test/lower-to-mutations.spec.ts"
-      - "packages/sheet-host-model/test/placement.spec.ts"
       - "packages/sheet-bundle/test/lower-flow.spec.ts"
 
 - id: sheet.plugin.binding.metadata
@@ -25,6 +26,7 @@
   status: implemented
   provenance: ["plugin-api setPluginMetadata / v33 Label carrier"]
   tests:
+    rust: ["sheet-file/tests/it/page_binding.rs::a_binding_reads_as_the_editor_reads_it"]
     vitest: ["packages/sheet-host-model/test/binding.spec.ts"]
 
 - id: sheet.plugin.engine.boot

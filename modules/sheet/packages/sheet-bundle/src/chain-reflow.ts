@@ -1,18 +1,17 @@
 // A paginated chain kept live (Wave 2D, S-05; §8.5): re-paginated when one
 // of its frames is resized, and on demand after a workbook edit. Each pass
-// is `lower.ts`'s `paginatePass`; this is the subscription that schedules
-// them. Moved out of `lower.ts` (sheet ADR 534 amendment, which made the
-// pass a resize provokes join the resize's undo step).
+// is `paginatePass`; this is the subscription that schedules them, one that
+// a resize provokes in the resize's undo step (sheet ADR 534 amendment).
 
 import type { BundleHost, Disposable } from "@paged-media/plugin-api";
 
 import type { SheetEngine } from "./engine";
 import {
   paginatePass,
-  resolveChain,
   type ChainLowerResult,
   type ChainOptions,
-} from "./lower";
+} from "./chain-lower";
+import { resolveChain } from "./page-reads";
 import type { NamedStep, RefreshSteps } from "./refresh-step";
 
 /** How long a burst of reflow events settles before ONE re-pagination. */
@@ -98,18 +97,19 @@ export function subscribeChainReflow(
       const chain = await resolveChain(host, chainStoryId);
       // The workbook may have been replaced meanwhile.
       if (disposed || chain.length === 0) return last;
-      last = await paginatePass(
+      const next = await paginatePass(
         via,
         engine,
         sheet,
         range,
         chainStoryId,
         chain,
-        last?.tables ?? [],
+        last,
         passOpts(),
-        last?.recordKey,
       );
-      chainFrameIds = new Set(last.chain.map((c) => c.frameId));
+      // Refused: what the last pass left still stands.
+      if (next) last = next;
+      chainFrameIds = new Set(chain.map((c) => c.frameId));
       return last;
     });
     void opts?.work?.(inflight);

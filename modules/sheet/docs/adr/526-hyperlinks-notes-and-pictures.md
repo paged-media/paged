@@ -4,7 +4,7 @@
   Decision 3 (threaded comments preserved, never editable) is amended by 528, over engine ADR 1055's
   `cell` anchors.
 - **Scope:** `sheet-xlsx/src/{links,comment_edit}.rs`, `sheet-xlsx/src/parts/pictures.rs`,
-  `sheet-js/src/core/annotations.rs`, `sheet-grid` (`GridLink`, `GridPicture`), the host model's
+  `sheet-file/src/session/annotations.rs`, `sheet-grid` (`GridLink`, `GridPicture`), the host model's
   `table-pictures.ts` and `grid.ts` (`linkAt`, `pictureBox`), the grid painter and the frame
   surface's image cache.
 

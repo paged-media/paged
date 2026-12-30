@@ -47,14 +47,12 @@ import {
   contentHash,
   parseBinding,
   rangeTopLeft,
-  workbookPalette,
   type ChartGeometry,
   type FunctionEntry,
   type GridCell,
   type GridScene,
   type GridSelection,
   type LoweredContent,
-  type PaletteEntry,
   type Placement,
 } from "../../sheet-host-model/src";
 
@@ -84,36 +82,37 @@ import {
   type StructuralEditKind,
 } from "./engine";
 import {
-  forgetShownContent,
-  adoptChain,
-  lowerPaginatedToChain,
-  lowerSelectionToFrame,
+  boxOfContent,
+  flowPlacement,
   lowerAreasToFrames,
-  REFUSED_AREAS,
-  type AreaPlacement,
-  type LowerLaneOptions,
-  pageContent,
+  lowerSelectionToFrame,
+  pageBodyTracks,
   placementContent,
   placementForContent,
-  pageBodyTracks,
   placementWindow,
-  rangeContent,
-  rangeFramePage,
-  selectionBox,
-  WINDOW_SLACK_PT,
-  stampPlacedView,
-  viewToContain,
-  recallShownContent,
-  refreshBands,
   refreshLoweredTable,
-  rememberShownContent,
-  replaceLoweredTable,
-  storyOfFrame,
-  tableUnderFrame,
+  stampPlacedView,
+  tellFirstRows,
+  viewToContain,
   writeShapePresets,
+  type AreaPlacement,
   type LoweredTableInfo,
 } from "./lower";
-import { firstRows, flowPlacement, tellFirstRows } from "./flow-placement";
+import { adoptChain, lowerPaginatedToChain } from "./chain-lower";
+import {
+  frameAt,
+  knownIds,
+  outlineOf,
+  storyOfFrame,
+  tableBands,
+  tableUnderFrame,
+} from "./page-reads";
+import {
+  forgetShownContent,
+  recallShownContent,
+  rememberShownContent,
+} from "./shown-content";
+import type { PaletteEntry } from "./page-doors";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
@@ -130,8 +129,6 @@ import {
   chartArtAt,
   chartPlacement,
   chartSizeOf,
-  elementsOutline,
-  followBox,
   lowerChartToFrame,
   placedChartCopies,
   type PlacedChart,
@@ -159,7 +156,6 @@ import type {
   DocStyleTarget,
   NamedStyleUsage,
 } from "./engine-docstyles";
-import { readKnownSwatchIds } from "./swatch-mints";
 import type { ModelKeeper, ObjectBridge } from "./object-bridge";
 import { documentMemory, type FormatStep } from "./document-memory";
 import type {
@@ -325,14 +321,12 @@ class Emitter {
  *  (`"window"`, the default: the range's own size in sheet tracks), a window
  *  with a box the caller fixes (`"fixed"`, `boxPt` required), or the earlier
  *  fixed range with text-measured widths (`"fit"`); the view's top-left cell
- *  and lock, the printed headings and gridlines; and whether it goes below
- *  the selected item instead of at it. */
+ *  and lock, and the printed headings and gridlines. */
 export interface PlaceOptions {
   sizing?: "window" | "fit" | "fixed";
   boxPt?: { widthPt: number; heightPt: number };
   view?: { topLeft?: string; lock?: boolean };
   print?: { headings?: boolean; gridlines?: boolean };
-  below?: boolean;
 }
 
 /** The gap (pt) between a print area's placed areas. */
@@ -613,7 +607,7 @@ export interface WorkbookSession extends DataToolsApi {
    *  This is what the host Swatches panel binds to while the `sheet`
    *  edit context is active. It is derived, never stored: the colours
    *  are decided in Rust (`sheet-chart`'s palette, `sheet-lower`'s
-   *  data-bar rules) and `sheet-host-model/palette.ts` only projects
+   *  data-bar rules) and the page modules' `palette` door only projects
    *  them onto core's swatch vocabulary. Empty when no workbook is
    *  loaded, or when the workbook has no charts and no data bars. */
   workbookPalette(): PaletteEntry[];
@@ -3362,7 +3356,7 @@ export function createWorkbookSession(
 
   // ── what the placed tables show, kept for a later session ──────────────
   //
-  // `placements/<hash>.json` (lower.ts `rememberShownContent`) lets a
+  // `placements/<hash>.json` (shown-content.ts) lets a
   // reopened document refresh a stale table in place. The records are
   // written when the document is about to be saved (and on dispose), not on
   // every placement or refresh: only what the tables show at save time is
@@ -3400,7 +3394,7 @@ export function createWorkbookSession(
   //
   // A placed table can be refreshed in place only while it still has the
   // body rows and columns this session last wrote, and the refresh writes
-  // them below any header band the host added (`refreshBands`). That takes
+  // them below any header band the host added (`tableBands`). That takes
   // a read, so it is done only for a table the document may have changed
   // since: one found again in a reopened document, or any table after a
   // document change this session did not make (the host applies
@@ -3655,7 +3649,7 @@ export function createWorkbookSession(
             const win = placementWindow(engine, info);
             windowed = win?.range ?? null;
             starts = win?.chainStarts;
-            next = win?.content ?? rangeContent(engine, info);
+            next = win?.content ?? engine.placedRange(info.sheet, info);
           } catch (err) {
             host.log.warn(`refresh: could not lower ${info.range}`, err);
             continue;
@@ -3671,53 +3665,48 @@ export function createWorkbookSession(
             info = { ...info, chainStarts: starts };
             loweredTables.set(frameId, info);
           }
+          // The rows of a table the document may have changed since this
+          // session last wrote it are counted first (one read), which also
+          // says where the workbook's sit now.
+          let from = info;
           if (info.content) {
             if (!moved && info.contentVersion === version) continue;
             if (JSON.stringify(next) === JSON.stringify(info.content)) {
               // Same cells, new view (a lock): the binding alone records it.
               if (moved) {
                 const placedInfo = info;
-                await ownWrite(() => stampPlacedView(writer, placedInfo, name));
+                await ownWrite(() =>
+                  stampPlacedView(writer, engine, placedInfo, name),
+                );
               }
               continue;
             }
-            // In place: only what changed is re-poured, and the table — its
-            // id, its column widths, anything the host formatted, a header or
-            // footer band the host added — stays. A table the document may
-            // have changed since this session last wrote it is checked first
-            // (one read), which also says where its rows sit now.
-            const bands = unverified.has(frameId)
-              ? await refreshBands(host, info, info.content)
-              : { header: info.headerRows ?? 0, footer: 0 };
-            // A scroll re-pours in place too, in ONE batch: a new table would
-            // take two document steps (the table, then its cells), and one
-            // Undo of the leave must put the page back whole.
-            if (bands) {
-              const banded = { ...info, headerRows: bands.header || undefined };
-              const updated = await ownWrite(() =>
-                refreshLoweredTable(writer, banded, next, version, name),
+            if (unverified.has(frameId)) {
+              const bands = await tableBands(
+                host,
+                info.storyId,
+                info.tableId,
+                info.content,
+                { header: info.headerRows ?? 0, footer: 0 },
               );
-              loweredTables.set(frameId, updated);
-              unverified.delete(frameId);
-              if (lastLoweredTable?.frameId === frameId)
-                lastLoweredTable = updated;
-              continue;
+              // Reshaped by the document: only a new table can show it.
+              from = bands
+                ? { ...info, headerRows: bands.header || undefined }
+                : { ...info, content: undefined };
             }
           }
-          // Replaced whole, the one refresh that cannot write into rows that
-          // are not the workbook's: the page's content is unknown (a table
-          // placed before placement records were kept, or on a host without
-          // container parts), or the host reshaped the table
-          // (`refreshBands`).
-          const replaced = await ownWrite(() =>
-            replaceLoweredTable(writer, engine, info, next, version, name),
+          // In place, in one batch: only what changed is written, and the
+          // table (its id, its column widths, anything the document gave it,
+          // a header or footer band) stays. One whose content is not known
+          // is replaced.
+          const updated = await ownWrite(() =>
+            refreshLoweredTable(writer, engine, from, next, version, name),
           );
-          loweredTables.delete(frameId);
+          if (updated?.frameId !== frameId) loweredTables.delete(frameId);
+          if (updated) loweredTables.set(updated.frameId, updated);
           unverified.delete(frameId);
-          if (replaced) loweredTables.set(replaced.frameId, replaced);
-          if (lastLoweredTable?.frameId === frameId)
-            lastLoweredTable = replaced;
-          if (lastFrameId === frameId) lastFrameId = replaced?.frameId ?? null;
+          if (lastLoweredTable?.frameId === frameId) lastLoweredTable = updated;
+          if (lastFrameId === frameId) lastFrameId = updated?.frameId ?? null;
         }
         for (const id of renamed) {
           const name = nameOf(id);
@@ -3734,7 +3723,7 @@ export function createWorkbookSession(
           }
           // ADR 522 amendment — redrawn where the chart stands now: moved
           // (or scaled) on the page since it was drawn, its box goes along.
-          placed = await followChart(placed);
+          placed = await followChart(engine, placed);
           let key: string;
           try {
             key = JSON.stringify(
@@ -3837,15 +3826,9 @@ export function createWorkbookSession(
       // A window frame lowers the window that fits its box: read the box.
       let boxPt: { widthPt: number; heightPt: number } | undefined;
       if (d.sizing === "window") {
-        try {
-          const g = await host.document.elementGeometry([
-            { kind: "textFrame", id: frameId } as ElementId,
-          ]);
-          const b = g[0]?.bounds;
-          if (b) boxPt = { widthPt: b[3] - b[1], heightPt: b[2] - b[0] };
-        } catch {
-          // No box: the frame lowers its recorded range until entered.
-        }
+        // Without a box the frame shows its recorded range until entered.
+        const b = (await frameAt(host, frameId))?.bounds;
+        if (b) boxPt = { widthPt: b[3] - b[1], heightPt: b[2] - b[0] };
       }
       const placed = {
         sheet: sheet.id,
@@ -3943,7 +3926,7 @@ export function createWorkbookSession(
       });
       chains.set(storyId, { sub, sheet: sheet.id, range });
       chainHeaderRows.set(storyId, record.repeatHeaderRows);
-      if (from.tables.some((t) => t.stale)) stale = true;
+      if (from.tables.some((t) => !t.shown)) stale = true;
       found += 1;
     }
     return { found, stale };
@@ -4042,12 +4025,12 @@ export function createWorkbookSession(
     bounds: [number, number, number, number];
     art?: [number, number, number, number];
   } | null> {
-    const outline = await elementsOutline(host, copy.elementIds);
+    const outline = await outlineOf(host, copy.elementIds);
     if (!outline) return null;
     const anchor = copy.elementIds.some(
       (id) => String(id.id) === String(copy.anchor.id),
     )
-      ? await elementsOutline(host, [copy.anchor])
+      ? await outlineOf(host, [copy.anchor])
       : null;
     const art = anchor?.bounds;
     const scale = copy.anchor.kind !== "textFrame";
@@ -4058,17 +4041,19 @@ export function createWorkbookSession(
     const drawnArt =
       copy.art ??
       (copy.box && art && engine
-        ? await chartArtAt(
-            host,
-            engine,
-            copy.chartIndex,
-            anchor?.pageId ?? outline.pageId,
-            copy.box,
-          )
+        ? await chartArtAt(host, engine, copy.chartIndex, {
+            pageId: anchor?.pageId ?? outline.pageId,
+            bounds: copy.box,
+          })
         : null);
     const bounds =
-      copy.box && drawnArt && art
-        ? (followBox(copy.box, drawnArt, art, scale) ?? copy.box)
+      copy.box && drawnArt && art && engine
+        ? (engine.page("follow", {
+            chart: copy.box,
+            art: drawnArt,
+            now: art,
+            scale,
+          }) ?? copy.box)
         : (copy.box ?? outline.bounds);
     return {
       pageId: anchor?.pageId ?? outline.pageId,
@@ -4082,16 +4067,19 @@ export function createWorkbookSession(
    *  (or been scaled) since the chart was drawn or last followed, the box
    *  moves (and scales) with it. The chart as it was when nothing moved or
    *  the read cannot say. */
-  async function followChart(placed: PlacedChart): Promise<PlacedChart> {
+  async function followChart(
+    engine: SheetEngine,
+    placed: PlacedChart,
+  ): Promise<PlacedChart> {
     if (!placed.anchor || !placed.art) return placed;
-    const live = await elementsOutline(host, [placed.anchor]);
+    const live = await outlineOf(host, [placed.anchor]);
     if (!live) return placed;
-    const bounds = followBox(
-      placed.bounds,
-      placed.art,
-      live.bounds,
-      placed.anchor.kind !== "textFrame",
-    );
+    const bounds = engine.page("follow", {
+      chart: placed.bounds,
+      art: placed.art,
+      now: live.bounds,
+      scale: placed.anchor.kind !== "textFrame",
+    });
     if (!bounds && live.pageId === placed.pageId) return placed;
     return {
       ...placed,
@@ -4110,83 +4098,61 @@ export function createWorkbookSession(
     sheet: number,
     asked: string,
     opts: PlaceOptions,
-  ): Promise<{ range: string; opts: LowerLaneOptions } | null> {
-    const range = firstRows(asked);
+  ): Promise<
+    (AreaPlacement & { cut: ReturnType<SheetEngine["firstRows"]> }) | null
+  > {
     const kind = opts.sizing ?? "window";
     let flow: Placement | null = null;
     const print = {
       headings: opts.print?.headings ?? false,
       gridlines: opts.print?.gridlines ?? false,
     };
-    const topLeft = opts.view?.topLeft ?? rangeTopLeft(range);
     // Wave 4 — land at the current selection, not a fixed page inset.
-    let placement;
+    let placement: Placement | null;
     let content: LoweredContent;
-    let shown = range;
+    let cut: ReturnType<SheetEngine["firstRows"]>;
+    let shown: string;
+    let topLeft: string;
     let boxPt = kind === "fixed" ? opts.boxPt : undefined;
     try {
-      if (kind === "fit") {
-        // The earlier behaviour: a fixed range, text-measured widths.
-        content = pageContent(engine, sheet, range);
-      } else {
-        // ADR 510 — a window frame shows the range's own tracks lowered as
-        // a frame page: the lowering every later refresh makes, so the
-        // first edit re-pours one cell, not the table.
-        const own = rangeFramePage(engine, sheet, range, print);
-        if (kind === "window" && topLeft === rangeTopLeft(range)) {
-          content = own;
-        } else {
-          // Plan G4 — a window that starts elsewhere, or a fixed box: the
-          // window of the sheet that fits the box from the view's cell.
-          const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-          boxPt ??= {
-            widthPt: sum(own.cols.map((c) => c.widthPt)) + WINDOW_SLACK_PT,
-            heightPt: sum(own.rows.map((r) => r.heightPt)) + WINDOW_SLACK_PT,
-          };
-          const win = placementWindow(engine, {
-            sheet,
-            range,
-            view: { topLeft, lock: false },
-            print,
-            sizing: "window",
-            boxPt,
-          });
-          if (!win) throw new Error("engine wasm predates get_frame_page");
-          content = win.content;
-          shown = win.range ?? range;
-        }
+      cut = engine.firstRows(sheet, asked);
+      shown = cut?.range ?? asked;
+      topLeft = opts.view?.topLeft ?? rangeTopLeft(shown);
+      // ADR 510 — a window frame shows the range's own tracks: what every
+      // later refresh shows, so the first edit writes one cell, not the
+      // table.
+      const sizing = kind === "fit" ? "fit" : "window";
+      content = engine.placedRange(sheet, { range: shown, sizing, print });
+      if (
+        kind === "fixed" ||
+        (kind === "window" && topLeft !== rangeTopLeft(shown))
+      ) {
+        // Plan G4 — a window that starts elsewhere, or a fixed box: the
+        // window of the sheet that fits the box from the view's cell.
+        boxPt ??= boxOfContent(content);
+        const win = placementWindow(engine, {
+          sheet,
+          range: shown,
+          view: { topLeft, lock: false },
+          print,
+          sizing: "window",
+          boxPt,
+        });
+        if (!win) throw new Error(`no window starts at ${topLeft}`);
+        content = win.content;
+        shown = win.range ?? shown;
       }
-      placement = await placementForContent(host, content);
-      // Plan G4 — the next area of a print area goes under the last one.
-      const under = opts.below ? await selectionBox(host) : null;
-      if (placement && under) {
-        const [t, l, b, r] = placement.bounds;
-        const top = under.bottom + PLACE_GAP_PT;
-        placement = {
-          pageId: under.pageId,
-          bounds: [
-            top,
-            under.left,
-            top + (b - t),
-            under.left + (r - l),
-          ] as Placement["bounds"],
-        };
-      }
+      placement = await placementForContent(host, engine, content);
       if (placement && kind === "fixed" && boxPt) {
         const [t, l] = placement.bounds;
         placement = {
           ...placement,
-          bounds: [
-            t,
-            l,
-            t + boxPt.heightPt,
-            l + boxPt.widthPt,
-          ] as Placement["bounds"],
+          bounds: [t, l, t + boxPt.heightPt, l + boxPt.widthPt],
         };
       }
       // Sheet ADR 536 — a range longer than its page flows over pages.
-      if (placement && kind === "window" && !opts.below && !opts.view)
-        flow = await flowPlacement(host, placement, content);
+      if (placement && kind === "window" && !opts.view)
+        flow = await flowPlacement(host, engine, placement, content);
       placement = flow ?? placement;
     } catch (err) {
       host.log.warn("lowerSelection: could not lower the range", err);
@@ -4194,6 +4160,7 @@ export function createWorkbookSession(
     }
     return {
       range: shown,
+      cut,
       opts: {
         placement: placement ?? undefined,
         // The placement's height is the workbook's rows; the lowering
@@ -4787,7 +4754,7 @@ export function createWorkbookSession(
         ),
       );
       if (id) lastFrameId = id; // remember the in-frame grid target (S-02)
-      if (id) tellFirstRows(host, asked);
+      if (id && prepared.cut) tellFirstRows(host, prepared.cut);
       return id;
     },
 
@@ -4798,35 +4765,21 @@ export function createWorkbookSession(
         host.log.warn("placeAreas: no workbook / sheet / range");
         return null;
       }
-      const areas: AreaPlacement[] = [];
+      const areas: NonNullable<Awaited<ReturnType<typeof preparePlacement>>>[] =
+        [];
       for (const range of ranges) {
-        const prepared = await preparePlacement(engine, sheet, range, {
-          ...opts,
-          below: false,
-        });
+        const prepared = await preparePlacement(engine, sheet, range, opts);
         if (!prepared) return null;
-        areas.push({ range: prepared.range, opts: prepared.opts });
+        areas.push(prepared);
       }
       // ADR 522 amendment — one batch, one undo step for every area.
       const placed = await ownWrite(() =>
         lowerAreasToFrames(host, engine, sheet, areas, PLACE_GAP_PT),
       );
-      if (placed !== REFUSED_AREAS) {
-        const ids = placed.filter((f): f is string => !!f);
-        if (ids.length !== ranges.length) return null;
-        lastFrameId = ids[ids.length - 1] ?? lastFrameId;
-        for (const range of ranges) tellFirstRows(host, range);
-        return ids;
-      }
-      // A host without in-batch handles: area by area, each under the one
-      // before (an undo step each).
-      const ids: string[] = [];
-      for (const [i, range] of ranges.entries()) {
-        api.setRange(range);
-        const id = await api.lowerSelection({ ...opts, below: i > 0 });
-        if (!id) return null;
-        ids.push(id);
-      }
+      const ids = (placed ?? []).filter((f): f is string => !!f);
+      if (ids.length !== ranges.length) return null;
+      lastFrameId = ids[ids.length - 1] ?? lastFrameId;
+      for (const { cut } of areas) if (cut) tellFirstRows(host, cut);
       return ids;
     },
 
@@ -5425,9 +5378,9 @@ export function createWorkbookSession(
       const engine = state.engine;
       if (!engine?.docStyleMap || !engine.namedStyleUsage)
         return { ok: false as const, message: "no workbook open" };
-      const [lists, swatches] = await Promise.all([
+      const [lists, known] = await Promise.all([
         readDocumentStyleLists(host),
-        readKnownSwatchIds(host),
+        knownIds(host, [{ colors: true, gradients: false, cellStyles: false }]),
       ]);
       if (!lists)
         return {
@@ -5437,10 +5390,11 @@ export function createWorkbookSession(
       if (state.engine !== engine)
         return { ok: false as const, message: "the workbook changed" };
       const plan = createDocStylesPlan(
+        engine.page,
         engine.namedStyleUsage(),
         engine.docStyleMap(),
         lists,
-        swatches,
+        known,
       );
       const created = plan.ops.filter(
         (op) => op.op === "createParagraphStyle",
@@ -5578,7 +5532,7 @@ export function createWorkbookSession(
       // chart's PALETTE is not — the size only moves the primitives —
       // so a fixed nominal box is used rather than a real frame's,
       // which the palette read has no business knowing about.
-      const charts: ChartGeometry[] = [];
+      const charts: ChartGeometry["prims"][] = [];
       try {
         for (const info of engine.listCharts()) {
           charts.push(
@@ -5586,7 +5540,7 @@ export function createWorkbookSession(
               info.index,
               PALETTE_PROBE_WPT,
               PALETTE_PROBE_HPT,
-            ),
+            ).prims,
           );
         }
       } catch (err) {
@@ -5606,7 +5560,7 @@ export function createWorkbookSession(
           host.log.warn("workbookPalette: region lower failed", err);
         }
       }
-      return workbookPalette({ charts, regions });
+      return engine.page("palette", { charts, regions });
     },
 
     chartKinds() {
@@ -5653,7 +5607,7 @@ export function createWorkbookSession(
       // Beside what is selected — never on top of it (the film's chart
       // landed over the table placed a moment before) — and on the page,
       // inside its margins.
-      const placement = await chartPlacement(host);
+      const placement = await chartPlacement(host, state.engine);
       return lowerChartToFrame(host, state.engine, chartIndex, {
         placement: placement ?? undefined,
         contentVersion: revision,

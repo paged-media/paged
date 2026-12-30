@@ -28,7 +28,7 @@
 
 use std::path::PathBuf;
 
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 use sheet_xlsx::write::write_package;
 
 fn corpus(name: &str) -> Vec<u8> {

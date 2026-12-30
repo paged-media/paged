@@ -49,7 +49,6 @@ import type {
 } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 
-import { makeBinding } from "../../sheet-host-model/src";
 import { activate } from "../src/activate";
 import { bootEngine } from "../src/engine";
 
@@ -148,7 +147,12 @@ function fakeEditor(opts: { broadcasts?: boolean; bound?: boolean } = {}) {
       tree: async () =>
         (opts.bound ? [{ id: { kind: "textFrame", id: "f1" } }] : []) as never,
       getMetadata: async () =>
-        (opts.bound ? makeBinding("Sheet1", "A1:B2", 1) : null) as never,
+        (opts.bound
+          ? {
+              v: 2,
+              data: { sheet: "Sheet1", range: "A1:B2", contentVersion: 1 },
+            }
+          : null) as never,
       onDidChange: () => ({ dispose() {} }),
       onDidOpen(l: (e: DocumentOpenedEvent) => void) {
         opened.add(l);

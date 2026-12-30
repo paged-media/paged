@@ -3,7 +3,7 @@
 What this folder holds.
 
 - [`concept.md`](concept.md): why the plugin exists, what it is for, and what it will never do.
-- [`architecture.md`](architecture.md): how it is built. The eleven Rust crates and two
+- [`architecture.md`](architecture.md): how it is built. The twelve Rust crates and two
   TypeScript packages, the wasm boundary, the data paths from an `.xlsx` file to the page and
   back, where data is stored, the host doors used, and how it is built and tested.
 - [`status.md`](status.md): what ships today, the limits of what ships, and what is not built.

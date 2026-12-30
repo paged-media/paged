@@ -16,11 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The ONE-CALL placement (protocol 66: core resolves a table handle in a
-// `tableId` / `table_id` position, 0eff96b): the frame, its binding, the
-// table, the pour, the decor and the text styles are one `mutate`, over the
-// REAL headless core. When the engine refuses that batch
-// (`refusingTableHandles`), the placement falls back to the two-batch path.
+// A placement is ONE `mutate`: the frame, its binding, the table, its text and
+// its look, over the REAL headless core. A refused one leaves nothing behind.
 //
 // Real engine: skipped without the wasm artifact, FAILS under
 // REQUIRE_REAL_ENGINE=1 (the engine-real.spec.ts dual gate).
@@ -47,7 +44,7 @@ import {
   blankPageIdml,
   exportedTableCells,
   openHost,
-  refusingTableHandles,
+  refusingTables,
   settle,
   sheetHost,
   withSceneChannel,
@@ -196,43 +193,27 @@ describe.skipIf(!ENGINE_BUILT)("one-call placement [sheet.lower.page]", () => {
     ).toBeTruthy();
   });
 
-  it("a refused one-call batch: rolled back, then the two-batch placement", async () => {
-    // The engine under test resolves the table handle; the wrapper refuses
-    // the one-call batch, and the placement must still land exactly once.
+  it("a refused placement leaves the page as it was; the next one lands", async () => {
     const tally = new Tally();
-    const { host } = countingHost(refusingTableHandles(raw), tally);
+    let refuse = true;
+    const { host } = countingHost(
+      refusingTables(raw, () => refuse),
+      tally,
+    );
     const s = await placeOn(host);
-    const tablesBefore = (await exportedTableCells(h)).length;
-    const treeBefore = JSON.stringify(await raw.document.tree());
-    const framesBefore = await textFrames(raw);
+    const before = JSON.stringify(await raw.document.tree());
     tally.work.reset();
+    expect(await s.lowerSelection()).toBeNull();
+    await settle();
+    expect(tally.work.rejected).toBe(tally.work.count("document.mutate"));
+    expect(JSON.stringify(await raw.document.tree())).toBe(before);
 
+    refuse = false;
+    tally.work.reset();
     const frame = await s.lowerSelection();
     await settle();
     expect(frame).not.toBeNull();
-    // 1 refused one-call batch, then the two-batch placement.
-    expect(tally.work.count("document.mutate")).toBe(3);
-    expect(tally.work.rejected).toBe(1);
-    // Exactly one new frame and one table, holding the range.
-    expect(await textFrames(raw)).toEqual([...framesBefore, frame]);
-    const tables = await exportedTableCells(h);
-    expect(tables).toHaveLength(tablesBefore + 1);
-    expect(tables[tablesBefore].get("2:1")).toBe("21");
-    // Two undo steps (the two batches) and the page is as it was: the
-    // refused attempt left no step behind.
-    await raw.document.undo();
-    await raw.document.undo();
-    await settle();
-    expect(JSON.stringify(await raw.document.tree())).toBe(treeBefore);
-    expect(await exportedTableCells(h)).toHaveLength(tablesBefore);
-
-    // A refusal is about that batch, not the host: the next placement
-    // tries the one call again.
-    tally.work.reset();
-    s.setRange("A1:A2");
-    expect(await s.lowerSelection()).not.toBeNull();
-    await settle();
-    expect(tally.work.count("document.mutate")).toBe(3);
-    expect(tally.work.rejected).toBe(1);
+    expect(tally.work.count("document.mutate")).toBe(1);
+    expect((await exportedTableCells(h)).at(-1)?.get("2:1")).toBe("21");
   });
 });

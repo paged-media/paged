@@ -111,28 +111,21 @@ export {
   type SelectionModel,
 } from "./grid-nav";
 
-// The native-table page lower (S-03 RESOLVED; tab-text lane retained as
-// the explicit fallback), exported for the flow spec.
+// Placing a range as a table and keeping it up to date (sheet ADR 537).
 export {
-  DEFAULT_CELL_POINT_SIZE,
   lowerSelectionToFrame,
+  placementForContent,
+  refreshLoweredTable,
   type LoweredTableInfo,
-  type LowerLane,
   type LowerLaneOptions,
 } from "./lower";
 // Live multi-frame pagination across the host frame chain (Wave 2D, S-05).
 export {
   lowerPaginatedToChain,
-  pageContent,
-  placementForContent,
-  refreshLoweredTable,
-  resolveChain,
-  selectionAnchor,
-  selectionBox,
-  storyOfFrame,
   type ChainLowerResult,
   type ChainTable,
-} from "./lower";
+} from "./chain-lower";
+export { resolveChain, selectionBox, storyOfFrame } from "./page-reads";
 export {
   subscribeChainReflow,
   CHAIN_REFLOW_DEBOUNCE_MS,
@@ -140,7 +133,6 @@ export {
 } from "./chain-reflow";
 // The chart → paged.draw vector lower (M2 charts track, spec §8.4).
 export {
-  chartBoxOnPage,
   chartPlacement,
   chartRemovalOps,
   lowerChartToFrame,

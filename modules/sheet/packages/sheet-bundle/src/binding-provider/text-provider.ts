@@ -114,10 +114,9 @@
 //   STRUCTURALLY, through `provides.ops`, which was declared all along.
 
 import type { BundleHost } from "@paged-media/plugin-api";
-import {
-  styleProps,
-  type LoweredContent,
-  type LoweredStyle,
+import type {
+  LoweredContent,
+  LoweredStyle,
 } from "../../../sheet-host-model/src";
 
 import type {
@@ -131,6 +130,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import type { CellStylePatch, DocSwatch } from "../engine";
+import type { PageDoors } from "../page-doors";
 
 /** What the provider needs from the workbook session. Narrowed to two
  *  methods so it is unit-testable without an engine or a host, and so
@@ -142,6 +142,8 @@ export interface CellTextSource {
   /** Lower that range to the IR (the SAME call the page lowering makes;
    *  all geometry + style resolution decided in Rust). */
   lowerRange(sheet: number, range: string): LoweredContent | null;
+  /** What the page writes for the text of cells in these styles. */
+  textProps(styles: LoweredStyle[]): PageDoors["textProps"]["answer"];
   /** Sheet ADR 518 / P7 — write a style patch to the selected cells (one
    *  undo step). Absent: the provider is read-only. */
   applyStyle?(patch: CellStylePatch): { ok: boolean; message?: string };
@@ -288,12 +290,13 @@ export function stylesOfRange(content: LoweredContent): LoweredStyle[] {
   return out;
 }
 
-/** One cell's value for `path`, via the SAME `styleProps` translation
- *  the page lowering uses. `undefined` ⇒ this cell declares no override
- *  for that path. */
+/** One cell's value for `path`: `text` is what the page writes for its style
+ *  ({@link CellTextSource.textProps}). `undefined` ⇒ this cell declares no
+ *  override for that path. */
 export function cellValueOf(
   style: LoweredStyle,
   path: PropertyPath,
+  text: PageDoors["textProps"]["answer"][number] = [],
 ): CellValue {
   // P7 — the paths a document reference answers, read off the IR.
   switch (path) {
@@ -335,8 +338,7 @@ export function cellValueOf(
         ? { type: "text", value: style.docCellStyle }
         : undefined;
   }
-  const props = styleProps(style);
-  return props.find((p) => p.path === path)?.value as CellValue;
+  return text.find((p) => p.path === path)?.value;
 }
 
 /** A cell's horizontal alignment as a paragraph justification. */
@@ -507,8 +509,13 @@ export function makeTextBindingProvider(
           reason: `a spreadsheet cell has no "${request.path}"`,
         };
       }
+      const distinct = [...new Set(styles)];
+      const text = source.textProps(distinct);
+      const values = new Map(
+        distinct.map((s, i) => [s, cellValueOf(s, request.path, text[i])]),
+      );
       return collapseCells(
-        styles.map((s) => cellValueOf(s, request.path)),
+        styles.map((s) => values.get(s)),
         request.path,
       );
     },

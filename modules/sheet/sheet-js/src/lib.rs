@@ -20,14 +20,14 @@
 //!
 //! ALL spreadsheet semantics live in the Rust `sheet-*` crates (constitution
 //! hard rule). This crate is the THIN boundary that exposes one wasm class —
-//! `SheetEngine` — over the plain-Rust [`core::SheetSession`]. Every method
+//! `SheetEngine` — over the plain-Rust `sheet_file::session::SheetSession`. Every method
 //! forwards to the session and serialises its serde structs across the wasm
 //! door with `serde-wasm-bindgen`; nothing computes here.
 //!
 //! ## Two layers, one logic
 //!
-//! - [`core::SheetSession`] — plain Rust, native-typed. The full engine
-//!   (load → recalc → set → save → lower) lives here, so `sheet-conformance`
+//! - `sheet_file::session::SheetSession` — plain Rust, native-typed. The full engine
+//!   (load → recalc → set → save → lower) lives there, so `sheet-conformance`
 //!   exercises it WITHOUT a wasm runtime (`tests/js_surface.rs`).
 //! - `SheetEngine` (below) — `#[cfg(target_arch = "wasm32")]` only, because
 //!   `JsValue`-returning `#[wasm_bindgen]` methods compile only for wasm32.
@@ -42,11 +42,10 @@
 //! below match that contract exactly; `metadata` / `set_now` are additive (the
 //! panel uses them).
 
-pub mod core;
-pub mod snapshot;
-
 #[cfg(target_arch = "wasm32")]
 mod wasm_files;
+#[cfg(target_arch = "wasm32")]
+mod wasm_page;
 #[cfg(target_arch = "wasm32")]
 mod wasm_snapshot;
 #[cfg(target_arch = "wasm32")]
@@ -54,7 +53,7 @@ mod wasm_w2;
 
 #[cfg(target_arch = "wasm32")]
 mod wasm {
-    use crate::core::{
+    use sheet_file::session::{
         CellInput, FindOptions, FrameBoxArg, GridSceneOptions, LowerOptions, PaginateOptionsArg,
         SheetSession, StructuralEdit,
     };
@@ -317,49 +316,6 @@ mod wasm {
             to_js(&lowered)
         }
 
-        /// Lower a range for the PAGE (Wave 4): real per-cell styles with
-        /// conditional formatting folded on top, grid rules on by default.
-        /// The placed table's door; `get_range_lowered` keeps its key-0
-        /// contract.
-        pub fn get_range_page(
-            &self,
-            sheet: u16,
-            range: &str,
-            opts: JsValue,
-        ) -> Result<JsValue, JsValue> {
-            let opts: LowerOptions = if opts.is_undefined() || opts.is_null() {
-                LowerOptions::default()
-            } else {
-                serde_wasm_bindgen::from_value(opts)
-                    .map_err(|e| JsValue::from_str(&e.to_string()))?
-            };
-            let lowered = self
-                .session
-                .get_range_page(sheet, range, opts)
-                .map_err(map_err)?;
-            to_js(&lowered)
-        }
-
-        /// Lower explicit tracks for the page (ADR 510):
-        /// `{rows, cols, headerRows?, frozenCols?, printHeadings?,
-        /// printGridlines?}` → `LoweredContent` with sheet indices.
-        pub fn get_tracks_page(&self, sheet: u16, spec: JsValue) -> Result<JsValue, JsValue> {
-            let spec: crate::core::TracksSpec = serde_wasm_bindgen::from_value(spec)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let lowered = self.session.get_tracks_page(sheet, spec).map_err(map_err)?;
-            page_to_js(&self.session, sheet, &lowered)
-        }
-
-        /// The page table of a frame (ADR 510): `{topRow, leftCol, widthPt,
-        /// heightPt, freezeRows?, freezeCols?, printHeadings?,
-        /// printGridlines?}` → `LoweredContent` (frame window + tracks).
-        pub fn get_frame_page(&self, sheet: u16, spec: JsValue) -> Result<JsValue, JsValue> {
-            let spec: crate::core::FramePageSpec = serde_wasm_bindgen::from_value(spec)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let lowered = self.session.get_frame_page(sheet, spec).map_err(map_err)?;
-            page_to_js(&self.session, sheet, &lowered)
-        }
-
         /// Wave 5 — the re-enterable INPUT text of every cell in `range`
         /// (row-major `string[][]`; formulas with `=`): a copy's snapshot.
         pub fn get_range_inputs(&self, sheet: u16, range: &str) -> Result<JsValue, JsValue> {
@@ -575,7 +531,7 @@ mod wasm {
         /// set rather than hard-coding it, so a kind can never be offered
         /// that the engine refuses (all chart semantics stay in Rust).
         pub fn chart_kinds(&self) -> JsValue {
-            to_js(&crate::core::CHART_KIND_TAGS.to_vec()).unwrap_or(JsValue::NULL)
+            to_js(&sheet_file::session::CHART_KIND_TAGS.to_vec()).unwrap_or(JsValue::NULL)
         }
 
         /// AUTHOR a chart over live data (empty `categories` = none; kind
@@ -602,27 +558,6 @@ mod wasm {
         /// The chartsheets (a tab that is one chart): `[{sheet,name,chart}]`.
         pub fn list_chartsheets(&self) -> JsValue {
             to_js(&self.session.list_chartsheets()).unwrap_or(JsValue::NULL)
-        }
-
-        /// The sparklines of `sheet`: `[{sheet,row,col,kind,data}]`.
-        pub fn list_sparklines(&self, sheet: u16) -> JsValue {
-            to_js(&self.session.list_sparklines(sheet)).unwrap_or(JsValue::NULL)
-        }
-
-        /// The primitives of the sparkline in a cell, drawn in a
-        /// `w_pt × h_pt` box (null when the cell has none).
-        pub fn sparkline_geometry(
-            &self,
-            sheet: u16,
-            row: u32,
-            col: u32,
-            w_pt: f64,
-            h_pt: f64,
-        ) -> JsValue {
-            match self.session.sparkline_geometry(sheet, row, col, w_pt, h_pt) {
-                Some(p) => to_js(&p).unwrap_or(JsValue::NULL),
-                None => JsValue::NULL,
-            }
         }
 
         /// Enumerate the worksheets with a FROZEN PANE (spec §8.1):
@@ -812,8 +747,9 @@ mod wasm {
             range: &str,
             patch: JsValue,
         ) -> Result<JsValue, JsValue> {
-            let patch: crate::core::StylePatchArg = serde_wasm_bindgen::from_value(patch)
-                .map_err(|e| JsValue::from_str(&e.to_string()))?;
+            let patch: sheet_file::session::StylePatchArg =
+                serde_wasm_bindgen::from_value(patch)
+                    .map_err(|e| JsValue::from_str(&e.to_string()))?;
             let r = self
                 .session
                 .set_style(sheet, range, patch)
@@ -1319,7 +1255,7 @@ mod wasm {
         /// field). Validated whole first.
         /// Written into the chart part on save.
         pub fn update_chart(&mut self, index: u32, patch: JsValue) -> Result<(), JsValue> {
-            let patch: crate::core::ChartPatch = serde_wasm_bindgen::from_value(patch)
+            let patch: sheet_file::session::ChartPatch = serde_wasm_bindgen::from_value(patch)
                 .map_err(|e| JsValue::from_str(&e.to_string()))?;
             self.session.update_chart(index, patch).map_err(map_err)
         }
@@ -1335,7 +1271,7 @@ mod wasm {
         /// shape `chart_style` reads; an empty object clears it). Validated
         /// whole first; spliced into `workbook.xml`.
         pub fn set_chart_style(&mut self, style: JsValue) -> Result<(), JsValue> {
-            let style: crate::core::ChartStyleIn = serde_wasm_bindgen::from_value(style)
+            let style: sheet_file::session::ChartStyleIn = serde_wasm_bindgen::from_value(style)
                 .map_err(|e| JsValue::from_str(&e.to_string()))?;
             self.session.set_chart_style(style).map_err(map_err)
         }
@@ -1397,35 +1333,21 @@ mod wasm {
 
     /// Map a session error to a JS string error. Calc errors (`#DIV/0!`) are
     /// NOT boundary errors — they are display strings, never reach here.
-    pub(crate) fn map_err(e: crate::core::SessionError) -> JsValue {
+    pub(crate) fn map_err(e: sheet_file::session::SessionError) -> JsValue {
         JsValue::from_str(&e.to_string())
+    }
+
+    /// A placed table's content: its cells are flattened into it, so it
+    /// goes out as a plain object rather than a `Map`.
+    pub(crate) fn to_page_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
+        let ser = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
+        value
+            .serialize(&ser)
+            .map_err(|e| JsValue::from_str(&e.to_string()))
     }
 
     /// Serialise a serde value to a `JsValue` (camelCase shapes are decided in
     /// the serde derives, matching the TS contract).
-    /// A page lowering with the pictures in its cells (W2.3): the content's
-    /// fields plus `pictures` (omitted when none).
-    fn page_to_js(
-        session: &crate::core::SheetSession,
-        sheet: u16,
-        content: &sheet_lower::LoweredContent,
-    ) -> Result<JsValue, JsValue> {
-        let pictures = session.page_pictures(sheet, content);
-        let shapes = session.page_shapes(sheet, content);
-        if pictures.is_empty() && shapes.is_empty() {
-            return to_js(content);
-        }
-        use serde::Serialize;
-        let ser = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
-        crate::core::annotations::PageContent {
-            content,
-            pictures,
-            shapes,
-        }
-        .serialize(&ser)
-        .map_err(|e| JsValue::from_str(&e.to_string()))
-    }
-
     pub(crate) fn to_js<T: serde::Serialize>(value: &T) -> Result<JsValue, JsValue> {
         serde_wasm_bindgen::to_value(value).map_err(|e| JsValue::from_str(&e.to_string()))
     }

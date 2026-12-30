@@ -22,7 +22,7 @@
 use std::io::{Read, Write};
 
 use proptest::prelude::*;
-use sheet_js::core::{SheetSession, StructuralEdit};
+use sheet_file::session::{SheetSession, StructuralEdit};
 
 fn corpus(name: &str) -> Vec<u8> {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

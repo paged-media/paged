@@ -20,7 +20,7 @@
 
 use std::io::Read;
 
-use sheet_js::core::{ChartPatch, SeriesArg, SheetSession, CHART_KIND_TAGS};
+use sheet_file::session::{ChartPatch, SeriesArg, SheetSession, CHART_KIND_TAGS};
 
 fn corpus(name: &str) -> Vec<u8> {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

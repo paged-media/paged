@@ -59,7 +59,7 @@ evaluated.
 ## Evidence
 
 - `sheet-parser/src/rewrite.rs` (text shift and its tests), `sheet-xlsx/src/shift.rs` (the walk,
-  tables, drawings, VML, defined names, the plan), `sheet-js/src/core/ops.rs` (`structural_edit`).
+  tables, drawings, VML, defined names, the plan), `sheet-file/src/session/ops.rs` (`structural_edit`).
 - `corpus/xlsx-corpus/16-structure.xlsx` (every kind, written as Excel writes it) and
   `sheet-conformance/tests/it/xlsx_structure.rs`: a row insert, a column insert inside a table, a
   column delete that takes a note, a rule and a sparkline, a table deleted whole, a pivot cache

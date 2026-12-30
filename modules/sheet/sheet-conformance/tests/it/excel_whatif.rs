@@ -28,7 +28,7 @@
 #![allow(non_snake_case)]
 
 use sheet_core::CellValue;
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 use std::path::PathBuf;
 
 fn recorded() -> Vec<u8> {
@@ -79,7 +79,7 @@ fn data_tables_match_excel_on_load_and_after_an_edit__feat__sheet_whatif_datatab
     let cells = result_cells();
     let wiped: Vec<_> = cells
         .iter()
-        .map(|&(r, c)| sheet_js::core::CellInput {
+        .map(|&(r, c)| sheet_file::session::CellInput {
             sheet: 0,
             row: r,
             col: c,

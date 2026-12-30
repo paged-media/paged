@@ -77,7 +77,7 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(rules[0].rule.kind.type).toBe("cellIs");
       expect(rules[0].rule.stopIfTrue).toBe(true);
       // The engine paints: A5 (40 > 15) carries the rule's fill.
-      const page = session.state().engine!.getRangePage!(0, "A1:A5");
+      const page = session.state().engine!.placedRange(0, { range: "A1:A5" });
       const a5 = page.rows[4].cells[0];
       expect(page.styles?.[a5.styleKey ?? 0]?.fillRgb).toBe("#FFC7CE");
 

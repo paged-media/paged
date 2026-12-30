@@ -40,7 +40,7 @@
 
 use std::io::Read;
 
-use sheet_js::core::{LowerOptions, SheetSession};
+use sheet_file::session::{LowerOptions, SheetSession};
 
 /// A1-style address → (row, col), 0-based.
 fn rc(a1: &str) -> (u32, u32) {

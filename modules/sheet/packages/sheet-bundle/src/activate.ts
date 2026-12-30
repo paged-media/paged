@@ -832,6 +832,8 @@ export function activate(host: BundleHost): BundleHandle {
               includeGridRules: false,
             });
           },
+          textProps: (styles) =>
+            session.state().engine?.page("textProps", { styles }) ?? [],
           // P7 — the host's Character / Paragraph / style panels write
           // the selected cells (sheet ADR 518 `setStyle`).
           applyStyle: (patch) => {

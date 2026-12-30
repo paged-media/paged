@@ -23,19 +23,20 @@ crates; the TypeScript side calls them and translates their results
 The engine is written in this repo and depends on no third-party spreadsheet engine
 ([ADR 500](adr/500-own-calculation-engine.md)).
 
-| Crate               | What it owns                                                                                                                                                                                                               | Workspace crates it depends on |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| `sheet-core`        | The stored types: `CellValue`, `CellRef`/`RangeRef`, `SheetModel`, the formula AST, interners. Its `build.rs` generates the function name table from `registry/functions/`.                                                | none                           |
-| `sheet-format`      | Number-format codes (compile and render), `General` display, 1900/1904 date serials, locale tables for en-US, de-DE, fr-FR, es-ES, it-IT.                                                                                  | core                           |
-| `sheet-parser`      | Lexer and Pratt parser for the Excel formula dialect, the printer, reference extraction, and the rewrite of references for row and column insert/delete.                                                                   | core                           |
-| `sheet-fn`          | The function kernels, each a pure `fn(&[Arg], &EvalCtx) -> CellValue`, coercion rules, and the dispatch `match` its `build.rs` generates from the registry.                                                                | core, format                   |
-| `sheet-calc`        | `Engine`: owns the model, the dependency graph, the dirty set, the recalculation scheduler, the evaluator, spill bookkeeping.                                                                                              | core, parser, fn               |
-| `sheet-lower`       | `(sheet, range, options)` to the `LoweredContent` IR: formatted cell text, column widths, row heights, merges, grid rules, a style table. Also pagination across a list of frame boxes, and conditional-format evaluation. | core, format                   |
-| `sheet-grid`        | A windowed view of one sheet as the `GridScene` IR: only the cells visible from a scroll origin inside a width and height.                                                                                                 | core, format, lower            |
-| `sheet-chart`       | The chart model (ten kinds) and the generator that turns a chart plus resolved data into `ChartGeometry`, a list of five primitive kinds. Layout is done by `plotters` with its default features off.                      | core, format                   |
-| `sheet-xlsx`        | The SpreadsheetML parts and the writer, over the shared OPC container (`paged-ooxml`); charts through the shared DrawingML chart reader (`dml-chart`).                                                                     | core, lower, chart, format     |
-| `sheet-js`          | `SheetSession`, a plain-Rust session over the engine and the XLSX document, and the wasm class `SheetEngine` that forwards to it.                                                                                          | all nine above                 |
-| `sheet-conformance` | Tests only: the corpus loader, 47 integration test files, the `coverage-gate` binary.                                                                                                                                      | all ten above                  |
+| Crate               | What it owns                                                                                                                                                                                                                            | Workspace crates it depends on |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| `sheet-core`        | The stored types: `CellValue`, `CellRef`/`RangeRef`, `SheetModel`, the formula AST, interners. Its `build.rs` generates the function name table from `registry/functions/`.                                                             | none                           |
+| `sheet-format`      | Number-format codes (compile and render), `General` display, 1900/1904 date serials, locale tables for en-US, de-DE, fr-FR, es-ES, it-IT.                                                                                               | core                           |
+| `sheet-parser`      | Lexer and Pratt parser for the Excel formula dialect, the printer, reference extraction, and the rewrite of references for row and column insert/delete.                                                                                | core                           |
+| `sheet-fn`          | The function kernels, each a pure `fn(&[Arg], &EvalCtx) -> CellValue`, coercion rules, and the dispatch `match` its `build.rs` generates from the registry.                                                                             | core, format                   |
+| `sheet-calc`        | `Engine`: owns the model, the dependency graph, the dirty set, the recalculation scheduler, the evaluator, spill bookkeeping.                                                                                                           | core, parser, fn               |
+| `sheet-lower`       | `(sheet, range, options)` to the `LoweredContent` IR: formatted cell text, column widths, row heights, merges, grid rules, a style table. Also pagination across a list of frame boxes, and conditional-format evaluation.              | core, format                   |
+| `sheet-grid`        | A windowed view of one sheet as the `GridScene` IR: only the cells visible from a scroll origin inside a width and height.                                                                                                              | core, format, lower            |
+| `sheet-chart`       | The chart model (ten kinds) and the generator that turns a chart plus resolved data into `ChartGeometry`, a list of five primitive kinds. Layout is done by `plotters` with its default features off.                                   | core, format                   |
+| `sheet-xlsx`        | The SpreadsheetML parts and the writer, over the shared OPC container (`paged-ooxml`); charts through the shared DrawingML chart reader (`dml-chart`).                                                                                  | core, lower, chart, format     |
+| `sheet-file`        | The module without the browser: `SheetSession`, a session over the engine and the XLSX document, and `page`, what a range or a chart writes on a page as engine operations ([ADR 537](adr/537-a-workbooks-page-is-written-by-rust.md)). | all nine above                 |
+| `sheet-js`          | The wasm class `SheetEngine` that forwards to it.                                                                                                                                                                                       | file                           |
+| `sheet-conformance` | Tests only: the corpus loader, 47 integration test files, the `coverage-gate` binary.                                                                                                                                                   | all eleven above               |
 
 The function table is generated: `sheet-core/build.rs` and `sheet-fn/build.rs` both read
 `registry/functions/*.yaml` and sort by id, so a function without a registry row has no id
@@ -56,11 +57,10 @@ formula dialect and locales ([ADR 509](adr/509-excel-first-dialect.md)); charts
 
 **`packages/sheet-host-model`** — private, no host calls, no React, no wasm. It holds
 hand-written TypeScript copies of the three Rust IRs (`lowered.ts`, `grid.ts`, `chart.ts`)
-and the pure translators from those IRs to host data: `lower-to-table.ts` (native table
-operations), `lower-to-mutations.ts` (the older tab-separated text lane), `chart.ts` (vector
-paths and label frames), `grid.ts` (a scene layer, an SVG string, and cell hit-testing),
-`binding.ts` (the frame's metadata envelope), `palette.ts` (swatch ids), `cell-style.ts`,
-`completions.ts` and `placement.ts`.
+and what the editor does with them without the engine: `grid.ts` (a scene layer, an SVG string,
+and cell hit-testing), `binding.ts` (reading the frame's metadata envelope), `cell-style.ts` and
+`completions.ts`. What a range or a chart writes on a page is Rust
+([ADR 537](adr/537-a-workbooks-page-is-written-by-rust.md)).
 
 **`packages/sheet-bundle`** — published to npm as `@paged-media/sheet` (`dist`, `bin` with
 the wasm, and `manifest.json`). It holds `activate(host)` (`src/activate.ts`), the workbook
@@ -80,7 +80,7 @@ these, not an internal shared package (`platform/shared/*`) and not one of this 
 
 `sheet-js` builds as a `cdylib` and an `rlib`. `SheetEngine` is its one `#[wasm_bindgen]`
 class; it is compiled only for `wasm32`, and every method forwards to `SheetSession` in
-`sheet-js/src/core.rs`. Because the session is plain Rust, `sheet-conformance` tests the
+`sheet-file/src/session.rs`. Because the session is plain Rust, `sheet-conformance` tests the
 load, recalculate, edit, save and lower loop natively. Bytes cross as byte slices, cell
 addresses as integers, ranges as A1 strings, and structured results as serde values through
 `serde-wasm-bindgen` with camelCase field names.
@@ -106,7 +106,7 @@ interfaces are kept in step with the Rust structs by hand, and
   get_range_lowered    get_grid_scene            get_chart_geometry        save_xlsx
   (LoweredContent)     (GridScene)               (ChartGeometry)           (bytes)
         |                   |                           |                      |
-  lower-to-table.ts    grid.ts                     chart.ts               exporter
+  page doors (Rust)    grid.ts                  page doors (Rust)      exporter
         |                   |                           |
   document.mutate      sceneLayer.submit           document.mutate
   (text frame +        (in-frame grid) or          (paths + label frames)
@@ -123,14 +123,12 @@ and a literal, commits the cell and recalculates the dirty part of the graph. It
 the cells whose display changed and the cells on a circular reference.
 
 **Place a range on the page.** `lowerSelectionToFrame` (`src/lower.ts`) asks the engine for
-the `LoweredContent` of the range, then writes in three steps: one batch that inserts a text
-frame and attaches the binding as plugin metadata; `insertTable` into the new frame's story,
-with column widths measured through `host.text.measureString`; then one `insertText` per
-non-empty cell, followed by one batch with the merges (`setCellSpan`) and the grid rules as
-0.5 pt cell edge strokes. The new frame's story is found by comparing the document's story
-list before and after the insert. If the host rejects `insertTable`, the cell text is poured
-into the frame as tab-separated text instead. The result is ordinary document content
-([ADR 505](adr/505-native-table-and-edit-grid.md)).
+the content of the range (`placedRange`) and the page door `read` what to measure and to look up,
+does both, and applies what the door `place` answers as one batch: the frame, its binding, the
+table with its measured column widths, the cells' text, merges, fills and edges, and what is drawn
+over the table. The result is ordinary document content
+([ADR 505](adr/505-native-table-and-edit-grid.md),
+[ADR 537](adr/537-a-workbooks-page-is-written-by-rust.md)).
 
 **Edit in place.** The frame is recognised as the object type `sheetFrame` by its metadata.
 A double-click enters the `sheet` edit context; the session asks the engine for a
@@ -142,15 +140,15 @@ the context is active, undo and redo run on a journal of cell inputs kept in the
 
 **Charts and colours.** Chart parts of the workbook are parsed on load, and a chart can be
 authored over a range in the Workbook panel. `lowerChartToFrame` (`src/lower-chart.ts`)
-asks for the `ChartGeometry` at 360 x 240 pt, measures every label with the host shaper,
-writes one batch of `insertPath` and `insertTextFrame` operations — each label frame sized to
-its text at the label's anchor, inside the chart (`labelBox`) — pours each label's text, sets
-it at the chart's size and justification (`labelStyleOps`), and groups every element the chart
-made. A refresh dissolves that group before it deletes the members. A colour reference in the
-document names a swatch, so the plugin creates swatches at ids derived from the colour
-(`Color/uPagedSheetChart<HEX>` and three more prefixes in `packages/sheet-host-model/src/palette.ts`).
-Every path that creates swatches inside a batch first reads the document's swatch list
-(`src/swatch-mints.ts`) and creates only the missing ones
+asks for the `ChartGeometry` at 360 x 240 pt, measures every label with the host shaper and
+applies what the page door `chart` answers as one batch: `insertPath` and `insertTextFrame`
+operations, each label frame sized to its text at the label's anchor inside the chart, the
+labels' text at the chart's size and justification, and a group of every element. A refresh
+deletes the elements and draws them again. A colour reference in the document names a swatch, so
+the plugin creates swatches at ids derived from the colour (`Color/uPagedSheetChart<HEX>` and four
+more prefixes in `sheet-file/src/page/palette.rs`). Every path that creates swatches inside a batch
+first reads the document's swatch list (`knownIds` in `src/page-reads.ts`) and creates only the
+missing ones
 ([ADR 508](adr/508-content-addressed-swatches.md)).
 
 **Source a sheet from a dataset.** The Datasets panel lists the providers in the `dataset`

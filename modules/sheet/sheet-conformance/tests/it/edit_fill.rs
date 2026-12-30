@@ -17,7 +17,7 @@
  */
 
 //! Wave 5 editing conformance (`sheet.edit.clipboard.*`, `sheet.edit.fill.*`)
-//! through the native [`sheet_js::core::SheetSession`] — the surface the wasm
+//! through the native [`sheet_file::session::SheetSession`] — the surface the wasm
 //! shim forwards. Test-fn names are the `registry/features/edit.yaml`
 //! pointers. Expected values follow Excel's documented AutoFill behaviour
 //! (Microsoft "Fill data automatically in worksheet cells"): one number
@@ -25,7 +25,7 @@
 //! weekday/month names continue their list, "Item 1" counts on, formulas
 //! re-address relative references.
 
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 fn session_with(cells: &[(u32, u32, &str)]) -> SheetSession {
     let mut s = SheetSession::new();

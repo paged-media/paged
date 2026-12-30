@@ -35,7 +35,7 @@
 use std::collections::BTreeMap;
 
 use sheet_core::{CellValue, SheetId, SheetModel};
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 use sheet_xlsx::XlsxDocument;
 
 /// Functions whose cached value is not reproducible by recomputation.

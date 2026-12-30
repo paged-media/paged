@@ -24,6 +24,7 @@
 // sheet-host-model/test/completions.spec.ts. No DOM, no wasm.
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { describe, expect, it } from "bun:test";
 
 import { createWorkbookSession, type SheetEngine } from "../src";
@@ -34,6 +35,7 @@ function fakeEngine() {
   const key = (s: number, r: number, c: number) => `${s}:${r}:${c}`;
   let listFnCalls = 0;
   const engine: SheetEngine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => {

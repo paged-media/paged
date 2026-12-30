@@ -26,17 +26,31 @@ import { describe, expect, it, vi } from "bun:test";
 
 import type { Mutation, SwatchSummary } from "@paged-media/plugin-api";
 import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
-import { paletteEntry } from "../../sheet-host-model/src";
 
 import { sheetBundle } from "../src";
 import {
   makeSwatchesBindingProvider,
   SERVED_OPS,
 } from "../src/binding-provider/swatches-provider";
+import type { PaletteEntry } from "../src/page-doors";
 
 import { fakeBundleHost } from "./fake-host";
-const CHART_BLUE = paletteEntry("chart", "4E79A7");
-const BAR_GREY = paletteEntry("dataBar", "638EC6");
+const entry = (
+  facet: "chart" | "dataBar",
+  hex: string,
+  value: [number, number, number],
+): PaletteEntry => ({
+  facet,
+  hex,
+  spec: {
+    selfId: `Color/uPagedSheet${facet === "chart" ? "Chart" : "DataBar"}${hex}`,
+    name: `paged.sheet ${facet === "chart" ? "chart" : "data bar"} ${hex}`,
+    space: "RGB",
+    value,
+  },
+});
+const CHART_BLUE = entry("chart", "4E79A7", [78, 121, 167]);
+const BAR_GREY = entry("dataBar", "638EC6", [99, 142, 198]);
 
 /** A fake host exposing just `document.mutate` / `document.collection`
  *  and `log`, recording every mutation the provider forwards. */
@@ -189,7 +203,7 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
   it("MINTS ON FIRST EDIT: an unminted palette colour becomes createSwatch", async () => {
     const { fake, provider } = await primed([]);
     const spec = {
-      selfId: CHART_BLUE.selfId,
+      selfId: CHART_BLUE.spec.selfId,
       name: "Brand blue",
       space: "RGB",
       value: [1, 2, 3],
@@ -197,7 +211,7 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
     };
     const answer = await provider.applyMutation!({
       op: "editSwatch",
-      args: { swatchId: CHART_BLUE.selfId, spec },
+      args: { swatchId: CHART_BLUE.spec.selfId, spec },
     } as Mutation);
 
     expect(answer.kind).toBe("applied");
@@ -208,18 +222,18 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
     expect(
       (fake.mutations[0].args as { spec: { selfId: string; name: string } })
         .spec,
-    ).toMatchObject({ selfId: CHART_BLUE.selfId, name: "Brand blue" });
+    ).toMatchObject({ selfId: CHART_BLUE.spec.selfId, name: "Brand blue" });
   });
 
   it("EDITS a palette colour the document already carries", async () => {
     const { fake, provider } = await primed([
-      { selfId: CHART_BLUE.selfId, name: "old", kind: "process" },
+      { selfId: CHART_BLUE.spec.selfId, name: "old", kind: "process" },
     ]);
     const answer = await provider.applyMutation!({
       op: "editSwatch",
       args: {
-        swatchId: CHART_BLUE.selfId,
-        spec: { selfId: CHART_BLUE.selfId, name: "Brand blue" },
+        swatchId: CHART_BLUE.spec.selfId,
+        spec: { selfId: CHART_BLUE.spec.selfId, name: "Brand blue" },
       },
     } as Mutation);
 
@@ -234,8 +248,8 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
     await provider.applyMutation!({
       op: "editSwatch",
       args: {
-        swatchId: CHART_BLUE.selfId,
-        spec: { selfId: CHART_BLUE.selfId, name: "x" },
+        swatchId: CHART_BLUE.spec.selfId,
+        spec: { selfId: CHART_BLUE.spec.selfId, name: "x" },
       },
     } as Mutation);
     expect(spy).toHaveBeenCalledTimes(1);
@@ -262,8 +276,8 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
     const answer = await provider.applyMutation!({
       op: "editSwatch",
       args: {
-        swatchId: CHART_BLUE.selfId,
-        spec: { selfId: CHART_BLUE.selfId },
+        swatchId: CHART_BLUE.spec.selfId,
+        spec: { selfId: CHART_BLUE.spec.selfId },
       },
     } as Mutation);
     expect(answer.kind).toBe("decline");
@@ -278,8 +292,8 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
     const answer = await provider.applyMutation!({
       op: "editSwatch",
       args: {
-        swatchId: CHART_BLUE.selfId,
-        spec: { selfId: CHART_BLUE.selfId },
+        swatchId: CHART_BLUE.spec.selfId,
+        spec: { selfId: CHART_BLUE.spec.selfId },
       },
     } as Mutation);
     expect(answer.kind).toBe("applied");
@@ -293,7 +307,7 @@ describe("sheet_plugin_swatch_provider: the structural write", () => {
     const { provider } = await primed([]);
     const answer = await provider.applyMutation!({
       op: "deleteSwatch",
-      args: { swatchId: CHART_BLUE.selfId },
+      args: { swatchId: CHART_BLUE.spec.selfId },
     } as Mutation);
     expect(answer.kind).toBe("decline");
   });

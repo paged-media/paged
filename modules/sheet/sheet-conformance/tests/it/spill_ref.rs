@@ -36,7 +36,7 @@
 //! root is an operator (`E1#+0`) kept its saved one-cell area instead of
 //! spilling (here into the probe below: `#SPILL!`).
 
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 fn corpus(name: &str) -> Vec<u8> {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

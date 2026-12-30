@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-18. Extends [ADR 506](506-workbook-in-a-container-part.md) (the
   workbook in a container part) with one part beside it; the Direct Layout study 31.03 (Datasets,
   editor ADR 1248) is the behaviour it serves.
-- **Scope:** `sheet-js/src/snapshot.rs` (new: the comparison base and the typed three-way
+- **Scope:** `sheet-file/src/snapshot.rs` (new: the comparison base and the typed three-way
   comparison), `sheet-js/src/wasm_snapshot.rs` (new: its two wasm doors), `sheet-js/Cargo.toml`
   (`paged-data-core`), `sheet-bundle/src/engine-snapshot.ts` (new: the facade),
   `src/snapshot-review.ts` (a thin call), `src/workbook-part.ts` (the `dataset.json` part),
@@ -61,7 +61,7 @@ sheet engine reads. `paged-data-core` is a leaf crate (no cycle, PM-0017).
 - A document reopened on another machine keeps naming revision 8, offers revision 9 for review
   against the base it was seeded from, and Cancel keeps the local edits; the Direct Layout claim
   `DL-31.03` (`sheet-bundle/test/dl-datasets.dom.test.tsx`) reopens the document from its saved
-  parts to show it, and `sheet-js/tests/it/dataset_snapshot.rs` holds the typed comparison.
+  parts to show it, and `sheet-file/tests/it/dataset_snapshot.rs` holds the typed comparison.
 - The base doubles what a snapshot stores (the records and the seeded cells), once per document.
 - A provider that registers only after the document opened is compared when it next announces a
   revision (the registry reports revisions, not registrations).

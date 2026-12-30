@@ -22,9 +22,9 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::core::files::CsvExportOptions;
-use crate::core::SheetSession;
 use crate::wasm::{map_err, to_js, SheetEngine};
+use sheet_file::session::files::CsvExportOptions;
+use sheet_file::session::SheetSession;
 
 #[wasm_bindgen]
 impl SheetEngine {

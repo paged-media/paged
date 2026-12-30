@@ -22,8 +22,8 @@
 
 #![allow(non_snake_case)]
 
-use sheet_js::core::tables::TableStyleArg;
-use sheet_js::core::{LowerOptions, SheetSession};
+use sheet_file::session::tables::TableStyleArg;
+use sheet_file::session::{LowerOptions, SheetSession};
 use std::io::Read;
 use std::path::PathBuf;
 
@@ -267,7 +267,7 @@ fn corpus_table_round_trips_and_edits__feat__sheet_table_edit() {
 
 #[test]
 fn a_tables_own_autofilter__feat__sheet_filter_criteria() {
-    use sheet_js::core::filter::CriterionArg;
+    use sheet_file::session::filter::CriterionArg;
     let mut s = sales();
     s.create_table(0, "A1:C4", true, None, None).unwrap();
     // Column 1 of the range B1:B4 is the table's column 1 (Units).

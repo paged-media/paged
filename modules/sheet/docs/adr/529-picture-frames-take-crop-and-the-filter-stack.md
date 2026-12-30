@@ -4,7 +4,7 @@
   shared mapper); builds on engine ADR 1037 (an image frame has a filter stack) and 1045
   (amendment 2026-11-02: an image frame's placement) and on doc ADR 623 (the same crop).
 - **Scope:** `sheet-xlsx/src/parts/pictures.rs`, `sheet-chart/src/native.rs`
-  (`picture_look`, `picture_placed`, `crop_placement`), `sheet-js/src/core/annotations.rs`,
+  (`picture_look`, `picture_placed`, `crop_placement`), `sheet-file/src/session/annotations.rs`,
   `platform/shared/dml-native` (`Lowering::picture_filters`, the public `RasterOp`), the host
   model's `lowered.ts` and `table-pictures.ts`.
 
@@ -54,5 +54,5 @@ a filter stack (`frameImageAdjustments`), and paged.slide and paged.doc already 
 - A rotated or flipped `xdr:pic` (`a:xfrm`) is still drawn upright.
 - Evidence: `sheet-chart/src/native.rs` (`a_crop_is_the_pictures_placement_in_its_frame`,
   `a_picture_takes_its_alpha_and_shadow_and_reports_its_adjustments`),
-  `sheet-js/tests/it/w2_annotations.rs` (`a_cropped_picture_is_placed_and_its_lum_is_a_filter`),
+  `sheet-file/tests/it/w2_annotations.rs` (`a_cropped_picture_is_placed_and_its_lum_is_a_filter`),
   `packages/sheet-host-model/test/table-pictures.spec.ts`.

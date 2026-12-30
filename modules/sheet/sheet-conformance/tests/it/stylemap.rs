@@ -33,7 +33,7 @@
 //!
 //! One `fn sheet_style_*` per `registry/features/stylemap.yaml` row (the
 //! §12.2 coverage-gate pointers). The apply-style-pour row is a TS vitest
-//! (`packages/sheet-host-model/test/lower-to-mutations.spec.ts`); the
+//! (`sheet-file/tests/it/page_drawn.rs`); the
 //! doc-style-group row stays PLANNED (S-04: the style-management capability
 //! is an SDK gap).
 

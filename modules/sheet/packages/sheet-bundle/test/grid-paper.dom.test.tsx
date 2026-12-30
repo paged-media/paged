@@ -38,6 +38,7 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import type { GridScene } from "@paged-media/sheet-host-model";
 
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 import { createWorkbookSession, makeGridPanel, type SheetEngine } from "../src";
 
 import { fakeBundleHost } from "./fake-host";
@@ -197,6 +198,7 @@ function priceList(): GridScene {
 
 function fakeEngine(): SheetEngine {
   return {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet, row, col, input) => ({

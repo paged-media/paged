@@ -70,14 +70,14 @@ fn assert_golden(name: &str, actual: &[u8]) {
     );
 }
 
-fn session(bytes: &[u8]) -> sheet_js::core::SheetSession {
-    sheet_js::core::SheetSession::load_xlsx(bytes).expect("load")
+fn session(bytes: &[u8]) -> sheet_file::session::SheetSession {
+    sheet_file::session::SheetSession::load_xlsx(bytes).expect("load")
 }
 
 #[test]
 fn a_new_workbook_saves_to_the_pinned_bytes__feat__sheet_xlsx_roundtrip() {
     // The embedded empty workbook (`SheetSession::new`), written and saved.
-    let saved = sheet_js::core::SheetSession::new()
+    let saved = sheet_file::session::SheetSession::new()
         .save_xlsx()
         .expect("save");
     assert_golden("new-session.xlsx", &saved);
@@ -85,7 +85,7 @@ fn a_new_workbook_saves_to_the_pinned_bytes__feat__sheet_xlsx_roundtrip() {
 
 #[test]
 fn a_csv_import_saves_to_the_pinned_bytes__feat__sheet_xlsx_roundtrip() {
-    let mut s = sheet_js::core::SheetSession::load_csv(
+    let mut s = sheet_file::session::SheetSession::load_csv(
         "a,b,c\n1,2.5,2026-01-02\nx,=1+1,40%\n",
         None,
         "en-US",
@@ -229,6 +229,6 @@ fn every_saved_entry_has_the_pinned_headers__feat__sheet_xlsx_roundtrip() {
         s.set_cell(0, 300, 5, "=1+2").expect("formula");
         assert_pinned_headers(&format!("{name} (edited)"), &s.save_xlsx().expect("save"));
     }
-    let mut s = sheet_js::core::SheetSession::new();
+    let mut s = sheet_file::session::SheetSession::new();
     assert_pinned_headers("new workbook", &s.save_xlsx().expect("save"));
 }

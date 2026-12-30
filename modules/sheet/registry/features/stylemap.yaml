@@ -6,9 +6,8 @@
 # table (sheet-lower StyleResolver), and the SAME resolver feeds the grid
 # scene (cross-surface parity). On the page surface, cell FILLS + BORDERS
 # now land NATIVELY via tableCell-scoped properties (S-03 resolved; see
-# sheet.lower.native-table); the tab-text FALLBACK lane
-# (lower-to-mutations.ts) still prepares character-level overrides and
-# reports fill/border as blocked — honest about its own limits.
+# sheet.lower.native-table); the cells' type is written on their text
+# (sheet_file::page::cell_text, ADR 537).
 # doc-style-group remains PLANNED (S-04: the style-management capability —
 # run application through named styles — is an SDK gap).
 
@@ -45,12 +44,12 @@
   status: implemented
   provenance:
     - "spec §8.3 — style application on pour"
-    - "lower-to-table.ts::tableDecorOps (native lane: cellFillColor + cell*EdgeStrokeWeight via tableCell scope)"
-    - "lower-to-mutations.ts::styleEmissions (fallback lane: character props prepared; fill/border honestly blocked — S-04 run application still open)"
+    - "sheet-file/src/page/table.rs (cellFillColor + cell*EdgeStrokeWeight via tableCell scope)"
+    - "sheet-file/src/page/cell_text.rs (the character and paragraph properties of each cell's text)"
   tests:
-    vitest:
-      - "packages/sheet-host-model/test/lower-to-table.spec.ts"
-      - "packages/sheet-host-model/test/lower-to-mutations.spec.ts"
+    rust:
+      - "sheet-file/tests/it/page_drawn.rs::a_cells_type_is_written_on_its_text"
+      - "sheet-file/tests/it/page_table.rs::a_look_a_cell_lost_is_reset"
 
 # RULING (render-verified, not read-verified). A host `{type:"colorRef"}`
 # value is a SWATCH ID, resolved by core's `Graphic::resolve` against the
@@ -65,7 +64,7 @@
 #                                              the run paint picker ends in
 #                                              `unwrap_or(default)`
 # So both lowering lanes MINT a document swatch per distinct cell colour at
-# the deterministic id palette.ts owns, and reference it by id. Second half
+# the deterministic id page/palette.rs owns, and reference it by id. Second half
 # of the ruling: core REFUSES a duplicate createSwatch and the refusal fails
 # the whole Operation::Batch it rides in (verified — a batch led by a
 # duplicate mint dropped its sibling fills), so a mint is skipped when the
@@ -78,13 +77,11 @@
     - "core paged-model Graphic::resolve — a colorRef resolves by swatch id"
     - "core paged-renderer pipeline/tables.rs — an unresolved cell fill paints nothing"
     - "core paged-renderer pipeline/color_paint.rs::build_run_paint_picker — an unresolved run fill falls back to the default paint"
-    - "lower-to-table.ts::cellFillSwatchOps + tableDecorOps (native lane)"
-    - "lower-to-mutations.ts::cellTextSwatchOps + styleProps (fallback lane)"
-    - "palette.ts — the one cellFill/cellText id convention, shared with the ADR-023 Swatches provider"
+    - "sheet-file/src/page/palette.rs — the one cellFill/cellText id convention, shared with the ADR-023 Swatches provider"
   tests:
+    rust:
+      - "sheet-file/tests/it/page_table.rs::a_colour_is_made_once_and_only_when_the_document_lacks_it"
     vitest:
-      - "packages/sheet-host-model/test/lower-to-table.spec.ts"
-      - "packages/sheet-host-model/test/palette.spec.ts"
       - "packages/sheet-bundle/test/lower-flow.spec.ts"
 
 - id: sheet.style.cross-surface-parity

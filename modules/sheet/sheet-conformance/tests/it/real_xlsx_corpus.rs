@@ -363,7 +363,7 @@ fn legacy_xls_is_refused_rather_than_half_read() {
 #[test]
 #[ignore = "corpus: xlsx"]
 fn excel_workbooks_take_structural_edits_and_one_cell_edits() {
-    use sheet_js::core::{SheetSession, StructuralEdit};
+    use sheet_file::session::{SheetSession, StructuralEdit};
     let mut files = Vec::new();
     for src in ["authored", "poi-converted"] {
         if let Some(f) = source_files(src) {
@@ -566,7 +566,7 @@ fn every_conditional_format_in_the_corpus_evaluates__feat__sheet_lower_condfmt()
                     *kinds.entry(name).or_default() += 1;
                 }
             }
-            let Ok(s) = sheet_js::core::SheetSession::load_xlsx(&bytes) else {
+            let Ok(s) = sheet_file::session::SheetSession::load_xlsx(&bytes) else {
                 continue;
             };
             for b in &cf.blocks {
@@ -576,7 +576,7 @@ fn every_conditional_format_in_the_corpus_evaluates__feat__sheet_lower_condfmt()
                         sheet_core::format_a1(r0, c0, false, false),
                         sheet_core::format_a1(r1.min(r0 + 40), c1.min(c0 + 12), false, false)
                     );
-                    s.get_range_page(*sheet, &range, sheet_js::core::LowerOptions::default())
+                    s.get_range_page(*sheet, &range, sheet_file::session::LowerOptions::default())
                         .unwrap_or_else(|e| panic!("{}: {range}: {e}", path.display()));
                     lowered += 1;
                 }
@@ -595,7 +595,7 @@ fn every_conditional_format_in_the_corpus_evaluates__feat__sheet_lower_condfmt()
 #[test]
 #[ignore = "corpus: xlsx"]
 fn zero_edit_saves_stay_byte_identical_and_the_w2_reads_answer() {
-    use sheet_js::core::SheetSession;
+    use sheet_file::session::SheetSession;
     use std::io::Read;
     let mut files = Vec::new();
     for src in ["authored", "poi-converted", "poi"] {

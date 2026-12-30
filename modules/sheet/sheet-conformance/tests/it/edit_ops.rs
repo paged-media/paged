@@ -17,7 +17,7 @@
  */
 
 //! Bulk edit-op conformance (`sheet.edit.*` — range sort + find/replace).
-//! End-to-end through the native [`sheet_js::core::SheetSession`] — the SAME
+//! End-to-end through the native [`sheet_file::session::SheetSession`] — the SAME
 //! surface the wasm shim forwards, so the bundle's behavior is pinned here
 //! without a wasm runtime. Test-fn names are the `registry/features/edit.yaml`
 //! pointers (the coverage gate greps the `sheet_edit_*` prefixes).
@@ -33,7 +33,7 @@
 //!   replacement that does not parse SKIPS the cell (reported, untouched);
 //!   spill output is skipped, never shadowed.
 
-use sheet_js::core::{FindOptions, SheetSession};
+use sheet_file::session::{FindOptions, SheetSession};
 
 // ---- harness ---------------------------------------------------------------
 
@@ -496,7 +496,7 @@ fn sales() -> SheetSession {
 }
 
 fn lowered_rows(s: &SheetSession, range: &str) -> Vec<(u32, String)> {
-    s.get_range_lowered(0, range, sheet_js::core::LowerOptions::default())
+    s.get_range_lowered(0, range, sheet_file::session::LowerOptions::default())
         .expect("lower")
         .rows
         .iter()
@@ -571,11 +571,11 @@ fn sheet_edit_filter_view_paginate_skips_hidden_rows() {
         .paginate(
             0,
             "A1:B5",
-            vec![sheet_js::core::FrameBoxArg {
+            vec![sheet_file::session::FrameBoxArg {
                 width_pt: 500.0,
                 height_pt: 500.0,
             }],
-            sheet_js::core::PaginateOptionsArg::default(),
+            sheet_file::session::PaginateOptionsArg::default(),
         )
         .expect("paginate");
     assert_eq!(pages.len(), 1);

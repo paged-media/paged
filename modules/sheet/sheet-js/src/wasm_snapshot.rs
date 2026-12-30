@@ -22,8 +22,8 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::snapshot::{ProviderRecords, SnapshotBase};
 use crate::wasm::{to_js, SheetEngine};
+use sheet_file::snapshot::{ProviderRecords, SnapshotBase};
 
 fn arg<T: serde::de::DeserializeOwned>(v: JsValue) -> Result<T, JsValue> {
     serde_wasm_bindgen::from_value(v).map_err(|e| JsValue::from_str(&e.to_string()))

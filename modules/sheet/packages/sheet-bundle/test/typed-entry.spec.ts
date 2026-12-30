@@ -13,6 +13,7 @@ import { describe, expect, it } from "bun:test";
 import { createWorkbookSession, type SheetEngine } from "../src";
 import { bootEmptyEngine } from "../src/engine";
 import { stubFrameWindow } from "./frame-window-stub";
+import { placementDoors } from "./page-door";
 
 import { fakeBundleHost } from "./fake-host";
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -48,6 +49,7 @@ function restylingEngine() {
     return { prev, restyled: [] };
   };
   const engine = {
+    ...placementDoors(),
     loadXlsx() {},
     saveXlsx: () => new Uint8Array(),
     setCell: (sheet: number, row: number, col: number, input: string) => {

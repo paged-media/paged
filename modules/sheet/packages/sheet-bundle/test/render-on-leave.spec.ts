@@ -270,9 +270,7 @@ describe.skipIf(!ENGINE_BUILT)("render on leave [sheet.lower.page]", () => {
     expect(r.ok).toBe(true);
     const engine = s.state().engine!;
     const sheet = s.sheets()[0]!.id;
-    const page = engine.getRangePage!(sheet, "B2:B2", {
-      includeGridRules: true,
-    });
+    const page = engine.placedRange(sheet, { range: "B2:B2" });
     const key = page.rows[0]?.cells[0]?.styleKey ?? 0;
     const st = page.styles?.find((x) => x.key === key);
     expect(st?.textSwatch).toBe("Color/Brand");
@@ -305,9 +303,7 @@ describe.skipIf(!ENGINE_BUILT)("render on leave [sheet.lower.page]", () => {
     );
     const engine = s.state().engine!;
     const sheet = s.sheets()[0]!.id;
-    const page = engine.getRangePage!(sheet, "A1:A1", {
-      includeGridRules: true,
-    });
+    const page = engine.placedRange(sheet, { range: "A1:A1" });
     const key = page.rows[0]?.cells[0]?.styleKey ?? 0;
     const st = page.styles?.find((x) => x.key === key);
     expect(st?.fillSwatch).toBe("Color/Brand Red");

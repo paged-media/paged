@@ -69,7 +69,7 @@ use crate::model::{ChartKind, ChartModel, DmlFx, TextStyleRef};
 use crate::native::{bbox, wedge_bbox, NativeFx, NativeLowering};
 
 /// Text alignment for a [`Primitive::Text`] anchor point.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Copy, Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TextAnchor {
     Start,
@@ -84,7 +84,7 @@ fn is_false(b: &bool) -> bool {
 /// One vector primitive in chart-content pt space (spec §8.4). serde emits
 /// `camelCase` field names; the variant tag is the lowercase `kind`. The
 /// optional fields are omitted when unset (see the module docs).
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Primitive {
     /// An axis-aligned rectangle (bars, plot-area fill, legend swatches).
@@ -97,12 +97,12 @@ pub enum Primitive {
         fill: Option<String>,
         stroke: Option<String>,
         stroke_w: f64,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fill_swatch_ref: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_swatch_ref: Option<String>,
         /// Gradient, translucency and effects (sheet ADR 527).
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fx: Option<Box<NativeFx>>,
     },
     /// A polyline (series lines, axis rules, gridlines). At least two points.
@@ -111,12 +111,12 @@ pub enum Primitive {
         pts: Vec<(f64, f64)>,
         stroke: String,
         stroke_w: f64,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_swatch_ref: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         dash: Option<String>,
         /// Gradient, translucency and effects (sheet ADR 527).
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fx: Option<Box<NativeFx>>,
     },
     /// A closed polygon (area bands, markers, contour bands).
@@ -126,12 +126,12 @@ pub enum Primitive {
         fill: Option<String>,
         stroke: Option<String>,
         stroke_w: f64,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fill_swatch_ref: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_swatch_ref: Option<String>,
         /// Gradient, translucency and effects (sheet ADR 527).
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fx: Option<Box<NativeFx>>,
     },
     /// A pie slice or ring segment: centre `(cx, cy)`, radius `r` (and an
@@ -146,14 +146,14 @@ pub enum Primitive {
         end_deg: f64,
         fill: Option<String>,
         stroke: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         inner_r: Option<f64>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fill_swatch_ref: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         stroke_swatch_ref: Option<String>,
         /// Gradient, translucency and effects (sheet ADR 527).
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         fx: Option<Box<NativeFx>>,
     },
     /// A text label; `(x, y)` is the baseline anchor point.
@@ -164,23 +164,35 @@ pub enum Primitive {
         s: String,
         size_pt: f64,
         anchor: TextAnchor,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         color: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         color_swatch_ref: Option<String>,
-        #[serde(skip_serializing_if = "is_false")]
+        #[serde(default, skip_serializing_if = "is_false")]
         bold: bool,
-        #[serde(skip_serializing_if = "is_false")]
+        #[serde(default, skip_serializing_if = "is_false")]
         italic: bool,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         font: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         paragraph_style: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         character_style: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         role: Option<String>,
     },
+}
+
+impl Primitive {
+    /// The native effects a filled shape asks for (sheet ADR 527).
+    pub fn shape_fx(&self) -> Option<&NativeFx> {
+        match self {
+            Primitive::Rect { fx, .. }
+            | Primitive::Polygon { fx, .. }
+            | Primitive::Wedge { fx, .. } => fx.as_deref(),
+            Primitive::Line { .. } | Primitive::Text { .. } => None,
+        }
+    }
 }
 
 impl Primitive {
@@ -206,18 +218,18 @@ impl Primitive {
 
 /// The generated geometry for one chart: the content-box size plus the
 /// ordered primitive list.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChartGeometry {
     pub width_pt: f64,
     pub height_pt: f64,
     pub prims: Vec<Primitive>,
     /// The chart was a 3-D kind drawn as its 2-D equivalent.
-    #[serde(skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "is_false")]
     pub flattened_3d: bool,
     /// What the chart's DrawingML asks for that the page items cannot
     /// hold, one entry per kind (sheet ADR 527; `dml-native`'s report).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub losses: Vec<crate::native::LossEntry>,
 }
 

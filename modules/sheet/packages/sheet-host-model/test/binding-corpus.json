@@ -1,0 +1,911 @@
+{
+  "parse": [
+    {
+      "name": "a plain binding",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a v1 binding is a locked range with measured widths",
+      "value": {
+        "v": 1,
+        "data": {
+          "sheet": "S",
+          "range": "$c$3:F9",
+          "contentVersion": 4
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "$c$3:F9",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "C3",
+            "lock": true
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "what the format does not know is dropped",
+      "value": {
+        "v": 1,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "extra": "x"
+        },
+        "stray": true
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": true
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "the whole of v2",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "C14:H30",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "C14",
+            "lock": true
+          },
+          "print": {
+            "headings": true,
+            "gridlines": false
+          },
+          "freeze": {
+            "rows": 1,
+            "cols": 2
+          },
+          "sizing": "window"
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "C14:H30",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "C14",
+            "lock": true
+          },
+          "print": {
+            "headings": true,
+            "gridlines": false
+          },
+          "freeze": {
+            "rows": 1,
+            "cols": 2
+          },
+          "sizing": "window"
+        }
+      }
+    },
+    {
+      "name": "a range that flows over pages",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "sizing": "flow"
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "flow"
+        }
+      }
+    },
+    {
+      "name": "malformed parts fall back, the binding stays",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "B2:C3",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "not a cell",
+            "lock": "yes"
+          },
+          "print": {
+            "headings": 1
+          },
+          "freeze": {
+            "rows": -1,
+            "cols": 0
+          },
+          "sizing": "stretch",
+          "box": [1, 2, 3],
+          "art": [1, 2, "3", 4]
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "B2:C3",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "B2",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a table record with its ids",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "table": {
+            "storyId": "Story/u9",
+            "tableId": "t3",
+            "hash": "0badf00d",
+            "widths": [40, 52.5]
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "table": {
+            "storyId": "Story/u9",
+            "tableId": "t3",
+            "hash": "0badf00d",
+            "widths": [40, 52.5]
+          },
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a table record of a one-batch placement names no ids",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "table": {
+            "hash": "0badf00d",
+            "widths": [40]
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "table": {
+            "hash": "0badf00d",
+            "widths": [40]
+          },
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "half a pair of ids is no table record",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "table": {
+            "storyId": "Story/u1",
+            "hash": "x",
+            "widths": []
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a table record without a hash is none",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "table": {
+            "storyId": 1
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a chart's box and art",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "chart:0",
+          "contentVersion": 4,
+          "box": [10, 20, 250, 380],
+          "art": [10, 20, 250.5, 380]
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "chart:0",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "CHART",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit",
+          "box": [10, 20, 250, 380],
+          "art": [10, 20, 250.5, 380]
+        }
+      }
+    },
+    {
+      "name": "a chain's record",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "chain": {
+            "areas": ["A1:A2", "B3:B4"],
+            "repeatHeaderRows": 1,
+            "tables": [
+              {
+                "tableId": "t1",
+                "hash": "abcd0123",
+                "widths": [40, 60]
+              }
+            ]
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit",
+          "chain": {
+            "areas": ["A1:A2", "B3:B4"],
+            "repeatHeaderRows": 1,
+            "tables": [
+              {
+                "tableId": "t1",
+                "hash": "abcd0123",
+                "widths": [40, 60]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a chain of one range names no areas",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "chain": {
+            "repeatHeaderRows": 0,
+            "tables": []
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit",
+          "chain": {
+            "repeatHeaderRows": 0,
+            "tables": []
+          }
+        }
+      }
+    },
+    {
+      "name": "a chain with a negative header count is none",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "chain": {
+            "repeatHeaderRows": -1,
+            "tables": []
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a chain with a broken table is none",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "chain": {
+            "repeatHeaderRows": 0,
+            "tables": [
+              {
+                "tableId": 1,
+                "hash": "h",
+                "widths": []
+              }
+            ]
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "a chain without tables is none",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "chain": {
+            "repeatHeaderRows": 0
+          }
+        }
+      },
+      "binding": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4,
+          "view": {
+            "topLeft": "A1",
+            "lock": false
+          },
+          "print": {
+            "headings": false,
+            "gridlines": false
+          },
+          "sizing": "fit"
+        }
+      }
+    },
+    {
+      "name": "null",
+      "value": null,
+      "binding": null
+    },
+    {
+      "name": "a number",
+      "value": 42,
+      "binding": null
+    },
+    {
+      "name": "a string",
+      "value": "A1:B2",
+      "binding": null
+    },
+    {
+      "name": "an array",
+      "value": [1, 2, 3],
+      "binding": null
+    },
+    {
+      "name": "an unknown version",
+      "value": {
+        "v": 3,
+        "data": {
+          "sheet": "S",
+          "range": "A1:B2",
+          "contentVersion": 4
+        }
+      },
+      "binding": null
+    },
+    {
+      "name": "no data",
+      "value": {
+        "v": 1
+      },
+      "binding": null
+    },
+    {
+      "name": "data that is no object",
+      "value": {
+        "v": 1,
+        "data": "A1"
+      },
+      "binding": null
+    },
+    {
+      "name": "no sheet",
+      "value": {
+        "v": 2,
+        "data": {
+          "range": "A1",
+          "contentVersion": 1
+        }
+      },
+      "binding": null
+    },
+    {
+      "name": "a sheet that is no text",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": 1,
+          "range": "A1",
+          "contentVersion": 1
+        }
+      },
+      "binding": null
+    },
+    {
+      "name": "no range",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "contentVersion": 1
+        }
+      },
+      "binding": null
+    },
+    {
+      "name": "a version that is no number",
+      "value": {
+        "v": 2,
+        "data": {
+          "sheet": "S",
+          "range": "A1",
+          "contentVersion": "x"
+        }
+      },
+      "binding": null
+    }
+  ],
+  "topLeft": [
+    {
+      "range": "A1",
+      "cell": "A1"
+    },
+    {
+      "range": "'Q 3'!$b$2:$d$9",
+      "cell": "B2"
+    },
+    {
+      "range": "XFD1048576",
+      "cell": "XFD1048576"
+    },
+    {
+      "range": "",
+      "cell": "A1"
+    }
+  ],
+  "hash": [
+    {
+      "name": "a table",
+      "content": {
+        "cols": [
+          {
+            "index": 0,
+            "widthPt": 47.25
+          },
+          {
+            "index": 3,
+            "widthPt": 60
+          }
+        ],
+        "rows": [
+          {
+            "index": 1,
+            "heightPt": 15,
+            "cells": [
+              {
+                "col": 0,
+                "text": "Übergröße „1“",
+                "align": "left",
+                "styleKey": 0
+              },
+              {
+                "col": 3,
+                "text": "1,5",
+                "align": "right",
+                "styleKey": 1
+              }
+            ]
+          }
+        ],
+        "rules": {
+          "h": [
+            {
+              "at": 0,
+              "from": 0,
+              "to": 47.25
+            }
+          ],
+          "v": []
+        },
+        "merges": [],
+        "styles": [
+          {
+            "key": 0,
+            "bold": false,
+            "italic": false,
+            "borderTop": false,
+            "borderRight": false,
+            "borderBottom": false,
+            "borderLeft": false
+          },
+          {
+            "key": 1,
+            "bold": true,
+            "italic": false,
+            "fontSizePt": 9.5,
+            "fillRgb": "#FFF2CC",
+            "borderTop": false,
+            "borderRight": false,
+            "borderBottom": false,
+            "borderLeft": false
+          }
+        ],
+        "databars": []
+      },
+      "hash": "8f294304"
+    },
+    {
+      "name": "characters outside the basic plane, quotes and line ends",
+      "content": {
+        "cols": [
+          {
+            "index": 0,
+            "widthPt": 47.25
+          },
+          {
+            "index": 3,
+            "widthPt": 60
+          }
+        ],
+        "rows": [
+          {
+            "index": 1,
+            "heightPt": 15,
+            "cells": [
+              {
+                "col": 0,
+                "text": "🙂 \"a\"\n\tb\\",
+                "align": "left",
+                "styleKey": 0
+              },
+              {
+                "col": 3,
+                "text": "1,5",
+                "align": "right",
+                "styleKey": 1
+              }
+            ]
+          }
+        ],
+        "rules": {
+          "h": [
+            {
+              "at": 0,
+              "from": 0,
+              "to": 47.25
+            }
+          ],
+          "v": []
+        },
+        "merges": [],
+        "styles": [
+          {
+            "key": 0,
+            "bold": false,
+            "italic": false,
+            "borderTop": false,
+            "borderRight": false,
+            "borderBottom": false,
+            "borderLeft": false
+          },
+          {
+            "key": 1,
+            "bold": true,
+            "italic": false,
+            "fontSizePt": 9.5,
+            "fillRgb": "#FFF2CC",
+            "borderTop": false,
+            "borderRight": false,
+            "borderBottom": false,
+            "borderLeft": false
+          }
+        ],
+        "databars": []
+      },
+      "hash": "1074dbf3"
+    },
+    {
+      "name": "a frame page",
+      "content": {
+        "cols": [
+          {
+            "index": 0,
+            "widthPt": 47.25
+          },
+          {
+            "index": 3,
+            "widthPt": 60
+          }
+        ],
+        "rows": [
+          {
+            "index": 1,
+            "heightPt": 15,
+            "cells": [
+              {
+                "col": 0,
+                "text": "x",
+                "align": "left",
+                "styleKey": 0
+              },
+              {
+                "col": 3,
+                "text": "1,5",
+                "align": "right",
+                "styleKey": 1
+              }
+            ]
+          }
+        ],
+        "rules": {
+          "h": [
+            {
+              "at": 0,
+              "from": 0,
+              "to": 47.25
+            }
+          ],
+          "v": []
+        },
+        "merges": [],
+        "styles": [
+          {
+            "key": 0,
+            "bold": false,
+            "italic": false,
+            "borderTop": false,
+            "borderRight": false,
+            "borderBottom": false,
+            "borderLeft": false
+          },
+          {
+            "key": 1,
+            "bold": true,
+            "italic": false,
+            "fontSizePt": 9.5,
+            "fillRgb": "#FFF2CC",
+            "borderTop": false,
+            "borderRight": false,
+            "borderBottom": false,
+            "borderLeft": false
+          }
+        ],
+        "databars": [],
+        "headerRows": 1,
+        "textInsetPt": 2.2,
+        "noGridlines": true
+      },
+      "hash": "21d977ee"
+    }
+  ],
+  "themeSwatch": [
+    {
+      "facet": "cellFill",
+      "ref": {
+        "slot": "accent1",
+        "transforms": [
+          ["lumMod", 40000],
+          ["lumOff", 60000]
+        ]
+      },
+      "id": "Color/uPagedSheetCellFillThemeaccent1lumMod40000lumOff60000"
+    },
+    {
+      "facet": "cellText",
+      "ref": {
+        "slot": "dk1"
+      },
+      "id": "Color/uPagedSheetCellTextThemedk1"
+    }
+  ]
+}

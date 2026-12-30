@@ -60,14 +60,15 @@ import {
 
 import type {
   ChartGeometry,
-  FramePageSpec,
+  FramePrint,
+  FrameSizing,
   FrameWindow,
   FrameWindowSpec,
-  TracksSpec,
   GridScene,
   LoweredContent,
   Page,
 } from "../../sheet-host-model/src";
+import type { PageDoor } from "./page-doors";
 
 // ------------------------------------------------------------ facade
 
@@ -381,15 +382,6 @@ export interface ChartsheetInfo {
   chart: number | null;
 }
 
-/** One sparkline: its cell, kind and data range. */
-export interface SparklineInfo {
-  sheet: number;
-  row: number;
-  col: number;
-  kind: "line" | "column" | "winLoss";
-  data: string;
-}
-
 /** One registered function for the formula-bar autocomplete (S-04). The
  *  list is the ENGINE's registry-generated name table (constitution §7 —
  *  the completion names are the engine's truth, NEVER a hand-kept TS list).
@@ -621,43 +613,41 @@ export interface SheetEngine
    *  live to recalc). The IR feeds BOTH the page paged.draw lowering and the
    *  grid view (one generator, two projections). */
   getChartGeometry(index: number, wPt: number, hPt: number): ChartGeometry;
+  /** Ask the page modules (`page-doors.ts`): what a placed table or chart is
+   *  made of. */
+  page: PageDoor;
+  /** What a table bound to `range` shows, cut to the rows one placement
+   *  takes. */
+  placedRange(
+    sheet: number,
+    what: { range: string; sizing?: FrameSizing; print?: FramePrint },
+  ): LoweredContent;
+  /** What a window frame shows from its first scrolled cell on, over `boxes`,
+   *  its own and those its story goes on in; the cells that covers, and the
+   *  first row of each box. */
+  placedWindow(
+    sheet: number,
+    window: {
+      row: number;
+      col: number;
+      boxes: { widthPt: number; heightPt: number }[];
+      trimPt?: number;
+      print?: FramePrint;
+    },
+  ): { content: LoweredContent; range: string | null; starts: number[] };
+  /** The part of `range` one placement takes; null when that is all of it. */
+  firstRows(
+    sheet: number,
+    range: string,
+  ): { range: string; shown: number; total: number } | null;
   /** W4 — the chartsheets (a tab that is one chart). */
   listChartsheets?(): ChartsheetInfo[];
-  /** W4 — the sparklines of a sheet. */
-  listSparklines?(sheet: number): SparklineInfo[];
-  /** W4 — a sparkline's primitives in a `wPt × hPt` cell box (null when
-   *  the cell has none). */
-  sparklineGeometry?(
-    sheet: number,
-    row: number,
-    col: number,
-    wPt: number,
-    hPt: number,
-  ): ChartGeometry["prims"] | null;
   /** Release the wasm-held model. */
   dispose(): void;
 
   // ── Wave 4 doors. Optional so test doubles written before them stay
   // valid; `wrapEngine` always supplies every one. ──────────────────────
 
-  /** Lower a range for the PAGE: the workbook's real per-cell styles with
-   *  conditional formatting folded on top, grid rules on by default — the
-   *  placed table's door (`getRangeLowered` keeps its key-0 contract). */
-  getRangePage?(
-    sheet: number,
-    range: string,
-    opts?: LowerOptions,
-  ): LoweredContent;
-  /** The PAGE table of a sheet frame (ADR 510, render on leave): the frame
-   *  window for `spec` lowered over its tracks with the workbook's styles
-   *  and conditional formats. Without `printHeadings` it is exactly the
-   *  window the live grid shows for the same spec (same tracks, pt sizes,
-   *  styles); rows/cols carry SHEET indices, the frozen rows become
-   *  `headerRows`. */
-  getFramePage?(sheet: number, spec: FramePageSpec): LoweredContent;
-  /** Lower EXPLICIT tracks for the page (sheet indices, display order) —
-   *  `getFramePage` without the window step. */
-  getTracksPage?(sheet: number, spec: TracksSpec): LoweredContent;
   /** Re-evaluate volatile cells (NOW/TODAY/RAND) against the host clock
    *  (the facade reads the clock itself). */
   recalcVolatile?(): { changed: CellChange[] };
@@ -1380,23 +1370,21 @@ export interface SheetWasmEngine
   list_functions(): FunctionInfo[];
   get_chart_geometry(index: number, w_pt: number, h_pt: number): ChartGeometry;
   list_chartsheets?(): ChartsheetInfo[];
-  list_sparklines?(sheet: number): SparklineInfo[];
-  sparkline_geometry?(
+  page(request: string): string;
+  placed_range(
     sheet: number,
-    row: number,
-    col: number,
-    w_pt: number,
-    h_pt: number,
-  ): ChartGeometry["prims"] | null;
-  free(): void;
-  // Wave 4 (optional: older artifacts / fakes lack them).
-  get_range_page?(
+    what: Parameters<SheetEngine["placedRange"]>[1],
+  ): LoweredContent;
+  placed_window(
+    sheet: number,
+    window: Parameters<SheetEngine["placedWindow"]>[1],
+  ): ReturnType<SheetEngine["placedWindow"]>;
+  first_rows(
     sheet: number,
     range: string,
-    opts?: LowerOptions,
-  ): LoweredContent;
-  get_frame_page?(sheet: number, spec: FramePageSpec): LoweredContent;
-  get_tracks_page?(sheet: number, spec: TracksSpec): LoweredContent;
+  ): ReturnType<SheetEngine["firstRows"]>;
+  free(): void;
+  // Wave 4 (optional: older artifacts / fakes lack them).
   set_clock?(unix_ms: number, tz_offset_min: number): number;
   recalc_volatile?(): { changed: CellChange[] };
   calc_settings?(): CalcSettingsInfo;
@@ -1677,16 +1665,13 @@ export function wrapEngine(
     getChartGeometry: (index, wPt, hPt) =>
       wasm.get_chart_geometry(index, wPt, hPt),
     listChartsheets: () => wasm.list_chartsheets?.() ?? [],
-    listSparklines: (sheet) => wasm.list_sparklines?.(sheet) ?? [],
-    sparklineGeometry: (sheet, row, col, wPt, hPt) =>
-      wasm.sparkline_geometry?.(sheet, row, col, wPt, hPt) ?? null,
+    page: (door, ask) =>
+      JSON.parse(wasm.page(JSON.stringify({ ...ask, door }))),
+    placedRange: (sheet, { range, sizing, print }) =>
+      wasm.placed_range(sheet, { range, sizing, print }),
+    placedWindow: (sheet, window) => wasm.placed_window(sheet, window),
+    firstRows: (sheet, range) => wasm.first_rows(sheet, range),
     dispose: () => wasm.free(),
-    getRangePage: (sheet, range, opts) =>
-      need("get_range_page")(sheet, range, opts) as LoweredContent,
-    getFramePage: (sheet, spec) =>
-      need("get_frame_page")(sheet, spec) as LoweredContent,
-    getTracksPage: (sheet, spec) =>
-      need("get_tracks_page")(sheet, spec) as LoweredContent,
     recalcVolatile: () => {
       tick();
       return need("recalc_volatile")() as { changed: CellChange[] };

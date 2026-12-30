@@ -102,7 +102,7 @@ bundle makes no extra engine call (it learns the dialect once per load).
   separators, arrays, errors, structured references, the table bijection.
 - `sheet-xlsx/src/ods.rs`, `kind.rs` tests — OpenFormula translation, dates and durations,
   data styles to format codes, kinds.
-- `sheet-js/tests/it/w5_files.rs` — xlsm round trip with the VBA project byte-identical, xlsm
+- `sheet-file/tests/it/w5_files.rs` — xlsm round trip with the VBA project byte-identical, xlsm
   saved as xlsx, templates opening as workbooks, CSV export and its round trip through the CSV
   import, R1C1 persisting in `<calcPr>`, German entry and display, an ODS with every value
   type, formulas, styles, a merge, a hidden sheet and a named range.

@@ -234,7 +234,7 @@ fn three_d_references__feat__sheet_calc_model() {
 
 #[test]
 fn deleting_a_sheet_shrinks_a_3d_span__feat__sheet_calc_model() {
-    use sheet_js::core::SheetSession;
+    use sheet_file::session::SheetSession;
     let mut s = SheetSession::new();
     for name in ["Jan", "Feb", "Mar"] {
         s.add_sheet(name).unwrap();
@@ -548,7 +548,7 @@ fn manual_calculation_waits_for_calculate__feat__sheet_calc_model() {
 
 #[test]
 fn calc_pr_round_trips_mode_and_precision__feat__sheet_calc_model() {
-    use sheet_js::core::SheetSession;
+    use sheet_file::session::SheetSession;
     let mut s = SheetSession::new();
     s.set_cell(0, 0, 0, "1").unwrap();
     s.set_cell(0, 0, 1, "=A1*2").unwrap();
@@ -577,7 +577,7 @@ fn calc_pr_round_trips_mode_and_precision__feat__sheet_calc_model() {
 
 #[test]
 fn precision_as_displayed_rounds_entered_numbers__feat__sheet_calc_model() {
-    use sheet_js::core::SheetSession;
+    use sheet_file::session::SheetSession;
     let mut s = SheetSession::new();
     s.set_full_precision(false);
     // A typed currency keeps 2 decimals: stored as shown.

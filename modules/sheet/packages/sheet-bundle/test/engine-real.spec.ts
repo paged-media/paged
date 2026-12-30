@@ -34,14 +34,25 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "bun:test";
 
-import {
-  chartGeometryToMutations,
-  makeBinding,
-  styleProps,
-  workbookPalette,
-  type ChartGeometry,
-  type LoweredContent,
+import type {
+  ChartGeometry,
+  LoweredContent,
 } from "@paged-media/sheet-host-model";
+
+import { wrapEngine, type SheetWasmEngine } from "../src";
+
+/** The operations that draw a chart on a page of an empty document. */
+const chartOps = (wasm: SheetWasmEngine, geometry: ChartGeometry) => {
+  const { page } = wrapEngine(wasm);
+  return page("chart", {
+    geometry,
+    pageId: "Page/u1",
+    corner: [0, 0],
+    binding: { sheet: "Sheet1", range: "chart:0" },
+    metrics: page("readChart", { geometry }).texts.map(() => null),
+    known: { colors: [] },
+  }).ops as { op: string; args: Record<string, unknown> }[];
+};
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BIN = join(HERE, "..", "bin");
@@ -229,16 +240,7 @@ describe.skipIf(!built)("real engine boot (wasm artifact)", () => {
     );
     expect(colourBearing.length).toBeGreaterThan(0);
 
-    const { batch } = chartGeometryToMutations(
-      geom,
-      { pageId: "Page/u1", bounds: [0, 0, 200, 300] },
-      makeBinding("Sheet1", "A1:B5", 1),
-    );
-    const ops = (
-      batch as {
-        args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
-      }
-    ).args.ops;
+    const ops = chartOps(e, geom);
 
     // At least one createSwatch (the palette becomes real document swatches).
     const swatches = ops.filter((o) => o.op === "createSwatch");
@@ -292,49 +294,36 @@ describe.skipIf(!built)("real engine boot (wasm artifact)", () => {
       (c) => e.get_chart_geometry(c.index, 400, 300) as ChartGeometry,
     );
 
-    const palette = workbookPalette({ charts: geoms });
+    const paletteOf = (charts: ChartGeometry[]) =>
+      wrapEngine(e)
+        .page("palette", { charts: charts.map((g) => g.prims), regions: [] })
+        .map((p) => p.spec.selfId);
+    const palette = paletteOf(geoms);
     expect(palette.length).toBeGreaterThan(0);
     // Every entry is a REAL document swatch id in paged.sheet's minted
     // namespace — never a raw hex, which core's `Graphic::resolve` could
     // not look up.
-    for (const entry of palette) {
-      expect(entry.selfId.startsWith("Color/uPagedSheet")).toBe(true);
-    }
+    for (const id of palette)
+      expect(id.startsWith("Color/uPagedSheet")).toBe(true);
     // 09-chart.xlsx declares its series colour explicitly
     // (`<a:srgbClr val="3366CC"/>`), so that colour must be in the
     // palette at its deterministic id — the value the editor's
     // swatches-retarget e2e asserts the host panel shows.
-    expect(palette.map((p) => p.selfId)).toContain(
-      "Color/uPagedSheetChart3366CC",
-    );
+    expect(palette).toContain("Color/uPagedSheetChart3366CC");
 
     // …and the palette agrees with what the lowering actually mints.
-    const { batch } = chartGeometryToMutations(
-      geoms[0],
-      { pageId: "Page/u1", bounds: [0, 0, 300, 400] },
-      makeBinding("Sheet1", "A1:B5", 1),
-    );
-    const ops = (
-      batch as {
-        args: { ops: Array<{ op: string; args: Record<string, unknown> }> };
-      }
-    ).args.ops;
-    const mintedIds = ops
+    const mintedIds = chartOps(e, geoms[0])
       .filter((o) => o.op === "createSwatch")
       .map((o) => (o.args.spec as { selfId: string }).selfId);
-    expect(mintedIds).toEqual(
-      workbookPalette({ charts: [geoms[0]] }).map((p) => p.selfId),
-    );
+    expect(mintedIds).toEqual(paletteOf([geoms[0]]));
     e.free();
   });
 
   // GRAPHS (Illustrator catalog §16.4). The engine advertises its OWN kind
   // set — the panel reads it rather than hard-coding one — and every
   // advertised kind, including the three added for the catalog row (stacked
-  // column/bar, radar), lowers through the UNCHANGED `chartGeometryToMutations`.
-  // That is the load-bearing claim: the new kinds are expressed entirely in
-  // the FROZEN Primitive vocabulary, so the paged.draw translator needed no
-  // change and no new core op. A kind that smuggled in a new primitive would
+  // column/bar, radar), is drawn in the FROZEN Primitive vocabulary, which the
+  // `chart` door puts on a page. A kind that smuggled in a new primitive would
   // fail here, on the real wasm.
   it("authors and lowers every advertised chart kind (§16.4 graphs)", async () => {
     const glue = await import(/* @vite-ignore */ join(BIN, "sheet_js.js"));
@@ -377,18 +366,16 @@ describe.skipIf(!built)("real engine boot (wasm artifact)", () => {
           true,
         );
       }
-      const { batch } = chartGeometryToMutations(
-        geom,
-        { pageId: "Page/u1", bounds: [0, 0, 240, 320] },
-        makeBinding("Sheet1", `chart:${idx}`, 0),
-      );
-      const ops = (batch as { args: { ops: Array<{ op: string }> } }).args.ops;
+      const ops = chartOps(e, geom);
       expect(ops.length, `${kind} lowers to host ops`).toBeGreaterThan(0);
       // Every op is one the existing translator already emitted — no new
       // core door was needed for any new kind.
       const allowed = new Set([
+        "bindCreated",
+        "createGroup",
         "createSwatch",
         "insertPath",
+        "insertText",
         "insertTextFrame",
         "setElementProperty",
         "setPluginMetadata",
@@ -458,7 +445,7 @@ describe.skipIf(!built)("real engine boot (wasm artifact)", () => {
 
   // ADR 023 phase D — the CHARACTER/PARAGRAPH provider's source of truth.
   // The provider reads cell styles out of `get_range_lowered` and maps
-  // them with `styleProps` (the SAME translation the page lowering uses).
+  // them with the `textProps` door (what the page writes for them).
   // If the engine did not record these overrides, the whole VALUE-axis
   // proof would be vacuously green over an empty style table — so pin
   // them against the real artifact.
@@ -493,7 +480,9 @@ describe.skipIf(!built)("real engine boot (wasm artifact)", () => {
     };
     const propsAt = (row: number, col: number) =>
       Object.fromEntries(
-        styleProps(styleAt(row, col)).map((p) => [p.path, p.value]),
+        wrapEngine(e)
+          .page("textProps", { styles: [styleAt(row, col)] })[0]
+          .map((p) => [p.path, p.value]),
       );
 
     // Column A — bold, 18pt, Georgia. Both rows the SAME (the uniform

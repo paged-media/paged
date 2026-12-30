@@ -23,7 +23,7 @@
 //! panic (bad references, cycles, huge ranges in a hostile file).
 
 use libfuzzer_sys::fuzz_target;
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(mut s) = SheetSession::load_xlsx(data) {

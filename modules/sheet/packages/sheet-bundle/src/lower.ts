@@ -16,42 +16,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The NATIVE-TABLE page lower (S-03 RESOLVED; spec §8.2). The engine
-// lowers the range to the IR (Rust), the host-model translators turn it
-// into wire ops (pure), and THIS module drives the host writes — the
-// only place in the bundle that calls host.document.mutate.
+// A range of the workbook placed as a table on the page, and kept up to date.
 //
-// TWO LANES:
-//
-//   native-table (DEFAULT) — two batches:
-//     1 — mutate(batch): insertTextFrame + bindCreated + setPluginMetadata
-//       (binding) + insertTable into the frame's story (`$h:f`, C-15
-//       handles), sized by font metrics (S-13); the outcome mints the
-//       table, whose id carries the story. No drawn rules: the table
-//       carries its own cell edges.
-//     2 — mutate(batch): the table's whole content — swatch + character-
-//       style mints, the cell pour (insertText per cell via TextCellAddr;
-//       core takes text ops in a batch since v0.61), the decor (setCellSpan
-//       per merge, cellFillColor + cell*EdgeStrokeWeight via tableCell-
-//       scoped setElementProperty) and the cell text styles.
-//     A host that refuses the first batch gets the PHASED placement (frame
-//     batch, insertTable, content batch).
-//     Tried first, both batches as ONE (core resolves a table handle in a
-//     `tableId` position): see `placeInOneCall`.
-//
-//   tab-text (EXPLICIT FALLBACK, spec §2.2 degradation) — the retained
-//     two-phase lane (lower-to-mutations.ts): frame + drawn rules +
-//     binding, then the tab/newline text pour. Selected via the `lane`
-//     option, and used at runtime when a host REJECTS insertTable (an
-//     older wire) — the degradation stays available and tested.
-//
-// RESOLVING THE STORY (the read door). plugin-api exposes no direct
-// frame→story lookup (SceneTreeNode/collections don't carry it); the
-// available door that DOES is `host.document.hitTest`, whose HitResult
-// carries `storyId`. So we hit-test the new frame's centre to recover
-// its story. This mirrors how a created element is re-resolved through a
-// read door (plugin-web re-reads its created frame via getMetadata; here
-// the needed datum is the story, and hitTest is the door that yields it).
+// The engine says what the table shows (`placedRange`, `placedWindow`) and
+// what it is made of (the page doors, sheet ADR 537). This module reads what
+// they need of the document (`page-reads.ts`), applies the operations they
+// answer with, one batch and one undo step per call, and records what was
+// placed.
 
 import type {
   BundleHost,
@@ -59,907 +30,45 @@ import type {
   Mutation,
   MutationOutcome,
   PageId,
-  PageSummary,
 } from "@paged-media/plugin-api";
+import { t } from "@paged-media/strings";
 import {
-  BINDING_KEY,
-  DEFAULT_GRID_SVG_OPTIONS,
-  cellFillSwatchOps,
-  contentHash,
-  defaultPlacement,
-  joinText,
-  lowerToMutations,
-  makeBinding,
-  pageTableMutations,
-  tableCellOps,
-  tableDecorOps,
-  tableInsertOp,
-  offsetTableRows,
-  tableRefreshOps,
-  tableDataBarOps,
-  tableDiagonalOps,
-  tablePictureLosses,
-  tablePictureOps,
-  tableShapeLosses,
-  tableShapeOps,
-  placedShapesIn,
-  parseShapeStamp,
-  shapePresetWrite,
-  SHAPE_HANDLE_PREFIX,
-  type PlacedShape,
-  type ShapeSceneNode,
-  cellRotationOps,
-  needsRotationStyles,
-  cellCharacterFormatOps,
-  cellParagraphFormatOps,
-  cellsNeedingRealign,
-  cellsNeedingRestyle,
-  hasCellCharacterFormats,
-  cellTextSwatchOps,
-  ENGINE_DEFAULT_SIZE_PT,
-  type LoweredContent,
-  type LoweredStyle,
-  type Page,
-  type Placement,
-  type TableFit,
-  a1OfCell,
-  cellOfA1,
-  chartGeometryToMutations,
-  type ChartGeometry,
   HEADING_INDEX,
+  cellOfA1,
   rangeTopLeft,
-  type BindingViewOptions,
   type FramePrint,
   type FrameSizing,
   type FrameView,
-  type ChainRecord,
+  type LoweredContent,
+  type Placement,
 } from "../../sheet-host-model/src";
 
-import type { FrameBox, SheetEngine } from "./engine";
+import type { SheetEngine } from "./engine";
+import { maxOf, minOf } from "./lists";
+import { COMMANDS, NOTICES } from "./messages";
+import type { BindingArg, PageBatch } from "./page-doors";
 import {
-  fittedPlacement,
-  sheetSized,
-  tableFrameHeightOp,
-} from "./flow-placement";
-import { append, maxOf, minOf } from "./lists";
-import { seqTracking } from "./refresh-step";
-import { readKnownSwatchIds } from "./swatch-mints";
+  activePageId,
+  ensureDocumentTheme,
+  frameAt,
+  knownIds,
+  measure,
+  originOf,
+  outlineOf,
+  pageBoxOf,
+  pagesOf,
+  selectionBox,
+  selectionIsInView,
+  stampedItems,
+} from "./page-reads";
 
-/**
- * The point size an un-styled lowered cell RENDERS at.
- *
- * Not a preference — a coupling. `styleProps` emits
- * `characterFontSize` only when the workbook's style carries a size, so a
- * cell without one is poured as a bare run and the engine sizes it from
- * the document default (`PipelineOptions::default_point_size`, 12 pt;
- * `[No paragraph style]` in a generated fixture agrees). Measuring at any
- * other number sizes the column for text nobody renders.
- *
- * It was 11 — Excel's Calibri default, the size the writer WISHED for and
- * never wrote. Every column came out 12/11 = 9% too narrow, which the
- * flat `CELL_INSET_PT` hid for every string under ~44 pt. Measured
- * through the real host door on the showcase's workbook: "Region"
- * measured 35.84 pt at 11 and renders 39.11 pt at 12 — 0.73 pt of the
- * inset left, so it fits; "Revenue" measured 44.91 and renders 49.02 in a
- * 48.91 pt column, overflowing by 0.11 pt, so the second column's own
- * header wrapped.
- */
-export const DEFAULT_CELL_POINT_SIZE = 12;
+/** The handles the engine gives the items it draws a shape of the workbook
+ *  with: a refresh keeps those, and draws every other item again. */
+const SHAPE_HANDLE = "sheetShape_";
 
-/** The face and size a lowered cell is poured at — the key its metrics are
- *  measured under. Both fallbacks are the rule {@link measureColumnWidths}
- *  states: `""` for the family (the engine's default-face resolution) and
- *  {@link DEFAULT_CELL_POINT_SIZE} for the size. */
-function faceOf(style: LoweredStyle | null): {
-  family: string;
-  style: string | null;
-  sizePt: number;
-} {
-  return {
-    family: style?.fontName ?? "",
-    style: style?.bold || style?.italic ? "Bold" : null,
-    sizePt: style?.fontSizePt ?? DEFAULT_CELL_POINT_SIZE,
-  };
-}
+type Box = { widthPt: number; heightPt: number };
 
-const faceKey = (f: {
-  family: string;
-  style: string | null;
-  sizePt: number;
-}): string => `${f.family}|${f.style ?? ""}|${f.sizePt}`;
-
-/** What one column measurement pass learns: the widths, and the vertical
- *  metrics the engine's layout of the table will use ({@link TableFit}). */
-export interface MeasuredColumns {
-  widths: number[];
-  fit: TableFit;
-}
-
-/** Per-column width (pt) from the document's font metrics (S-13). For
- *  each column, measure the widest formatted cell text via the host
- *  shaper and add a small inset; fall back to the IR's char-based width
- *  when the shaper is unwired or yields nothing. Keeps the page table and
- *  any future grid view resolving to the SAME widths (the §8.3
- *  cross-surface-consistency requirement).
- *
- *  The measurement must ask for the face and size the POUR will actually
- *  use, or the width is a measurement of a different document. Both
- *  fallbacks below are that rule: `""` for the family (the engine's own
- *  default-face resolution, which is what a bare run gets) and
- *  {@link DEFAULT_CELL_POINT_SIZE} for the size.
- *
- *  The SAME calls answer the table's height: every measurement carries the
- *  face's ascender, which is what the engine sets a one-line cell's first
- *  baseline — and the blank line it leaves above a placed table — on
- *  ({@link TableFit}, `placement.ts`). No call is added for it. */
-export async function measureColumns(
-  host: BundleHost,
-  content: LoweredContent,
-  /** Sheet ADR 510 — a window-sized frame keeps the sheet's own column
-   *  widths (what the live grid shows), widened only where its text would
-   *  otherwise wrap. */
-  useSheetWidths = false,
-): Promise<MeasuredColumns> {
-  const styleOf = (key: number | undefined) =>
-    key == null
-      ? null
-      : ((content.styles ?? []).find((s) => s.key === key) ?? null);
-  // Left+right room inside a cell: the slack every column has had, plus
-  // the text inset a padded page gives each side of a cell with text
-  // (`textInsetPt`, written as the cell's left and right insets). Without
-  // the inset the column was 2 pt short of its text: a word within 2 pt of
-  // its width hyphenated onto a second line, and the frame sized to one
-  // line per row lost its last row.
-  const CELL_INSET_PT = 4 + 2 * (content.textInsetPt ?? 0);
-  /** Ascender (pt) per measured face key. */
-  const ascenders = new Map<string, number>();
-
-  const widths = await Promise.all(
-    content.cols.map(async (col) => {
-      let widest = "";
-      let style: ReturnType<typeof styleOf> = null;
-      for (const row of content.rows) {
-        for (const cell of row.cells) {
-          if (cell.col === col.index && cell.text.length > widest.length) {
-            widest = cell.text;
-            style = styleOf(cell.styleKey);
-          }
-        }
-      }
-      if (widest.length === 0) return col.widthPt;
-      const face = faceOf(style);
-      const metrics = await host.text.measureString(
-        face.family,
-        face.style,
-        widest,
-        face.sizePt,
-      );
-      if (Number.isFinite(metrics.ascender) && metrics.ascender > 0) {
-        ascenders.set(faceKey(face), metrics.ascender);
-      }
-      const measured = metrics.advance + CELL_INSET_PT;
-      // A table cell wraps where Excel's text spills into the next cell:
-      // a column too narrow for its text grows to it, so the table stays
-      // as tall as its rows.
-      if (useSheetWidths) return Math.max(col.widthPt, measured);
-      return measured > 0 ? measured : col.widthPt;
-    }),
-  );
-
-  // A face nobody measured is scaled from the measured ones — by the
-  // TALLEST ascender per point, so an unmeasured cell is never assumed
-  // shorter than a measured one — and, with nothing measured at all, from
-  // the engine's own metric-less estimate (an ascender of 0.8 em).
-  let perPt = 0;
-  for (const [key, asc] of ascenders) {
-    const size = Number(key.slice(key.lastIndexOf("|") + 1));
-    if (size > 0) perPt = Math.max(perPt, asc / size);
-  }
-  if (perPt === 0) perPt = 0.8;
-  const ascenderOf = (face: {
-    family: string;
-    style: string | null;
-    sizePt: number;
-  }) => ascenders.get(faceKey(face)) ?? perPt * face.sizePt;
-  const fit: TableFit = {
-    defaultAscenderPt: ascenderOf({
-      family: "",
-      style: null,
-      sizePt: ENGINE_DEFAULT_SIZE_PT,
-    }),
-    cellAscenderPt: (r, c) => {
-      const cell = content.rows[r]?.cells.find((x) => x.col === c);
-      return ascenderOf(faceOf(cell ? styleOf(cell.styleKey) : null));
-    },
-  };
-  return { widths, fit };
-}
-
-/** The column widths alone ({@link measureColumns}). */
-async function measureColumnWidths(
-  host: BundleHost,
-  content: LoweredContent,
-  useSheetWidths = false,
-): Promise<number[]> {
-  return (await measureColumns(host, content, useSheetWidths)).widths;
-}
-
-/** The active page id (meta first, else the first page). Mirrors
- *  plugin-web's `activePageId`. */
-async function activePageId(host: BundleHost): Promise<PageId | null> {
-  const meta = await host.document.meta();
-  if (meta.activePage) return meta.activePage;
-  const pages = await host.document.collection<{ selfId: string }>("pages");
-  return pages.length > 0 ? pages[0].selfId : null;
-}
-
-/** Where the current selection sits (Wave 4 — new frames land at the
- *  selection instead of a fixed 24 pt from the page origin): the page and
- *  page-local top-left of the FIRST selected element, its content box
- *  carried through its item transform. Null with nothing selected, or when
- *  the element is on the pasteboard (no page). */
-export async function selectionAnchor(
-  host: BundleHost,
-): Promise<{ pageId: PageId; top: number; left: number } | null> {
-  let selected: ElementId[];
-  try {
-    selected = host.selection.get();
-  } catch {
-    return null;
-  }
-  const first = selected.find(
-    (id) =>
-      id.kind !== "storyRange" &&
-      id.kind !== "table" &&
-      id.kind !== "tableCell",
-  );
-  if (!first) return null;
-  let geom: Awaited<ReturnType<BundleHost["document"]["elementGeometry"]>>;
-  try {
-    geom = await host.document.elementGeometry([first]);
-  } catch {
-    return null;
-  }
-  const g = geom[0];
-  if (!g || !g.pageId) return null;
-  const [top, left] = g.bounds;
-  const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  return {
-    pageId: g.pageId,
-    left: a * left + c * top + tx,
-    top: b * left + d * top + ty,
-  };
-}
-
-/** The page-space box of the FIRST selected element (its content box
- *  carried through its item transform — all four corners, so a rotated
- *  element's box is its true extent). Null with nothing selected, or when
- *  the element is on the pasteboard (no page). */
-export async function selectionBox(host: BundleHost): Promise<{
-  pageId: PageId;
-  top: number;
-  left: number;
-  bottom: number;
-  right: number;
-} | null> {
-  let selected: ElementId[];
-  try {
-    selected = host.selection.get();
-  } catch {
-    return null;
-  }
-  const first = selected.find(
-    (id) =>
-      id.kind !== "storyRange" &&
-      id.kind !== "table" &&
-      id.kind !== "tableCell",
-  );
-  if (!first) return null;
-  let geom: Awaited<ReturnType<BundleHost["document"]["elementGeometry"]>>;
-  try {
-    geom = await host.document.elementGeometry([first]);
-  } catch {
-    return null;
-  }
-  const g = geom[0];
-  if (!g || !g.pageId) return null;
-  const [top, left, bottom, right] = g.bounds;
-  const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (const [x, y] of [
-    [left, top],
-    [right, top],
-    [right, bottom],
-    [left, bottom],
-  ]) {
-    xs.push(a * x + c * y + tx);
-    ys.push(b * x + d * y + ty);
-  }
-  return {
-    pageId: g.pageId,
-    top: minOf(ys),
-    left: minOf(xs),
-    bottom: maxOf(ys),
-    right: maxOf(xs),
-  };
-}
-
-/** Whether a selection on `selectionPage` still places new content, the
- *  user being on `activePage`. New content goes where the user is: a
- *  selection counts while it is on the active page's spread (a spread
- *  view's other page included), and not once the view has moved to another
- *  spread. Selected on page 12 and scrolled to page 40, the frame belongs
- *  on page 40, as InDesign places onto the spread in view; placed beside
- *  the selection instead, it landed on a page nobody was looking at. With
- *  no active page known, or no spread to compare, the selection counts. */
-export function selectionIsInView(
-  pages: readonly Pick<PageSummary, "selfId" | "spreadId">[],
-  selectionPage: PageId,
-  activePage: PageId | null,
-): boolean {
-  if (!activePage || activePage === selectionPage) return true;
-  const spreadOf = (id: PageId) =>
-    pages.find((p) => p.selfId === id)?.spreadId ?? null;
-  const active = spreadOf(activePage);
-  const selected = spreadOf(selectionPage);
-  if (active === null || selected === null) return true;
-  return active === selected;
-}
-
-/** {@link selectionIsInView}, reading the pages only when the selection is
- *  on another page than the active one. */
-async function selectionCounts(
-  host: BundleHost,
-  selectionPage: PageId,
-  activePage: PageId | null,
-): Promise<boolean> {
-  if (!activePage || activePage === selectionPage) return true;
-  try {
-    const pages = await host.document.collection<PageSummary>("pages");
-    return selectionIsInView(pages, selectionPage, activePage);
-  } catch {
-    return true;
-  }
-}
-
-/** A placement for `content` at the current selection, or the default one
- *  on the active page when nothing usable is selected, or the selection is
- *  on another spread ({@link selectionIsInView}). */
-export async function placementForContent(
-  host: BundleHost,
-  content: LoweredContent,
-): Promise<Placement | null> {
-  const at = await selectionAnchor(host);
-  const active = (await host.document.meta()).activePage ?? null;
-  if (at && (await selectionCounts(host, at.pageId, active))) {
-    const sized = defaultPlacement(at.pageId, content).bounds;
-    const h = sized[2] - sized[0];
-    const w = sized[3] - sized[1];
-    return {
-      pageId: at.pageId,
-      bounds: [at.top, at.left, at.top + h, at.left + w],
-    };
-  }
-  // `meta` is read once: with no active page the first page, as
-  // `activePageId` falls back.
-  const pageId =
-    active ??
-    (await host.document.collection<{ selfId: string }>("pages"))[0]?.selfId ??
-    null;
-  return pageId ? defaultPlacement(pageId, content) : null;
-}
-
-/** The bare `table_id` STRING from a created Table ElementId. `insertTable`
- *  mints a Table addressed by `{ kind: "table", id: { story_id, table_id } }`
- *  (the wire ElementId::Table is a STRUCTURED id, not a string). The
- *  cell-addressing ops — `insertText.cell.tableId` and the `tableCell`
- *  ElementId — need the bare `table_id`. Reading `createdId.id` as a string
- *  (the old bug) nested the whole `{story_id, table_id}` object as `table_id`,
- *  so the engine rejected the cell pour with "invalid type: map, expected a
- *  string" and the table rendered BLANK. Narrow on `kind` to extract it. */
-function tableIdOf(created: ElementId): string {
-  if (created.kind === "table") {
-    return created.id.table_id;
-  }
-  // Defensive: a host minting a bare-string table id (none does today).
-  return created.id as unknown as string;
-}
-
-/** Raw frame id from a created ElementId (the hitTest filter / text ops
- *  key off the string id). */
-function frameIdOf(id: ElementId): string | null {
-  if (id.kind === "textFrame" || id.kind === "rectangle") {
-    return id.id as string;
-  }
-  return null;
-}
-
-/** Everything a native table's content needs, as ONE op list: the swatch
- *  mints (cell fills + cell text colours), the character-style mints, the
- *  cell text pour, the decor (merges → `setCellSpan`, style fills + grid
- *  rules → `tableCell`-scoped `setElementProperty`) and the per-cell
- *  character-style applies.
- *
- *  Core applies text ops inside a `Mutation::Batch` as one undo step
- *  since v0.61 and rebuilds once per batch since v0.63, so the content of
- *  a table is ONE `mutate` (it was one per cell: 1000 round trips and
- *  1000 rebuilds for a 50×20 range).
- *
- *  The mints LEAD: a `cellFillColor` colorRef / an `applyStyle` names an
- *  id, and a cell whose swatch does not exist is left UNPAINTED by the
- *  renderer. Reads happen only when there is something to mint, and a
- *  FAILED read mints nothing (`null` known-set): core refuses a duplicate
- *  `createSwatch`, and the refusal would fail the whole batch — text
- *  included. Fill and text swatches never collide (their palette ids carry
- *  the facet). The cells' text formatting mints nothing: it is direct
- *  properties on the cell's text (engine ADR 1098). */
-async function tableContentOps(
-  host: BundleHost,
-  content: LoweredContent,
-  storyId: string,
-  tableId: string,
-): Promise<{ ops: Mutation[]; styleOps: Mutation[] }> {
-  const pour = tableCellOps(content, storyId, tableId);
-  const pourOps = pour.op === "batch" ? pour.args.ops : [pour];
-  const decor = tableDecorOps(content, storyId, tableId);
-  if (decor.unmappedRules > 0) {
-    host.log.warn(
-      `lower: ${decor.unmappedRules} grid rule(s) aligned to no cell boundary ` +
-        "(not drawn natively)",
-    );
-  }
-  const wantsFills = cellFillSwatchOps(content).length > 0;
-  const wantsText = hasCellCharacterFormats(content);
-  const wantsRotation = needsRotationStyles(content);
-  const [swatches, cellStyles] = await Promise.all([
-    wantsFills || wantsText
-      ? readKnownSwatchIds(host)
-      : Promise.resolve(undefined),
-    wantsRotation ? readKnownCellStyleIds(host) : Promise.resolve(null),
-  ]);
-  const fillMints = wantsFills ? cellFillSwatchOps(content, swatches) : [];
-  // Engine ADR 1098 — the cells' text formatting is direct properties on the
-  // cell-qualified story range; the text colours name swatches minted first.
-  const styleOps = [
-    ...(wantsText ? cellTextSwatchOps(content, swatches) : []),
-    ...cellCharacterFormatOps(content, storyId, tableId),
-    // Wave 9: horizontal alignment — numbers right, centred cells centred.
-    ...cellParagraphFormatOps(content, storyId, tableId),
-    // W2.2: rotated cells take a rotation cell style.
-    ...(wantsRotation
-      ? cellRotationOps(content, storyId, tableId, cellStyles)
-      : []),
-  ];
-  return { ops: [...fillMints, ...pourOps, ...decor.ops], styleOps };
-}
-
-/** Where a native table's data bars are drawn (Wave 9): the page and the
- *  frame's page-local top-left, and the table's column widths. */
-export interface BarPlacement {
-  pageId: PageId;
-  origin: [number, number];
-  widths: readonly number[];
-  /** Sheet ADR 530 / engine ADR 1096 — the table frame and sheet the
-   *  shapes are stamped with, and the shapes of the table already on the
-   *  page (kept, not drawn again). */
-  table?: string;
-  sheet?: number;
-  placed?: ReadonlyMap<string, PlacedShape>;
-}
-
-/** The page's origin in its spread (the coordinates the raw path writes
- *  take), `[0, 0]` when the host does not report it. */
-async function pageOriginOf(
-  host: BundleHost,
-  pageId: PageId,
-): Promise<[number, number]> {
-  try {
-    const pages = await host.document.collection<PageSummary>("pages");
-    const p = pages.find((x) => x.selfId === (pageId as unknown as string));
-    return p?.pageOrigin ?? [0, 0];
-  } catch (err) {
-    host.log.debug("lower: the page's origin could not be read", err);
-    return [0, 0];
-  }
-}
-
-/** The shapes a table already has on the page (sheet ADR 530): the items
- *  stamped with its frame (or, not yet with a frame, with its sheet).
- *  Empty when the scene tree cannot be read. */
-export async function placedTableShapes(
-  host: BundleHost,
-  frameId: string,
-  sheet?: number,
-): Promise<Map<string, PlacedShape>> {
-  try {
-    const roots = (await host.document.tree()) as unknown as ShapeSceneNode[];
-    return placedShapesIn(roots, frameId, sheet);
-  } catch (err) {
-    host.log.debug("lower: scene tree read for the table's shapes failed", err);
-    return new Map();
-  }
-}
-
-/** The ops that draw `content`'s data bars at `at` (their colour mints read
- *  first), or none. */
-async function barOps(
-  host: BundleHost,
-  content: LoweredContent,
-  at: BarPlacement | undefined,
-): Promise<Mutation[]> {
-  if (!at) return [];
-  const bars =
-    (content.databars ?? []).length > 0 || (content.icons ?? []).length > 0;
-  const sparks = content.sparklines ?? [];
-  // W2.2: diagonal borders are drawn page lines beside the bars (their
-  // colours are the table's own cell-stroke mints).
-  const diagonals = tableDiagonalOps(content, at.widths, at.pageId, at.origin);
-  // W2.3: the pictures over the table; sheet ADR 527: their opacity and
-  // effects, whose colours are chart swatches too. Sheet ADR 530: the
-  // drawing shapes, painted with chart swatches as well.
-  const styledPictures = (content.pictures ?? []).some((p) => p.fx);
-  const shapes =
-    (content.shapes ?? []).length > 0 || (at.placed?.size ?? 0) > 0;
-  const shapeOpts = shapes
-    ? {
-        pageOrigin: await pageOriginOf(host, at.pageId),
-        ...(at.placed ? { placed: at.placed } : {}),
-        ...(at.table !== undefined ? { table: at.table } : {}),
-        ...(at.sheet !== undefined ? { sheet: at.sheet } : {}),
-      }
-    : {};
-  const pictureLosses = tablePictureLosses(content);
-  if (pictureLosses.length > 0) {
-    host.log.warn(`lower: pictures drawn without: ${pictureLosses.join("; ")}`);
-  }
-  const shapeLosses = tableShapeLosses(content);
-  if (shapeLosses.length > 0) {
-    host.log.warn(`lower: shapes drawn without: ${shapeLosses.join("; ")}`);
-  }
-  if (!bars && sparks.length === 0) {
-    const known =
-      styledPictures || shapes ? await readKnownSwatchIds(host) : undefined;
-    const shapeOps = tableShapeOps(
-      content,
-      at.widths,
-      at.pageId,
-      at.origin,
-      known,
-      shapeOpts,
-    );
-    return [
-      ...diagonals,
-      ...shapeOps,
-      ...tablePictureOps(
-        content,
-        at.widths,
-        at.pageId,
-        at.origin,
-        withMints(known, shapeOps),
-      ),
-    ];
-  }
-  const known = await readKnownSwatchIds(host);
-  const art = [
-    ...(bars
-      ? tableDataBarOps(content, at.widths, at.pageId, at.origin, known)
-      : []),
-    ...sparklineOps(content, at, known),
-  ];
-  // A colour the bars or sparklines mint in this batch is not minted again.
-  const afterArt = withMints(known, art);
-  const shapeOps = tableShapeOps(
-    content,
-    at.widths,
-    at.pageId,
-    at.origin,
-    afterArt,
-    shapeOpts,
-  );
-  return [
-    ...art,
-    ...diagonals,
-    ...shapeOps,
-    ...tablePictureOps(
-      content,
-      at.widths,
-      at.pageId,
-      at.origin,
-      withMints(afterArt, shapeOps),
-    ),
-  ];
-}
-
-/** The swatch ids known after `ops` ran: `known` and what they mint (a
- *  swatch minted twice in one batch fails the whole batch). `undefined`
- *  (mint everything) and `null` (a failed read, mint nothing) stay. */
-function withMints(
-  known: Awaited<ReturnType<typeof readKnownSwatchIds>> | undefined,
-  ops: readonly Mutation[],
-): Awaited<ReturnType<typeof readKnownSwatchIds>> | undefined {
-  if (known === undefined || known === null) {
-    return known;
-  }
-  return new Set([
-    ...known,
-    ...ops.flatMap((o) =>
-      o.op === "createSwatch" || o.op === "createGradient"
-        ? [(o.args as { spec: { selfId?: string | null } }).spec.selfId ?? ""]
-        : [],
-    ),
-  ]);
-}
-
-/** W4 — the page art of `content`'s sparklines, each drawn in its table
- *  cell (the chart translator at the cell's page box; no binding of its
- *  own — the table's refresh redraws it like a data bar). */
-export function sparklineOps(
-  content: LoweredContent,
-  at: BarPlacement,
-  known: Awaited<ReturnType<typeof readKnownSwatchIds>>,
-): Mutation[] {
-  const sparks = content.sparklines ?? [];
-  if (sparks.length === 0) return [];
-  const colX = new Map<number, number>();
-  let x = 0;
-  content.cols.forEach((c, i) => {
-    colX.set(c.index, x);
-    x += at.widths[i] ?? c.widthPt;
-  });
-  const rowY = new Map<number, number>();
-  let y = 0;
-  for (const r of content.rows) {
-    rowY.set(r.index, y);
-    y += r.heightPt;
-  }
-  const [top, left] = at.origin;
-  const dummy = makeBinding("", "", 0);
-  const ops: Mutation[] = [];
-  for (const sp of sparks) {
-    const cx = colX.get(sp.col);
-    const cy = rowY.get(sp.row);
-    if (cx === undefined || cy === undefined) continue;
-    const t = top + cy;
-    const l = left + cx;
-    const r = chartGeometryToMutations(
-      {
-        widthPt: sp.wPt,
-        heightPt: sp.hPt,
-        prims: sp.prims as ChartGeometry["prims"],
-      },
-      { pageId: at.pageId, bounds: [t, l, t + sp.hPt, l + sp.wPt] },
-      dummy,
-      known ?? undefined,
-    );
-    const inner =
-      r.batch.op === "batch" ? (r.batch.args as { ops: Mutation[] }).ops : [];
-    for (const op of inner) if (op.op !== "setPluginMetadata") ops.push(op);
-  }
-  return ops;
-}
-
-/** Engine ADR 1096 — write the live presets of the shapes on the page into
- *  the workbook's drawings (`a:prstGeom` + `a:avLst`), so an adjust handle
- *  moved on the page reaches the saved xlsx. Reads the scene tree for the
- *  stamped shape items and each first item's `frameShapePreset`. Returns
- *  how many shapes changed in the workbook; 0 on an engine without the
- *  door or when the document cannot be read. Call before `saveXlsx`. */
-export async function writeShapePresets(
-  host: BundleHost,
-  engine: SheetEngine,
-): Promise<number> {
-  if (!engine.setShapePreset) return 0;
-  let roots: ShapeSceneNode[];
-  try {
-    roots = (await host.document.tree()) as unknown as ShapeSceneNode[];
-  } catch (err) {
-    host.log.debug("shape presets: scene tree read failed", err);
-    return 0;
-  }
-  const items: {
-    id: ElementId;
-    stamp: NonNullable<ReturnType<typeof parseShapeStamp>>;
-  }[] = [];
-  const walk = (nodes: readonly ShapeSceneNode[]) => {
-    for (const n of nodes) {
-      const entry = n.pluginMetadata?.find((m) => m.key === BINDING_KEY);
-      const stamp = entry ? parseShapeStamp(entry.value) : null;
-      if (n.id && stamp && stamp.item === 0) items.push({ id: n.id, stamp });
-      if (n.children) walk(n.children);
-    }
-  };
-  walk(roots);
-  let changed = 0;
-  const done = new Set<string>();
-  for (const { id, stamp } of items) {
-    if (done.has(stamp.id)) continue;
-    done.add(stamp.id);
-    try {
-      const props = await host.document.elementProperties(id);
-      const v = props?.entries.find(
-        (e) => (e.path as string) === "frameShapePreset",
-      )?.value;
-      const text =
-        v?.type === "text" && typeof v.value === "string" ? v.value : "";
-      const write = shapePresetWrite(stamp, text);
-      if (write && engine.setShapePreset(write.id, write.name, write.adjusts))
-        changed += 1;
-    } catch (err) {
-      host.log.warn(`shape presets: ${stamp.id} not written`, err);
-    }
-  }
-  return changed;
-}
-
-/** The page art a table's refresh replaces: drawn paths (bars, icons,
- *  sparklines, diagonals) and picture frames (W2.3). */
-const isPolygon = (id: ElementId) =>
-  id.kind === "polygon" || id.kind === "rectangle";
-
-/** A minted element that is a shape's item (sheet ADR 530): kept across
- *  refreshes, never one of the page art a refresh replaces. */
-const isShapeItem = (handle: string | null | undefined) =>
-  (handle ?? "").startsWith(SHAPE_HANDLE_PREFIX);
-
-/** The elements an applied batch minted (`MutationOutcome.minted`, in mint
- *  order), filtered by `keep`, the shapes' items left out. Empty when the
- *  batch was refused. */
-function mintedElements(
-  outcome: MutationOutcome,
-  keep: (id: ElementId) => boolean,
-): ElementId[] {
-  return outcome.applied
-    ? (outcome.minted ?? [])
-        .filter((m) => !isShapeItem(m.handle))
-        .map((m) => m.element)
-        .filter(keep)
-    : [];
-}
-
-/** Pour a native table's content (see {@link tableContentOps}) as ONE
- *  `mutate`, with its data bars (Wave 9: drawn under the frame, their ids
- *  read back from `minted`) and the caller's `tail`.
- *  Should core refuse the combined batch, the content is retried in its two
- *  lanes — text + decor + bars, then the cell text styles — so a style
- *  refusal never costs the cell text. */
-async function pourCellContent(
-  host: BundleHost,
-  content: LoweredContent,
-  storyId: string,
-  tableId: string,
-  tail: readonly Mutation[] = [],
-  bars?: BarPlacement,
-): Promise<{ calls: number; barIds: ElementId[] }> {
-  const { ops, styleOps } = await tableContentOps(
-    host,
-    content,
-    storyId,
-    tableId,
-  );
-  const drawn = await barOps(host, content, bars);
-  const lane1 = [...ops, ...drawn, ...tail];
-  const all = [...lane1, ...styleOps];
-  if (all.length === 0) return { calls: 0, barIds: [] };
-  const r = await host.document.mutate({ op: "batch", args: { ops: all } });
-  if (r.applied) {
-    const barIds = drawn.length > 0 ? mintedElements(r, isPolygon) : [];
-    return { calls: 1, barIds };
-  }
-  host.log.warn("lower: table content batch rejected — retrying per lane", r);
-  let calls = 1;
-  let barIds: ElementId[] = [];
-  for (const [lane, what] of [
-    [lane1, "cell text + decor"],
-    [styleOps, "cell text styles"],
-  ] as const) {
-    if (lane.length === 0) continue;
-    calls += 1;
-    const t = await host.document.mutate({
-      op: "batch",
-      args: { ops: [...lane] },
-    });
-    if (!t.applied) host.log.warn(`lower: ${what} rejected`, t);
-    else if (lane === lane1 && drawn.length > 0) {
-      barIds = mintedElements(t, isPolygon);
-    }
-  }
-  return { calls, barIds };
-}
-
-/** The binding a placed native table's frame carries (Wave 9): the sheet,
- *  range and content version, plus the table record a LATER session finds
- *  it by — its story and table ids, the hash of what it shows, its column
- *  widths. One `setPluginMetadata`, meant to ride the batch that wrote the
- *  content it describes. */
-export function tableBindingStamp(
-  frameId: string,
-  sheetName: string,
-  range: string,
-  contentVersion: number,
-  storyId: string,
-  tableId: string,
-  content: LoweredContent,
-  widths: readonly number[],
-  /** The frame's view, print options and sizing (binding v2, ADR 510);
-   *  absent fields take the binding's defaults. */
-  viewOptions: BindingViewOptions = {},
-): Mutation {
-  return {
-    op: "setPluginMetadata",
-    args: {
-      elementId: { kind: "textFrame", id: frameId },
-      key: BINDING_KEY,
-      value: JSON.stringify(
-        makeBinding(
-          sheetName,
-          range,
-          contentVersion,
-          {
-            storyId,
-            tableId,
-            hash: contentHash(content),
-            widths: [...widths],
-          },
-          viewOptions,
-        ),
-      ),
-    },
-  };
-}
-
-/** Engine ADR 1056 — give the document the workbook's theme (`setTheme`, the
- *  part kept as `source`, so it stays unedited) once, before the first
- *  swatch that follows one of its slots is minted. Idempotent and never
- *  destructive: a document that already has a theme (ours from an earlier
- *  lowering, or the user's) is left alone, and an unreadable `theme`
- *  collection counts as "has one" — a blind `setTheme` would replace it.
- *  Returns whether it sent the op. */
-export async function ensureDocumentTheme(
-  host: BundleHost,
-  engine: SheetEngine,
-): Promise<boolean> {
-  try {
-    const theme = engine.getTheme?.();
-    if (!theme) return false;
-    const rows = await host.document.collection<unknown>("theme");
-    if (rows.length > 0) return false;
-    const r = await host.document.mutate({
-      op: "setTheme",
-      args: { theme },
-    } as Mutation);
-    return r.applied;
-  } catch (err) {
-    host.log.warn("lower: the workbook theme could not be set", err);
-    return false;
-  }
-}
-
-/** The document's cell-style ids, or null when the read failed. */
-async function readKnownCellStyleIds(
-  host: BundleHost,
-): Promise<Set<string> | null> {
-  try {
-    const rows = await host.document.collection<{ selfId: string }>(
-      "cellStyles",
-    );
-    return new Set(rows.map((r) => r.selfId));
-  } catch (err) {
-    host.log.warn("cell rotation: cell-style read failed", err);
-    return null;
-  }
-}
-
-/** Which translation lane the page lower drives. `native-table` (the
- *  default) emits a real Paged `<Table>`; `tab-text` is the retained
- *  spec §2.2 degradation (tab-aligned text + drawn rules). */
-export type LowerLane = "native-table" | "tab-text";
-
-/** What a successful native-table lowering produced — the frame, its
- *  resolved story, and the minted table id (S-04: the cell-style consumer
- *  addresses this table's cells). Reported via [`LowerLaneOptions.onLowered`]
- *  so the return type (the frame id string) stays unchanged for existing
- *  callers. */
+/** A table on the page, as this session knows it. */
 export interface LoweredTableInfo {
   frameId: string;
   storyId: string;
@@ -968,172 +77,76 @@ export interface LoweredTableInfo {
   range: string;
   /** The page the frame was placed on. */
   pageId?: PageId;
-  /** What the table currently shows — the baseline a refresh diffs from
-   *  (Wave 4: placed tables refresh in place after edits). Undefined for a
-   *  table a later session rediscovered whose page content is not the
-   *  workbook's lowering (Wave 9): a refresh replaces it whole. */
+  /** What the table shows, which a refresh compares with. Unknown for a table
+   *  of an earlier session whose content was not kept: a refresh puts a new
+   *  table in its place. */
   content?: LoweredContent;
-  /** The column widths the table was sized with. */
+  /** The widths its columns have. */
   columnWidths?: number[];
-  /** The workbook content version this table reflects (also in its
-   *  binding metadata). */
+  /** The workbook's version it shows. */
   contentVersion?: number;
-  /** The data-bar paths drawn under the table (Wave 9) — a refresh deletes
-   *  and redraws them. */
+  /** The items drawn with it (bars, icons, sparklines, pictures), which a
+   *  refresh draws again. */
   barIds?: ElementId[];
-  /** The header rows the host added above the workbook's rows
-   *  (`insertHeaderRow`), as the engine last reported them: a refresh
-   *  writes the workbook's row 0 to the table's row `headerRows`, so the
-   *  band is kept. Absent: none (the engine reports bands since core
-   *  v0.71.13; on an older one a banded table is replaced). */
+  /** The rows of a header band the document added above the workbook's. */
   headerRows?: number;
-  /** Sheet ADR 510 — the frame's window (binding v2): where it starts and
-   *  whether scrolling may move it, what the page prints besides the
-   *  cells, how its columns are sized, and its content box (pt) the
-   *  window fills. */
+  /** Sheet ADR 510 — where the frame's window starts, what it prints, how
+   *  its columns are sized, and the content box it fills. */
   view?: FrameView;
   print?: FramePrint;
   sizing?: FrameSizing;
-  boxPt?: { widthPt: number; heightPt: number };
-  /** Sheet ADR 510 (P6) — the frames the table's story threads after this
-   *  one and their content boxes, in chain order: the window then fills
-   *  them all, as one table the engine flows from frame to frame (frozen
-   *  rows repeat as header rows). Absent for a single frame. */
-  chain?: { frames: string[]; boxes: { widthPt: number; heightPt: number }[] };
-  /** What the window gives up of its box (pt) because the laid-out table
-   *  did not fit it: rows the engine lays out taller than the workbook's
-   *  heights, a header or footer band the host added. Grown one row at a
-   *  time while the frame's story oversets; a new box starts it again. */
+  boxPt?: Box;
+  /** The frames its story goes on in, in order: the window fills them all. */
+  chain?: { frames: string[]; boxes: Box[] };
+  /** What the window gives up of its box (pt) because the laid-out table did
+   *  not fit it. */
   windowTrimPt?: number;
-  /** The first sheet row each frame of the chain shows (head first), from
-   *  the last window lowered — where a continuation frame's grid starts. */
+  /** The first sheet row of each frame of the chain, the head's first. */
   chainStarts?: number[];
 }
 
-/** Re-stamp a placed table's binding alone — its view changed but the
- *  cells it shows did not (a lock, a scroll back to where it was). One
- *  mutate, one undo step; returns whether it applied. */
-export async function stampPlacedView(
-  host: BundleHost,
-  info: LoweredTableInfo,
-  sheetName: string,
-): Promise<boolean> {
-  if (!info.content) return false;
-  const r = await host.document.mutate(
-    tableBindingStamp(
-      info.frameId,
-      sheetName,
-      info.range,
-      info.contentVersion ?? 0,
-      info.storyId,
-      info.tableId,
-      info.content,
-      info.columnWidths ?? [],
-      viewOptionsOf(info),
-    ),
-  );
-  return r.applied;
-}
-
-/** The binding options of a placed table's view, for its stamp. */
-export function viewOptionsOf(info: LoweredTableInfo): BindingViewOptions {
-  return {
-    ...(info.view ? { view: info.view } : {}),
-    ...(info.print ? { print: info.print } : {}),
-    ...(info.sizing ? { sizing: info.sizing } : {}),
-  };
-}
-
-/** Lane options for [`lowerSelectionToFrame`]. */
+/** How a range is placed. */
 export interface LowerLaneOptions {
-  /** Force a lane; default `"native-table"`. The tab-text fallback also
-   *  engages at runtime when the host rejects `insertTable`. */
-  lane?: LowerLane;
-  /** Called when a NATIVE TABLE landed (not the tab-text fallback) with the
-   *  resolved frame/story/table ids — lets the session record the lowered
-   *  table so a later "new style from cell" can address its cells (S-04).
-   *  Never called on the fallback (no native table to address). */
+  /** Called with the table once it stands. */
   onLowered?: (info: LoweredTableInfo) => void;
-  /** Where the frame lands (Wave 4: the session places at the current
-   *  selection); default `defaultPlacement` on the active page. */
+  /** Where it goes; else where the active page's content starts. */
   placement?: Placement;
-  /** Size the frame's HEIGHT to the native table the engine lays out
-   *  ({@link fittedPlacement}) rather than taking `placement`'s. Default:
-   *  true when no `placement` is given (a fresh default placement); a
-   *  caller that passes one says whether its height is a box to keep (a
-   *  re-placement where the frame stood) or only an estimate (a fresh
-   *  placement at the selection). */
+  /** Make the frame as tall as its table; else the placement's height is
+   *  kept. Default: whether no placement was given. */
   fitHeight?: boolean;
-  /** The workbook content version recorded in the binding (default 0). */
   contentVersion?: number;
-  /** The page lowering of the range when the caller already has it (the
-   *  session lowers once to size the placement) — saves a second engine
-   *  call. */
+  /** What the range shows, when the caller has it. */
   content?: LoweredContent;
-  /** Select the placed frame (default true; a background re-placement
-   *  leaves the user's selection alone). */
+  /** Select the frame (default). */
   select?: boolean;
-  /** Sheet ADR 510 — `"window"` places a frame that is a window onto the
-   *  sheet: the sheet's own column widths, a view starting at the range's
-   *  top-left, re-windowed to its box on every refresh. Default `"fit"`
-   *  (a fixed range with text-measured widths). */
+  /** `"window"`: the frame is a window onto the sheet (sheet ADR 510);
+   *  `"flow"`: the range goes on over pages (sheet ADR 536); `"fit"` (the
+   *  default): the range, its columns as wide as their text. */
   sizing?: FrameSizing;
-  /** Plan G4 — a window frame's view: where the window starts (default the
-   *  range's top-left) and whether leaving the frame snaps back to it. */
   view?: Partial<FrameView>;
-  /** Plan G4 — what a window frame prints besides the cells (headings,
-   *  gridlines; both off by default, as Excel prints). */
   print?: Partial<FramePrint>;
-  /** Plan G4 — a window frame's box (pt), when the caller fixed it; default
-   *  the range's own size in sheet tracks. */
-  boxPt?: { widthPt: number; heightPt: number };
+  /** A window's box, when it is not the range's own size. */
+  boxPt?: Box;
 }
 
-/** Slack (pt) added to a window measured from its own tracks, so float
- *  sums never drop the last whole row or column. */
+/** Room (pt) added to a window as large as its tracks, so that a sum of
+ *  floats never drops its last row or column. */
 export const WINDOW_SLACK_PT = 0.5;
 
-/** The view fields a fresh placement records (ADR 510; plan G4 adds the
- *  caller's view, print options and box). */
-function placedView(
-  range: string,
-  opts:
-    Pick<LowerLaneOptions, "sizing" | "view" | "print" | "boxPt"> | undefined,
-  content: LoweredContent,
-): Pick<LoweredTableInfo, "view" | "print" | "sizing" | "boxPt"> {
-  if (opts?.sizing === "flow")
-    return {
-      print: placedViewOptions(range, opts).print as FramePrint,
-      sizing: "flow",
-    };
-  if (opts?.sizing !== "window") return {};
-  // The window is the range's own size in sheet tracks (the frame itself is
-  // fitted a little taller to the table the engine lays out), so a refresh
-  // shows the same cells until the user scrolls — unless the caller fixed
-  // the box.
-  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-  const { view, print } = placedViewOptions(range, opts);
-  return {
-    view: view as FrameView,
-    ...(print?.headings || print?.gridlines
-      ? { print: print as FramePrint }
-      : {}),
-    sizing: "window",
-    boxPt: opts.boxPt ?? {
-      widthPt: sum(content.cols.map((c) => c.widthPt)) + WINDOW_SLACK_PT,
-      heightPt: sum(content.rows.map((r) => r.heightPt)) + WINDOW_SLACK_PT,
-    },
-  };
-}
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
-/** The binding options a fresh placement writes: a window frame's view
- *  (its top-left defaulting to the range's), print options and sizing;
- *  nothing for a `"fit"` frame. */
-export function placedViewOptions(
+/** The box that shows all of `content`. */
+export const boxOfContent = (content: LoweredContent): Box => ({
+  widthPt: sum(content.cols.map((c) => c.widthPt)) + WINDOW_SLACK_PT,
+  heightPt: sum(content.rows.map((r) => r.heightPt)) + WINDOW_SLACK_PT,
+});
+
+/** How a new placement is shown: nothing for a range of its own width. */
+function viewOf(
   range: string,
-  opts: Pick<LowerLaneOptions, "sizing" | "view" | "print"> | undefined,
-): BindingViewOptions {
-  if (opts?.sizing !== "window" && opts?.sizing !== "flow") return {};
+  opts: LowerLaneOptions,
+): Pick<LoweredTableInfo, "view" | "print" | "sizing"> {
+  if (opts.sizing !== "window" && opts.sizing !== "flow") return {};
   return {
     view: {
       topLeft: opts.view?.topLeft ?? rangeTopLeft(range),
@@ -1147,264 +160,57 @@ export function placedViewOptions(
   };
 }
 
-/** The PAGE lowering of a range: real styles + conditional formatting
- *  (`getRangePage`, Wave 4), falling back to the frozen key-0 door on an
- *  engine that predates it. */
-export function pageContent(
-  engine: SheetEngine,
-  sheet: number,
-  range: string,
-): LoweredContent {
-  return engine.getRangePage
-    ? engine.getRangePage(sheet, range, { includeGridRules: true })
-    : engine.getRangeLowered(sheet, range, { includeGridRules: true });
-}
+const bindingOf = (
+  info: Pick<LoweredTableInfo, "range" | "view" | "print" | "sizing">,
+  sheet: string,
+  contentVersion: number,
+): BindingArg => ({
+  sheet,
+  range: info.range,
+  contentVersion,
+  view: info.view,
+  print: info.print,
+  sizing: info.sizing,
+});
 
-/** What a placed table should show now (sheet ADR 510): a window-sized
- *  frame lowers the window of the sheet that fits its box from its view's
- *  top-left (the same tracks the live grid shows, `frame_window`), with its
- *  print options; any other frame — or a window frame whose box is not
- *  known yet, or an engine without the door — lowers its fixed range. */
+type ShownInfo = Omit<LoweredTableInfo, "frameId" | "storyId" | "tableId">;
+
+/** What a placed table shows now: the window its frame is, or its range. */
 export function placementContent(
   engine: SheetEngine,
-  info: Pick<
-    LoweredTableInfo,
-    "sheet" | "range" | "view" | "print" | "sizing" | "boxPt"
-  >,
+  info: ShownInfo,
 ): LoweredContent {
-  return placementWindow(engine, info)?.content ?? rangeContent(engine, info);
-}
-
-/** What a placement that is no window shows: its range, with the look it was
- *  placed with. */
-export const rangeContent = (
-  engine: SheetEngine,
-  info: Pick<LoweredTableInfo, "sheet" | "range" | "print" | "sizing">,
-): LoweredContent =>
-  info.sizing === "flow"
-    ? rangeFramePage(engine, info.sheet, info.range, info.print)
-    : pageContent(engine, info.sheet, info.range);
-
-/** A range lowered the way a window frame lowers it (sheet ADR 510): its
- *  rows and columns as explicit tracks of a frame page (`getTracksPage`,
- *  sheet indices, the workbook's frozen rows as header rows), so the first
- *  refresh of the placed window diffs against the same shape. Falls back to
- *  the range lowering on an engine without the door or a range it cannot
- *  read as two corners. */
-export function rangeFramePage(
-  engine: SheetEngine,
-  sheet: number,
-  range: string,
-  /** Plan G4 — printed headings and gridlines (off by default). */
-  print?: Partial<FramePrint>,
-): LoweredContent {
-  const bang = range.lastIndexOf("!");
-  const [a, b] = (bang >= 0 ? range.slice(bang + 1) : range).split(":");
-  const from = a ? cellOfA1(a.replaceAll("$", "")) : null;
-  const to = b ? cellOfA1(b.replaceAll("$", "")) : from;
-  if (!engine.getTracksPage || !from || !to)
-    return pageContent(engine, sheet, range);
-  const span = (lo: number, hi: number) =>
-    Array.from(
-      { length: Math.abs(hi - lo) + 1 },
-      (_, i) => Math.min(lo, hi) + i,
-    );
-  return withSparklines(
-    engine,
-    sheet,
-    withoutGridlines(
-      engine.getTracksPage(sheet, {
-        rows: span(from.row, to.row),
-        cols: span(from.col, to.col),
-        ...(print?.headings ? { printHeadings: true } : {}),
-        ...(print?.gridlines ? { printGridlines: true } : {}),
-      }),
-    ),
+  return (
+    placementWindow(engine, info)?.content ??
+    engine.placedRange(info.sheet, info)
   );
 }
 
-/** Each engine's sparkline list per sheet (see `withSparklines`). */
-const sparklineLists = new WeakMap<
-  SheetEngine,
-  Map<number, ReturnType<NonNullable<SheetEngine["listSparklines"]>>>
->();
-
-/** The sparklines of `sheet` that fall in `content`'s cells, each drawn in
- *  its cell box (W4 `sparklineGeometry`), attached for the page
- *  (`LoweredContent.sparklines`). Content without any is returned as is. */
-export function withSparklines(
-  engine: SheetEngine,
-  sheet: number,
-  content: LoweredContent,
-): LoweredContent {
-  if (!engine.listSparklines || !engine.sparklineGeometry) return content;
-  // A workbook's sparklines come with it (no door authors them), so each
-  // sheet's list is read once per engine: a refresh costs no extra call.
-  let perSheet = sparklineLists.get(engine);
-  if (!perSheet) {
-    perSheet = new Map();
-    sparklineLists.set(engine, perSheet);
-  }
-  let list = perSheet.get(sheet);
-  if (!list) {
-    try {
-      list = engine.listSparklines(sheet);
-    } catch {
-      return content;
-    }
-    perSheet.set(sheet, list);
-  }
-  if (list.length === 0) return content;
-  const rows = new Map(content.rows.map((r) => [r.index, r.heightPt]));
-  const cols = new Map(content.cols.map((c) => [c.index, c.widthPt]));
-  const out: NonNullable<LoweredContent["sparklines"]> = [];
-  for (const sp of list) {
-    const hPt = rows.get(sp.row);
-    const wPt = cols.get(sp.col);
-    if (hPt === undefined || wPt === undefined) continue;
-    let prims: unknown[] | null = null;
-    try {
-      prims = engine.sparklineGeometry(sheet, sp.row, sp.col, wPt, hPt);
-    } catch {
-      prims = null;
-    }
-    if (prims && prims.length > 0)
-      out.push({ row: sp.row, col: sp.col, wPt, hPt, prims });
-  }
-  return out.length > 0 ? { ...content, sparklines: out } : content;
-}
-
-/** A frame page lowered without gridlines says so to the table writer
- *  (`LoweredContent.noGridlines`). */
-function withoutGridlines(content: LoweredContent): LoweredContent {
-  // A frame page also pads its text as the grid draws it.
-  const padded = { ...content, textInsetPt: DEFAULT_GRID_SVG_OPTIONS.pad };
-  return content.rules.h.length === 0 && content.rules.v.length === 0
-    ? { ...padded, noGridlines: true }
-    : padded;
-}
-
-/** A window frame's page lowering and the A1 range it covers, or null when
- *  the frame lowers its fixed range ({@link placementContent}). */
+/** What a window shows (sheet ADR 510), the cells it covers and the first row
+ *  of each of its frames; null for a table that shows its range, and for a
+ *  window whose box is not known yet. */
 export function placementWindow(
   engine: SheetEngine,
-  info: Pick<
-    LoweredTableInfo,
-    | "sheet"
-    | "range"
-    | "view"
-    | "print"
-    | "sizing"
-    | "boxPt"
-    | "chain"
-    | "windowTrimPt"
-  >,
+  info: ShownInfo,
 ): {
   content: LoweredContent;
   range: string | null;
   chainStarts?: number[];
 } | null {
-  if (
-    info.sizing === "window" &&
-    info.view &&
-    info.boxPt &&
-    info.chain &&
-    info.chain.boxes.length > 0 &&
-    engine.getTracksPage
-  ) {
-    const tl = cellOfA1(info.view.topLeft);
-    const trim = info.windowTrimPt ?? 0;
-    const boxes = info.chain.boxes.map((b, i, all) =>
-      i === all.length - 1 && trim > 0
-        ? { ...b, heightPt: Math.max(1, b.heightPt - trim) }
-        : b,
-    );
-    if (tl)
-      return chainWindow(engine, info.sheet, tl, info.boxPt, boxes, info.print);
-  }
-  if (
-    info.sizing === "window" &&
-    info.view &&
-    info.boxPt &&
-    engine.getFramePage
-  ) {
-    const tl = cellOfA1(info.view.topLeft);
-    if (tl && info.boxPt.widthPt > 0 && info.boxPt.heightPt > 0) {
-      const content = engine.getFramePage(info.sheet, {
-        topRow: tl.row,
-        leftCol: tl.col,
-        widthPt: info.boxPt.widthPt,
-        heightPt: Math.max(1, info.boxPt.heightPt - (info.windowTrimPt ?? 0)),
-        printHeadings: info.print?.headings ?? false,
-        printGridlines: info.print?.gridlines ?? false,
-      });
-      return {
-        content: withSparklines(engine, info.sheet, withoutGridlines(content)),
-        range: windowRange(content),
-      };
-    }
-  }
-  return null;
-}
-
-/** Rows a heading row takes on a printed chain frame (an estimate: the
- *  heading row is the sheet's default height). */
-const HEADING_ROW_PT = 15;
-
-/** One window over a frame chain (P6): the head's columns, and the rows
- *  that fill every frame in turn as the engine will split the one table —
- *  whole rows per frame, the frozen rows (header rows) repeated at the top
- *  of each continuation frame. */
-function chainWindow(
-  engine: SheetEngine,
-  sheet: number,
-  tl: { row: number; col: number },
-  head: { widthPt: number; heightPt: number },
-  more: readonly { widthPt: number; heightPt: number }[],
-  print: FramePrint | undefined,
-): { content: LoweredContent; range: string | null; chainStarts: number[] } {
-  const boxes = [head, ...more];
-  const total = boxes.reduce((a, b) => a + b.heightPt, 0);
-  const fw = engine.getFrameWindow(sheet, {
-    topRow: tl.row,
-    leftCol: tl.col,
-    widthPt: head.widthPt,
-    heightPt: total,
-  });
-  const frozen = fw.frozenRows;
-  const headerPt =
-    fw.rowHeightsPt.slice(0, frozen).reduce((a, b) => a + b, 0) +
-    (print?.headings ? HEADING_ROW_PT : 0);
-  const body = fw.rows.slice(frozen);
-  const bodyPt = fw.rowHeightsPt.slice(frozen);
-  const kept: number[] = [];
-  const chainStarts: number[] = [];
-  let i = 0;
-  for (const box of boxes) {
-    chainStarts.push(body[i] ?? body[body.length - 1] ?? tl.row);
-    let room = box.heightPt - headerPt;
-    // A frame always takes at least one row (a row taller than the frame
-    // overflows rather than stalling the chain).
-    let took = 0;
-    while (i < body.length && (bodyPt[i] <= room || took === 0)) {
-      room -= bodyPt[i];
-      kept.push(body[i]);
-      i += 1;
-      took += 1;
-    }
-  }
-  const content = engine.getTracksPage!(sheet, {
-    rows: [...fw.rows.slice(0, frozen), ...kept],
-    cols: fw.cols,
-    headerRows: frozen,
-    frozenCols: fw.frozenCols,
-    printHeadings: print?.headings ?? false,
-    printGridlines: print?.gridlines ?? false,
+  const { view, boxPt } = info;
+  if (info.sizing !== "window" || !view || !boxPt) return null;
+  const first = cellOfA1(view.topLeft);
+  if (!first || boxPt.widthPt <= 0 || boxPt.heightPt <= 0) return null;
+  const { content, range, starts } = engine.placedWindow(info.sheet, {
+    ...first,
+    boxes: [boxPt, ...(info.chain?.boxes ?? [])],
+    trimPt: info.windowTrimPt,
+    print: info.print,
   });
   return {
-    content: withSparklines(engine, sheet, withoutGridlines(content)),
-    range: windowRange(content),
-    chainStarts,
+    content,
+    range,
+    ...(starts.length > 0 ? { chainStarts: starts } : {}),
   };
 }
 
@@ -1440,1361 +246,284 @@ export function pageBodyTracks(content: LoweredContent): {
   rows: number[];
   cols: number[];
 } {
-  const rows = content.rows
-    .slice(content.headerRows ?? 0)
-    .map((r) => r.index)
-    .filter((i) => i !== HEADING_INDEX);
-  const cols = content.cols
-    .map((c) => c.index)
-    .filter((i) => i !== HEADING_INDEX);
-  return { rows, cols };
-}
-
-/** The A1 range a frame page covers (its sheet-indexed tracks, the printed
- *  heading track left out), or null when it shows no sheet cell. */
-export function windowRange(content: LoweredContent): string | null {
-  const rows = content.rows
-    .map((r) => r.index)
-    .filter((i) => i !== HEADING_INDEX);
-  const cols = content.cols
-    .map((c) => c.index)
-    .filter((i) => i !== HEADING_INDEX);
-  if (rows.length === 0 || cols.length === 0) return null;
-  const r0 = minOf(rows);
-  const r1 = maxOf(rows);
-  const c0 = minOf(cols);
-  const c1 = maxOf(cols);
-  return `${a1OfCell(r0, c0)}:${a1OfCell(r1, c1)}`;
-}
-
-/** True when a scroll-driven refresh re-pours most of the table, so a new
- *  table is cheaper than rewriting the old one (`TableRefreshOps.replace`). */
-export function refreshWantsReplace(
-  info: LoweredTableInfo,
-  next: LoweredContent,
-): boolean {
-  if (!info.content) return false;
-  return tableRefreshOps(
-    info.content,
-    next,
-    info.storyId,
-    info.tableId,
-    info.columnWidths ?? [],
-    next.cols.map((c) => c.widthPt),
-  ).replace;
-}
-
-/**
- * Lower `sheet`/`range` to a fresh page frame. Engine computes the IR;
- * the translators (pure) shape the mutations; this drives the host
- * writes. Returns the created frame's raw id, or null on any failure
- * (mutate-never-throws: outcomes are checked, not caught).
- */
-/** Snapshot the document's story ids (the `stories` collection). */
-export async function storyIdsSnapshot(host: BundleHost): Promise<Set<string>> {
-  const items = await host.document.collection<{ selfId: string }>("stories");
-  return new Set(items.map((s) => s.selfId));
-}
-
-/** Resolve a JUST-CREATED frame's story by DIFFING the stories
- *  collection across the insert. The hitTest read door reports
- *  `storyId: null` for an EMPTY text frame (verified against the real
- *  engine — the text hit path needs content), so the only working
- *  resolution today is the before/after diff: exactly one new story id
- *  belongs to the new frame. The proper frame→story read door is named
- *  in the cross-repo RFI (v43 batch candidate). */
-async function newStoryId(
-  host: BundleHost,
-  before: ReadonlySet<string>,
-): Promise<string | null> {
-  const after = await host.document.collection<{ selfId: string }>("stories");
-  const fresh = after.map((s) => s.selfId).filter((id) => !before.has(id));
-  return fresh.length === 1 ? fresh[0] : null;
-}
-
-export async function lowerSelectionToFrame(
-  host: BundleHost,
-  engine: SheetEngine,
-  sheet: number,
-  range: string,
-  opts?: LowerLaneOptions,
-): Promise<string | null> {
-  const pageId = opts?.placement?.pageId ?? (await activePageId(host));
-  if (!pageId) {
-    host.log.warn("lower: no page to place the sheet frame into");
-    return null;
-  }
-
-  await ensureDocumentTheme(host, engine);
-
-  // Engine-computed IR (all spreadsheet semantics in Rust): the PAGE door —
-  // the workbook's real fills/borders with conditional formatting folded on
-  // top (Wave 4; until then this read the frozen key-0 door and every
-  // placed table came out unstyled).
-  const content = opts?.content ?? pageContent(engine, sheet, range);
-  const sheetInfo = engine.listSheets().find((s) => s.id === sheet);
-  const sheetName = sheetInfo ? sheetInfo.name : String(sheet);
-
-  let placement = opts?.placement ?? defaultPlacement(pageId, content);
-  // The session's workbook revision (Wave 4) — a refresh rewrites it.
-  const contentVersion = opts?.contentVersion ?? 0;
-  const viewOpts: BindingViewOptions = placedViewOptions(range, opts);
-  const binding = makeBinding(
-    sheetName,
-    range,
-    contentVersion,
-    undefined,
-    viewOpts,
-  );
-
-  if (opts?.lane === "tab-text") {
-    return lowerTabTextToFrame(host, content, placement, binding);
-  }
-
-  // Sized by font metrics (S-13) — the content alone decides the widths,
-  // so they are measured BEFORE anything is written. The same measurements
-  // size the frame's height to the table the engine will lay out: a frame
-  // as tall as the workbook's rows cannot hold them (the engine starts the
-  // table one line down, and grows a row to its tallest cell).
-  const sized = await sizedPlacement(host, content, placement, opts);
-  placement = sized.placement;
-  const columnWidths = sized.columnWidths;
-
-  const one = await placeInOneCall(
-    host,
-    content,
-    pageId,
-    placement,
-    columnWidths,
-    {
-      ...opts,
-      sheet,
-      range,
-      contentVersion,
-      sheetName,
-    },
-  );
-  if (one !== REFUSED) return one;
-
-  // Refused in one call (nothing landed): the two-batch placement, whose
-  // content pour retries per lane, so a refused cell style never costs the
-  // cell text. ONE batch: the frame, its binding and the native table (C-15 handles,
-  // core v0.64: `$h:f` in the table's `storyId` position is the story the
-  // frame insert minted). The batch reports the LAST id minted — the
-  // table, whose structured id carries its story; the frame is that
-  // story's (only) chain link.
-  const placed = await host.document.mutate({
-    op: "batch",
-    args: {
-      ops: [
-        { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
-        { op: "bindCreated", args: { handle: FRAME_HANDLE } },
-        tableFrameHeightOp(`$h:${FRAME_HANDLE}`, opts?.sizing),
-        {
-          op: "setPluginMetadata",
-          args: {
-            elementId: { kind: "textFrame", id: `$h:${FRAME_HANDLE}` },
-            key: BINDING_KEY,
-            value: JSON.stringify(binding),
-          },
-        },
-        tableInsertOp(content, `$h:${FRAME_HANDLE}`, columnWidths),
-      ],
-    },
-  });
-  if (!placed.applied) {
-    // A host without in-batch handles (or one that refuses insertTable):
-    // nothing landed (a refused batch rolls back whole) — the phased
-    // placement, with its tab-text degradation.
-    host.log.debug(
-      "lower: one-batch placement refused — phased placement",
-      placed,
-    );
-    return lowerPhased(
-      host,
-      content,
-      pageId,
-      placement,
-      binding,
-      columnWidths,
-      {
-        ...opts,
-        sheet,
-        range,
-        contentVersion,
-        sheetName,
-      },
-    );
-  }
-  if (placed.createdId?.kind !== "table") {
-    // Applied, but the reply names no table: the frame stands and there is
-    // no table id to pour into. Never place a second frame over it.
-    host.log.warn(
-      "lower: placement applied without reporting its table",
-      placed,
-    );
-    return placed.createdId ? frameIdOf(placed.createdId) : null;
-  }
-  const storyId = placed.createdId.id.story_id;
-  const tableId = placed.createdId.id.table_id;
-  // The frame: named in the `minted` list — by its handle, or by mint
-  // order (a batch with no text child reports every handle null; this batch
-  // mints exactly one text frame).
-  const minted = placed.minted ?? [];
-  const mintedFrame =
-    minted.find((m) => m.handle === FRAME_HANDLE) ??
-    minted.find((m) => m.element.kind === "textFrame");
-  const frameId: string | null = mintedFrame
-    ? frameIdOf(mintedFrame.element)
-    : null;
-
-  // The table's content — text, decor and text styles — as ONE more batch,
-  // with the binding re-stamped to carry the table record. (Core 0eff96b
-  // resolves a table handle in a `tableId` position, which folds this into
-  // the placement batch: one mutate, one undo step.)
-  const { barIds } = await pourCellContent(
-    host,
-    content,
-    storyId,
-    tableId,
-    frameId
-      ? [
-          tableBindingStamp(
-            frameId,
-            sheetName,
-            range,
-            contentVersion,
-            storyId,
-            tableId,
-            content,
-            columnWidths,
-            viewOpts,
-          ),
-        ]
-      : [],
-    // Data bars (Wave 9), under the frame at its page position.
-    {
-      pageId,
-      origin: [placement.bounds[0], placement.bounds[1]],
-      widths: columnWidths,
-      ...(frameId ? { table: frameId } : {}),
-      sheet,
-    },
-  );
-
-  if (!frameId) {
-    host.log.warn("lower: placed the table but could not read its frame back");
-    return null;
-  }
-  opts?.onLowered?.({
-    frameId,
-    storyId,
-    tableId,
-    sheet,
-    range,
-    pageId,
-    content,
-    columnWidths,
-    contentVersion,
-    barIds,
-    ...placedView(range, opts, content),
-  });
-  if (opts?.select !== false)
-    await host.selection.set([{ kind: "textFrame", id: frameId }]);
-  return frameId;
-}
-
-/** A fresh placement's column widths, measured by font metrics (S-13),
- *  and its frame sized to them: as tall as the table the engine lays out
- *  when `fitHeight` asks, and a window frame as wide as a column widened
- *  for its text makes the table, so the table never overruns its frame. */
-async function sizedPlacement(
-  host: BundleHost,
-  content: LoweredContent,
-  placement: Placement,
-  opts: LowerLaneOptions | undefined,
-): Promise<{ placement: Placement; columnWidths: number[] }> {
-  const { widths: columnWidths, fit } = await measureColumns(
-    host,
-    content,
-    sheetSized(opts?.sizing),
-  );
-  if (opts?.sizing !== "flow" && (opts?.fitHeight ?? !opts?.placement)) {
-    placement = fittedPlacement(placement, content, fit);
-  }
-  if (sheetSized(opts?.sizing)) {
-    const [top, left, bottom, right] = placement.bounds;
-    const tableWidth = columnWidths.reduce((a, b) => a + b, 0);
-    if (tableWidth > right - left) {
-      placement = {
-        ...placement,
-        bounds: [top, left, bottom, left + tableWidth],
-      };
-    }
-  }
-  return { placement, columnWidths };
-}
-
-/** The within-batch handle the placement names its frame by. */
-const FRAME_HANDLE = "f";
-/** The within-batch handle the one-call placement names its table by. */
-const TABLE_HANDLE = "t";
-
-/** {@link placeInOneCall}'s "the host refused the batch" — nothing landed;
- *  the caller places the two-batch way. */
-const REFUSED = Symbol("refused");
-
-/**
- * The whole placement as ONE `mutate` (protocol 66): the frame, its binding,
- * the native table, the cell pour, the decor, the data bars and the cell
- * text styles. The content addresses the table by its handle — `$h:t` in a
- * `storyId` position is the table's story, in a `tableId` / `table_id`
- * position the table itself (core 0eff96b) — and the frame, table and bars
- * the batch minted come back in the outcome's `minted` list. One build, one
- * undo step, one round trip (it was two).
- *
- * The binding cannot name the table's ids: they do not exist when the batch
- * is sent, and a handle inside a metadata VALUE is content, never an
- * address. It carries the record without them ({@link TableRecord}); this
- * session knows them from `minted`, a later one reads them off the page.
- *
- * A refusal rolls the batch back whole and is reported as {@link REFUSED}
- * (the caller then places the two-batch way).
- */
-async function placeInOneCall(
-  host: BundleHost,
-  content: LoweredContent,
-  pageId: PageId,
-  placement: Placement,
-  columnWidths: number[],
-  opts: LowerLaneOptions & {
-    sheet: number;
-    range: string;
-    contentVersion: number;
-    sheetName: string;
-  },
-): Promise<string | null | typeof REFUSED> {
-  const { sheet, range, contentVersion } = opts;
-  const { ops, styleOps, drawn } = await oneCallOps(
-    host,
-    content,
-    pageId,
-    placement,
-    columnWidths,
-    opts,
-    FRAME_HANDLE,
-    TABLE_HANDLE,
-  );
-  const r = await host.document.mutate({
-    op: "batch",
-    args: { ops: [...ops, ...styleOps] },
-  });
-  if (!r.applied) {
-    host.log.debug(
-      "lower: one-call placement refused — two-batch placement",
-      r,
-    );
-    return REFUSED;
-  }
-  // By handle, else by kind: the batch mints exactly one text frame and one
-  // table (a batch's `minted` may carry every handle null).
-  const minted = r.minted ?? [];
-  const frame = (
-    minted.find((m) => m.handle === FRAME_HANDLE) ??
-    minted.find((m) => m.element.kind === "textFrame")
-  )?.element;
-  const created = (
-    minted.find((m) => m.handle === TABLE_HANDLE) ??
-    minted.find((m) => m.element.kind === "table")
-  )?.element;
-  const frameId = frame ? frameIdOf(frame) : null;
-  if (!frameId || created?.kind !== "table") {
-    // Applied — the table stands — but the reply does not name it. Never
-    // place a second one over it.
-    host.log.warn(
-      "lower: one-call placement applied without naming its frame and table",
-      r,
-    );
-    return frameId;
-  }
-  const storyId = created.id.story_id;
-  const tableId = created.id.table_id;
-  const barIds =
-    drawn.length > 0
-      ? minted
-          .filter((m) => !isShapeItem(m.handle))
-          .map((m) => m.element)
-          .filter(isPolygon)
-      : [];
-  opts.onLowered?.({
-    frameId,
-    storyId,
-    tableId,
-    sheet,
-    range,
-    pageId,
-    content,
-    columnWidths,
-    contentVersion,
-    barIds,
-    ...placedView(range, opts, content),
-  });
-  if (opts.select !== false)
-    await host.selection.set([{ kind: "textFrame", id: frameId }]);
-  return frameId;
-}
-
-/** The ops that place one table in one call ({@link placeInOneCall}): the
- *  frame (named `frameHandle`), its binding, the native table (named
- *  `tableHandle`), its cell pour and decor, its data bars (`drawn`, also in
- *  `ops`), and — apart, for the end of the batch — its cell text styles. */
-async function oneCallOps(
-  host: BundleHost,
-  content: LoweredContent,
-  pageId: PageId,
-  placement: Placement,
-  columnWidths: number[],
-  opts: LowerLaneOptions & {
-    range: string;
-    contentVersion: number;
-    sheetName: string;
-    sheet?: number;
-  },
-  frameHandle: string,
-  tableHandle: string,
-): Promise<{ ops: Mutation[]; styleOps: Mutation[]; drawn: Mutation[] }> {
-  const { range, contentVersion, sheetName } = opts;
-  const table = `$h:${tableHandle}`;
-  const { ops, styleOps } = await tableContentOps(host, content, table, table);
-  const origin: [number, number] = [placement.bounds[0], placement.bounds[1]];
-  const drawn = await barOps(host, content, {
-    pageId,
-    origin,
-    widths: columnWidths,
-    ...(opts.sheet !== undefined ? { sheet: opts.sheet } : {}),
-  });
-  const binding = makeBinding(
-    sheetName,
-    range,
-    contentVersion,
-    {
-      hash: contentHash(content),
-      widths: [...columnWidths],
-    },
-    placedViewOptions(range, opts),
-  );
+  const sheetTracks = (tracks: readonly { index: number }[]) =>
+    tracks.map((x) => x.index).filter((i) => i !== HEADING_INDEX);
   return {
-    ops: [
-      { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
-      { op: "bindCreated", args: { handle: frameHandle } },
-      tableFrameHeightOp(`$h:${frameHandle}`, opts.sizing),
-      {
-        op: "setPluginMetadata",
-        args: {
-          elementId: { kind: "textFrame", id: `$h:${frameHandle}` },
-          key: BINDING_KEY,
-          value: JSON.stringify(binding),
-        },
-      },
-      tableInsertOp(content, `$h:${frameHandle}`, columnWidths),
-      { op: "bindCreated", args: { handle: tableHandle } },
-      ...ops,
-      ...drawn,
-    ],
-    styleOps,
-    drawn,
+    rows: sheetTracks(content.rows.slice(content.headerRows ?? 0)),
+    cols: sheetTracks(content.cols),
   };
 }
 
-/** One area of a placement of several ({@link lowerAreasToFrames}): its
- *  range and the options a single placement of it takes (its content, its
- *  placement — where the first one goes and the size of each — and its
- *  view). */
+/** Where `content` goes: at the selection, or at the start of the active page
+ *  when nothing on the spread in view is selected. */
+export async function placementForContent(
+  host: BundleHost,
+  engine: SheetEngine,
+  content: LoweredContent,
+): Promise<Placement | null> {
+  const at = await selectionBox(host);
+  const active = (await host.document.meta()).activePage ?? null;
+  const counts =
+    at &&
+    (!active ||
+      active === at.pageId ||
+      selectionIsInView(await pagesOf(host), at.pageId, active));
+  if (counts) {
+    const corner: [number, number] = [at.bounds[0], at.bounds[1]];
+    return {
+      pageId: at.pageId,
+      bounds: engine.page("tableBox", { content, corner }),
+    };
+  }
+  const pageId = active ?? (await pagesOf(host))[0]?.selfId;
+  return pageId
+    ? { pageId, bounds: engine.page("tableBox", { content }) }
+    : null;
+}
+
+/** Where the table of `content` goes when it reaches past the bottom edge of
+ *  its page (sheet ADR 536): down to the bottom margin, and on over pages.
+ *  Null when it ends on the page. */
+export async function flowPlacement(
+  host: BundleHost,
+  engine: SheetEngine,
+  { pageId, bounds }: Placement,
+  content: LoweredContent,
+): Promise<Placement | null> {
+  const page = (await pagesOf(host)).find((p) => p.selfId === pageId);
+  const box =
+    page && engine.page("flowBox", { page: pageBoxOf(page), bounds, content });
+  return box ? { pageId, bounds: box } : null;
+}
+
+/** Say, once a range is placed, that only its first rows are on the pages. */
+export function tellFirstRows(
+  host: BundleHost,
+  cut: { shown: number; total: number },
+): void {
+  host.notify({
+    action: t(NOTICES.placeRange),
+    outcome: "success",
+    prominent: true,
+    title: t(NOTICES.firstRows, { shown: cut.shown, total: cut.total }),
+    remedy: {
+      label: t(COMMANDS.openGrid),
+      command: "media.paged.sheet.command.openGrid",
+    },
+    key: "sheet.first-rows",
+  });
+}
+
+/** Read what the document has to say about writing `contents`. */
+export async function readFor(
+  host: BundleHost,
+  engine: SheetEngine,
+  contents: readonly LoweredContent[],
+) {
+  const needs = contents.map((content) => engine.page("read", { content }));
+  for (const { losses } of needs)
+    if (losses.length > 0)
+      host.log.warn(`placement: drawn without: ${losses.join("; ")}`);
+  const [known, ...metrics] = await Promise.all([
+    knownIds(host, needs),
+    ...needs.map((n) => measure(host, n.texts)),
+  ]);
+  return { needs, known, metrics };
+}
+
+type Applied = Extract<MutationOutcome, { applied: true }>;
+
+/** Apply a batch of the page modules, as one undo step. One refused with the
+ *  cells' text formatting is tried without it: that can name a style the
+ *  document has lost. Null when it is refused all the same. */
+export async function applyBatch(
+  host: BundleHost,
+  { ops, styles }: PageBatch,
+  what: string,
+): Promise<Applied | null> {
+  const lists = [[...ops, ...styles], ...(styles.length > 0 ? [ops] : [])];
+  for (const list of lists) {
+    const r = await host.document.mutate({ op: "batch", args: { ops: list } });
+    if (r.applied) return r;
+    host.log.warn(`${what}: the engine refused ${list.length} operations`, r);
+  }
+  return null;
+}
+
+/** The items a batch drew with the table whose frame has `handle`, or with
+ *  the only one: every path and picture frame but the shapes of the sheet,
+ *  which a refresh keeps (sheet ADR 530). The list is in the order they were
+ *  made, each table's after its frame. */
+function drawnWith(minted: Applied["minted"], handle?: string): ElementId[] {
+  const out: ElementId[] = [];
+  let ours = handle === undefined;
+  for (const m of minted ?? []) {
+    if (handle !== undefined && m.element.kind === "textFrame" && m.handle)
+      ours = m.handle === handle;
+    if (
+      ours &&
+      (m.element.kind === "polygon" || m.element.kind === "rectangle") &&
+      !m.handle?.startsWith(SHAPE_HANDLE)
+    )
+      out.push(m.element);
+  }
+  return out;
+}
+
+/** The name of a sheet, as a binding has it. */
+export const sheetNameOf = (engine: SheetEngine, sheet: number): string =>
+  engine.listSheets().find((s) => s.id === sheet)?.name ?? String(sheet);
+
+/** A range to place, and how. */
 export interface AreaPlacement {
   range: string;
   opts: LowerLaneOptions;
 }
 
-/**
- * ADR 522 amendment — a print area of several ranges placed as ONE
- * `mutate`, so the whole placement is one undo step: each area's frame,
- * binding, native table, cell pour, data bars and text styles, the tables
- * addressed by their in-batch handles (`f<i>`, `t<i>`), the first area at
- * its placement and each next one `gapPt` under the one before (at that
- * one's left edge, on its page). Every document resource two areas both
- * mint (a swatch, a style) is minted once: core refuses a second mint of an
- * id, and the refusal would fail the whole batch. Each area's table is
- * reported through its own `onLowered`; the frames are selected. Returns
- * the frame ids in area order, or {@link REFUSED_AREAS} when the host
- * refused the batch (nothing landed: the caller places area by area).
- */
+/** Place ranges of a sheet, each as a table in a frame of its own, all in one
+ *  undo step: the first where its placement says, each further one `gapPt`
+ *  under the one before. The frames' ids in order, one that the engine did
+ *  not name as null; null when nothing was placed. `clear` goes first. */
 export async function lowerAreasToFrames(
   host: BundleHost,
   engine: SheetEngine,
   sheet: number,
   areas: readonly AreaPlacement[],
-  gapPt: number,
-): Promise<(string | null)[] | typeof REFUSED_AREAS> {
-  const sheetName =
-    engine.listSheets().find((s) => s.id === sheet)?.name ?? String(sheet);
-  const first = areas[0]?.opts.placement?.pageId ?? (await activePageId(host));
-  if (!first) {
-    host.log.warn("lower: no page to place the sheet frames into");
-    return [];
+  gapPt?: number,
+  clear: readonly Mutation[] = [],
+): Promise<(string | null)[] | null> {
+  const page = areas[0]?.opts.placement?.pageId ?? (await activePageId(host));
+  if (!page) {
+    host.log.warn("placement: no page to place on");
+    return null;
   }
   await ensureDocumentTheme(host, engine);
-  const ops: Mutation[] = [];
-  const styles: Mutation[] = [];
-  const built: {
-    area: AreaPlacement;
-    content: LoweredContent;
-    placement: Placement;
-    columnWidths: number[];
-    contentVersion: number;
-    bars: boolean;
-  }[] = [];
-  let prev: Placement | null = null;
-  for (const [i, area] of areas.entries()) {
-    const content = area.opts.content ?? pageContent(engine, sheet, area.range);
-    let placement: Placement =
-      area.opts.placement ?? defaultPlacement(first, content);
-    if (prev) {
-      // Under the area before, at its left edge, on its page.
-      const [t, l, b, r] = placement.bounds;
-      const top = prev.bounds[2] + gapPt;
-      placement = {
-        pageId: prev.pageId,
-        bounds: [top, prev.bounds[1], top + (b - t), prev.bounds[1] + (r - l)],
-      };
-    }
-    const sized = await sizedPlacement(host, content, placement, area.opts);
-    placement = sized.placement;
-    prev = placement;
-    const contentVersion = area.opts.contentVersion ?? 0;
-    const one = await oneCallOps(
-      host,
-      content,
-      placement.pageId,
-      placement,
-      sized.columnWidths,
-      { ...area.opts, range: area.range, contentVersion, sheetName, sheet },
-      `${FRAME_HANDLE}${i}`,
-      `${TABLE_HANDLE}${i}`,
-    );
-    append(ops, one.ops);
-    append(styles, one.styleOps);
-    built.push({
-      area,
-      content,
-      placement,
-      columnWidths: sized.columnWidths,
-      contentVersion,
-      bars: one.drawn.length > 0,
-    });
-  }
-  const r = await host.document.mutate({
-    op: "batch",
-    args: { ops: oneMintEach([...ops, ...styles]) },
+  const placed = areas.map(({ range, opts }) => {
+    const shown = { range, ...viewOf(range, opts) };
+    const content = opts.content ?? engine.placedRange(sheet, shown);
+    return { ...shown, opts, content };
   });
-  if (!r.applied) {
-    host.log.debug("lower: one-call placement of the areas refused", r);
-    return REFUSED_AREAS;
-  }
-  // The minted list is in mint order: each area's frame, its table, then
-  // its bars — so a polygon belongs to the last frame minted before it.
-  const minted = r.minted ?? [];
-  const frames: (string | null)[] = built.map(() => null);
-  const tables: (ElementId | undefined)[] = built.map(() => undefined);
-  const bars: ElementId[][] = built.map(() => []);
-  let at = -1;
-  for (const m of minted) {
-    const f = /^f(\d+)$/.exec(m.handle ?? "");
-    const t = /^t(\d+)$/.exec(m.handle ?? "");
-    if (f) {
-      at = Number(f[1]);
-      frames[at] = frameIdOf(m.element);
-    } else if (t) tables[Number(t[1])] = m.element;
-    else if (
-      at >= 0 &&
-      isPolygon(m.element) &&
-      !isShapeItem(m.handle) &&
-      built[at]?.bars
-    )
-      bars[at]!.push(m.element);
-  }
-  for (const [i, b] of built.entries()) {
-    const frameId = frames[i];
-    const created = tables[i];
-    if (!frameId || created?.kind !== "table") {
-      host.log.warn(
-        "lower: the areas' placement applied without naming every frame and table",
-        r,
-      );
-      continue;
+  const { needs, known, metrics } = await readFor(
+    host,
+    engine,
+    placed.map((p) => p.content),
+  );
+  const pages = needs.some((n) => n.origin) ? await pagesOf(host) : [];
+  const name = sheetNameOf(engine, sheet);
+  const answer = engine.page("place", {
+    tables: placed.map((p, i) => {
+      const at = p.opts.placement ?? {
+        pageId: page,
+        bounds: engine.page("tableBox", { content: p.content }),
+      };
+      return {
+        ...at,
+        content: p.content,
+        binding: bindingOf(p, name, p.opts.contentVersion ?? 0),
+        sheet,
+        pageOrigin: originOf(pages, at.pageId),
+        fitHeight: p.opts.fitHeight ?? !p.opts.placement,
+        metrics: metrics[i]!,
+      };
+    }),
+    gapPt,
+    known,
+  });
+  const done = await applyBatch(
+    host,
+    { ...answer, ops: [...clear, ...answer.ops] },
+    "placement",
+  );
+  if (!done) return null;
+  const minted = done.minted ?? [];
+  const only = placed.length === 1;
+  const made = (handle: string, kind: ElementId["kind"]) =>
+    (
+      minted.find((m) => m.handle === handle) ??
+      (only ? minted.find((m) => m.element.kind === kind) : undefined)
+    )?.element;
+  const frames = placed.map((p, i): string | null => {
+    const frame = made(`f${i}`, "textFrame");
+    const table = made(`t${i}`, "table");
+    const frameId = frame?.kind === "textFrame" ? frame.id : null;
+    if (!frameId || table?.kind !== "table") {
+      host.log.warn("placement: the engine did not name every table", done);
+      return frameId;
     }
-    b.area.opts.onLowered?.({
+    p.opts.onLowered?.({
       frameId,
-      storyId: created.id.story_id,
-      tableId: created.id.table_id,
+      storyId: table.id.story_id,
+      tableId: table.id.table_id,
       sheet,
-      range: b.area.range,
-      pageId: b.placement.pageId,
-      content: b.content,
-      columnWidths: b.columnWidths,
-      contentVersion: b.contentVersion,
-      barIds: bars[i]!,
-      ...placedView(b.area.range, b.area.opts, b.content),
+      range: p.range,
+      pageId: i === 0 ? (p.opts.placement?.pageId ?? page) : page,
+      content: p.content,
+      columnWidths: answer.tables[i]!.widths,
+      contentVersion: p.opts.contentVersion ?? 0,
+      barIds: drawnWith(minted, only ? undefined : `f${i}`),
+      view: p.view,
+      print: p.print,
+      sizing: p.sizing,
+      ...(p.sizing === "window"
+        ? { boxPt: p.opts.boxPt ?? boxOfContent(p.content) }
+        : {}),
     });
-  }
-  const placed = frames.filter((f): f is string => !!f);
-  if (placed.length > 0)
-    await host.selection.set(placed.map((id) => ({ kind: "textFrame", id })));
+    return frameId;
+  });
+  const selected = frames.flatMap((id, i) =>
+    id && placed[i]!.opts.select !== false
+      ? [{ kind: "textFrame" as const, id }]
+      : [],
+  );
+  if (selected.length > 0) await host.selection.set(selected);
   return frames;
 }
 
-/** {@link lowerAreasToFrames}'s "the host refused the batch". */
-export const REFUSED_AREAS = Symbol("refused-areas");
-
-/** The story and table a placed frame shows, read off the PAGE: a hit test
- *  down the frame's first column until it lands in a table cell (the table
- *  starts below the frame's top inset and any line above it). For a table
- *  whose binding carries no ids ({@link placeInOneCall}). Null when no probe
- *  lands in a cell of this frame. Reads only. */
-export async function tableUnderFrame(
+/** Place one range ({@link lowerAreasToFrames}); its frame's id, or null. */
+export async function lowerSelectionToFrame(
   host: BundleHost,
-  frameId: string,
-  widths: readonly number[],
-): Promise<{ storyId: string; tableId: string } | null> {
-  let g:
-    | Awaited<ReturnType<BundleHost["document"]["elementGeometry"]>>[number]
-    | undefined;
-  try {
-    [g] = await host.document.elementGeometry([
-      { kind: "textFrame", id: frameId },
-    ]);
-  } catch (err) {
-    host.log.debug("tableUnderFrame: geometry read failed", err);
-    return null;
-  }
-  if (!g?.pageId) return null;
-  const [top, left, bottom] = g.bounds;
-  const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  const x = left + Math.min(3, (widths[0] ?? 6) / 2);
-  for (let y = top + 2, n = 0; y < bottom && n < TABLE_PROBES; y += 4, n += 1) {
-    let hit: Awaited<ReturnType<BundleHost["document"]["hitTest"]>>;
-    try {
-      hit = await host.document.hitTest(
-        g.pageId,
-        [a * x + c * y + tx, b * x + d * y + ty],
-        "text",
-      );
-    } catch {
-      return null;
-    }
-    if (hit && hit.frameId === frameId && hit.storyId && hit.tableContext) {
-      return { storyId: hit.storyId, tableId: hit.tableContext.tableId };
-    }
-  }
-  return null;
-}
-
-/** How many points down a frame {@link tableUnderFrame} tries (4 pt apart). */
-const TABLE_PROBES = 24;
-
-/** The PHASED native placement — the shape before in-batch handles, kept
- *  for a host that refuses the one-batch placement: (1) the frame + its
- *  binding, (2) `insertTable` into the frame's story (resolved by diffing
- *  the stories collection), (3) the content batch. A host that rejects
- *  `insertTable` degrades to the spec §2.2 tab-text pour. */
-async function lowerPhased(
-  host: BundleHost,
-  content: LoweredContent,
-  pageId: PageId,
-  placement: Placement,
-  binding: ReturnType<typeof makeBinding>,
-  columnWidths: number[],
-  opts: LowerLaneOptions & {
-    sheet: number;
-    range: string;
-    contentVersion: number;
-    sheetName: string;
-  },
+  engine: SheetEngine,
+  sheet: number,
+  range: string,
+  opts: LowerLaneOptions = {},
 ): Promise<string | null> {
-  const { sheet, range, contentVersion, sheetName } = opts;
-  // Snapshot story ids BEFORE phase 1 — the new frame's story is the
-  // diff (see newStoryId).
-  const storiesBefore = await storyIdsSnapshot(host);
-
-  // Phase 1 — the frame + its binding, one undoable step. NO drawn rules:
-  // a native `<Table>` (S-03 RESOLVED, protocol v37) carries its own cell
-  // edges (phase 3). The binding rides the batch-created frame via
-  // `$created`.
-  const outcome = await host.document.mutate({
-    op: "batch",
-    args: {
-      ops: [
-        { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
-        {
-          op: "setPluginMetadata",
-          args: {
-            elementId: { kind: "textFrame", id: "$created" },
-            key: BINDING_KEY,
-            value: JSON.stringify(binding),
-          },
-        },
-      ],
-    },
-  });
-  if (!outcome.applied || !outcome.createdId) {
-    host.log.warn("lower: phase-1 frame batch rejected", outcome);
-    return null;
-  }
-  const frameId = frameIdOf(outcome.createdId);
-  if (!frameId) {
-    host.log.warn("lower: created element is not a frame target");
-    return null;
-  }
-
-  // Resolve the new frame's story by DIFFING the stories collection
-  // (snapshotted before phase 1) — the hitTest door cannot see an empty
-  // frame's story (storyId:null, verified live); see newStoryId().
-  const storyId = await newStoryId(host, storiesBefore);
-  if (!storyId) {
-    host.log.warn(
-      "lower: could not resolve the created frame's story; frame placed " +
-        "empty (stories-diff ambiguous)",
-    );
-    await host.selection.set([outcome.createdId]);
-    return frameId;
-  }
-
-  // Phase 2 — create the native table in that story. createdId is the
-  // new tableId.
-  const tableOutcome = await host.document.mutate(
-    tableInsertOp(content, storyId, columnWidths),
-  );
-  if (!tableOutcome.applied || !tableOutcome.createdId) {
-    // RUNTIME FALLBACK: a host whose wire predates insertTable rejects the
-    // op — degrade to the spec §2.2 tab-text pour into the story we already
-    // resolved (the frame + binding stand; rules are not retrofittable
-    // without the table). Honest, logged, never silent.
-    host.log.warn(
-      "lower: insertTable rejected — falling back to the tab-text pour",
-      tableOutcome,
-    );
-    const text = joinText(content);
-    if (text.length > 0) {
-      const pour = await host.document.mutate({
-        op: "insertText",
-        args: { storyId, offset: 0, text },
-      });
-      if (!pour.applied) {
-        host.log.warn("lower: fallback text pour rejected", pour);
-      }
-    }
-    await host.selection.set([outcome.createdId]);
-    return frameId;
-  }
-  const tableId = tableIdOf(tableOutcome.createdId);
-
-  // Phase 3 — the content, one batch (see pourCellContent), its data bars,
-  // the binding re-stamped with the table record.
-  const { barIds } = await pourCellContent(
-    host,
-    content,
-    storyId,
-    tableId,
-    [
-      tableBindingStamp(
-        frameId,
-        sheetName,
-        range,
-        contentVersion,
-        storyId,
-        tableId,
-        content,
-        columnWidths,
-      ),
-    ],
-    {
-      pageId,
-      origin: [placement.bounds[0], placement.bounds[1]],
-      widths: columnWidths,
-      table: frameId,
-      sheet,
-    },
-  );
-
-  // S-04 — report the resolved native table so the session can address its
-  // cells for "new style from cell". Only the native-table lane reports
-  // (the tab-text fallback has no table to address).
-  opts?.onLowered?.({
-    frameId,
-    storyId,
-    tableId,
-    sheet,
-    range,
-    pageId,
-    content,
-    columnWidths,
-    contentVersion,
-    barIds,
-  });
-
-  await host.selection.set([outcome.createdId]);
-  return frameId;
+  const ids = await lowerAreasToFrames(host, engine, sheet, [{ range, opts }]);
+  return ids?.[0] ?? null;
 }
 
-/** The retained tab-text lane (spec §2.2 degradation): the pure
- *  `lowerToMutations` batch (frame + drawn rules + binding), then the
- *  tab/newline text pour into the resolved story.
- *
- *  The data-bar swatch mints ride INSIDE that phase-1 batch, so the
- *  document's swatches are read first and an already-present colour is
- *  referenced rather than re-created: a duplicate `createSwatch` fails the
- *  whole batch, which here would cost the FRAME, the rules and the binding
- *  — not just a bar's colour. The read is skipped when the region carries
- *  no bars (today's `getRangeLowered` never emits any — Rust's
- *  `lower_range` is not the condfmt lowering — so this normally costs no
- *  extra host round-trip). */
-async function lowerTabTextToFrame(
+/** Write a placed table's binding alone: its view changed, its cells did
+ *  not. */
+export async function stampPlacedView(
   host: BundleHost,
-  content: LoweredContent,
-  placement: { pageId: PageId; bounds: [number, number, number, number] },
-  binding: ReturnType<typeof makeBinding>,
-): Promise<string | null> {
-  const known =
-    (content.databars ?? []).length === 0
-      ? undefined
-      : await readKnownSwatchIds(host);
-  const { batch, text } = lowerToMutations(content, placement, binding, known);
-
-  // Snapshot story ids before the frame insert (see newStoryId).
-  const storiesBefore = await storyIdsSnapshot(host);
-
-  const outcome = await host.document.mutate(batch);
-  if (!outcome.applied || !outcome.createdId) {
-    host.log.warn("lower(tab-text): phase-1 batch rejected", outcome);
-    return null;
-  }
-  const frameId = frameIdOf(outcome.createdId);
-  if (!frameId) {
-    host.log.warn("lower(tab-text): created element is not a frame target");
-    return null;
-  }
-
-  const storyId = await newStoryId(host, storiesBefore);
-  if (!storyId) {
-    host.log.warn(
-      "lower(tab-text): could not resolve the created frame's story; " +
-        "frame placed empty (stories-diff ambiguous)",
-    );
-    await host.selection.set([outcome.createdId]);
-    return frameId;
-  }
-
-  if (text.length > 0) {
-    const pour = await host.document.mutate({
-      op: "insertText",
-      args: { storyId, offset: 0, text },
-    });
-    if (!pour.applied) {
-      host.log.warn("lower(tab-text): phase-2 text pour rejected", pour);
-    }
-  }
-
-  await host.selection.set([outcome.createdId]);
-  return frameId;
-}
-
-// ── Live multi-frame pagination across the host frame chain (Wave 2D,
-// RFI C-2 / S-05; spec §8.2 "the killer feature"). The engine threads a
-// tall range across the chain's content boxes (Rust); this flow reads the
-// real chain via host.document.frameChain, resolves each frame's content
-// box via host.document.elementGeometry, lowers each Page into ITS frame's
-// story, and re-paginates when a content-box reflow event fires (§8.5: a
-// pure transform — move/scale/rotate — never re-paginates; only a
-// resizeFrame does, carried by DocumentChangeEvent.reflow).
-
-/** A resolved chain frame: its raw frame id + content box (frame-content pt,
- *  §8.5 — the geometry door's bounds ARE the content box). */
-export interface ChainFrame {
-  frameId: string;
-  box: FrameBox;
-}
-
-/** Resolve a frame's content box (frame-content pt) from its page geometry.
- *  `elementGeometry` returns `bounds: [top, left, bottom, right]` in
- *  content-box space (§8.5) — exactly the box pagination threads into. */
-function boxOf(bounds: [number, number, number, number]): FrameBox {
-  const [top, left, bottom, right] = bounds;
-  return { widthPt: right - left, heightPt: bottom - top };
-}
-
-/**
- * Read the host frame chain starting from `storyId` and resolve each link's
- * content box (Wave 2D / S-05). Returns the ordered `ChainFrame[]` — the
- * input to pagination. A link with no resolvable geometry is dropped (the
- * caller under-provisioned; pagination tolerates a short chain). Empty when
- * the story threads no frames.
- */
-export async function resolveChain(
-  host: BundleHost,
-  storyId: string,
-): Promise<ChainFrame[]> {
-  const links = await host.document.frameChain(storyId);
-  if (links.length === 0) return [];
-
-  const ids = links.map((l) => ({
-    kind: "textFrame" as const,
-    id: l.frameId,
-  }));
-  const geom = await host.document.elementGeometry(ids);
-  const byId = new Map(geom.map((g) => [idOf(g.id), g.bounds]));
-
-  const chain: ChainFrame[] = [];
-  for (const link of links) {
-    const bounds = byId.get(link.frameId);
-    if (!bounds) continue; // no geometry → drop this link (honest shortfall)
-    chain.push({ frameId: link.frameId, box: boxOf(bounds) });
-  }
-  return chain;
-}
-
-/** The raw id string of an ElementId (textFrame/rectangle carry a string
- *  id; others are out of scope for the chain). */
-function idOf(id: ElementId): string | null {
-  if (id.kind === "textFrame" || id.kind === "rectangle") {
-    return id.id as string;
-  }
-  return null;
-}
-
-/** The story a frame belongs to (Wave 4): the geometry read carries a text
- *  frame's `storyId` — one read. Null when the read fails or names none. */
-export async function storyOfFrame(
-  host: BundleHost,
-  frameId: string,
-): Promise<string | null> {
-  try {
-    const [item] = await host.document.elementGeometry([
-      { kind: "textFrame", id: frameId },
-    ]);
-    return item?.storyId || null;
-  } catch (err) {
-    host.log.debug("storyOfFrame: geometry read failed", err);
-    return null;
-  }
-}
-
-/** The ops of a placed table's in-place refresh (`tableRefreshOps`), by
- *  apply lane: the structure, the changed cells' text, the decor led by the
- *  fill/stroke swatch mints it names, and the cell text styles (their
- *  swatch + character-style mints, then the per-cell applies). Null when
- *  nothing moved — a re-pagination that lands on the same split, an edit
- *  outside this table's range. One swatch read serves every lane (fill and
- *  text swatch ids never collide: their palette ids carry the facet). */
-async function tableRefreshLanes(
-  host: BundleHost,
-  storyId: string,
-  tableId: string,
-  prev: LoweredContent,
-  prevWidths: readonly number[],
-  next: LoweredContent,
-  nextWidths: readonly number[],
-  headerRows = 0,
-): Promise<Mutation[][] | null> {
-  if (
-    JSON.stringify(prev) === JSON.stringify(next) &&
-    JSON.stringify(prevWidths) === JSON.stringify(nextWidths)
-  ) {
-    return null;
-  }
-  const ops = tableRefreshOps(
-    prev,
-    next,
-    storyId,
-    tableId,
-    prevWidths,
-    nextWidths,
-  );
-  const restyle = cellsNeedingRestyle(prev, next);
-  const realign = cellsNeedingRealign(prev, next);
-  const wantsFills = cellFillSwatchOps(next).length > 0;
-  const wantsText = restyle.size > 0 && hasCellCharacterFormats(next);
-  const wantsRotation =
-    needsRotationStyles(next) &&
-    JSON.stringify(prev.styles) !== JSON.stringify(next.styles);
-  const [swatches, cellStyles] = await Promise.all([
-    wantsFills || wantsText
-      ? readKnownSwatchIds(host)
-      : Promise.resolve(undefined),
-    wantsRotation ? readKnownCellStyleIds(host) : Promise.resolve(null),
-  ]);
-  const decor = [
-    ...(wantsFills ? cellFillSwatchOps(next, swatches) : []),
-    ...ops.decor,
-  ];
-  // Engine ADR 1098 — a re-formatted cell has every facet rewritten (its
-  // value or the clear), so a cell that lost its format comes back plain.
-  const style =
-    restyle.size === 0
-      ? []
-      : [
-          ...(wantsText ? cellTextSwatchOps(next, swatches) : []),
-          ...cellCharacterFormatOps(next, storyId, tableId, {
-            cells: restyle,
-            reset: true,
-          }),
-        ];
-  const align =
-    realign.size === 0
-      ? []
-      : cellParagraphFormatOps(next, storyId, tableId, {
-          cells: realign,
-          reset: true,
-        });
-  // Below a host header band: the workbook's row 0 is the table's row
-  // `headerRows` (ops naming no row pass unchanged).
-  const rotation = wantsRotation
-    ? cellRotationOps(next, storyId, tableId, cellStyles)
-    : [];
-  return [ops.structure, ops.text, decor, [...style, ...align, ...rotation]]
-    .filter((l) => l.length > 0)
-    .map((l) => offsetTableRows(l, tableId, headerRows));
-}
-
-/** Apply a placed table's in-place refresh as ONE `mutate` — the lanes of
- *  {@link tableRefreshLanes} plus the caller's `tail` (the binding re-stamp)
- *  in one batch, so the page text and the version it shows are ONE document
- *  undo step (Wave 9: they were four-plus mutates, and a host Cmd-Z took the
- *  binding — and with it the workbook — back a step before the text). A
- *  refused batch rolls back whole; then each lane goes alone, so a style
- *  refusal never costs the cell text. Returns the `mutate` count. */
-async function applyTableRefresh(
-  host: BundleHost,
-  storyId: string,
-  tableId: string,
-  prev: LoweredContent,
-  prevWidths: readonly number[],
-  next: LoweredContent,
-  nextWidths: readonly number[],
-  tail: readonly Mutation[] = [],
-  headerRows = 0,
-): Promise<{ calls: number; tailOutcome: MutationOutcome | null }> {
-  const lanes =
-    (await tableRefreshLanes(
-      host,
-      storyId,
-      tableId,
-      prev,
-      prevWidths,
-      next,
-      nextWidths,
-      headerRows,
-    )) ?? [];
-  const all = [...lanes.flat(), ...tail];
-  if (all.length === 0) return { calls: 0, tailOutcome: null };
-  const r = await host.document.mutate({ op: "batch", args: { ops: all } });
-  if (r.applied) return { calls: 1, tailOutcome: r };
-  host.log.warn("refresh: one-batch refresh rejected — retrying per lane", r);
-  let calls = 1;
-  let tailOutcome: MutationOutcome | null = null;
-  for (const lane of [...lanes, [...tail]]) {
-    if (lane.length === 0) continue;
-    calls += 1;
-    const l = await host.document.mutate({ op: "batch", args: { ops: lane } });
-    if (!l.applied) host.log.warn("refresh: lane rejected", l);
-    if (lane.length === tail.length && lane.every((op, i) => op === tail[i]))
-      tailOutcome = l;
-  }
-  return { calls, tailOutcome };
-}
-
-/** A frame's page and page-local top-left (its content box carried through
- *  its item transform), or null when the geometry read cannot say. */
-async function frameOrigin(
-  host: BundleHost,
-  frameId: string,
-): Promise<{ pageId: PageId; origin: [number, number] } | null> {
-  try {
-    const [g] = await host.document.elementGeometry([
-      { kind: "textFrame", id: frameId },
-    ]);
-    if (!g?.pageId) return null;
-    const [top, left] = g.bounds;
-    const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-    return {
-      pageId: g.pageId,
-      origin: [b * left + d * top + ty, a * left + c * top + tx],
-    };
-  } catch (err) {
-    host.log.warn("refresh: frame geometry read failed", err);
-    return null;
-  }
-}
-
-/**
- * Refresh a placed native table IN PLACE to `next` (Wave 4 — placed tables
- * follow edits). Diffs against the table's recorded content: only changed
- * cells are re-poured, rows/columns reshaped at the tail, removed fills and
- * edges reset — the table is never duplicated. Its data bars (Wave 9) are
- * redrawn where the frame stands now, the old ones deleted in the same
- * batch. Re-stamps the frame's binding with `contentVersion`. One batch,
- * one undo step. Returns the updated record (the new baseline). The
- * workbook's rows are written below `info.headerRows` (a host header band,
- * see {@link refreshBands}), which is left as it is.
- */
-export async function refreshLoweredTable(
-  host: BundleHost,
+  engine: SheetEngine,
   info: LoweredTableInfo,
-  next: LoweredContent,
-  contentVersion: number,
   sheetName: string,
-): Promise<LoweredTableInfo> {
-  const prev = info.content;
-  const prevWidths = info.columnWidths ?? [];
-  const nextWidths = await measureColumnWidths(
-    host,
-    next,
-    sheetSized(info.sizing),
+): Promise<boolean> {
+  if (!info.content) return false;
+  const r = await host.document.mutate(
+    engine.page("stamp", {
+      frameId: info.frameId,
+      storyId: info.storyId,
+      tableId: info.tableId,
+      shown: { content: info.content, widths: info.columnWidths ?? [] },
+      binding: bindingOf(info, sheetName, info.contentVersion ?? 0),
+    }),
   );
-  // The binding re-stamp rides the refresh batch: one undo step.
-  const stamp = tableBindingStamp(
-    info.frameId,
-    sheetName,
-    info.range,
-    contentVersion,
-    info.storyId,
-    info.tableId,
-    next,
-    nextWidths,
-    viewOptionsOf(info),
-  );
-  const oldBars = info.barIds ?? [];
-  // Sheet ADR 530 — the table's shapes on the page are kept as the user
-  // left them; only what the workbook changed is drawn again.
-  const placed =
-    (next.shapes ?? []).length > 0 || (prev?.shapes ?? []).length > 0
-      ? await placedTableShapes(host, info.frameId, info.sheet)
-      : new Map<string, PlacedShape>();
-  let drawn: Mutation[] = [];
-  if (
-    oldBars.length > 0 ||
-    placed.size > 0 ||
-    (next.databars ?? []).length > 0 ||
-    (next.sparklines ?? []).length > 0 ||
-    (next.pictures ?? []).length > 0 ||
-    (next.shapes ?? []).length > 0
-  ) {
-    const at = await frameOrigin(host, info.frameId);
-    if (at)
-      drawn = await barOps(host, next, {
-        ...at,
-        widths: nextWidths,
-        table: info.frameId,
-        sheet: info.sheet,
-        placed,
-      });
-  }
-  const removals: Mutation[] = oldBars.map((id) => ({
-    op: "deleteFrame",
-    args: { frameId: id.id as string },
-  }));
-  const { tailOutcome } = await applyTableRefresh(
-    host,
-    info.storyId,
-    info.tableId,
-    prev ?? next,
-    prev ? prevWidths : nextWidths,
-    next,
-    nextWidths,
-    [...removals, ...drawn, stamp],
-    info.headerRows ?? 0,
-  );
-  // A refused tail left the old bars standing; an applied one replaced them.
-  const barIds = !tailOutcome?.applied
-    ? oldBars
-    : drawn.length > 0
-      ? mintedElements(tailOutcome, isPolygon)
-      : [];
-  return {
-    ...info,
-    content: next,
-    columnWidths: nextWidths,
-    contentVersion,
-    barIds,
-  };
+  return r.applied;
 }
 
-// ── what a placed table shows, kept with the document ─────────────────────
-//
-// A table has no read door for its cells, so a refresh can only diff the
-// page against the content it last poured there. In a session that content
-// is in memory; for a LATER session (a reopened document) it is kept in a
-// container part named by the content hash the frame's binding records,
-// `placements/<hash>.json`. The binding rides the same batch as the content
-// it describes, so whichever version the document shows — after an undo
-// too — the part named by its binding is that content.
+const hasShapes = (content: LoweredContent | undefined) =>
+  (content?.shapes?.length ?? 0) > 0;
 
-/** The part a placed table's shown content is kept in. */
-function placementPart(hash: string): string {
-  return `placements/${hash}.json`;
-}
-
-/** Keep `content` as what a placed table shows (see above). Best effort: a
- *  failed write keeps nothing, and a later session then replaces a stale
- *  table instead of refreshing it. */
-export async function rememberShownContent(
-  host: BundleHost,
-  content: LoweredContent,
-): Promise<void> {
-  try {
-    await host.parts.write(
-      placementPart(contentHash(content)),
-      new TextEncoder().encode(JSON.stringify(content)),
-    );
-  } catch (err) {
-    host.log.warn("placement record write failed", err);
-  }
-}
-
-/** The content a placed table's binding says it shows (`hash`), or null
- *  when it was not kept (placed before records existed) or does not hash
- *  to `hash`. */
-export async function recallShownContent(
-  host: BundleHost,
-  hash: string,
-): Promise<LoweredContent | null> {
-  try {
-    const bytes = await host.parts.read(placementPart(hash));
-    if (!bytes) return null;
-    const content = JSON.parse(
-      new TextDecoder().decode(bytes),
-    ) as LoweredContent;
-    return contentHash(content) === hash ? content : null;
-  } catch (err) {
-    host.log.warn("placement record read failed", err);
-    return null;
-  }
-}
-
-/** Drop the kept content `hash` (no placed table shows it any more). */
-export async function forgetShownContent(
-  host: BundleHost,
-  hash: string,
-): Promise<void> {
-  try {
-    await host.parts.delete(placementPart(hash));
-  } catch (err) {
-    host.log.warn("placement record delete failed", err);
-  }
-}
-
-/** A placed table's row and column counts as the host reports them
- *  (`tableRowCount` counts header, body and footer rows), or null when the
- *  host cannot say. `header` and `footer` are the host's bands
- *  (`tableHeaderRowCount` / `tableFooterRowCount`), present only where the
- *  engine reports them (core v0.71.13 and later; an older engine lists
- *  neither). */
-export async function tableShape(
-  host: BundleHost,
-  storyId: string,
-  tableId: string,
-): Promise<{
-  rows: number;
-  cols: number;
-  header?: number;
-  footer?: number;
-} | null> {
-  let props: Awaited<ReturnType<BundleHost["document"]["elementProperties"]>>;
-  try {
-    props = await host.document.elementProperties({
-      kind: "table",
-      id: { story_id: storyId, table_id: tableId },
-    });
-  } catch (err) {
-    host.log.debug("tableShape: table properties read failed", err);
-    return null;
-  }
-  const count = (path: string): number | null => {
-    const v = props?.entries.find((e) => (e.path as string) === path)?.value;
-    return v?.type === "length" && typeof v.value === "number" ? v.value : null;
-  };
-  const rows = count("tableRowCount");
-  const cols = count("tableColumnCount");
-  if (rows === null || cols === null) return null;
-  const header = count("tableHeaderRowCount");
-  const footer = count("tableFooterRowCount");
-  return header === null || footer === null
-    ? { rows, cols }
-    : { rows, cols, header, footer };
-}
-
-/** Where the workbook's rows sit in a placed table: below the host's
- *  header band (`header` rows) and above its footer band (`footer` rows). */
-export interface TableBands {
-  header: number;
-  footer: number;
-}
-
-/** Whether a placed table can be refreshed IN PLACE from `shown` (the
- *  content last poured into it), and where its rows sit if so.
- *
- *  Where the engine reports the table's header and footer bands (core
- *  v0.71.13), the table can be refreshed when its body (rows outside the
- *  bands) and its columns are exactly `shown`'s: the refresh writes the
- *  body and keeps the bands the host added (`insertHeaderRow`,
- *  `insertFooterRow`). Where it does not (an older engine), only a table
- *  with exactly `shown`'s rows and columns can be, at no offset: the host
- *  reports the row count but not where a band sits, so the workbook's
- *  rows cannot be told apart from the host's, and a refresh by position
- *  would pour the workbook into the band. Null when it cannot be refreshed
- *  in place (rows or columns the host inserted into the body, or a band
- *  on an older engine): replacing it is then the only refresh that writes
- *  nothing into the host's rows. When the host cannot report the shape,
- *  the bands last known (`info.headerRows`) are kept. */
-export async function refreshBands(
-  host: BundleHost,
-  info: LoweredTableInfo,
-  shown: LoweredContent,
-): Promise<TableBands | null> {
-  const shape = await tableShape(host, info.storyId, info.tableId);
-  if (!shape) return { header: info.headerRows ?? 0, footer: 0 };
-  const cols = shape.cols === shown.cols.length;
-  if (shape.header !== undefined && shape.footer !== undefined) {
-    const body = shape.rows - shape.header - shape.footer;
-    if (cols && body === shown.rows.length)
-      return { header: shape.header, footer: shape.footer };
-    host.log.warn(
-      `refresh: the table in frame ${info.frameId} has ${body}×${shape.cols} body cells where ` +
-        `${shown.rows.length}×${shown.cols.length} were placed — rows or columns the host ` +
-        "inserted cannot be located, so the table is replaced",
-    );
-    return null;
-  }
-  if (cols && shape.rows === shown.rows.length) return { header: 0, footer: 0 };
-  host.log.warn(
-    `refresh: the table in frame ${info.frameId} has ${shape.rows}×${shape.cols} cells where ` +
-      `${shown.rows.length}×${shown.cols.length} were placed — rows or columns the host ` +
-      "added cannot be located, so the table is replaced",
-  );
-  return null;
-}
-
-/**
- * Replace a placed table that cannot be refreshed in place: its current
- * content is UNKNOWN (a later session found it stale and no record of what
- * it shows was kept — see `rememberShownContent`), or the host reshaped it
- * (`refreshBands`: rows or columns the host inserted cannot be located, or a
- * band on an engine that does not report bands). There is no read door for
- * a table's cells, so it cannot be diffed: the table is deleted
- * (`deleteTable`) and a fresh one inserted in the same story (the frame
- * stays; the table id, and anything the host added to the table, do not).
- * Should the engine refuse that, the frame is re-placed where it stands.
- * Null when nothing could be placed.
- */
-export async function replaceLoweredTable(
+/** Show `next` in a placed table's frame, as one undo step. A table whose
+ *  content is known is changed cell by cell, below any header band of the
+ *  document's, and keeps its id and what the document gave it; else a new
+ *  one takes its place in the frame. What was drawn with it is drawn again
+ *  where the frame stands now, and its shapes stay as they are (sheet ADR
+ *  530). A refused change is made with a new table, and a refused table
+ *  with a new frame where the old one stood. The table as it is now; null
+ *  when nothing could be placed. */
+export async function refreshLoweredTable(
   host: BundleHost,
   engine: SheetEngine,
   info: LoweredTableInfo,
@@ -2802,672 +531,132 @@ export async function replaceLoweredTable(
   contentVersion: number,
   sheetName: string,
 ): Promise<LoweredTableInfo | null> {
-  const widths = await measureColumnWidths(host, next, sheetSized(info.sizing));
-  const oldBars = (info.barIds ?? []).map((id) => ({
-    op: "deleteFrame" as const,
-    args: { frameId: id.id as string },
-  }));
-  {
-    const r = await host.document.mutate({
-      op: "batch",
-      args: {
-        ops: [
-          ...oldBars,
-          {
-            op: "deleteTable",
-            args: { storyId: info.storyId, tableId: info.tableId },
-          },
-          tableInsertOp(next, info.storyId, widths),
-        ],
+  const { needs, known, metrics } = await readFor(host, engine, [next]);
+  const read = needs[0]!;
+  const art = info.barIds ?? [];
+  const shapes = hasShapes(next) || hasShapes(info.content) || !info.content;
+  const at =
+    read.place || shapes ? await frameAt(host, info.frameId) : undefined;
+  const pageOrigin =
+    at && read.origin ? originOf(await pagesOf(host), at.pageId) : undefined;
+  const { widths, ...batch } = engine.page("refresh", {
+    placed: {
+      frameId: info.frameId,
+      storyId: info.storyId,
+      tableId: info.tableId,
+      sheet: info.sheet,
+      headerRows: info.headerRows,
+      at: at && { ...at, pageOrigin },
+      shown: info.content && {
+        content: info.content,
+        widths: info.columnWidths ?? [],
       },
-    });
-    if (r.applied && r.createdId?.kind === "table") {
-      const tableId = tableIdOf(r.createdId);
-      const at = await frameOrigin(host, info.frameId);
-      // The frame stays, and so do its shapes (sheet ADR 530).
-      const placed = await placedTableShapes(host, info.frameId, info.sheet);
-      const { barIds } = await pourCellContent(
-        host,
-        next,
-        info.storyId,
-        tableId,
-        [
-          tableBindingStamp(
-            info.frameId,
-            sheetName,
-            info.range,
-            contentVersion,
-            info.storyId,
-            tableId,
-            next,
-            widths,
-            viewOptionsOf(info),
-          ),
-        ],
-        at
-          ? { ...at, widths, table: info.frameId, sheet: info.sheet, placed }
-          : undefined,
-      );
-      // A fresh table: no band of the host's above its rows.
-      return {
-        ...info,
-        tableId,
-        content: next,
-        columnWidths: widths,
-        contentVersion,
-        barIds,
-        headerRows: undefined,
-      };
-    }
-    host.log.warn("replace: deleteTable + insertTable rejected", r);
-  }
-  // Refused: re-place the frame where it stands (its page-space box).
-  let geom: Awaited<ReturnType<BundleHost["document"]["elementGeometry"]>>;
-  try {
-    geom = await host.document.elementGeometry([
-      { kind: "textFrame", id: info.frameId },
-    ]);
-  } catch (err) {
-    host.log.warn("replace: frame geometry read failed", err);
-    return null;
-  }
-  const g = geom[0];
-  if (!g?.pageId) return null;
-  const [top, left, bottom, right] = g.bounds;
-  const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
-  const at = { left: a * left + c * top + tx, top: b * left + d * top + ty };
-  const del = await host.document.mutate({
-    op: "batch",
-    args: {
-      ops: [...oldBars, { op: "deleteFrame", args: { frameId: info.frameId } }],
+      art: art.map((e) => e.id as string),
+      stamped: shapes
+        ? (await stampedItems(host)).map(({ element, value }) => ({
+            element,
+            value,
+          }))
+        : [],
     },
+    next,
+    metrics: metrics[0]!,
+    binding: bindingOf(info, sheetName, contentVersion),
+    known,
   });
-  if (!del.applied) {
-    host.log.warn("replace: removing the stale frame was rejected", del);
-    return null;
+  const done = await applyBatch(host, batch, "refresh");
+  if (done) {
+    const table = done.minted?.find((m) => m.element.kind === "table")?.element;
+    return {
+      ...info,
+      ...(info.content ? {} : { headerRows: undefined }),
+      ...(!info.content && table?.kind === "table"
+        ? { tableId: table.id.table_id }
+        : {}),
+      content: next,
+      columnWidths: widths,
+      contentVersion,
+      barIds: drawnWith(done.minted),
+    };
   }
+  if (info.content)
+    return refreshLoweredTable(
+      host,
+      engine,
+      { ...info, content: undefined },
+      next,
+      contentVersion,
+      sheetName,
+    );
+  const stands = await outlineOf(host, [
+    { kind: "textFrame", id: info.frameId },
+  ]);
+  if (!stands) return null;
   let placed: LoweredTableInfo | null = null;
-  await lowerSelectionToFrame(host, engine, info.sheet, info.range, {
+  const opts: LowerLaneOptions = {
     content: next,
     contentVersion,
-    placement: {
-      pageId: g.pageId,
-      bounds: [
-        at.top,
-        at.left,
-        at.top + (bottom - top),
-        at.left + (right - left),
-      ],
-    },
+    placement: stands,
     select: false,
+    sizing: info.sizing,
+    view: info.view,
+    print: info.print,
+    boxPt: info.boxPt,
     onLowered: (p) => {
-      // The re-placed frame keeps the window it showed; its next refresh
-      // stamps the view back into the binding.
-      placed = {
-        ...p,
-        ...(info.view ? { view: info.view } : {}),
-        ...(info.print ? { print: info.print } : {}),
-        ...(info.sizing ? { sizing: info.sizing } : {}),
-        ...(info.boxPt ? { boxPt: info.boxPt } : {}),
-      };
+      placed = p;
     },
-  });
+  };
+  await lowerAreasToFrames(
+    host,
+    engine,
+    info.sheet,
+    [{ range: info.range, opts }],
+    undefined,
+    [
+      {
+        op: "deleteItems",
+        args: { items: [...art, { kind: "textFrame", id: info.frameId }] },
+      },
+    ],
+  );
   return placed;
 }
 
-/** One table a chain placement owns: the table id and what it shows. A
- *  `blank` table belongs to a frame the last pagination did not need, where
- *  the engine refused to delete it: it is emptied, kept, and reused when the
- *  range needs more frames again. */
-export interface ChainTable {
-  tableId: string;
-  content: LoweredContent;
-  widths: number[];
-  blank: boolean;
-  /** A table a later session found whose recorded content is not what the
-   *  workbook paginates to now (ADR 522 amendment): the next pass deletes it
-   *  and paginates afresh, since what it shows is unknown. */
-  stale?: boolean;
-}
-
-/** The result of a chain pagination pass. */
-export interface ChainLowerResult {
-  /** The story whose chain was paginated. */
-  storyId: string;
-  /** The resolved chain frames (in order). */
-  chain: ChainFrame[];
-  /** The pages the engine produced (one per filled frame). */
-  pages: Page[];
-  /** The tableId lowered into each page's frame (null where the table was
-   *  rejected). */
-  tableIds: (string | null)[];
-  /** Every table this placement owns, in story order (the baseline the
-   *  next pass refreshes from — see `subscribeChainReflow`'s `from`). */
-  tables: ChainTable[];
-  /** The chain record the page carries for this placement (its JSON, with
-   *  the frame it rides): a pass re-stamps it only when it changed. */
-  recordKey?: string;
-}
-
-/** Pagination options (forwarded to the engine). */
-export interface ChainOptions {
-  /** The bound sheet's name, for the chain's record (read from the engine
-   *  when absent). */
-  sheetName?: string;
-  repeatedHeaderRows?: number;
-  continuedMarker?: boolean;
-  keepRowsTogether?: [number, number][];
-}
-
-/** The content an unused chain table is reshaped to: one empty row. */
-function blankContent(like: LoweredContent): LoweredContent {
-  return {
-    cols: like.cols,
-    rows: [{ index: 0, heightPt: 1, cells: [] }],
-    rules: { h: [], v: [] },
-    merges: [],
-    styles: like.styles,
-  };
-}
-
-/** Delete `tables` from `storyId` in one batch (`deleteTable`). False when
- *  the engine refused the batch — the caller then empties the tables
- *  instead. */
-async function deleteTables(
+/** Engine ADR 1096 — write the live presets of the shapes on the page into
+ *  the workbook's drawings, so an adjust handle moved on the page reaches the
+ *  saved file. How many shapes changed. Call before `saveXlsx`. */
+export async function writeShapePresets(
   host: BundleHost,
-  storyId: string,
-  tables: readonly ChainTable[],
-): Promise<boolean> {
-  const r = await host.document.mutate({
-    op: "batch",
-    args: {
-      ops: tables.map((t) => ({
-        op: "deleteTable",
-        args: { storyId, tableId: t.tableId },
-      })),
-    },
-  });
-  if (r.applied) return true;
-  host.log.warn("chain-lower: deleteTable rejected", r);
-  return false;
-}
-
-/** The within-batch handle prefix of a chain's tables (`c0`, `c1`, …). */
-const CHAIN_TABLE_HANDLE = "c";
-
-/** A batch's ops with every repeated document-resource mint (a swatch or
- *  style that two of its tables both ask for, at the same content-addressed
- *  id) and its repeated property sets kept once: core refuses a second
- *  mint of an id, and the refusal would fail the whole batch. */
-function oneMintEach(ops: readonly Mutation[]): Mutation[] {
-  const seen = new Set<string>();
-  return ops.filter((op) => {
-    if (!op.op.startsWith("create") && op.op !== "setStyleProperty")
-      return true;
-    const key = JSON.stringify(op);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-/**
- * A chain's first pagination as ONE `mutate` (protocol 66, plan G4): every
- * page's table appended to the chain's story, its cells poured and styled
- * through the table's in-batch handle. One undo step for the placement. Null
- * when the host refused the batch (nothing landed; the caller places table
- * by table) or the reply does not name every table.
- */
-async function paginateInOneCall(
-  host: BundleHost,
-  storyId: string,
-  pages: readonly Page[],
-): Promise<ChainTable[] | null> {
-  const ops: Mutation[] = [];
-  const styles: Mutation[] = [];
-  const widths: number[][] = [];
-  for (const [i, page] of pages.entries()) {
-    const w = await measureColumnWidths(host, page.content);
-    widths.push(w);
-    const handle = `${CHAIN_TABLE_HANDLE}${i}`;
-    const content = await tableContentOps(
-      host,
-      page.content,
-      storyId,
-      `$h:${handle}`,
-    );
-    ops.push(pageTableMutations(page, storyId, w).insert, {
-      op: "bindCreated",
-      args: { handle },
-    });
-    append(ops, content.ops);
-    append(styles, content.styleOps);
-  }
-  const r = await host.document.mutate({
-    op: "batch",
-    args: { ops: oneMintEach([...ops, ...styles]) },
-  });
-  if (!r.applied) {
-    host.log.debug("chain-lower: one-call pagination refused", r);
-    return null;
-  }
-  const minted = r.minted ?? [];
-  const byHandle = pages.map(
-    (_, i) =>
-      minted.find((m) => m.handle === `${CHAIN_TABLE_HANDLE}${i}`)?.element ??
-      minted.filter((m) => m.element.kind === "table")[i]?.element,
+  engine: SheetEngine,
+): Promise<number> {
+  if (!engine.setShapePreset) return 0;
+  const items = await Promise.all(
+    (await stampedItems(host))
+      // A shape's first item carries its preset.
+      .filter(({ value }) => /"shape":.*"item":0\b/.test(value))
+      .map(async ({ element, value }) => {
+        const props = await host.document
+          .elementProperties(element)
+          .catch(() => null);
+        const preset = props?.entries.find(
+          (e) => e.path === "frameShapePreset",
+        )?.value;
+        return {
+          value,
+          preset: preset?.type === "text" ? (preset.value ?? "") : "",
+        };
+      }),
   );
-  if (byHandle.some((e) => e?.kind !== "table")) {
-    // Applied — the tables stand — but the reply does not name them all.
-    host.log.warn(
-      "chain-lower: one-call pagination applied without naming its tables",
-      r,
-    );
-  }
-  return pages.map((page, i) => {
-    const e = byHandle[i];
-    return {
-      tableId: e?.kind === "table" ? e.id.table_id : "",
-      content: page.content,
-      widths: widths[i]!,
-      blank: false,
-    };
-  });
-}
-
-/**
- * One pagination pass over a chain (Wave 2D / S-05; Wave 4 replace). Asks
- * the engine to paginate the range into the chain's content boxes (all
- * threading math in Rust), then for page i: REFRESHES the placement's i-th
- * table in place when it has one, else appends a new table (insertTable
- * appends to the story, so story order = page order). Tables the pass no
- * longer needs are deleted (`deleteTable`), else emptied. All pages go into the
- * CHAIN'S story — threaded frames share one story.
- */
-/** The pages `range` paginates to in `boxes` (all threading math in Rust).
- *  Plan G4 — several ranges (a print area of several areas) paginate in
- *  sequence, each range's tables after the one before in the story. */
-function paginatePages(
-  engine: SheetEngine,
-  sheet: number,
-  range: string | readonly string[],
-  boxes: FrameBox[],
-  opts?: ChainOptions,
-): Page[] {
-  const paginateOpts = {
-    repeatedHeaderRows: opts?.repeatedHeaderRows,
-    continuedMarker: opts?.continuedMarker,
-    keepRowsTogether: opts?.keepRowsTogether,
-  };
-  if (typeof range === "string")
-    return engine.paginate(sheet, range, boxes, paginateOpts);
-  if (range.length === 1)
-    return engine.paginate(sheet, range[0]!, boxes, paginateOpts);
-  if (engine.paginateAreas)
-    return engine.paginateAreas(sheet, [...range], boxes, paginateOpts);
-  throw new Error("engine wasm predates paginate_areas");
-}
-
-/** The chain record a pass leaves (ADR 522 amendment): the key it is
- *  compared by (with the frame it rides) and the write that stamps it on
- *  the chain's first frame. Null when a table has no id. */
-function chainRecordStamp(
-  sheetName: () => string,
-  range: string | readonly string[],
-  chain: readonly ChainFrame[],
-  tables: readonly ChainTable[],
-  opts: ChainOptions | undefined,
-): { key: string; op: () => Mutation } | null {
-  const head = chain[0]?.frameId;
-  if (!head || tables.some((t) => t.tableId === "")) return null;
-  const areas = typeof range === "string" ? [range] : [...range];
-  const record: ChainRecord = {
-    ...(areas.length > 1 ? { areas } : {}),
-    repeatHeaderRows: opts?.repeatedHeaderRows ?? 0,
-    tables: tables.map((t) => ({
-      tableId: t.tableId,
-      hash: contentHash(t.content),
-      widths: [...t.widths],
-    })),
-  };
-  // The sheet's name is part of the key: a renamed sheet re-stamps the
-  // record (a later session finds the chain by that name).
-  return {
-    key: `${head} ${sheetName()} ${JSON.stringify(record)}`,
-    op: () => ({
-      op: "setPluginMetadata",
-      args: {
-        elementId: { kind: "textFrame", id: head },
-        key: BINDING_KEY,
-        value: JSON.stringify(
-          makeBinding(sheetName(), areas[0] ?? "", 0, undefined, {
-            chain: record,
-          }),
-        ),
-      },
-    }),
-  };
-}
-
-/**
- * ADR 522 amendment — record a paginated chain on its first frame: the
- * source (sheet, range or areas), the repeated rows and the tables the pass
- * left in story order (id, content hash, widths), so a reopened document
- * finds the chain again and keeps it live. A pass that refreshes its tables
- * in place carries the record in its last table's batch; any other pass
- * writes it INTO its last undo step (`mutate(…, { amend })`). Only a record
- * that changed is written. Returns the record now on the page.
- */
-async function stampChainRecord(
-  host: BundleHost,
-  stamp: ReturnType<typeof chainRecordStamp>,
-  seq: number | undefined,
-  prevKey: string | undefined,
-): Promise<string | undefined> {
-  if (!stamp || stamp.key === prevKey) return prevKey;
-  if (seq === undefined) {
-    // The pass wrote nothing, yet the record changed: only the sheet's
-    // name can (a rename). That write is the page's refresh of the rename,
-    // in the step its host writes into (the rename's, sheet ADR 534).
-    if (prevKey === undefined) return prevKey;
-    const r = await host.document.mutate(stamp.op());
-    if (!r.applied) {
-      host.log.debug(
-        "chain-lower: the renamed chain record was not stamped",
-        r,
-      );
-      return prevKey;
+  let changed = 0;
+  const done = new Set<string>();
+  for (const w of engine.page("presetWrites", { items })) {
+    if (done.has(w.id)) continue;
+    done.add(w.id);
+    try {
+      if (engine.setShapePreset(w.id, w.name, w.adjusts)) changed += 1;
+    } catch (err) {
+      host.log.warn(`shape presets: ${w.id} not written`, err);
     }
-    return stamp.key;
   }
-  // The stamp joins the pass's last write (engine ADR 1004), so it costs
-  // no undo step of its own.
-  const r = await host.document.mutate(stamp.op(), { amend: seq });
-  if (!r.applied) {
-    host.log.debug("chain-lower: the chain record was not stamped", r);
-    return prevKey;
-  }
-  return stamp.key;
-}
-
-export async function paginatePass(
-  host: BundleHost,
-  engine: SheetEngine,
-  sheet: number,
-  range: string | readonly string[],
-  storyId: string,
-  chain: ChainFrame[],
-  owned: ChainTable[],
-  opts?: ChainOptions,
-  prevKey?: string,
-): Promise<ChainLowerResult> {
-  let name: string | undefined = opts?.sheetName;
-  const sheetName = () =>
-    (name ??=
-      engine.listSheets().find((x) => x.id === sheet)?.name ?? String(sheet));
-  const tracked = seqTracking(host);
-  const result = await paginateWrites(
-    tracked.host,
-    engine,
-    sheet,
-    range,
-    storyId,
-    chain,
-    owned,
-    opts,
-    (tables) => {
-      const stamp = chainRecordStamp(sheetName, range, chain, tables, opts);
-      return stamp && stamp.key !== prevKey ? stamp : null;
-    },
-  );
-  const recordKey =
-    result.recordKey ??
-    (await stampChainRecord(
-      host,
-      chainRecordStamp(sheetName, range, result.chain, result.tables, opts),
-      tracked.last(),
-      prevKey,
-    ));
-  return recordKey ? { ...result, recordKey } : result;
-}
-
-/** One pass's writes ({@link paginatePass}). */
-async function paginateWrites(
-  host: BundleHost,
-  engine: SheetEngine,
-  sheet: number,
-  range: string | readonly string[],
-  storyId: string,
-  chain: ChainFrame[],
-  owned: ChainTable[],
-  opts?: ChainOptions,
-  /** The record stamp of a pass that leaves `tables` (null: unchanged). */
-  recordOf?: (
-    tables: readonly ChainTable[],
-  ) => ReturnType<typeof chainRecordStamp>,
-): Promise<ChainLowerResult> {
-  const boxes = chain.map((c) => c.box);
-  const pages = paginatePages(engine, sheet, range, boxes, opts);
-  if (owned.some((t) => t.stale)) {
-    // What the tables a later session found show is unknown: they go, and
-    // the range paginates afresh (should the engine refuse the delete, the
-    // new tables still land; the old ones stay as they are).
-    if (!(await deleteTables(host, storyId, owned)))
-      host.log.warn(
-        "chain-lower: the chain's earlier tables could not be deleted",
-      );
-    owned = [];
-  }
-  if (owned.length === 0 && pages.length > 0) {
-    const one = await paginateInOneCall(host, storyId, pages);
-    if (one)
-      return {
-        storyId,
-        chain,
-        pages,
-        tableIds: one.map((t) => t.tableId),
-        tables: one,
-      };
-  }
-  const tables: ChainTable[] = [];
-  const tableIds: (string | null)[] = [];
-  const measured: number[][] = [];
-  for (const page of pages)
-    measured.push(await measureColumnWidths(host, page.content));
-  // Every page refreshes a table it already has (a reflow, an edit): the
-  // chain's record is known before anything is written, and rides the
-  // batch of the last table that changes — no write of its own.
-  let tail: { at: number; op: Mutation; key: string } | null = null;
-  if (recordOf && owned.length === pages.length && pages.length > 0) {
-    const same = (i: number) =>
-      JSON.stringify(owned[i]!.content) === JSON.stringify(pages[i]!.content) &&
-      JSON.stringify(owned[i]!.widths) === JSON.stringify(measured[i]);
-    let at = -1;
-    for (let i = 0; i < pages.length; i++) if (!same(i)) at = i;
-    const stamp =
-      at >= 0
-        ? recordOf(
-            pages.map((p, i) => ({
-              tableId: owned[i]!.tableId,
-              content: p.content,
-              widths: measured[i]!,
-              blank: false,
-            })),
-          )
-        : null;
-    if (stamp) tail = { at, op: stamp.op(), key: stamp.key };
-  }
-  for (const [i, page] of pages.entries()) {
-    const widths = measured[i]!;
-    const prev = owned[i];
-    if (prev) {
-      await applyTableRefresh(
-        host,
-        storyId,
-        prev.tableId,
-        prev.content,
-        prev.widths,
-        page.content,
-        widths,
-        tail?.at === i ? [tail.op] : [],
-      );
-      tables.push({
-        tableId: prev.tableId,
-        content: page.content,
-        widths,
-        blank: false,
-      });
-      tableIds.push(prev.tableId);
-      continue;
-    }
-    const ops = pageTableMutations(page, storyId, widths);
-    const outcome = await host.document.mutate(ops.insert);
-    if (!outcome.applied || !outcome.createdId) {
-      host.log.warn("chain-lower: insertTable rejected", outcome);
-      tableIds.push(null);
-      continue;
-    }
-    const tableId = tableIdOf(outcome.createdId);
-    await pourCellContent(host, page.content, storyId, tableId);
-    tables.push({ tableId, content: page.content, widths, blank: false });
-    tableIds.push(tableId);
-  }
-  // Tables the range no longer needs: DELETED (`deleteTable`); should the
-  // engine refuse, emptied and kept for reuse.
-  const spare = owned.slice(pages.length);
-  if (spare.length > 0 && (await deleteTables(host, storyId, spare))) {
-    return { storyId, chain, pages, tableIds, tables };
-  }
-  if (spare.some((t) => !t.blank)) {
-    host.log.warn(
-      `chain-lower: ${spare.length} table(s) no longer needed were emptied — ` +
-        "this editor version cannot delete tables",
-    );
-  }
-  for (const t of spare) {
-    if (t.blank) {
-      tables.push(t);
-      continue;
-    }
-    const blank = blankContent(t.content);
-    await applyTableRefresh(
-      host,
-      storyId,
-      t.tableId,
-      t.content,
-      t.widths,
-      blank,
-      t.widths,
-    );
-    tables.push({ ...t, content: blank, blank: true });
-  }
-  return {
-    storyId,
-    chain,
-    pages,
-    tableIds,
-    tables,
-    ...(tail ? { recordKey: tail.key } : {}),
-  };
-}
-
-/**
- * Lower `sheet`/`range` ACROSS a host frame chain with live pagination
- * (Wave 2D, RFI C-2 / S-05; spec §8.2). Reads the real chain via
- * `host.document.frameChain(storyId)`, resolves each frame's content box via
- * `host.document.elementGeometry`, asks the engine to paginate the range into
- * those boxes (all threading math in Rust), and lowers each resulting `Page`
- * as a native table into the chain's story. Returns the pass result, or null
- * when no chain resolves.
- *
- * `chainStoryId` selects the chain (the story the threaded frames share).
- * The caller may supply a ready `chain` (the frames + boxes) to bypass the
- * host reads — same downstream lowering.
- */
-export async function lowerPaginatedToChain(
-  host: BundleHost,
-  engine: SheetEngine,
-  sheet: number,
-  range: string | readonly string[],
-  chainStoryId: string,
-  opts?: ChainOptions & { chain?: ChainFrame[] },
-): Promise<ChainLowerResult | null> {
-  const chain = opts?.chain ?? (await resolveChain(host, chainStoryId));
-  if (chain.length === 0) {
-    host.log.warn(`chain-lower: story ${chainStoryId} threads no frames`);
-    return null;
-  }
-  return paginatePass(
-    host,
-    engine,
-    sheet,
-    range,
-    chainStoryId,
-    chain,
-    [],
-    opts,
-  );
-}
-
-/**
- * ADR 522 amendment — a chain an earlier session paginated, found again by
- * the record on its first frame: the chain's frames now, and the tables the
- * record names as the baseline the next pass refreshes from. When every
- * recorded table's hash is what the workbook paginates to now, each one's
- * content is that page; otherwise the tables are marked stale and the next
- * pass replaces them. Null when the story threads no frames. Reads only.
- */
-export async function adoptChain(
-  host: BundleHost,
-  engine: SheetEngine,
-  sheet: number,
-  range: string | readonly string[],
-  storyId: string,
-  record: ChainRecord,
-  /** The sheet name the record was stamped with (the binding's). */
-  sheetName: string,
-): Promise<ChainLowerResult | null> {
-  const chain = await resolveChain(host, storyId);
-  if (chain.length === 0) return null;
-  let pages: Page[] = [];
-  try {
-    pages = paginatePages(
-      engine,
-      sheet,
-      range,
-      chain.map((c) => c.box),
-      { repeatedHeaderRows: record.repeatHeaderRows },
-    );
-  } catch (err) {
-    host.log.debug("chain rediscovery: pagination failed", err);
-  }
-  const current =
-    record.tables.length === pages.length &&
-    record.tables.every((t, i) => t.hash === contentHash(pages[i]!.content));
-  const empty: LoweredContent = {
-    cols: [],
-    rows: [],
-    rules: { h: [], v: [] },
-    merges: [],
-  };
-  const tables: ChainTable[] = record.tables.map((t, i) => ({
-    tableId: t.tableId,
-    content: current ? pages[i]!.content : empty,
-    widths: [...t.widths],
-    blank: false,
-    ...(current ? {} : { stale: true }),
-  }));
-  const areas = typeof range === "string" ? [range] : [...range];
-  return {
-    storyId,
-    chain,
-    pages,
-    tableIds: tables.map((t) => t.tableId),
-    tables,
-    recordKey: `${chain[0]!.frameId} ${sheetName} ${JSON.stringify({
-      ...(areas.length > 1 ? { areas } : {}),
-      repeatHeaderRows: record.repeatHeaderRows,
-      tables: record.tables,
-    })}`,
-  };
+  return changed;
 }

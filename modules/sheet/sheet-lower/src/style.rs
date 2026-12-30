@@ -130,23 +130,23 @@ pub const INDENT_LEVEL_PT: f64 = 6.75;
 
 /// A pattern fill as surfaces draw it (W2.2): the xlsx pattern name and its
 /// two colours (`#RRGGBB`, `None` = automatic) with their document swatches.
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FillPattern {
     pub pattern: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fg_rgb: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bg_rgb: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fg_swatch: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bg_swatch: Option<String>,
 }
 
 /// A gradient fill (W2.2): `"linear"` at `degree`, or `"path"` from the
 /// inner rectangle `left`/`right`/`top`/`bottom` (fractions of the cell).
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FillGradient {
     pub kind: String,
@@ -159,26 +159,26 @@ pub struct FillGradient {
 }
 
 /// One resolved gradient stop.
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FillGradientStop {
     pub position: f64,
     pub rgb: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub swatch: Option<String>,
 }
 
 /// One border edge's line (Wave 6): the xlsx style name (`thin`, `medium`,
 /// `thick`, `dashed`, `dotted`, `double`, `hair`, …), its weight in points
 /// (the style's nominal stroke) and its colour (`#RRGGBB`, `None` = auto).
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BorderLine {
     pub style: String,
     pub weight_pt: f64,
     pub rgb: Option<String>,
     /// The document swatch the line colour names (W2.2).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub swatch: Option<String>,
 }
 
@@ -198,22 +198,22 @@ impl BorderLine {
 }
 
 /// The four edges' [`BorderLine`]s.
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BorderLines {
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub top: Option<BorderLine>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub right: Option<BorderLine>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bottom: Option<BorderLine>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left: Option<BorderLine>,
     /// The diagonal from the bottom-left to the top-right corner (W2.2).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagonal_up: Option<BorderLine>,
     /// The diagonal from the top-left to the bottom-right corner (W2.2).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diagonal_down: Option<BorderLine>,
 }
 

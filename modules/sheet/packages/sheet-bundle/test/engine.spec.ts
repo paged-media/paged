@@ -143,6 +143,19 @@ function fakeWasm() {
       });
       return scene;
     },
+    page(request) {
+      calls.push({ method: "page", args: [JSON.parse(request)] });
+      return '[{"path":"characterFontSize"}]';
+    },
+    placed_range(sheet, what) {
+      calls.push({ method: "placed_range", args: [sheet, what] });
+      return lowered;
+    },
+    placed_window(sheet, window) {
+      calls.push({ method: "placed_window", args: [sheet, window] });
+      return { content: lowered, range: "A1", starts: [] };
+    },
+    first_rows: () => null,
     get_frame_window(sheet, spec) {
       calls.push({ method: "get_frame_window", args: [sheet, spec] });
       return stubFrameWindow(sheet, spec);

@@ -35,7 +35,7 @@ describe.skipIf(!built)(
       const vp = top.viewport;
       expect(vp.frozenRows).toBe(1);
       expect(vp.rowIndices?.[0]).toBe(0);
-      const page = e.getRangePage!(0, "A1:D6", { includeGridRules: true });
+      const page = e.placedRange(0, { range: "A1:D6" });
       expect(top.styles).toEqual(page.styles);
       for (const cell of top.cells) {
         const pc = page.rows[cell.row].cells[cell.col];

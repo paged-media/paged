@@ -20,7 +20,7 @@
 // sheet engine built with the `perf-counters` feature, which exports the
 // calc engine's work counters. Opt-in — `PERF_ENGINE=1` with the artifact
 // built — and trended, never budgeted here (CI does not build it; the
-// engine's counts are pinned in Rust, sheet-calc/sheet-js perf_budgets).
+// engine's counts are pinned in Rust, sheet-calc/sheet-file perf_budgets).
 //
 // Kept free of `src/` imports: the spec's `vi.mock` of src/engine loads
 // this while that module is being mocked.

@@ -38,11 +38,9 @@ sheet-grid = { path = "../sheet-grid" }
 # corpus chart fixture into ChartModel and projects it through the pure
 # `sheet_chart::generate` geometry IR.
 sheet-chart = { path = "../sheet-chart" }
-# sheet-js exposes the rlib `core::SheetSession` (plain Rust); the native
-# js_surface test drives the full load→recalc→set→save→lower loop through it.
-# (sheet-js's wasm `#[wasm_bindgen]` shim compiles only for wasm32; the native
-# logic is the SheetSession this dep reaches — TEST-ONLY, never a ship dep.)
-sheet-js = { path = "../sheet-js" }
+# The workbook session: the js_surface test drives the full load, recalculate,
+# set, save and lower loop through it.
+sheet-file = { path = "../sheet-file" }
 serde.workspace = true
 serde_norway.workspace = true
 serde_json.workspace = true

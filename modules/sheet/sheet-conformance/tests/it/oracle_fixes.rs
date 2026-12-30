@@ -24,7 +24,7 @@
 //! fixed (the oracle lanes themselves pin the agreement counts; these pin
 //! the mechanism in a form that names it).
 
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

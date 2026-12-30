@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use sheet_chart::ChartKind;
-use sheet_js::core::SheetSession;
+use sheet_file::session::SheetSession;
 use sheet_xlsx::XlsxDocument;
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {

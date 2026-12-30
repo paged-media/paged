@@ -17,23 +17,11 @@ import { fnv1a32Hex } from "@paged-media/helpers";
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The frame-binding envelope — what makes a frame a SHEET frame: a small
-// JSON payload attached as this plugin's own page-item metadata (spec
-// §8.2: "a sheet frame binds (sheet, range, view options)"). It rides
-// the protocol-v33 plugin-metadata carrier, which round-trips IDML as a
-// Properties/Label KeyValuePair (host.ts `setMetadata` doc), so the
-// binding survives a round-trip through InDesign even with the plugin
-// absent. S-08: this small envelope is the ONLY thing persisted; the
-// workbook bytes themselves stay in memory (the panel says so).
-//
-// KEY SHAPE (verified against the plugin-api contract): the host derives
-// the metadata namespace from the plugin id — `host.document.setMetadata`
-// keys implicitly off `x-paged:<manifest id>` and a bundle can only see/
-// write its OWN namespace (host.ts §DocumentSurface). The lower-level
-// `setPluginMetadata` MUTATION (the batch path the two-phase lower uses)
-// takes an explicit `key`, which the host gate verifies equals this
-// plugin's own namespace (see plugin-web insert.ts). So BINDING_KEY here
-// MUST equal that derived key: `x-paged:media.paged.sheet`.
+// The binding: what makes a frame a SHEET frame. A small JSON envelope on the
+// item under this plugin's metadata key (spec §8.2), which round-trips IDML
+// as a label, so it survives a pass through InDesign without the plugin. The
+// page modules write it (`sheet_file::page::binding`, sheet ADR 537); this
+// reads it back, the two held together by `test/binding-corpus.json`.
 
 /** This plugin's metadata namespace — MUST equal the host's derived key
  *  (`x-paged:<manifest.id>`, id `media.paged.sheet`). The host gate
@@ -148,24 +136,10 @@ export interface ChainRecord {
   tables: ChainTableRecord[];
 }
 
-/** The full envelope as it sits on the page item: a versioned wrapper
- *  around the binding data. Shape matches PluginMetadataEnvelope's
- *  `{ v, data }` (host.ts) so it serialises straight through
- *  `setMetadata` / `setPluginMetadata`. */
+/** The envelope on the page item. */
 export interface Binding {
   v: typeof BINDING_VERSION;
   data: BindingData;
-}
-
-/** The v2 fields a caller may set; the rest default. */
-export interface BindingViewOptions {
-  view?: Partial<FrameView>;
-  print?: Partial<FramePrint>;
-  freeze?: { rows: number; cols: number };
-  sizing?: FrameSizing;
-  box?: [number, number, number, number];
-  art?: [number, number, number, number];
-  chain?: ChainRecord;
 }
 
 /** The top-left cell of an A1 range (`"B2:D9"` -> `"B2"`, `"C3"` -> `"C3"`),
@@ -177,63 +151,6 @@ export function rangeTopLeft(range: string): string {
 }
 
 export { cellOfA1 } from "./a1";
-
-/** Build a binding envelope from its parts (pure constructor). The view
- *  starts at the range's top-left, unlocked; nothing extra is printed; the
- *  sizing stays `"fit"` unless asked. */
-export function makeBinding(
-  sheet: string,
-  range: string,
-  contentVersion: number,
-  table?: TableRecord,
-  options: BindingViewOptions = {},
-): Binding {
-  const data: BindingData = {
-    sheet,
-    range,
-    contentVersion,
-    ...(table ? { table } : {}),
-    view: {
-      topLeft: options.view?.topLeft ?? rangeTopLeft(range),
-      lock: options.view?.lock ?? false,
-    },
-    print: {
-      headings: options.print?.headings ?? false,
-      gridlines: options.print?.gridlines ?? false,
-    },
-    ...(options.freeze ? { freeze: { ...options.freeze } } : {}),
-    sizing: options.sizing ?? "fit",
-    ...(options.box ? { box: [...options.box] } : {}),
-    ...(options.art ? { art: [...options.art] } : {}),
-    ...(options.chain ? { chain: copyChain(options.chain) } : {}),
-  };
-  return { v: BINDING_VERSION, data };
-}
-
-/** The same binding with some v2 fields changed (pure). */
-export function withView(
-  binding: Binding,
-  options: BindingViewOptions,
-): Binding {
-  const d = binding.data;
-  return makeBinding(d.sheet, d.range, d.contentVersion, d.table, {
-    view: { ...d.view, ...options.view },
-    print: { ...d.print, ...options.print },
-    freeze: options.freeze ?? d.freeze,
-    sizing: options.sizing ?? d.sizing,
-    box: options.box ?? d.box,
-    art: options.art ?? d.art,
-    chain: options.chain ?? d.chain,
-  });
-}
-
-function copyChain(c: ChainRecord): ChainRecord {
-  return {
-    ...(c.areas ? { areas: [...c.areas] } : {}),
-    repeatHeaderRows: c.repeatHeaderRows,
-    tables: c.tables.map((t) => ({ ...t, widths: [...t.widths] })),
-  };
-}
 
 /** A short, stable hash of a value's JSON (FNV-1a, 32-bit, hex) — what a
  *  table record compares to tell whether the page shows the content the
@@ -290,26 +207,41 @@ export function parseBinding(input: unknown): Binding | null {
     !Number.isFinite(d.contentVersion)
   )
     return null;
+  // A malformed part is dropped, never the binding. A v1 envelope is a fixed
+  // range with measured widths, locked: its frame keeps exactly what it
+  // shows until the user unlocks it.
+  const v2: Record<string, unknown> =
+    env.v === 1 ? {} : (env.data as Record<string, unknown>);
   const table = d.table === undefined ? null : parseTableRecord(d.table);
-  // A malformed record is dropped, never the binding.
-  if (env.v === 1) {
-    // v1: a fixed range with measured widths. Locked, so the frame keeps
-    // exactly what it shows until the user unlocks it.
-    return makeBinding(d.sheet, d.range, d.contentVersion, table ?? undefined, {
-      view: { lock: true },
-      sizing: "fit",
-    });
-  }
-  const v2 = env.data as Record<string, unknown>;
-  return makeBinding(d.sheet, d.range, d.contentVersion, table ?? undefined, {
-    view: parseView(v2.view),
-    print: parsePrint(v2.print),
-    freeze: parseFreeze(v2.freeze),
-    sizing: v2.sizing === "window" || v2.sizing === "flow" ? v2.sizing : "fit",
-    box: parseBox(v2.box),
-    art: parseBox(v2.art),
-    chain: parseChain(v2.chain),
-  });
+  const view = parseView(v2.view);
+  const print = parsePrint(v2.print);
+  const freeze = parseFreeze(v2.freeze);
+  const box = parseBox(v2.box);
+  const art = parseBox(v2.art);
+  const chain = parseChain(v2.chain);
+  return {
+    v: BINDING_VERSION,
+    data: {
+      sheet: d.sheet,
+      range: d.range,
+      contentVersion: d.contentVersion,
+      ...(table ? { table } : {}),
+      view: {
+        topLeft: view.topLeft ?? rangeTopLeft(d.range),
+        lock: view.lock ?? env.v === 1,
+      },
+      print: {
+        headings: print.headings ?? false,
+        gridlines: print.gridlines ?? false,
+      },
+      ...(freeze ? { freeze } : {}),
+      sizing:
+        v2.sizing === "window" || v2.sizing === "flow" ? v2.sizing : "fit",
+      ...(box ? { box } : {}),
+      ...(art ? { art } : {}),
+      ...(chain ? { chain } : {}),
+    },
+  };
 }
 
 const A1_CELL = /^[A-Z]{1,3}[1-9][0-9]{0,6}$/;
