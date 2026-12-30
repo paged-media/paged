@@ -529,7 +529,7 @@ export function FieldMenu({
           type="button"
           role="menuitem"
           data-menu-item="bind-to-data"
-          className="block w-full px-3 py-[5px] text-left hover:bg-[var(--chrome-slot-active)]"
+          className="block w-full px-3 py-[5px] text-left hover:bg-[var(--pg-selected-ref)] hover:text-[var(--pg-selected-ref-fg)]"
           onClick={() => {
             onClose();
             onBind();
@@ -543,7 +543,7 @@ export function FieldMenu({
           type="button"
           role="menuitem"
           data-menu-item="all-properties"
-          className="block w-full px-3 py-[5px] text-left hover:bg-[var(--chrome-slot-active)]"
+          className="block w-full px-3 py-[5px] text-left hover:bg-[var(--pg-selected-ref)] hover:text-[var(--pg-selected-ref-fg)]"
           onClick={() => {
             onClose();
             onAllProperties();

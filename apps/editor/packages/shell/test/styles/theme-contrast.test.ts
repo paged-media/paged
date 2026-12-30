@@ -432,10 +432,22 @@ describe("the theme's contrast", () => {
     }
   });
 
-  test("nothing filled with the accent carries the tint's ink", () => {
+  test("what the accent fills carries the ink that reads on it", () => {
     // `--pg-selected-ref-fg` is the ink of the tint (`--pg-selected-ref`);
     // on the accent itself it is the accent again in light. A filled
-    // control is `--pg-primary` with `--pg-primary-fg`.
+    // control is `--pg-primary` with `--pg-primary-fg`. A picked tool's fill
+    // (`--chrome-slot-active`) has its own ink, `--chrome-icon-active`,
+    // which follows a brand colour; a surface's colour does not.
+    const PAIRS = [
+      [
+        /background(-color|Color)?: ?"?var\(--pg-(focus|primary)\b/,
+        /\bcolor: ?"?var\(--pg-selected-ref-fg\b/,
+      ],
+      [
+        /background(-color|Color)?: ?[^;,]*var\(--chrome-slot-active\b/,
+        /\bcolor: ?[^;,]*var\(--elevated\b/,
+      ],
+    ] as const;
     const root = join(import.meta.dir, "..", "..", "..", "..");
     const sources = new Bun.Glob(
       "{packages,apps}/*/src/**/*.{ts,tsx,css}",
@@ -445,12 +457,7 @@ describe("the theme's contrast", () => {
       for (const [style] of readFileSync(join(root, file), "utf8").matchAll(
         /\{[^{}]*\}/g,
       ))
-        if (
-          /background(-color|Color)?: ?"?var\(--pg-(focus|primary)\b/.test(
-            style,
-          ) &&
-          /\bcolor: ?"?var\(--pg-selected-ref-fg\b/.test(style)
-        )
+        if (PAIRS.some(([fill, ink]) => fill.test(style) && ink.test(style)))
           wrong.push(file);
     expect(wrong).toEqual([]);
   });

@@ -611,7 +611,7 @@ export function FillStrokeCluster({ compact = false }: { compact?: boolean }) {
             ...(affects === "text"
               ? {
                   background: "var(--chrome-slot-active)",
-                  color: "var(--elevated)",
+                  color: "var(--chrome-icon-active)",
                 }
               : {}),
           }}

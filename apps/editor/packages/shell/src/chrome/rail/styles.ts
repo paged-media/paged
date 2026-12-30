@@ -170,7 +170,7 @@ export const plannedStyle: CSSProperties = {
 
 export const slotActiveStyle: CSSProperties = {
   background: "var(--chrome-slot-active)",
-  color: "var(--elevated)",
+  color: "var(--chrome-icon-active)",
   borderColor: "var(--chrome-slot-active)",
 };
 
