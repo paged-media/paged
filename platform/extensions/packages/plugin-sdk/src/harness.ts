@@ -735,11 +735,10 @@ function makeEngineEditor(
       }
       const reply = dispatch(m.kind, m.payload);
       fonts.note(m.kind, m.payload, reply);
-      // A reply that committed a change (a gesture's `gestureCommitted`, a
-      // script's `scriptResult` unless it only read, a raw
-      // `mutate`/`undo`/`redo`) reaches the subscribers, as the editor's
-      // client hands every reply to them (ADR 327). Pure reads (hitTest,
-      // requestSceneTree, a read-only script, …) do not.
+      // A reply that committed a change (a gesture's commit, a script that
+      // wrote, a raw `mutate`/`undo`/`redo`) or moved the selection reaches
+      // the subscribers, as every reply does in the editor (ADR 327). Pure
+      // reads (hitTest, requestSceneTree, a read-only script, …) do not.
       const ids = selectionOf(reply);
       if (ids) elementSelection = ids;
       if (ids || documentChangeOf(reply) !== null) fanOut(reply);
