@@ -138,8 +138,11 @@ export function ToolRail({
   hostToolIds,
   height: fixedHeight,
 }: {
+  /** The controls under the tools. A foot that would draw nothing is not
+   *  passed: the rail rules off what it is given. */
   foot?: ReactNode;
-  /** What stays at the bottom of the foot while the rest of it scrolls. */
+  /** What stays at the bottom of the foot while the rest of it scrolls;
+   *  like the foot, passed only when it draws something. */
   footEnd?: ReactNode;
   /** The height the tools have, when the caller knows it (a test);
    *  otherwise measured. */
@@ -376,6 +379,7 @@ export function ToolRail({
   // The editor profile's tool rail (docs/composable-editor.md §5.2): the
   // tools it offers. A slot stays while one of its members is kept.
   const features = useRegistryView(registries.features);
+  const offersAllTools = features.allows("chrome", "all-tools");
   const keptTools = new Set(
     tools
       .list()
@@ -397,7 +401,17 @@ export function ToolRail({
       opensWith: prefs.opensWith,
     });
   const slotVisible = (slot: SlotModel): boolean => {
-    if (slot.members.some((m) => m.id === effectiveTool)) return true;
+    // The tool in hand always shows; one held for a moment (Cmd for Direct
+    // Selection) only where the rail has it, so no slot comes and goes with
+    // the key.
+    if (
+      slot.members.some(
+        (m) =>
+          m.id === effectiveTool &&
+          (m.id === toolState.base || keptTools.has(m.id)),
+      )
+    )
+      return true;
     if (!slot.members.some((m) => keptTools.has(m.id))) return false;
     const face = faceToolOf(slot);
     if (restrictedTools)
@@ -437,7 +451,7 @@ export function ToolRail({
   const wanted =
     dividers +
     pitch *
-      (1 +
+      ((offersAllTools ? 1 : 0) +
         (prefs.pins
           ? Math.ceil((prefs.pins.length + 1) / columns)
           : runs.reduce(
@@ -463,9 +477,10 @@ export function ToolRail({
     pickedTool: toolState.base,
     own,
     // Unmeasured (no layout yet): everything. Two rows always fit
-    // (`railRows`, styles.ts).
+    // (`railRows`, styles.ts). Without All tools nothing lists a slot a
+    // short rail leaves out, so every slot stays and the tools scroll.
     capacity:
-      height > 0
+      height > 0 && offersAllTools
         ? Math.max(2, Math.floor((height - dividers) / pitch)) * columns
         : Infinity,
   });
@@ -521,7 +536,10 @@ export function ToolRail({
       style={{
         ...railStyle,
         ...(layout === "single" ? { width: SINGLE_RAIL_WIDTH } : {}),
-        gridTemplateRows: railRows(pitch, wanted, footEnd != null),
+        gridTemplateRows: railRows(pitch, wanted, {
+          foot: foot != null,
+          end: footEnd != null,
+        }),
       }}
       aria-label={strings.t(TOOL_RAIL.tools)}
       data-tool-rail="ready"
@@ -554,7 +572,7 @@ export function ToolRail({
                     face={faceToolOf(slot)}
                     families={families}
                     temporary={slot.group === arrangement.temporary}
-                    onEditTools={openAllTools}
+                    onEditTools={offersAllTools ? openAllTools : undefined}
                     activeGroup={activeSlot}
                     effectiveTool={effectiveTool}
                     restricted={restrictedTools}
@@ -577,29 +595,32 @@ export function ToolRail({
             </div>
           ))}
         </div>
-        <button
-          ref={allToolsRef}
-          type="button"
-          data-all-tools-open=""
-          data-rail-hidden={arrangement.hidden || undefined}
-          aria-label={
-            arrangement.hidden > 0
-              ? strings.t(TOOL_RAIL.allToolsHidden, {
-                  count: arrangement.hidden,
-                })
-              : strings.t(TOOL_RAIL.allTools)
-          }
-          title={strings.t(TOOL_RAIL.allTools)}
-          aria-haspopup="dialog"
-          aria-expanded={allToolsAt !== null}
-          onClick={() => (allToolsAt ? setAllToolsAt(null) : openAllTools())}
-          style={allToolsStyle}
-        >
-          <Icon name="ui-dots" size={16} />
-        </button>
+        {offersAllTools && (
+          <button
+            ref={allToolsRef}
+            type="button"
+            data-all-tools-open=""
+            data-rail-hidden={arrangement.hidden || undefined}
+            aria-label={
+              arrangement.hidden > 0
+                ? strings.t(TOOL_RAIL.allToolsHidden, {
+                    count: arrangement.hidden,
+                  })
+                : strings.t(TOOL_RAIL.allTools)
+            }
+            title={strings.t(TOOL_RAIL.allTools)}
+            aria-haspopup="dialog"
+            aria-expanded={allToolsAt !== null}
+            onClick={() => (allToolsAt ? setAllToolsAt(null) : openAllTools())}
+            style={allToolsStyle}
+          >
+            <Icon name="ui-dots" size={16} />
+          </button>
+        )}
       </div>
       {tooltip.node}
-      {allToolsAt &&
+      {offersAllTools &&
+        allToolsAt &&
         createPortal(
           <Deferred onFailed={() => setAllToolsAt(null)}>
             <AllTools
@@ -636,7 +657,7 @@ export function ToolRail({
           </Deferred>,
           portalContainer ?? document.body,
         )}
-      {foot != null && (
+      {(foot != null || footEnd != null) && (
         <div
           role="toolbar"
           aria-label={strings.t(TOOL_RAIL.foot)}
@@ -644,10 +665,12 @@ export function ToolRail({
           style={footStyle}
           {...footRoving}
         >
-          <div style={footScrollStyle}>
-            <div style={dividerStyle} aria-hidden />
-            {foot}
-          </div>
+          {foot != null && (
+            <div style={footScrollStyle}>
+              <div style={dividerStyle} aria-hidden />
+              {foot}
+            </div>
+          )}
           {footEnd}
         </div>
       )}

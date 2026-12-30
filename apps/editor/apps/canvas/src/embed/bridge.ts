@@ -20,7 +20,11 @@
 // The editor's side of the iframe bridge (plan E6), run by embed.html. It
 // waits for the host's `paged:init`, makes the editor, and answers the
 // host's calls. Only a parent on an allowed origin is heard; the first
-// init fixes the origin every later message must come from. A message from
+// init fixes the origin every later message must come from. A host may come
+// before the frame listens or long after: it says hello, and is told that
+// the frame listens each time it asks. A later init of the same origin is a
+// new connection (a page that connected twice, or again after a refusal):
+// it replaces the editor of the one before. A message from
 // another window (a sibling frame, the frame itself) is never heard.
 //
 // Editor ADR 1253: every message is checked for its type's shape before
@@ -37,6 +41,7 @@ import type { Diagnostic, IntegrationReport } from "./diagnostics";
 import {
   HOST_TIMEOUT_MS,
   hostTimeout,
+  invalidConfig,
   isEditorError,
   notCrossOriginIsolated,
 } from "./errors";
@@ -45,8 +50,10 @@ import {
   SCRIPT_METHOD,
   checkHostMessage,
   transferables,
+  HOST_ACTIONS,
   type FrameToHost,
   type HostActionName,
+  type SentError,
 } from "./protocol";
 import type { SubmitAck, SubmitRequest, SubmitStatus } from "./submission";
 
@@ -67,6 +74,16 @@ export interface BridgeOptions {
   ) => Promise<EditorHandle>;
 }
 
+/** An error as it is sent: an `EditorError` with its code and problems. */
+function sent(error: unknown): SentError {
+  if (!isEditorError(error)) return { error: String(error) };
+  return {
+    error: error.message,
+    code: error.code,
+    ...(error.problems ? { problems: error.problems } : {}),
+  };
+}
+
 export function serveBridge(
   options: BridgeOptions,
 ): Promise<EditorHandle | null> {
@@ -75,6 +92,11 @@ export function serveBridge(
   let handle: EditorHandle | null = null;
   let deadline = HOST_TIMEOUT_MS;
   let nextAction = 1;
+  /** This load of the frame: a host starts one editor in it per
+   *  connection, however often it is told that the frame listens. */
+  const load = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  let connection = 0;
+  let making: Promise<unknown> = Promise.resolve();
   const pending = new Map<
     number,
     (r: { ok: boolean; error?: string; value?: unknown }) => void
@@ -151,30 +173,52 @@ export function serveBridge(
         return;
       const checked = checkHostMessage(e.data);
       if (!checked.ok) {
+        if (!origin && (e.data as { type?: unknown })?.type === "paged:init") {
+          // The host waits for an answer to this one, and has an allowed
+          // origin to be answered at.
+          origin = e.origin;
+          post({
+            type: "paged:failed",
+            ...sent(invalidConfig("config", "an object of options")),
+          });
+          resolveReady(null);
+          return;
+        }
         // Before an init there is no origin to answer to: the refusal
         // stays unsaid, as the message does.
         report(checked.diagnostic);
         return;
       }
       const msg = checked.message;
+      if (msg.type === "paged:hello") {
+        options.peer.postMessage(
+          { type: "paged:loaded", load } satisfies FrameToHost,
+          e.origin,
+        );
+        return;
+      }
       if (msg.type === "paged:init") {
-        if (origin) return;
         origin = e.origin;
+        const mine = ++connection;
         if (
           (self as { crossOriginIsolated?: boolean }).crossOriginIsolated ===
           false
         ) {
           const refusal = notCrossOriginIsolated("frame");
-          post({
-            type: "paged:failed",
-            error: refusal.message,
-            code: refusal.code,
-          });
+          post({ type: "paged:failed", ...sent(refusal) });
           resolveReady(null);
           return;
         }
-        const { actions = [], ...config } = msg.config;
-        if (config.hostTimeoutMs) deadline = config.hostTimeoutMs;
+        const { actions, ...config } = msg.config;
+        // The names of the host's actions; everything else in the config is
+        // checked where a direct embed's is (config.ts).
+        const names = (Array.isArray(actions) ? actions : []).filter((n) =>
+          HOST_ACTIONS.includes(n),
+        );
+        deadline =
+          typeof config.hostTimeoutMs === "number" && config.hostTimeoutMs > 0
+            ? Math.min(config.hostTimeoutMs, 2 ** 31 - 1)
+            : HOST_TIMEOUT_MS;
         // Loaded when a host initialises: the editor's code is not needed
         // to turn a stranger away.
         const create =
@@ -183,16 +227,22 @@ export function serveBridge(
             import("./create-editor").then(({ createEditor }) =>
               createEditor(element, c),
             ));
-        Promise.resolve()
-          .then(() =>
-            create(options.element, {
+        making = making
+          .then(() => {
+            // The editor of the connection before this one.
+            handle?.dispose();
+            handle = null;
+            return create(options.element, {
               ...config,
-              actions: hostActionsFor(actions),
-            }),
-          )
+              actions: hostActionsFor(names),
+            });
+          })
           .then(
             (h) => {
               handle = h;
+              // A newer connection came while this editor was made: it
+              // takes this one down, and nobody waits for it.
+              if (mine !== connection) return;
               h.on((event) => post({ type: "paged:event", event }));
               // The set-up, checked before a customer starts (the brief's
               // 14.11): sent before ready, so the host has it, and has heard
@@ -203,12 +253,8 @@ export function serveBridge(
               resolveReady(h);
             },
             (err: unknown) => {
-              post({
-                type: "paged:failed",
-                ...(isEditorError(err)
-                  ? { error: err.message, code: err.code }
-                  : { error: String(err) }),
-              });
+              if (mine !== connection) return;
+              post({ type: "paged:failed", ...sent(err) });
               resolveReady(null);
             },
           );
@@ -231,8 +277,9 @@ export function serveBridge(
           ? { jobId: active.jobId, revision: active.revision }
           : null;
       };
-      const reply = (r: { ok: boolean; value?: unknown; error?: string }) =>
-        post({ type: "paged:reply", id: msg.id, ...r, job: at() }, true);
+      const reply = (
+        r: { ok: boolean; value?: unknown } & Partial<SentError>,
+      ) => post({ type: "paged:reply", id: msg.id, ...r, job: at() }, true);
       if (!handle)
         return reply({ ok: false, error: "the editor is not ready" });
       if (msg.method === SCRIPT_METHOD) {
@@ -260,16 +307,12 @@ export function serveBridge(
         .then(() => fn.apply(handle, msg.args ?? []))
         .then(
           (value) => reply({ ok: true, value }),
-          (err: unknown) =>
-            reply({
-              ok: false,
-              error: isEditorError(err) ? err.message : String(err),
-            }),
+          (err: unknown) => reply({ ok: false, ...sent(err) }),
         );
     });
     // Tells the host the frame listens: it may send init now.
     options.peer.postMessage(
-      { type: "paged:loaded" } satisfies FrameToHost,
+      { type: "paged:loaded", load } satisfies FrameToHost,
       "*",
     );
   });

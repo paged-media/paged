@@ -31,7 +31,6 @@ export const COCKPIT = defineMessages("shell.cockpit", {
     "A developer surface of this build. It is not part of the editor people use.",
   scrollPagesLeft: "Scroll pages left",
   scrollPagesRight: "Scroll pages right",
-  noSpreads: "Open a document to navigate its spreads.",
   fields: "Fields",
   showPreview: "Show preview",
   hidePreview: "Hide preview",

@@ -26,7 +26,7 @@
 import cardUrl from "../../demos/assets/business-card.paged?url";
 
 import { connectEditor } from "../embed";
-import { demoPage, section } from "./page";
+import { accepted, demoPage, section } from "./page";
 
 const page = demoPage({
   title: "Editor in an iframe",
@@ -60,10 +60,11 @@ const editor = await connectEditor(frame, {
     },
   },
   actions: {
-    async submit() {
+    async submit(request) {
       const values = await editor.getFieldValues();
       note(`submitted: ${JSON.stringify(values)}`);
       page.status("submitted");
+      return accepted(request, "NP-1001");
     },
   },
 });

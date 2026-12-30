@@ -473,7 +473,7 @@ export function BindPopover({
                         data-bind-field={f.name}
                         disabled={!readable}
                         title={readable ? undefined : t(BIND.unreadable)}
-                        className={`flex w-full items-center justify-between px-2 py-[3px] text-left ${field === f.name ? "bg-[var(--chrome-slot-active)]" : ""} ${readable ? "" : "opacity-50"}`}
+                        className={`flex w-full items-center justify-between px-2 py-[3px] text-left ${field === f.name ? "bg-[var(--pg-selected-ref)] text-[var(--pg-selected-ref-fg)]" : ""} ${readable ? "" : "opacity-50"}`}
                         onClick={() => setField(f.name)}
                       >
                         <span>{f.name}</span>

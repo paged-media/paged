@@ -482,7 +482,9 @@ test("entry timestamps are relative, never wall clock", () => {
 // ─────────────────────────────────────────────────────────────────────
 //
 // The point of this guard is entirely in its FAILURE path: eight bundles load
-// from one array literal over an unguarded `activate()`, so before it, a throw
+// one after another, and a loader that throws is one of the two ways a bundle
+// is missing (the other, a handle that is not active: the canvas app's
+// test/unit/plugins/plugin-failure.test.ts). Before the guard, a throw
 // in bundle #3 silently prevented #4-#8 from loading. The success path proves
 // itself on every boot; this is the half that would otherwise rot unnoticed.
 

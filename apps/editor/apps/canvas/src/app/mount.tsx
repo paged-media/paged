@@ -24,6 +24,8 @@ import "./strings";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  admitAiService,
+  withholdAiService,
   setLibrary,
   setChromeStorageScope,
   recoveryCloseFor,
@@ -42,7 +44,7 @@ import LibraryWorker from "../document/library-worker.ts?worker";
 import { connectLibrary } from "@paged-media/repository";
 import { startRecovery } from "./recovery-start";
 import { profileFromSearch } from "../profiles/from-url";
-import { refuseUnresolved } from "../profiles/refuse";
+import { hostProfile } from "../profiles/refuse";
 import { registeredSurfaces } from "./registered-surfaces";
 import { HostColorPicker } from "../plugins/plugin-color-picker";
 import { setHostColorPicker } from "@paged-media/panel-kit";
@@ -67,6 +69,7 @@ import {
   type ShellAccess,
   type EditorInstance,
   type HostActions,
+  type HostServices,
 } from "./instance";
 import { PRESETS } from "../profiles/presets";
 import {
@@ -113,6 +116,10 @@ export interface MountOptions {
   /** What the customer may do beyond filling the document (editor ADR
    *  1253): a permission set to false is withheld at every door. */
   permissions?: EditorPermissions;
+  /** The services the page's origin offers (`HostServices`). Absent, the
+   *  page is the editor's own and both are asked for; an embedding host's
+   *  origin is asked only for what it names. */
+  services?: HostServices;
   /** Start the local document library (OPFS). Default: the plain editor only. */
   library?: boolean;
   /** Keep a recovery journal of unsaved work (OPFS; editor ADR 1204) and
@@ -155,18 +162,14 @@ export function createEditorInstance(
   const scope = createEditorScope();
   // PM-0013, amendment 2: old ids keep working (id-deprecations.ts).
   const idAliases = editorIdAliases(scope, options.menuDeprecations);
-  const resolved =
-    options.profile === undefined
-      ? profileFromSearch(options.search ?? "")
-      : resolveProfile(
-          typeof options.profile === "string"
-            ? { extends: options.profile }
-            : migrateProfileIds(options.profile, idAliases),
-          PRESETS,
-        );
   // A host's profile must resolve: an unknown preset would start the full
-  // editor. A development URL stays lenient and says so (ProfileNotice).
-  if (options.profile !== undefined) refuseUnresolved(resolved.problems);
+  // editor, and a role that is none the preset's (profiles/refuse.ts). A
+  // development URL stays lenient and says so (ProfileNotice).
+  const host =
+    options.profile === undefined ? null : hostProfile(options.profile);
+  const resolved = host
+    ? resolveProfile(migrateProfileIds(host.profile, idAliases), PRESETS)
+    : profileFromSearch(options.search ?? "");
   const profile = resolved.profile;
   // Namespace the chrome's localStorage before the first read. A solo
   // preset runs under the mode id "design", and `paged.layout.v2` is keyed
@@ -182,7 +185,11 @@ export function createEditorInstance(
   // development build's page entry (or with `?debug=panels`), and only
   // under a profile that permits them (the brief's §23).
   const surfaces = registeredSurfaces(profile, options.devTools === true);
-  const problems = [...resolved.problems, ...surfaces.problems];
+  const problems = [
+    ...(host?.problems ?? []),
+    ...resolved.problems,
+    ...surfaces.problems,
+  ];
   for (const problem of problems) {
     console.warn(`[editor profile] ${problem.path}: ${problem.message}`);
   }
@@ -192,6 +199,7 @@ export function createEditorInstance(
     actions: options.actions ?? {},
     denials: permissionDenials(options.permissions).denials,
     overrides: permissionOverrides(options.permissions),
+    hostServices: options.services ?? { assistant: true, models: true },
     problems,
     onClient: options.onClient,
     onShell: options.onShell,
@@ -252,6 +260,9 @@ export function mountEditor(
   // The words of what is built before the first render (the profile's
   // panels and modes) follow the editor's locale too.
   setActiveStrings(strings);
+  if (options.services && options.services.assistant !== true)
+    withholdAiService();
+  else admitAiService();
   // The editor's engine client, once it exists: whether its engine stopped
   // decides how the recovery session closes.
   let client: CanvasClient | null = null;

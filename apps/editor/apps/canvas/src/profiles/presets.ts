@@ -91,6 +91,20 @@ export function soloPresetId(soloName: string): string {
   return `solo:${soloName.replace(/^paged\./, "")}`;
 }
 
+/** What an editor that fills in or looks at a document does without: the
+ *  canvas's context menu, the rail's inventory of design tools and the
+ *  editor's own settings (their button and their key). A host switches one
+ *  on again by its id (editor ADR 274, amendment of 2026-12-30). */
+const NO_DESIGN_CHROME: NonNullable<EditorProfile["features"]> = {
+  "chrome:context-menu": false,
+  "chrome:all-tools": false,
+  "chrome:settings": false,
+  "keybinding:*→paged.settings.open": false,
+  // ⌘⇧S, "Save a copy…": where a copy goes is the author's question. ⌘S is
+  // the host's save, or a download.
+  "keybinding:*→paged.file.saveCopy": false,
+};
+
 /** Fill in a template (docs/composable-editor.md §5.4): the canvas and the
  *  template form, a short tool rail, and Undo, Redo and Save; the session
  *  is a filler, so the engine lets it change only what the template
@@ -137,7 +151,7 @@ const TEMPLATE_FILL: EditorProfile = {
     palette: null,
   },
   canvas: { rulers: false, titleBar: false, thumbnails: true },
-  features: { "chrome:context-menu": false },
+  features: NO_DESIGN_CHROME,
   compact: "field-sheet",
   storageScope: ".fill",
 };
@@ -178,7 +192,7 @@ const FORM: EditorProfile = {
     form: { items: ["paged.template.form"] },
   },
   canvas: { rulers: false, titleBar: false, thumbnails: false, preview: true },
-  features: { "chrome:context-menu": false },
+  features: NO_DESIGN_CHROME,
   compact: "form-first",
   storageScope: ".form",
 };
@@ -212,7 +226,11 @@ const VIEWER: EditorProfile = {
     palette: null,
   },
   canvas: { rulers: false, titleBar: false, thumbnails: true },
-  features: { "chrome:context-menu": false },
+  features: {
+    ...NO_DESIGN_CHROME,
+    // Nothing to save, and no button that does.
+    "keybinding:*→paged.file.savePaged": false,
+  },
   storageScope: ".viewer",
 };
 

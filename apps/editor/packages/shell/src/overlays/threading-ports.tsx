@@ -48,7 +48,9 @@
 //
 // Only text-frame selections render ports; other element kinds skip
 // (a rectangle has no story to thread). Multi-selection skips too —
-// threading is a single-frame affordance.
+// threading is a single-frame affordance. Who fills a template in or looks
+// at a document gets none: how text runs from frame to frame is the
+// layout's, and a click on the in-port would break it.
 
 import { useRef } from "react";
 
@@ -56,6 +58,7 @@ import type { ElementGeometryItem, Mutation } from "@paged-media/client";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useCanvasClient } from "../state/canvas-client-context";
+import { useSessionRole } from "../state/session-role";
 import { useOptionalThreading } from "../state/threading-context";
 import { useLiveGeometry } from "../state/use-live-geometry";
 
@@ -76,6 +79,7 @@ function ThreadingPortsRender(props: OverlayProps) {
   const elementGeometry = useLiveGeometry();
   const threading = useOptionalThreading();
   const client = useCanvasClient();
+  const role = useSessionRole();
 
   const unlink = (frameId: string) => {
     // The controller re-reads the selection's chain state off
@@ -85,6 +89,7 @@ function ThreadingPortsRender(props: OverlayProps) {
     void mutateReported(client, m);
   };
 
+  if (role === "filler" || role === "viewer") return null;
   // Threading is single-frame; skip multi-select and non-text kinds.
   if (!threading) return null;
   if (elementGeometry.length !== 1) return null;

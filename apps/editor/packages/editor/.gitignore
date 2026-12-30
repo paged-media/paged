@@ -1,2 +1,7 @@
 # Build output (scripts/build.mjs).
 /dist/
+# The host page of the browser test (e2e/site.mjs).
+/e2e/.site/
+/e2e/.results/
+# The README's samples as modules (scripts/readme-samples.mjs).
+/test/samples/.out/

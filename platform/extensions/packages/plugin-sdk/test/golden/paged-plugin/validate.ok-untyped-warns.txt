@@ -3,4 +3,4 @@ $ paged-plugin validate <TMP>/untyped.json
 # stdout
 ✓ media.paged.test@0.0.1 valid (apiVersion ^0.2)
 # stderr
-warning: 1 untyped command(s) with no typed twin (ADR 323): media.paged.test.go
+warning: 1 command(s) declare no arguments: media.paged.test.go. They run from menus, shortcuts and the command palette, but scripts, the command line and other plugins do not see them. To offer one there, list its id and arguments under contributes.objectModel.commands and register it with host.contribute.objectModel

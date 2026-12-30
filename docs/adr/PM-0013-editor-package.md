@@ -287,3 +287,31 @@ source size, comments included. It still imports no React and no engine, which c
 checking. The budget sits about a tenth above the measurement, as amendment 3 set for `dist/`.
 Recorded for the owner's confirmation; reverting it means taking the job messages out of the
 bridge or splitting them from its first load. The `.` entry stays at 16 KiB.
+
+## Amendment 11 (2026-12-30): the package in a page that is not ours
+
+The first check of the built package in a plain host page showed what no test of the sources can: the
+page's button and input rules restyled the editor, classes such as `hidden` reached the page's own
+elements, every mount asked the host's origin for an assistant and a model host, and a second mount
+into the same element silently took the first one's place. Decided:
+
+- **The stylesheet is scoped at build time.** `scripts/scope-styles.mjs`, the last PostCSS step of
+  the library build, puts every rule under `[data-paged-editor]`, prefixes keyframes with `pg-`, and
+  opens with a guard: the root starts from the initial values and every element in it from the
+  browser's own, so a page's rules for element names stop at the editor. One attribute is added to
+  every selector, so the rules keep their order among themselves. `check-dist` fails on a selector
+  outside the scope. What still arrives is a page's `!important`, and only the frame
+  (`connectEditor`) separates completely; the documentation says so. A shadow root was not taken:
+  `@font-face` rules and view transitions belong to the document. The editor's own app is
+  built without the step.
+- **The host names the services its origin offers.** `services: { assistant, models }`, both off when
+  absent. An embed asks for neither by itself, and an assistant counts as there only when its proxy
+  answers as one, not when a site answers 404. The editor's own app keeps both on.
+- **One editor per element.** A later mount into the same element replaces the earlier one, which
+  rejects with `replaced` and ends its engine (React's StrictMode runs every effect twice).
+- **The built package has a browser test** (`bun run test:page`, `e2e/`): installed as npm unpacks it,
+  bundled by Vite into a plain page and driven in Chrome, with foreign styles both ways, self-hosted
+  files, a page without the isolation headers, a small box in a long page, two editors, and one whole
+  order. `editor-tests.yml` runs it after the build.
+- **The README's samples are type-checked** against the published types with every `typecheck`
+  (`scripts/readme-samples.mjs`): four of them had an outdated `submit`.

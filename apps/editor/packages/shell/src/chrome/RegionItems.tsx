@@ -22,7 +22,9 @@
 // (docs/composable-editor.md §5.2). A command id renders as a button that
 // invokes it and greys while it does not apply (ADR 249), saying why as a
 // menu row does (ADR 1218): the reason is its tooltip and its description,
-// and the button keeps its focus so that both can be read; a group renders
+// and the button keeps its focus so that both can be read. Where the menus
+// grey the command by more than its own needs (Undo with nothing to undo),
+// the button follows them. The host's Submit is the filled button; a group renders
 // its items together; `host` leaves a slot the embedding host fills
 // (plan task E5). An id no command answers to renders nothing.
 
@@ -35,34 +37,49 @@ import { entryApplicability } from "../registries/types";
 import { useRegistryView } from "../state/live";
 import { useOptionalPaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
-import { touchTargetStyle, useTouchSized } from "../state/compact";
+import {
+  touchTargetStyle,
+  useCompactLayout,
+  useTouchSized,
+} from "../state/compact";
 import { WhyNote, whyIdOf } from "./menu/why";
 import { REGIONS } from "./messages";
 
-export function RegionItems({
-  items,
-  primary,
-}: {
-  items: readonly RegionItem[];
-  /** The command rendered as the region's primary button. */
-  primary?: string;
-}) {
-  const commands = useRegistryView(useRegistries().commands);
+/** What the host's customer came to do: the one filled button. */
+const PRIMARY = "paged.host.submit";
+
+/** Whether an actions bar with these items can share the header's row: it
+ *  holds only what stands at its end. A host that fills the bar's start too
+ *  (its own Back, a price) lays the bar out itself. */
+export function endsOnly(items: readonly RegionItem[]): boolean {
+  const spacer = (item: RegionItem | undefined) =>
+    typeof item === "object" && item.kind === "spacer";
+  return spacer(items[0]) && !items.slice(1).some(spacer);
+}
+
+export function RegionItems({ items }: { items: readonly RegionItem[] }) {
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
+  const menus = useRegistryView(registries.menus);
   const paged = useOptionalPaged();
   // A fill shape on a phone or tablet: every button is a touch target
   // (editor ADR 294).
   const touch = touchTargetStyle(useTouchSized());
+  // On a phone the header's commands and Submit fit one row of 360 px.
+  const tight = useCompactLayout() !== null ? { paddingInline: 8 } : null;
   const uid = useId();
 
   const render = (item: RegionItem, key: string) => {
     if (typeof item === "string") {
       const command = commands.get(item);
       if (!command || commands.offered?.(item) === false) return null;
+      const route = menus.route(item);
       const verdict = entryApplicability(
-        undefined,
+        route?.when,
         item,
         commands,
         () => paged,
+        route?.applicability,
       );
       const here = verdict.state === "here";
       const reason = here ? undefined : verdict.reason;
@@ -71,9 +88,10 @@ export function RegionItems({
         <Fragment key={key}>
           <Button
             size="sm"
-            variant={item === primary ? "default" : "ghost"}
+            variant={item === PRIMARY ? "default" : "ghost"}
             data-region-command={item}
-            style={touch}
+            data-region-primary={item === PRIMARY ? "" : undefined}
+            style={item === PRIMARY ? touch : { ...touch, ...tight }}
             disabled={!here && reason === undefined}
             className="aria-disabled:cursor-default aria-disabled:opacity-50"
             {...(reason === undefined
@@ -127,8 +145,15 @@ export function RegionItems({
   return <Fragment>{items.map((item, i) => render(item, String(i)))}</Fragment>;
 }
 
-/** The actions bar: a row of host actions and commands, full width. */
-export function ActionsBar({ items }: { items: readonly RegionItem[] }) {
+/** The actions bar: a row of host actions and commands, full width, or
+ *  (`beside`) at the end of the header's row. */
+export function ActionsBar({
+  items,
+  beside = false,
+}: {
+  items: readonly RegionItem[];
+  beside?: boolean;
+}) {
   const strings = useStrings();
   return (
     <div
@@ -140,8 +165,12 @@ export function ActionsBar({ items }: { items: readonly RegionItem[] }) {
         alignItems: "center",
         gap: 8,
         padding: "6px 12px",
-        borderBottom: "1px solid var(--chrome-border)",
-        background: "var(--pg-bg)",
+        ...(beside
+          ? { flex: "1 0 auto" }
+          : {
+              borderBottom: "1px solid var(--chrome-border)",
+              background: "var(--pg-bg)",
+            }),
       }}
     >
       <RegionItems items={items} />

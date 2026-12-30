@@ -23,6 +23,7 @@ import { useMemo, useSyncExternalStore, type CSSProperties } from "react";
 import { cameraMatrix, type Camera } from "@paged-media/client";
 import type { PageId } from "@paged-media/client";
 
+import { ContributionErrorBoundary } from "../chrome/ContainedError";
 import type { OverlayPageRect, OverlayProps } from "../registries/overlay";
 import { PerDocument } from "../state/documents/per-document";
 import { useRegistries } from "../state/registries-context";
@@ -120,7 +121,11 @@ export function OverlayHost(props: OverlayHostProps) {
           <PerDocument>
             {sorted.map((c) => {
               const Render = c.render;
-              return <Render key={c.id} {...overlayProps} />;
+              return (
+                <ContributionErrorBoundary key={c.id} part="overlay" id={c.id}>
+                  <Render {...overlayProps} />
+                </ContributionErrorBoundary>
+              );
             })}
           </PerDocument>
         </g>

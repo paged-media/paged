@@ -33,16 +33,21 @@ import {
   documentSessionsOf,
   escapeKeyEvent,
   isEscapeKey,
+  reportToolFailure,
   resolveCursorCss,
+  startToolOf,
+  useChromeRegions,
   useCursorController,
   useEscapeArbiter,
   useEscapeHandler,
   usePaged,
   useRegistryView,
   type CanvasPointerEvent,
+  type ToolFailure,
   useEditorKeys,
   useOwnEditorScope,
 } from "@paged-media/shell";
+import { useStrings } from "@paged-media/strings";
 
 // Concept 1 (Phase 2) — mounts the gesture spine in the canvas app
 // and bridges it to ViewportCanvas. Subscribes to the effective tool
@@ -59,6 +64,9 @@ import {
 // case 4, and the press a dirty context's sub-edit hands to the tool in
 // hand (the arbiter's `context-dirty` deferral: a bundle's transform box,
 // ADR 1214) reaches the handler here.
+//
+// A tool whose code throws is dropped by the spine; this hook puts the tool
+// the editor starts on in its place and says which one failed.
 
 export interface ToolGestureDispatch {
   onDown: (e: CanvasPointerEvent) => void;
@@ -109,6 +117,42 @@ export function useGestureSpine(): {
 
   const effectiveTool = paged.tool.effectiveTool;
   const lastReason = paged.tool.lastReason;
+  const editorScope = useOwnEditorScope();
+
+  // A tool that threw is no longer in hand. Where the tool stack still
+  // names it, the stack lets go of it: a held key's tool is popped, the
+  // picked one gives way to the tool the editor starts on. That one is not
+  // tried again when it is the one that failed: the canvas then has no tool
+  // until the user picks one. The stack moves once the event that failed is
+  // over: the canvas is in the middle of it, and a switch ends its session.
+  const { offersTool } = useChromeRegions();
+  const strings = useStrings();
+  const onFailure = useEffectEvent(({ id, error }: ToolFailure) => {
+    const { tool, overlaySignals, registries } = paged;
+    const { base, overrides } = tool.toolStateRef.current;
+    const inStack = base === id || overrides.includes(id);
+    const fallback = startToolOf(offersTool);
+    reportToolFailure(
+      editorScope,
+      {
+        id,
+        title: registries.tools.get(id)?.title ?? id,
+        error,
+        replaced: inStack && fallback !== id,
+      },
+      strings.t,
+    );
+    if (!inStack) return;
+    // What it was drawing over the page.
+    overlaySignals.setToolPreview(null);
+    queueMicrotask(() => {
+      tool.popOverride(id);
+      if (tool.toolStateRef.current.base === id && fallback !== id)
+        tool.setBaseTool(fallback);
+    });
+  });
+  // Before the effect below, which is where most of them throw.
+  useEffect(() => spine.onFailure((failure) => onFailure(failure)), [spine]);
 
   // Activate/deactivate handlers as the effective tool changes. `paged`
   // is read as it is when the swap runs (it carries the registry + client
@@ -124,7 +168,6 @@ export function useGestureSpine(): {
 
   // A tool works in one document (editor ADR 1250). What it was building
   // ends there, before another is shown; then it starts over in that one.
-  const editorScope = useOwnEditorScope();
   useEffect(
     () => documentSessionsOf(editorScope).onLeave(() => spine.renew()),
     [editorScope, spine],

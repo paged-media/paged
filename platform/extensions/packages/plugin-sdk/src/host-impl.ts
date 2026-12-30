@@ -122,10 +122,6 @@ import type {
   ProviderTileWire,
   ConsentResult,
   DataProvidersSurface,
-  DataProviderRegistration,
-  DataProviderHandle,
-  DataProviderInfo,
-  DataProviderSnapshot,
   Mutation,
   MutationInput,
   PageId,
@@ -172,6 +168,7 @@ import type {
   MlCapability,
 } from "@paged-media/plugin-api";
 
+import type { DataProviderBackend } from "./data-providers.js";
 import { DisposableStore, toDisposable } from "./disposables.js";
 import {
   charToContent,
@@ -479,8 +476,8 @@ export interface NotifySink {
  * own id stamped by the host.
  *
  * Structurally identical to the diagnostics fan-out on purpose: `manifest`,
- * `storage`, `diagnostics`, `supports` and `log` are the members DESIGN.md §6
- * already lists as "trivial proxy" across the future isolate boundary, and a
+ * `storage`, `diagnostics`, `supports` and `log` are the members
+ * that are a "trivial proxy" across the future isolate boundary, and a
  * plain-JSON, bundleId-keyed sink joins them without adding a new problem.
  */
 export interface JournalSink {
@@ -488,7 +485,7 @@ export interface JournalSink {
 }
 
 /** Asset-store budgets (W-06). The per-face cap mirrors the wasm lane's
- *  per-artifact ceiling (DESIGN.md §10/§13.3) — a bundle can never be
+ *  per-artifact ceiling — a bundle can never be
  *  handed an unbounded face buffer. The host facade refuses an
  *  over-budget face (returns `null` + a `log.warn`). */
 export const ASSET_BUDGETS = {
@@ -501,10 +498,10 @@ export const ASSET_BUDGETS = {
  * same injection shape as `widgets`/`diagnosticsSink`: a value the host
  * app passes at `loadBundle` time. It serves the bytes the DOCUMENT
  * already holds for a face — READ-ONLY, never a network fetch on the
- * bundle's behalf (offline-forever, DESIGN.md §13.3). Returning `null`
+ * bundle's behalf (offline-forever). Returning `null`
  * is the honest no-bytes answer (an unregistered family, or — in v1 of
  * the editor adapter — every family, until the engine exposes a
- * font-bytes read-back; DESIGN.md §13.4).
+ * font-bytes read-back).
  */
 export interface BundleAssetProvider {
   /** The bytes of a document font face, or `null` when the host has
@@ -803,73 +800,6 @@ export interface TextRevealBackend {
     range: { storyId: string; start: number; end: number },
     select: boolean,
   ): boolean | Promise<boolean>;
-}
-
-/** The SHARED cross-plugin data-provider registry (paged.data §7.1 / D-09). The
- *  editor creates ONE (`createDataProviderRegistry`) and injects the SAME
- *  instance into every plugin host, so a provider plugin and a consumer plugin
- *  rendezvous through it. The per-plugin capability gate lives in the host
- *  surface; this backend is the neutral store + fan-out. */
-export interface DataProviderBackend {
-  register(registration: DataProviderRegistration): DataProviderHandle;
-  discover(category?: string): readonly DataProviderInfo[];
-  get(id: string): Promise<DataProviderSnapshot | null>;
-  onDidChange(id: string, listener: (revision: string) => void): Disposable;
-}
-
-/** Build a shared in-memory data-provider registry (D-09). The editor holds ONE
- *  and injects it into every `createBundleHost` call as `options.dataProviders`;
- *  providers and consumers (different plugin hosts) meet through it. Reference
- *  implementation — an RPC/isolate host swaps a proxy with the same contract. */
-export function createDataProviderRegistry(): DataProviderBackend {
-  const providers = new Map<
-    string,
-    { reg: DataProviderRegistration; revision: string }
-  >();
-  const listeners = new Map<string, Set<(revision: string) => void>>();
-  return {
-    register(registration) {
-      providers.set(registration.id, {
-        reg: registration,
-        revision: registration.revision,
-      });
-      return {
-        update(revision) {
-          const entry = providers.get(registration.id);
-          if (entry) entry.revision = revision;
-          for (const l of listeners.get(registration.id) ?? []) l(revision);
-        },
-        dispose() {
-          providers.delete(registration.id);
-        },
-      };
-    },
-    discover(category) {
-      return [...providers.values()]
-        .filter((e) => category === undefined || e.reg.category === category)
-        .map((e) => ({
-          id: e.reg.id,
-          category: e.reg.category,
-          schema: e.reg.schema,
-          revision: e.revision,
-        }));
-    },
-    async get(id) {
-      const entry = providers.get(id);
-      if (!entry) return null;
-      const records = await entry.reg.getSnapshot();
-      return { id, revision: entry.revision, records };
-    },
-    onDidChange(id, listener) {
-      let set = listeners.get(id);
-      if (!set) {
-        set = new Set();
-        listeners.set(id, set);
-      }
-      set.add(listener);
-      return toDisposable(() => set.delete(listener));
-    },
-  };
 }
 
 // ------------------------------------------- binding providers (ADR-023)
@@ -1272,7 +1202,8 @@ export function createBindingProviderRegistry(): BindingProviderBackend {
 
 /**
  * Trust posture the HOST asserts for a bundle at the load path
- * (`docs/adr/319-trust-line.md`). Same-realm execution — full `BundleHost`
+ * (https://github.com/paged-media/paged/blob/main/platform/extensions/docs/adr/319-trust-line.md).
+ * Same-realm execution — full `BundleHost`
  * + the raw `PagedEditor` via `host.editor` — is FIRST-PARTY-ONLY
  * during incubation. There is no sound *cryptographic* identity signal
  * yet (package signing is the last unchecked gate box), and the
@@ -1347,7 +1278,7 @@ export type { ToolSettingsBackend } from "./tool-option-doors.js";
 
 export interface CreateBundleHostOptions extends EditContextFeatureOptions {
   /**
-   * The host's trust assertion for this bundle (`docs/adr/319-trust-line.md`).
+   * The host's trust assertion for this bundle ({@link BundleTrust}).
    * Defaults to `'first-party'` — the only value the loader accepts
    * today. Passing any other value (e.g. via a future dynamic-import
    * experiment) is refused loudly at the load path, gated on the
@@ -2060,6 +1991,17 @@ export function createBundleHost(
     add: (d) => store.add(d),
     warn: (m) => log.warn(m),
   });
+  /** What a contribution registers on a host that has no place for it:
+   *  nothing, said once a door (a bundle with thirty menu entries is one
+   *  sentence). The bundle still loads. */
+  const saidAbsent = new Set<string>();
+  const registersNothing = (door: string, why: string): Disposable => {
+    if (!saidAbsent.has(door)) {
+      saidAbsent.add(door);
+      log.warn(`${door} registered nothing — ${why}`);
+    }
+    return store.add(toDisposable(() => {}));
+  };
   const contribute: ContributionSurface = {
     tool(c) {
       assertNamespaced(c.id, "tool");
@@ -2213,10 +2155,13 @@ export function createBundleHost(
       const editContext = typeof scope === "object" ? scope.editContext : null;
       const menus = getEditor().registries.menus;
       if (!menus) {
-        // A host that predates this door. Report it rather than throwing:
-        // a bundle built against a newer contract must still LOAD on an
-        // older host, with the contribution simply absent.
-        return { dispose() {} };
+        // A host that has no menus, or predates this door. Say so rather
+        // than throw: a bundle built against a newer contract must still
+        // LOAD on an older host, with the contribution simply absent.
+        return registersNothing(
+          "contribute.menu",
+          `the host shows no menus (probe supports("contribute.menu@1"))`,
+        );
       }
       // The route fields (editor ADR 1248, contract batch C2) pass through.
       // A bundle reads its own state, so its predicates take none; the
@@ -2274,14 +2219,22 @@ export function createBundleHost(
       const anchors = options?.commentAnchors;
       return anchors
         ? store.add(anchors.register(manifest.id, c))
-        : toDisposable(() => {});
+        : registersNothing(
+            "contribute.commentAnchor",
+            `the host places no module's comments (probe ` +
+              `supports("contribute.commentAnchor@1"))`,
+          );
     },
     workbookEditor(c) {
       assertNamespaced(c.id, "workbookEditor");
       const editors = options?.workbookEditors;
       return editors
         ? store.add(editors.register(manifest.id, c))
-        : toDisposable(() => {});
+        : registersNothing(
+            "contribute.workbookEditor",
+            `the host opens no workbooks (probe ` +
+              `supports("contribute.workbookEditor@1"))`,
+          );
     },
     overlay(c) {
       assertNamespaced(c.id, "overlay");
@@ -2595,7 +2548,7 @@ export function createBundleHost(
     // K-2 / S-06 — document IO. Mirrors `command`: namespaced id the
     // manifest must list, routed to the shell registry. The registry is
     // OPTIONAL on the handle (a host that hasn't wired it stays
-    // assignable) — when absent the door is a tracked no-op; the headless
+    // assignable) — when absent the door warns and registers nothing; the headless
     // harness injects a recording registry so conformance can assert it.
     importer(c) {
       assertNamespaced(c.id, "importer");
@@ -2606,7 +2559,10 @@ export function createBundleHost(
       );
       const reg = getEditor().registries.importers;
       if (reg) return store.add(reg.register(c));
-      return store.add(toDisposable(() => {}));
+      return registersNothing(
+        "contribute.importer",
+        "the host opens no files through plugins",
+      );
     },
     exporter(c) {
       assertNamespaced(c.id, "exporter");
@@ -2617,7 +2573,10 @@ export function createBundleHost(
       );
       const reg = getEditor().registries.exporters;
       if (reg) return store.add(reg.register(c));
-      return store.add(toDisposable(() => {}));
+      return registersNothing(
+        "contribute.exporter",
+        "the host exports no files through plugins",
+      );
     },
     // C-1 — the in-frame scene-layer surface. Capability-gated on
     // `rendering ∋ sceneLayer`; routes submit/clear to the editor's scene
@@ -4374,6 +4333,16 @@ export function createBundleHost(
   let overlayLayerSeq = 0;
   let overlayLayerWarned = false;
   const liveOverlayLayers = new Set<string>();
+  // The tool-preview slot is one for all tools, and holds what was put
+  // there last. A bundle switched off while it shows a preview takes it off
+  // the page, and draws none after; one that shows none leaves the slot to
+  // whoever has it.
+  let showsPreview = false;
+  store.add(
+    toDisposable(() => {
+      if (showsPreview) getEditor().overlaySignals.setToolPreview(null);
+    }),
+  );
   const overlay: OverlaySurface = {
     setToolPreview(shape) {
       requireDeclared(
@@ -4381,7 +4350,9 @@ export function createBundleHost(
         "overlay.setToolPreview",
         'capabilities.rendering must include "overlay"',
       );
+      if (store.isDisposed) return;
       getEditor().overlaySignals.setToolPreview(shape);
+      showsPreview = shape !== null;
     },
     // K-9 — the MULTI-shape write on the SAME slot + the SAME gate. When
     // the host wired a multi-shape sink we hand the list over verbatim
@@ -4396,8 +4367,10 @@ export function createBundleHost(
         "overlay.setToolPreviews",
         'capabilities.rendering must include "overlay"',
       );
+      if (store.isDisposed) return;
       const signals = getEditor().overlaySignals;
       const list = shapes && shapes.length > 0 ? shapes : null;
+      showsPreview = list !== null;
       if (signals.setToolPreviews) {
         signals.setToolPreviews(list);
         return;
@@ -4624,7 +4597,7 @@ export function createBundleHost(
         );
         return { update() {}, dispose() {} };
       }
-      return options.dataProviders.register(registration);
+      return store.add(options.dataProviders.register(registration));
     },
     discover(category) {
       requireDeclared(
@@ -4678,6 +4651,9 @@ export function createBundleHost(
   };
   const diagnostics: DiagnosticsSurface = {
     set(key, items) {
+      // A check that answers after its bundle was switched off reports to
+      // nobody.
+      if (store.isDisposed) return;
       diagnosticStore.set(key, items);
       // Console mirror — the v0 floor (a problems panel consumes the
       // SAME store via the injected sink; the mirror stays for
@@ -4710,6 +4686,16 @@ export function createBundleHost(
       );
     },
   };
+  // A bundle switched off leaves no rows in the host's Problems list: the
+  // ones it set go, key by key (the host may keep rows of its own about the
+  // same bundle there, `activation` among them).
+  store.add(
+    toDisposable(() => {
+      for (const key of diagnosticStore.keys())
+        options?.diagnosticsSink?.clear(manifest.id, key);
+      diagnosticStore.clear();
+    }),
+  );
 
   // -------------------------------------------------------- bindings
   // The publish-bindings store (W3.1) — named reactive values the
@@ -6090,6 +6076,11 @@ export function createBundleHost(
   }
   for (const f of controlBarFeatures(getEditor()?.registries))
     featureSet.add(f);
+  if (getEditor()?.registries?.menus) {
+    // The host shows menu entries; without it the door warns and registers
+    // nothing.
+    featureSet.add("contribute.menu@1");
+  }
   if (getEditor()?.registries?.statusItems) {
     featureSet.add("statusBar.items@1");
   }

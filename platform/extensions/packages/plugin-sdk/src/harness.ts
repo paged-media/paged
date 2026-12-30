@@ -55,8 +55,8 @@
 //     synthetic (no canvas; camera is a fixed identity unless set).
 //   · contribute.editContext / objectType / importer / exporter /
 //     schemaPanel — RECORDED (the harness hooks are the registration log).
-//   · contribute.menu — a no-op headlessly (no menu registry is wired);
-//     the host adapter still refuses an entry onto an undeclared command.
+//   · contribute.menu — RECORDED (kind `menu`, its path the id), and a
+//     path that is taken is refused, as in the editor.
 //
 // THE TWO-WAY CHECK (`checkManifestConformance`, at the end of this file):
 // the host adapter refuses to register what the manifest does not
@@ -119,14 +119,16 @@ import type {
   WorkerToMain,
 } from "@paged-media/plugin-api";
 
+import {
+  createDataProviderRegistry,
+  type DataProviderBackend,
+} from "./data-providers.js";
 import type { DocumentsBackend } from "./doors-documents.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
 import {
   createBundleHost,
   createBindingProviderRegistry,
-  createDataProviderRegistry,
   type BindingProviderBackend,
-  type DataProviderBackend,
   type NativeDocumentBackend,
   type TextSelectionBackend,
   type DocumentContextBackend,
@@ -167,6 +169,10 @@ import {
   inMemoryToolSettings,
   inMemoryWillSave,
 } from "./harness-stores.js";
+import {
+  recordingRegistries,
+  type RecordedContribution,
+} from "./harness-registries.js";
 import { documentChangeOf, selectionOf } from "./document-change.js";
 import {
   createObjectRegistry,
@@ -182,49 +188,6 @@ import {
   type HeadlessCanvasWorker,
   type LoadHeadlessEngineOptions,
 } from "./wasm-loader.js";
-
-/** One captured contribution — the assertable conformance log entry.
- *  `kind` is the surface; `value` is the contribution object verbatim
- *  (so a test can assert ids, titles, shortcuts, dock edges, …). */
-export interface RecordedContribution {
-  kind:
-    | "tool"
-    | "panel"
-    | "schemaPanel"
-    | "command"
-    | "keybinding"
-    | "overlay"
-    | "editContext"
-    | "objectType"
-    | "importer"
-    | "exporter"
-    | "controlBarGroup"
-    | "control"
-    | "controlGroup"
-    | "statusItem"
-    | "marginBand"
-    | "presentation"
-    | "view";
-  id: string;
-  value:
-    | ToolContribution
-    | PanelContribution
-    | SchemaPanelContribution
-    | CommandContribution
-    | KeybindingContribution
-    | OverlayContribution
-    | EditContextContribution
-    | ObjectTypeContribution
-    | ImporterContribution
-    | ExporterContribution
-    | ControlBarGroupContribution
-    | ControlContribution
-    | ControlGroupContribution
-    | StatusItemContribution
-    | MarginBandContribution
-    | PresentationContribution
-    | ViewContribution;
-}
 
 export interface HarnessOptions
   extends
@@ -626,47 +589,8 @@ function makeEngineEditor(
     },
   };
 
-  const recordingRegistry = <
-    T extends Extract<RecordedContribution["value"], { id: string }>,
-    K extends Exclude<RecordedContribution["kind"], "keybinding">,
-  >(
-    kind: K,
-  ) => ({
-    register(contribution: T): Disposable {
-      const entry: RecordedContribution = {
-        kind,
-        id: contribution.id,
-        value: contribution,
-      };
-      recorder.push(entry);
-      return {
-        dispose() {
-          const i = recorder.indexOf(entry);
-          if (i >= 0) recorder.splice(i, 1);
-        },
-      };
-    },
-  });
-
-  // Keybindings register without a stable id in the real shell; synthesize
-  // one for the log so teardown can target it.
-  let keybindingSeq = 0;
-  const keybindingRegistry = {
-    register(contribution: KeybindingContribution): Disposable {
-      const entry: RecordedContribution = {
-        kind: "keybinding",
-        id: `${contribution.command}#${keybindingSeq++}`,
-        value: contribution,
-      };
-      recorder.push(entry);
-      return {
-        dispose() {
-          const i = recorder.indexOf(entry);
-          if (i >= 0) recorder.splice(i, 1);
-        },
-      };
-    },
-  };
+  const { recordingRegistry, keybindingRegistry, menuRegistry } =
+    recordingRegistries(recorder);
 
   let toolPreview: ToolPreviewShape | null = null;
   let toolPreviews: readonly ToolPreviewShape[] | null = null;
@@ -769,6 +693,7 @@ function makeEngineEditor(
       commands: recordingRegistry<CommandContribution, "command">("command"),
       keybindings: keybindingRegistry,
       overlays: recordingRegistry<OverlayContribution, "overlay">("overlay"),
+      menus: menuRegistry,
       importers: recordingRegistry<ImporterContribution, "importer">(
         "importer",
       ),

@@ -23,6 +23,8 @@
 // nothing throws. An unknown key is reported too, so a typo in a host's
 // profile does not pass silently.
 
+import { closestName } from "@paged-media/helpers";
+
 import { isRecord, isStringArray } from "../lib/stored-settings";
 import { FEATURE_KINDS } from "../state/features";
 import {
@@ -36,6 +38,21 @@ import {
   type RegionItem,
   type RegionSpec,
 } from "./types";
+
+/** "unknown region; ignored; did you mean …?", with the name apart. */
+function unknownName(
+  path: string,
+  what: string,
+  name: string,
+  known: Iterable<string>,
+): ProfileProblem {
+  const suggestion = closestName(name, known);
+  return {
+    path,
+    message: `unknown ${what}; ignored${suggestion ? `; did you mean "${suggestion}"?` : ""}`,
+    suggestion,
+  };
+}
 
 const PROFILE_KEYS = new Set([
   "extends",
@@ -190,6 +207,11 @@ function readMode(
   if (typeof value.blurb === "string") mode.blurb = value.blurb;
   if (isRecord(value.slots) && typeof value.slots.left === "string") {
     mode.slots = value.slots as unknown as ProfileMode["slots"];
+  } else if (value.slots !== undefined) {
+    problems.push({
+      path: `${path}.slots`,
+      message: "a mode's slots name at least the left panel; ignored",
+    });
   }
   if (isStringArray(value.paletteSuggestions)) {
     mode.paletteSuggestions = value.paletteSuggestions as string[];
@@ -222,9 +244,8 @@ export function validateProfile(input: unknown): {
   const out: { -readonly [K in keyof EditorProfile]: EditorProfile[K] } = {};
 
   for (const key of Object.keys(input)) {
-    if (!PROFILE_KEYS.has(key)) {
-      problems.push({ path: key, message: "unknown key; ignored" });
-    }
+    if (!PROFILE_KEYS.has(key))
+      problems.push(unknownName(key, "key", key, PROFILE_KEYS));
   }
 
   const str = (key: "extends" | "title" | "blurb" | "storageScope") => {
@@ -274,10 +295,9 @@ export function validateProfile(input: unknown): {
       const regions: Partial<Record<RegionId, RegionSpec | null>> = {};
       for (const [key, value] of Object.entries(input.regions)) {
         if (!isRegionId(key)) {
-          problems.push({
-            path: `regions.${key}`,
-            message: "unknown region; ignored",
-          });
+          problems.push(
+            unknownName(`regions.${key}`, "region", key, REGION_SET),
+          );
           continue;
         }
         const spec = readRegionSpec(value, `regions.${key}`, problems);
@@ -337,6 +357,11 @@ export function validateProfile(input: unknown): {
       problems.push({
         path: "role",
         message: "expected author, editor, filler or viewer; ignored",
+        code: "unknownRole",
+        suggestion:
+          typeof input.role === "string"
+            ? closestName(input.role, ROLES)
+            : null,
       });
     }
   }

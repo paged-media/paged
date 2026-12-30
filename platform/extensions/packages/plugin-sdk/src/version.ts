@@ -19,7 +19,7 @@
 // API version negotiation. `plugin-api` is type-only and therefore
 // cannot carry a runtime constant — the SDK owns the version value
 // and the range check. Deliberately minimal range grammar (`*`,
-// exact, caret).
+// exact, caret): `API_RANGE_PATTERN`.
 //
 // THE POLICY (docs/adr/304-bundle-lifecycle.md, amendment 2026-11-28;
 // docs/reference/api-version.md):
@@ -56,6 +56,23 @@ export const API_VERSION = "0.2.650";
 export const API_GENERATION_RANGE = `^${API_VERSION.split(".").slice(0, 2).join(".")}`;
 
 /**
+ * What a manifest's `apiVersion` may say: `*`, an exact version, or a caret
+ * range, each with two or three numbers. The manifest schema and
+ * `paged-plugin validate` write the same pattern out
+ * (test/api-range.spec.ts holds the three together), so a range the
+ * validator passes is one this host reads.
+ */
+export const API_RANGE_PATTERN = /^(\*|\^?\d+\.\d+(\.\d+)?)$/;
+
+/** Why `range` is no `apiVersion` at all, in the validator's words. */
+export function notAnApiRange(range: string): string {
+  return (
+    `"${range}" is not a range Paged reads: write "^0.2" (any 0.2.x), ` +
+    `"^0.2.5" (0.2.5 or a later 0.2.x), an exact version, or "*"`
+  );
+}
+
+/**
  * Why `range` does not accept `version`, in words an extension author can
  * act on; `null` when it does. `loadBundle` and the headless host put it
  * in the error they throw.
@@ -68,9 +85,7 @@ export function explainApiMismatch(
   const r = range.trim();
   const v = parse(version);
   const base = parse(r.startsWith("^") ? r.slice(1) : r);
-  if (!v || !base) {
-    return `"${range}" is not a range this host reads (use "*", an exact version or a caret range such as "^${version}")`;
-  }
+  if (!v || !base || !API_RANGE_PATTERN.test(r)) return notAnApiRange(range);
   const sameGeneration =
     base[0] > 0 ? v[0] === base[0] : v[0] === 0 && v[1] === base[1];
   if (!sameGeneration) {
@@ -104,6 +119,7 @@ export function satisfiesApiVersion(
   version: string = API_VERSION,
 ): boolean {
   const r = range.trim();
+  if (!API_RANGE_PATTERN.test(r)) return false;
   if (r === "*") return true;
   const v = parse(version);
   if (!v) return false;

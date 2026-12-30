@@ -25,73 +25,9 @@
 
 import type { TemplateFieldProblem } from "@paged-media/client";
 
-/** Why `createEditor` (or `connectEditor`) refused. */
-export type EditorErrorCode =
-  | "notCrossOriginIsolated"
-  /** `config.seed` names no seed document (editor ADR 212, amendment 1). */
-  | "unknownSeed"
-  /** `config.sample` names no sample in the catalog, or the catalog could
-   *  not be read (editor ADR 212, amendment 2). */
-  | "unknownSample"
-  /** `config.profile` extends no preset, or its chain returns to itself
-   *  (editor ADR 274, amendment of 2026-12-17). */
-  | "unknownProfile"
-  /** A job's initial values were refused (editor ADR 1253): the editor
-   *  does not signal ready for it. `problems` names each field. */
-  | "invalidValues"
-  /** A job's document did not open (editor ADR 1253); the active job, if
-   *  any, stays. */
-  | "documentRejected"
-  /** A host action did not answer in time (editor ADR 1253). */
-  | "hostTimeout"
-  /** The session may not do this: the host or the profile forbids it
-   *  (editor ADR 1253, the one permission check). */
-  | "notPermitted";
+import { editorError, type EditorError } from "./editor-error";
 
-/** An error the embedding API refuses with. */
-export interface EditorError extends Error {
-  readonly name: "EditorError";
-  readonly code: EditorErrorCode;
-  /** `invalidValues`: the fields refused, and why. */
-  readonly problems?: readonly TemplateFieldProblem[];
-}
-
-const CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
-  "notCrossOriginIsolated",
-  "unknownSeed",
-  "unknownSample",
-  "unknownProfile",
-  "invalidValues",
-  "documentRejected",
-  "hostTimeout",
-  "notPermitted",
-]);
-
-/** An `EditorError` with this code and message. */
-export function editorError(
-  code: EditorErrorCode,
-  message: string,
-  problems?: readonly TemplateFieldProblem[],
-): EditorError {
-  const error = new Error(message) as Error & {
-    name: string;
-    code: EditorErrorCode;
-    problems?: readonly TemplateFieldProblem[];
-  };
-  error.name = "EditorError";
-  error.code = code;
-  if (problems) error.problems = problems;
-  return error as EditorError;
-}
-
-/** Whether `value` is an error the embedding API refused with. */
-export function isEditorError(value: unknown): value is EditorError {
-  return (
-    value instanceof Error &&
-    value.name === "EditorError" &&
-    CODES.has((value as { code?: unknown }).code as string)
-  );
-}
+export * from "./editor-error";
 
 /**
  * The refusal of an editor on a page that is not cross-origin isolated. There
@@ -174,9 +110,12 @@ export function unknownSample(
  */
 export function unknownProfile(
   problem: {
-    code?: "unknownPreset" | "presetCycle";
+    /** `noPreset`: the profile does not say which preset it extends. */
+    code?: "unknownPreset" | "presetCycle" | "noPreset" | (string & {});
     preset?: string;
     suggestion?: string | null;
+    /** `noPreset`: the key that looks like a misspelt `extends`. */
+    misspelt?: string | null;
   },
   known: readonly string[],
 ): EditorError {
@@ -184,13 +123,43 @@ export function unknownProfile(
   const lead =
     problem.code === "presetCycle"
       ? `The profile's presets extend each other in a circle at "${name}".`
-      : `No preset is named "${name}".`;
+      : problem.code === "noPreset"
+        ? `The profile does not say which preset it starts from${
+            problem.misspelt
+              ? `: "${problem.misspelt}" is not a key of a profile, "extends" is`
+              : ' (extends: "full" starts from the whole editor)'
+          }.`
+        : `No preset is named "${name}".`;
   const hint = problem.suggestion
     ? ` Did you mean "${problem.suggestion}"?`
     : "";
   return editorError(
     "unknownProfile",
     `${lead}${hint} Nothing was mounted. The presets: ${known.join(", ")}.`,
+  );
+}
+
+/** The roles a session may run in (the engine's `Role`). */
+export const ROLES = ["author", "editor", "filler", "viewer"] as const;
+
+/**
+ * The refusal of a role that is none. The engine would refuse it too, and
+ * the session would then run on as an editor: a customer who may only fill
+ * could delete what the template locks. `role` is undefined for a
+ * profile's own, which the shape check has already dropped.
+ */
+export function unknownRole(
+  role: unknown,
+  suggestion: string | null,
+): EditorError {
+  const lead =
+    role === undefined
+      ? "The profile's role is none the editor knows."
+      : `No role is ${typeof role === "string" ? `named "${role}"` : `a ${typeof role}`}.`;
+  const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
+  return editorError(
+    "unknownRole",
+    `${lead}${hint} The roles: ${ROLES.join(", ")}.`,
   );
 }
 

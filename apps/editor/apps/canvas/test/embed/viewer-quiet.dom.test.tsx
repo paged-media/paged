@@ -68,6 +68,8 @@ const railTools = (root: Element) =>
 const HINTS = "[data-modifier-hints]";
 const WELLS = "[data-fill-stroke-cluster]";
 const THUMBNAILS = "[data-thumbnail-rail]";
+const ALL_TOOLS = "[data-all-tools-open]";
+const SETTINGS = "[data-rail-settings]";
 
 describe("a viewer is canvas-only and quiet", () => {
   test("the docs lab's editor (the viewer with role editor): Hand in hand, no hints, no wells", async () => {
@@ -93,6 +95,25 @@ describe("a viewer is canvas-only and quiet", () => {
     expect(railTools(root)).toEqual([HAND_TOOL_ID, ZOOM_TOOL_ID].sort());
     expect(root.querySelector(HINTS)).toBeNull();
     expect(root.querySelector(WELLS)).toBeNull();
+    // Nor a door to the design tools or the editor's settings, and so no
+    // foot (editor ADR 274, amendment of 2026-12-30).
+    expect(root.querySelector(ALL_TOOLS)).toBeNull();
+    expect(root.querySelector(SETTINGS)).toBeNull();
+    expect(
+      root.querySelectorAll('[data-tool-rail] [role="toolbar"]'),
+    ).toHaveLength(1);
+  });
+
+  test("a host switches All tools and Settings on again", async () => {
+    const { editor } = await mount({
+      profile: {
+        extends: "viewer",
+        features: { "chrome:all-tools": true, "chrome:settings": true },
+      },
+    });
+    const root = editor.root();
+    expect(root.querySelector(ALL_TOOLS)).not.toBeNull();
+    expect(root.querySelector(SETTINGS)).not.toBeNull();
   });
 
   for (const [role, shown] of [
@@ -119,6 +140,24 @@ describe("a viewer is canvas-only and quiet", () => {
     expect(root.querySelector(HINTS)).toBeNull();
     expect(root.querySelector(WELLS)).toBeNull();
     expect(root.querySelector("[data-paged-viewport]")).not.toBeNull();
+  });
+
+  test("on a touch screen the viewer has the zoom buttons, beside its pages and not over the canvas", async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      const { editor } = await mount({ profile: "viewer" });
+      const zoom = editor.root().querySelector("[data-touch-zoom]");
+      expect(zoom).not.toBeNull();
+      expect(zoom!.closest(THUMBNAILS)).not.toBeNull();
+    } finally {
+      window.matchMedia = real;
+    }
   });
 
   test("the full editor is unchanged: Selection in hand, its hints and the wells", async () => {

@@ -348,7 +348,16 @@ jobs:
         run: |
           set -euo pipefail
           bun run --filter ./packages/editor typecheck
+          bun run --filter ./packages/editor test
           bun run --filter ./packages/editor build
+
+      # The package just built, as a customer has it: installed, bundled
+      # into a plain page and driven in the runner's own Chrome (the page's
+      # styles and ours, self-hosted files, a page without the isolation
+      # headers, a small box, two editors, a whole order).
+      - name: "@paged-media/editor — on a host's page (browser)"
+        working-directory: apps/editor/packages/editor
+        run: bun run test:page
 
       # The COOP/COEP boot contract SharedArrayBuffer needs (pairs with
       # apps/canvas/public/_headers).

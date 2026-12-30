@@ -43,6 +43,12 @@ export interface JobTag {
   readonly revision: number;
 }
 
+/** What a document's opening came to: it landed, or why it did not. */
+export interface Opened {
+  readonly landed: boolean;
+  readonly why?: string;
+}
+
 export const GATES = ["ready", "document", "values", "proof"] as const;
 
 export type GateName = (typeof GATES)[number];

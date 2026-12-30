@@ -68,6 +68,7 @@ import { useOptionalTheme } from "./theme-context";
 import { useDensity } from "./density";
 import { usePasteboard } from "./pasteboard";
 import { useContrast } from "./contrast";
+import { useHostTokens } from "./host-tokens";
 import { useTextSize } from "./text-size";
 
 const ROOT = scoped("editorRoot", () => ({
@@ -315,6 +316,8 @@ export function EditorRoot({
   const textSize = useTextSize();
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const [portals, setPortals] = useState<HTMLDivElement | null>(null);
+  // A host's brand colour, derived again for the theme and the contrast.
+  useHostTokens(root, dark, contrast);
   useEffect(() => {
     if (!root) return;
     return attachRoot(scope, root, ownsPage);

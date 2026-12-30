@@ -284,7 +284,7 @@ export interface DocumentSurface
    *
    * A pure READ gated on `capabilities.document.read`, resolved from the
    * SAME scene-tree the `tree()` door reads — no extra engine query and
-   * no wire op of its own (DESIGN.md §4.3d). The host keeps a parent
+   * no wire op of its own. The host keeps a parent
    * index and rebuilds it when the document changes, so the O(document)
    * walk happens once per EDIT rather than once per press. It is
    * therefore exactly as fresh as `tree()` and no fresher.
@@ -341,9 +341,9 @@ export interface DocumentSurface
    *  text + applied styles + direct overrides), or `null` when the story id
    *  doesn't resolve. Where `collection<StorySummary>("stories")` gives counts,
    *  this gives the decoded text + formatting needed to read an EDITED document
-   *  back and diff it (paged.doc edited save-back). Gated:
-   *  `supports("document.readStory@1")`; a host without the v54 read backend
-   *  throws `PluginApiNotImplemented` (a visible seam, never a fake value). */
+   *  back and diff it (paged.doc edited save-back). A host whose engine cannot
+   *  read a story answers `null` too, and never throws for it: probe
+   *  `supports("document.readStory@1")` to tell the two apart. */
   storyContent(storyId: string): Promise<StoryContent | null>;
   /**
    * Engine ADR 1031 (protocol v77) — import an SVG (or SVGZ) file as

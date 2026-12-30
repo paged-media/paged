@@ -32,7 +32,7 @@ import cardUrl from "../../demos/assets/business-card.paged?url";
 import profileUrl from "../../demos/assets/demo-cmyk.icc?url";
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, downloadLink, section } from "./page";
+import { accepted, demoPage, downloadLink, section } from "./page";
 
 const PROFILE = "Demo CMYK";
 const PUBLISH = "media.paged.publish";
@@ -153,10 +153,14 @@ editor = await createEditor(page.stage, {
   },
   actions: {
     // The host's export: check, then write the PDF through paged.publish.
-    async submit() {
+    async submit(request) {
       if (!show(await check(editor))) {
         result.textContent = "Not exported: the checks found errors.";
-        return;
+        return {
+          requestId: request?.requestId ?? "",
+          accepted: false,
+          reason: "The checks found errors.",
+        };
       }
       const pdf = (await editor.objects.invoke(
         `${PUBLISH}.exportPdf`,
@@ -169,6 +173,7 @@ editor = await createEditor(page.stage, {
       result.append(
         downloadLink(pdf.bytes, "business-card.pdf", "application/pdf"),
       );
+      return accepted(request, "NP-1001");
     },
   },
 });

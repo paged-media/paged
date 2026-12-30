@@ -347,7 +347,8 @@ export function useStrings(): Strings {
  * A locale's catalogue: `messages` when the host hands them over, else the
  * one the editor ships (every package's translation of the language, those
  * registered with a loader awaited first: `loadTranslations`), else
- * `<assetBase>/locales/<locale>.json` (an `assetBase` always fetches).
+ * `<assetBase>/locales/<locale>.json` (an `assetBase` is asked first, and
+ * the shipped one is used where it has no file for the language).
  * English needs none. A catalogue that cannot be loaded or fetched leaves
  * the English in place and says why. Every way the editor starts asks this
  * before its first paint, so a German start shows no English first.
@@ -364,8 +365,12 @@ export async function loadLocale(
     return { strings: createStrings(locale, options.messages), problem: null };
   if (locale === "en" || locale.startsWith("en-"))
     return { strings: createStrings(locale), problem: null };
-  const tag = options.assetBase === undefined ? shippedAs(locale) : null;
-  if (tag) {
+  const tag = shippedAs(locale);
+  const own = async (): Promise<{
+    strings: Strings;
+    problem: string | null;
+  } | null> => {
+    if (!tag) return null;
     const failed = await loadTranslations(tag);
     if (failed)
       return {
@@ -376,6 +381,10 @@ export async function loadLocale(
     // joins (`defineTranslations` adds to it in place).
     if (!shipped.has(tag)) shipped.set(tag, {});
     return { strings: createStrings(locale, shipped.get(tag)), problem: null };
+  };
+  if (options.assetBase === undefined) {
+    const strings = await own();
+    if (strings) return strings;
   }
   const base = (options.assetBase ?? "").replace(/\/$/, "");
   const url = `${base}/locales/${locale}.json`;
@@ -387,6 +396,10 @@ export async function loadLocale(
       problem: null,
     };
   } catch (err) {
+    // The host serves the editor's files and has none for this language:
+    // the shipped one is as good as it would be without an `assetBase`.
+    const strings = options.assetBase === undefined ? null : await own();
+    if (strings) return strings;
     return {
       strings: createStrings(locale),
       problem: `no ${locale} catalogue at ${url} (${(err as Error).message}); the English stays`,

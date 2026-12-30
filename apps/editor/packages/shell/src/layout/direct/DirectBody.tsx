@@ -42,9 +42,15 @@ import {
   useFocusWorkspace,
 } from "../../cockpit/focus-workspace";
 import { ControlBar } from "../../chrome/control-bar/ControlBar";
-import { RailFillStroke } from "../../chrome/FillStrokeCluster";
-import { ActionsBar } from "../../chrome/RegionItems";
-import { RailSettings } from "../../chrome/rail/RailSettings";
+import {
+  FillStrokeCluster,
+  useRailFillStrokeShown,
+} from "../../chrome/FillStrokeCluster";
+import { ActionsBar, endsOnly } from "../../chrome/RegionItems";
+import {
+  RailSettings,
+  useRailSettingsShown,
+} from "../../chrome/rail/RailSettings";
 import { ToolRail } from "../../chrome/rail/ToolRail";
 import { DOCK_MAX_PX, fitDocks, maxDockWidth } from "../../cockpit/dock-sizing";
 import { useAdaptiveWorkspace } from "../../cockpit/adaptive-workspace";
@@ -148,6 +154,10 @@ export function DirectBody({
       : actionsRegion.kind === "list"
         ? actionsRegion.items
         : actionsRegion.append;
+  // A header that is a few listed buttons and a bar that is only the host's
+  // Submit are one row where both fit, two where they do not.
+  const actionsBeside =
+    chrome.region("header")?.kind === "list" && endsOnly(actionsItems);
   // ADR 274 amendment: `panel-rail` stands for the groups' tab strips and
   // `mode-bar` for the shelf, so a profile written before them keeps its
   // meaning.
@@ -162,6 +172,8 @@ export function DirectBody({
   const formFirst = form?.placement === "first";
   const [previewOpen, setPreviewOpen] = useState(false);
   const rail = chrome.has("tool-rail") && !railHidden && !compactLayout;
+  const wells = useRailFillStrokeShown();
+  const settings = useRailSettingsShown();
   const density = DENSITY_FACTOR[useDensity()];
   const formDock = (placement: "before" | "after") =>
     form?.placement === placement ? (
@@ -184,13 +196,22 @@ export function DirectBody({
       data-focus-workspace={focus || undefined}
     >
       <div style={{ display: focus ? "none" : "contents" }}>
-        {chrome.has("header") && (
-          <DirectHeader onFile={onFile} headerExtras={headerExtras} />
+        {actionsBeside ? (
+          <div data-dl-region="header-row" style={headerRowStyle}>
+            <DirectHeader onFile={onFile} headerExtras={headerExtras} beside />
+            <ActionsBar items={actionsItems} beside />
+          </div>
+        ) : (
+          chrome.has("header") && (
+            <DirectHeader onFile={onFile} headerExtras={headerExtras} />
+          )
         )}
         {/* A form that comes first folds the canvas away; the document's
          *   name and state stay above both. */}
         {documentRow && formFirst && <DocumentRow status={status} />}
-        {actionsItems.length > 0 && <ActionsBar items={actionsItems} />}
+        {actionsItems.length > 0 && !actionsBeside && (
+          <ActionsBar items={actionsItems} />
+        )}
       </div>
       {chrome.has("context-toolbar") &&
         modes &&
@@ -234,8 +255,8 @@ export function DirectBody({
               hostToolIds={hostToolIds}
               // The brief's rail is one column; Expanded is a preference
               // (editor ADR 1255).
-              foot={<RailFillStroke compact />}
-              footEnd={<RailSettings />}
+              foot={wells ? <FillStrokeCluster compact /> : null}
+              footEnd={settings ? <RailSettings /> : null}
             />
           </div>
         )}
@@ -309,6 +330,14 @@ const shellStyle: CSSProperties = {
   height: "100%",
   width: "100%",
   overflow: "hidden",
+};
+
+const headerRowStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  flexShrink: 0,
+  background: "var(--pg-frame)",
+  borderBottom: "1px solid var(--pg-group-perimeter)",
 };
 
 const barStyle: CSSProperties = {

@@ -34,7 +34,6 @@ import type {
   RasterOp,
   DataTableInfo,
   SceneLayerSurface,
-  TabularClipboard,
 } from "@paged-media/plugin-api";
 import { t } from "@paged-media/strings";
 import {
@@ -5713,10 +5712,9 @@ export function createWorkbookSession(
           );
         }
       }
-      const tabular: TabularClipboard = { rows: grid };
       const text = clipboardText(grid);
       try {
-        await host.clipboard.write({ text, tabular });
+        await host.clipboard.write({ text, tabular: { rows: grid } });
       } catch (err) {
         // The SDK door already swallows a platform refusal; a throw here would
         // be a gate/contract error — report it honestly, never crash the grid.
@@ -5770,9 +5768,7 @@ export function createWorkbookSession(
         return { ok: false as const, message: "the clipboard is empty" };
       }
       // Prefer the rich grid; fall back to parsing the TSV text half.
-      const grid =
-        payload.tabular?.rows ??
-        (payload.text !== undefined ? clipboardRows(payload.text) : []);
+      const grid = payload.tabular?.rows ?? clipboardRows(payload.text ?? "");
       if (grid.length === 0) {
         return {
           ok: false as const,

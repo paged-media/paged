@@ -137,6 +137,7 @@ export {
   usePortalContainer,
   type EditorKeys,
 } from "./state/editor-root";
+export { setHostTokens } from "./state/host-tokens";
 export {
   debugHandlesEnabled,
   debugHandlesOf,
@@ -251,6 +252,7 @@ export {
   CameraProvider,
   cameraKeepingCentre,
   useCamera,
+  useOptionalCamera,
   useNavigationHistoryState,
   type ViewportSize,
 } from "./state/camera-context";
@@ -513,7 +515,7 @@ export type {
   OverlayPrimitive,
   DeactivateReason,
 } from "./tools/gesture-handler";
-export { GestureSpine } from "./tools/gesture-spine";
+export { GestureSpine, type ToolFailure } from "./tools/gesture-spine";
 export * from "./tools/lazy-gesture";
 export {
   layoutPageRects,
@@ -955,9 +957,11 @@ export {
   type LockRefusal,
 } from "./state/mutate-reported";
 export {
+  ContributionErrorBoundary,
   Deferred,
   DialogErrorBoundary,
   PanelErrorBoundary,
+  reportToolFailure,
 } from "./chrome/ContainedError";
 export { lazyPart, useWarm } from "./chrome/lazy-part";
 // The application's modal dialogs: the shell dialog's focus handling
@@ -1549,6 +1553,7 @@ export {
   type EditorAgentRequest,
 } from "./ai/editor-ai";
 export {
+  admitAiService,
   AI_UNAVAILABLE_TEXT,
   aiUnavailableText,
   getAiAvailability,
@@ -1556,6 +1561,7 @@ export {
   resetAiAvailability,
   setAiAvailability,
   useAiAvailability,
+  withholdAiService,
   type AiAvailability,
 } from "./ai/availability";
 export {
@@ -1943,6 +1949,7 @@ export {
   useSessionRole,
   useSetSessionRole,
 } from "./state/session-role";
+export { useItemPermission } from "./state/item-permission";
 export {
   ChromeRegionsProvider,
   chromeRegionsOf,

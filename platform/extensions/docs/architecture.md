@@ -86,11 +86,13 @@ bundle:    host.document.mutate(m)
    -> { applied: true, createdId, pageIds }  or  { applied: false, error }
 ```
 
-Steps 1 to 3 throw. Step 5 does not: when `activate` throws, `loadBundle` reports the
-failure to the `journal` and `diagnosticsSink` options if the host app passed them, disposes
-the host, and returns a handle with `active: false` and the error in `activationError`.
+Steps 1 to 3 throw. Step 5 does not: when `activate` throws, `loadBundle` disposes the host,
+writes the plug-in's id and the error to `options.console` (or the global console), reports to
+the `journal` and `diagnosticsSink` options if the host app passed them, and returns a handle
+with `active: false` and the error in `activationError`. A host app reads `active`.
 Disposing a loaded bundle calls the bundle's own disposer and then, in a `finally`, the
-host's store, which undoes the registrations in reverse order
+host's store, which undoes the registrations in reverse order, data providers included, and
+clears the diagnostics the bundle set and a tool preview it still shows
 ([ADR 304](adr/304-bundle-lifecycle.md), [ADR 319](adr/319-trust-line.md)). `activate` is
 synchronous, and there is no global object: the host is what a bundle is given (§2, §8).
 
@@ -110,7 +112,7 @@ A door in `createBundleHost` applies up to three checks, in this order.
 3. **Backend.** Many doors need something the host app passes in `CreateBundleHostOptions`
    or exposes on the editor handle. `BundleHost` has no optional members: without a backend
    the door still exists and answers `null`, `[]`, `false`, a rejected promise or a logged
-   no-op. `host.supports("area.member@major")` answers from `HOST_FEATURES`, 37 names this
+   no-op (a contribution without a place warns once a bundle and door). `host.supports("area.member@major")` answers from `HOST_FEATURES`, 37 names this
    SDK always implements, plus up to 23 names added only when the matching backend or
    declaration is present ([ADR 305](adr/305-doors-always-present.md), §4.8).
 

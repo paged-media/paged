@@ -19,15 +19,18 @@
 
 // The AI service probe behind the ask affordances (UX audit F-25,
 // findings PN-352 and PN-355): 503 or no proxy at all is "unavailable",
-// any other answer is a proxy that serves the editor.
+// the proxy's own refusal of a bare GET is a proxy that serves the editor,
+// and another server's answer is none.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import {
+  admitAiService,
   getAiAvailability,
   probeAiService,
   resetAiAvailability,
   setAiAvailability,
+  withholdAiService,
 } from "../../src/ai/availability";
 
 const realFetch = globalThis.fetch;
@@ -70,9 +73,29 @@ describe("probeAiService", () => {
     expect(await probeAiService()).toBe("unavailable");
   });
 
-  test("any other answer (a bare GET refused as not same-origin) is a proxy", async () => {
-    answer(async () => new Response("", { status: 403 }));
+  test("the proxy's own refusal (a bare GET is not same-origin) is a proxy", async () => {
+    answer(async () =>
+      Response.json(
+        { type: "error", error: { type: "permission_error", message: "no" } },
+        { status: 403 },
+      ),
+    );
     expect(await probeAiService()).toBe("available");
+  });
+
+  test("another server's answer (a 404, a page for every path) is no AI service", async () => {
+    for (const res of [
+      () => new Response("Not found", { status: 404 }),
+      () => Response.json({ error: "not found" }, { status: 404 }),
+      () =>
+        new Response("<!doctype html><title>Shop</title>", {
+          headers: { "content-type": "text/html" },
+        }),
+    ]) {
+      resetAiAvailability();
+      answer(async () => res());
+      expect(await probeAiService()).toBe("unavailable");
+    }
   });
 
   test("one probe per session; a host's answer stands", async () => {
@@ -83,5 +106,24 @@ describe("probeAiService", () => {
     setAiAvailability("available");
     expect(await probeAiService()).toBe("available");
     expect(urls).toHaveLength(1);
+  });
+});
+
+describe("an embedding host's page", () => {
+  // In this order: a page where one editor has it named keeps asking.
+  test("is not asked for a service nobody named, until somebody does", async () => {
+    const urls = answer(async () =>
+      Response.json({ type: "error", error: {} }, { status: 405 }),
+    );
+    withholdAiService();
+    expect(await probeAiService()).toBe("unavailable");
+    expect(urls).toEqual([]);
+    admitAiService();
+    expect(getAiAvailability()).toBe("unknown");
+    expect(await probeAiService()).toBe("available");
+    expect(urls).toHaveLength(1);
+    // A second editor whose host names none leaves the first one's.
+    withholdAiService();
+    expect(getAiAvailability()).toBe("available");
   });
 });

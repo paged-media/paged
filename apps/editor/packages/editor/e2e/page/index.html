@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A shop</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* Every variant of the page gives the editor the same room. */
+      body {
+        margin: 0;
+      }
+      .stage {
+        height: 700px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="top">
+      <h1>A shop</h1>
+      <p>Its own text, <a href="#x">a link</a>.</p>
+      <button id="shop-button">Its button</button>
+      <input id="shop-input" />
+      <div class="hidden container flex">Its classes</div>
+      <ul>
+        <li>A list</li>
+      </ul>
+      <table>
+        <tr>
+          <td class="border p-2">A cell</td>
+        </tr>
+      </table>
+      <svg width="20" height="20"><path d="M0 0h9" /></svg>
+    </div>
+    <div id="stage" class="stage"></div>
+    <div id="second" class="stage" hidden></div>
+    <p id="foot">Its foot</p>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -91,6 +91,41 @@ export function fitCamera(
   return { scale, tx, ty, rotation };
 }
 
+/** The margin around the page a phone opens on, and the least of the
+ *  screen's width that page may take when it is shown whole. */
+const PHONE_MARGIN_PX = 20;
+const PHONE_WHOLE_MIN = 0.4;
+
+/**
+ * The camera a document opens with: its first spread whole. On a phone the
+ * form and the bars leave the canvas little height, and a tall page shown
+ * whole there is a stamp nobody can read or tap: it opens as wide as the
+ * screen instead, from its top.
+ */
+export function openingCamera(
+  viewportWidthPx: number,
+  viewportHeightPx: number,
+  rects: ReadonlyArray<PageRect>,
+  phone: boolean,
+): Camera {
+  const rect = openingView(rects);
+  if (!phone) return fitCamera(viewportWidthPx, viewportHeightPx, rect);
+  const whole = fitCamera(
+    viewportWidthPx,
+    viewportHeightPx,
+    rect,
+    PHONE_MARGIN_PX,
+  );
+  if (rect.w * whole.scale >= viewportWidthPx * PHONE_WHOLE_MIN) return whole;
+  const scale = clampScale((viewportWidthPx - 2 * PHONE_MARGIN_PX) / rect.w);
+  return {
+    scale,
+    tx: viewportWidthPx / 2 - scale * (rect.x + rect.w / 2),
+    ty: PHONE_MARGIN_PX - scale * rect.y,
+    rotation: 0,
+  };
+}
+
 /**
  * Apply a zoom-to-cursor zoom delta. `factor > 1` zooms in. The result
  * stays inside the one zoom range (ADR 246, ADR 1201 D-12) for every

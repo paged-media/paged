@@ -118,9 +118,9 @@ async function editor(
         // The editor's worker keeps the session's policy across loads
         // (session-role.tsx); the in-process engine is told again.
         await client.setSessionPolicy({ role: "filler", overrides: [] });
-        return true;
-      } catch {
-        return false;
+        return { landed: true };
+      } catch (error) {
+        return { landed: false, why: String(error) };
       }
     },
     ...(options.trial === false
@@ -428,6 +428,20 @@ describe("embedded jobs over the engine", () => {
     const token = await session.adopt("S", undefined, { name: "Sam" });
     expect(token.jobId).toBe("S");
     expect(session.verification().active?.gates.values.state).toBe("passed");
+  });
+
+  test("a customer's Undo starts at the hand-over: the host's values are not theirs to take back", async () => {
+    const card = await templateBytes(CARD);
+    const { client, session } = await editor();
+    await session.load({ bytes: card, jobId: "A", values: { name: "Ada" } });
+    expect((await client.undoLog()).undo).toHaveLength(0);
+    await client.setTemplateFields([
+      { name: "name", value: { kind: "text", text: "Grace" } },
+    ]);
+    expect((await client.undoLog()).undo).toHaveLength(1);
+    // A document the editor made itself, filled the same way.
+    await session.adopt("B", undefined, { name: "Ida" });
+    expect((await client.undoLog()).undo).toHaveLength(0);
   });
 
   test("a document that does not open is refused as documentRejected", async () => {

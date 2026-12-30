@@ -112,6 +112,10 @@ export interface SaveDoors {
   /** An embedding host stores the document: a save hands it the bytes and
    *  asks nothing. */
   readonly hostStores?: boolean;
+  /** Whether a first save asks where the document goes. False for who
+   *  fills a template in or looks at a document: working copies, files and
+   *  libraries are the author's, and their save is a download. */
+  asksWhere?(): boolean;
   /** Save a document that is in no library yet to this browser's library
    *  as `name`, which later saves write to (18.10: a variant needs its
    *  publication there). */
@@ -362,7 +366,8 @@ export type SaveTarget =
   /** The embedding host's save. */
   | { readonly kind: "host" }
   /** The browser can only hand out downloads, and the question was
-   *  answered: this browser's library, and a download. */
+   *  answered; or the session is not asked (`SaveDoors.asksWhere`): this
+   *  browser's library, and a download. */
   | { readonly kind: "download" };
 
 export function saveTargetOf(scope: EditorScope): SaveTarget {
@@ -370,6 +375,7 @@ export function saveTargetOf(scope: EditorScope): SaveTarget {
   const handle = getOpenFileHandle(scope);
   if (handle) return { kind: "file", name: handle.name };
   if (savesToLibraryOnly(scope)) return { kind: "library" };
-  if (savesAsDownload(scope)) return { kind: "download" };
+  if (savesAsDownload(scope) || saveDoorsOf(scope)?.asksWhere?.() === false)
+    return { kind: "download" };
   return { kind: "ask", source: importedSourceName(scope) };
 }

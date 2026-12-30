@@ -19,6 +19,7 @@
 
 import { t } from "@paged-media/strings";
 import { TOOL, TOOL_CLUSTER } from "./messages";
+import type { Permission } from "@paged-media/client";
 import type * as Api from "@paged-media/plugin-api";
 
 import type { Disposable, Registrable } from "./types";
@@ -147,6 +148,10 @@ export interface ToolContribution extends Api.ToolContribution {
   description?: string;
   /** Honest-stub marker — see {@link ToolStatus}. Omitted ⇒ `"ready"`. */
   status?: ToolStatus;
+  /** What a press with it takes, where a template's policy may refuse it
+   *  (engine ADR 1000): a session that may not do it is not offered the
+   *  tool (`state/role-tools.ts`). Omitted: anybody can use it. */
+  needs?: Permission;
   /** Transitional bridge to the legacy scalar `ActiveTool` union
    *  (`"select"` / `"text"`) the canvas spine still routes through.
    *  Drop once consumers read `ToolId` directly. */

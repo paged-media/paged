@@ -19,11 +19,13 @@
 
 // Demo: two editors on one page (plan task E1). The same locked business
 // card twice, side by side, each its own editor: what one is filled with,
-// the other does not see, and each Submit reports its own values. The
-// left one can be disposed and mounted again in place.
+// the other does not see, and each Submit reports its own values. The left
+// one can be disposed and mounted again in place. Each is narrow, so its form
+// is a sheet under the card (the editor measures its own element, not the
+// window); on a phone the two stand one above the other.
 
 import { createEditor, type EditorHandle } from "../embed";
-import { demoPage, section } from "./page";
+import { accepted, demoPage, section } from "./page";
 import { businessCard, valuesOf } from "./templates";
 
 const page = demoPage({
@@ -31,7 +33,7 @@ const page = demoPage({
   intro: "Two editors on one page, each with its own document and keys.",
   aside: true,
 });
-page.stage.style.display = "flex";
+page.stage.classList.add("demo-pair");
 
 const sides = ["left", "right"] as const;
 type Side = (typeof sides)[number];
@@ -40,8 +42,6 @@ const results = {} as Record<Side, HTMLPreElement>;
 for (const side of sides) {
   const stage = document.createElement("div");
   stage.setAttribute("data-demo-editor", side);
-  stage.style.cssText =
-    "flex: 1; min-width: 0; position: relative; border-right: 1px solid #d9d6cf";
   page.stage.append(stage);
   stages[side] = stage;
   const box = section(page.aside, `Submitted (${side})`);
@@ -61,17 +61,15 @@ async function mount(side: Side): Promise<void> {
       regions: {
         "actions-bar": { items: [{ kind: "spacer" }, "paged.host.submit"] },
       },
-      // Two editors side by side on a desktop page: each is narrower than
-      // the compact breakpoint, and keeps its form column all the same.
-      compact: null,
     },
     actions: {
-      async submit() {
+      async submit(request) {
         results[side].textContent = JSON.stringify(
           valuesOf(await editor.fields()),
           null,
           2,
         );
+        return accepted(request, side === "left" ? "NP-1001" : "NP-1002");
       },
     },
   });

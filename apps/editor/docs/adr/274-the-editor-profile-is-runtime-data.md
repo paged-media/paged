@@ -230,3 +230,60 @@ commands with it, so the palette, the menus and the keys offer no door to it. Ev
 `apps/canvas/tests/e2e/direct-layout/menus/profiles.spec.ts` ("DL-RC4", "DL-08.08"),
 `apps/canvas/test/unit/profiles/apply.test.ts` and
 `packages/shell/test/registries/command-applicability.test.ts`.
+
+## Amendment — 2026-12-30: a host's configuration is checked before anything mounts
+
+A check of the embedded editor found that a misspelt option handed a customer more than the host
+meant to: `role: "Filler"` gave full rights, `{ profil: "viewer" }` and `{ extend: "template-fill" }`
+opened the full editor, and an unknown region, panel or command was dropped without a word.
+`validateProfile` existed and only its test called it. Now one check stands before `createEditor`,
+`mountEditor` and the frame bridge (`apps/canvas/src/embed/config.ts`, `checkConfig`), with one rule:
+
+- **What decides the customer's rights is refused.** An unknown role, an unknown preset, a profile
+  object without a preset it extends: nothing mounts, and the promise rejects with a coded
+  `EditorError` that names the closest valid word. `setRole` refuses the same way. In a frame the
+  refusal is answered (`paged:failed`, with its code and problems); it no longer ends in the time
+  limit.
+- **Everything else is told and left out.** An unknown option, region, panel, command or value
+  becomes a diagnostic with "Did you mean …" (the console, and `onDiagnostic` where the host
+  listens), and the editor starts without it.
+
+The words come from the registries and the committed `feature-ids.json`, so a new id needs no second
+list. Evidence: `apps/canvas/test/embed/wrong-options.dom.test.ts`, a table of wrong options run
+directly and through the frame: each is refused or told, and none hangs.
+
+## Amendment — 2026-12-30: what a customer's editor shows
+
+1. **No inventory of design tools, no settings.** `template-fill`, `form` and `viewer` switch two
+   new features off, `chrome:all-tools` (the rail's All tools) and `chrome:settings` (the rail's
+   settings button), with the settings' key and Save a copy's. `viewer` has no key for Save
+   either. A host switches one on again by its id. The presets that edit a publication keep them.
+2. **Tools and handles follow the role.** A tool contribution may say what it needs
+   (`ToolContribution.needs`, a permission of the engine's). A session is offered the tools its
+   role can use anywhere in the document: a filler has Selection, Type where a field takes text,
+   Hand and Zoom, and no Pen or Rectangle, whichever preset it runs in; the tool's activation
+   command goes with it (`packages/shell/src/state/role-tools.ts`). The resize and rotate handles,
+   the live shape handles and the threading ports are drawn where the selected item may be
+   changed that way, and not at all for a viewer (`state/item-permission.ts`).
+3. **The header and the actions share a row** when the header is a list of commands and the
+   actions bar holds only commands at its end; they wrap where the width ends. The host's Submit
+   is the filled button. A button whose command does not apply is grey: Undo with nothing to undo.
+4. **The document row says what it says in words.** Its parts are three groups, the state, the
+   history and the views, with a divider only between two that show something. The save state and
+   the readiness always read their words; beside the tabs of several documents, below 1100 px,
+   the dot stands alone. The proof menu starts with Normal and ticks the current view.
+5. **The page strip** shows for a document of two pages or more. Its thumbnails keep their
+   proportions within the strip, the numbers are under them, and its arrows stand only while it
+   scrolls.
+6. **A filler's save asks nothing.** The first save of a document asks an editor where it goes
+   ([ADR 1203](1203-save-status-says-what-is-saved-where.md)). In a filler's or a viewer's
+   session it runs the host's `save` action, else it downloads the `.paged`
+   (`SaveDoors.asksWhere`), from the button and from its key.
+
+Evidence: `apps/canvas/test/unit/profiles/presets.test.ts`,
+`packages/shell/test/chrome/rail/rail-features.dom.test.tsx`,
+`packages/shell/test/state/role-tools.dom.test.tsx`,
+`packages/shell/test/overlays/role-handles.dom.test.tsx`,
+`apps/canvas/test/embed/fill-chrome.dom.test.tsx`,
+`packages/shell/test/cockpit/thumbnail-rail.dom.test.tsx` and
+`apps/canvas/test/unit/app/save-paged.test.ts`.

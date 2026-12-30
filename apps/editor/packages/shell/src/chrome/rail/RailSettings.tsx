@@ -19,7 +19,8 @@
 
 // Settings at the foot of the Direct Layout rail (the brief, §03; editor
 // ADR 1255): the Edit menu's Settings…, where a narrow menu bar never hides
-// it. A profile that forbids the command draws no button.
+// it. A profile that forbids the command, or the button alone
+// (`chrome:settings`), draws none.
 
 import type { CSSProperties } from "react";
 
@@ -31,11 +32,23 @@ import { useOptionalPaged } from "../../state/paged-editor";
 import { useRegistries } from "../../state/registries-context";
 import { allToolsStyle, dividerStyle } from "./styles";
 
+/** Whether the rail ends with the Settings button. */
+export function useRailSettingsShown(): boolean {
+  const registries = useRegistries();
+  const commands = useRegistryView(registries.commands);
+  const features = useRegistryView(registries.features);
+  return (
+    features.allows("chrome", "settings") &&
+    commands.get(SETTINGS_COMMAND) !== undefined &&
+    commands.offered?.(SETTINGS_COMMAND) !== false
+  );
+}
+
 export function RailSettings() {
   const commands = useRegistryView(useRegistries().commands);
   const paged = useOptionalPaged();
   const command = commands.get(SETTINGS_COMMAND);
-  if (!command || commands.offered?.(SETTINGS_COMMAND) === false) return null;
+  if (!command) return null;
   return (
     <div style={pinnedStyle}>
       <span style={dividerStyle} aria-hidden />

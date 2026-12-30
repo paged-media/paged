@@ -181,7 +181,9 @@ function recorded(hh: HeadlessHost): Registered {
     exporters: of("exporter"),
     editContexts: of("editContext"),
     objectTypes: of("objectType"),
-    menus: [],
+    menus: hh.contributions
+      .filter((c) => c.kind === "menu")
+      .map((c) => `${c.id}→${(c.value as { command: string }).command}`),
   };
 }
 

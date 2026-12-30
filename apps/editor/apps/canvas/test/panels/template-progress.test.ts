@@ -28,6 +28,11 @@ import {
   formProgress,
   nextIncomplete,
 } from "../../src/panels/data/template/progress";
+import {
+  EMPTY_FORM,
+  valueKey,
+  type FormState,
+} from "../../src/panels/data/template/form-state";
 
 const row = (
   name: string,
@@ -54,12 +59,19 @@ describe("template form progress", () => {
   ];
 
   test("14.03's count: only required fields count toward completion; blank text is empty", () => {
-    expect(rows.map(fieldFilled)).toEqual([true, false, false, true, false]);
+    expect(rows.map((r) => fieldFilled(r))).toEqual([
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
     expect(formProgress(rows)).toEqual({
       counts: "required",
       total: 3,
       filled: 1,
       requiredMissing: ["b", "e"],
+      refused: [],
       overset: [],
       next: "b",
       ready: false,
@@ -101,5 +113,49 @@ describe("template form progress", () => {
       overset: ["a"],
       requiredMissing: [],
     });
+  });
+
+  test("a value the engine refused counts as the form shows it", () => {
+    const name = row("name", { kind: "text", text: "Ada" }, true);
+    const refused = (blank: boolean, against = valueKey(name)): FormState => ({
+      ...EMPTY_FORM,
+      refused: new Map([["name", { blank, problem: "no", against }]]),
+    });
+    expect(formProgress([name], refused(true))).toMatchObject({
+      filled: 0,
+      requiredMissing: ["name"],
+      refused: [],
+      next: "name",
+      ready: false,
+    });
+    expect(formProgress([name], refused(false))).toMatchObject({
+      filled: 0,
+      requiredMissing: [],
+      refused: ["name"],
+      next: "name",
+      ready: false,
+    });
+    // The field was written since: the refusal is over.
+    expect(formProgress([name], refused(true, '"older"')).ready).toBe(true);
+  });
+
+  test("a module's field counts by what the module holds; one not read yet holds nobody back", () => {
+    const prices = {
+      ...row("prices", null, true),
+      field: { name: "prices", kind: "module", required: true },
+    } as unknown as TemplateFieldSummary;
+    const read = (holds: boolean): FormState => ({
+      ...EMPTY_FORM,
+      modules: new Map([["prices", holds]]),
+    });
+    expect(formProgress([prices], read(true))).toMatchObject({
+      filled: 1,
+      ready: true,
+    });
+    expect(formProgress([prices], read(false))).toMatchObject({
+      filled: 0,
+      requiredMissing: ["prices"],
+    });
+    expect(formProgress([prices]).ready).toBe(true);
   });
 });

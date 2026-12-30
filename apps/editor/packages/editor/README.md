@@ -6,10 +6,6 @@ to a handle you drive it by: load and save documents, fill a template's fields, 
 switch features, theme it, listen to its events. `@paged-media/editor/iframe` drives an editor
 running in a frame instead.
 
-> **Not on npm yet.** The package is built in this repository (`bun run build` in
-> `apps/editor/packages/editor`) and is published by the next release tag; until then, build it
-> from the repository. Once released:
-
 ```sh
 npm i @paged-media/editor react react-dom
 ```
@@ -19,15 +15,35 @@ import { createEditor } from "@paged-media/editor";
 import "@paged-media/editor/style.css";
 
 const editor = await createEditor(document.getElementById("editor")!, {
-  profile: "template-fill",
+  profile: {
+    extends: "template-fill",
+    regions: { "actions-bar": { items: ["paged.host.submit"] } },
+  },
   document: { bytes: templateBytes, name: "card.paged" },
-  actions: { submit: async () => send(await editor.save()) },
+  values: { name: "Ada Lovelace" },
+  actions: {
+    // Called once the customer has reviewed the finished design.
+    submit: async (request) => {
+      const reference = await order(request?.idempotencyKey, {
+        document: await editor.save(),
+        values: await editor.getFieldValues(),
+      });
+      return {
+        requestId: request?.requestId ?? "",
+        accepted: true,
+        reference,
+      };
+    },
+  },
 });
-await editor.setFieldValues({ name: "Ada Lovelace" });
 editor.on((event) => {
   if (event.type === "fieldChange") console.log(event.fields);
 });
 ```
+
+`submit` answers whether you took the order: `accepted: true` shows the customer your
+`reference`, `accepted: false` your `reason`. An answer without `accepted` counts as none, and the
+customer is offered to try again. The profile places the button (`paged.host.submit`) in a region.
 
 | Import                                  | What it is                                                                       |
 | --------------------------------------- | -------------------------------------------------------------------------------- |
@@ -66,6 +82,37 @@ editor.on((event) => {
 - **React 19.3 or later** (a peer dependency): the editor renders with yours.
 - **The engine**, `@paged-media/paged`, is a dependency at the same version; npm installs it.
 
+## Options are checked
+
+What decides a customer's rights is refused before anything mounts: an unknown preset
+(`unknownProfile`), a profile object without `extends` (`unknownProfile`), an unknown role
+(`unknownRole`: `"Filler"` is not `"filler"`), a value of the wrong kind (`invalidConfig`). The
+promise rejects with an `EditorError` whose `code` you branch on and whose message names the
+closest valid word. A document that does not open is `documentRejected`, and field values the
+template refuses are `invalidValues`, with `problems`.
+
+Everything else the editor does not know (an option, a region, a panel, a command, a service, a
+design token) is left out and told as a diagnostic, with "Did you mean …": in the console, in
+`editor.diagnose().diagnostics`, and as `{ type: "diagnostic" }` to every listener you add with
+`editor.on`. In a frame, `connectEditor`'s `onDiagnostic` hears them as well, before the handle
+resolves.
+
+## Your page and the editor
+
+- **Styles.** The editor's stylesheet reaches nothing outside the editor's element, and your rules
+  for buttons, inputs, headings and lists stop at it. What still arrives is `!important`, and a
+  rule more specific than the editor's own. The iframe separates the two completely. While an
+  editor is on the page, the page's root takes no part in view transitions.
+- **One editor per element.** Creating another one in the same element replaces the first, which
+  rejects with `replaced` if it was still starting. React's StrictMode does this on purpose: ignore
+  that code in your effect's `catch`, and call `dispose()` in its cleanup. Several editors stand
+  beside each other in elements of their own.
+- **Services.** The editor asks your origin for nothing you did not name.
+  `services: { assistant: true }` switches the assistant on where your server proxies `/api/ai`,
+  `services: { models: true }` a local image model host behind `/api/ml`.
+- **Plugins.** The built-in modules ship with the package; a profile's `bundles` chooses among
+  them. An embedding page cannot load plugins of its own yet.
+
 ## Bytes and who owns them
 
 The editor never keeps or empties an array you pass it. `createEditor`'s `document` and
@@ -88,15 +135,37 @@ template refuses reject with `invalidValues` and the problems, before the editor
 price with `setQuote(...)`; the customer's Add to basket sends your `submit` action
 `{ jobId, requestId, proofId, quoteId, idempotencyKey, revision }`, once per request: a second
 press returns the same request, and an unanswered one is looked up through your `submitStatus`
-action before it is sent again with the same key. Answer with `acknowledge({ requestId, ... })`
-or from `submit` itself; the receipt shows only for the request it names. Each of your actions
-has a deadline (`hostTimeoutMs`, 30 s) and fails with `hostTimeout`. `onDiagnostic` and
-`diagnose()` report what the integration got wrong: a malformed message, a handler a profile
-names but you did not give, an unknown permission. A framed editor sends its report as it
-becomes ready: `connectEditor`'s `onDiagnostic` option hears its findings before the handle
-resolves, and `handle.report()` keeps it (transport, the parent origin it hears, isolation, engine,
-profile and role, storage and your actions). `permissions: { export, open, place }`
-withholds those everywhere: menus, shortcuts, search, the context menu, drops and the API.
+action, if you gave one, before it is sent again with the same key. Answer from `submit` itself,
+or later with `acknowledge({ requestId, accepted, ... })`; the receipt shows only for the request
+it names. Each of your actions has a deadline (`hostTimeoutMs`, 30 s) and fails with
+`hostTimeout`.
+
+```ts
+await editor.load({ bytes: templateBytes, jobId: "cart-7/line-2" });
+editor.setQuote({
+  quoteId: "q-250",
+  quantity: 250,
+  unit: "cards",
+  total: "€39.00", // shown as you write it
+  currency: "EUR",
+  terms: "Printed in 3 days. No returns.",
+});
+```
+
+The review follows what you give. Without a `submit` action there is none: the form ends with Save
+and Export. With `submit` and no quote it says Submit. With a quote it is the basket, with your
+price and terms. A required field the customer emptied, or a value the template refuses, closes it
+and says which field.
+
+Setting the role `filler` or `viewer`, and loading a job, start the undo history there: a customer
+cannot undo what you built before.
+
+`diagnose()` reports how the integration is set up and what it got wrong: a malformed message, a
+handler a profile names but you did not give, an unknown permission. A framed editor sends its
+report as it becomes ready, and `handle.report()` keeps it (transport, the parent origin it hears,
+isolation, engine, profile and role, storage and your actions).
+`permissions: { export: false, open: false, place: false }` withholds those everywhere: menus,
+shortcuts, search, the context menu, drops and the API.
 
 ## Several documents
 
@@ -141,7 +210,8 @@ export default {
 A host that serves files itself copies `node_modules/@paged-media/editor/dist/` and
 `node_modules/@paged-media/paged/paged_canvas_wasm_bg.wasm` into one directory and passes its URL:
 `createEditor(element, { assetBase: "/paged-editor/" })`. `engineWasm` names the engine's wasm
-alone. Workers must be same-origin with the page.
+alone. Workers must be same-origin with the page. A language you have no file for there
+(`<assetBase>locales/<locale>.json`) comes from the package, if it ships one (German).
 
 The paged.data bundle's engine (with its query store) is not in the package: the editor loads it
 from `https://modules.paged.media` when a profile activates paged.data, and its loader from the
@@ -150,7 +220,7 @@ package's `dist/bin/` (beside its chunk, or under `assetBase`).
 The in-browser ML models (Settings ▸ Models, "In the editor") are not in the package either: the
 embedded editor ships no model runtime, so segmentation, matting and the other in-browser
 capabilities report unavailable. The local image model (Tier B, `paged-ml-host` on the user's
-machine) works as in the app.
+machine) works as in the app where you name it (`services: { models: true }`).
 
 ## Feature ids and deprecations
 

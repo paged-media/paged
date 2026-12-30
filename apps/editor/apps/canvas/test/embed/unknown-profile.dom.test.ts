@@ -33,10 +33,7 @@ import { createEditor } from "../../src/embed/create-editor";
 import { isEditorError } from "../../src/embed/errors";
 import { profileFromSearch } from "../../src/profiles/from-url";
 import { PRESETS } from "../../src/profiles/presets";
-import {
-  assertProfileResolves,
-  refuseUnresolved,
-} from "../../src/profiles/refuse";
+import { hostProfile, refuseUnresolved } from "../../src/profiles/refuse";
 
 const g = globalThis as { crossOriginIsolated?: unknown; fetch: typeof fetch };
 const isolated = Object.getOwnPropertyDescriptor(
@@ -113,10 +110,16 @@ describe("an embed refuses a profile that names no preset", () => {
     expect(asked).toEqual([]);
   });
 
-  test("every preset resolves; a profile without `extends` is the host's own and resolves", () => {
+  test("every preset resolves; a profile of the host's own says that it starts from the full editor", () => {
     for (const id of Object.keys(PRESETS))
-      expect(refusal(() => assertProfileResolves({ extends: id }))).toBeNull();
-    expect(refusal(() => assertProfileResolves({ title: "Mine" }))).toBeNull();
+      expect(refusal(() => hostProfile({ extends: id }))).toBeNull();
+    expect(
+      refusal(() => hostProfile({ extends: "full", title: "Mine" })),
+    ).toBeNull();
+    // Without `extends` it may as well be a misspelt one.
+    expect(refusal(() => hostProfile({ title: "Mine" }))).toMatchObject({
+      code: "unknownProfile",
+    });
   });
 
   test("mountEditor's resolution refuses an unknown preset and a cycle of presets (refuseUnresolved)", () => {

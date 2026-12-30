@@ -1,8 +1,9 @@
 # ADR 304 — Bundle lifecycle: one synchronous activate, structural teardown, guarded activation
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `d90f727`.
-  Amended 2026-11-28: `API_VERSION` is `0.<generation>.<revision>` and moves with the contract
-  (the amendment at the end).
+  Amended 2026-11-28: `API_VERSION` is `0.<generation>.<revision>` and moves with the contract.
+  Amended 2026-12-30: a failed start is said on the console, and a bundle that goes takes its
+  data providers, its Problems rows and its tool preview with it (both amendments at the end).
 - **Scope:** `packages/plugin-api/src/bundle.ts`; `load.ts`, `version.ts`, `disposables.ts` and
   `define-bundle.ts` in `packages/plugin-sdk/src`
 
@@ -119,3 +120,40 @@ smallest policy that makes the check say something:
 Not done: the range grammar is still `*`, exact and caret; `paged-plugin init` still writes
 `"^0.2"` (the CLI has no build step and does not read `version.ts`), so an author raises the
 floor by hand. The reference is [`../reference/api-version.md`](../reference/api-version.md).
+
+## Amendment — 2026-12-30: a failed start is heard, and nothing stays behind
+
+A review found that a plug-in could fail without a word and leave things in the editor after it
+was switched off. What changed:
+
+- **Step 5 always tells someone.** `loadBundle` writes the plug-in's id and the error, with its
+  stack, to `options.console`, or to the global console when the host gives none. The journal
+  entry and the diagnostic stay as they were, for hosts that wire them. The host scope is
+  disposed first and the diagnostic published after, so the row that says why survives the
+  bundle's own rows going.
+- **The editor reads the handle.** Its load guard (`plugin-load-guard.ts`) took "did not throw"
+  for "loaded" and recorded a failed plug-in as fine; it reads `active` and `activationError`
+  now, so the notice that names the plug-in appears. This closes the gap recorded under
+  Consequences.
+- **Dispose takes what the store did not hold.** A data provider registered through
+  `host.dataProviders` is in the bundle's `DisposableStore` like every other registration. The
+  keys a bundle set through `host.diagnostics` are cleared from the host's sink one by one; rows
+  the host keeps about the bundle stay. A tool preview the bundle still shows is taken off the
+  page; one that is not its own is left alone. After dispose, `diagnostics.set` and the preview
+  calls do nothing, so a check that answers late reports nowhere.
+- **One data provider per id.** `register` under an id that is taken throws and names the id; the
+  first provider stays. It used to replace the first one silently, and disposing either handle
+  removed whichever provider was there. A handle now acts on its own registration only.
+- **One range grammar.** `*`, an exact version or a caret, with two or three numbers, is
+  `API_RANGE_PATTERN` in `version.ts`. The manifest schema and `paged-plugin validate` carry the
+  same pattern and refuse another range in the host's words
+  (`packages/plugin-sdk/test/api-range.spec.ts`; [ADR 303](303-manifest-schema.md)). A range the
+  host cannot read used to pass `validate` and fail at load.
+
+What a loaded plug-in throws later, from a tool, an overlay, a view or a frame surface, is the
+editor's to contain (editor ADR 208, amendment 2026-12-30): that part goes, and the plug-in's
+other parts stay.
+
+Pinned by `packages/plugin-sdk/test/load-and-dispose.spec.ts`. Known limit: with several documents
+open, the editor's sink files a bundle's rows under the document on screen, so rows set while
+another document was shown go when that document closes, not with the bundle.

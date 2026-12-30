@@ -156,3 +156,32 @@ The nine cells of a reference point keep to their grid (8 px in the bar, 14 px f
 pointer); the Transform panel has the same origin. Evidence:
 `apps/canvas/tests/e2e/direct-layout/matrix/matrix.spec.ts`, whose audit holds the four regions to
 28 and 44 px, and `apps/canvas/test/shell/tool-rail.dom.test.tsx`.
+
+## Amendment — 2026-12-30: nothing covers a field at fit zoom
+
+- **The zoom buttons stand beside the canvas, not on it.** They covered the page's bottom right
+  corner at fit zoom. They are at the end of the page strip, or in a row of their own under the
+  canvas where there is no strip. `viewer` has them too: every shape without a shelf, and every
+  compact layout, on a coarse pointer.
+- **The page strip's arrows take the pointer's target** (`--target`, 44 px for a coarse one) and
+  stand only while the strip scrolls; a strip under 420 px wide has none, a finger scrolls it.
+- **On a phone the header's commands keep their sides close** (8 px), so that Undo, Redo, Save and
+  Submit stand in one row of 360 px in English; longer words wrap to a second row.
+- **A page's caption fits its page or is shorter**: the words, then the number, then nothing. It
+  is never cut at the canvas's edge.
+- **A phone opens a page to be read.** A page that would take less than 40 % of the canvas's width
+  when it is shown whole opens at its top, as wide as the screen; any other opens whole. It is
+  fitted again while the form's sheet takes its height, until somebody moves the view
+  (`openingCamera`, `apps/canvas/src/ui/layout.ts`).
+- **The page follows the form.** The field Next field goes to, Finish names or a finger taps is
+  moved into the window, just far enough and at the zoom it has
+  (`panels/data/template/use-field-in-view.ts`).
+- **A field's label is 12 px on a paper chip** at its field: above, below, right, left, where it
+  covers no field and no other label and ends where the page ends; shortened where no place holds
+  it whole, and left out where it would cover one. Replace on a picture field is a pointer target inside its frame, and
+  its icon alone where the frame is small (`apps/canvas/src/overlays/field-label-layout.ts`).
+
+Evidence: `packages/shell/test/cockpit/thumbnail-rail.dom.test.tsx`,
+`apps/canvas/test/unit/overlays/field-label-layout.test.ts`,
+`apps/canvas/test/panels/template-field-outlines.dom.test.tsx`,
+`apps/canvas/tests/journey/focused/mobile-fill.journey.spec.ts`.

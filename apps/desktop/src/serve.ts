@@ -69,9 +69,8 @@ export type Route =
 /** The editor's same-origin endpoints that play.paged.media answers with a
  *  Pages Function or a proxy. The app has neither in v1 (PM-0024):
  *
- *  - /api/ai and /api/ml answer 503, the one status the editor reads as
- *    "not available here" (packages/shell/src/ai/availability.ts). A 404 would
- *    read as available and every request would then fail.
+ *  - /api/ai and /api/ml answer 503, the status that says "not available
+ *    here" (packages/shell/src/ai/availability.ts).
  *  - /api/csp-report takes the report and answers 204: the policies in
  *    _headers post their violations there. */
 function apiRoute(pathname: string): Route | undefined {

@@ -57,6 +57,10 @@ export const FORM = defineMessages("templateForm", {
   finishTitle: "Check the fields, then export or save",
   finishBlocked:
     "{count, plural, one {Fill in # required field first.} other {Fill in # required fields first.}}",
+  refusedLeft:
+    "{count, plural, one {# field needs correcting} other {# fields need correcting}}",
+  finishRefused:
+    "{count, plural, one {Correct # field first.} other {Correct # fields first.}}",
   finishOverset:
     "{count, plural, one {# field's text does not fit its frame.} other {# fields' text does not fit their frames.}}",
   ready:

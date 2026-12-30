@@ -27,6 +27,7 @@ declare module "virtual:paged-editor/runtime" {
   type EditorHandle = import("./types").EditorHandle;
   type HostActions = import("./types").HostActions;
   type EditorProfile = import("./types").EditorProfile;
+  type HostServices = import("./types").HostServices;
   export function createEditor(
     element: HTMLElement,
     config?: EditorConfig,
@@ -38,6 +39,7 @@ declare module "virtual:paged-editor/runtime" {
       actions?: HostActions;
       library?: boolean;
       engineWasm?: string;
+      services?: HostServices;
     },
   ): { dispose(): void };
   export function setDefaultFontUrls(urls: {

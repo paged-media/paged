@@ -673,7 +673,16 @@ export function createFakeEditor(options: FakeEditorOptions = {}): FakeEditor {
       const id = idOf(c);
       let byObj = live.get(name);
       if (!byObj) live.set(name, (byObj = new Map()));
-      if (name !== "keybindings" && name !== "menus") {
+      if (name === "menus") {
+        // The editor's own rule (shell registries/menu.ts): one row a place,
+        // whatever commands the two run.
+        for (const existing of byObj.keys()) {
+          if ((existing as { path?: unknown }).path === c.path)
+            throw new Error(
+              `fake menus: path "${String(c.path)}" already registered`,
+            );
+        }
+      } else if (name !== "keybindings") {
         for (const existing of byObj.values()) {
           if (existing === id)
             throw new Error(`fake ${name}: "${id}" already registered`);

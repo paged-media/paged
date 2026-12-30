@@ -2,7 +2,9 @@
 
 - **Status:** Accepted 2026-11-14. Amended 2026-12-18 by
   [ADR 1393](1393-a-locked-layer-holds-its-items-and-a-picture-turns-in-its-frame.md): the lock
-  reasons gain `master` (an item of a master spread), the link facts `pixelSize`.
+  reasons gain `master` (an item of a master spread), the link facts `pixelSize`. Amended
+  2026-12-30: the role reason names `item.rotate` too, so that an editor asks the engine, and
+  not the template's policy, which handles a filler gets (editor ADR 274).
 - **Scope:** protocol v82. `paged-canvas` (`explain.rs`: `CanvasModel::explain`,
   `CanvasModel::explain_selection`, `CanvasModel::style_dependents`, `Explanation` and its facts;
   `channel.rs`: `RequestExplain`, `Explained`), `paged-canvas-wasm` (the dispatch arm),
@@ -46,7 +48,8 @@ the mutation layer's own rule. The answer:
 - **Item.** Its kind, name, page (0-based) and layer (its own flags through its parent layers).
   **Lock reasons:** `item`, `container` (pasted into a locked frame), `layer` (with the locked
   layer), `role` (the session's role and the permissions the policy denies it on the item:
-  `select`, `item.move`, `item.resize`, `item.delete`, `text.edit`, `image.replace`).
+  `select`, `item.move`, `item.resize`, `item.rotate`, `item.delete`, `text.edit`,
+  `image.replace`).
   **Visibility reasons:** `item`, `layer`, `layerNonprinting`, `nonprinting`. The applied object
   style's chain, and the fill, stroke and stroke weight with their sources (the item, a style of
   the chain — a style whose category is switched off stops the walk, as `resolve_object` closes

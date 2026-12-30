@@ -106,6 +106,70 @@ async function touch(
 test.describe("journey · fill presets on a phone (Pixel 7)", () => {
   test.use(onChromium("Pixel 7"));
 
+  test("UXI-T73 — a tall page opens at its top, as wide as the screen, and stays where a finger put it @feat:editor-shell.solo-mode @level:happy", async ({
+    page,
+  }) => {
+    await page.goto("/demos/price-list.html");
+    await ready(page);
+    const fields = page.locator("[data-template-field-outline] polygon");
+    await expect(fields).toHaveCount(4, { timeout: 15_000 });
+    // Whole, it would be a stamp above the sheet: nobody could tap a field.
+    const view = (await page.locator("canvas").first().boundingBox())!;
+    const first = page.locator(
+      '[data-template-field-outline="accent"] polygon',
+    );
+    await expect
+      .poll(async () => {
+        const top = (await first.boundingBox())!;
+        return top.width > view.width * 0.8 && top.y >= view.y;
+      })
+      .toBe(true);
+
+    // Zoomed in by its reader, the page keeps that view as the sheet grows.
+    const width = async () => (await fields.first().boundingBox())!.width;
+    const fitted = await width();
+    await page.locator('[data-touch-zoom-command="paged.view.zoomIn"]').tap();
+    await expect.poll(width).toBeGreaterThan(fitted * 1.1);
+    // The zoom glides: measured once it stands.
+    let zoomed = 0;
+    await expect
+      .poll(async () => {
+        const before = zoomed;
+        zoomed = await width();
+        return zoomed === before;
+      })
+      .toBe(true);
+    await page.locator("[data-sheet-all]").tap();
+    await expect(page.locator("[data-sheet-done]")).toBeVisible();
+    expect(await width()).toBeCloseTo(zoomed, 0);
+  });
+
+  test("UXI-T73 — the page follows Next field to the pages below @feat:editor-shell.solo-mode @level:happy", async ({
+    page,
+  }) => {
+    await page.goto("/demos/photobook.html");
+    await ready(page);
+    const form = page.locator("[data-template-form-sheet]");
+    for (const n of [1, 2, 3]) {
+      await page.locator("[data-form-next]").tap({ timeout: 15_000 });
+      await expect(form).toHaveAttribute(
+        "data-template-form-sheet",
+        `photo-${n}`,
+      );
+      // The picture's top is on screen, whatever height its control took.
+      const field = page.locator(
+        `[data-template-field-outline="photo-${n}"] polygon`,
+      );
+      await expect
+        .poll(async () => {
+          const view = (await page.locator("canvas").first().boundingBox())!;
+          const top = (await field.boundingBox())!.y;
+          return top >= view.y && top < view.y + view.height / 2;
+        })
+        .toBe(true);
+    }
+  });
+
   test("UXI-T73 — template-fill on a phone: tap a field, type (one undo step), take a photo, pan and zoom; targets sized @feat:editor-shell.solo-mode @level:happy", async ({
     page,
   }) => {

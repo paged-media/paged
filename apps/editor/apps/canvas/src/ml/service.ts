@@ -193,7 +193,9 @@ export interface MlServiceOptions {
    *  no Tier-A provider is registered, so `ml.segment@1` and its kin
    *  answer false. */
   worker: (() => MlWorkerClient) | null;
-  host: MlHostClient;
+  /** The local model host; null where the page's origin has none (an
+   *  embedding host that names no such service): nothing asks for it. */
+  host: MlHostClient | null;
   codec: MlPngCodec;
   /** Where the variant choices and licence acknowledgements are kept;
    *  absent, for the service's lifetime only. */
@@ -268,11 +270,12 @@ export class MlService {
       this.tierA.set(entry.id, p);
       this.handles.push(this.o.backend.register(p));
     }
-    if (this.entries.some((e) => e.tier === "B")) {
+    const host = this.o.host;
+    if (host && this.entries.some((e) => e.tier === "B")) {
       let handle: MlProviderHandle | null = null;
       const tierB = this.entries.find((e) => e.tier === "B")!;
       this.hostProvider = mlHostProvider({
-        client: this.o.host,
+        client: host,
         codec: this.o.codec,
         id: "paged.ml-host",
         title: tierB.title,
@@ -290,7 +293,7 @@ export class MlService {
     ]);
     this.changed();
     const poll = this.o.pollMs ?? 15_000;
-    if (poll > 0)
+    if (poll > 0 && this.hostProvider)
       this.timer = setInterval(() => {
         if (typeof document === "undefined" || !document.hidden)
           void this.refreshHost();
@@ -438,11 +441,12 @@ export class MlService {
 
   /** Check the local host again (and read its configuration). */
   async refreshHost(): Promise<void> {
-    if (!this.hostProvider) return;
+    const host = this.o.host;
+    if (!host || !this.hostProvider) return;
     const health = await this.hostProvider.refresh();
     if (health) {
       try {
-        this.hostConfig = await this.o.host.config();
+        this.hostConfig = await host.config();
       } catch {
         // A host that answers its health check but not its configuration runs
         // without one.
@@ -457,6 +461,8 @@ export class MlService {
   async configureHost(id: string, paths: HostModelPaths): Promise<void> {
     const entry = this.entry(id);
     if (entry.tier !== "B") throw new Error(`${entry.title} is not Tier B`);
+    const host = this.o.host;
+    if (!host) throw new Error("this page has no local model host");
     this.hostError = null;
     if (this.settings.acknowledged[id] !== entry.licence.id) {
       this.hostError = `acknowledge the ${entry.licence.title} first`;
@@ -464,7 +470,7 @@ export class MlService {
       throw new Error(this.hostError);
     }
     try {
-      this.hostConfig = await this.o.host.configure({
+      this.hostConfig = await host.configure({
         sdBinary: paths.sdBinary.trim() || null,
         model: {
           id: entry.id,

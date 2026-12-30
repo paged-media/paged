@@ -85,6 +85,10 @@ export async function createEditor(
   element: HTMLElement,
   config: EditorConfig = {},
 ): Promise<EditorHandle> {
+  // What is no object of options goes on as it is, to be refused with the
+  // rest of what the editor cannot use.
+  if (typeof config !== "object" || config === null)
+    return (await runtime({})).createEditor(element, config);
   const rt = await runtime(config);
   return rt.createEditor(element, {
     ...config,
@@ -107,6 +111,8 @@ export async function mountEditor(
     library: false,
     engineWasm: engineWasm(options),
     ...(options.storage ? { storage: options.storage } : {}),
+    ...(options.permissions ? { permissions: options.permissions } : {}),
+    services: options.services ?? {},
   });
   return { dispose: () => mounted.dispose() };
 }

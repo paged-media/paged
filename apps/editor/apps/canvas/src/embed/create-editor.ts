@@ -36,25 +36,31 @@ import type {
 } from "@paged-media/client";
 import { onDocumentChange } from "@paged-media/client";
 import {
+  documentSessionsOf,
   memoryStorage,
   mintBlankDocument,
   noStorage,
   onEachDocument,
   pageStorage,
   setHostSettingsPolicy,
+  setHostTokens,
   type StorageAdapter,
   type EditorProfile,
   type FeatureId,
   type FeatureStore,
   type IdAliases,
   type IdDeprecation,
+  type ProfileProblem,
   type ShellObjectsSurface,
 } from "@paged-media/shell";
 import { loadLocale } from "@paged-media/strings";
 
-import type { HostActions, ShellAccess } from "../app/instance";
+import type { HostActions, HostServices, ShellAccess } from "../app/instance";
 import { openSideDocument } from "../compare/side-engine";
+import { enter, type Stay } from "./stay";
 import { isSeedId, SEED_PAGE_PT, SEEDS } from "../playground/seeds";
+import { assertRole, bytesOf, checkConfig, localeOf } from "./config";
+import { unknownFeatures, unknownNames, unknownTokens } from "./known-names";
 import {
   hostPolicyOf,
   settingsStorage,
@@ -68,10 +74,12 @@ import {
 } from "./permissions";
 import {
   assertEmbeddable,
+  documentRejected,
+  editorError,
+  invalidConfig,
   isEditorError,
   unknownSample,
   unknownSeed,
-  type EditorError,
 } from "./errors";
 import {
   diagnostic as makeDiagnostic,
@@ -83,6 +91,7 @@ import type { JobTag, JobToken, JobVerification } from "./job";
 import {
   createHostDocuments,
   createJobDocument,
+  listening,
   type DocumentFile,
   type HostDocuments,
   type JobDocument,
@@ -93,6 +102,7 @@ import {
   createJobSession,
   mint,
   problemsOf,
+  startsAfresh,
   toValues,
   type FieldInput,
   type HostQuote,
@@ -108,7 +118,7 @@ import {
   type SubmitAck,
 } from "./submission";
 import { prepareDocument } from "../app/prepare-document";
-import { assertProfileResolves } from "../profiles/refuse";
+import { hostProfile } from "../profiles/refuse";
 import {
   catalogUrl,
   loadCatalog,
@@ -175,6 +185,13 @@ export interface EditorConfig {
   /** Settings the host provides (the brief's 12.31): shown as the host's
    *  in the Settings directory and kept through a local reset. */
   settings?: HostSettings;
+  /**
+   * The services the page's own origin offers the editor. An embedded
+   * editor asks it for nothing that is not named here: `assistant`, the
+   * editor's proxy at `/api/ai`, and `models`, a local model host behind
+   * `/api/ml`. The editor's own deployment (`embed.html`) has the first.
+   */
+  services?: HostServices;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -334,7 +351,9 @@ export interface EditorHandle {
         job: JobTag | null;
       }
   >;
-  /** Change the session's role (the engine's and the UI's). */
+  /** Change the session's role (the engine's and the UI's). A customer's
+   *  (`filler`, `viewer`) starts the history there: what the host built
+   *  before is not theirs to undo. */
   setRole(role: Role): Promise<void>;
   /** Switch features on and off (ids from `feature-ids.json`; a deprecated
    *  id is read as its replacement, PM-0013, amendment 2). */
@@ -365,12 +384,17 @@ export interface EditorHandle {
 export function aliasedFeatures(
   store: FeatureStore,
   aliases: IdAliases,
+  /** Hears the patterns a host switches (the check for unknown names). */
+  switched?: (patterns: readonly FeatureId[]) => void,
 ): FeatureStore {
-  const map = (p: FeatureId | readonly FeatureId[]): FeatureId[] =>
-    (typeof p === "string" ? [p] : [...p]).flatMap((id) => {
-      const next = aliases.feature(id);
-      return next === null ? [] : [next];
+  const map = (p: FeatureId | readonly FeatureId[]): FeatureId[] => {
+    const next = (typeof p === "string" ? [p] : [...p]).flatMap((id) => {
+      const to = aliases.feature(id);
+      return to === null ? [] : [to];
     });
+    switched?.(next);
+    return next;
+  };
   return {
     ...store,
     enable: (p) => store.set(map(p), true),
@@ -391,6 +415,20 @@ export function aliasedFeatures(
   };
 }
 
+/** A problem of the host's profile, for the integrator. */
+function ofProfile(problem: ProfileProblem): Diagnostic {
+  const option = problem.path ? `profile.${problem.path}` : "profile";
+  const end = problem.message.endsWith("?") ? "" : ".";
+  return makeDiagnostic(
+    "unknownOption",
+    `${option}: ${problem.message}${end}`,
+    {
+      option,
+      ...(problem.suggestion ? { suggestion: problem.suggestion } : {}),
+    },
+  );
+}
+
 /** The profile a config asks for: its preset or profile, with the config's
  *  role over the profile's (a viewer's chrome with an editing role is the
  *  docs' scripting lab, editor ADR 212, amendment 1). */
@@ -409,21 +447,50 @@ export function profileOf(
  * is not cross-origin isolated it mounts nothing and rejects with an
  * `EditorError` of code `notCrossOriginIsolated` (decision 1 of 2026-10-24:
  * no degraded mode; the iframe is the path for such a host). A profile that
- * names no preset rejects with code `unknownProfile`, also before anything
- * mounts.
+ * names no preset rejects with code `unknownProfile`, a role that is none
+ * with `unknownRole`, and any other option it cannot use with
+ * `invalidConfig`, also before anything mounts. What it does not know, it
+ * ignores and reports as diagnostics (`unknownOption`).
  */
 export async function createEditor(
   element: HTMLElement,
-  config: EditorConfig = {},
+  input: EditorConfig = {},
 ): Promise<EditorHandle> {
   assertEmbeddable();
+  if (element?.nodeType !== 1)
+    throw invalidConfig("element", "the element the editor is mounted into");
+  const stay = enter(element);
+  return Promise.race([
+    start(element, input, stay).catch((error: unknown) => {
+      stay.left();
+      throw error;
+    }),
+    stay.replaced,
+  ]);
+}
+
+async function start(
+  element: HTMLElement,
+  input: EditorConfig,
+  stay: Stay,
+): Promise<EditorHandle> {
+  const { config, diagnostics: setup } = checkConfig(input);
+  /** What the integrator must hear about the config: said once in the
+   *  console, then to every listener and in the report. */
+  const notes: Diagnostic[] = [];
+  const note = (found: readonly Diagnostic[]) => {
+    for (const d of found) console.warn(`[paged editor] ${d.message}`);
+    notes.push(...found);
+  };
+  note(setup);
   if (config.seed !== undefined && !isSeedId(config.seed))
     throw unknownSeed(config.seed, Object.keys(SEEDS));
   // An embed never starts as the base profile because its preset was
   // misspelt (editor ADR 274, amendment of 2026-12-17): refused before
   // anything loads or mounts.
-  const profile = profileOf(config);
-  assertProfileResolves(profile);
+  const { profile: known, problems } = hostProfile(config.profile ?? "full");
+  const profile = profileOf({ ...config, profile: known });
+  note(problems.map(ofProfile));
   const sample =
     config.sample !== undefined && !config.document
       ? await findSample(config.sample, config.samplesUrl)
@@ -431,19 +498,22 @@ export async function createEditor(
   // Loaded once the page is known to run it: a refused page loads nothing.
   // The deprecated menu ids come with it: a host's profile or feature set
   // may name one (PM-0013, amendment 2).
-  const [{ mountEditor }, menuDeprecations] = await Promise.all([
+  const [{ mountEditor }, menuDeprecations, unknown] = await Promise.all([
     import("../main"),
     import("../app/id-deprecations").then((m) => m.loadMenuDeprecations()),
+    unknownNames(known),
   ]);
+  note(unknown);
   // The locale's catalogue, once the editor's code is in: each package
   // registers its translation as it loads (`defineTranslationsLoader`), and
   // `loadLocale` loads all of them before the editor mounts, so a German
   // editor paints German first.
-  const { strings, problem } = await loadLocale(config.locale ?? "en", {
+  const { strings, problem } = await loadLocale(localeOf(config), {
     ...(config.messages ? { messages: config.messages } : {}),
     ...(config.assetBase ? { assetBase: config.assetBase } : {}),
   });
-  if (problem) console.warn(`createEditor: ${problem}`);
+  if (problem)
+    note([makeDiagnostic("unknownOption", problem, { option: "locale" })]);
   let resolveShell!: (shell: ShellAccess) => void;
   const shellReady = new Promise<ShellAccess>((r) => (resolveShell = r));
   const timeoutMs = config.hostTimeoutMs ?? HOST_TIMEOUT_MS;
@@ -456,25 +526,33 @@ export async function createEditor(
     document === undefined || jobDocument?.is(document) ? session?.tag() : null;
   let emitLater: ((event: EditorEvent) => void) | null = null;
   const storage = storageOf(config.storage);
+  let leave = () => {};
+  stay.take(() => leave());
   const mounted = mountEditor(element, {
     profile,
     menuDeprecations,
     actions: timedActions(config.actions ?? {}, timeoutMs, jobOf, (error) =>
       emitLater?.({
         type: "diagnostic",
-        diagnostic: makeDiagnostic("hostTimeout", error.message, {
-          action: "save",
-        }),
+        diagnostic: isEditorError(error)
+          ? makeDiagnostic("hostTimeout", error.message, { action: "save" })
+          : makeDiagnostic(
+              "hostActionFailed",
+              `The host's save failed: ${error instanceof Error ? error.message : String(error)}`,
+              { action: "save" },
+            ),
         job: session?.tag() ?? null,
       }),
     ),
     library: false,
     strings,
     ...(config.permissions ? { permissions: config.permissions } : {}),
+    services: config.services ?? {},
     onShell: (shell) => resolveShell(shell),
     ...(config.engineWasm ? { engineWasm: config.engineWasm } : {}),
     storage,
   });
+  leave = () => mounted.dispose();
   // The Settings directory's view of the host (the brief's 12.31; the
   // shell's host policy): set before the shell first renders.
   setHostSettingsPolicy(
@@ -486,8 +564,11 @@ export async function createEditor(
   );
   const shell = await shellReady;
   await mounted.instance.services.boot.settled();
+  stay.check();
   const { client, paged, registries } = shell;
   const aliases = mounted.instance.idAliases;
+  // The instance has said its own in the console.
+  notes.push(...mounted.instance.problems.map(ofProfile));
 
   const listeners = new Set<(event: EditorEvent) => void>();
   const themed = new Set<string>();
@@ -495,13 +576,14 @@ export async function createEditor(
     for (const l of [...listeners]) l(event);
   };
   emitLater = emit;
+  /** Something for the integrator that came up while the editor runs. */
+  const tell = (d: Diagnostic) => {
+    console.warn(`[paged editor] ${d.message}`);
+    emit({ type: "diagnostic", diagnostic: d, job: session?.tag() ?? null });
+  };
   const offAliases = aliases.subscribe((d) =>
     emit({ type: "idDeprecated", ...d, job: session?.tag() ?? null }),
   );
-  const sinks = {
-    setStatus: () => {},
-    pushWarning: (w: string) => console.warn(`[paged editor] ${w}`),
-  };
   const documents: HostDocuments = createHostDocuments(paged, strings);
   const jobDoc = (jobDocument = createJobDocument(paged));
   const jobs = createJobSession({
@@ -514,6 +596,8 @@ export async function createEditor(
       return side ? { client: side.client, dispose: side.dispose } : null;
     },
     pages: () => jobDoc.pages(),
+    form: () => jobDoc.form(),
+    note: tell,
     role: () => mounted.instance.role.get(),
     ...(config.actions?.submit
       ? { submit: (request) => config.actions!.submit!(request) }
@@ -550,6 +634,7 @@ export async function createEditor(
     }
     const resolved = mounted.instance.profile;
     return integrationReport({
+      config: notes,
       framed,
       crossOriginIsolated:
         (globalThis as { crossOriginIsolated?: unknown })
@@ -564,6 +649,15 @@ export async function createEditor(
     });
   };
   jobs.ready();
+  // A refused value leaves the document, and so its revision, as it is: a
+  // proof that passed for what the form no longer shows is checked again.
+  let refused = jobDoc.form().refused;
+  const offForm = jobDoc.watchForm(() => {
+    const now = jobDoc.form().refused;
+    if (now === refused) return;
+    refused = now;
+    if (jobs.review().proofId !== null) void jobs.checkProof();
+  });
   const tag = () => jobs.tag();
 
   // Every change of a document: a gesture's or a script's as much as a
@@ -600,14 +694,27 @@ export async function createEditor(
     emit({ type: "engineFailure", message: error.message, job: tag() }),
   );
 
+  /** A job as a host asks for it: bytes that are none are refused before
+   *  the open job is touched. */
+  const loadJob = async (request: JobRequest): Promise<JobToken> => {
+    const bytes = bytesOf(request?.bytes);
+    if (!bytes)
+      throw documentRejected(
+        request?.jobId ?? "",
+        "its bytes are no Uint8Array and no ArrayBuffer",
+      );
+    return jobs.load({ ...request, bytes });
+  };
+
+  let disposed = false;
   const handle: EditorHandle = {
     load: (request) =>
-      jobs.load(request).catch((error: unknown) => {
+      loadJob(request).catch((error: unknown) => {
         if (isEditorError(error))
           emit({
             type: "diagnostic",
             diagnostic: makeDiagnostic("jobRefused", error.message, {
-              jobId: request.jobId ?? "",
+              jobId: request?.jobId ?? "",
               code: error.code,
             }),
             job: tag(),
@@ -640,9 +747,19 @@ export async function createEditor(
     activate: (id) => documents.activate(id),
     close: (id, options) => documents.close(id, options),
     async newDocument(widthPt, heightPt) {
-      await mintBlankDocument(paged, [widthPt, heightPt], sinks, undefined, {
-        replace: true,
-      });
+      const { said, sinks: heard } = listening();
+      const made = await mintBlankDocument(
+        paged,
+        [widthPt, heightPt],
+        heard,
+        undefined,
+        { replace: true },
+      );
+      if (!made)
+        throw editorError(
+          "documentRejected",
+          `A document of ${widthPt} × ${heightPt} pt was not made${said.length > 0 ? ` (${said.join("; ")})` : ""}.`,
+        );
     },
     async save() {
       const { willSave } = mounted.instance.services;
@@ -677,13 +794,24 @@ export async function createEditor(
       return { ok: false, problems: problemsOf(result), job };
     },
     async setRole(role) {
-      mounted.instance.role.set(role);
-      await client.setSessionPolicy({
-        role,
-        overrides: [...mounted.instance.overrides],
-      });
+      assertRole(role);
+      const { role: store, overrides } = mounted.instance;
+      store.set(role);
+      await client.setSessionPolicy({ role, overrides: [...overrides] });
+      if (startsAfresh(role))
+        await Promise.all(
+          documentSessionsOf(paged.scope)
+            .snapshot()
+            .open.map((s) => s.client.startHistory()),
+        );
     },
-    features: aliasedFeatures(registries.features, aliases),
+    features: aliasedFeatures(registries.features, aliases, (patterns) =>
+      unknownFeatures(patterns).then((found) => {
+        note(found);
+        for (const d of found)
+          emit({ type: "diagnostic", diagnostic: d, job: tag() });
+      }),
+    ),
     on(listener) {
       listeners.add(listener);
       // Sticky: the old ids met before this listener (the config's
@@ -706,18 +834,18 @@ export async function createEditor(
       // On the editor's root element: its popovers and floating panels
       // portal inside it and read the same tokens; the host's page keeps
       // its own.
-      const root = shell.root.style;
-      for (const [name, value] of Object.entries(tokens ?? {})) {
+      const names = Object.keys(tokens ?? {});
+      for (const name of names)
         if (!name.startsWith("--"))
           throw new Error(`setTheme: "${name}" is not a token (--name)`);
-        if (value === null) {
-          root.removeProperty(name);
-          themed.delete(name);
-        } else {
-          root.setProperty(name, value);
-          themed.add(name);
-        }
-      }
+      // The interface's other accent tokens follow the brand colour.
+      setHostTokens(mounted.instance.scope, shell.root, tokens ?? {});
+      // Each new name is looked at once: a host sets its theme again and
+      // again as the customer picks a colour.
+      void unknownTokens(names.filter((name) => !themed.has(name))).then(
+        (found) => found.forEach(tell),
+      );
+      for (const name of names) themed.add(name);
     },
     hostSlot: (id) =>
       element.querySelector<HTMLElement>(
@@ -728,9 +856,13 @@ export async function createEditor(
     },
     objects: mounted.instance.services.objects.model.objects,
     dispose() {
+      if (disposed) return;
+      disposed = true;
       offClient();
       offDocuments();
+      stay.left();
       offFatal();
+      offForm();
       offAliases();
       jobs.dispose();
       jobDoc.dispose();
@@ -742,6 +874,7 @@ export async function createEditor(
     },
   };
 
+  leave = () => handle.dispose();
   const jobId = config.jobId ?? null;
   try {
     if (config.document) {
@@ -754,11 +887,17 @@ export async function createEditor(
         ...(config.product ? { product: config.product } : {}),
       });
     } else {
-      if (sample)
+      if (sample) {
+        const { said, sinks } = listening();
         await openSample(paged, sample, sinks, {
           base: config.samplesUrl ?? catalogUrl(),
+        }).catch((error: unknown) => {
+          throw editorError(
+            "documentRejected",
+            `The sample "${sample.id}" did not open: ${[error instanceof Error ? error.message : String(error), ...said].join("; ")}.`,
+          );
         });
-      else if (config.seed !== undefined && isSeedId(config.seed))
+      } else if (config.seed !== undefined && isSeedId(config.seed))
         await seedDocument(
           handle,
           client,
@@ -788,7 +927,9 @@ export function timedActions(
   actions: HostActions,
   timeoutMs: number,
   job: (document?: string) => JobTag | null | undefined,
-  timedOut?: (error: EditorError) => void,
+  /** Hears a save that failed, or did not answer in time (an
+   *  `EditorError`). One the host's user called off is neither. */
+  failed?: (error: unknown) => void,
 ): HostActions {
   const save = actions.save;
   if (!save) return actions;
@@ -803,8 +944,8 @@ export function timedActions(
         timeoutMs,
         "save",
       ).catch((error: unknown) => {
-        if (isEditorError(error) && error.code === "hostTimeout")
-          timedOut?.(error);
+        if ((error as { name?: unknown })?.name !== "AbortError")
+          failed?.(error);
         throw error;
       });
     },

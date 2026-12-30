@@ -62,7 +62,7 @@ import { COCKPIT } from "./messages";
 import { ModuleViewHost } from "./ModuleViewHost";
 import { PanelHost } from "./PanelHost";
 import { PresentationChrome } from "./PresentationChrome";
-import { TouchZoomControls } from "./TouchZoom";
+import { TouchZoomControls, TouchZoomRow } from "./TouchZoom";
 
 export interface CanvasColumnProps {
   /** The document viewport (apps/canvas's CanvasPanel). */
@@ -116,11 +116,20 @@ export function CanvasColumn({
   // Export-style modes replace the document viewport with a centred
   // work surface — no rulers / filmstrip around it (kit canvas.jsx).
   const isOverride = canvasOverride != null || moduleView !== undefined;
-  // Zoom buttons over the canvas are the fill shapes': a whole editor has
-  // its zoom in the chrome, which is touch-sized itself.
-  const touchZoom = useTouchSized() && chrome.compact !== null;
+  // Zoom buttons under the canvas are for a fill shape and for a profile
+  // without the shelf (a viewer): a whole editor has its zoom there,
+  // touch-sized itself.
+  const shelf = chrome.has("shelf") && chrome.has("mode-bar");
+  const touchZoom =
+    useTouchSized() && (chrome.compact !== null || !shelf) && !isOverride;
   const sheet = sheetFormId !== null;
   const doc = useOptionalDocument();
+  const strip =
+    !isOverride &&
+    thumbnails &&
+    !sheet &&
+    !focus &&
+    (doc?.handle?.pageIds.length ?? 0) > 1;
   const loadingStage = doc?.loading
     ? (doc.loading.stage ?? "recognized")
     : doc?.handle
@@ -198,7 +207,6 @@ export function CanvasColumn({
             canvasOverride != null && <PanelHost id={canvasOverride} />
           )}
         </div>
-        {!isOverride && touchZoom && <TouchZoomControls />}
         {focus && (
           <button
             type="button"
@@ -233,6 +241,7 @@ export function CanvasColumn({
           <ThreadingController />
         </PerDocument>
       )}
+      {touchZoom && !strip && <TouchZoomRow />}
       {sheetFormId !== null && (
         <section
           data-field-sheet
@@ -253,7 +262,9 @@ export function CanvasColumn({
           <PanelHost id={sheetFormId} />
         </section>
       )}
-      {!isOverride && thumbnails && !sheet && !focus && <ThumbnailRail />}
+      {strip && (
+        <ThumbnailRail end={touchZoom ? <TouchZoomControls /> : null} />
+      )}
       {/* Editor ADR 298 — the status items of the active context (a Word
           document's page and word counts); absent when none apply. */}
       {!isOverride && !focus && <StatusBar />}

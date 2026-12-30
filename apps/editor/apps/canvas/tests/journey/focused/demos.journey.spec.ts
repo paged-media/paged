@@ -69,6 +69,10 @@ test.describe("journey · embedding demos", () => {
       timeout: 15_000,
     });
     await expect(page.getByText("Download business-card.paged")).toBeVisible();
+    // The host's answer reaches the customer.
+    await expect(page.locator("[data-checkout-receipt]")).toContainText(
+      "NP-1001",
+    );
   });
 
   test("custom host UI: the host's slot and Submit in its own actions bar @feat:editor-shell.solo-mode @level:happy", async ({
@@ -100,8 +104,30 @@ test.describe("journey · embedding demos", () => {
     await expect(status(page)).toHaveText("back to the shop");
     await leave("paged.host.close");
     await expect(status(page)).toHaveText("closed without ordering");
+    // The host gave a price, so Submit asks for the review at it first.
     await run("paged.host.submit");
+    await expect(page.locator("[data-checkout-review]")).toContainText(
+      "250 cards, 39.00",
+    );
+    await expect(status(page)).not.toHaveText("ordered: 250 cards");
+    await page.locator("[data-checkout-add]").click();
     await expect(status(page)).toHaveText("ordered: 250 cards");
+    await expect(page.locator("[data-checkout-receipt]")).toContainText(
+      "NP-1001",
+    );
+  });
+
+  test("viewer: a page whose sample catalogue cannot be read still shows a document @feat:editor-shell.solo-mode @level:edge", async ({
+    page,
+  }) => {
+    await page.route("https://modules.paged.media/samples/**", (route) =>
+      route.abort(),
+    );
+    await page.goto("/demos/viewer.html");
+    await ready(page);
+    await expect(page.locator("[data-paged-viewport]").first()).toBeVisible();
+    await expect(page.locator('[role="menubar"]')).toHaveCount(0);
+    await expect(page.locator("[data-paged-editor]")).toHaveCount(1);
   });
 
   test("postcard form: the host's form fills the template @feat:editor-shell.solo-mode @level:happy", async ({
@@ -238,6 +264,13 @@ test.describe("journey · embedding demos", () => {
   test("two editors on one page: each fills, submits and answers its own keys @feat:editor-shell.solo-mode @level:happy", async ({
     page,
   }) => {
+    // Neither takes a name of the document's from the other (a view
+    // transition's, an id's): React says so in the console.
+    const clashes: string[] = [];
+    page.on("console", (m) => {
+      if (/same name|same key|duplicate/i.test(m.text()))
+        clashes.push(m.text());
+    });
     await page.goto("/demos/two-editors.html");
     await ready(page);
     const left = page.locator('[data-demo-editor="left"]');
@@ -253,8 +286,11 @@ test.describe("journey · embedding demos", () => {
       })),
     ).toEqual({ html: null, style: null, body: null, canvas: false });
 
+    // Each editor is narrow: its form is a sheet under the card.
     const name = (side: typeof left) =>
       side.locator('[data-field-input="name"]');
+    await left.locator("[data-sheet-all]").click();
+    await right.locator("[data-sheet-all]").click();
     await expect(name(left)).toBeVisible({ timeout: 15_000 });
     await expect(name(right)).toBeVisible({ timeout: 15_000 });
     await name(left).fill("Ada Example");
@@ -281,6 +317,7 @@ test.describe("journey · embedding demos", () => {
     await name(right).click();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(name(left)).toHaveValue("Ada Example");
+    expect(clashes).toEqual([]);
   });
 
   test("an editor disposed and mounted again in place works, and leaves nothing behind @feat:editor-shell.solo-mode @level:happy", async ({
@@ -290,6 +327,7 @@ test.describe("journey · embedding demos", () => {
     await ready(page);
     const left = page.locator('[data-demo-editor="left"]');
     const right = page.locator('[data-demo-editor="right"]');
+    await right.locator("[data-sheet-all]").click();
     await right.locator('[data-field-input="name"]').fill("Grace Example");
     await right.locator('[data-field-input="name"]').press("Enter");
 
@@ -301,6 +339,7 @@ test.describe("journey · embedding demos", () => {
     await expect(left.locator("[data-paged-editor]")).toHaveCount(1);
     await expect(page.locator("[data-paged-editor]")).toHaveCount(2);
     const name = left.locator('[data-field-input="name"]');
+    await left.locator("[data-sheet-all]").click({ timeout: 15_000 });
     await expect(name).toBeVisible({ timeout: 15_000 });
     await name.fill("Ada Again");
     await name.press("Enter");

@@ -53,7 +53,10 @@ import {
 } from "@paged-media/shell";
 import type { Strings } from "@paged-media/strings";
 
-import { editorError, notPermitted } from "./errors";
+import { formStore, type FormState } from "../panels/data/template/form-state";
+import { bytesOf } from "./config";
+import type { Opened } from "./job";
+import { editorError, invalidConfig, notPermitted } from "./errors";
 
 /** One open document of an editor that holds several. */
 export interface OpenDocument {
@@ -94,7 +97,7 @@ const refuse = (what: string) =>
   );
 
 /** Where a load says what went wrong, kept for the refusal. */
-function listening() {
+export function listening() {
   const said: string[] = [];
   return {
     said,
@@ -135,8 +138,15 @@ export function createHostDocuments(
     several: () => sessions.multiple(),
     active: () => sessions.snapshot().active,
     list,
-    async open(file) {
+    async open(given) {
       if (!sessions.multiple()) throw refuse("Opening a document beside");
+      const bytes = bytesOf(given?.bytes);
+      if (!bytes)
+        throw invalidConfig(
+          "bytes",
+          "the file's bytes: a Uint8Array or an ArrayBuffer",
+        );
+      const file = { ...given, bytes };
       const { said, sinks } = listening();
       const { landed, scope } = await openDocumentFile(
         paged,
@@ -183,8 +193,13 @@ export interface JobDocument {
   is(id: string): boolean;
   pages(): readonly string[];
   /** Put a file in its place; a job whose document the customer closed
-   *  opens as a new one. Resolves to whether the file opened. */
-  open(file: { bytes: Uint8Array; name: string }): Promise<boolean>;
+   *  opens as a new one. Resolves to whether the file opened, and what
+   *  the load said when it did not. */
+  open(file: { bytes: Uint8Array; name: string }): Promise<Opened>;
+  /** What its form shows beside the document. */
+  form(): FormState;
+  /** Hear what its form shows change. */
+  watchForm(listener: () => void): () => void;
   /** Hear the changes of the job's document, whichever that is. */
   watch(listener: (change: DocumentChange) => void): () => void;
   dispose(): void;
@@ -198,12 +213,20 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
     onDocumentChange(at.client, (change) => {
       for (const l of [...listeners]) l(change);
     });
+  const formListeners = new Set<() => void>();
+  const listenToForm = () =>
+    formStore(at.scope).subscribe(() => {
+      for (const l of [...formListeners]) l();
+    });
   let off = listen();
+  let offForm = listenToForm();
   const move = (to: DocumentSession) => {
     if (to.key === at.key) return;
     off();
+    offForm();
     at = to;
     off = listen();
+    offForm = listenToForm();
   };
   return {
     get client() {
@@ -211,20 +234,34 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
     },
     is: (id) => at.key === id,
     pages: () => documentRecordOf(at.scope).handle()?.pageIds ?? [],
+    form: () => formStore(at.scope).get(),
+    watchForm(listener) {
+      formListeners.add(listener);
+      return () => {
+        formListeners.delete(listener);
+      };
+    },
     async open(file) {
       const mine = sessions.byKey(at.key) !== null;
       // Replacing the document on screen when the job's is behind it would
       // take the customer's other work: the job's comes forward first.
-      if (mine && !(await sessions.activate(at.key))) return false;
+      if (mine && !(await sessions.activate(at.key))) return { landed: false };
+      const { said, sinks } = listening();
       const { landed, scope } = await openDocumentFile(
         paged,
         fileOf(file),
-        listening().sinks,
+        sinks,
         { replace: mine },
       );
       const session = documentSessionOf(scope);
-      if (landed && session) move(session);
-      return landed;
+      if (landed && session) {
+        move(session);
+        formStore(at.scope).belongTo(at.client.openDocument);
+      }
+      return {
+        landed,
+        ...(!landed && said.length > 0 ? { why: said.join("; ") } : {}),
+      };
     },
     watch(listener) {
       listeners.add(listener);
@@ -234,6 +271,8 @@ export function createJobDocument(paged: PagedEditor): JobDocument {
     },
     dispose() {
       off();
+      offForm();
+      formListeners.clear();
       listeners.clear();
     },
   };

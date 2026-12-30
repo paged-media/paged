@@ -144,7 +144,14 @@ describe("paged.draw — headless conformance (B-13 replay)", () => {
       // commands in registration order, then the W3.2 edit
       // context.
       // (Pen is a core built-in.)
-      expect(harness.contributions.map((c) => c.kind)).toEqual([
+      // The menu entries stand between them (the harness records those
+      // too); that there are some, each at its own path, is asserted
+      // here.
+      const log = harness.contributions.map((c) => c.kind);
+      const menus = harness.contributions.filter((c) => c.kind === "menu");
+      expect(menus.length).toBeGreaterThan(0);
+      expect(new Set(menus.map((c) => c.id)).size).toBe(menus.length);
+      expect(log.filter((kind) => kind !== "menu")).toEqual([
         // Three anchor editors + the pro set (Curvature,
         // Shape Builder; the Gradient annotation, Measure and the corner
         // widgets are the host's) +

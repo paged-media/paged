@@ -359,6 +359,7 @@ fn a_lock_says_whose_it_is() {
         .expect("a role reason");
     assert_eq!(role.0, "viewer");
     assert!(role.1.iter().any(|p| p == "item.move"), "{role:?}");
+    assert!(role.1.iter().any(|p| p == "item.rotate"), "{role:?}");
     assert!(role.1.iter().any(|p| p == "image.replace"), "{role:?}");
     assert!(!viewed.link.as_ref().unwrap().replace_permitted);
 }

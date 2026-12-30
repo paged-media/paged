@@ -48,7 +48,10 @@ import {
   useOverlaySignals,
   useSelection,
   setDebugHandle,
+  inOpeningView,
+  noteOpeningView,
   takeFirstFit,
+  useCompactLayout,
   useEditorScope,
   type MarqueeRectPageLocal,
   type SelectionState,
@@ -72,13 +75,7 @@ import type {
   GestureType,
   PageId,
 } from "@paged-media/client";
-import {
-  openingView,
-  fitCamera,
-  layoutPages,
-  zoomAt,
-  type PageRect,
-} from "./layout";
+import { openingCamera, layoutPages, zoomAt, type PageRect } from "./layout";
 import { pointerModifiersOf } from "./pointer-modifiers";
 import { routePress } from "./press-route";
 import { sceneItemKeys } from "./gesture-intent";
@@ -256,6 +253,8 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     [props.pageSizesPt, props.pageOriginsPt],
   );
 
+  const compact = useCompactLayout() !== null;
+
   // Mount: transfer the canvas. Cleanup: nothing — once an
   // OffscreenCanvas is transferred, the worker owns it for its
   // entire life. Re-mounting the React component is destructive
@@ -266,7 +265,7 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // effect below.
   const fitOnAttach = useEffectEvent((width: number, height: number) => {
     if (rects.length > 0 && width > 10 && height > 10) {
-      props.onCameraChange(fitCamera(width, height, openingView(rects)));
+      props.onCameraChange(openingCamera(width, height, rects, compact));
     }
   });
   useEffect(() => {
@@ -296,9 +295,17 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
   // The last laid-out size, kept across a hide (an <Activity> unmounts this
   // effect): the canvas shown again anchors from the size it left at.
   const anchorSizeRef = useRef<readonly [number, number]>([0, 0]);
+  const showOpeningView = (width: number, height: number) => {
+    props.onCameraChange(openingCamera(width, height, rects, compact));
+    noteOpeningView(scope);
+  };
   const onResized = useEffectEvent(
-    (from: readonly [number, number], to: readonly [number, number]) =>
-      props.onViewportResize?.(from, to),
+    (from: readonly [number, number], to: readonly [number, number]) => {
+      // A phone's form takes its height as the document opens: fitted again.
+      if (compact && rects.length > 0 && inOpeningView(scope))
+        showOpeningView(to[0], to[1]);
+      else props.onViewportResize?.(from, to);
+    },
   );
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -348,8 +355,9 @@ export function ViewportCanvas(props: ViewportCanvasProps) {
     const { width, height } = wrapperRef.current.getBoundingClientRect();
     if (width < 10 || height < 10) return;
     if (!takeFirstFit(scope, props.docId)) return;
-    props.onCameraChange(fitCamera(width, height, openingView(rects)));
-  }, [scope, rects, props]);
+    props.onCameraChange(openingCamera(width, height, rects, compact));
+    noteOpeningView(scope);
+  }, [scope, rects, compact, props]);
 
   /** Where a mouse or pointer event is in the document, pt. */
   const docAt = (

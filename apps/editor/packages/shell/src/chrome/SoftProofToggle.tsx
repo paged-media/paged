@@ -82,7 +82,9 @@ export function SoftProofToggle() {
       style={{
         ...btnStyle,
         background: proofOn ? "var(--chrome-slot-active)" : "var(--elevated)",
-        color: proofOn ? "var(--elevated)" : "var(--chrome-menu-text)",
+        color: proofOn
+          ? "var(--chrome-icon-active)"
+          : "var(--chrome-menu-text)",
         opacity: disabled ? 0.4 : 1,
       }}
     >

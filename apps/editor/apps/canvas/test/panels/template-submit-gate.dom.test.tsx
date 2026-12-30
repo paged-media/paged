@@ -156,7 +156,7 @@ describe("Template form and the host's Submit", () => {
     // The host's one completion action waits, and says for what.
     expect(h.registries.commands.applicability!(SUBMIT)).toEqual({
       state: "disabled",
-      reason: "Fill the 1 required field",
+      reason: "Fill in “Cover”",
     });
     await h.act(() => h.registries.commands.invoke(SUBMIT));
     expect(submitted).toBe(0);
@@ -206,5 +206,70 @@ describe("Template form and the host's Submit", () => {
     });
     await h.act(() => h.registries.commands.invoke(SUBMIT));
     expect(submitted).toBe(1);
+  });
+
+  test("a required field the customer emptied: the engine keeps the old name, the form does not order it", async () => {
+    submitted = 0;
+    const h = await mountPanel(FormWithHost, {
+      id: "paged.template.form",
+      document: "blank",
+      chrome: formFirst(),
+    });
+    await h.client.setSessionPolicy({ role: "author", overrides: [] });
+    await field(h, "name", "text", true, [60, 40, 100, 300]);
+    await h.client.setSessionPolicy({ role: "filler", overrides: [] });
+    await h.client.setTemplateFields([
+      { name: "name", value: { kind: "text", text: "Ada Lovelace" } },
+    ]);
+    await h.settle();
+    const text = (sel: string) => h.root.querySelector(sel)?.textContent ?? "";
+    const input = () =>
+      h.root.querySelector<HTMLInputElement>('[data-field-input="name"]')!;
+    const applicability = () => h.registries.commands.applicability!(SUBMIT);
+    for (let i = 0; i < 50 && applicability().state !== "here"; i++)
+      await h.settle();
+    expect(applicability().state).toBe("here");
+    expect(text("[data-form-progress-text]")).toBe(
+      "1 of 1 required fields filled",
+    );
+
+    // Emptied and left: refused, and shown empty.
+    await h.act(async () => {
+      await h.user.clear(input());
+      input().blur();
+    });
+    await h.settle();
+    expect(input().value).toBe("");
+    expect(text("[data-field-problem]")).toBe("This field is required.");
+    expect((await h.client.templateFields())[0]!.value).toEqual({
+      kind: "text",
+      text: "Ada Lovelace",
+    });
+    expect(text("[data-form-progress-text]")).toBe(
+      "0 of 1 required fields filled",
+    );
+    expect(applicability()).toEqual({
+      state: "disabled",
+      reason: "Fill in “Name”",
+    });
+    await h.act(() => h.registries.commands.invoke(SUBMIT));
+    expect(submitted).toBe(0);
+    await h.act(async () => {
+      await h.user.click(h.root.querySelector("[data-form-finish]")!);
+    });
+    expect(text("[data-form-blocked]")).toBe("Fill in 1 required field first.");
+
+    // Somebody else writes the field: the refused value is gone.
+    await h.act(async () => {
+      await h.client.setTemplateFields([
+        { name: "name", value: { kind: "text", text: "Grace Hopper" } },
+      ]);
+    });
+    await h.settle();
+    expect(input().value).toBe("Grace Hopper");
+    expect(text("[data-field-problem]")).toBe("");
+    for (let i = 0; i < 50 && applicability().state !== "here"; i++)
+      await h.settle();
+    expect(applicability().state).toBe("here");
   });
 });

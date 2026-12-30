@@ -1179,10 +1179,17 @@ test.describe("plugin surface · paged.slide", () => {
     const designer = await bootBlank(page);
     await openDeck(page, designer);
     // A deck's pages are slides (extensions ADR 1111, slide ADR 725): the
-    // caption beside each page and the Pages panel say so.
-    await expect(page.locator('[data-page-caption="1"] text')).toHaveText(
-      "Slide 1",
+    // caption beside each page and the Pages panel say so. The fitted slide
+    // leaves 40 px beside it: the number alone, until there is room for the
+    // words (editor ADR 294, amendment of 2026-12-30).
+    const caption = page.locator('[data-page-caption="1"] text');
+    await expect(caption).toHaveText("1");
+    await page.evaluate(() =>
+      (
+        globalThis as unknown as CanvasGlobal
+      ).__canvas.registries.commands.invoke("paged.view.zoomOut"),
     );
+    await expect(caption).toHaveText("Slide 1");
     await openPanel(page, "paged.pages");
     await expect(
       page.getByRole("button", { name: "Slide 1", exact: true }).first(),

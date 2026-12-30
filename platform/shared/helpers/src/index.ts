@@ -32,6 +32,7 @@ export {
   type CompileResult,
   type RuleOp,
 } from "./bind-expr.ts";
+export { closestName } from "./closest.ts";
 export {
   crc32,
   fnv1a32,
@@ -78,13 +79,16 @@ export {
 export {
   HARMONY_RULES,
   cmykToRgb,
+  contrastRatio,
   deltaE,
   harmonyOf,
   hexToRgb,
   hsbToRgb,
+  hslToRgb,
   hueDelta,
   labToRgb,
   linearToSrgb,
+  relativeLuminance,
   rgbToCmyk,
   rgbToHex,
   rgbToHsb,

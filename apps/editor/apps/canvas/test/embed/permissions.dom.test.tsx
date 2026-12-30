@@ -42,7 +42,7 @@ import {
 
 import { createEditor } from "../../src/embed/create-editor";
 import { PRESETS } from "../../src/profiles/presets";
-import { assertProfileResolves } from "../../src/profiles/refuse";
+import { hostProfile } from "../../src/profiles/refuse";
 import { resolveProfile } from "@paged-media/shell";
 import { mountShell, settle, type Mounted } from "./shell-fixture";
 import { disposeClients, template } from "./template-fixture";
@@ -328,9 +328,7 @@ describe("checking an embedded editor's permissions", () => {
     expect(element.childElementCount).toBe(0);
 
     // Corrected: the preset resolves, and its role is the preset's own.
-    expect(() =>
-      assertProfileResolves({ extends: "template-fill" }),
-    ).not.toThrow();
+    expect(() => hostProfile({ extends: "template-fill" })).not.toThrow();
     const { profile } = resolveProfile({ extends: "template-fill" }, PRESETS);
     expect(profile.role).toBe("filler");
 

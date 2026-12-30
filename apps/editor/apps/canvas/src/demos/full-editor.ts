@@ -17,7 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Demo: the full design editor, embedded (profile `full`).
+// Demo: the full design editor, embedded (profile `full`). This page's
+// origin offers the assistant's proxy, so the host names it.
 
 import { createEditor } from "../embed";
 import { demoPage } from "./page";
@@ -27,6 +28,9 @@ const page = demoPage({
   intro: "Every panel, tool and menu: the editor as a host embeds it whole.",
 });
 page.status("starting…");
-const editor = await createEditor(page.stage, { profile: "full" });
+const editor = await createEditor(page.stage, {
+  profile: "full",
+  services: { assistant: true },
+});
 await editor.newDocument(612, 792);
 page.status("ready");

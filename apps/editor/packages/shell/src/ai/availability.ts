@@ -22,9 +22,11 @@
 // key (or no usage store, or no budget left today), and a fetch that fails
 // means there is no proxy at all. One probe per session answers it before
 // anyone types a request, so the ask affordances can say so up front
-// instead of failing after the request. Any other answer — the proxy
-// refusing a bare GET as not same-origin, or not a route — means a proxy
-// that serves the editor's POSTs.
+// instead of failing after the request. The proxy refuses the probe's bare
+// GET in its own words (JSON of `type: "error"`), and that answer means it
+// serves the editor's POSTs. A 404, a login page or an application's
+// index.html is another server's answer: no proxy (amendment of
+// 2026-12-30, an embedding host's page).
 
 import { t } from "@paged-media/strings";
 import { AI } from "./messages";
@@ -56,6 +58,30 @@ export function setAiAvailability(next: AiAvailability): void {
   publish(next);
 }
 
+/** An embedding host named the service: it is asked for as on the
+ *  editor's own page. */
+let named = false;
+let withheld = false;
+
+/** Ask for the service from now on (the editor's own page, or a host that
+ *  names it). */
+export function admitAiService(): void {
+  named = true;
+  if (!withheld) return;
+  withheld = false;
+  resetAiAvailability();
+  if (listeners.size > 0) void probeAiService();
+}
+
+/** Never ask the page's origin for the service: an embedding host that
+ *  names none. Where another editor of the page has it named, or somebody
+ *  set the answer, that stands. */
+export function withholdAiService(): void {
+  if (named || availability !== "unknown") return;
+  withheld = true;
+  setAiAvailability("unavailable");
+}
+
 /** Forget the answer, so the next use probes again (a deployment whose
  *  service changed; a test). */
 export function resetAiAvailability(): void {
@@ -75,7 +101,9 @@ export function probeAiService(): Promise<AiAvailability> {
         method: "GET",
         cache: "no-store",
       });
-      return res.status === 503 ? "unavailable" : "available";
+      if (res.status === 503) return "unavailable";
+      const said = (await res.json()) as { type?: unknown } | null;
+      return said?.type === "error" ? "available" : "unavailable";
     } catch {
       return "unavailable";
     }

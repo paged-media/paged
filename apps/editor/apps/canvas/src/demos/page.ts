@@ -22,6 +22,8 @@
 // gallery, the element the editor is mounted in, and an aside for the
 // host's own UI. Plain DOM: the demos are host pages, not editor code.
 
+import type { SubmitAck, SubmitRequest } from "../embed";
+
 export interface DemoPage {
   /** Where the editor is mounted. */
   readonly stage: HTMLElement;
@@ -70,6 +72,14 @@ export function demoPage(options: {
       status.textContent = text;
     },
   };
+}
+
+/** A shop's yes to a submission: what the customer's receipt names. */
+export function accepted(
+  request: SubmitRequest | undefined,
+  reference: string,
+): SubmitAck {
+  return { requestId: request?.requestId ?? "", accepted: true, reference };
 }
 
 /** A download link for `bytes`. */

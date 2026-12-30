@@ -29,7 +29,7 @@
 import type { EditorEvent, EditorHandle } from "./create-editor";
 import type { HostActions } from "../app/instance";
 import type { Diagnostic, IntegrationReport } from "./diagnostics";
-import { editorError, type EditorErrorCode } from "./errors";
+import { editorError, invalidConfig } from "./editor-error";
 import type { JobTag } from "./job";
 import {
   BRIDGED_METHODS,
@@ -40,6 +40,7 @@ import {
   type BridgedMethod,
   type FrameConfig,
   type HostToFrame,
+  type SentError,
 } from "./protocol";
 
 type Async<F> = F extends (...a: infer A) => infer R
@@ -91,8 +92,40 @@ export interface ConnectConfig extends Omit<FrameConfig, "actions"> {
   transferBuffers?: boolean;
 }
 
+/** The origin in what a host gave: an address, with or without a path or
+ *  the slash a copied one ends with. */
+function originOf(address: string): string {
+  try {
+    const { origin } = new URL(address, location.href);
+    return origin === "null" ? address : origin;
+  } catch {
+    return address;
+  }
+}
+
+/** An error of the frame, as it was there: code, problems and words. */
+function received(sent: Partial<SentError>, lead = ""): Error {
+  const message = `${lead}${sent.error ?? "the call failed"}`;
+  return sent.code
+    ? editorError(sent.code, message, sent.problems)
+    : new Error(message);
+}
+
+/** The option of `config` a frame cannot be handed: a function, or an
+ *  object that holds one. A document is not copied to find out. */
+function uncloneable(config: object): string | null {
+  for (const [name, value] of Object.entries(config))
+    try {
+      if (name !== "document") structuredClone(value);
+    } catch {
+      return name;
+    }
+  return null;
+}
+
 /**
- * Drive the editor in `iframe`; resolves once it is ready.
+ * Drive the editor in `iframe`; resolves once it is ready. The frame may
+ * have loaded long before: the host says hello, and the frame answers.
  *
  * Bytes cross the frame boundary by copy: what the host passes (the
  * config's `document`, `load`) stays the host's, whole and reusable, unless
@@ -112,7 +145,15 @@ export function connectEditor(
     onDiagnostic,
     ...rest
   } = config;
-  const origin = given ?? new URL(iframe.src, location.href).origin;
+  const functions = uncloneable(rest);
+  if (functions !== null)
+    return Promise.reject(
+      invalidConfig(
+        functions,
+        "data only in a framed editor: no function, and no object that holds one",
+      ),
+    );
+  const origin = originOf(given ?? iframe.src);
   const allow = new Set(
     (iframe.getAttribute("allow") ?? "")
       .split(";")
@@ -165,18 +206,39 @@ export function connectEditor(
   };
 
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    /** What the frame was heard to do, for a host left waiting. */
+    let started = false;
+    let elsewhere: string | null = null;
+    const answered = new Set<string>();
+    const end = (error: Error) => {
+      clearTimeout(timer);
       window.removeEventListener("message", onMessage);
-      reject(
-        new Error(
-          `connectEditor: the frame did not become ready in ${timeout} ms`,
+      reject(error);
+    };
+    const timer = setTimeout(
+      () =>
+        end(
+          new Error(
+            `connectEditor: the frame did not become ready in ${timeout} ms: ${
+              started
+                ? "it was sent the config and did not answer. Its deployment must allow this page's origin (VITE_EMBED_ORIGINS)."
+                : elsewhere
+                  ? `its editor is at ${elsewhere}, not at ${origin} (the option "origin").`
+                  : `no editor was heard at ${origin}. The iframe's src must be an editor's embed.html.`
+            }`,
+          ),
         ),
-      );
-    }, timeout);
+      timeout,
+    );
     const onMessage = (e: MessageEvent) => {
       // Only this iframe's window on its origin: a sibling frame on the
       // same origin is not this editor.
-      if (e.source !== frame() || e.origin !== origin) return;
+      if (e.source !== frame()) return;
+      if (e.origin !== origin) {
+        if ((e.data as { type?: unknown })?.type === "paged:loaded")
+          elsewhere = e.origin;
+        return;
+      }
       const checked = checkFrameMessage(e.data);
       if (!checked.ok) {
         diagnose(checked.diagnostic);
@@ -184,40 +246,44 @@ export function connectEditor(
       }
       const msg = checked.message;
       switch (msg.type) {
-        case "paged:loaded":
-          send({
-            type: "paged:init",
-            config: {
-              ...rest,
-              actions: HOST_ACTIONS.filter(
-                (k) => typeof actions[k] === "function",
-              ),
-            } as FrameConfig,
-          });
+        case "paged:loaded": {
+          // Said as the frame loads and again to the hello: one init each
+          // load. A frame that names no load says it once.
+          if (msg.load !== undefined) {
+            if (answered.has(msg.load)) return;
+            answered.add(msg.load);
+          }
+          started = true;
+          try {
+            send({
+              type: "paged:init",
+              config: {
+                ...rest,
+                actions: HOST_ACTIONS.filter(
+                  (k) => typeof actions[k] === "function",
+                ),
+              },
+            });
+          } catch (error) {
+            // A document whose bytes were moved away already.
+            end(new Error(`connectEditor: ${String(error)}`));
+          }
           return;
+        }
         case "paged:ready":
           clearTimeout(timer);
           resolve(handle);
           return;
         case "paged:failed":
-          clearTimeout(timer);
-          window.removeEventListener("message", onMessage);
           // A refusal the editor names keeps its code (EditorError).
-          reject(
-            msg.code
-              ? editorError(
-                  msg.code as EditorErrorCode,
-                  `connectEditor: ${msg.error}`,
-                )
-              : new Error(`connectEditor: ${msg.error}`),
-          );
+          end(received(msg, "connectEditor: "));
           return;
         case "paged:reply": {
           const call = calls.get(msg.id);
           calls.delete(msg.id);
           if (msg.job) latest = msg.job;
           if (msg.ok) call?.resolve(msg.value);
-          else call?.reject(new Error(msg.error ?? "the call failed"));
+          else call?.reject(received(msg));
           return;
         }
         case "paged:event":
@@ -278,14 +344,19 @@ export function connectEditor(
       }
     };
     window.addEventListener("message", onMessage);
+    // A frame that loaded already says so now; one that has not yet, as it
+    // loads. To any origin: it says nothing but hello, and a frame that is
+    // still a blank page would make the browser log an error.
+    frame()?.postMessage({ type: "paged:hello" } satisfies HostToFrame, "*");
 
     const call =
       (method: BridgedMethod | typeof SCRIPT_METHOD) =>
       (...args: unknown[]) =>
         new Promise((res, rej) => {
           const id = nextCall++;
-          calls.set(id, { resolve: res, reject: rej });
+          // First, so that arguments a frame cannot be handed reject.
           send({ type: "paged:call", id, method, args });
+          calls.set(id, { resolve: res, reject: rej });
         });
     const handle = {
       ...Object.fromEntries(BRIDGED_METHODS.map((m) => [m, call(m)])),

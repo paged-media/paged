@@ -82,6 +82,7 @@ const DYNAMIC = [
   "text.selection@1",
   "text.format@1",
   "shell.documentContext@1",
+  "contribute.menu@1",
   "controlBar.groups@1",
   "statusBar.items@1",
   "document.readNative@1",
@@ -141,6 +142,7 @@ const EDITOR = [
   "text.selection@1",
   "text.format@1",
   "shell.documentContext@1",
+  "contribute.menu@1",
   "controlBar.groups@1",
   "statusBar.items@1",
   "document.readNative@1",
@@ -176,6 +178,7 @@ const HEADLESS = [
   "text.selection@1",
   "text.format@1",
   "shell.documentContext@1",
+  "contribute.menu@1",
   "controlBar.groups@1",
   "statusBar.items@1",
   "document.readNative@1",
@@ -238,7 +241,9 @@ describe("host.supports()", () => {
       "overlay.multiPreview@1",
       "overlay.layers@1",
       "assets.documentFont@2",
-      // The harness editor's own registries (extensions ADR 348).
+      // The harness editor's own registries (extensions ADR 348; menus,
+      // ADR 304's amendment of 2026-12-30).
+      "contribute.menu@1",
       "controlBar.groups@1",
       "statusBar.items@1",
     ]);

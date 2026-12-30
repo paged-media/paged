@@ -32,7 +32,12 @@ import {
 } from "@paged-media/shell";
 
 import { pageStep, selectionRect, spreadRect } from "../../src/ui/fit-views";
-import { layoutPages, openingView } from "../../src/ui/layout";
+import {
+  fitCamera,
+  layoutPages,
+  openingCamera,
+  openingView,
+} from "../../src/ui/layout";
 
 // Four Letter pages stacked with the layout's 24 pt gap.
 const rects = layoutPages([
@@ -143,5 +148,22 @@ describe("the fit views", () => {
     expect((400 - next.tx) / next.scale).toBeCloseTo(500);
     expect((300 - next.ty) / next.scale).toBeCloseTo(350);
     expect(zoomCameraTo(cam, 1000, [800, 600]).scale).toBe(ZOOM_MAX_SCALE);
+  });
+
+  test("a phone opens a page whole, or at its top where whole is a stamp", () => {
+    // A business card above the form's sheet: whole, with a phone's margin.
+    const card = layoutPages([[252, 144]]);
+    const whole = openingCamera(390, 270, card, true);
+    expect(whole.scale * 252).toBeCloseTo(390 - 40);
+    expect(whole.ty + (whole.scale * 144) / 2).toBeCloseTo(135);
+    // A Letter page whole in 160 px of height would be 93 px wide.
+    const tall = openingCamera(390, 160, rects, true);
+    expect(tall.scale * 612).toBeCloseTo(390 - 40);
+    expect(tall.tx).toBeCloseTo(20);
+    expect(tall.ty).toBeCloseTo(20);
+    // Anywhere else a document opens on its first page whole.
+    expect(openingCamera(390, 160, rects, false)).toEqual(
+      fitCamera(390, 160, openingView(rects)),
+    );
   });
 });

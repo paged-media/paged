@@ -286,6 +286,14 @@ export interface HostActions {
   restart?(): void;
 }
 
+/** The services of the page's own origin (`EditorConfig.services`). */
+export interface HostServices {
+  /** The assistant: the editor's proxy at `/api/ai`. */
+  readonly assistant?: boolean;
+  /** The local image models: `paged-ml-host` behind `/api/ml`. */
+  readonly models?: boolean;
+}
+
 export interface EditorConfig {
   /** A preset id (`template-fill`, `viewer`, `solo:draw`, …) or a profile.
    *  One that extends no preset refuses with an `EditorError` of code
@@ -336,6 +344,13 @@ export interface EditorConfig {
   /** Settings the host provides: the editor's Settings show them as the
    *  host's, and a local reset never changes them. */
   settings?: HostSettings;
+  /**
+   * The services the page's own origin offers the editor. An embedded
+   * editor asks it for nothing that is not named here: `assistant`, the
+   * editor's proxy at `/api/ai`, and `models`, a local model host behind
+   * `/api/ml`. The editor's own deployment (`embed.html`) has the first.
+   */
+  services?: HostServices;
   /** The language of the editor's words (`de`); English by default. */
   locale?: string;
   /** The locale's catalogue, when the host supplies it; else the editor's
@@ -546,7 +561,15 @@ export type ProofCheck =
   | { readonly ok: true; readonly proofId: string }
   | {
       readonly ok: false;
-      readonly reason: "noJob" | "stale" | "requiredMissing" | "overset";
+      readonly reason:
+        | "noJob"
+        | "stale"
+        | "requiredMissing"
+        /** A field shows a value the template refused. */
+        | "refused"
+        | "overset";
+      /** The fields the reason is about, by name. */
+      readonly fields?: readonly string[];
     };
 
 /** What the editor asks the host to accept. */
@@ -613,13 +636,21 @@ export type DiagnosticCode =
   | "unknownMessage"
   | "missingHandler"
   | "unknownPermission"
+  | "unknownOption"
   | "ackMismatch"
+  /** `submit` or `submitStatus` answered with something that says neither
+   *  yes nor no: taken as no answer. */
+  | "malformedAnswer"
+  /** A host action threw. */
+  | "hostActionFailed"
   | "hostTimeout"
   | "jobRefused";
 
 /** Something for the integrator. `host`: the integration's (a refused
- *  message, a missing handler, an unknown permission); `document`: the
- *  job's document or values. */
+ *  message, a missing handler, an unknown permission, or `unknownOption`:
+ *  a name in the config the editor does not know, with the closest one it
+ *  does in `detail.suggestion`); `document`: the job's document or
+ *  values. */
 export interface Diagnostic {
   readonly code: DiagnosticCode;
   readonly scope: "host" | "document";
@@ -668,6 +699,13 @@ export type EditorErrorCode =
    *  editor never falls back to the full editor for a misspelt preset. The
    *  message names the closest preset and lists them all. */
   | "unknownProfile"
+  /** The role is none of `author`, `editor`, `filler` and `viewer`
+   *  (`"Filler"` is not `"filler"`): in the config, in a profile or in
+   *  `setRole`. The message names the closest one. */
+  | "unknownRole"
+  /** An option the editor knows has a value it cannot use; the message
+   *  names the option (`document.bytes`) and what it takes. */
+  | "invalidConfig"
   /** The initial values, or a job's, were refused by the template; the
    *  error's `problems` say which. No `ready` follows. */
   | "invalidValues"
@@ -675,6 +713,9 @@ export type EditorErrorCode =
   | "documentRejected"
   /** A host action did not answer within `hostTimeoutMs`. */
   | "hostTimeout"
+  /** Another editor was created in the same element since; the last one
+   *  stays, this one is disposed. */
+  | "replaced"
   /** The editor's permissions do not allow what was asked. */
   | "notPermitted";
 
@@ -747,8 +788,10 @@ export interface EditorHandle {
    * The editor's look: its dark or light theme, and design tokens
    * (`--paged-*`, `--chrome-*`, … from `@paged-media/editor/theme-tokens.json`)
    * the host overrides with its brand. A token set to null returns to the
-   * editor's own. Both are set on the editor's root element
-   * (`[data-paged-editor]`), never on the host's page.
+   * editor's own. `--paged-primary` (hex or `H S% L%`) is the brand colour:
+   * the interface's other accent tokens follow it in light, dark and high
+   * contrast, except the ones the host sets too. All are set on the editor's
+   * root element (`[data-paged-editor]`), never on the host's page.
    */
   setTheme(theme: {
     mode?: "dark" | "light";
@@ -765,7 +808,9 @@ export interface EditorHandle {
         job: JobTag | null;
       }
   >;
-  /** Change the session's role (the engine's and the UI's). */
+  /** Change the session's role (the engine's and the UI's). A customer's
+   *  (`filler`, `viewer`) starts the history there: what the host built
+   *  before is not theirs to undo. Rejects with `unknownRole`. */
   setRole(role: Role): Promise<void>;
   /** Switch features on and off (ids from `feature-ids.json`; a deprecated
    *  id is read as its replacement and reported as `idDeprecated`). */
@@ -789,6 +834,8 @@ export interface MountOptions {
   profile?: string | EditorProfile;
   /** What the host decides: save, submit, close, back, restart. */
   actions?: HostActions;
+  /** As `EditorConfig.services`. */
+  services?: HostServices;
   /** As `EditorConfig.assetBase`. */
   assetBase?: string;
   /** As `EditorConfig.engineWasm`. */
@@ -862,14 +909,18 @@ export type RemoteEditorHandle = {
 /** The config of a framed editor: `EditorConfig` without its functions. */
 export interface ConnectConfig extends Omit<
   EditorConfig,
-  "actions" | "engineWasm"
+  "actions" | "engineWasm" | "storage"
 > {
   actions?: HostActions;
+  /** As `EditorConfig.storage`, without a store of the host's own: it has
+   *  functions, which a frame cannot be handed (`invalidConfig`). */
+  storage?: "local" | "memory" | "none";
   /** Hears what the bridge refused or the editor reported for the
    *  integrator from the start: the report's findings (a missing handler,
    *  an unknown permission) arrive before `connectEditor` resolves. */
   onDiagnostic?: (diagnostic: Diagnostic) => void;
-  /** The frame's origin; else the iframe's `src` origin. */
+  /** The frame's origin (an address will do); else the iframe's `src`
+   *  origin. */
   origin?: string;
   /** How long to wait for the frame, in ms (default 60 s). */
   timeout?: number;
