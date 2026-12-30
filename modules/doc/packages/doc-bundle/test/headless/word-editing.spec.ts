@@ -45,7 +45,7 @@ import {
 
 requireDocx("doc headless — Word editing");
 
-// template-letter.docx, as the lowering pours it into story docx_s0:
+// template-letter.docx, as the engine sets it in story docx_s0:
 //   0 "Quarterly letter"  (heading 1)     content 0..16
 //   1 "Dear «Name»,"      (« » two bytes)  content 17..31
 //   2 "Thank you for your order."          content 32..57

@@ -78,7 +78,7 @@ function paragraphText(runs: ReadonlyArray<{ text: string }>): string {
 }
 
 /** The name a person reads for the paragraph style `id`: the given style's
- *  for one the pour made for direct formatting ("docx-auto-p3"), a plain
+ *  for one made for direct formatting ("docx-auto-p3"), a plain
  *  word for the document defaults, else the style's own name. */
 export function styleDisplayName(
   id: string,

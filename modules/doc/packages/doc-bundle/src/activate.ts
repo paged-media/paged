@@ -16,10 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// activate(host) for paged.doc — thin glue: engine boot, importer/exporter,
+// activate(host) for paged.doc — thin glue: importers and exporter,
 // objectType + editContext, an insert command, and an outline panel. All DOCX
 // semantics live in the docx-js wasm; this file only drives host surfaces.
 
+import type { LoweredDoc } from "@paged-media/doc-host-model";
 import type {
   BundleHandle,
   BundleHost,
@@ -30,17 +31,23 @@ import { documentStays, perDocument } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import { documentHere } from "./document-here.js";
-import { DocEngine, type OpenReport } from "./engine.js";
-import { giveEngineFonts } from "./fonts.js";
 import {
-  nativeDocx,
+  DocEngine,
+  readEmbeddedFonts,
+  type FileReport,
+  type WordFile,
+} from "./engine.js";
+import { giveDocumentEmbeddedFonts } from "./fonts.js";
+import {
   ODT_EXTENSIONS,
   ODT_MIME_TYPES,
-  pasteLowered,
-  reportOpen,
+  pasteRtf,
+  placeFile,
+  reportFile,
   reportRefusal,
   WORD_EXTENSIONS,
   WORD_MIME_TYPES,
+  wordFile,
 } from "./files.js";
 import { DOC, FILES, OUTLINE } from "./messages.js";
 import { contributeMenu } from "./menu";
@@ -51,17 +58,7 @@ import {
   NO_PICKER_REASON,
   makeOutlinePanel,
 } from "./panels/outline-panel.js";
-import { placeEmbedded } from "./place.js";
-import { canOpenStandalone, openStandalone } from "./open.js";
-import { canvasColors, readTableCells, themeSwatches } from "./save-cells.js";
-import { readStyles, styleColors } from "./save-styles.js";
-import {
-  discoverDocs,
-  readDocBytes,
-  readLowered,
-  tableLayoutOf,
-  type DocState,
-} from "./doc-state.js";
+import { discoverDocs, OPENED_FRAME, readDocBytes } from "./doc-state.js";
 import { contributeDocObjectModel } from "./object-model.js";
 import { contributeWord, type WordContribution } from "./word/contribute.js";
 import { structureOf, type WordStructure } from "./word/structure.js";
@@ -70,73 +67,24 @@ import {
   PROPERTIES_PANEL_ID,
   publishPropertyLists,
 } from "./panels/properties-panel.js";
-import {
-  mergeSectionContents,
-  pouredParagraphCount,
-  sectionBlocks,
-} from "@paged-media/doc-host-model";
-import { readStructure } from "./save-structure";
-import type { LoweredDoc, StoryContentLike } from "@paged-media/doc-host-model";
-
 const PANEL_ID = "media.paged.doc.panel.outline";
-/** The frame a standalone open labels (open.ts `finishStandalone`). */
-const STANDALONE_FRAME = "docx_f0";
 const DOCX_MIME =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-/** What a host turns on in this bundle (doc ADR 616). */
-export interface DocBundleOptions {
-  /** Open OpenDocument text (.odt/.ott), read onto the Word model and saved
-   *  as .docx. Off by default while the reader is new. */
-  odt?: boolean;
-}
-
-/** The last-imported document: its source bytes (the preservation carrier the
- *  exporter re-emits) plus the story it was poured into — the address the DOC-03
- *  read-back uses to pull the EDITED content for save-back. */
+/** The Word document last opened or placed in a document in this session. */
 interface LastDoc {
   fileName: string;
   /** The frame carrying the document's label (its persisted state). */
-  frameId: ElementId | null;
-  source: Uint8Array;
-  /** The story or stories the document lives in: one when placed embedded,
-   *  one per Word section when opened standalone (ADR 029), in order. */
+  frameId: ElementId;
+  /** The story or stories the document lives in: one when placed, one per
+   *  section that starts a page when opened (ADR 029), in order. */
   storyIds: string[];
-  /** Paragraph blocks poured per story (save-back trims join artifacts). */
-  pouredParagraphs: number[];
-  /** The lowering used span/split columns (ADR 029); save-back lowers its
-   *  baseline the same way. */
-  midPageColumns: boolean;
   /** Doc ADR 611 — the sections and masters of a document opened as the
-   *  document (the header and footer editing); `null` for a placement. */
-  structure?: WordStructure | null;
-}
-
-/** An export whose document is not on screen any more before what only the
- *  screen answers was read. */
-class LeftDocument extends Error {
-  constructor() {
-    super(
-      "another document came on screen while the Word file was written; export it again",
-    );
-  }
+   *  document (the header and footer editing). */
+  structure: WordStructure | null;
 }
 
 export function activate(host: BundleHost): BundleHandle {
-  return activateWith({})(host);
-}
-
-/** `activate` with options (doc ADR 616: the OpenDocument flag). */
-export function activateWith(
-  options: DocBundleOptions,
-): (host: BundleHost) => BundleHandle {
-  return (host) => activateDoc(host, options);
-}
-
-function activateDoc(
-  host: BundleHost,
-  options: DocBundleOptions,
-): BundleHandle {
   const disposers: Array<() => void> = [];
   // What was imported into each open document.
   const imported = perDocument(host, (): { last: LastDoc | null } => ({
@@ -144,7 +92,7 @@ function activateDoc(
   }));
   disposers.push(() => imported.dispose());
   // The panel's document store: the RETAINED LoweredDoc (plain JSON — the
-  // engine itself is disposed after placement) + the placement record.
+  // engine itself is disposed after the file is read) + the placement record.
   const docStore = createDocStores(host);
   disposers.push(() => docStore.dispose());
   /** The document on screen now, as an import or an export goes on with it
@@ -162,10 +110,8 @@ function activateDoc(
   // Doc ADR 630 — the Story view, the Story Map and overset navigation,
   // contributed at the end; the object model's typed twins run them.
   let story: StoryContribution | null = null;
-  /** An ingest is opening its own document (which gets its fonts there). */
-  let ingesting = false;
 
-  // Load bytes -> engine -> lowering -> embedded placement.
+  // A file, read by the engine, as the document or as page items of it.
   // `open` is File ▸ Open / drop (the importer): the Word document BECOMES
   // the document. `place` is Insert Word document… (the command and the
   // panel button): it lands IN the current document, which must survive —
@@ -179,106 +125,53 @@ function activateDoc(
      *  (`open`) the one this opens. */
     into: Target = target(),
   ): Promise<{ frame: ElementId; story: string | null } | null> {
-    const originalName = name;
     const engine = await DocEngine.boot();
-    if (mode === "open") ingesting = true;
     try {
-      // Doc ADR 616 — the bytes decide the format: a template opens as a
-      // new untitled document, RTF and OpenDocument become a .docx, a .doc
-      // is refused with what to do instead.
-      let report: OpenReport;
-      try {
-        report = engine.openFile(bytes, name, options.odt ?? false);
-      } catch (err) {
-        const said = String(err).replace(/^Error: /, "");
-        // The reader says in plain words what to do with a .doc or an RTF;
-        // its package error is an archive library's, kept behind Details.
-        const message = said.startsWith("not a valid OPC")
-          ? t(FILES.unreadable)
-          : said;
-        reportRefusal(into.host, message);
-        into.store.setNotice({ severity: "error", message });
-        // A file that did not open leaves the workspace as it was: the
-        // refusal says "Nothing changed", and a new tab would say otherwise.
-        // A placement, asked for from the panel, keeps its notice there.
-        if (mode !== "open" && into.stays()) host.shell.openPanel(PANEL_ID);
-        throw new Error(message, { cause: said === message ? undefined : err });
-      }
-      // Said of the document the file becomes, once that is open, or of the
-      // one it is placed in.
-      const standalone = mode === "open" && canOpenStandalone(host);
-      if (!standalone) reportOpen(into.host, report);
-      const source = report.format === "docx" ? bytes : engine.sourceDocx();
-      const docName = report.saveName;
-      bytes = source;
-      name = docName;
-      const ir = engine.lowered();
-      const paragraphCounts = sectionBlocks(ir).map((blocks) =>
-        pouredParagraphCount(blocks),
-      );
-      // ADR 029 — a Word document opens as the WHOLE document: a page per
-      // section that grows like Word's. Hosts without the native-open door
-      // get the embedded placement instead.
-      const opened = standalone
-        ? await openStandalone(host, engine, ir, bytes, name, () => {
-            into = target();
-            reportOpen(into.host, report);
-          })
-        : null;
+      // Hosts without the native-open door get the placement instead.
+      const opens = mode === "open" && host.supports("document.openNative@1");
       let last: LastDoc;
-      if (opened) {
+      let ir: LoweredDoc;
+      let report: FileReport;
+      if (opens) {
+        const read = readFile(into, mode, () => engine.open(bytes, name));
+        // ADR 029 — a Word document opens as the WHOLE document, built by
+        // the engine: its pages and stories, the Word file it came from and
+        // the faces that embeds are in it.
+        await host.nativeDocument.open(read.paged);
+        into = target();
+        report = read.report;
+        ir = engine.lowered();
+        last = {
+          fileName: report.saveName,
+          frameId: { kind: "textFrame", id: read.report.frame },
+          storyIds: read.report.stories,
+          structure: structureOf(ir, read.report.stories),
+        };
         // Doc ADR 608 — the Word document IS the document: its context
         // applies on every page, with no frame to enter.
         if (into.stays()) word?.setDocumentContext(true);
-        // The open may have lowered again for an engine without span/split
-        // columns (another story per column change): count what it poured.
-        last = {
-          fileName: name,
-          frameId: opened.frameId,
-          source: bytes,
-          storyIds: opened.storyIds,
-          pouredParagraphs: sectionBlocks(opened.ir).map((blocks) =>
-            pouredParagraphCount(blocks),
-          ),
-          midPageColumns: opened.midPageColumns,
-          structure: structureOf(opened.ir, opened.storyIds),
-        };
-        into.store.set({
-          fileName: name,
-          ir: opened.ir,
-          frameId: opened.frameId,
-          storyId: opened.storyIds[0] ?? null,
-        });
       } else {
-        const placed = await placeEmbedded(into.host, ir, bytes, name, engine);
+        const here = into.host;
+        const placed = await readFile(into, mode, () =>
+          placeFile(here, engine, bytes, name),
+        );
+        if (!placed) return null;
+        ({ ir, report } = placed);
         last = {
-          fileName: name,
-          frameId: placed?.frameId ?? null,
-          source: bytes,
-          storyIds: placed?.storyId ? [placed.storyId] : [],
-          pouredParagraphs: [paragraphCounts.reduce((a, b) => a + b, 0)],
-          midPageColumns: true,
+          fileName: report.saveName,
+          frameId: placed.frameId,
+          storyIds: placed.storyId ? [placed.storyId] : [],
+          structure: null,
         };
-        into.store.set({
-          fileName: name,
-          ir,
-          frameId: placed?.frameId ?? null,
-          storyId: placed?.storyId ?? null,
-        });
-        if (mode === "open") {
-          host.log.info(
-            "paged.doc: host has no openNative door — placed as embedded content",
-          );
-        }
       }
+      reportFile(into.host, report);
       into.record.last = last;
-      // Doc ADR 626 — the faces the file embeds, once the document is open
-      // (a face belongs to the document it is given to).
-      try {
-        await giveEngineFonts(into.host, engine.embeddedFonts());
-      } catch (err) {
-        host.log.warn(`paged.doc: embedded fonts: ${String(err)}`);
-      }
+      into.store.set({
+        fileName: last.fileName,
+        ir: { ...ir, diagnostics: report.losses },
+        frameId: last.frameId,
+        storyId: last.storyIds[0] ?? null,
+      });
       // ADR 293's rule for a template opened as a document: say so. A
       // Word template opens as a new document; the panel names where it
       // came from and that saving writes a new .docx.
@@ -287,288 +180,87 @@ function activateDoc(
           ? {
               severity: "info",
               message: t(FILES.newFromTemplate, {
-                template: originalName,
-                name: docName,
+                template: name,
+                name: report.saveName,
               }),
             }
           : null,
       );
       if (into.stays()) host.shell.openPanel(PANEL_ID);
-      return last.frameId
-        ? { frame: last.frameId, story: last.storyIds[0] ?? null }
-        : null;
+      return { frame: last.frameId, story: last.storyIds[0] ?? null };
     } finally {
-      if (mode === "open") ingesting = false;
       engine.dispose();
     }
   }
 
-  /** A table's cells are read through `host.objects`, which answers for the
-   *  document on screen: an export of tables ends where the user left the
-   *  document before they were read, rather than without their edits. */
-  async function cellsInTime(
-    { host, stays }: Pick<Target, "host" | "stays">,
-    ir: LoweredDoc,
-    storyIds: readonly string[],
-  ) {
-    const left = () =>
-      !stays() && ir.story.blocks.some((b) => b.kind === "table");
+  /** What `read` makes of a file. One the engine refuses (a .doc, a damaged
+   *  file) is told of, and nothing has changed. */
+  function readFile<T>(into: Target, mode: "open" | "place", read: () => T): T {
+    const refused = (err: unknown): never => {
+      const said = err instanceof Error ? err.message : String(err);
+      // The reader says in plain words what to do with a .doc or an RTF;
+      // its package error is an archive library's, kept behind Details.
+      const message = said.startsWith("not a valid OPC")
+        ? t(FILES.unreadable)
+        : said;
+      reportRefusal(into.host, message);
+      into.store.setNotice({ severity: "error", message });
+      // A file that did not open leaves the workspace as it was: the
+      // refusal says "Nothing changed", and a new tab would say otherwise.
+      // A placement, asked for from the panel, keeps its notice there.
+      if (mode === "place" && into.stays()) host.shell.openPanel(PANEL_ID);
+      throw new Error(message, { cause: said === message ? undefined : err });
+    };
     try {
-      const read = await readTableCells(host, ir, storyIds);
-      if (!left()) return read;
+      const out = read();
+      return out instanceof Promise ? (out.catch(refused) as T) : out;
     } catch (err) {
-      if (!left()) throw err;
+      return refused(err);
     }
-    throw new LeftDocument();
   }
 
   /**
-   * A document's bytes for export, from its PERSISTED state (the label's
-   * .docx part, which object-model writes advance): the edited story read
-   * back, overlaid on that baseline and saved as a targeted patch; the part
-   * verbatim when it has no section stories. Null when the part is missing.
+   * The document on screen as a Word file (File ▸ Export): the one it was
+   * opened from, or the one placed in it (of several, the last placed in this
+   * session), with what was edited since; a new one when it came from none.
+   * When that fails the Word file it keeps is exported as it is, and that is
+   * said.
    */
-  async function exportState(
-    state: DocState,
-    from: Pick<Target, "host" | "stays"> = target(),
-  ): Promise<Uint8Array | null> {
-    const { host } = from;
-    const source = await readDocBytes(host, state);
-    if (!source) return null;
-    const sections = state.data.sections ?? [];
-    if (sections.length === 0) return source;
-    const ir = await readLowered(host, state);
-    if (!ir) return source;
-    const readStory = host.document.storyContent;
-    const contents: StoryContentLike[] = [];
-    for (const id of sections) {
-      const c = (await readStory.call(
-        host.document,
-        id,
-      )) as StoryContentLike | null;
-      if (!c) return source;
-      contents.push(c);
-    }
-    const layout = tableLayoutOf(state.data);
-    const content = mergeSectionContents(
-      contents,
-      sectionBlocks(ir).map((blocks) => pouredParagraphCount(blocks, layout)),
-    );
-    const { cells, tables, skips } = await cellsInTime(from, ir, sections);
-    const engine = await DocEngine.boot();
+  async function exportDocx(): Promise<WordFile> {
+    const { host: here, record } = target();
+    const last = record.last?.frameId as { id: string } | undefined;
+    const found = discoverDocs(here).catch(() => []);
     try {
-      engine.loadDocx(source);
-      engine.setMidPageColumns(state.data.midPageColumns ?? true);
-      const styles = await readStyles(host, engine.styleTokens());
-      const colors = await canvasColors(host, content.paragraphs, cells, [
-        ...themeSwatches(ir),
-        ...styleColors(styles),
-      ]);
-      const structure = await readStructure(
+      return await wordFile(
         host,
-        ir,
-        sections,
-        contents,
-        sectionBlocks(ir).map((blocks) => pouredParagraphCount(blocks, layout)),
-        cells,
+        here,
+        // The one it says may be deleted since.
+        found.then((docs) =>
+          docs
+            .map((d) => (d.frame as { id: string }).id)
+            .find((id) => id === last?.id),
+        ),
       );
-      const bytes = engine.saveEditedFromContent({
-        ...content,
-        cells,
-        tables,
-        colors,
-        tableParagraphs: layout === "own",
-        styles,
-        structure,
-      });
-      host.diagnostics.set(
-        "media.paged.doc/save-back",
-        [...skips, ...engine.lastSaveSkips()].map((message) => ({
-          severity: "warning" as const,
-          message,
-        })),
+    } catch (err) {
+      const docs = await found;
+      const kept = docs.find((d) => !d.placed) ?? docs[0];
+      const bytes = kept ? await readDocBytes(here, kept) : null;
+      if (!kept || !bytes) throw err;
+      host.log.warn(
+        `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
       );
-      return bytes;
-    } finally {
-      engine.dispose();
-    }
-  }
-
-  /**
-   * Produce the bytes to save. M2 edited save-back (DOC-03): pull the EDITED
-   * story back through the structured story read, let the engine overlay
-   * it on the import baseline, diff, and write a TARGETED patch (only changed
-   * `w:t`/`w:rPr` rewritten; every other part + untouched subtree byte-identical).
-   *
-   * Degrades honestly at every step — no story id or a failing save fall back
-   * to the verbatim source rather than exporting something wrong.
-   */
-  async function exportDocx(): Promise<{
-    bytes: Uint8Array;
-    fileName: string;
-  } | null> {
-    // A document opened from a saved file (or in another session) has no
-    // import record here: its persisted state is the label on its frame,
-    // as the typed exportDocx reads it.
-    const from = target();
-    const { host } = from;
-    const { last } = from.record;
-    if (!last) return (await exportPersisted(from)) ?? exportNative(host);
-    const verbatim = { bytes: last.source, fileName: last.fileName };
-    // Direct Layout 26.01 — the export says so when it keeps the original.
-    const keepsOriginal = () => {
-      host.notify({
+      // Direct Layout 26.01 — the export says so when it keeps the original.
+      here.notify({
         action: t(OUTLINE.exportWord),
         outcome: "recoverable-failure",
         reason: t(OUTLINE.keepsOriginal),
         documentChanged: false,
       });
-      return verbatim;
-    };
-    // The persisted state wins: object-model writes advance the label's .docx.
-    const frame = last.frameId ? (last.frameId as { id: string }).id : null;
-    const state = frame
-      ? (await discoverDocs(host)).find(
-          (d) => (d.frame as { id: string }).id === frame,
-        )
-      : undefined;
-    if (state) {
-      try {
-        const bytes = await exportState(state, from);
-        if (bytes) return { bytes, fileName: last.fileName };
-      } catch (err) {
-        if (err instanceof LeftDocument) throw err;
-        host.log.warn(
-          `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
-        );
-        return keepsOriginal();
-      }
-    }
-    if (last.storyIds.length === 0) return keepsOriginal();
-    try {
-      const readStory = host.document.storyContent;
-      // One read per story, merged in order into the one body the import
-      // baseline is (a standalone document has a story per Word section).
-      const contents: StoryContentLike[] = [];
-      for (const id of last.storyIds) {
-        const c = (await readStory.call(
-          host.document,
-          id,
-        )) as StoryContentLike | null;
-        if (!c) return keepsOriginal();
-        contents.push(c);
-      }
-      const content = mergeSectionContents(contents, last.pouredParagraphs);
-      const engine = await DocEngine.boot();
-      try {
-        engine.loadDocx(last.source);
-        engine.setMidPageColumns(last.midPageColumns);
-        const lowered = engine.lowered();
-        const read = await cellsInTime(from, lowered, last.storyIds);
-        const styles = await readStyles(host, engine.styleTokens());
-        const colors = await canvasColors(
-          host,
-          content.paragraphs,
-          read.cells,
-          [...themeSwatches(lowered), ...styleColors(styles)],
-        );
-        // Doc ADRs 611/612: headers, footers, notes and bookmarks.
-        const structure = await readStructure(
-          host,
-          lowered,
-          last.storyIds,
-          contents,
-          last.pouredParagraphs,
-          read.cells,
-        );
-        // This session poured it: each native table has its own paragraph.
-        const bytes = engine.saveEditedFromContent({
-          ...content,
-          cells: read.cells,
-          tables: read.tables,
-          colors,
-          tableParagraphs: true,
-          styles,
-          structure,
-        });
-        // Save-back refusal feedback (ADR-007 posture): the patcher's skip
-        // ledger — edits refused rather than risking corruption (gridSpan
-        // column ops, non-patchable runs, cells it could not read) — reaches
-        // the Problems panel instead of dying silently in the engine.
-        const skips = [...read.skips, ...engine.lastSaveSkips()];
-        host.diagnostics.set(
-          "media.paged.doc/save-back",
-          skips.map((message) => ({ severity: "warning" as const, message })),
-        );
-        return { bytes, fileName: last.fileName };
-      } finally {
-        engine.dispose();
-      }
-    } catch (err) {
-      if (err instanceof LeftDocument) throw err;
-      host.log.warn(
-        `paged.doc: edited save-back failed, exporting the unedited source: ${String(err)}`,
-      );
-      return keepsOriginal();
-    }
-  }
-
-  /** The export of the open document's Word document from its persisted
-   *  state alone: the first placed document (a standalone-opened one is
-   *  the only one). Null when the document holds none. */
-  async function exportPersisted(from: Target): Promise<{
-    bytes: Uint8Array;
-    fileName: string;
-  } | null> {
-    const { host } = from;
-    const [state] = await discoverDocs(host);
-    if (!state) return null;
-    const fileName = state.data.fileName ?? "document.docx";
-    try {
-      const bytes = await exportState(state, from);
-      return bytes ? { bytes, fileName } : null;
-    } catch (err) {
-      if (err instanceof LeftDocument) throw err;
-      host.log.warn(
-        `paged.doc: edited save-back failed, exporting the stored document: ${String(err)}`,
-      );
-      const stored = await readDocBytes(host, state);
-      return stored ? { bytes: stored, fileName } : null;
-    }
-  }
-
-  /** Doc ADR 616 — "Save as .docx" for a document that did not come from
-   *  Word: a new package from its stories and styles. */
-  async function exportNative(host: BundleHost): Promise<{
-    bytes: Uint8Array;
-    fileName: string;
-  } | null> {
-    const engine = await DocEngine.boot();
-    try {
-      const out = await nativeDocx(host, engine);
-      if (!out) return null;
-      host.diagnostics.set(
-        "media.paged.doc/save-back",
-        out.leftOut.map((message) => ({
-          severity: "warning" as const,
-          message,
-        })),
-      );
-      return { bytes: out.bytes, fileName: "document.docx" };
-    } finally {
-      engine.dispose();
-    }
-  }
-
-  /** Doc ADR 616 — RTF poured at the caret with its styles. */
-  async function pasteRtf(rtf: string): Promise<number> {
-    const here = documentHere(host);
-    const engine = await DocEngine.boot();
-    try {
-      engine.openFile(new TextEncoder().encode(rtf), "paste.rtf");
-      return await pasteLowered(here, engine.lowered());
-    } finally {
-      engine.dispose();
+      return {
+        bytes,
+        fileName: kept.data.fileName ?? "document.docx",
+        losses: [],
+      };
     }
   }
 
@@ -586,7 +278,7 @@ function activateDoc(
     const picked = await host.shell.pickFile({
       accept: [
         ...WORD_EXTENSIONS.filter((e) => e !== ".doc"),
-        ...(options.odt ? ODT_EXTENSIONS : []),
+        ...ODT_EXTENSIONS,
       ],
     });
     const file = picked[0];
@@ -603,25 +295,17 @@ function activateDoc(
     }
   }
 
-  // Doc ADR 626 — a Word document opened another way (File ▸ Open of a saved
-  // document, or already open when the bundle activates) gets its embedded
-  // fonts from the source .docx it keeps.
+  // Doc ADR 626 — a document saved before it carried the faces its Word file
+  // embeds gets them from that file.
   async function reloadEmbeddedFonts(): Promise<void> {
-    if (ingesting) return;
     const here = documentHere(host);
     const done = new Set<string>();
-    for (const state of await discoverDocs(here)) {
-      if (done.has(state.data.part)) continue;
-      done.add(state.data.part);
-      const bytes = await readDocBytes(here, state);
-      if (!bytes) continue;
-      const engine = await DocEngine.boot();
-      try {
-        engine.loadDocx(bytes);
-        await giveEngineFonts(here, engine.embeddedFonts());
-      } finally {
-        engine.dispose();
-      }
+    for (const { data } of await discoverDocs(here)) {
+      if (data.carriesFonts || done.has(data.part)) continue;
+      done.add(data.part);
+      const bytes = await here.parts.read(data.part).catch(() => null);
+      if (bytes)
+        await giveDocumentEmbeddedFonts(here, await readEmbeddedFonts(bytes));
     }
   }
   const reloadFonts = () => {
@@ -740,21 +424,19 @@ function activateDoc(
       },
     }).dispose,
   );
-  if (options.odt) {
-    disposers.push(
-      host.contribute.importer({
-        id: "media.paged.doc.importer.odt",
-        title: t(FILES.odtImporter),
-        extensions: [...ODT_EXTENSIONS],
-        mimeTypes: [...ODT_MIME_TYPES],
-        import: async ({ name, bytes }) => {
-          await ingest(name, bytes, "open");
-        },
-      }).dispose,
-    );
-  }
+  disposers.push(
+    host.contribute.importer({
+      id: "media.paged.doc.importer.odt",
+      title: t(FILES.odtImporter),
+      extensions: [...ODT_EXTENSIONS],
+      mimeTypes: [...ODT_MIME_TYPES],
+      import: async ({ name, bytes }) => {
+        await ingest(name, bytes, "open");
+      },
+    }).dispose,
+  );
 
-  // Exporter: zero-edit save-back (verbatim carry-through of the retained OPC).
+  // Exporter: the Word file with the document's edits, or a new one.
   disposers.push(
     host.contribute.exporter({
       id: "media.paged.doc.exporter.docx",
@@ -825,9 +507,7 @@ function activateDoc(
     },
     async isWordDocument() {
       const docs = await discoverDocs(host).catch(() => []);
-      return docs.some(
-        (d) => (d.frame as { id: string }).id === STANDALONE_FRAME,
-      );
+      return docs.some((d) => (d.frame as { id: string }).id === OPENED_FRAME);
     },
     structure: () => imported.current.last?.structure ?? null,
     saveDocx: () => exportDocx(),
@@ -838,12 +518,13 @@ function activateDoc(
   // Headless (no panel, no selection, no edit context).
   const objectModel = contributeDocObjectModel(host, {
     place: (name, bytes) => ingest(name, bytes, "place"),
-    exportBytes: (state) => exportState(state),
+    exportWord: (state) =>
+      wordFile(host, documentHere(host), (state.frame as { id: string }).id),
     wordCommand: (id) => (word ? word.run(id) : Promise.resolve(false)),
     reviewCommand: (id, args) =>
       word ? word.runReview(id, args) : Promise.resolve(undefined),
     saveAsDocx: () => exportDocx(),
-    pasteRtf,
+    pasteRtf: (rtf) => pasteRtf(documentHere(host), rtf),
     storyCommand: (id) => (story ? story.run(id) : Promise.resolve(false)),
   });
 

@@ -22,7 +22,7 @@
 //! is read by a few hundred kilobytes of code: from the same bytes, in the
 //! same crate, the engine holds that reader once.
 
-use paged_model::Paragraph;
+use paged_model::{CharacterRun, Paragraph};
 
 /// What a copy of text carries besides its letters.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -35,6 +35,54 @@ pub struct TextClip {
 }
 
 impl TextClip {
+    /// The text of `paragraphs` between two places, each a paragraph and a
+    /// byte in it, and its formatting.
+    pub fn cut(
+        paragraphs: &[Paragraph],
+        (first, from): (usize, usize),
+        (last, to): (usize, usize),
+    ) -> (String, Self) {
+        let mut text = String::new();
+        let mut clip = TextClip {
+            paragraphs: Vec::new(),
+            whole: Vec::new(),
+        };
+        for (i, p) in paragraphs.iter().enumerate().take(last + 1).skip(first) {
+            let lo = if i == first { from } else { 0 };
+            let hi = if i == last { to } else { usize::MAX };
+            let mut runs = Vec::new();
+            let mut at = 0usize;
+            for r in &p.runs {
+                let (a, b) = (lo.max(at), hi.min(at + r.text.len()));
+                if a < b {
+                    let part = &r.text[a - at..b - at];
+                    text.push_str(part);
+                    runs.push(formatted(r, part));
+                }
+                at += r.text.len();
+            }
+            if i < last {
+                text.push('\n');
+            }
+            let bare = Paragraph {
+                runs,
+                ..Default::default()
+            };
+            clip.paragraphs.push(attributes_onto(p, bare));
+            // The last one's end is copied when all of it is.
+            clip.whole.push(i < last || (lo == 0 && to == at));
+        }
+        (text, clip)
+    }
+
+    /// All of `paragraphs`.
+    pub fn of(paragraphs: &[Paragraph]) -> (String, Self) {
+        let last = paragraphs.len().saturating_sub(1);
+        let len = |p: &Paragraph| p.runs.iter().map(|r| r.text.len()).sum();
+        let end = paragraphs.last().map_or(0, len);
+        Self::cut(paragraphs, (0, 0), (last, end))
+    }
+
     pub fn to_json(&self) -> Option<String> {
         String::from_utf8(serde_json::to_vec(self).ok()?).ok()
     }
@@ -46,5 +94,46 @@ impl TextClip {
             return Err("it does not say where its paragraphs end".to_string());
         }
         Ok(clip)
+    }
+}
+
+/// `run`'s formatting on `text`, without what makes it that one run: a
+/// field, a tracked change, a comment, a content control, a link.
+fn formatted(run: &CharacterRun, text: &str) -> CharacterRun {
+    CharacterRun {
+        text: text.to_string(),
+        text_variable: None,
+        placeholder: None,
+        field: None,
+        revision: None,
+        format_change: None,
+        comments: Vec::new(),
+        control: None,
+        hyperlink_source: None,
+        labels: Default::default(),
+        ..run.clone()
+    }
+}
+
+/// `from`'s attributes on `on`'s content: its letters, and what stands in
+/// or beside them.
+pub fn attributes_onto(from: &Paragraph, on: Paragraph) -> Paragraph {
+    Paragraph {
+        runs: on.runs,
+        anchored_frames: on.anchored_frames,
+        anchored_frame_offsets: on.anchored_frame_offsets,
+        table: on.table,
+        table_anchor: on.table_anchor,
+        footnotes: on.footnotes,
+        endnote_references: on.endnote_references,
+        endnote_ranges: on.endnote_ranges,
+        notes: on.notes,
+        tracked_deletions: on.tracked_deletions,
+        index_markers: on.index_markers,
+        toc: on.toc,
+        mark_revision: on.mark_revision,
+        props_change: on.props_change,
+        equations: on.equations,
+        ..from.clone()
     }
 }

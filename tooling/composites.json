@@ -559,11 +559,17 @@
     },
     {
       "file": "modules/doc/packages/doc-bundle/src/files.ts",
-      "in": "pasteLowered",
+      "in": "pasteRtf",
       "kind": "core",
       "function": "paged.insertFormattedText",
       "missing": true,
-      "why": "pours pasted RTF at the caret: its styles, its text and its formats"
+      "why": "pastes the text the engine read from RTF at the caret: its styles, its text and its formats"
+    },
+    {
+      "file": "modules/doc/packages/doc-bundle/src/files.ts",
+      "in": "placeFile",
+      "kind": "door",
+      "why": "hands the engine the page items it made of a Word file, one undo step with its name"
     },
     {
       "file": "modules/doc/packages/doc-bundle/src/object-model.ts",
@@ -572,42 +578,6 @@
       "function": "paged.fillMergeFields",
       "missing": true,
       "why": "one value per merge field name on each of its uses"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/open.ts",
-      "in": "setFootnoteOptions",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all (the footnote options)"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/open.ts",
-      "in": "setGrowRules",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all (the pages that grow with the text)"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/place.ts",
-      "in": "placeInOneBatch",
-      "kind": "core",
-      "function": "paged.placeFile",
-      "why": "places a Word or RTF file as text frames; the core function places pictures only"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/pour.ts",
-      "in": "applyStyleOpsReporting",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all (its styles)"
-    },
-    {
-      "file": "modules/doc/packages/doc-bundle/src/pour.ts",
-      "in": "pourSteps",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
     },
     {
       "file": "modules/doc/packages/doc-bundle/src/story/story-model.ts",
@@ -660,41 +630,6 @@
       "function": "paged.setSectionHeaders",
       "missing": true,
       "why": "different odd and even pages: the masters and the grow rule of each section"
-    },
-    {
-      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
-      "in": "anchoredFloat",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
-    },
-    {
-      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
-      "in": "buildDocumentMutations",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
-    },
-    {
-      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
-      "in": "buildTableCells",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
-    },
-    {
-      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
-      "in": "buildTextPour",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
-    },
-    {
-      "file": "modules/doc/packages/doc-host-model/src/mutations.ts",
-      "in": "textBoxOps",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "lowers a Word or RTF file in TypeScript; the reader in Rust covers most files and should cover all"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/bar/anchor-bar.tsx",
@@ -1603,7 +1538,6 @@
     {
       "file": "modules/slide/packages/slide-bundle/src/comments-model.ts",
       "in": "CommentsStore",
-      "count": 2,
       "kind": "core",
       "function": "paged.insertCommentThread",
       "why": "the imported comments, and a new one, as threads on their slides"

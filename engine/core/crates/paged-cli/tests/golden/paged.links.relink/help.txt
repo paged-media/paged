@@ -7,7 +7,7 @@ Usage: paged links relink [OPTIONS] --out <OUT> <DOC> <LINK> <FILE>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
   <LINK>
           The link, by its frame's address (`rectangle:u1f`, as `list` prints it)

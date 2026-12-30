@@ -19,7 +19,7 @@
 // Table cells through the object model and the template field kinds (editor
 // plan G4) on the real headless host and the real docx-js wasm: a cell's
 // runs, paragraphs and merge fields are written like the body's — the .docx,
-// the poured cell text and the label in one undo step — and a cell edited on
+// the native cell text and the label in one undo step — and a cell edited on
 // the canvas since is refused, not written over.
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
@@ -73,7 +73,7 @@ describe.skipIf(!docxPresent)(
     const value = async (address: string, path: string) =>
       ((await h.objects.get(address, path)) as { value: unknown }).value;
 
-    /** The poured cells' text, as the engine holds it, in lowered order. */
+    /** The native cells' text, as the engine holds it, in lowered order. */
     async function liveCells(): Promise<string[]> {
       const [table] = await h.objects.query(`story:${story} > table`);
       const id = table!.replace(/^table:/, "");
@@ -143,7 +143,7 @@ describe.skipIf(!docxPresent)(
       ).toBe(true);
     });
 
-    it("run.text and block.text in a cell: the .docx and the poured cell in one undo step", async () => {
+    it("run.text and block.text in a cell: the .docx and the native cell in one undo step", async () => {
       const out = await h.objects.batch([
         {
           op: "set",

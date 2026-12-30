@@ -2,6 +2,24 @@
   "$comment": "The loss and diagnostic codes the engine and the modules emit (engine ADR 1097). Checked against the source by tooling/ci/loss-codes.mjs; loss-codes.md is written from this file.",
   "codes": [
     {
+      "code": "docx.note.place",
+      "component": "doc/doc-file",
+      "severity": "dropped",
+      "meaning": "A note referenced where the document model holds none: in a header, a footer, a text box, or an endnote in a table; also the endnotes of a Word file placed in another document, whose story is a page of its own. The Word file keeps them."
+    },
+    {
+      "code": "docx.save",
+      "component": "doc/doc-file",
+      "severity": "dropped",
+      "meaning": "A change the Word file could not take on save, in words: the paragraph, table or property it names stays as the file had it."
+    },
+    {
+      "code": "docx.save.placed",
+      "component": "doc/doc-file",
+      "severity": "info",
+      "meaning": "The Word file written is the one placed in the document, not the document around it."
+    },
+    {
       "code": "docx.tier<tier>",
       "component": "doc/docx-lower",
       "kind": "family",
@@ -9,235 +27,64 @@
       "meaning": "A Word construct not lowered natively, coded by the fidelity tier it belongs to (0 structure and direct formatting, 1 flow and sections, 2 tables and other structures, 3 notes, fields and the rest of the apparatus, 4 fidelity convergence); the message words it. The import's held counters (tracked changes, hidden runs, content controls, smart tags, direction wrappers, kept deleted marks) are reported this way, as tier 3."
     },
     {
-      "code": "a break's paragraph has other character properties",
+      "code": "docx.aside.bookmark",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (a break's paragraph has other character properties); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "A bookmark in a header, a footer or a text box, which is not a destination of a cross-reference or a link."
     },
     {
-      "code": "a stack of InDesign effects alone",
+      "code": "docx.aside.comment",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (a stack of InDesign effects alone); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "A comment in a header, a footer or a text box, which is not shown."
     },
     {
-      "code": "an effect parameter is not a finite number",
+      "code": "docx.cell.break",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (an effect parameter is not a finite number); the general lowering path pours it, so nothing is dropped."
+      "severity": "approximated",
+      "meaning": "A page or column break inside a table cell, which does not break the native table."
     },
     {
-      "code": "an effect with no native form here",
+      "code": "docx.effect",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (an effect with no native form here); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "An effect with no native form, or one stated twice, which is not drawn."
     },
     {
-      "code": "an InDesign effect twice in the stack",
+      "code": "docx.field.note",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (an InDesign effect twice in the stack); the general lowering path pours it, so nothing is dropped."
+      "severity": "approximated",
+      "meaning": "A field whose result holds a note reference: kept as its text, not as a live field."
     },
     {
-      "code": "bookmark",
+      "code": "docx.note.place",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (bookmark); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "A note referenced where the document model holds none: in a header, a footer, a text box, or an endnote in a table; also the endnotes of a Word file placed in another document, whose story is a page of its own. The Word file keeps them."
     },
     {
-      "code": "bookmark, note or comment in a text box",
+      "code": "docx.property",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
       "severity": "info",
-      "meaning": "The native skeleton defers this block (bookmark, note or comment in a text box); the general lowering path pours it, so nothing is dropped."
+      "meaning": "A Word property with no counterpart on the text it stands on."
     },
     {
-      "code": "break inside a field",
+      "code": "docx.table.cell",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (break inside a field); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "A table cell that lies outside its table's own grid, which is not shown."
     },
     {
-      "code": "break inside a paragraph",
+      "code": "docx.table.size",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (break inside a paragraph); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "A table larger than the engine's limit of cells, which is not shown."
     },
     {
-      "code": "break inside a table cell's paragraph",
+      "code": "docx.theme.color",
       "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (break inside a table cell's paragraph); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "chart",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (chart); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "content control",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (content control); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "drop cap",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (drop cap); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "endnote in a table cell",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (endnote in a table cell); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "floating objects placed on the page",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (floating objects placed on the page); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "line feed in a table cell",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (line feed in a table cell); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "link, field or comment",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (link, field or comment); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "list item",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (list item); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "note",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (note); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "picture",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (picture); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "picture look",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (picture look); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "shape",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (shape); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "SmartArt diagram",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (SmartArt diagram); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "table cell outside the grid",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (table cell outside the grid); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "table cell span outside the grid",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (table cell span outside the grid); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "table grid too large",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (table grid too large); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "table poured as text",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (table poured as text); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "text box",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (text box); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "text boxes",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (text boxes); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "the document has an endnote story",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (the document has an endnote story); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "tracked change",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (tracked change); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "tracked paragraph change",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (tracked paragraph change); the general lowering path pours it, so nothing is dropped."
-    },
-    {
-      "code": "tracked paragraph change on a paragraph a break splits",
-      "component": "doc/docx-skeleton",
-      "kind": "deferral",
-      "severity": "info",
-      "meaning": "The native skeleton defers this block (tracked paragraph change on a paragraph a break splits); the general lowering path pours it, so nothing is dropped."
+      "severity": "dropped",
+      "meaning": "A theme colour whose value does not read."
     },
     {
       "code": "blend",

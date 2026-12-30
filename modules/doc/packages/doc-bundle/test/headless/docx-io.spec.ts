@@ -39,10 +39,10 @@ import { covers } from "@paged-media/test-kit";
 
 import { docBundle } from "../../src";
 import { DocEngine } from "../../src/engine";
-import { placeEmbedded } from "../../src/place";
 import {
   docxPresent,
   fixture,
+  placeDoc,
   requireDocx,
   storyTexts,
 } from "../conformance/harness";
@@ -229,19 +229,9 @@ describe.skipIf(!docxPresent)(
 
     it("Insert ▸ Word document… of a two-column section places the copy in a two-column frame at Word's gap", async () => {
       covers("command:media.paged.doc.command.placeDoc");
-      const bytes = fixture("two-columns.docx");
-      const engine = await DocEngine.boot();
-      let ir;
-      try {
-        engine.loadDocx(bytes);
-        ir = engine.lowered();
-      } finally {
-        engine.dispose();
-      }
-      expect(ir.section.frameColumns).toBe(2);
-      const placed = await placeEmbedded(host, ir, bytes, "two-columns.docx");
-      expect(placed).not.toBeNull();
-      const frame = `${placed!.frameId.kind}:${placed!.frameId.id}`;
+      const placed = await placeDoc(host, "two-columns.docx");
+      expect(placed.ir.section.frameColumns).toBe(2);
+      const frame = `${placed.frameId.kind}:${placed.frameId.id}`;
       // `w:cols w:num="2" w:space="360"`: two columns, 18 pt apart.
       expect(await host.objects.get(frame, "textFrameColumnCount")).toEqual({
         kind: "value",
@@ -256,17 +246,8 @@ describe.skipIf(!docxPresent)(
 
     it("a placed Word document saves its table cells back after the story's tables changed", async () => {
       covers("exporter:media.paged.doc.exporter.docx");
-      const bytes = fixture("price-table.docx");
-      const engine = await DocEngine.boot();
-      let ir;
-      try {
-        engine.loadDocx(bytes);
-        ir = engine.lowered();
-      } finally {
-        engine.dispose();
-      }
-      const placed = await placeEmbedded(host, ir, bytes, "price-table.docx");
-      const storyId = placed!.storyId!;
+      const placed = await placeDoc(host, "price-table.docx");
+      const storyId = placed.storyId!;
       const [word] = await host.objects.query(`story:${storyId} > table`);
       const wordTable = word!.replace(/^table:/, "");
       // A table of the same shape added to the story after the Word one,
@@ -337,17 +318,8 @@ describe.skipIf(!docxPresent)(
 
     it("a placed Word document saves rows added and removed on the canvas", async () => {
       covers("exporter:media.paged.doc.exporter.docx");
-      const bytes = fixture("price-table.docx");
-      const engine = await DocEngine.boot();
-      let ir;
-      try {
-        engine.loadDocx(bytes);
-        ir = engine.lowered();
-      } finally {
-        engine.dispose();
-      }
-      const placed = await placeEmbedded(host, ir, bytes, "price-table.docx");
-      const storyId = placed!.storyId!;
+      const placed = await placeDoc(host, "price-table.docx");
+      const storyId = placed.storyId!;
       const [word] = await host.objects.query(`story:${storyId} > table`);
       const tableId = word!.replace(/^table:/, "");
       // A row added above "Apples" and typed into: four rows now.

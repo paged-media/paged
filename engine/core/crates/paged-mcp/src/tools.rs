@@ -297,10 +297,10 @@ pub fn catalog() -> Vec<Tool> {
         Tool {
             name: "export_document",
             title: "Export a file",
-            description: "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, the PowerPoint file it was opened from, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
+            description: "Writes the open document, as it is now, to a file in the library's exports folder: PDF, IDML, .paged, the Office file it was opened from, a Word document of its text, or a page as an image or an SVG. For a PDF, name a profile (print, press, proof, screen, …) or set the options; any other PDF option of doc.export, and for an image any option of paged.renderDocument, is taken by its name (lookup_api lists them). Returns the file's path and what the engine had to say.",
             input_schema: host_options(
                 json!({
-                    "format": { "type": "string", "enum": ["pdf", "idml", "paged", "pptx", "potx", "ppsx", "png", "jpeg", "webp", "tiff", "gif", "bmp", "tga", "jxl", "svg"] },
+                    "format": { "type": "string", "enum": ["pdf", "idml", "paged", "pptx", "potx", "ppsx", "docx", "docm", "png", "jpeg", "webp", "tiff", "gif", "bmp", "tga", "jxl", "svg"] },
                     "file": file("The file's name without extension. Default: the document's name"),
                     "pages": { "type": "string", "description": "PDF or image: a page or a range, counted from 1, like 3 or 1-9. Default: all in a PDF, the first as an image." },
                     "dpi": { "type": "number", "description": "Image only: the resolution. Default: 144." },

@@ -39,6 +39,8 @@ pub enum Format {
 #[derive(Debug)]
 pub struct Exported {
     pub bytes: Vec<u8>,
+    /// The name the Word document saves under; none for a new one.
+    pub file_name: Option<String>,
     /// What the file does not say as the document does.
     pub losses: Vec<Diagnostic>,
 }
@@ -57,11 +59,12 @@ pub fn is_word(paged: &[u8]) -> bool {
 /// Write the Word document in the container `paged`: the package it came
 /// from with what changed since. It is the one the container was opened
 /// from, else the first one placed in it, or the one the frame `of` holds. A
-/// container without one is written as a new Word document. `shown` is the
-/// sRGB (`RRGGBB`) every swatch of the document shows as.
+/// container without one is written as a new Word document. Without a
+/// `format` it is written as what it came from: with its macros, if it has
+/// any. `shown` is the sRGB (`RRGGBB`) every swatch of the document shows as.
 pub fn export(
     paged: &[u8],
-    format: Format,
+    format: Option<Format>,
     of: Option<&str>,
     shown: &Colors,
 ) -> Result<Exported, String> {
@@ -76,7 +79,7 @@ pub fn export(
         None => words.next(),
     };
     let Some(word) = word else {
-        if format == Format::Docm {
+        if format == Some(Format::Docm) {
             return Err(NO_MACROS.into());
         }
         let input = read::native(&doc, shown)?;
@@ -91,8 +94,8 @@ pub fn export(
         .ok_or("the Word file this document came from is missing in it")?;
     let mut session = DocSession::load(&docx)?;
     match (format, session.has_macros()) {
-        (Format::Docx, true) => return Err(HAS_MACROS.into()),
-        (Format::Docm, false) => return Err(NO_MACROS.into()),
+        (Some(Format::Docx), true) => return Err(HAS_MACROS.into()),
+        (Some(Format::Docm), false) => return Err(NO_MACROS.into()),
         _ => {}
     }
     session.set_mid_page_columns(word.label.mid_page_columns.unwrap_or(true));
@@ -108,7 +111,8 @@ pub fn export(
         &now.structure,
     )?;
     let mut out = exported(bytes, now.skips.into_iter().chain(kept).collect());
-    if of.is_none() && word.is_placed() {
+    out.file_name = word.label.file_name.clone();
+    if word.is_placed() {
         let name = word.label.file_name.as_deref().unwrap_or("Word document");
         out.losses.push(Diagnostic::new(
             "docx.save.placed",
@@ -123,6 +127,7 @@ fn exported(bytes: Vec<u8>, left_out: Vec<String>) -> Exported {
     let loss = |m| Diagnostic::new("docx.save", LossSeverity::Dropped, m);
     Exported {
         bytes,
+        file_name: None,
         losses: left_out.into_iter().map(loss).collect(),
     }
 }

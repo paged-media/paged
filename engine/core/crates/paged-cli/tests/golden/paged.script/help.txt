@@ -11,7 +11,7 @@ Usage: paged script [OPTIONS] [DOC] <SCRIPT>
 
 Arguments:
   [DOC]
-          The document (Paged, IDML or PowerPoint) to author into: the script's active document. Optional: a script can open and create documents itself
+          The document to author into, any file Paged opens: the script's active document. Optional: a script can open and create documents itself
 
   <SCRIPT>
           The script
@@ -28,7 +28,7 @@ Options:
           [default: 10000000]
 
   -o, --out <OUT>
-          Write the authored document here. The format follows the extension: .paged, .idml or .pdf. Without it the script's changes are not saved (the run warns when there were any)
+          Write the authored document here. The format follows the extension: .paged, .idml, .pdf or an Office file. Without it the script's changes are not saved (the run warns when there were any)
           
           [alias: --export]
 

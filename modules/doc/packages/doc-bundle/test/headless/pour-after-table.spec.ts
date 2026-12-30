@@ -18,7 +18,7 @@
 
 // The text around native tables, on the real engine: paragraphs before,
 // between and after tables, a blank line before a table and after one, a
-// table that opens the document and tables back to back each pour into a
+// table that opens the document and tables back to back each stand in a
 // paragraph of their own, opened standalone and placed embedded. Each native
 // table stands in a paragraph that holds only the table. Save-back of a canvas
 // edit after the tables lands in the right Word paragraph, and an untouched
@@ -310,7 +310,7 @@ describe.skipIf(!docxPresent)(
       }
     }
 
-    it("every paragraph pours around the tables, each table in a paragraph of its own", async () => {
+    it("every paragraph stands around the tables, each table in a paragraph of its own", async () => {
       await open(MIXED);
       const [story] = await storyIds();
       const paras = await paragraphs(story!);
@@ -396,7 +396,7 @@ describe.skipIf(!docxPresent)(
       );
     });
 
-    it("placed embedded, the same document pours the same way", async () => {
+    it("placed on a page, the same document is built the same way", async () => {
       await boot();
       const out = (await h.objects.invoke("media.paged.doc.command.placeDoc", {
         bytes: MIXED,

@@ -17,46 +17,23 @@
  */
 
 // Doc ADR 626 — handing a document's embedded faces to the host's
-// document-font door: only the faces the licence allows, each style as its
-// own face, and what the host refused (or a missing door) told as warnings.
+// document-font door: each style as its own face, and what the host refused
+// told as a warning.
 
 import { describe, expect, it } from "bun:test";
 
 import type { BundleHost, Diagnostic } from "@paged-media/plugin-api";
 
-import type { DocFonts, EmbeddedFaceReport } from "../src/engine";
-import {
-  FONT_DIAGNOSTICS,
-  giveDocumentEmbeddedFonts,
-  giveEngineFonts,
-  usableFaces,
-} from "../src/fonts";
+import type { DocFonts } from "../src/engine";
+import { FONT_DIAGNOSTICS, giveDocumentEmbeddedFonts } from "../src/fonts";
 
-function face(
-  style: string,
-  use: EmbeddedFaceReport["use"],
-  offset: number,
-  length: number,
-): EmbeddedFaceReport {
-  return {
-    family: "Fixture Sans",
-    style,
-    part: `word/fonts/${style}.odttf`,
-    use,
-    fsType: 0,
-    subset: false,
-    offset,
-    length,
-  };
-}
-
-const FACES = [
-  face("Regular", "editable", 0, 3),
-  face("Bold", "editable", 3, 2),
-  face("Italic", "previewAndPrint", 5, 0),
-  face("Bold Italic", "restricted", 5, 0),
-];
-const DATA = Uint8Array.from([1, 2, 3, 4, 5]);
+const FONTS: DocFonts = {
+  faces: [
+    { family: "Fixture Sans", style: "Regular", offset: 0, length: 3 },
+    { family: "Fixture Sans", style: "Bold", offset: 3, length: 2 },
+  ],
+  data: Uint8Array.from([1, 2, 3, 4, 5]),
+};
 
 function fakeHost(options: { door?: boolean; refuse?: string }): {
   host: BundleHost;
@@ -89,46 +66,32 @@ function fakeHost(options: { door?: boolean; refuse?: string }): {
 }
 
 describe("a document's embedded fonts", () => {
-  it("are the faces the licence allows", () => {
-    expect(usableFaces(FACES).map((f) => f.style)).toEqual(["Regular", "Bold"]);
-  });
-
   it("go to the document-font door, each style with its own bytes", async () => {
     const r = fakeHost({ door: true });
-    expect(await giveDocumentEmbeddedFonts(r.host, FACES, DATA)).toEqual([]);
+    await giveDocumentEmbeddedFonts(r.host, FONTS);
     expect(r.calls).toEqual([
       "Fixture Sans Regular 1,2,3",
       "Fixture Sans Bold 4,5",
     ]);
+    expect(r.lanes.get(FONT_DIAGNOSTICS)).toEqual([]);
   });
 
   it("are named when the host refuses one", async () => {
     const r = fakeHost({ door: true, refuse: "over the per-face cap" });
-    const out = await giveDocumentEmbeddedFonts(r.host, FACES, DATA);
-    expect(out).toHaveLength(1);
-    expect(out[0]!.message).toContain("Fixture Sans");
-    expect(out[0]!.message).toContain("over the per-face cap");
+    await giveDocumentEmbeddedFonts(r.host, FONTS);
+    const lane = r.lanes.get(FONT_DIAGNOSTICS)!;
+    expect(lane).toHaveLength(1);
+    expect(lane[0]!.severity).toBe("warning");
+    expect(lane[0]!.message).toContain("Fixture Sans");
+    expect(lane[0]!.message).toContain("over the per-face cap");
   });
 
-  it("set the lane with the engine's lines first, and no lane for none", async () => {
+  it("set no lane when the document has none", async () => {
     const none = fakeHost({ door: true });
-    await giveEngineFonts(none.host, {
+    await giveDocumentEmbeddedFonts(none.host, {
       faces: [],
-      diagnostics: [],
       data: new Uint8Array(),
     });
     expect(none.lanes.size).toBe(0);
-
-    const r = fakeHost({ door: true, refuse: "no room" });
-    const fonts: DocFonts = {
-      faces: FACES,
-      diagnostics: ["word/fonts/Italic.odttf: embedded font is preview only"],
-      data: DATA,
-    };
-    await giveEngineFonts(r.host, fonts);
-    const lane = r.lanes.get(FONT_DIAGNOSTICS)!;
-    expect(lane.map((d) => d.severity)).toEqual(["warning", "warning"]);
-    expect(lane[0]!.message).toContain("preview only");
-    expect(lane[1]!.message).toContain("no room");
   });
 });

@@ -18,7 +18,7 @@
 
 // Doc ADR 614 on the real engine: the W4a documents
 // (docx_conformance::objects_*_docx) opened standalone. Text boxes are
-// text frames with their own stories, poured; a float in a section's first
+// text frames with their own stories; a float in a section's first
 // paragraph is a picture frame with Word's wrap; floats elsewhere are
 // anchored objects at Word's position; a table's borders, shading and
 // alignment reach its cells and paragraph; a text box typed into saves into
@@ -141,7 +141,7 @@ describe.skipIf(!docxPresent)(
         value: unknown;
       };
       // N1, the paragraph holding the nested table, N2: the nested table's
-      // text is no longer poured into the outer cell as paragraphs.
+      // text is not set in the outer cell as paragraphs.
       expect(cell.value).toBe("N1\n\nN2");
     }, 60_000);
 

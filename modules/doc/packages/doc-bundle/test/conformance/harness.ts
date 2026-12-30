@@ -18,11 +18,9 @@
 
 // The headless lane for paged.doc: the REAL engine (canvas-wasm through the
 // SDK's createHeadlessHost) and the REAL docx-js wasm, the bundle activated
-// as the editor activates it. A Word document is opened the way the
-// standalone open does it — the engine's page skeleton loaded as the
-// document, then the bundle's own pour, styles and label (`finishStandalone`),
-// which hands back the opening's story ids. The importer's own standalone
-// open through the headless host's native-open door is
+// as the editor activates it. A Word document is opened as the importer opens
+// it, the document docx-js makes of the file loaded whole; the importer
+// itself, through the headless host's native-open door, is
 // `headless/standalone-open.spec.ts`.
 //
 // The docx-js artifact is built by scripts/build-wasm.sh (gitignored).
@@ -31,7 +29,8 @@
 
 import { existsSync, readFileSync } from "node:fs";
 
-import type { BundleHost } from "@paged-media/plugin-api";
+import type { LoweredDoc } from "@paged-media/doc-host-model";
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 import {
   createHeadlessHost,
   type HeadlessHost,
@@ -39,8 +38,8 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import { docBundle } from "../../src";
-import { DocEngine } from "../../src/engine";
-import { finishStandalone, NATIVE_BODY, type Opened } from "../../src/open";
+import { DocEngine, type OpenReport } from "../../src/engine";
+import { placeFile, type PlacedDoc } from "../../src/files";
 import { fileURLToPath } from "node:url";
 
 // The engine is this package's own @paged-media/canvas-wasm devDependency.
@@ -62,12 +61,17 @@ export function requireDocx(suite: string): void {
   }
 }
 
-// Doc ADR 625 — the suite runs on natively opened bodies where the body
-// allows it; PAGED_DOC_NATIVE=0 runs it on the old pour whole.
-NATIVE_BODY.enabled = process.env.PAGED_DOC_NATIVE !== "0";
-
 export const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(`../fixtures/${name}`, import.meta.url)));
+
+/** An opened document: its stories, the frame that names its Word file, the
+ *  lowering and what the reader said. */
+export interface Opened {
+  storyIds: string[];
+  frameId: ElementId;
+  ir: LoweredDoc;
+  report: OpenReport;
+}
 
 export interface OpenedDoc {
   h: HeadlessHost;
@@ -84,24 +88,32 @@ export async function openDoc(name: string): Promise<OpenedDoc> {
   });
   const engine = await DocEngine.boot();
   try {
-    engine.loadDocx(bytes);
-    const ir = engine.lowered();
-    const pre = NATIVE_BODY.enabled
-      ? engine.skeletonPagedPrefilled(name)
-      : null;
-    await h.load(pre ?? engine.skeletonPaged(name));
+    const { paged, report } = engine.open(bytes, name);
+    await h.load(paged);
     h.loadBundle(docBundle);
     const host = h.host;
-    const opened = await finishStandalone(
-      host,
-      engine,
-      ir,
-      bytes,
-      name,
-      (paged) => h.load(paged),
-      pre !== null,
-    );
+    const opened = {
+      storyIds: report.stories,
+      frameId: { kind: "textFrame", id: report.frame } as ElementId,
+      ir: engine.lowered(),
+      report,
+    };
     return { h, host, opened };
+  } finally {
+    engine.dispose();
+  }
+}
+
+/** The fixture `name` placed on the page in view of `host`'s document. */
+export async function placeDoc(
+  host: BundleHost,
+  name: string,
+): Promise<PlacedDoc> {
+  const engine = await DocEngine.boot();
+  try {
+    const placed = await placeFile(host, engine, fixture(name), name);
+    if (!placed) throw new Error(`${name} was not placed`);
+    return placed;
   } finally {
     engine.dispose();
   }

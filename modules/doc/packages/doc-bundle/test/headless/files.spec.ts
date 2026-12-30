@@ -17,8 +17,7 @@
  */
 
 // Doc ADR 616 on the REAL engine (headless): File ▸ Open of a Word
-// template, a macro-enabled document, RTF, OpenDocument (behind its flag)
-// and a binary .doc; File ▸ Export as .docx of a document that did not come
+// template, a macro-enabled document, RTF, OpenDocument and a binary .doc; File ▸ Export as .docx of a document that did not come
 // from Word.
 
 import { afterEach, describe, expect, it } from "bun:test";
@@ -39,7 +38,7 @@ import {
 } from "@paged-media/plugin-sdk";
 import { covers } from "@paged-media/test-kit";
 
-import { docBundle, docBundleWith, type DocBundleOptions } from "../../src";
+import { docBundle } from "../../src";
 import { DocEngine } from "../../src/engine";
 import {
   ENGINE_ANCHOR,
@@ -89,7 +88,7 @@ describe.skipIf(!docxPresent)(
     let host: BundleHost;
     let dispose: () => void = () => {};
 
-    async function start(options?: DocBundleOptions): Promise<void> {
+    async function start(): Promise<void> {
       h = await createHeadlessHost({
         resolveFrom: ENGINE_ANCHOR,
         console: silent,
@@ -104,10 +103,9 @@ describe.skipIf(!docxPresent)(
           ),
         ),
       });
-      const bundle = options ? docBundleWith(options) : docBundle;
       const handle = createBundleHost(
         () => h.host.editor,
-        bundle.manifest as PluginManifest,
+        docBundle.manifest as PluginManifest,
         {
           console: silent,
           nativeDocument: {
@@ -121,7 +119,7 @@ describe.skipIf(!docxPresent)(
         },
       );
       host = handle.host;
-      const active = bundle.activate(host);
+      const active = docBundle.activate(host);
       dispose = () => {
         active.dispose();
         handle.dispose();
@@ -255,13 +253,9 @@ describe.skipIf(!docxPresent)(
       expect(plain).not.toContain("/Outlines");
     }, 120_000);
 
-    it("OpenDocument text opens only behind its flag", async () => {
-      await start();
-      expect(importer("media.paged.doc.importer.odt")).toBeUndefined();
-      dispose();
-      h.dispose();
-      await start({ odt: true });
+    it("OpenDocument text opens as a Word document", async () => {
       covers("importer:media.paged.doc.importer.odt");
+      await start();
       await importer("media.paged.doc.importer.odt")!.import({
         name: "minutes.odt",
         bytes: fixture("minutes.odt"),

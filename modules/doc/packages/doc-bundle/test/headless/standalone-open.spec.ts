@@ -17,7 +17,7 @@
  */
 
 // A .docx opened standalone on the plain headless host (the Node CLI's host):
-// its native-open door loads the bundle's skeleton as the document, so File ▸
+// its native-open door loads what the engine made of the file, so File ▸
 // Open makes the Word document the whole document, as in the editor. Then the
 // save-back of the native tables' cells: text typed into a cell on the canvas
 // (the cell-addressed text ops the editor's typing sends) is written into the
@@ -91,7 +91,7 @@ describe.skipIf(!docxPresent)(
     }, 60_000);
     afterEach(() => h?.dispose());
 
-    /** The skeleton's one section story. */
+    /** The document's one section story. */
     async function story(): Promise<string> {
       const stories = await h.host.document.collection<{ selfId: string }>(
         "stories",

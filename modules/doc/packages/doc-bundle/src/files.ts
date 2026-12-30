@@ -17,26 +17,31 @@
  */
 
 // Doc ADR 616 — the files paged.doc opens and writes, as host glue. The
-// engine decides every format by its bytes (docx-js `open_file`): a
-// template opens as a new untitled document, a .docm keeps its macros, RTF
-// and OpenDocument become a .docx, a .doc is refused. This file only
-// reports what the open did, reads the native document for "Save as
-// .docx", and pours pasted RTF at the caret.
+// engine decides every format by its bytes: a template opens as a new
+// untitled document, a .docm keeps its macros, RTF and OpenDocument become a
+// .docx, a .doc is refused. It reads a file into a document, page items or
+// text, and writes one from the document's `.paged` form (doc ADR 631); this
+// file hands those to the host.
 
-import type { LoweredDoc, LoweredParagraph } from "@paged-media/doc-host-model";
+import type { LoweredDoc } from "@paged-media/doc-host-model";
+import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
+import { lossDiagnostics } from "@paged-media/plugin-sdk";
+import { t } from "@paged-media/strings";
+
 import {
-  buildStyleMutations,
-  buildTextPour,
-} from "@paged-media/doc-host-model";
-import type { BundleHost } from "@paged-media/plugin-api";
+  readText,
+  writeWord,
+  type DocEngine,
+  type FileReport,
+  type PlaceReport,
+  type WordFile,
+} from "./engine.js";
+import { OUTLINE } from "./messages.js";
 
-import type { DocEngine, OpenReport } from "./engine.js";
-import { applyStyleOpsReporting } from "./pour.js";
-import { canvasColors } from "./save-cells.js";
-import { readStyles, styleColors } from "./save-styles.js";
-
-/** Diagnostics key for what opening the file said. */
+/** Diagnostics key for what reading the file said. */
 export const FILE_DIAGNOSTICS_KEY = "media.paged.doc/file";
+/** Diagnostics key for what the last written Word file leaves out. */
+export const SAVE_DIAGNOSTICS_KEY = "media.paged.doc/save-back";
 
 /** Extensions the Word importer claims (the engine refuses a .doc). */
 export const WORD_EXTENSIONS = [
@@ -59,143 +64,138 @@ export const WORD_MIME_TYPES = [
   "application/msword",
 ] as const;
 
-/** Extensions and MIME types of the OpenDocument importer (behind a flag). */
+/** Extensions and MIME types of the OpenDocument importer. */
 export const ODT_EXTENSIONS = [".odt", ".ott"] as const;
 export const ODT_MIME_TYPES = [
   "application/vnd.oasis.opendocument.text",
   "application/vnd.oasis.opendocument.text-template",
 ] as const;
 
-/** Publish what the open said (a template, macros, what was left out). */
-export function reportOpen(host: BundleHost, report: OpenReport): void {
-  host.diagnostics.set(
-    FILE_DIAGNOSTICS_KEY,
-    report.diagnostics.map((message) => ({
-      severity: "info" as const,
-      message,
-    })),
-  );
+/** Publish what reading the file said (a template, macros, what was left
+ *  out). */
+export function reportFile(host: BundleHost, report: FileReport): void {
+  host.diagnostics.set(FILE_DIAGNOSTICS_KEY, lossDiagnostics(report.losses));
 }
 
-/** Publish a refused file (a .doc, OpenDocument while it is off). */
+/** Publish a refused file (a .doc). */
 export function reportRefusal(host: BundleHost, message: string): void {
   host.diagnostics.set(FILE_DIAGNOSTICS_KEY, [
     { severity: "error" as const, message },
   ]);
 }
 
-interface StoryRead {
-  selfId: string;
-  paragraphs: Array<{
-    paragraphStyle?: string | null;
-    runs: Array<{ text: string; characterStyle?: string | null }>;
-  }>;
+/** A Word file placed on a page. */
+export interface PlacedDoc {
+  ir: LoweredDoc;
+  report: PlaceReport;
+  /** The frame its text is in. */
+  frameId: ElementId;
+  storyId: string | null;
 }
 
 /**
- * "Save as .docx" for a document that did not come from Word: its stories
- * (in the host's order), the styles and colours they use, and the first
- * page, written by the engine as a new package. Null when the document has
- * no text.
+ * Place a file on the page in view (else the first), where its own first page
+ * has its text: one undo step. The page takes the text's frame, the first
+ * page's floats and text boxes, the styles it lacks and the Word file. Null
+ * when there is no page or the engine refuses the items.
  */
-export async function nativeDocx(
+export async function placeFile(
   host: BundleHost,
   engine: DocEngine,
-): Promise<{ bytes: Uint8Array; leftOut: string[] } | null> {
-  const stories = await host.document
-    .collection<{ selfId: string }>("stories")
-    .catch(() => []);
-  const read: StoryRead[] = [];
-  for (const s of stories) {
-    const c = (await host.document.storyContent(s.selfId)) as StoryRead | null;
-    if (c && c.paragraphs.length > 0) read.push(c);
+  bytes: Uint8Array,
+  name: string,
+): Promise<PlacedDoc | null> {
+  const { snippet, report } = engine.place(bytes, name);
+  const meta = await host.document.meta();
+  const pages = await host.document.collection<{ selfId: string }>("pages");
+  const pageId: PageId | null = meta.activePage ?? pages[0]?.selfId ?? null;
+  if (!pageId) {
+    host.log.warn("paged.doc: no page to place into");
+    return null;
   }
-  if (read.length === 0) return null;
-  const tokens = new Set<string>();
-  for (const s of read)
-    for (const p of s.paragraphs) {
-      if (p.paragraphStyle) tokens.add(p.paragraphStyle);
-      for (const r of p.runs)
-        if (r.characterStyle) tokens.add(r.characterStyle);
-    }
-  const styles = await readStyles(host, [...tokens]);
-  const colors = await canvasColors(
-    host,
-    read.flatMap((s) => s.paragraphs),
-    [],
-    styleColors(styles),
-  );
-  const pages = await host.document
-    .collection<{
-      sizePt?: [number, number];
-      marginTopPt?: number;
-      marginLeftPt?: number;
-      marginBottomPt?: number;
-      marginRightPt?: number;
-    }>("pages")
-    .catch(() => []);
-  const first = pages[0];
-  const page = first?.sizePt
-    ? {
-        widthPt: first.sizePt[0],
-        heightPt: first.sizePt[1],
-        marginTopPt: first.marginTopPt,
-        marginLeftPt: first.marginLeftPt,
-        marginBottomPt: first.marginBottomPt,
-        marginRightPt: first.marginRightPt,
-      }
-    : undefined;
-  const bytes = engine.nativeDocx({ stories: read, styles, colors, page });
-  return { bytes, leftOut: engine.lastSaveSkips() };
+  const outcome = await host.document.mutate({
+    op: "batch",
+    args: {
+      ops: [{ op: "pasteElements", args: { snippet, pageId } }],
+      label: t(OUTLINE.insertStep),
+    },
+  });
+  if (!outcome.applied) {
+    host.log.warn(
+      `paged.doc: the engine refused the file: ${JSON.stringify(outcome.error)}`,
+    );
+    return null;
+  }
+  const at = outcome.minted?.[report.frame];
+  if (!at?.element) return null;
+  return {
+    ir: engine.lowered(),
+    report,
+    frameId: at.element,
+    storyId: at.storyId ?? null,
+  };
 }
 
-/** The contiguous-character offset of content offset `bytes` (run bytes
- *  plus one `\n` per paragraph boundary) in a story's paragraphs. */
-export function characterOffset(story: StoryRead, bytes: number): number {
-  const encoder = new TextEncoder();
-  let b = 0;
-  let c = 0;
-  story.paragraphs.forEach((p, i) => {
-    const text = (i > 0 ? "\n" : "") + p.runs.map((r) => r.text).join("");
-    for (const ch of text) {
-      if (b >= bytes) return;
-      b += encoder.encode(ch).length;
-      c += ch.length;
-    }
-  });
-  return c;
+/** The sRGB (`RRGGBB`) every swatch of the document shows as, by id: the
+ *  colours a Word file states. */
+async function shownColors(host: BundleHost): Promise<Record<string, string>> {
+  const swatches = await host.document.collection<{ selfId: string }>(
+    "swatches",
+  );
+  const shown = await host.document.swatchDisplay(
+    swatches.map((s) => s.selfId),
+  );
+  return Object.fromEntries(
+    shown.map((d) => [d.id, d.rgbHex.replace(/^#/, "").toUpperCase()]),
+  );
 }
 
 /**
- * Pour the paragraphs of a lowered RTF (pasted) at the caret: its styles
- * created, its text inserted, paragraph and character styles applied.
- * Returns the number of paragraphs inserted; 0 when there is no caret.
+ * The document on screen as a Word file: the one it was opened from, or the
+ * one the frame `of` holds, with what changed since; a new one when it came
+ * from none. `here` is `host` kept on that document. Throws with the engine's
+ * reason, and when the host cannot serialize the document.
  */
-export async function pasteLowered(
+export async function wordFile(
   host: BundleHost,
-  ir: LoweredDoc,
-): Promise<number> {
+  here: BundleHost,
+  of?: string | Promise<string | undefined>,
+): Promise<WordFile> {
+  if (!host.supports("documents.exportPaged@1"))
+    throw new Error("this host cannot serialize its document");
+  // Taken first: it is the document on screen now that is written.
+  const serialized = host.documents.exportPaged();
+  const [paged, colors] = await Promise.all([serialized, shownColors(here)]);
+  const out = await writeWord(paged, await of, colors);
+  here.diagnostics.set(SAVE_DIAGNOSTICS_KEY, lossDiagnostics(out.losses));
+  return out;
+}
+
+/** Paste the text of `rtf` at the caret with its styles, in one undo step.
+ *  Returns the number of paragraphs; 0 without a caret. */
+export async function pasteRtf(host: BundleHost, rtf: string): Promise<number> {
   const caret = host.text.caret();
   if (!caret) return 0;
-  const story = (await host.document.storyContent(
-    caret.storyId,
-  )) as StoryRead | null;
-  if (!story) return 0;
-  const paragraphs = ir.story.blocks.flatMap((b) =>
-    b.kind === "paragraph" ? [b as LoweredParagraph] : [],
-  );
-  if (paragraphs.length === 0) return 0;
-  await applyStyleOpsReporting(host, buildStyleMutations(ir));
-  const pour = buildTextPour(
-    paragraphs,
-    caret.storyId,
-    caret.offset,
-    characterOffset(story, caret.offset),
-  );
-  const ops = [...pour.mutations, ...pour.carets];
-  const res = await host.document.mutate({
+  const copy = await readText(new TextEncoder().encode(rtf), "paste.rtf");
+  const [page] = await host.document.collection<{ selfId: string }>("pages");
+  if (copy.text === "" || !page) return 0;
+  const at = { storyId: caret.storyId, offset: caret.offset, cell: null };
+  const outcome = await host.document.mutate({
     op: "batch",
-    args: { ops },
-  } as never);
-  return res.applied ? paragraphs.length : 0;
+    args: {
+      ops: [
+        // The styles it names, for a document without them.
+        {
+          op: "pasteElements",
+          args: { snippet: copy.styles, pageId: page.selfId },
+        },
+        { op: "insertText", args: { ...at, text: copy.text } },
+        {
+          op: "formatInsertedText",
+          args: { ...at, formatting: copy.formatting },
+        },
+      ],
+    },
+  });
+  return outcome.applied ? copy.paragraphs : 0;
 }

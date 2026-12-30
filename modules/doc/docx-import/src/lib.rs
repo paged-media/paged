@@ -2402,11 +2402,7 @@ fn parse_hyperlink_instr(instr: &str) -> Option<String> {
 /// A text element's characters. A line end written into it is a space, as
 /// Word shows it: its own line break is an element (`w:br`).
 fn push_text(out: &mut String, content: Option<&str>) {
-    let content = content.unwrap_or_default();
-    out.extend(content.chars().map(|c| match c {
-        '\n' | '\r' => ' ',
-        c => c,
-    }));
+    out.push_str(&content.unwrap_or_default().replace(['\n', '\r'], " "));
 }
 
 fn map_run(r: &wml::Run, ctx: &ImportCtx) -> Run {

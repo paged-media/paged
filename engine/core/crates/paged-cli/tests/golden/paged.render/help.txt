@@ -7,7 +7,7 @@ Usage: paged render [OPTIONS] --out <OUT> <DOC>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
 Options:
       --page <PAGE>

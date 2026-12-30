@@ -108,3 +108,18 @@ pub struct SnippetResources {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub symbols: Vec<paged_model::SymbolDefinition>,
 }
+
+impl SnippetResources {
+    /// Whether a paste has nothing to add to a document from them.
+    pub fn is_empty(&self) -> bool {
+        self.colors.is_empty()
+            && self.swatches.is_empty()
+            && self.gradients.is_empty()
+            && self.paragraph_styles.is_empty()
+            && self.character_styles.is_empty()
+            && self.object_styles.is_empty()
+            && self.stroke_styles.is_empty()
+            && self.conditions.is_empty()
+            && self.symbols.is_empty()
+    }
+}

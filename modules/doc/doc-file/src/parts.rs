@@ -20,6 +20,7 @@
 //! package under the module's part namespace, and the label on the frame
 //! the text starts in that names it.
 
+use docx_skeleton::section_frame_id;
 use paged_model::Spread;
 use paged_scene::Document;
 use serde::{Deserialize, Serialize};
@@ -55,6 +56,10 @@ pub struct Label {
     /// table's paragraph).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub table_paragraphs: Option<bool>,
+    /// The document carries the faces the Word file embeds (engine ADR
+    /// 1535); absent on documents opened before it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carries_fonts: Option<bool>,
 }
 
 /// The envelope a label's data travels in.
@@ -100,9 +105,11 @@ pub struct WordDocument {
 }
 
 impl WordDocument {
-    /// It is placed in the document, not the document itself.
+    /// It is placed in the document, not the document itself: its label names
+    /// no story, or (before 2026-12) its one, in a frame of the document's.
     pub fn is_placed(&self) -> bool {
-        self.label.sections.is_none()
+        let sections = self.label.sections.as_ref();
+        sections.is_none_or(|s| s.len() == 1 && self.frame != section_frame_id(0))
     }
 
     /// The Word documents in `doc`: the one it was opened from first, then

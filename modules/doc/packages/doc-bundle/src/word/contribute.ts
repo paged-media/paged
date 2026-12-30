@@ -77,7 +77,7 @@ export interface WordDeps {
   structure?(): WordStructure | null;
   /** The Word document with the edits written back, for the bar's
    *  "Export Word file…" (Direct Layout 09.60). */
-  saveDocx?(): Promise<{ bytes: Uint8Array; fileName: string } | null>;
+  saveDocx?(): Promise<{ bytes: Uint8Array; fileName: string }>;
 }
 
 /** The command titles, by command name. */

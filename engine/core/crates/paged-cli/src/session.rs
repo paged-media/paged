@@ -54,7 +54,7 @@
 //! - `{"cmd":"describe"}` → `{ok, protocol, catalog}` (capability catalog for a
 //!   consumer/LLM — host fns, id grammar, settable paths, constraints; no doc needed)
 //! - `{"cmd":"render","page":<index|id>,"dpi":96,"out":"<file.png>","backend":"cpu"}`
-//! - `{"cmd":"export","format":"pdf|idml|paged|pptx|potx|ppsx","out":"<file>","options":{…}}`
+//! - `{"cmd":"export","format":"pdf|idml|paged|pptx|docx|…","out":"<file>","options":{…}}`
 //! - `{"cmd":"quit"}`
 //!
 //! ## Verification oracle: digest first, pixels second

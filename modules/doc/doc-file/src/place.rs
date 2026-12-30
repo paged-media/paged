@@ -22,10 +22,14 @@
 //! in one undo step: with its stories, the styles and swatches the document
 //! lacks, its links, and the Word package the frame names.
 
-use docx_lower::ir::{Diagnostic, LossSeverity, LoweredDoc};
-use paged_model::{Bounds, HyperlinkDestinationKind, Spread, Story, TextFrame};
+use docx_lower::ir::{diag, Diagnostic, LossSeverity, LoweredDoc};
+use paged_model::{
+    Bounds, FrameRef, HyperlinkDestinationKind, Spread, Story, TextFrame, ENDNOTE_REFERENCE_MARKER,
+    FOOTNOTE_REFERENCE_MARKER,
+};
 use paged_scene::snippet::{ItemSnippet, SnippetPart, SnippetResources, SNIPPET_FORMAT};
 use paged_scene::Document;
+use paged_store::text_clip::TextClip;
 use serde::Serialize;
 
 use crate::files::OpenReport;
@@ -48,6 +52,9 @@ pub struct Placed {
 pub struct Report {
     #[serde(flatten)]
     pub file: OpenReport,
+    /// Which of the items the text is in, back to front: the frame that
+    /// names the Word package.
+    pub frame: usize,
     /// What the placed text states differently from Word, or leaves out.
     pub losses: Vec<Diagnostic>,
 }
@@ -57,8 +64,46 @@ pub struct Report {
 /// its own first page has its text.
 pub fn place(bytes: &[u8], name: &str, area: Option<[f32; 4]>) -> Result<Placed, String> {
     let (mut session, file) = DocSession::open_file(bytes, name)?;
-    session.set_placed(true);
     session.place(file, area)
+}
+
+/// A file's text, to be pasted at a caret (engine ADR 1517).
+#[derive(Debug)]
+pub struct TextCopy {
+    pub text: String,
+    /// The formatting of `text`, for `formatInsertedText`.
+    pub formatting: String,
+    /// The styles and swatches it names, as a snippet without items: pasted
+    /// first, it gives the document those it lacks.
+    pub styles: String,
+    pub paragraphs: usize,
+}
+
+/// Read the text of a Word, RTF or OpenDocument file to paste it. Its
+/// tables, notes, links and pictures are not text and stay behind.
+pub fn text_copy(bytes: &[u8], name: &str) -> Result<TextCopy, String> {
+    let (mut session, file) = DocSession::open_file(bytes, name)?;
+    session.set_placed(true);
+    let document = session.build(&file.save_name).document;
+    let story = document.stories.first().map(|s| &s.story);
+    let all = story.map_or(&[][..], |s| &s.paragraphs);
+    let mut paragraphs: Vec<_> = all.iter().filter(|p| p.table.is_none()).cloned().collect();
+    let note = |c: char| c == FOOTNOTE_REFERENCE_MARKER || c == ENDNOTE_REFERENCE_MARKER;
+    for run in paragraphs.iter_mut().flat_map(|p| &mut p.runs) {
+        run.text.retain(|c| !note(c));
+    }
+    let (text, clip) = TextClip::of(&paragraphs);
+    let styles = ItemSnippet {
+        format: SNIPPET_FORMAT.into(),
+        resources: resources(document),
+        ..ItemSnippet::default()
+    };
+    Ok(TextCopy {
+        text,
+        formatting: clip.to_json().ok_or("the text cannot be copied")?,
+        styles: serde_json::to_string(&styles).map_err(|e| e.to_string())?,
+        paragraphs: paragraphs.len(),
+    })
 }
 
 /// The lowering of a document placed in another: its sections are one text,
@@ -83,7 +128,10 @@ pub(crate) fn placed_form(ir: &mut LoweredDoc) {
 }
 
 impl DocSession {
-    fn place(&self, file: OpenReport, area: Option<[f32; 4]>) -> Result<Placed, String> {
+    /// This document, read from `file`, placed in another ([`place`]): the
+    /// session goes on with it as placed.
+    pub fn place(&mut self, file: OpenReport, area: Option<[f32; 4]>) -> Result<Placed, String> {
+        self.set_placed(true);
         let lowered = self.lowered();
         let built = self.build(&file.save_name);
         let document = built.document;
@@ -103,12 +151,16 @@ impl DocSession {
         frame.next_text_frame = None;
         let id = frame.self_id.clone().unwrap_or_default();
         let b = frame.bounds;
+        let mut items = spread.frames_in_order.iter();
+        let text = |r: &FrameRef| matches!(r, FrameRef::TextFrame(0));
+        let at = items.position(text).unwrap_or_default();
         let label = Label {
             part: "placed/source.docx".into(),
             blocks: Some(lowered.story.blocks.len()),
             file_name: Some(file.save_name.clone()),
             mid_page_columns: Some(self.options().mid_page_columns),
             table_paragraphs: Some(true),
+            carries_fonts: Some(true),
             ..Label::default()
         };
         label.put(&mut spread, &id);
@@ -119,8 +171,16 @@ impl DocSession {
             s.story.grow = None;
         }
         let (hyperlinks, destinations) = links(&document);
-        let palette = document.palette;
-        let styles = document.styles;
+        let fonts = self.embedded_fonts();
+        let carried = paged_store::fonts::parts(&fonts.usable).into_iter();
+        let carried = carried.map(|(path, bytes)| SnippetPart {
+            path,
+            bytes: Some(bytes),
+        });
+        let source = SnippetPart {
+            path: format!("{PREFIX}{}", label.part),
+            bytes: Some(self.source().to_vec().into()),
+        };
         let snippet = ItemSnippet {
             format: SNIPPET_FORMAT.into(),
             text: plain_text(&stories[0].story),
@@ -131,29 +191,39 @@ impl DocSession {
             bounds: [b.top, b.left, b.bottom, b.right],
             page_origin: Some([0.0, 0.0]),
             page_id: None,
-            resources: SnippetResources {
-                colors: palette.colors.into_iter().collect(),
-                swatches: palette.swatches.into_iter().collect(),
-                gradients: palette.gradients.into_iter().collect(),
-                paragraph_styles: styles.paragraph_styles.into_iter().collect(),
-                character_styles: styles.character_styles.into_iter().collect(),
-                object_styles: styles.object_styles.into_iter().collect(),
-                stroke_styles: styles.stroke_styles.into_iter().collect(),
-                ..SnippetResources::default()
-            },
-            parts: vec![SnippetPart {
-                path: format!("{PREFIX}{}", label.part),
-                bytes: Some(self.source().to_vec().into()),
-            }],
+            resources: resources(document),
+            parts: std::iter::once(source).chain(carried).collect(),
         };
         let mut losses: Vec<Diagnostic> = file.notes();
         losses.extend(lowered.diagnostics);
         losses.extend(built.losses);
+        losses.extend(fonts.diagnostics.iter().map(|m| diag::info(m.clone(), 0)));
         Ok(Placed {
             items: snippet.spread.frames_in_order.len() as u32,
             snippet: serde_json::to_string(&snippet).map_err(|e| e.to_string())?,
-            report: Report { file, losses },
+            report: Report {
+                file,
+                frame: at,
+                losses,
+            },
         })
+    }
+}
+
+/// The swatches and styles of the document.
+fn resources(document: Document) -> SnippetResources {
+    let Document {
+        palette, styles, ..
+    } = document;
+    SnippetResources {
+        colors: palette.colors.into_iter().collect(),
+        swatches: palette.swatches.into_iter().collect(),
+        gradients: palette.gradients.into_iter().collect(),
+        paragraph_styles: styles.paragraph_styles.into_iter().collect(),
+        character_styles: styles.character_styles.into_iter().collect(),
+        object_styles: styles.object_styles.into_iter().collect(),
+        stroke_styles: styles.stroke_styles.into_iter().collect(),
+        ..SnippetResources::default()
     }
 }
 

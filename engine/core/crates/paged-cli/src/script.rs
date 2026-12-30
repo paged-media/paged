@@ -69,7 +69,7 @@ pub struct ScriptOptions {
     #[arg(long, default_value_t = 10_000_000)]
     pub max_loop_iterations: u64,
     /// Write the authored document here. The format follows the
-    /// extension: .paged, .idml or .pdf. Without it the script's changes
+    /// extension: .paged, .idml, .pdf or an Office file. Without it the script's changes
     /// are not saved (the run warns when there were any).
     #[arg(short, long, visible_alias = "export")]
     pub out: Option<PathBuf>,
@@ -252,7 +252,7 @@ pub fn run(
         if opts.out.is_none() && Some(session.model()?.current_state_hash()) != before {
             eprintln!(
                 "warning: the script changed the document, but its changes were not saved — \
-                 pass -o <file> (.paged, .idml or .pdf) to write the result."
+                 pass -o <file> (.paged, .idml, .pdf, …) to write the result."
             );
         }
     }

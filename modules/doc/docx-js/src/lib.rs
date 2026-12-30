@@ -24,7 +24,7 @@
 
 #[cfg(target_arch = "wasm32")]
 mod wasm {
-    use doc_file::{DocSession, Format, Opened};
+    use doc_file::{DocSession, Opened};
     use wasm_bindgen::prelude::*;
 
     fn js(e: impl std::fmt::Display) -> JsValue {
@@ -62,6 +62,7 @@ mod wasm {
     #[wasm_bindgen]
     pub struct ExportedDocument {
         bytes: Vec<u8>,
+        file_name: Option<String>,
         losses: String,
     }
 
@@ -70,6 +71,12 @@ mod wasm {
         #[wasm_bindgen(getter)]
         pub fn bytes(&self) -> Vec<u8> {
             self.bytes.clone()
+        }
+
+        /// The name it saves under; none for a new Word document.
+        #[wasm_bindgen(getter, js_name = fileName)]
+        pub fn file_name(&self) -> Option<String> {
+            self.file_name.clone()
         }
 
         /// What the file does not say as the document does: JSON loss
@@ -102,36 +109,34 @@ mod wasm {
         }
     }
 
-    /// Read a file of any format [`DocEngine::open_document`] opens to place
-    /// it on a page, where its own first page has its text.
-    #[wasm_bindgen(js_name = placeDocument)]
-    pub fn place_document(bytes: &[u8], name: &str) -> Result<PlacedDocument, JsValue> {
-        let placed = doc_file::place(bytes, name, None).map_err(js)?;
-        Ok(PlacedDocument {
-            report: json(&placed.report)?,
-            snippet: placed.snippet,
-        })
+    /// A file's text to paste at a caret ([`doc_file::text_copy`]): JSON
+    /// `{ text, formatting, styles, paragraphs }`.
+    #[wasm_bindgen(js_name = textCopy)]
+    pub fn text_copy(bytes: &[u8], name: &str) -> Result<String, JsValue> {
+        let copy = doc_file::text_copy(bytes, name).map_err(js)?;
+        json(&serde_json::json!({
+            "text": copy.text,
+            "formatting": copy.formatting,
+            "styles": copy.styles,
+            "paragraphs": copy.paragraphs,
+        }))
     }
 
-    /// Write the document in the container `paged` as `docx` or `docm`: the
-    /// one it was opened from, or the one the frame `of` holds.
+    /// Write the Word document in the container `paged`: the one it was
+    /// opened from, or the one the frame `of` holds.
     /// `colors`: the sRGB (`RRGGBB`) each swatch shows as, by swatch id, as
     /// a JSON object.
     #[wasm_bindgen(js_name = exportDocument)]
     pub fn export_document(
         paged: &[u8],
-        format: &str,
         of: Option<String>,
         colors: &str,
     ) -> Result<ExportedDocument, JsValue> {
-        let format = match format {
-            "docm" => Format::Docm,
-            _ => Format::Docx,
-        };
         let colors = serde_json::from_str(colors).map_err(js)?;
-        let written = doc_file::export(paged, format, of.as_deref(), &colors).map_err(js)?;
+        let written = doc_file::export(paged, None, of.as_deref(), &colors).map_err(js)?;
         Ok(ExportedDocument {
             losses: json(&written.losses)?,
+            file_name: written.file_name,
             bytes: written.bytes,
         })
     }
@@ -206,21 +211,46 @@ mod wasm {
         }
 
         /// Open a file of any format paged.doc reads (doc ADR 616): the
-        /// bytes decide. The document it becomes is called `title`; the
-        /// session goes on holding the Word document.
+        /// bytes decide. The session goes on holding the Word document.
         pub fn open_document(
             &mut self,
             bytes: &[u8],
             name: &str,
-            title: &str,
         ) -> Result<OpenedDocument, JsValue> {
             let (session, file) = DocSession::open_file(bytes, name).map_err(js)?;
-            let Opened { paged, report } = session.open(title, file).map_err(js)?;
+            let title = file.save_name.clone();
+            let Opened { paged, report } = session.open(&title, file).map_err(js)?;
             self.session = Some(session);
             Ok(OpenedDocument {
                 paged,
                 report: json(&report)?,
             })
+        }
+
+        /// Read a file of any format [`Self::open_document`] opens to place
+        /// it on a page, where its own first page has its text. The session
+        /// goes on holding it, as placed.
+        pub fn place_document(
+            &mut self,
+            bytes: &[u8],
+            name: &str,
+        ) -> Result<PlacedDocument, JsValue> {
+            let (mut session, file) = DocSession::open_file(bytes, name).map_err(js)?;
+            let placed = session.place(file, None).map_err(js)?;
+            self.session = Some(session);
+            Ok(PlacedDocument {
+                report: json(&placed.report)?,
+                snippet: placed.snippet,
+            })
+        }
+
+        /// The document is placed in another: its sections are one text, and
+        /// what its pages have beside it stays behind.
+        pub fn set_placed(&mut self, on: bool) -> Result<(), JsValue> {
+            self.session
+                .as_mut()
+                .map(|s| s.set_placed(on))
+                .ok_or_else(|| JsValue::from_str("no document loaded"))
         }
 
         /// The `.docx` bytes the session works on: the file itself, or the
@@ -256,33 +286,6 @@ mod wasm {
                 .ok_or_else(|| JsValue::from_str("no document loaded"))
         }
 
-        /// Zero-edit save-back (verbatim carry-through of the retained package).
-        pub fn save_verbatim(&self) -> Result<Vec<u8>, JsValue> {
-            self.session
-                .as_ref()
-                .map(|s| s.save_verbatim())
-                .ok_or_else(|| JsValue::from_str("no document loaded"))
-        }
-
-        /// M2 edited save-back: apply a JSON `EditSet` (keyed by lowered story
-        /// `(block, run)` coordinates) as a targeted patch and return the saved
-        /// `.docx` bytes. DEFERRED (RFI DOC-03): the editor cannot yet supply
-        /// this — `host.nativeDocument.readModel()` hands back opaque core-native
-        /// bytes, so today the `EditSet` is produced only by native tests.
-        pub fn save_edited(&self, edits_json: &str) -> Result<Vec<u8>, JsValue> {
-            let session = self
-                .session
-                .as_ref()
-                .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            let edits: docx_export::EditSet =
-                serde_json::from_str(edits_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-            let (bytes, skips) = session
-                .save_edited(&edits)
-                .map_err(|e| JsValue::from_str(&e))?;
-            *self.last_skips.borrow_mut() = skips;
-            Ok(bytes)
-        }
-
         /// The object model's writes (`{ runs: [{block, run, text}],
         /// mergeFields: [{block, occurrence, value}] }`, lowered story
         /// coordinates), saved as a targeted patch: the edited `.docx` bytes.
@@ -292,7 +295,7 @@ mod wasm {
                 .session
                 .as_ref()
                 .ok_or_else(|| JsValue::from_str("no document loaded"))?;
-            let edits: crate::core::ObjectEdits =
+            let edits: doc_file::session::ObjectEdits =
                 serde_json::from_str(edits_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
             let (bytes, skips) = session
                 .save_object_edits(&edits)

@@ -388,11 +388,7 @@ describeNative("over the native paged", () => {
     for (const plugin of [[], [NOTES]]) {
       for (const [verb, name, words] of [
         // With plug-ins the list is of the exporters it has.
-        [
-          "export",
-          "c.docx",
-          /\.pdf, \.idml or \.paged|known: pdf, idml, paged/,
-        ],
+        ["export", "c.odt", /\.pdf, \.idml, \.paged|known: pdf, idml, paged/],
         ["package", "x.zip", /a package is a folder/],
       ] as const) {
         const out = join(tmp.dir, name);

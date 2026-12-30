@@ -20,7 +20,7 @@
 // RENDERED (happy-dom) through the SDK's schema-panel component and a
 // minimal renderer (./schema-renderer.tsx) on the real engine. With the
 // Word frame selected it shows the document's file name and block count,
-// lists its merge fields, and writing a picked field's value pours it into
+// lists its merge fields, and writing a picked field's value puts it into
 // the text as one undo step.
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
@@ -76,7 +76,7 @@ describe.skipIf(!docxPresent)(
       ).toBe("2");
     });
 
-    it("lists the merge fields, and a value written for the picked field is poured into the text — one undo step", async () => {
+    it("lists the merge fields, and a value written for the picked field is written into the text — one undo step", async () => {
       covers("panel:media.paged.doc.panel.properties");
       const view = mountSchema(d, PANEL);
       await selectWordFrame();

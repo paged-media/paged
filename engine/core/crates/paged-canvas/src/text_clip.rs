@@ -24,7 +24,7 @@
 
 use paged_model::{CharacterRun, Paragraph};
 use paged_scene::Document;
-use paged_store::text_clip::TextClip;
+use paged_store::text_clip::{attributes_onto, TextClip};
 
 use crate::mutate::{locate_para_local, on_char_boundary, paragraphs_byte_len, TextOp};
 use crate::selection::TextCellAddr;
@@ -44,47 +44,6 @@ fn stream<'a>(
             .iter()
             .find(|x| x.coords() == Some((c.col, c.row)))
             .map(|x| x.paragraphs.as_slice()),
-    }
-}
-
-/// `run`'s formatting on `text`, without what makes it that one run: a
-/// field, a tracked change, a comment, a content control, a link.
-fn formatted(run: &CharacterRun, text: &str) -> CharacterRun {
-    CharacterRun {
-        text: text.to_string(),
-        text_variable: None,
-        placeholder: None,
-        field: None,
-        revision: None,
-        format_change: None,
-        comments: Vec::new(),
-        control: None,
-        hyperlink_source: None,
-        labels: Default::default(),
-        ..run.clone()
-    }
-}
-
-/// `from`'s attributes on `on`'s content: its letters, and what stands in
-/// or beside them.
-fn attributes_onto(from: &Paragraph, on: Paragraph) -> Paragraph {
-    Paragraph {
-        runs: on.runs,
-        anchored_frames: on.anchored_frames,
-        anchored_frame_offsets: on.anchored_frame_offsets,
-        table: on.table,
-        table_anchor: on.table_anchor,
-        footnotes: on.footnotes,
-        endnote_references: on.endnote_references,
-        endnote_ranges: on.endnote_ranges,
-        notes: on.notes,
-        tracked_deletions: on.tracked_deletions,
-        index_markers: on.index_markers,
-        toc: on.toc,
-        mark_revision: on.mark_revision,
-        props_change: on.props_change,
-        equations: on.equations,
-        ..from.clone()
     }
 }
 
@@ -108,36 +67,7 @@ pub(crate) fn copy(
     }
     let (first, from) = locate_para_local(paragraphs, start);
     let (last, to) = locate_para_local(paragraphs, end);
-    let mut text = String::new();
-    let mut clip = TextClip {
-        paragraphs: Vec::new(),
-        whole: Vec::new(),
-    };
-    for (i, p) in paragraphs.iter().enumerate().take(last + 1).skip(first) {
-        let lo = if i == first { from } else { 0 };
-        let hi = if i == last { to } else { usize::MAX };
-        let mut runs = Vec::new();
-        let mut at = 0usize;
-        for r in &p.runs {
-            let (a, b) = (lo.max(at), hi.min(at + r.text.len()));
-            if a < b {
-                let part = &r.text[a - at..b - at];
-                text.push_str(part);
-                runs.push(formatted(r, part));
-            }
-            at += r.text.len();
-        }
-        if i < last {
-            text.push('\n');
-        }
-        let bare = Paragraph {
-            runs,
-            ..Default::default()
-        };
-        clip.paragraphs.push(attributes_onto(p, bare));
-        // The last one's end is copied when all of it is.
-        clip.whole.push(i < last || (lo == 0 && to == at));
-    }
+    let (text, clip) = TextClip::cut(paragraphs, (first, from), (last, to));
     let formatting = clip.to_json()?;
     Some((text, formatting))
 }

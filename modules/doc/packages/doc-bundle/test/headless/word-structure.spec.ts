@@ -91,7 +91,7 @@ describe.skipIf(!docxPresent)(
       return d.host.document.collection<Page>("pages");
     }
 
-    /** The masters by id, from the lowering the open poured. */
+    /** The masters by id, from the lowering of the open. */
     const master = (id: string | null | undefined) =>
       d.opened.ir.masters?.find((m) => m.id === id);
 

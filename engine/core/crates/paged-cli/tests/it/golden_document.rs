@@ -170,19 +170,19 @@ fn export() {
     for (case, args) in [
         (
             "usage-unsupported-format",
-            &["--format", "docx", "-o", "x"][..],
+            &["--format", "odt", "-o", "x"][..],
         ),
-        ("usage-unwritable-name", &["-o", "c.docx"]),
+        ("usage-unwritable-name", &["-o", "c.odt"]),
         (
             "usage-format-contradicts-name",
-            &["--format", "pdf", "-o", "c.docx"],
+            &["--format", "pdf", "-o", "c.odt"],
         ),
     ] {
         fx.run(&[&["export", "doc.paged"], args].concat())
             .code(2)
             .golden("paged export", case);
     }
-    assert!(!fx.exists("c.docx"));
+    assert!(!fx.exists("c.odt"));
     fx.run(&["export", "missing.paged", "-o", "x.pdf"])
         .code(1)
         .golden("paged export", "input-missing-doc");

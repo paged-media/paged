@@ -16,12 +16,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Finding the native tables a pour built again, on a canvas that may have
+// Finding a Word document's native tables again, on a canvas that may have
 // changed since: the story's live tables are read (shape and cell text) and
 // paired with the lowered ones by signature (`matchTables`), so a table is
 // found after the story around it was edited, it was moved, or tables
-// before it were deleted. Save-back of cells (save-cells.ts) and the object
-// model's cell writes both locate tables through here.
+// before it were deleted. The object model writes a cell through here.
 
 import {
   matchTables,
@@ -36,10 +35,6 @@ import type { BundleHost } from "@paged-media/plugin-api";
 export interface TablePlace {
   storyId: string;
   tableId: string;
-  /** The live table's rows and columns (another row count than the pour's
-   *  only when located with `rowsMayChange`). */
-  rows: number;
-  cols: number;
   cells: Readonly<Record<string, string>>;
 }
 
@@ -89,17 +84,15 @@ export async function readLiveTables(
 }
 
 /**
- * Where each natively poured table of `ir` is on the canvas now, found by
+ * Where each native table of `ir` is on the canvas now, found by
  * signature among the live tables of `storyIds` ({@link matchTables}).
  * Answers the places by lowered block, and one message per table that
  * cannot be found (deleted, or reshaped and every cell edited).
- * `rowsMayChange` also finds a table whose rows were added or removed.
  */
 export async function locateTables(
   host: BundleHost,
   ir: LoweredDoc,
   storyIds: readonly string[],
-  options: { rowsMayChange?: boolean } = {},
 ): Promise<{ places: Map<number, TablePlace>; missing: number[] }> {
   const places = new Map<number, TablePlace>();
   const missing: number[] = [];
@@ -109,7 +102,7 @@ export async function locateTables(
   if (blocks.length === 0) return { places, missing };
   const live = await readLiveTables(host, storyIds);
   const byId = new Map(live.map((t) => [t.id, t]));
-  const matched = matchTables(ir, live, options);
+  const matched = matchTables(ir, live);
   for (const { block } of blocks) {
     const id = matched.get(block);
     const t = id === undefined ? undefined : byId.get(id);
@@ -119,8 +112,6 @@ export async function locateTables(
       places.set(block, {
         storyId,
         tableId: id,
-        rows: t!.rows,
-        cols: t!.cols,
         cells: t!.cells,
       });
   }

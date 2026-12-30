@@ -7,7 +7,7 @@ Usage: paged xml xpath [OPTIONS] <DOC> <EXPRESSION>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
   <EXPRESSION>
           The expression

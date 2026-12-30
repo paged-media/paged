@@ -1,6 +1,6 @@
-$ paged export doc.paged --format docx -o x
+$ paged export doc.paged --format odt -o x
 --- exit: 2
 --- stdout
 (empty)
 --- stderr
-error: unsupported format "docx" (pdf, idml, paged, pptx, potx, ppsx)
+error: unsupported format "odt" (pdf, idml, paged, pptx, potx, ppsx, docx, docm)

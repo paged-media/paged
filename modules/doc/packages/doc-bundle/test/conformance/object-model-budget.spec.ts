@@ -114,7 +114,7 @@ describe.skipIf(!docxPresent)(
         plugin: PLUGIN_ID,
         model: createDocObjectModel(host, {
           place: async () => null,
-          exportBytes: async () => null,
+          exportWord: () => Promise.reject(new Error("not exported here")),
         }),
         parts: bundleHost.parts,
       });

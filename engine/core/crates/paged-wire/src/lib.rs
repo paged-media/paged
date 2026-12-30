@@ -245,9 +245,7 @@ pub struct TextCellAddr {
 /// (`{ "kind": "layer", "layerId": "ua" }`) as a deprecated alias.
 pub mod address_wire;
 
-/// A content-space mutation. Phase 1 carries the *envelope* only —
-/// the worker rejects each variant with `WorkerError::NotImplemented`.
-/// Phase 3 lights these up incrementally.
+/// A content-space mutation.
 ///
 /// Behind the default `mutations` feature: its payload types come from
 /// `paged-mutate`, and the read-only viewer SDK must not link that.

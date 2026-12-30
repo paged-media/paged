@@ -1,8 +1,5 @@
-// paged.doc host-model — pure Lowered IR -> host Mutation[] translation.
-//
-// The only @paged-media dependency is plugin-api (types). No DOM, no engine
-// logic: the bundle boots the wasm engine, gets the Lowered IR JSON, and this
-// package turns it into mutations the host applies via host.document.mutate.
+// paged.doc host-model — the lowered Word document as docx-js answers it, and
+// where its blocks are in the native document.
 
 export * from "./lowered.js";
-export * from "./mutations.js";
+export * from "./places.js";

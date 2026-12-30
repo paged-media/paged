@@ -32,7 +32,8 @@ import de from "../locales/de.json" with { type: "json" };
 export const OUTLINE = defineMessages("doc.outline", {
   title: "Document outline",
   insert: "Insert Word document…",
-  insertTitle: "Pick a .docx and insert it into this document",
+  insertTitle: "Pick a Word file and insert it into this document",
+  insertStep: "Insert Word document",
   noPicker:
     "This editor has no file picker. Open the .docx with File ▸ Open, or drop it on the canvas.",
   cannotRead: "{name} could not be read as a Word document.",
@@ -125,12 +126,6 @@ export const DOC = defineMessages("doc.bundle", {
   image: "Picture",
   noteReference: "Note reference",
   fillMergeFields: "Fill merge fields",
-  cannotGrow:
-    "This editor version cannot add pages as text grows: {refused} of {total} Word section(s) stay on one page, and text past it is overset. {reason}",
-  cannotChangeColumns:
-    "This editor version cannot change columns mid-page: each Word section that does opens a new page instead.",
-  cannotApply: "This engine cannot apply {what}: {reason}",
-  noModelField: "The document model has no field for it.",
   fontRefused:
     "The embedded font “{family}” ({style}" +
     ") was not loaded: {reason}. Text set in it is drawn in a substitute.",
@@ -192,7 +187,7 @@ export const TEMPLATE = defineMessages("doc.template", {
   noMergeField: "The Word document has no merge field named “{name}”.",
   mergeFieldTitle: "Word merge field",
   mergeFieldUnwritable:
-    "No use of the merge field can be written: each sits in a paragraph a page or column break splits, or in a table poured as text.",
+    "No use of the merge field can be written: each sits in a paragraph a page or column break splits, or in a table set as text.",
   fillMergeField: "Fill merge field",
   listItemsTitle: "Word list items",
   itemColumn: "Item",

@@ -7,7 +7,7 @@ Usage: paged sign-off [OPTIONS] --by <NAME> --out <OUT> <DOC>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
 Options:
       --by <NAME>

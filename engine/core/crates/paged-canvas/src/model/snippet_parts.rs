@@ -358,20 +358,23 @@ impl CanvasModel {
     }
 
     /// Put the parts of every paste in `mutation`, which has landed, into
-    /// the container.
-    pub(super) fn take_pasted_parts(&mut self, mutation: &Mutation) {
+    /// the container. Whether the document carries new faces after it (engine
+    /// ADR 1535): text on any page may be set in them.
+    pub(super) fn take_pasted_parts(&mut self, mutation: &Mutation) -> bool {
         match mutation {
             Mutation::Batch { ops, .. } => {
+                let mut faces = false;
                 for op in ops {
-                    self.take_pasted_parts(op);
+                    faces |= self.take_pasted_parts(op);
                 }
+                faces
             }
             Mutation::PasteElements { snippet, .. } => {
                 let Ok(parsed) = paged_mutate::parse_snippet(snippet) else {
-                    return;
+                    return false;
                 };
                 if parsed.parts.is_empty() {
-                    return;
+                    return false;
                 }
                 for (_, to, bytes) in self.parts_to_paste(&parsed) {
                     if self.get_paged_part(&to).is_some() {
@@ -381,8 +384,39 @@ impl CanvasModel {
                         tracing::warn!("a pasted item's part was not kept: {why}");
                     }
                 }
+                self.take_pasted_faces(&parsed)
             }
-            _ => {}
+            _ => false,
+        }
+    }
+
+    /// Engine ADR 1535 — carry the faces `snippet` came with that the
+    /// document has none of its own for. Whether there were any.
+    fn take_pasted_faces(&mut self, snippet: &ItemSnippet) -> bool {
+        use paged_store::fonts::carried_faces;
+        let part = |path: &str| {
+            let of = snippet.parts.iter().find(|p| p.path == path)?;
+            of.bytes.clone()
+        };
+        let mut faces = carried_faces(|path| self.get_paged_part(path).map(Into::into));
+        let had = faces.len();
+        for face in carried_faces(part) {
+            let same = |f: &paged_store::fonts::CarriedFace| {
+                f.family == face.family && f.style == face.style
+            };
+            if !faces.iter().any(same) {
+                faces.push(face);
+            }
+        }
+        if faces.len() == had {
+            return false;
+        }
+        match self.carry_fonts(&faces) {
+            Ok(moved) => !moved.is_empty(),
+            Err(why) => {
+                tracing::warn!("the faces of the pasted items were not kept: {why:?}");
+                false
+            }
         }
     }
 }

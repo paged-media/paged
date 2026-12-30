@@ -49,7 +49,7 @@ fn edited(name: &str, edit: impl FnOnce(&mut Document, &Label)) -> (Vec<u8>, Vec
     edit(&mut doc, &word[0].label);
     let kept = parts_below(&opened.paged, PREFIX);
     let paged = wrap_document_with_parts(&doc, name, 612.0, 792.0, &kept).unwrap();
-    let out = doc_file::export(&paged, Format::Docx, None, &shown(&doc)).unwrap();
+    let out = doc_file::export(&paged, Some(Format::Docx), None, &shown(&doc)).unwrap();
     let losses = out.losses.into_iter().map(|l| l.message).collect();
     (out.bytes, losses)
 }
@@ -195,12 +195,12 @@ fn a_document_that_came_from_no_word_file_is_written_as_a_new_one__feat__plugin_
     let paged = wrap_document_with_parts(&plain, "plain", 612.0, 792.0, &none).unwrap();
     assert!(doc_file::is_word(&opened.paged));
     assert!(!doc_file::is_word(&paged));
-    let out = doc_file::export(&paged, Format::Docx, None, &shown(&doc)).unwrap();
+    let out = doc_file::export(&paged, Some(Format::Docx), None, &shown(&doc)).unwrap();
     let texts =
         |docx: &[u8]| -> Vec<String> { body(docx).into_iter().filter(|t| !t.is_empty()).collect() };
     let (was, is) = (texts(&fixture("theme-styles.docx")), texts(&out.bytes));
     assert!(was.iter().all(|t| is.contains(t)), "{was:?}\n{is:?}");
-    let refused = doc_file::export(&paged, Format::Docm, None, &shown(&doc));
+    let refused = doc_file::export(&paged, Some(Format::Docm), None, &shown(&doc));
     assert!(refused.unwrap_err().contains(".docx"));
 }
 
@@ -456,7 +456,7 @@ fn plain(doc: &Document) -> (String, Vec<String>) {
 /// the file all the same.
 fn saves_wrong(name: &str, doc: &Document, kept: &BlobParts, removed: bool) -> Option<String> {
     let paged = wrap_document_with_parts(doc, name, 612.0, 792.0, kept).unwrap();
-    let out = doc_file::export(&paged, Format::Docx, None, &shown(doc)).unwrap();
+    let out = doc_file::export(&paged, Some(Format::Docx), None, &shown(doc)).unwrap();
     let again = doc_file::open(&out.bytes, name).unwrap();
     let again = read_document(&again.paged).unwrap();
     let (saved, now) = (body_text(&again), body_text(doc));

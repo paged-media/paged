@@ -41,10 +41,13 @@ import type {
 } from "@paged-media/plugin-api";
 import { sha256Hex } from "@paged-media/helpers";
 
-import { DocEngine } from "./engine.js";
+import { DocEngine, type ReadAs } from "./engine.js";
 
 /** This plugin's label key (the host derives the same from the manifest id). */
 export const LABEL_KEY = "x-paged:media.paged.doc";
+
+/** The frame a document opened from Word starts in (docx-skeleton). */
+export const OPENED_FRAME = "docx_f0";
 
 /** The label's `data`. */
 export interface DocLabelData {
@@ -59,10 +62,13 @@ export interface DocLabelData {
   fileName?: string;
   /** How the document was lowered (ADR 029); default true. */
   midPageColumns?: boolean;
-  /** Each native table was poured into a paragraph of its own (the pour
-   *  since 2026-10-25, `TableLayout` `"own"`). Absent on documents poured
-   *  before, whose text after a table continued in the table's paragraph. */
+  /** Each native table has a paragraph of its own (`TableLayout` `"own"`).
+   *  Absent on documents opened before 2026-10-25, whose text after a table
+   *  continued in the table's paragraph. */
   tableParagraphs?: boolean;
+  /** The document carries the faces the Word file embeds (engine ADR 1535);
+   *  absent on documents opened before it did. */
+  carriesFonts?: boolean;
 }
 
 /** How the native tables of a persisted document stand among its paragraphs. */
@@ -76,6 +82,13 @@ export interface DocState {
   data: DocLabelData;
   /** The label value as stored — the memo key. */
   labelText: string;
+  /** It is placed in the document, not the document itself. */
+  placed: boolean;
+}
+
+/** How the document's Word file is read. */
+export function readAs(s: DocState): ReadAs {
+  return { midPageColumns: s.data.midPageColumns ?? true, placed: s.placed };
 }
 
 /** Every page item carrying this plugin's label, with the label. One tree
@@ -124,9 +137,8 @@ export async function discoverDocs(host: BundleHost): Promise<DocState[]> {
   return out;
 }
 
-/** A document placed in ONE batch (DOC-1) carries no `sections`: its story
- *  was minted in that batch, after the label was planned. It is the frame's
- *  own story; find it through the stories and their frame chains (one scan,
+/** A placed document's label names no stories: its text is the frame's own
+ *  story. Find it through the stories and their frame chains (one scan,
  *  only when some document needs it). */
 async function resolveFrameStories(
   host: BundleHost,
@@ -159,7 +171,12 @@ function stateOf(frame: ElementId, labelText: string): DocState | null {
       data?: Partial<DocLabelData>;
     };
     if (!env || typeof env.data?.part !== "string") return null;
-    return { frame, data: env.data as DocLabelData, labelText };
+    const data = env.data as DocLabelData;
+    // The document opened from Word starts in this frame; a placement made
+    // before 2026-12 may name its one story.
+    const opened = (frame as { id: string }).id === OPENED_FRAME;
+    const placed = !data.sections || (!opened && data.sections.length === 1);
+    return { frame, data, labelText, placed };
   } catch {
     return null;
   }
@@ -230,8 +247,7 @@ export async function readLowered(
     if (!bytes) return null;
     const engine = await DocEngine.boot();
     try {
-      engine.loadDocx(bytes);
-      engine.setMidPageColumns(s.data.midPageColumns ?? true);
+      engine.loadDocx(bytes, readAs(s));
       ir = engine.lowered();
     } finally {
       engine.dispose();
@@ -253,13 +269,18 @@ export async function plannedState(
 ): Promise<{ parts: PartChange[]; labelText: string }> {
   const hash = await sha256Hex(bytes);
   const part = `sources/${hash}.docx`;
-  const lowered = `lowered/${hash}.json`;
+  // A document placed and one opened lower the same bytes differently.
+  const lowered = s.placed
+    ? `lowered/${await sha256Hex(new TextEncoder().encode(`placed ${hash}`))}.json`
+    : `lowered/${hash}.json`;
   const data: DocLabelData = {
     ...s.data,
     part,
     lowered,
     blocks: ir.story.blocks.length,
   };
+  // A placed document's stories stay the frame's own.
+  if (s.placed) delete data.sections;
   const labelText = JSON.stringify({ v: 1, data });
   remember(labelText, null, ir);
   return {

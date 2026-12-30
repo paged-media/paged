@@ -158,7 +158,7 @@ pub(crate) fn word_bytes(
 ) -> Result<Vec<u8>> {
     let paged = crate::export::export_paged(session)?;
     let shown = shown_colors(session.model()?);
-    let out = doc_file::export(&paged, kind, None, &shown).map_err(Error::invalid)?;
+    let out = doc_file::export(&paged, Some(kind), None, &shown).map_err(Error::invalid)?;
     for notice in lost(format, out.losses) {
         session.notice(notice);
     }

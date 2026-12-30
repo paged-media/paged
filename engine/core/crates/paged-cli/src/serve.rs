@@ -24,8 +24,8 @@
 //! what the engine made of it, so any instance can answer any call.
 //!
 //! `POST /run` with JSON `{file, template?, script?, render?: {page, dpi?},
-//! export?, cmykProfile?, reports?}`: `file` is the document (`.paged`,
-//! IDML or a PowerPoint file) as base64; the engine loads it, fills the
+//! export?, cmykProfile?, reports?}`: `file` is the document (any file
+//! Paged opens) as base64; the engine loads it, fills the
 //! template's fields, runs the script, renders a page (1-based) and/or
 //! exports, and
 //! answers `{output, error, png?, file?, format?, files?, links?, fonts?}` with bytes as
@@ -36,7 +36,7 @@
 //! keeps working.
 //!
 //! `export` is `true` (the `.paged`, as before), a format (`"paged"`,
-//! `"pdf"`, `"idml"`, `"pptx"`, `"potx"`, `"ppsx"`), an object
+//! `"pdf"`, `"idml"`, `"pptx"`, `"docx"`, …), an object
 //! `{format, pdf?}` whose `pdf` is the PDF options as the session protocol spells them (`standard: "pdfx4"`,
 //! `pageFrom`, `outputIntentProfile`, …), or an array of those. One export
 //! answers `file` + `format`; an array answers `files: [{format, file}]` in

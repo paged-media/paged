@@ -166,16 +166,6 @@ const b: LossEntry = { code: "colours", count: 1 };`;
   expect(codes("apps/editor/apps/canvas/src/panel.tsx", ts)).toEqual([]);
 });
 
-test("docx-skeleton's deferral reasons are codes of their own kind", () => {
-  const out = scanFile(
-    "modules/doc/docx-skeleton/src/body.rs",
-    `fn t() -> Result<(), String> { Err("table grid too large".into()) }`,
-  ).emitted;
-  expect(out.map((e) => [e.code, e.kind, e.severity])).toEqual([
-    ["table grid too large", "deferral", "info"],
-  ]);
-});
-
 test("components are the crate or package", () => {
   expect(componentOf("engine/core/crates/paged-svg/src/export.rs")).toBe(
     "engine/paged-svg",

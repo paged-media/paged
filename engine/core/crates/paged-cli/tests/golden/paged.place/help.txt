@@ -1,21 +1,21 @@
 $ paged place --help
 --- exit: 0
 --- stdout
-Put an image file into a graphic frame, or an SVG in its place.
+Put a file into a frame: a picture, an SVG or a Word document.
 
-The engine's only image lane through this door is inline bytes — a `placeImage` link resolves against a resolver the CLI never populates. This is the same `Mutation::ReplaceImageBytes`, handed a file. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace.
+A picture becomes the frame's content, its bytes in the document. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace. A Word document (also RTF and OpenDocument text) takes the frame's place with its text, tables and pictures; the frame may be a text frame then, and the Word file is kept to be written back.
 
 Usage: paged place [OPTIONS] <DOC> <FRAME> <IMAGE>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
   <FRAME>
-          The graphic frame, as `rectangle:<id>` (also oval:/polygon:)
+          The graphic frame, as `rectangle:<id>` (also oval:/polygon:, and textFrame: for a Word document)
 
   <IMAGE>
-          Image file. PNG / JPEG / WebP / TIFF / GIF / BMP — the formats the engine decodes — or an SVG
+          The file: PNG, JPEG, WebP, TIFF, GIF, BMP or another picture the engine decodes, an SVG, or a .docx, .rtf or .odt
 
 Options:
       --fit <FIT>

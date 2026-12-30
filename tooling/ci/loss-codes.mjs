@@ -44,9 +44,6 @@
  *         loss types; a `("code", LossSeverity::X)` table row; a `fn
  *         code(&self) -> &'static str` match arm; a `LossEntry { code: … }`.
  *   TS    `code: "…"` (or a constant) in a file that names `LossEntry`.
- *   doc   the reasons docx-skeleton defers a block for (`Err("…")` in
- *         modules/doc/docx-skeleton/src): kind `deferral`, worded, not
- *         dotted, but the strings a report shows.
  *
  * A code built by `format!` is a FAMILY: its placeholders read as
  * `<name>` (`entity.<name>`), registered once with that spelling.
@@ -435,11 +432,6 @@ export function scanFile(path, text, consts = new Map()) {
   const add = (c, kind, severity, message, at) =>
     emitted.push({ code: c, kind, severity, message, line: lineOf(code, at) });
 
-  if (lang === "rs" && /^modules\/doc\/docx-skeleton\/src\//.test(path)) {
-    for (const m of code.matchAll(/\bErr\(\s*"((?:[^"\\]|\\.)*)"/g))
-      add(m[1], "deferral", "info", "", m.index); // poured by the general path: nothing is dropped
-  }
-
   if (lang === "rs" && LOSSY.test(code)) {
     for (const call of RUST_CALLS) {
       for (const m of code.matchAll(call.re)) {
@@ -751,9 +743,7 @@ export function renderPage(registry) {
     "A code is its producer's own vocabulary (an annotation type, a mapper code, an SVG",
     "construct, a Photoshop effect), so two components may use the same spelling for",
     "different things: a code is read with its component. A `family` is a code built from",
-    "a value (`entity.<name>`: the DXF entity's name); a `deferral` is the worded reason",
-    "paged.doc's native skeleton leaves a block to the general path, which pours it, so",
-    "nothing is dropped (doc ADR 625).",
+    "a value (`entity.<name>`: the DXF entity's name).",
     "",
     "The machine-readable list is [`loss-codes.json`](loss-codes.json).",
     "`tooling/ci/loss-codes.mjs` (the `repository hygiene` job) fails when the source",

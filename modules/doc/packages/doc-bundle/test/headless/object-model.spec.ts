@@ -19,7 +19,7 @@
 // The object model (ADR 323) on the real headless host and the real docx-js
 // wasm: a mail-merge letter's fields, runs and blocks through `h.objects`
 // (what the Node CLI, a Boa bridge and a data binding call). A write is ONE
-// undo step that changes the poured text AND the .docx the label names, and
+// undo step that changes the native text AND the .docx the label names, and
 // one `document.undo()` takes both back.
 
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
@@ -131,7 +131,7 @@ describe.skipIf(!docxPresent)(
       );
     });
 
-    it("a merge field write is one undo step: poured text, .docx and label together", async () => {
+    it("a merge field write is one undo step: native text, .docx and label together", async () => {
       const first = docAddress("mergeField", "docx_f0/b0/f0");
       const out = await h.objects.set(first, "value", "Ada Lovelace");
       expect(out).toMatchObject({ applied: true, undoSteps: 1 });
@@ -375,7 +375,7 @@ describe.skipIf(!docxPresent)(
       ]);
     });
 
-    // DOC-1 (fixed): the placement — frame, styles, pour, label — is ONE
+    // DOC-1 (fixed): the placement — frame, styles, text, label — is ONE
     // batch, so a single undo removes the placed document whole.
     it("DOC-1: placeDoc is one undo step: a single undo removes the placed document whole", async () => {
       covers("command:media.paged.doc.command.placeDoc");

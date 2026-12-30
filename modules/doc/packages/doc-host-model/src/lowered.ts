@@ -30,12 +30,12 @@ export interface StyleProp {
 
 export type StyleCollection = "paragraph" | "character";
 
-/** Doc ADR 600, amendment 2026-11-12b — a look as the pour sets it: the
+/** Doc ADR 600, amendment 2026-11-12b — a look as the engine sets it: the
  *  style it applies (the Word style a synthesized `docx-auto-*` one stands
  *  on, or the synthesized style itself where the native rule keeps it) and
  *  the direct properties it sets over it (`setElementProperty` on the range,
  *  engine ADR 1098). Written by `docx-js` (`docx_skeleton::direct`), which
- *  holds the rule; the pour reads it and decides nothing. */
+ *  holds the rule; the crate also applies it. */
 export interface LoweredDirect {
   style: string | null;
   props?: StyleProp[];
@@ -95,7 +95,7 @@ export interface LoweredRun {
    *  (The blue+underline look still rides on `charStyleId`.) Absent otherwise. */
   hyperlinkUrl?: string | null;
   /** When the run is (part of) a Word MERGEFIELD's result, the parsed field
-   *  (`docx_core::MergeField`). The text pours as ordinary text; the bundle's
+   *  (`docx_core::MergeField`). The text is set as ordinary text; the bundle's
    *  object model addresses the field (`mergeField`). Absent otherwise. */
   mergeField?: LoweredMergeField | null;
   /** Doc ADR 612 — a Word field the engine keeps live: the run's text is
@@ -113,9 +113,9 @@ export interface LoweredRun {
   comments?: string[];
   /** Doc ADR 614 — the inline content control the run is content of, in the
    *  engine's JSON shape (`paged_model::ContentControl`, engine ADR 1052):
-   *  the pour sets it on the run's range (`characterContentControl`). */
+   *  the engine sets it on the run's range (`characterContentControl`). */
   control?: LoweredContentControl | null;
-  /** Doc ADR 600 — the run's look as the pour sets it (`charStyleId` stays
+  /** Doc ADR 600 — the run's look as the engine sets it (`charStyleId` stays
    *  the lowering's token). Absent: `charStyleId` as it is. */
   direct?: LoweredDirect | null;
   /** The look before its tracked format change, as direct properties.
@@ -211,7 +211,7 @@ export interface LoweredParagraph {
   images?: LoweredImage[];
   sourceIndex: number;
   /** ADR 028/029 — where a page/column break INSIDE the Word paragraph
-   *  splits it: the pour starts a new native paragraph at each `at`, styled
+   *  splits it: the engine starts a new native paragraph at each `at`, styled
    *  with the segment's style (it carries the break-before rule). Absent for
    *  an unsplit paragraph. */
   segments?: LoweredSegment[];
@@ -232,7 +232,7 @@ export interface LoweredParagraph {
    *  characters stand over `lines` lines (the engine's paragraph drop cap,
    *  set on the paragraph itself: the engine refuses it on a style). */
   dropCap?: LoweredDropCap;
-  /** Doc ADR 600 — the paragraph's look as the pour sets it (`paraStyleId`
+  /** Doc ADR 600 — the paragraph's look as the engine sets it (`paraStyleId`
    *  stays the lowering's token). Absent: `paraStyleId` as it is. */
   direct?: LoweredDirect | null;
   /** The look before its tracked property change, as direct properties.
@@ -279,7 +279,7 @@ export interface LoweredSegment {
   /** Contiguous char offset into the paragraph's run text where it starts. */
   at: number;
   paraStyleId?: string | null;
-  /** Doc ADR 600 — its look as the pour sets it. */
+  /** Doc ADR 600 — its look as the engine sets it. */
   direct?: LoweredDirect | null;
 }
 
@@ -396,7 +396,7 @@ export type LoweredBlock =
       columnWidthsPt: number[];
       cells: LoweredCell[];
       /** Non-empty: the table has a row taller than its page, which Word
-       *  splits across pages and a native row never does. It pours as these
+       *  splits across pages and a native row never does. It is set as these
        *  paragraphs (its cells' text in reading order) instead of a table. */
       flow?: LoweredParagraph[];
     };
@@ -412,14 +412,14 @@ export interface LoweredTable {
   /** Each row's least height in points (`w:trHeight`), 0 where a row
    *  declares none; absent when no row does. */
   rowHeightsPt?: number[];
-  /** See `LoweredBlock`'s table: the paragraphs it pours as when it cannot
+  /** See `LoweredBlock`'s table: the paragraphs it is set as when it cannot
    *  be a native table. */
   flow?: LoweredParagraph[];
   /** Doc ADR 614 — the table's own paragraph's style (Word's `w:jc`). */
   paraStyleId?: string | null;
   /** Doc ADR 614 — what the engine does not lay out yet, carried. */
   layout?: LoweredTableLayout;
-  /** Doc ADR 600 — the table paragraph's look as the pour sets it. */
+  /** Doc ADR 600 — the table paragraph's look as the engine sets it. */
   direct?: LoweredDirect | null;
 }
 
@@ -451,7 +451,7 @@ export interface LoweredSection {
   marginRightPt: number;
   /** `w:cols/@w:num` — the section's own column count. */
   columns: number;
-  /** The columns of the frame this section's story pours into, as the
+  /** The columns of the frame this section's story is in, as the
    *  engine lays them out: equal columns `frameGutterPt` apart (Word's
    *  `w:cols/@w:space`; unequal widths are laid out equal, with a
    *  diagnostic). Embedded placement gives its frame these. Absent from
@@ -460,7 +460,7 @@ export interface LoweredSection {
   frameGutterPt?: number;
   /** ADR 029 — index into `story.blocks` of this section's first block. */
   firstBlock?: number;
-  /** ADR 029 — the native story (skeleton page) this section pours into.
+  /** ADR 029 — the native story this section is in.
    *  Consecutive sections share one when Word continues the later section on
    *  the same page (continuous / nextColumn). Absent from older lowerings:
    *  every section is its own story. */
@@ -484,7 +484,7 @@ export interface LoweredSectionMasters {
   evenMaster?: string;
 }
 
-/** Doc ADR 611 — a master the skeleton writes, with its header and footer
+/** Doc ADR 611 — a master the engine writes, with its header and footer
  *  frames' stories. */
 export interface LoweredMaster {
   id: string;
@@ -579,7 +579,7 @@ export interface LoweredDoc {
   styles: LoweredStyle[];
   story: LoweredStory;
   section: LoweredSection;
-  /** ADR 029 — every section in order (standalone open pours each into its
+  /** ADR 029 — every section in order (a document opened has each in its
    *  own story). Absent from older lowerings: treat as `[section]`. */
   sections?: LoweredSection[];
   /** ADR 033 — `w:evenAndOddHeaders`: even pages show the `even` pair. */
@@ -591,7 +591,7 @@ export interface LoweredDoc {
   themeFonts?: { major?: string; minor?: string };
   /** Doc ADR 611 — every header and footer part, lowered. */
   headerFooterParts?: LoweredHeaderFooterPart[];
-  /** Doc ADR 611 — the masters the standalone skeleton writes. */
+  /** Doc ADR 611 — the masters of a document opened. */
   masters?: LoweredMaster[];
   /** Doc ADR 611 — the notes referenced from the body. */
   notes?: LoweredNote[];
@@ -603,7 +603,7 @@ export interface LoweredDoc {
   trackChanges?: boolean;
   /** Doc ADR 614 — floating pictures and text boxes placed as page items. */
   pageItems?: LoweredPageItem[];
-  /** Doc ADR 600 — the synthesized styles the pour still applies (and those
+  /** Doc ADR 600 — the synthesized styles still applied (and those
    *  they stand on). Absent: every style is minted. */
   mintedStyles?: string[];
 }
@@ -658,7 +658,7 @@ export interface LoweredWrap {
 }
 
 /** Doc ADR 614 — a float or text box placed as a page item, written into
- *  the standalone skeleton; the bundle pours a text box's story. */
+ *  a document opened. */
 export interface LoweredPageItem {
   id: string;
   host: { kind: "page"; pageId: string } | { kind: "master"; masterId: string };

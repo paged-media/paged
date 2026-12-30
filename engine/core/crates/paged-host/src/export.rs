@@ -49,7 +49,7 @@ pub trait ExportFormatExt: Sized {
     /// The format `out` is written in: the one `asked` for, else the one
     /// its extension names, else `default` for a name without an extension
     /// (`book`, `/dev/stdout`). A name another format's files have is
-    /// refused, asked for or not: `c.docx` never receives a PDF.
+    /// refused, asked for or not: `c.odt` never receives a PDF.
     fn for_output(asked: Option<&str>, out: &Path, default: Self) -> Result<Self>;
 
     /// Refuse to write this format under a name whose extension is another
@@ -313,18 +313,18 @@ mod tests {
             e.to_string()
         };
         assert_eq!(
-            refused(None, "c.docx"),
-            "c.docx cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, not .docx"
+            refused(None, "c.odt"),
+            "c.odt cannot be written: name it .pdf, .idml, .paged, .pptx, .potx, .ppsx, .docx, .docm, not .odt"
         );
         assert!(refused(None, "book.v2").ends_with("not .v2"));
         assert_eq!(
             refused(Some("pdf"), "book.idml"),
             "the format pdf contradicts book.idml: name it .pdf, not .idml"
         );
-        refused(Some("pdf"), "c.docx");
+        refused(Some("pdf"), "c.odt");
         assert_eq!(
-            refused(Some("docx"), "book"),
-            "unsupported format \"docx\" (pdf, idml, paged, pptx, potx, ppsx)"
+            refused(Some("odt"), "book"),
+            "unsupported format \"odt\" (pdf, idml, paged, pptx, potx, ppsx, docx, docm)"
         );
     }
 

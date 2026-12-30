@@ -220,7 +220,7 @@ fn export_document() {
            }
            try { a.export("/out/a.pdf", { profile: "nope" }) } catch (e) { console.log(e.code) }
            try { a.export("/out/a.idml", { tagged: true }) } catch (e) { console.log(e.code) }
-           try { a.export("/out/a.docx") } catch (e) { console.log(e.code) }"#,
+           try { a.export("/out/a.odt") } catch (e) { console.log(e.code) }"#,
     );
     assert_eq!(result.error, None, "{:?}", result.output);
     assert_eq!(

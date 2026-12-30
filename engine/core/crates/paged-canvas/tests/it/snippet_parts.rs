@@ -324,3 +324,71 @@ fn a_part_a_symbol_or_a_parent_page_names_is_not_deleted() {
     m.undo().expect("undo");
     assert!(delete(&mut m, RECORD));
 }
+
+/// Engine ADR 1535: a Word file placed on a page brings the faces it embeds.
+#[test]
+fn a_paste_brings_the_faces_it_carries_and_keeps_the_documents_own() {
+    use paged_scene::snippet::{SnippetPart, SNIPPET_FORMAT};
+    use paged_store::fonts::{parts, CarriedFace};
+    let face = |family: &str, bytes: &'static [u8]| CarriedFace {
+        family: family.into(),
+        style: Some("Regular".into()),
+        bytes: bytes::Bytes::from_static(bytes),
+    };
+    let (mut m, id) = model("faces");
+    m.carry_fonts(&[face("Own", b"own")]).expect("carry");
+    let mut snippet = parse_snippet(&copy(&m, &id)).expect("snippet");
+    snippet.format = SNIPPET_FORMAT.into();
+    let came = parts(&[face("Own", b"another"), face("New", b"new")]);
+    snippet.parts = came
+        .into_iter()
+        .map(|(path, bytes)| SnippetPart {
+            path,
+            bytes: Some(bytes),
+        })
+        .collect();
+    paste(&mut m, serde_json::to_string(&snippet).expect("json"));
+
+    let carried: Vec<(&str, &[u8])> = m
+        .carried_fonts()
+        .iter()
+        .map(|f| (f.family.as_str(), &f.bytes[..]))
+        .collect();
+    assert_eq!(carried, [("Own", &b"own"[..]), ("New", &b"new"[..])]);
+}
+
+/// Engine ADR 1517: the styles of a pasted text come first, as a snippet
+/// without items.
+#[test]
+fn a_snippet_of_styles_alone_gives_the_document_those_it_lacks() {
+    let (mut m, _) = model("styles");
+    let before = m.scene().stories.len();
+    let snippet = serde_json::json!({
+        "format": "paged.snippet/1",
+        "spread": paged_model::Spread::default(),
+        "stories": [],
+        "bounds": [0.0, 0.0, 0.0, 0.0],
+        "resources": { "paragraph_styles": {
+            "ParagraphStyle/Note": paged_model::ParagraphStyleDef::default(),
+        } },
+    });
+    let page_id = PageId(m.pages()[0].self_id.clone());
+    let op = |snippet: String| Mutation::PasteElements {
+        snippet,
+        page_id: page_id.clone(),
+        center: None,
+    };
+    let done = m.apply_mutation(&op(snippet.to_string())).expect("styles");
+    assert!(done.created_id.is_none() && done.minted.is_empty());
+    let has = |m: &CanvasModel| {
+        let styles = &m.scene().styles.paragraph_styles;
+        styles.contains_key("ParagraphStyle/Note")
+    };
+    assert!(has(&m) && m.scene().stories.len() == before);
+    m.undo().expect("undo");
+    assert!(!has(&m));
+
+    let mut empty = snippet;
+    empty["resources"] = serde_json::json!({});
+    assert!(m.apply_mutation(&op(empty.to_string())).is_err());
+}

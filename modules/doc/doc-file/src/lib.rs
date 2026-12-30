@@ -24,7 +24,8 @@
 //! use. [`export`] writes a `.docx` from such a container and nothing else,
 //! whoever edited it, as a targeted patch of the package it came from; a
 //! document that came from no Word file is written as a new one. [`place`]
-//! makes a Word file page items of another document. The editor
+//! makes a Word file page items of another document, [`text_copy`] text at
+//! its caret. The editor
 //! calls both through the wasm surface (`docx-js`), every headless surface
 //! through `paged-host`.
 
@@ -42,5 +43,5 @@ pub use export::{export, is_word, Exported, Format};
 pub use files::{FileFormat, OpenReport};
 pub use open::{embedded_faces, open, Opened, Report};
 pub use parts::WordDocument;
-pub use place::{place, Placed, Report as PlaceReport};
+pub use place::{place, text_copy, Placed, Report as PlaceReport, TextCopy};
 pub use session::DocSession;

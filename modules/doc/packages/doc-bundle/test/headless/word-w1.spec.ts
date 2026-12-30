@@ -45,7 +45,7 @@ import {
 
 requireDocx("doc headless — Word wave 1 UI");
 
-// template-letter.docx as poured into docx_s0:
+// template-letter.docx as set in docx_s0:
 //   0 "Quarterly letter" 0..16 · 1 "Dear «Name»," 17..31 ·
 //   2 "Thank you for your order." 32..57 · 3.. the list and the close.
 const STORY = "docx_s0";

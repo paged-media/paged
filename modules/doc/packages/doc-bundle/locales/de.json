@@ -1,7 +1,4 @@
 {
-  "doc.bundle.cannotApply": "Diese Engine kann {what} nicht anwenden: {reason}",
-  "doc.bundle.cannotChangeColumns": "Diese Editor-Version kann die Spalten nicht innerhalb einer Seite ändern: Jeder Word-Abschnitt, der das tut, beginnt stattdessen eine neue Seite.",
-  "doc.bundle.cannotGrow": "Diese Editor-Version kann keine Seiten hinzufügen, wenn der Text wächst: {refused} von {total} Word-Abschnitt(en) bleiben auf einer Seite, und Text darüber hinaus ist Übersatz. {reason}",
   "doc.bundle.fillMergeFields": "Seriendruckfelder füllen",
   "doc.bundle.fontRefused": "Die eingebettete Schrift „{family}“ ({style}) wurde nicht geladen: {reason}. Text in dieser Schrift wird mit einer Ersatzschrift dargestellt.",
   "doc.bundle.importer": "Word-Dokument (.docx)",
@@ -9,7 +6,6 @@
   "doc.bundle.kindDocument": "Word-Dokument",
   "doc.bundle.kindMergeField": "Seriendruckfeld",
   "doc.bundle.kindRun": "Word-Textabschnitt",
-  "doc.bundle.noModelField": "Das Dokumentmodell hat dafür kein Feld.",
   "doc.bundle.propertiesTitle": "Word-Eigenschaften",
   "doc.bundle.sectionBlock": "Block",
   "doc.bundle.sectionDocument": "Dokument",
@@ -26,7 +22,7 @@
   "doc.outline.goTo": "Zu „{text}“ springen",
   "doc.outline.images": "{count, plural, one {# Bild} other {# Bilder}}",
   "doc.outline.insert": "Word-Dokument einfügen …",
-  "doc.outline.insertTitle": "Eine .docx-Datei auswählen und in dieses Dokument einfügen",
+  "doc.outline.insertTitle": "Eine Word-Datei auswählen und in dieses Dokument einfügen",
   "doc.outline.links": "{count, plural, one {# Link} other {# Links}}",
   "doc.outline.live": "Ihre Änderungen werden beim Exportieren in die .docx-Datei zurückgeschrieben.",
   "doc.outline.noHeadings": "Dieses Dokument hat keine Überschriften.",
@@ -405,5 +401,6 @@
   "doc.bundle.table": "Tabelle",
   "doc.bundle.image": "Bild",
   "doc.bundle.noteReference": "Notenverweis",
-  "doc.word.documentDefaults": "Dokumentstandard"
+  "doc.word.documentDefaults": "Dokumentstandard",
+  "doc.outline.insertStep": "Word-Dokument einfügen"
 }

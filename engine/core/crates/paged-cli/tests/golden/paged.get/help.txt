@@ -7,7 +7,7 @@ Usage: paged get [OPTIONS] <DOC> <TARGET> <PATH>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
   <TARGET>
           An address: `doc`, `rectangle:<id>`, `swatch:<id>`, `layer:<id>`, …

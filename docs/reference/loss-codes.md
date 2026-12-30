@@ -12,9 +12,7 @@ beside it; the meaning here is the code's, for a consumer that words it itself.
 A code is its producer's own vocabulary (an annotation type, a mapper code, an SVG
 construct, a Photoshop effect), so two components may use the same spelling for
 different things: a code is read with its component. A `family` is a code built from
-a value (`entity.<name>`: the DXF entity's name); a `deferral` is the worded reason
-paged.doc's native skeleton leaves a block to the general path, which pours it, so
-nothing is dropped (doc ADR 625).
+a value (`entity.<name>`: the DXF entity's name).
 
 The machine-readable list is [`loss-codes.json`](loss-codes.json).
 `tooling/ci/loss-codes.mjs` (the `repository hygiene` job) fails when the source
@@ -22,7 +20,15 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-370 codes in 26 components.
+350 codes in 27 components.
+
+## doc/doc-file
+
+| Code               | Severity | Meaning                                                                                                                                                                                                                                      |
+| ------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docx.note.place`  | dropped  | A note referenced where the document model holds none: in a header, a footer, a text box, or an endnote in a table; also the endnotes of a Word file placed in another document, whose story is a page of its own. The Word file keeps them. |
+| `docx.save`        | dropped  | A change the Word file could not take on save, in words: the paragraph, table or property it names stays as the file had it.                                                                                                                 |
+| `docx.save.placed` | info     | The Word file written is the one placed in the document, not the document around it.                                                                                                                                                         |
 
 ## doc/docx-lower
 
@@ -32,41 +38,18 @@ keeping every meaning, and a new code fails until its meaning is written.
 
 ## doc/docx-skeleton
 
-| Code                                                                | Severity | Meaning                                                                                                                                                    |
-| ------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `a break's paragraph has other character properties` (deferral)     | info     | The native skeleton defers this block (a break's paragraph has other character properties); the general lowering path pours it, so nothing is dropped.     |
-| `a stack of InDesign effects alone` (deferral)                      | info     | The native skeleton defers this block (a stack of InDesign effects alone); the general lowering path pours it, so nothing is dropped.                      |
-| `an effect parameter is not a finite number` (deferral)             | info     | The native skeleton defers this block (an effect parameter is not a finite number); the general lowering path pours it, so nothing is dropped.             |
-| `an effect with no native form here` (deferral)                     | info     | The native skeleton defers this block (an effect with no native form here); the general lowering path pours it, so nothing is dropped.                     |
-| `an InDesign effect twice in the stack` (deferral)                  | info     | The native skeleton defers this block (an InDesign effect twice in the stack); the general lowering path pours it, so nothing is dropped.                  |
-| `bookmark` (deferral)                                               | info     | The native skeleton defers this block (bookmark); the general lowering path pours it, so nothing is dropped.                                               |
-| `bookmark, note or comment in a text box` (deferral)                | info     | The native skeleton defers this block (bookmark, note or comment in a text box); the general lowering path pours it, so nothing is dropped.                |
-| `break inside a field` (deferral)                                   | info     | The native skeleton defers this block (break inside a field); the general lowering path pours it, so nothing is dropped.                                   |
-| `break inside a paragraph` (deferral)                               | info     | The native skeleton defers this block (break inside a paragraph); the general lowering path pours it, so nothing is dropped.                               |
-| `break inside a table cell's paragraph` (deferral)                  | info     | The native skeleton defers this block (break inside a table cell's paragraph); the general lowering path pours it, so nothing is dropped.                  |
-| `chart` (deferral)                                                  | info     | The native skeleton defers this block (chart); the general lowering path pours it, so nothing is dropped.                                                  |
-| `content control` (deferral)                                        | info     | The native skeleton defers this block (content control); the general lowering path pours it, so nothing is dropped.                                        |
-| `drop cap` (deferral)                                               | info     | The native skeleton defers this block (drop cap); the general lowering path pours it, so nothing is dropped.                                               |
-| `endnote in a table cell` (deferral)                                | info     | The native skeleton defers this block (endnote in a table cell); the general lowering path pours it, so nothing is dropped.                                |
-| `floating objects placed on the page` (deferral)                    | info     | The native skeleton defers this block (floating objects placed on the page); the general lowering path pours it, so nothing is dropped.                    |
-| `line feed in a table cell` (deferral)                              | info     | The native skeleton defers this block (line feed in a table cell); the general lowering path pours it, so nothing is dropped.                              |
-| `link, field or comment` (deferral)                                 | info     | The native skeleton defers this block (link, field or comment); the general lowering path pours it, so nothing is dropped.                                 |
-| `list item` (deferral)                                              | info     | The native skeleton defers this block (list item); the general lowering path pours it, so nothing is dropped.                                              |
-| `note` (deferral)                                                   | info     | The native skeleton defers this block (note); the general lowering path pours it, so nothing is dropped.                                                   |
-| `picture` (deferral)                                                | info     | The native skeleton defers this block (picture); the general lowering path pours it, so nothing is dropped.                                                |
-| `picture look` (deferral)                                           | info     | The native skeleton defers this block (picture look); the general lowering path pours it, so nothing is dropped.                                           |
-| `shape` (deferral)                                                  | info     | The native skeleton defers this block (shape); the general lowering path pours it, so nothing is dropped.                                                  |
-| `SmartArt diagram` (deferral)                                       | info     | The native skeleton defers this block (SmartArt diagram); the general lowering path pours it, so nothing is dropped.                                       |
-| `table cell outside the grid` (deferral)                            | info     | The native skeleton defers this block (table cell outside the grid); the general lowering path pours it, so nothing is dropped.                            |
-| `table cell span outside the grid` (deferral)                       | info     | The native skeleton defers this block (table cell span outside the grid); the general lowering path pours it, so nothing is dropped.                       |
-| `table grid too large` (deferral)                                   | info     | The native skeleton defers this block (table grid too large); the general lowering path pours it, so nothing is dropped.                                   |
-| `table poured as text` (deferral)                                   | info     | The native skeleton defers this block (table poured as text); the general lowering path pours it, so nothing is dropped.                                   |
-| `text box` (deferral)                                               | info     | The native skeleton defers this block (text box); the general lowering path pours it, so nothing is dropped.                                               |
-| `text boxes` (deferral)                                             | info     | The native skeleton defers this block (text boxes); the general lowering path pours it, so nothing is dropped.                                             |
-| `the document has an endnote story` (deferral)                      | info     | The native skeleton defers this block (the document has an endnote story); the general lowering path pours it, so nothing is dropped.                      |
-| `tracked change` (deferral)                                         | info     | The native skeleton defers this block (tracked change); the general lowering path pours it, so nothing is dropped.                                         |
-| `tracked paragraph change` (deferral)                               | info     | The native skeleton defers this block (tracked paragraph change); the general lowering path pours it, so nothing is dropped.                               |
-| `tracked paragraph change on a paragraph a break splits` (deferral) | info     | The native skeleton defers this block (tracked paragraph change on a paragraph a break splits); the general lowering path pours it, so nothing is dropped. |
+| Code                  | Severity     | Meaning                                                                                                                                                                                                                                      |
+| --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docx.aside.bookmark` | dropped      | A bookmark in a header, a footer or a text box, which is not a destination of a cross-reference or a link.                                                                                                                                   |
+| `docx.aside.comment`  | dropped      | A comment in a header, a footer or a text box, which is not shown.                                                                                                                                                                           |
+| `docx.cell.break`     | approximated | A page or column break inside a table cell, which does not break the native table.                                                                                                                                                           |
+| `docx.effect`         | dropped      | An effect with no native form, or one stated twice, which is not drawn.                                                                                                                                                                      |
+| `docx.field.note`     | approximated | A field whose result holds a note reference: kept as its text, not as a live field.                                                                                                                                                          |
+| `docx.note.place`     | dropped      | A note referenced where the document model holds none: in a header, a footer, a text box, or an endnote in a table; also the endnotes of a Word file placed in another document, whose story is a page of its own. The Word file keeps them. |
+| `docx.property`       | info         | A Word property with no counterpart on the text it stands on.                                                                                                                                                                                |
+| `docx.table.cell`     | dropped      | A table cell that lies outside its table's own grid, which is not shown.                                                                                                                                                                     |
+| `docx.table.size`     | dropped      | A table larger than the engine's limit of cells, which is not shown.                                                                                                                                                                         |
+| `docx.theme.color`    | dropped      | A theme colour whose value does not read.                                                                                                                                                                                                    |
 
 ## draw/draw-dxf
 

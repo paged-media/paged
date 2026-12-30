@@ -18,9 +18,9 @@
 
 // Doc ADR 626 — the fonts a Word document embeds reach the document. The
 // fixture embeds Lora (an OFL face, unlocked with its GUID) under a family
-// name no machine has; File ▸ Open hands the face to the host's document-font
-// door once the document is open, the engine then serves the very bytes the
-// file embedded, and the export leaves the font parts byte-identical.
+// name no machine has; the document File ▸ Open makes carries the face
+// (engine ADR 1535), the engine serves the very bytes the file embedded, and
+// the export leaves the font parts byte-identical.
 
 import { afterEach, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -123,7 +123,6 @@ describe.skipIf(!docxPresent)(
         mimeType: DOCX_MIME,
         newDocument: true,
       });
-      expect(h.host.supports("assets.documentFont@1")).toBe(true);
       const fonts = await h.host.document.collection<FontSummary>("fonts");
       const row = fonts.find((f) => f.family === FAMILY);
       expect(row, "the document names the family").toBeDefined();

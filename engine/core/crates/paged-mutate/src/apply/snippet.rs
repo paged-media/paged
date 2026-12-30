@@ -176,7 +176,9 @@ pub fn parse_snippet(json: &str) -> Result<ItemSnippet, OperationError> {
             ),
         ));
     }
-    if snippet.spread.frames_in_order.is_empty() {
+    // Resources alone are what text pasted at a caret brings (engine ADR
+    // 1535): the document takes the styles it lacks, and no item.
+    if snippet.spread.frames_in_order.is_empty() && snippet.resources.is_empty() {
         return Err(refused(
             NodeId::Spread(String::new()),
             "the clipboard holds no page items",

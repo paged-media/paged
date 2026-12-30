@@ -227,9 +227,9 @@ fn exports_pdf_alone_and_beside_the_paged() {
         "{out}"
     );
 
-    let (status, out) = call(s.port, &json!({ "file": s.file, "export": "docx" }));
+    let (status, out) = call(s.port, &json!({ "file": s.file, "export": "odt" }));
     assert_eq!(status, 422, "an unknown export format is refused: {out}");
-    assert!(out["error"].as_str().unwrap().contains("docx"), "{out}");
+    assert!(out["error"].as_str().unwrap().contains("odt"), "{out}");
 }
 
 #[test]

@@ -37,8 +37,8 @@
 //
 // Every read and write goes through the object model (`block.text`,
 // `block.listItems`, `mergeField.value`), so a write is one undo step that
-// changes the .docx, the poured text and the frame's label together, and
-// the engine checks it against the session's role: the poured story's text
+// changes the .docx, the native text and the frame's label together, and
+// the engine checks it against the session's role: the native story's text
 // needs `text.edit` on the frame (the kinds' grant), the label the
 // `document.metadata` every module field has.
 

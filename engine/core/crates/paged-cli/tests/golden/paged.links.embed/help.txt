@@ -7,7 +7,7 @@ Usage: paged links embed [OPTIONS] --out <OUT> <DOC> [LINKS]...
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
   [LINKS]...
           The links, by their frames' addresses

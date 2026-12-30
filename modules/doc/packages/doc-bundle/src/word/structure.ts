@@ -43,7 +43,7 @@ import type {
 import { paragraphAt } from "./word-state.js";
 
 /** What the bundle knows of an open Word document's structure: its
- *  section stories, the masters the skeleton wrote and what each section's
+ *  section stories, its masters and what each section's
  *  pages take. `null` for a document not opened from Word in this
  *  session. */
 export interface WordStructure {
@@ -70,7 +70,7 @@ export interface WordStructure {
 }
 
 /** The structure of a Word document opened as the document, from the
- *  lowering it was poured from and its section stories (the skeleton's
+ *  lowering it was built from and its section stories (the engine's
  *  `docx_p{k}` pages); `null` when it has no masters. */
 export function structureOf(
   ir: LoweredDoc,

@@ -86,6 +86,7 @@ impl DocSession {
             file_name: Some(file.save_name.clone()),
             mid_page_columns: Some(self.options().mid_page_columns),
             table_paragraphs: Some(true),
+            carries_fonts: Some(true),
             ..Label::default()
         };
         let frame = section_frame_id(0);

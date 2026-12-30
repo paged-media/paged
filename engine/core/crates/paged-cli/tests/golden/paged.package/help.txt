@@ -9,7 +9,7 @@ Usage: paged package [OPTIONS] --out <OUT> <DOC>
 
 Arguments:
   <DOC>
-          The document: Paged, IDML or PowerPoint
+          The document: any file Paged opens (`paged --help` lists them)
 
 Options:
   -o, --out <OUT>

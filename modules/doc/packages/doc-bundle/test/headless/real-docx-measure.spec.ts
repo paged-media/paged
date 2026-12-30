@@ -44,7 +44,6 @@ import {
 
 import { docBundle } from "../../src";
 import { DocEngine } from "../../src/engine";
-import { finishStandalone } from "../../src/open";
 import { ENGINE_ANCHOR, docxPresent } from "../conformance/harness";
 
 const DOCS = (process.env.REAL_DOCX ?? "").split(",").filter(Boolean);
@@ -107,13 +106,8 @@ describe.skipIf(DOCS.length === 0 || !docxPresent)(
           const engine = await DocEngine.boot();
           const t0 = Date.now();
           try {
-            engine.loadDocx(bytes);
-            const ir = engine.lowered();
-            await h.load(engine.skeletonPaged(name));
+            await h.load(engine.open(bytes, name).paged);
             h.loadBundle(docBundle);
-            await finishStandalone(h.host, engine, ir, bytes, name, (paged) =>
-              h.load(paged),
-            );
           } finally {
             engine.dispose();
           }

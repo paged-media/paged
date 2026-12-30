@@ -44,14 +44,14 @@
 //     paragraph's text as its first run's, the others emptied (so the first
 //     run's look carries the text); a list's items removed whole or added as
 //     copies of its last item's paragraph (the same list, the same look);
-//   · the poured native text changes in the same batch (deleteRange +
+//   · the native text changes in the same batch (deleteRange +
 //     insertText at the run's place in its story — in a table cell, at its
 //     place in the cell — checked against the live paragraph or cell first:
 //     one edited on the canvas since is refused, not written over);
 //   · the new .docx and its lowering are content-addressed parts, and the
 //     label names them — undo reverts the label to the previous state.
 // No DOCX semantics here: which runs a field spans is the engine's answer,
-// where a run was poured is doc-host-model's.
+// where a run stands is doc-host-model's.
 
 import { WORD_COMMAND } from "./word/commands.js";
 import { STORY_COMMANDS, type StoryCommandResult } from "./story/ids.js";
@@ -92,7 +92,7 @@ import { t } from "@paged-media/strings";
 
 import manifestJson from "../manifest.json" with { type: "json" };
 import { documentHere } from "./document-here.js";
-import { DocEngine } from "./engine.js";
+import { DocEngine, type WordFile } from "./engine.js";
 import { DOC } from "./messages.js";
 import { headingLevel, styleNameById } from "./panels/outline-model.js";
 import { locateTables } from "./tables.js";
@@ -101,6 +101,7 @@ import {
   discoverDocs,
   LABEL_KEY,
   plannedState,
+  readAs,
   readDocBytes,
   readLowered,
   tableLayoutOf,
@@ -391,8 +392,7 @@ async function commitPlans(
     const engine = await DocEngine.boot();
     let saved: Uint8Array;
     try {
-      engine.loadDocx(bytes);
-      engine.setMidPageColumns(plan.state.data.midPageColumns ?? true);
+      engine.loadDocx(bytes, readAs(plan.state));
       let out: { bytes: Uint8Array; skips: string[] };
       try {
         out = engine.saveObjectEdits({
@@ -415,8 +415,7 @@ async function commitPlans(
     const after = await DocEngine.boot();
     let ir: LoweredDoc;
     try {
-      after.loadDocx(saved);
-      after.setMidPageColumns(plan.state.data.midPageColumns ?? true);
+      after.loadDocx(saved, readAs(plan.state));
       ir = after.lowered();
     } finally {
       after.dispose();
@@ -1223,7 +1222,7 @@ function typedCommands(
     name: string,
     bytes: Uint8Array,
   ) => Promise<{ frame: ElementId; story: string | null } | null>,
-  exportBytes: (state: DocState) => Promise<Uint8Array | null>,
+  exportWord: DocObjectModelDeps["exportWord"],
   files: Pick<DocObjectModelDeps, "saveAsDocx" | "pasteRtf"> = {},
 ): TypedCommandContribution[] {
   const cmd = <A>(
@@ -1239,6 +1238,13 @@ function typedCommands(
       if (!stays())
         throw new Error("failed: another document is on screen now");
     };
+  };
+  const written = async (file: Promise<WordFile>) => {
+    const { bytes, fileName } = await file.catch((err: unknown) => {
+      const why = err instanceof Error ? err.message : String(err);
+      throw new Error(`failed: ${why}`, { cause: err });
+    });
+    return { bytes, fileName };
   };
   const docArg = async (ref: string): Promise<DocState> => {
     const unchanged = sameDocument();
@@ -1273,13 +1279,7 @@ function typedCommands(
     cmd<{ document: string }>(
       "media.paged.doc.command.exportDocx",
       async (_ctx, args) => {
-        const state = await docArg(args.document);
-        const bytes = await exportBytes(state);
-        if (!bytes)
-          throw new Error(
-            `failed: ${args.document} has no .docx part to export`,
-          );
-        return { bytes, fileName: state.data.fileName ?? "document.docx" };
+        return written(exportWord(await docArg(args.document)));
       },
     ),
     // Doc ADR 616 — "Save as .docx": the Word document the open document
@@ -1287,16 +1287,13 @@ function typedCommands(
     cmd<Record<string, never>>(
       "media.paged.doc.command.saveAsDocx",
       async () => {
-        const out = await files.saveAsDocx?.();
-        if (!out)
-          throw new Error(
-            "failed: the document has no text this host can read to write as .docx",
-          );
-        return out;
+        if (!files.saveAsDocx)
+          throw new Error("unavailable: this host writes no Word file");
+        return written(files.saveAsDocx());
       },
     ),
-    // Doc ADR 616 — styled paste: RTF (Word's clipboard format) poured at
-    // the caret with its styles. The system clipboard does not carry RTF
+    // Doc ADR 616 — styled paste: RTF (Word's clipboard format) at the
+    // caret with its styles. The system clipboard does not carry RTF
     // to bundles yet (contract C8), so the RTF comes as the argument.
     cmd<{ rtf: string }>(
       "media.paged.doc.command.pasteRtf",
@@ -1432,8 +1429,8 @@ export interface DocObjectModelDeps {
     name: string,
     bytes: Uint8Array,
   ): Promise<{ frame: ElementId; story: string | null } | null>;
-  /** A document's bytes for export: its save-back, or the stored part. */
-  exportBytes(state: DocState): Promise<Uint8Array | null>;
+  /** A placed document as a Word file, with what was edited since. */
+  exportWord(state: DocState): Promise<WordFile>;
   /** Run a Word command by id (the Word chrome, ADR 608); false when the
    *  chrome is not contributed or the id is not a Word command. */
   wordCommand?(id: string): Promise<boolean>;
@@ -1445,8 +1442,8 @@ export interface DocObjectModelDeps {
   ): Promise<ReviewResult | false | undefined>;
   /** Doc ADR 616 — the open document as a .docx (save-back, or a new
    *  package for a document that did not come from Word). */
-  saveAsDocx?(): Promise<{ bytes: Uint8Array; fileName: string } | null>;
-  /** Doc ADR 616 — pour RTF at the caret; the paragraphs inserted. */
+  saveAsDocx?(): Promise<WordFile>;
+  /** Doc ADR 616 — paste RTF at the caret; the paragraphs inserted. */
   pasteRtf?(rtf: string): Promise<number>;
   /** Doc ADR 630 — run a story command by id; false when the id is not
    *  one or the story contribution is not there yet. */
@@ -1466,7 +1463,7 @@ export function createDocObjectModel(
       mergeFieldKind(host),
     ],
     commands: [
-      ...typedCommands(host, deps.place, deps.exportBytes, deps),
+      ...typedCommands(host, deps.place, deps.exportWord, deps),
       ...wordTypedCommands(deps),
       ...reviewTypedCommands(deps),
       ...storyTypedCommands(deps),

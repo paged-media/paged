@@ -356,7 +356,8 @@ fn a_model_makes_a_document_from_nothing_and_exports_it() {
     let export = tools.iter().find(|t| t["name"] == "export_document");
     let formats = &export.unwrap()["inputSchema"]["properties"]["format"]["enum"];
     let images = paged_host::render::ImageFormat::ALL.map(|f| f.name());
-    let all: Vec<&str> = ["pdf", "idml", "paged"].into_iter().chain(images).collect();
+    let documents = paged_host::ExportFormat::ALL.map(|f| f.as_str());
+    let all: Vec<&str> = documents.into_iter().chain(images).collect();
     assert_eq!(*formats, json!(all));
     drop(mcp);
     let _ = std::fs::remove_dir_all(&dir);
