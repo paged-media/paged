@@ -54,6 +54,8 @@ could use any of it.
   passed the registry's check and is no longer promised.
 - `glue/test/fixtures/object-results.json` holds four writes with the picture and the label each gives. The engine's
   test writes it, the bundle's test and the native host's test are held to it byte for byte.
+- The shipped wasm grows by about 0.26 MB to 9.34 MiB (its ceiling is 10); the bundle's TypeScript loses the codec
+  and the canvas operations.
 - `tests/fixtures/stored-layers.json` (a stack with every kind of layer, as stored) is now the engine's own golden of
   the format.
 

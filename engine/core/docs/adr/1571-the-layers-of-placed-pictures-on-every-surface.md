@@ -37,6 +37,8 @@ line and MCP answered `no object kind plugin:media.paged.image/…`.
 - A document edited natively opens in the editor with its layers, and the other way round.
 - A picture that is only linked is placed in the document when one of its layers is written, as in the editor.
 - Listing the images of a document opens each picture, as the editor does.
+- With the actions of ADR 1570, the native `paged` grows by about 1 %: 2.4 MB on Windows (257.1 to 259.6), 0.9 MB
+  in the compressed file a package carries. It links no graphics device.
 - Template fields of the module (`picture`, `adjustmentPreset`, `layerVisibility`) are still filled in the editor.
 
 ## Evidence
