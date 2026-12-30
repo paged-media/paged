@@ -63,6 +63,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { registerCommand } from "../command-registry";
+import { drawOrLog } from "./drawing";
 import { oneBatchFor } from "./batch-handles";
 import { supportsPathOps } from "./path-kinds";
 import { defineMessages } from "@paged-media/strings";
@@ -321,12 +322,7 @@ async function commitEach(
 ): Promise<void> {
   const mutation = oneMutationFor(mutations);
   if (!mutation) return;
-  const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) {
-    host.log.warn(
-      `${commandId} rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-  }
+  await drawOrLog(host, commandId, mutation);
 }
 
 /** Outline Stroke: per element, the element's own stroke attributes
@@ -413,12 +409,7 @@ export async function applySimplifyPath(
     clampCornerAngle(num(payload?.cornerAngle)),
   );
   if (!mutation) return;
-  const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) {
-    host.log.warn(
-      `${SIMPLIFY_PATH_COMMAND_ID} rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-  }
+  await drawOrLog(host, SIMPLIFY_PATH_COMMAND_ID, mutation);
 }
 
 /** The corner angle a payload asks for, clamped to 0–180 (0 = none). */

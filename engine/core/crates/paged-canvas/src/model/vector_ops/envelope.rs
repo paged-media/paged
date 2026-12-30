@@ -220,7 +220,7 @@ impl CanvasModel {
         out
     }
 
-    fn effect_stack(&self, id: &ElementId) -> Vec<EffectEntrySpec> {
+    pub(super) fn effect_stack(&self, id: &ElementId) -> Vec<EffectEntrySpec> {
         let read = self.element_properties(id).map(|p| p.entries);
         let stack = read.into_iter().flatten().find_map(|e| match e.value {
             Some(Value::EffectStack { entries, .. })

@@ -156,7 +156,6 @@ describe("paged.draw commands, no engine — Select Same", () => {
 describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin-draw.select-same]", () => {
   const S = (id: string) => ({ kind: "polygon", id }) as ElementId;
   const R = (id: string) => ({ kind: "rectangle", id }) as ElementId;
-  const env = (data: Record<string, unknown>) => ({ v: 1, data });
   /** How the items are painted, as the engine answers it. */
   const painted = (item: ElementId, look: string, style?: string) => ({
     item,
@@ -199,21 +198,12 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     },
     {
       ...rectEl("polygon", "s1", [0, 80, 10, 90]),
-      meta: env({
-        symbolInstance: { symbol: "sym-1", instance: "si-1", piece: 0 },
-      }),
     },
     {
       ...rectEl("polygon", "s2", [20, 80, 30, 90]),
-      meta: env({
-        symbolInstance: { symbol: "sym-1", instance: "si-2", piece: 0 },
-      }),
     },
     {
       ...rectEl("polygon", "s3", [40, 80, 50, 90]),
-      meta: env({
-        symbolInstance: { symbol: "sym-2", instance: "si-3", piece: 0 },
-      }),
     },
   ];
   const run = async (id: string, selection: ElementId[]) => {
@@ -264,13 +254,9 @@ describe("paged.draw commands, no engine — Select Same, WP6.1 criteria [plugin
     expect(await run("selectSameGraphicStyle", [S("p1")])).toEqual(["p1"]);
   });
 
-  it("Select same symbol instance selects every instance of that symbol", async () => {
+  it("Select same symbol instance keeps the selection of an item that is no instance", async () => {
     covers("command:media.paged.draw.command.selectSameSymbolInstance");
-    expect(await run("selectSameSymbolInstance", [S("s1")])).toEqual([
-      "s1",
-      "s2",
-    ]);
-    expect(await run("selectSameSymbolInstance", [S("p1")])).toEqual(["p1"]);
+    expect(await run("selectSameSymbolInstance", [S("s1")])).toEqual(["s1"]);
   });
 
   it("Select same shape kind matches the element's own kind", async () => {

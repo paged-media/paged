@@ -1,6 +1,7 @@
 # ADR 366 — Brushes and width points are live stroke styles
 
-- **Status:** Accepted 2026-10-31.
+- **Status:** Accepted 2026-10-31. Amended by ADR 383 (2026-12-30): the engine has the brushes,
+  keeps the document's own with the other libraries, and a change of them can be undone.
 - **Scope:** `packages/draw-geometry/src/width-points.ts`; in `packages/draw-bundle/src`
   `commands/brushes.ts`, `panels/brushes-panel.tsx`, `handlers/width.ts`, `handlers/brush.ts`,
   the Width, Paintbrush and Blob Brush options in `tool-options.ts`, the Draw ▸ Stroke rows in

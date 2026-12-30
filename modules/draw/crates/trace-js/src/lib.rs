@@ -42,7 +42,7 @@
 #![allow(clippy::unused_unit)] // wasm-bindgen's generated shims
 
 use paged_color::harmony::{self, Rgb, Rule, Used};
-use paged_trace::{trace_rgba, TraceOptions, MAX_DIMENSION, MAX_PIXELS};
+use paged_trace::{trace_shown, Shown, TraceOptions, MAX_DIMENSION, MAX_PIXELS};
 use serde_json::Value;
 
 /// Puppet Warp and Liquify for the vector tools (`paged-warp`).
@@ -67,30 +67,27 @@ pub fn trace_limits() -> String {
     format!("{{\"maxDimension\":{MAX_DIMENSION},\"maxPixels\":{MAX_PIXELS}}}")
 }
 
-/// Trace an RGBA8 raster. `options_json` is a camelCase
-/// [`TraceOptions`] object (`"{}"` = every documented default).
+/// Traces what a frame shows of an RGBA8 raster: `shown_json` is a
+/// [`paged_trace::Shown`], `options_json` a [`TraceOptions`] (`{}` for every
+/// default). Answers a [`paged_trace::Traced`], as the engine's `traceImage`
+/// takes it (engine ADR 1560), or a sentence that is safe to show.
 ///
-/// Returns the [`paged_trace::TraceResult`] as JSON, or an error string
-/// that is safe to show a user (it names the size that was refused).
-///
-/// **Synchronous and CPU-bound.** The bundle calls this on the thread it
-/// runs on — in the editor, the MAIN thread — so a trace at the cap
-/// stalls the UI for its duration. See `paged_trace`'s module docs.
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = traceRgba))]
-pub fn trace_rgba_json(
+/// **Synchronous and CPU-bound**: up to most of a minute at the cap. The
+/// bundle calls it in a worker when it can.
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen(js_name = traceShown))]
+pub fn trace_shown_json(
     pixels: &[u8],
     width: u32,
     height: u32,
+    shown_json: &str,
     options_json: &str,
 ) -> Result<String, String> {
-    let options: TraceOptions = if options_json.trim().is_empty() {
-        TraceOptions::default()
-    } else {
-        serde_json::from_str(options_json)
-            .map_err(|e| format!("image trace: unreadable options ({e})"))?
-    };
-    let result = trace_rgba(pixels, width, height, options).map_err(|e| e.to_string())?;
-    serde_json::to_string(&result).map_err(|e| format!("image trace: unserialisable result ({e})"))
+    let shown: Shown =
+        serde_json::from_str(shown_json).map_err(|e| format!("image trace: unreadable ({e})"))?;
+    let options: TraceOptions = serde_json::from_str(options_json)
+        .map_err(|e| format!("image trace: unreadable options ({e})"))?;
+    let traced = trace_shown(pixels, [width, height], &shown, options)?;
+    serde_json::to_string(&traced).map_err(|e| format!("image trace: unserialisable result ({e})"))
 }
 
 /// A DXF file read into an SVG document (draw ADR 364): the
@@ -193,51 +190,41 @@ mod tests {
         assert_eq!(json["maxPixels"], MAX_PIXELS);
     }
 
-    #[test]
-    fn an_empty_options_string_means_the_documented_defaults() {
-        let pixels = vec![255u8; 16 * 16 * 4];
-        let out = trace_rgba_json(&pixels, 16, 16, "").unwrap();
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(json["width"], 16);
-        // Defaults are colour mode + ignore_white, so an all-white raster
-        // traces to NOTHING rather than a page-sized white rectangle.
-        assert_eq!(json["regions"].as_array().unwrap().len(), 0);
+    /// A frame of the picture's own size.
+    const WHOLE: &str = r#"{"size":[32,12],"frame":[0,0,12,32]}"#;
+
+    fn bar() -> Vec<u8> {
+        let ink = |i: usize| {
+            let (x, y) = (i % 32, i / 32);
+            (2..30).contains(&x) && (5..8).contains(&y)
+        };
+        let one = |i| if ink(i) { [0, 0, 0, 255] } else { [255; 4] };
+        (0..32 * 12).flat_map(one).collect()
     }
 
     #[test]
     fn a_refusal_crosses_the_boundary_as_an_error_string_never_a_panic() {
-        let err = trace_rgba_json(&[], 9000, 9000, "{}").unwrap_err();
-        assert!(err.contains("9000×9000"), "{err}");
-        let bad = trace_rgba_json(&[], 16, 16, "{ not json }").unwrap_err();
+        let short = trace_shown_json(&[], 32, 12, WHOLE, "{}");
+        assert!(short.is_err());
+        let bad = trace_shown_json(&bar(), 32, 12, WHOLE, "{ not json }").unwrap_err();
         assert!(bad.contains("unreadable options"), "{bad}");
+        assert!(trace_shown_json(&bar(), 32, 12, "{}", "{}").is_err());
     }
 
     #[test]
-    fn options_json_reaches_the_kernel() {
-        // 8×8 black square: bw + ignore_white keeps it, and turning
-        // ignore_white off adds nothing (there is no white).
-        let pixels = [0u8, 0, 0, 255].repeat(8 * 8);
-        let out = trace_rgba_json(&pixels, 8, 8, r#"{"mode":"bw","pathMode":"polygon"}"#).unwrap();
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(json["regions"].as_array().unwrap().len(), 1);
-        assert_eq!(json["regions"][0]["color"][0], 0);
-    }
-
-    #[test]
-    fn a_centreline_trace_crosses_as_strokes() {
-        // A 3 px horizontal bar: one open stroke, no fills.
-        let (w, h) = (32u32, 12u32);
-        let mut pixels = vec![255u8; (w * h * 4) as usize];
-        for y in 5..8 {
-            for x in 2..30 {
-                let i = ((y * w + x) * 4) as usize;
-                pixels[i..i + 3].copy_from_slice(&[0, 0, 0]);
-            }
-        }
-        let out = trace_rgba_json(&pixels, w, h, r#"{"mode":"centerline"}"#).unwrap();
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(json["regions"].as_array().unwrap().len(), 0);
-        assert_eq!(json["strokes"].as_array().unwrap().len(), 1);
-        assert_eq!(json["strokes"][0]["closed"], false);
+    fn options_reach_the_kernel_and_paths_cross_as_json() {
+        let shapes = |options: &str| -> Vec<Value> {
+            let out = trace_shown_json(&bar(), 32, 12, WHOLE, options).unwrap();
+            let json: Value = serde_json::from_str(&out).unwrap();
+            assert_eq!(json["size"], serde_json::json!([32, 12]));
+            json["shapes"].as_array().unwrap().clone()
+        };
+        let filled = shapes(r#"{"mode":"bw","pathMode":"polygon"}"#);
+        assert_eq!(filled.len(), 1);
+        assert_eq!(filled[0]["color"], serde_json::json!([0, 0, 0]));
+        assert!(filled[0].get("width").is_none());
+        let line = shapes(r#"{"mode":"centerline"}"#);
+        assert_eq!((line.len(), &line[0]["open"]), (1, &Value::Bool(true)));
+        assert!(line[0]["width"].as_f64().unwrap() > 1.0);
     }
 }

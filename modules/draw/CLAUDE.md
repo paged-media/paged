@@ -37,13 +37,13 @@ the pen flyout, plus the Curvature/Shape-Builder pro tools; the Pencil is the ho
 Appearance/Dash/Path-Ops/Select-Same/Live-Corners commands, the
 Compound-Path pair (Make / Release), the RECIPES (pattern
 fields, repeats, blends, objects on a path, live paint: see RECIPES below),
-IMAGE TRACE v0,
+IMAGE TRACE (ADR 383),
 GRAPHIC STYLES (a named, LINKED complete appearance, kept by the engine,
 ADR 1559: the library is a `.paged` container part declared in
 `contributes.partTypes`, the link a reference in the element's own
 metadata; a direct edit marks the element OVERRIDDEN without breaking
 the link, and a redefine overwrites it), SYMBOLS (the engine's, see LIVE SYMBOLS
-below; a v0 document is migrated on open), TYPE ON
+below; a v0 document is converted on open), TYPE ON
 A PATH (the protocol-58 row — see the v58 seam note below; opacity masks are the
 host's Transparency panel, PM-0017),
 INTERCHANGE (ADR 364 — and read it before adding a reader: SVG in and out
@@ -95,11 +95,7 @@ in `editor` `apps/canvas/src/commands/object/`, alongside the four
 Arrange verbs the editor never had), and their conformance moved with
 them to `apps/canvas/tests/e2e/object-commands.spec.ts`. Basic object
 operations are what plugins BUILD ON, so exactly one implementation
-ships and it is the host's. What stayed here is what draw's own features
-compose: the wire shapes in `commands/group.ts` (Pattern's re-plan,
-Symbols' instance grouping, Image Trace's contour grouping) and the pure
-`parentGroupOf` walk in `commands/parentage.ts` (Appearance bake,
-Symbols). Do not re-add a plugin-side Group command — `activate.spec.ts`
+ships and it is the host's. Do not re-add a plugin-side Group command — `activate.spec.ts`
 and `headless-conformance.spec.ts` both assert its absence.
 
 **The planar arrangement has ONE seam, and it is no longer an escape
@@ -186,7 +182,7 @@ lists every fill and stroke (editor ADR 312). The kinds `appearance` and
 `appearances` and `graphicStyles`; every write is one operation. What an older
 Draw kept beside an element (a stack in its label, a group drawn from one) is
 converted by the engine's `convertAppearances` as part of opening
-(`commands/appearance-migrate.ts`). Envelope Distort is an effect-stack entry
+(`commands/older-documents.ts`). Envelope Distort is an effect-stack entry
 (`warp`, or the engine's `envelope` mesh), made by the Object ▸ Envelope distort
 rows and bent with the Envelope Mesh tool.
 
@@ -201,17 +197,15 @@ guides are `redefineSymbol { nineSlice }`. The 9-slice mapping is the
 renderer's formula in `vector-geometry/src/nine-slice.ts`, held to Illustrator
 by `test/oracle/nine-slice.spec.ts` (setSymbol9SliceGrid's rectangle is
 read from the art's BOTTOM-LEFT, Y up — the probe's header). A v0 library
-(the second container part) moves onto the engine's store once, on open
-(`commands/symbols-migrate.ts`, one amended undo step), and keeps a
-`migrated` map; the v0 lane itself is gone (built-ins always run on a host
-with the flag).
+(the second container part) is converted by the engine's `convertSymbols` once, on
+open (`commands/older-documents.ts`).
 
 **`.paged` CONTAINER PARTS: there are EIGHT** — graphic styles,
 symbols (v0 documents only), live paint, pattern, repeat, blend
 (`blend.json`), objects-on-path (`objects-on-path.json`) and the perspective
 grids (`perspective-grid.json`, one grid per page: a VIEW setting written off
 the undo stack, ADR 363 — the artwork on a plane carries its own link). The
-engine writes all but the first two; their format is what it was.
+engine writes all of them; their format is what it was.
 
 **ONE UNDO STEP PER COMMAND.** A flow that still composes wire operations here
 names what it creates with `bindCreated` and addresses it as `"$h:<handle>"`.
@@ -220,47 +214,19 @@ handle inside a creating operation's `args` is ignored. A handle resolves in
 every id position: an `ElementId.id`, a bare-string id, a
 `createGroup.memberIds` entry, both ends of `pasteInto`.
 
-A TRACE'S RECORD NAMES NO MINTED ID (ADR 360): a trace's regions carry
-`tracedRegion.of` (the image). A record written before ADR 360 still
-lists its ids and is still read.
+IMAGE TRACE AND BRUSHES ARE OPERATIONS (engine ADRs 1560 and 1561, ADR 383).
+`commands/image-trace.ts` traces in a worker from the lookup `tracePlan` and
+hands the paths to `traceImage`; without a worker the engine traces. A LIVE
+trace runs again inside the edit that changed its picture
+(`commands/image-trace-live.ts`, over `runInStep`); the lookup `imageTraces`
+says which are behind. A record names no minted id (ADR 360): a trace's
+regions name the image.
 
-SYMBOLS RUN ON THE ENGINE (engine ADR 1039): each verb is one wire op,
-one undo step (`commands/symbols-engine.ts`). The re-emitted v0 lane is
-gone; its library and instances survive only as what a document made
-before the engine kept symbols carries, and `symbols-migrate.ts` moves
-them onto the engine on open with the place plan and finish batch of
-`commands/symbols.ts`.
-
-IMAGE TRACE is ONE batch since ADR 360 (the paragraph that used to say
-two was stale), and so is RE-TRACE (WP6.6): the new regions are inserted,
-the previous result's group dissolved and its regions deleted, then the
-new ones finished and grouped, in that order. The old regions are found
-by their `tracedRegion.of` marker, never by an id in the record. A LIVE
-trace re-runs inside the edit that changes its image's link or bytes
-(`commands/image-trace-live.ts`, over `runInStep`, the recipe auto-
-update's step amend); `replaceImageBytes` leaves the `links` row
-unchanged — measured — so the watch also fingerprints a live source's
-bytes.
-
-**"WHAT DID MY BATCH CREATE" HAS ONE SEAM: `commands/minted.ts`.** A
-batch outcome carries ONE `createdId`, so a flow that inserted several
-paths used to read `document.tree()` before and after its batch and diff
-the two — 2–3 whole-document reads per command. The engine's raw
-`mutationApplied` already lists every element a batch minted, in mint
-order (`minted`); plugin-sdk's `host.document.mutate` dropped it before
-0.2.38 (RFI K-15) and carries it on the outcome since.
-`mutateMinting(host, mutation)` answers it off `outcome.minted` (the
-headless host and the editor both carry it, 0 tree reads); the raw-reply
-and tree-diff lanes it kept for older SDKs went in B3b. The write itself
-always goes through `host.document.mutate`: `client.send({ kind: "mutate" })` would skip the
-facade's gates, and the headless host does not fan a `send` reply out, so
-no `onDidChange` listener would hear the write. What `minted` contains is
-measured and pinned in `minted.spec.ts`: one entry per CREATING child in
-batch order, a `createGroup` listed as a group, an element the same batch
-deletes again STILL listed, `createSwatch` not listed, and `handle` named
-on some batches and `null` on others — ORDER is the contract. A flow
-never indexes the list by hand: `bindMinted(minting, batch)` reads the
-batch it sent and answers handle → id, and refuses when the two disagree.
+**WHAT AN OPERATION MADE** is `draw()`'s answer (`commands/drawing.ts`): the
+outcome's `minted` lists every element in the order it was made, an element
+the same operation deletes again included. Write through `draw` or
+`drawOrLog`, never `host.document.mutate` in a command: a typed call throws
+the refusal they note.
 
 **THE `frameTransform` DOOR, and three things measured about it** (the
 §16.3 lane rides it; protocol 60):
@@ -275,17 +241,10 @@ batch it sent and answers handle → id, and refuses when the two disagree.
   `transformBounds(bounds, itemTransform)`. Anything reading `bounds` as
   if it were page space is wrong on any transformed element;
 - N writes in ONE batch is ONE undo step;
-- it is SPREAD space, while the geometry reads are PAGE space on an
-  engine with core's page-space fix (paged-media/core#70, which adds
-  `pageOrigin`) and spread space on the ones before it. Convert through
-  `src/page-origin.ts` — stored = translate(`pageOrigin ?? [0, 0]`) ∘
-  `itemTransform`, right on both — and never write a geometry read's
-  transform as it came. The same holds for `framePath` on a path
-  `insertPath` just made: `insertPath` adds the page origin, `framePath`
-  does not. `test/page-space/` runs every writer against a fake engine in
-  both shapes; `test/headless/page-space.spec.ts` does it through the
-  real one on InDesign's page placement (`PAGED_ENGINE_FROM` for a local
-  build of the other).
+- it is SPREAD space, while the geometry reads are PAGE space: never write a
+  geometry read's transform as it came. The engine's operations take page
+  points. `test/headless/page-space.spec.ts` runs the commands on InDesign's
+  page placement.
 
 **RFI C-23 IS NARROWER THAN "PAGE-KEYED" SUGGESTS, and two plausible
 readings of it are FALSE.** Both were written into `objects-on-path.ts`
@@ -403,20 +362,9 @@ paints nothing), Illustrator's clipping mask. Measured, and asserted in
 - **The Rust half is the EXCEPTION, not the new normal.** `crates/` exists
   because Image Trace's kernel is computer vision, not path algebra, and
   `visioncortex` already is that kernel — and, since ADR 364, because DXF
-  is format I/O over the `dxf` crate (`draw-dxf`, in the same wasm). Path math still belongs in
-  `vector-geometry` — in particular the tracer does NOT decide winding: it
-  reports contours, and `makeCompoundTable` (`mergeCompound` +
-  `orientForNonZeroHoles`) re-winds holes by nesting depth, because the
-  engine fills NON-ZERO. Winding is decided in TS, in
-  `vector-geometry/src/compound.ts`, and nowhere else. There are TWO rules
-  there, for two kinds of contour, and they are NOT interchangeable:
-  nesting depth (even-odd in effect) for traced contours, which have no
-  paint order; PAINT ORDER (`orientByPaintOrder` — the backmost path one
-  way, every other path the other) for Make Compound Path, because that
-  is what Illustrator does — measured, `test/oracle/compound-path.spec.ts`:
-  it stays non-zero and paints a square nested three levels deep SOLID.
-  An SVG's `fill-rule` is no longer re-wound here: the engine carries
-  the rule on the element and its SVG import writes it (ADR 364).
+  is format I/O over the `dxf` crate (`draw-dxf`, in the same wasm). Path math
+  is the engine's (`paged-vector-ops`), winding included; `vector-geometry`
+  has what a gesture needs at every pointer move.
 - **`flo_curves` 0.3 (transitively, via visioncortex) is NOT the version
   the engine had to patch.** Core patches flo_curves 0.8 for a
   non-transitive comparator in `GraphPath::exterior_paths` that aborts

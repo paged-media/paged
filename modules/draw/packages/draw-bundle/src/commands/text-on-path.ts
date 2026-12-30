@@ -123,6 +123,7 @@ import type {
   MutationInput,
 } from "@paged-media/plugin-api";
 
+import { draw } from "./drawing";
 import { stampDrawMetadata } from "./draw-metadata";
 import { linkIndex } from "../link-index";
 import { maskOrPathRefusalReason } from "./refusal";
@@ -610,14 +611,11 @@ export function onTextOnPathStoryChange(listener: () => void): () => void {
 function reportRefusal(
   host: Pick<BundleHost, "log" | "bindings">,
   label: string,
-  error: unknown,
-): string {
-  const reason =
-    maskOrPathRefusalReason(error) ??
-    "the engine refused the text-on-a-path operation";
+  error: string,
+): void {
+  const reason = maskOrPathRefusalReason(error) ?? error;
   host.log.warn(`${label}: ${reason}`);
   publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, reason);
-  return reason;
 }
 
 /**
@@ -658,7 +656,8 @@ export async function applyAttachTextToPath(
   }
   const spec = textPathSpecOf(payload);
   const envelope = await host.document.getMetadata(element).catch(() => null);
-  const outcome = await host.document.mutate(
+  const drawing = await draw(
+    host,
     textOnPathAttachBatchFor({
       element,
       storyId: story.storyId,
@@ -666,8 +665,8 @@ export async function applyAttachTextToPath(
       envelope,
     }),
   );
-  if (!outcome.applied) {
-    reportRefusal(host, label, outcome.error);
+  if (!drawing.done) {
+    reportRefusal(host, label, drawing.why);
     return null;
   }
   publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, null);
@@ -710,11 +709,12 @@ export async function applyDetachTextFromPath(
     return false;
   }
   const envelope = await host.document.getMetadata(element).catch(() => null);
-  const outcome = await host.document.mutate(
+  const drawing = await draw(
+    host,
     textOnPathDetachBatchFor({ element, envelope }),
   );
-  if (!outcome.applied) {
-    reportRefusal(host, label, outcome.error);
+  if (!drawing.done) {
+    reportRefusal(host, label, drawing.why);
     return false;
   }
   publishOnScreen(host, BIND_TEXT_ON_PATH_STATUS, null);

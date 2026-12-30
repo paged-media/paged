@@ -897,6 +897,55 @@
       "summary": "Turn the fills and strokes an older version kept beside items, or drew as items of their own, into the items' own; all of the document when it names none. The editor does this when it opens a document."
     },
     {
+      "name": "paged.traceImage",
+      "params": "(itemId, { settings?, live?, copy?, replaceEdited? }?)",
+      "returns": "string[]",
+      "kind": "write",
+      "summary": "Turn a placed picture into paths on top of it; settings are a preset (default, highFidelityPhoto, lowFidelityPhoto, colors3, colors6, colors16, shadesOfGray, blackAndWhiteLogo, sketchedArt, silhouettes, lineArt, technicalDrawing) and what differs from it. A picture traced before, or a path of the trace, is traced again in place of the old paths, unless copy; paths edited by hand since are replaced only with replaceEdited. paged.lookup({ kind: 'imageTraces', items }) answers what was traced."
+    },
+    {
+      "name": "paged.setTraceLive",
+      "params": "(itemId, live)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Whether the editor traces a traced picture again by itself when the picture changes."
+    },
+    {
+      "name": "paged.convertSymbols",
+      "params": "()",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Turn the symbols an older version kept in a library of its own, and drew as items, into symbols of the document and instances of them. The editor does this when it opens a document."
+    },
+    {
+      "name": "paged.applyBrush",
+      "params": "(itemIds, { brush?, settings? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Draw strokes with a brush of paged.lookup({ kind: 'brushes' }), by its id, with other settings where given; settings alone change the brush the strokes have. For paths, frames, ovals and text frames."
+    },
+    {
+      "name": "paged.removeBrush",
+      "params": "(itemIds)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Draw strokes without their brush again."
+    },
+    {
+      "name": "paged.applyWidthProfile",
+      "params": "(itemIds, { profile?, points? })",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Let strokes swell and thin along their path: a profile of paged.lookup({ kind: 'brushes' }), by its id, or points [where, width], where from 0 to 1 and width as a multiple of the stroke weight. The profile uniform takes it off."
+    },
+    {
+      "name": "paged.saveBrush",
+      "params": "(itemId, { type?, name? }?)",
+      "returns": "bool",
+      "kind": "author",
+      "summary": "Make a brush of the document from the outline of an item: art (stretched along the path), scatter or pattern."
+    },
+    {
       "name": "paged.insertBarcode",
       "params": "(pageId, symbology, data, { quietZone?, width?, height?, center? }?)",
       "returns": "string | null",
@@ -3536,7 +3585,14 @@
     "mergeGraphicStyles",
     "importGraphicStyles",
     "setAppearance",
-    "convertAppearances"
+    "convertAppearances",
+    "traceImage",
+    "setTraceLive",
+    "convertSymbols",
+    "applyBrush",
+    "removeBrush",
+    "applyWidthProfile",
+    "saveBrush"
   ],
   "elements": [
     {

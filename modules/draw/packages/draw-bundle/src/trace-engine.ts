@@ -62,158 +62,54 @@
 // out: `filterSpeckle` cuts the region count 6× and the time by 2 %.
 // A noisy photograph is therefore the pathological input, and 41 s of
 // frozen UI is not acceptable — which is why the DEFAULT trace budget
-// (`maxTracePixels`, below) is 1 MP rather than the kernel's 4 MP
-// refusal cap, and why the command warns before a long one.
+// (`maxTracePixels`) is 1 MP rather than the kernel's 4 MP refusal cap.
 //
-// OFF THE CALLING THREAD — `openTraceSession`, at the foot of this file.
-// The bundle no longer calls `trace()` itself: it opens a SESSION, and a
-// session runs the kernel in a `host.workers` worker whenever the host
-// can spawn one, and on the calling thread only when it cannot. What
-// "cannot" means is spelled out there, because in a host that injects a
-// worker backend but has not been told about THIS bundle's worker module
-// the answer is still "cannot" — and that is the state of the editor
-// until it registers `TRACE_WORKER_MODULE`.
+// OFF THE CALLING THREAD — the sessions at the foot of this file. Image
+// Trace takes a worker's (`workerSession`) and leaves the picture to the
+// engine without one (engine ADR 1560); the `trace` action, which has no
+// document, falls back to the calling thread (`openTraceSession`).
 
-import type { BundleHost, BundleWorker } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  BundleWorker,
+  ShownPicture,
+  TracedPicture,
+  TraceSettings,
+} from "@paged-media/plugin-api";
 import { instantiateWasmBindgen, singleFlight } from "@paged-media/wasm-boot";
 
-/** Trace parameters. Every field is optional; omitted ones take the
- *  documented v0 default (see `TRACE_DEFAULTS`, mirrored from the Rust
- *  `TraceOptions::default`). */
-export interface TraceOptions {
-  /** `"color"` = hierarchical colour clustering (default);
-   *  `"bw"` = one luminance threshold; `"centerline"` = threshold, thin
-   *  and trace the skeleton as OPEN STROKES (line art, WP6.6). */
-  mode?: "color" | "bw" | "centerline";
-  /** `"spline"` = curve-fitted cubics (default); `"polygon"` = corners. */
-  pathMode?: "spline" | "polygon";
-  /** Bits of colour kept when deciding "same colour", 1–8. Default 6. */
-  colorPrecision?: number;
-  /** Clusters smaller than this many PIXELS are dropped. Default 4. */
-  filterSpeckle?: number;
-  /** Colour distance that splits a new layer (|ΔR|+|ΔG|+|ΔB|). Default 16. */
-  layerDifference?: number;
-  /** B&W luminance split, 0–255. Default 128. */
-  bwThreshold?: number;
-  /** Drop the paper. Default true. See the Rust docs — in colour mode it
-   *  is a heuristic (every channel ≥ 250). */
-  ignoreWhite?: boolean;
-  /** Degrees above which a turn stays a corner. Default 60. */
-  cornerThresholdDeg?: number;
-  /** Shortest subdivided segment, px. Default 4. */
-  segmentLength?: number;
-  /** Degrees above which the fitter splices a new curve. Default 45. */
-  spliceThresholdDeg?: number;
-  /** Smoothing iteration ceiling. Default 10. */
-  maxIterations?: number;
-  /** Hard ceiling on emitted regions; the surplus is dropped and
-   *  reported. Default 512. */
-  maxRegions?: number;
-  /** Stacked regions instead of cut-out ones. Default false. */
-  stacked?: boolean;
-  /** Snap the raster to at most this many colours before clustering (a
-   *  deterministic k-means in the kernel). 0 = no target. Default 0. */
-  maxColors?: number;
-  /** Trace in greys (luma first; with `maxColors`, that many levels).
-   *  Default false. */
-  grayscale?: boolean;
-  /**
-   * DECODER-side pixel budget — **not a kernel knob**; `trace()` strips
-   * it before crossing into the wasm, which has never heard of it.
-   *
-   * The placed image is downsampled to at most this many pixels BEFORE
-   * tracing. Default [`DEFAULT_TRACE_PIXELS`] = 1 MP, which keeps the
-   * measured worst case (a noisy photograph) around 6 s rather than the
-   * 41 s a 4 MP one costs — see the module header's table. The kernel's
-   * own `maxPixels` is a REFUSAL four times higher; this is the practical
-   * default under it, and it is clamped to it.
-   *
-   * Raise it deliberately, on artwork you know is flat.
-   */
-  maxTracePixels?: number;
-}
+/** How a picture is traced, by the engine's names (`TraceSettings`, where
+ *  each is described); what is not given has the kernel's default.
+ *  `maxTracePixels` is for whoever reads the picture, not for the kernel. */
+export type TraceOptions = Omit<TraceSettings, "preset">;
+
+export const TRACE_KEYS = [
+  "mode",
+  "pathMode",
+  "colorPrecision",
+  "filterSpeckle",
+  "layerDifference",
+  "bwThreshold",
+  "ignoreWhite",
+  "cornerThresholdDeg",
+  "segmentLength",
+  "spliceThresholdDeg",
+  "maxIterations",
+  "maxRegions",
+  "stacked",
+  "maxColors",
+  "grayscale",
+  "maxTracePixels",
+] as const satisfies readonly (keyof TraceOptions)[];
 
 /** The default DECODE budget: 1 MP. Not the kernel's cap (4 MP, a hard
  *  refusal) — the resolution a trace actually runs at unless the caller
  *  asks for more. Chosen from the measured timings in the module header. */
 export const DEFAULT_TRACE_PIXELS = 1_048_576;
 
-/** The v0 defaults, mirrored from `paged_trace::TraceOptions::default` —
- *  the Rust side is the source of truth and applies them itself; this is
- *  what the UI/logs quote. Pinned against the real engine in the
- *  conformance spec. */
-export const TRACE_DEFAULTS: Required<TraceOptions> = {
-  mode: "color",
-  pathMode: "spline",
-  colorPrecision: 6,
-  filterSpeckle: 4,
-  layerDifference: 16,
-  bwThreshold: 128,
-  ignoreWhite: true,
-  cornerThresholdDeg: 60,
-  segmentLength: 4,
-  spliceThresholdDeg: 45,
-  maxIterations: 10,
-  maxRegions: 512,
-  stacked: false,
-  maxColors: 0,
-  grayscale: false,
-  maxTracePixels: DEFAULT_TRACE_PIXELS,
-};
-
-/** One cubic path point, pixel space — the engine's wire shape. */
-export interface TraceAnchor {
-  anchor: [number, number];
-  left: [number, number];
-  right: [number, number];
-}
-
-/** One closed contour. `area`'s SIGN is the walked winding; the
- *  authoritative hole orientation is applied by vector-geometry's
- *  `orientForNonZeroHoles` on the way to the document. */
-export interface TraceContour {
-  anchors: TraceAnchor[];
-  area: number;
-}
-
-/** One traced region: `contours[0]` is the outer boundary, the rest are
- *  holes. */
-export interface TraceRegion {
-  /** Straight sRGB 0–255. No alpha — a document swatch has none. */
-  color: [number, number, number];
-  /** Cluster area in pixels. */
-  pixels: number;
-  contours: TraceContour[];
-}
-
-/** A completed trace, in PIXEL space (origin top-left, +y down). */
-export interface TraceResult {
-  width: number;
-  height: number;
-  /** Largest first. */
-  regions: TraceRegion[];
-  /** Clusters found before the speckle filter and the region cap. */
-  clusters: number;
-  /** Regions dropped by `maxRegions` — non-zero means INCOMPLETE. */
-  truncated: number;
-  /** Regions dropped by `filterSpeckle`. */
-  speckles: number;
-  /** CENTRELINE strokes, longest first (`mode: "centerline"` only).
-   *  Absent from a kernel that predates them. */
-  strokes?: TraceStroke[];
-  /** The palette the raster was snapped to (`maxColors`). */
-  palette?: [number, number, number][];
-}
-
-/** One traced centreline: an OPEN path (closed for a drawn loop) to
- *  STROKE at `width` pixels — never filled. */
-export interface TraceStroke {
-  anchors: TraceAnchor[];
-  closed: boolean;
-  width: number;
-  color: [number, number, number];
-  pixels: number;
-}
+/** What the kernel found in a picture: paths in the space of its frame, the
+ *  first contour of a filled one its outline and the others holes. */
+export type Traced = Omit<TracedPicture, "of">;
 
 /** The kernel's hard caps. Read FROM the wasm so the decoder's
  *  downsample target and the tracer's refusal threshold cannot drift. */
@@ -242,15 +138,16 @@ export function traceBudget(
 /** The typed facade the bundle codes against. */
 export interface TraceEngine {
   limits(): TraceLimits;
-  /** Synchronous and CPU-bound — see the module header on blocking.
-   *  Throws with the kernel's own message on a refusal (over-cap raster,
-   *  short buffer). */
+  /** What a frame shows of its picture, traced; `pixels` is the picture read
+   *  at any size. Synchronous and CPU-bound — see the module header on
+   *  blocking. Throws with the kernel's own message on a refusal. */
   trace(
     pixels: Uint8Array,
     width: number,
     height: number,
-    options?: TraceOptions,
-  ): TraceResult;
+    shown: ShownPicture,
+    options?: TraceSettings,
+  ): Traced;
   /** `trace`, answered as the kernel's own JSON text. What the worker
    *  posts back: a string crosses a worker boundary as one copy, where
    *  the parsed result would be re-walked node by node on both sides. */
@@ -258,7 +155,8 @@ export interface TraceEngine {
     pixels: Uint8Array,
     width: number,
     height: number,
-    options?: TraceOptions,
+    shown: ShownPicture,
+    options?: TraceSettings,
   ): string;
 }
 
@@ -277,10 +175,11 @@ export interface TraceWasmModule {
   initSync: (init: unknown) => unknown;
   traceInit: () => void;
   traceLimits: () => string;
-  traceRgba: (
+  traceShown: (
     pixels: Uint8Array,
     width: number,
     height: number,
+    shownJson: string,
     optionsJson: string,
   ) => string;
   dxfToSvg: (bytes: Uint8Array) => string;
@@ -349,26 +248,20 @@ export function wrapTraceEngine(mod: TraceWasmModule): TraceEngine {
     pixels,
     width,
     height,
-    options,
+    shown,
+    options = {},
   ) => {
-    // `maxTracePixels` is a DECODER knob; the kernel has never heard of
-    // it, so it is stripped here rather than smuggled across as an
-    // ignored field.
-    let payload = "{}";
-    if (options) {
-      const { maxTracePixels: _decodeOnly, ...kernel } = options;
-      payload = JSON.stringify(kernel);
-    }
-    return mod.traceRgba(pixels, width, height, payload);
+    // Not the kernel's: how it is read, and the name of the set.
+    const { maxTracePixels: _, preset: __, ...kernel } = options;
+    const how = JSON.stringify(kernel);
+    return mod.traceShown(pixels, width, height, JSON.stringify(shown), how);
   };
   return {
     limits() {
       return JSON.parse(mod.traceLimits()) as TraceLimits;
     },
-    trace(pixels, width, height, options) {
-      return JSON.parse(
-        traceJson(pixels, width, height, options),
-      ) as TraceResult;
+    trace(...args) {
+      return JSON.parse(traceJson(...args)) as Traced;
     },
     traceJson,
   };
@@ -460,7 +353,8 @@ export type TraceWorkerRequest =
       byteLength: number;
       width: number;
       height: number;
-      options?: TraceOptions;
+      shown: ShownPicture;
+      options?: TraceSettings;
     };
 
 /** What the worker posts back — exactly one per request. */
@@ -502,6 +396,7 @@ export function answerTraceRequest(
         pixels,
         request.width,
         request.height,
+        request.shown,
         request.options,
       ),
     };
@@ -529,8 +424,9 @@ export interface TraceSession {
     pixels: Uint8Array | Uint8ClampedArray,
     width: number,
     height: number,
-    options?: TraceOptions,
-  ): Promise<TraceResult>;
+    shown: ShownPicture,
+    options?: TraceSettings,
+  ): Promise<Traced>;
   /** End the session: the worker is terminated and anything still
    *  pending is failed. Idempotent. */
   close(): void;
@@ -540,12 +436,13 @@ function callingThreadSession(engine: TraceEngine): TraceSession {
   return {
     thread: "calling",
     limits: async () => engine.limits(),
-    trace: async (pixels, width, height, options) => {
+    trace: async (pixels, width, height, shown, options) => {
       try {
         return engine.trace(
           new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength),
           width,
           height,
+          shown,
           options,
         );
       } catch (err) {
@@ -562,14 +459,12 @@ function callingThreadSession(engine: TraceEngine): TraceSession {
 
 /** A worker session, or `null` with the reason logged (the four cases in
  *  the section header). */
-async function workerSession(
+export async function workerSession(
   host: BundleHost,
-  bootMs: number,
+  bootMs: number = TRACE_WORKER_BOOT_MS,
 ): Promise<TraceSession | null> {
   const why = (reason: string): null => {
-    host.log.info(
-      `image trace: no worker — ${reason} — tracing on the calling thread`,
-    );
+    host.log.info(`image trace: no worker — ${reason}`);
     return null;
   };
   if (!host.supports("workers@1")) {
@@ -654,7 +549,7 @@ async function workerSession(
   return {
     thread: "worker",
     limits: async () => limits,
-    async trace(pixels, width, height, options) {
+    async trace(pixels, width, height, shown, options) {
       const buffer = pixels.buffer;
       // A SharedArrayBuffer cannot be transferred — and need not be: it
       // is shared, not copied.
@@ -667,6 +562,7 @@ async function workerSession(
           byteLength: pixels.byteLength,
           width,
           height,
+          shown,
           options,
         },
         transfer,
@@ -674,7 +570,7 @@ async function workerSession(
       if (!reply.ok) throw new Error(reply.error);
       if (reply.kind !== "trace")
         throw new Error("unexpected answer from the trace worker");
-      return JSON.parse(reply.json) as TraceResult;
+      return JSON.parse(reply.json) as Traced;
     },
     close,
   };
@@ -692,9 +588,6 @@ export async function openTraceSession(
   host: BundleHost,
   options: { bootMs?: number } = {},
 ): Promise<TraceSession> {
-  const session = await workerSession(
-    host,
-    options.bootMs ?? TRACE_WORKER_BOOT_MS,
-  );
+  const session = await workerSession(host, options.bootMs);
   return session ?? callingThreadSession(await bootTraceEngine());
 }

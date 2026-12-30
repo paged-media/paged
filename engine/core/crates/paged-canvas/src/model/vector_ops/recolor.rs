@@ -95,7 +95,7 @@ enum Becomes {
     Rgb(Rgb),
 }
 
-fn hex(rgb: Rgb) -> String {
+pub(super) fn hex(rgb: Rgb) -> String {
     let [r, g, b] = rgb;
     format!("#{r:02X}{g:02X}{b:02X}")
 }
@@ -110,7 +110,7 @@ fn parsed(text: &str) -> Option<Rgb> {
 }
 
 impl CanvasModel {
-    fn shown(&self, swatch: &str) -> Option<(Rgb, String, String)> {
+    pub(super) fn shown(&self, swatch: &str) -> Option<(Rgb, String, String)> {
         let seen = self.color_preview(swatch)?;
         Some((parsed(&seen.rgb_hex)?, seen.name, seen.model.to_lowercase()))
     }
@@ -509,14 +509,9 @@ impl Draft {
     fn spot(&mut self, model: &CanvasModel, rgb: Rgb) -> String {
         let name = hex(rgb);
         let id = format!("Color/Spot{}", &name[1..]);
-        let there = model.scene().palette.colors.contains_key(&id);
-        if !there && !self.inks.contains(&id) {
-            self.inks.push(id.clone());
-            let mut spec = super::swatch_spec(&id, name, "RGB", rgb.map(f32::from).to_vec());
-            spec.model = Some("Spot".to_string());
-            self.ops.push(Mutation::CreateSwatch { spec });
-        }
-        id
+        let mut spec = super::swatch_spec(&id, name, "RGB", rgb.map(f32::from).to_vec());
+        spec.model = Some("Spot".to_string());
+        self.swatch(model, spec)
     }
 }
 

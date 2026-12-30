@@ -354,6 +354,13 @@ mutation_vocabulary! {
     ImportGraphicStyles,
     SetAppearance,
     ConvertAppearances,
+    TraceImage,
+    SetTraceLive,
+    ConvertSymbols,
+    ApplyBrush,
+    RemoveBrush,
+    ApplyWidthProfile,
+    SaveBrush,
 }
 
 #[cfg(feature = "mutations")]

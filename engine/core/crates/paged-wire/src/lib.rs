@@ -37,6 +37,7 @@ pub mod content;
 mod element_id;
 pub use element_id::{ElementId, PageId, TextCellAddr};
 pub mod artwork_ops;
+pub mod brush_ops;
 mod find;
 pub mod item_ops;
 pub mod live_paint_ops;
@@ -46,6 +47,7 @@ mod references;
 mod selection;
 #[cfg(feature = "mutations")]
 pub mod style_ops;
+pub mod trace_ops;
 pub mod vector_ops;
 mod virtual_target;
 mod vocabulary;
@@ -204,16 +206,10 @@ pub enum Mutation {
         #[serde(default)]
         cell: Option<TextCellAddr>,
     },
-    /// v53 — the hyperlink CREATE door: make the story range `[start, end)`
-    /// (contiguous char offsets, the `ApplyStyle` address space) a native
-    /// clickable link to `url`. The model mints the three cross-referencing
-    /// ids a link needs (a `HyperlinkTextSource` tag, a `Hyperlink`, and a
-    /// `HyperlinkURLDestination`) and registers them, so the renderer's
-    /// existing link resolution makes the span clickable. Undoable in one
-    /// step (inverse drops the tag + the two designmap resources). Backs
-    /// paged.doc's `w:hyperlink` runs. v70: with `page`, the link goes to
-    /// that page instead (`url` is then ignored and may be empty): a
-    /// slide's jump to another slide.
+    /// v53 — make the story range `[start, end)` (contiguous char offsets,
+    /// the `ApplyStyle` address space) a link to `url`. v70: with `page`,
+    /// the link goes to that page instead (`url` is then ignored and may be
+    /// empty): a slide's jump to another slide.
     InsertHyperlink {
         story_id: String,
         start: u32,
@@ -479,14 +475,10 @@ pub enum Mutation {
     },
     /// v81 (engine ADR 1308) — relink a placed picture: the graphic frame
     /// `element_id` (a Rectangle / Oval / Polygon) takes `uri` as its link
-    /// source (IDML `LinkResourceURI`; for a picked file, `file:///<name>`),
-    /// and `bytes`, when given, as the new source's contents (embedded,
-    /// for a source the engine cannot read itself). The frame, its
-    /// fitting and the picture's place in it stay; the picture keeps the
-    /// size it had on the page when both sources' pixel sizes are known
-    /// (InDesign's "Preserve image dimensions when relinking"). The old
-    /// source's recorded colour space and ppi are dropped. One undo step.
-    /// Routes to `Operation::RelinkImage`.
+    /// source (for a picked file, `file:///<name>`), and `bytes`, when
+    /// given, as the contents of a source the engine cannot read itself.
+    /// The frame and its fitting stay, and the picture keeps its size on
+    /// the page when both pixel sizes are known.
     RelinkImage {
         element_id: String,
         uri: String,
@@ -781,15 +773,11 @@ pub enum Mutation {
         element_id: ElementId,
         other_id: ElementId,
     },
-    /// v56 (B-18) — InDesign paste-into: nest an existing TOP-LEVEL
-    /// page item inside a container Rectangle / Oval / Polygon. The
-    /// child keeps its document-space geometry (nothing moves on
-    /// canvas) and renders clipped by the container's outline. Rides
-    /// `Operation::PasteInto`; one undo pops the child back to its
-    /// exact stacking slot. Already-nested children and non-container
-    /// hosts are rejected with an honest error. Engine ADR 1010: the
-    /// child may be a group, and a grouped item pastes its outermost
-    /// group in (the reply's op names that group).
+    /// v56 (B-18) — InDesign's paste-into: an item of the page goes into a
+    /// Rectangle, Oval or Polygon. It stays where it is and is clipped by
+    /// the container's outline. An item that is in one already is refused.
+    /// Engine ADR 1010: it may be a group, and a grouped item takes its
+    /// outermost group along (the reply's op names that group).
     PasteInto {
         container_id: ElementId,
         child_id: ElementId,
@@ -819,17 +807,12 @@ pub enum Mutation {
         to: paged_mutate::ZOrderTarget,
     },
     /// v58 (C-28) — Illustrator's **Make Opacity Mask**: the item at
-    /// `mask_id` stops painting on its own and becomes the alpha mask
-    /// of the item at `target_id`. Unlike `PasteInto`'s hard clip the
-    /// coverage is CONTINUOUS, so a black→white gradient fades the
-    /// target out. Both must be Rectangle / Oval / GraphicLine /
-    /// Polygon on the SAME spread; a TextFrame on either side is
-    /// rejected with an honest error (its glyphs are emitted outside
-    /// the mask bracket). `mask_type` defaults to `"luminosity"`
-    /// (Illustrator's default — the artwork's colour drives coverage);
-    /// `"alpha"` reads its opacity instead. `invert` is Illustrator's
-    /// Invert Mask. Rides `Operation::ApplyOpacityMask`; one undo pops
-    /// the artwork back to its exact stacking slot.
+    /// `mask_id` stops painting on its own and becomes the mask of the item
+    /// at `target_id`, so a black to white gradient fades the target out.
+    /// Both are a Rectangle, Oval, GraphicLine or Polygon of one spread; a
+    /// text frame is refused. `mask_type` is `"luminosity"` (the default:
+    /// the artwork's colour drives the coverage) or `"alpha"` (its
+    /// opacity); `invert` is Illustrator's Invert Mask.
     ApplyOpacityMask {
         target_id: ElementId,
         mask_id: ElementId,
@@ -1145,16 +1128,13 @@ pub enum Mutation {
     PathfinderMinusBack {
         element_ids: Vec<ElementId>,
     },
-    /// B-22 (protocol v57) — Shape Builder's click/drag output: ONE
-    /// element built from the selected faces of the arrangement, united.
-    /// `faces` carries the stable ids `RequestPlanarRegions` reported;
-    /// `mode` selects them (`keep`) or every other face (`remove`; with
-    /// no id named, every face — the op then unites its inputs). The
-    /// result is written onto the topmost input covering a selected face
-    /// and every other input is removed: a face outside the selection is
-    /// NOT kept. A Shape Builder that leaves the faces a gesture did not
-    /// cross builds those pieces itself (paged.draw does) and unites only
-    /// the crossed ones here. An unknown id is refused, not ignored.
+    /// B-22 (v57) — one element of the selected faces of the arrangement.
+    /// `faces` has the ids `RequestPlanarRegions` reported; `mode` selects
+    /// them (`keep`) or every other face (`remove`; with no id, every
+    /// face). The result is written onto the topmost input that covers a
+    /// selected face, and every other input goes: a face that is not
+    /// selected is not kept (`buildShapes` keeps it). An unknown id is
+    /// refused.
     PathfinderFaces {
         element_ids: Vec<ElementId>,
         faces: Vec<String>,
@@ -2484,4 +2464,23 @@ pub enum Mutation {
     /// v93 (engine ADR 1559) — The fills and strokes an older version kept
     /// beside items become theirs.
     ConvertAppearances(style_ops::ConvertAppearances),
+    /// v93 (engine ADR 1560) — A placed picture becomes paths on top of it; one
+    /// traced before is traced again.
+    TraceImage(trace_ops::TraceImage),
+    /// v93 (engine ADR 1560) — Whether a traced picture is traced again when it
+    /// changes.
+    SetTraceLive(trace_ops::SetTraceLive),
+    /// v93 (engine ADR 1560) — The symbols an older version drew as items
+    /// become symbols of the document.
+    ConvertSymbols(style_ops::ConvertSymbols),
+    /// v93 (engine ADR 1561) — Strokes are drawn with a brush.
+    ApplyBrush(brush_ops::ApplyBrush),
+    /// v93 (engine ADR 1561) — Strokes are drawn without their brush.
+    RemoveBrush {
+        items: Vec<ElementId>,
+    },
+    /// v93 (engine ADR 1561) — Strokes swell and thin along their path.
+    ApplyWidthProfile(brush_ops::ApplyWidthProfile),
+    /// v93 (engine ADR 1561) — Artwork becomes a brush of the document.
+    SaveBrush(brush_ops::SaveBrush),
 }

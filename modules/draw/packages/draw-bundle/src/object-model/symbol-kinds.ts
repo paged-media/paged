@@ -40,7 +40,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
-import { SYMBOL_REGISTRATIONS, type SymbolInstance } from "../commands/symbols";
+import { SYMBOL_REGISTRATIONS } from "../commands/symbols";
 import {
   engineInstanceIds,
   readEngineSymbols,
@@ -158,7 +158,7 @@ export function makeSymbolInstanceKind(
   host: BundleHost,
 ): ObjectKindContribution & Planner {
   const idOf = (address: string) => localIdOf(address, SYMBOL_INSTANCE_KIND);
-  const find = async (address: string): Promise<SymbolInstance | null> => {
+  const find = async (address: string) => {
     const id = idOf(address);
     if (!id) return null;
     const [state] = await readInstanceStates(host, [
@@ -169,8 +169,7 @@ export function makeSymbolInstanceKind(
     // origin is where its registration point lands.
     return {
       symbol: state.symbol ?? "",
-      instance: id,
-      origin: [state.matrix[4], state.matrix[5]],
+      origin: [state.matrix[4], state.matrix[5]] as [number, number],
       leaves: [state.id],
     };
   };

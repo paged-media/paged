@@ -2413,6 +2413,132 @@
           "summary": null
         },
         {
+          "name": "ConvertSymbols",
+          "kind": "type",
+          "signature": "ConvertSymbols",
+          "summary": null
+        },
+        {
+          "name": "ImageTrace",
+          "kind": "type",
+          "signature": "ImageTrace",
+          "summary": null
+        },
+        {
+          "name": "SetTraceLive",
+          "kind": "type",
+          "signature": "SetTraceLive",
+          "summary": null
+        },
+        {
+          "name": "ShownPicture",
+          "kind": "type",
+          "signature": "ShownPicture",
+          "summary": null
+        },
+        {
+          "name": "TraceImage",
+          "kind": "type",
+          "signature": "TraceImage",
+          "summary": null
+        },
+        {
+          "name": "TraceMode",
+          "kind": "type",
+          "signature": "TraceMode",
+          "summary": null
+        },
+        {
+          "name": "TracePaths",
+          "kind": "type",
+          "signature": "TracePaths",
+          "summary": null
+        },
+        {
+          "name": "TracePlan",
+          "kind": "type",
+          "signature": "TracePlan",
+          "summary": null
+        },
+        {
+          "name": "TracePreset",
+          "kind": "type",
+          "signature": "TracePreset",
+          "summary": null
+        },
+        {
+          "name": "TraceSettings",
+          "kind": "type",
+          "signature": "TraceSettings",
+          "summary": null
+        },
+        {
+          "name": "TracedPicture",
+          "kind": "type",
+          "signature": "TracedPicture",
+          "summary": null
+        },
+        {
+          "name": "TracedShape",
+          "kind": "type",
+          "signature": "TracedShape",
+          "summary": null
+        },
+        {
+          "name": "ApplyBrush",
+          "kind": "type",
+          "signature": "ApplyBrush",
+          "summary": null
+        },
+        {
+          "name": "ApplyWidthProfile",
+          "kind": "type",
+          "signature": "ApplyWidthProfile",
+          "summary": null
+        },
+        {
+          "name": "BrushInfo",
+          "kind": "type",
+          "signature": "BrushInfo",
+          "summary": null
+        },
+        {
+          "name": "BrushLibrary",
+          "kind": "type",
+          "signature": "BrushLibrary",
+          "summary": null
+        },
+        {
+          "name": "BrushOutline",
+          "kind": "type",
+          "signature": "BrushOutline",
+          "summary": null
+        },
+        {
+          "name": "BrushSettings",
+          "kind": "type",
+          "signature": "BrushSettings",
+          "summary": null
+        },
+        {
+          "name": "BrushType",
+          "kind": "type",
+          "signature": "BrushType",
+          "summary": null
+        },
+        {
+          "name": "SaveBrush",
+          "kind": "type",
+          "signature": "SaveBrush",
+          "summary": null
+        },
+        {
+          "name": "WidthProfileInfo",
+          "kind": "type",
+          "signature": "WidthProfileInfo",
+          "summary": null
+        },
+        {
           "name": "BrushSymbols",
           "kind": "type",
           "signature": "BrushSymbols",

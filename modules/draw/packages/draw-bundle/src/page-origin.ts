@@ -16,39 +16,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// PAGE SPACE AND THE STORED MATRIX — the one place this bundle converts
-// between them.
-//
-// The engine's geometry reads (`elementGeometry`, `pathAnchors`, the hit
-// test) answer an item's `itemTransform` in the space of the PAGE it sits
-// on — its bounds through it land in page coordinates, `(0, 0)` at the
-// page's top-left, the space of the pointer and of `insertPath` — and
-// report that page's origin inside its spread as `pageOrigin`. The
-// document stores the transform in SPREAD space, and two writes speak
-// that space: the `frameTransform` property, and `framePath` on a path
-// whose transform is the identity (a path `insertPath` has just made:
-// `insertPath` adds the page origin to the anchors it is given,
-// `framePath` stores its table verbatim). So
-//
-//     stored = translate(pageOrigin) ∘ itemTransform
-//
-// and anything this bundle WRITES from a geometry read goes through that.
-//
-// Engines before core's page-space fix answer `itemTransform` in spread
-// space and send no `pageOrigin`. Reading the origin as `[0, 0]` there
-// makes the same formula exact, so no caller branches on the engine. The
-// two spaces differ only on a page that does not start at its spread's
-// origin: a verso of a facing spread, and every page of an InDesign
-// document (which centres the spread on the spine).
+// A page's place in its spread, and the box items take on their page. The
+// engine answers an item's place in the space of its page and reports that
+// page's origin inside the spread as `pageOrigin`; what this module writes the
+// engine places itself.
 
 import type { ElementGeometryItem } from "@paged-media/plugin-api";
-import {
-  affineTranslate,
-  applyAffine,
-  transformAnchorTable,
-  type Affine,
-  type AnchorTable,
-} from "@paged-media/vector-geometry";
+import { applyAffine } from "@paged-media/vector-geometry";
 
 /** A page's origin inside its spread, `[x, y]` in spread coordinates. */
 export type PageOrigin = readonly [number, number];
@@ -77,36 +51,6 @@ export function pageOriginOf(read: object | null | undefined): PageOrigin {
     Number.isFinite(y)
     ? [x, y]
     : SPREAD_ORIGIN;
-}
-
-/** Whether `o` is the spread's own origin (nothing to convert). */
-export function isSpreadOrigin(o: PageOrigin): boolean {
-  return o[0] === 0 && o[1] === 0;
-}
-
-/** The STORED (spread-space) transform of an item whose geometry read
- *  answered `itemTransform` (page space) on a page at `origin` —
- *  `translate(origin) ∘ itemTransform`, what `frameTransform` writes.
- *  Null stays null at the spread's origin (the identity, unwritten). */
-export function storedTransformOf(
-  itemTransform: Affine | null | undefined,
-  origin: PageOrigin,
-): Affine | null {
-  if (isSpreadOrigin(origin)) return itemTransform ?? null;
-  const m = itemTransform ?? ([1, 0, 0, 1, 0, 0] as const);
-  return [m[0], m[1], m[2], m[3], m[4] + origin[0], m[5] + origin[1]];
-}
-
-/** A PAGE-space table as the anchors `framePath` must store on a path
- *  `insertPath` just made on that page (identity transform, so its
- *  stored anchors are spread coordinates). */
-export function spreadTableOf(
-  table: AnchorTable,
-  origin: PageOrigin,
-): AnchorTable {
-  return isSpreadOrigin(origin)
-    ? table
-    : transformAnchorTable(table, affineTranslate(origin[0], origin[1]));
 }
 
 /** A box on a page: `[top, left, bottom, right]`. */

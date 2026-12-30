@@ -366,6 +366,12 @@ mod tests {
             style_ops::ImportGraphicStyles,
             style_ops::SetAppearance,
             style_ops::ConvertAppearances,
+            trace_ops::TraceImage,
+            trace_ops::SetTraceLive,
+            style_ops::ConvertSymbols,
+            brush_ops::ApplyBrush,
+            brush_ops::ApplyWidthProfile,
+            brush_ops::SaveBrush,
         ];
         if ty.starts_with('{') {
             return ty.to_owned();

@@ -1110,6 +1110,16 @@
 //     `graphicStyles` (each with its look and what follows it, and a file of them).
 //   - Mutations `setAppearance` and `convertAppearances`, and the lookup `appearances` (the fills
 //     and strokes of items, each list the lowest first). Additive.
+//
+// v93 — pictures traced to paths, and the symbols of older versions (engine ADR 1560), riding the
+// v93 bump:
+//   - Mutations `traceImage`, `setTraceLive` and `convertSymbols`. Additive.
+//   - Lookups `imageTraces` (what was traced, and what was edited since) and `tracePlan` (what
+//     `traceImage` would read, for a surface that traces off the document).
+//
+// v93 — brushes and width profiles of strokes (engine ADR 1561), riding the v93 bump:
+//   - Mutations `applyBrush`, `removeBrush`, `applyWidthProfile` and `saveBrush`. Additive.
+//   - Lookup `brushes` (the brushes and width profiles of the program and of the document).
 // v93 — text a selection covers, and one hit of a find (engine ADR 1530), riding the v93 bump:
 //   - Mutation `formatText`: properties on the characters or the paragraphs of a selection, or
 //     on the word a caret touches. `WordBounds.word`.

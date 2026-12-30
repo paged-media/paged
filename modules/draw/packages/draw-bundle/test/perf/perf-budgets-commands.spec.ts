@@ -52,8 +52,6 @@ import {
   setDefaultTimeout,
 } from "bun:test";
 
-import { metadataReadsPerLeaf } from "../engine-reads";
-
 import type {
   BundleHost,
   ElementId,
@@ -63,7 +61,7 @@ import type {
 import {
   applyEditPattern,
   applyFillLivePaintFace,
-  applyImageTracePlan,
+  applyImageTrace,
   applyMakeBlend,
   applyMakeCompoundPath,
   applyMakePattern,
@@ -78,15 +76,10 @@ import {
   applyUpdateBlend,
   applyUpdateObjectsOnPath,
   applyUpdateRepeat,
-  bootTraceEngine,
-  pixelToPageAffine,
   selectSameMatches,
-  symbolInstances,
-  tracePlanFor,
-  TRACE_DEFAULTS,
 } from "../../src";
-import { treeShapeOf } from "../headless/one-batch";
-import { F7_PLACED_IMAGE, ringPixels } from "../fixtures/corpus";
+import { treeShapeOf } from "../headless/undo-marks";
+import { F7_PLACED_IMAGE } from "../fixtures/corpus";
 import {
   BUDGET_TIMEOUT_MS,
   countingHost,
@@ -112,7 +105,7 @@ const NTH = 24;
 
 /** Every leaf of the linked workload. Asserted, then used as a number:
  *  the budgets below that equal it are walks of the whole document. */
-const LEAVES = 1403;
+const LEAVES = 1352;
 
 /** Run `command` against a counting host and report it. */
 async function counted<T>(
@@ -202,14 +195,9 @@ setDefaultTimeout(BUDGET_TIMEOUT_MS);
 
 describe("perf budgets — commands over a busy document", () => {
   let w: Workload;
-  /** Per-leaf `getMetadata` one link walk costs on this engine (RFI
-   *  C-65): 1 before tree rows carried metadata — every "LEAVES" budget
-   *  below as found — and 0 after, when the walk is its one tree read. */
-  let perLeaf: 0 | 1 = 1;
 
   beforeAll(async () => {
     w = await buildLinkedWorkload();
-    perLeaf = await metadataReadsPerLeaf(w.h.host);
   }, 180_000);
   afterAll(() => w?.h.dispose());
 
@@ -224,9 +212,9 @@ describe("perf budgets — commands over a busy document", () => {
       expect(records.records, records.feature).toHaveLength(50);
     }
     expect(await leafIds(w.h)).toHaveLength(LEAVES);
-    // Seven authoring batches place 951 shapes and the fixture brings 2;
-    // the other 450 leaves are what the bundle's commands made of them.
-    expect(w.batches).toBe(7);
+    // Six authoring batches place 950 shapes and the fixture brings 2;
+    // the other 400 leaves are what the bundle's commands made of them.
+    expect(w.batches).toBe(6);
   });
 
   // COVERS: how each feature finds a record's items — the `recipes`
@@ -234,10 +222,9 @@ describe("perf budgets — commands over a busy document", () => {
   // `livePaintLinks` (`live-paint.ts`) and `symbolInstances`
   // (`symbols.ts`) — through the one read-only verb each feature has, so
   // nothing but the finding is counted.
-  type Walked = Exclude<LinkedFeature, "symbols">;
-  /** The one read-only verb each walked feature has. */
+  /** The one read-only verb each feature has. */
   const SELECT: Record<
-    Walked,
+    LinkedFeature,
     (host: BundleHost, id?: string) => Promise<ElementId[]>
   > = {
     blend: (host, id) =>
@@ -312,20 +299,6 @@ describe("perf budgets — commands over a busy document", () => {
         expect(work.reads()).toBe(1);
       },
     );
-
-    it("symbols: enumerating 50 instances reads every leaf", async () => {
-      const { work, result } = await counted(
-        w,
-        "symbols instances",
-        [],
-        (host) => symbolInstances(host, w.linked.symbols!.symbolId),
-      );
-      expect(result).toHaveLength(50);
-      expect(work.count("document.tree")).toBe(1);
-      // TARGET 50 — a read per instance, not per leaf. (An instance is
-      // its own index: the symbol recipe holds definitions only.)
-      expect(work.count("document.getMetadata")).toBe(LEAVES * perLeaf);
-    });
   });
 
   // COVERS: the link index (`src/link-index.ts`) ACROSS commands — the
@@ -379,7 +352,7 @@ describe("perf budgets — commands over a busy document", () => {
       // now ALL of it: a blend between two keys of one colour keeps the
       // key's swatch instead of minting one per step (fixed after the
       // InDesign round trip), so the 150 blend steps match too. Was 1253.
-      expect(result).toHaveLength(1403);
+      expect(result).toHaveLength(1352);
       expect(work.count("document.tree")).toBe(1);
       // Every leaf once, in parallel — each reply carrying the leaf's
       // whole property table, to compare one entry of it. As found:
@@ -414,7 +387,7 @@ describe("perf budgets — commands over a busy document", () => {
     it("the OTHER criteria on an unchanged document read nothing: one pass answers all three", async () => {
       const { host, work } = countingHost(w.h.host);
       const fill = await selectSameMatches(host, w.plain[0]!, "fill");
-      expect(fill).toHaveLength(1403);
+      expect(fill).toHaveLength(1352);
       expect(work.count("document.elementProperties")).toBe(LEAVES);
 
       // Stroke, then stroke weight, then fill again from another
@@ -679,11 +652,9 @@ describe("perf budgets — commands over a busy document", () => {
   });
 });
 
-// COVERS: `applyImageTracePlan` in `commands/image-trace.ts` — the same
-// tree diff, behind the one flow that needs a placed image, so it runs
-// on its own document: the F7 fixture (an inline PNG ring) under the
-// same 500 plain shapes. The plan is a REAL trace of the fixture's own
-// pixels by the built tracer wasm.
+// COVERS: `applyImageTrace` in `commands/image-trace.ts`, the one flow that
+// needs a placed image, so it runs on its own document: the F7 fixture (an
+// inline PNG ring) under the same 500 plain shapes.
 describe("perf budgets — Image Trace over a busy document", () => {
   let w: Workload;
 
@@ -693,47 +664,27 @@ describe("perf budgets — Image Trace over a busy document", () => {
   }, 180_000);
   afterAll(() => w?.h.dispose());
 
-  it("committing a traced ring: the reply says what the two inserts created — no tree read", async () => {
+  it("tracing a ring is one operation and two lookups — no tree read", async () => {
     expect(w.refusals).toEqual([]);
     expect(await leafIds(w.h)).toHaveLength(502);
-
-    const engine = await bootTraceEngine();
-    const size = F7_PLACED_IMAGE.pixels;
     const source = {
       kind: "rectangle",
       id: F7_PLACED_IMAGE.imageId,
     } as ElementId;
-    const plan = tracePlanFor({
-      pageId: F7_PLACED_IMAGE.pageId,
-      source,
-      sourceUri: F7_PLACED_IMAGE.uri,
-      result: engine.trace(ringPixels(size), size, size, {
-        mode: "bw",
-        pathMode: "polygon",
-      }),
-      pixelToPage: pixelToPageAffine(F7_PLACED_IMAGE.bounds, null, size, size)!,
-      scale: 1,
-      sourcePixels: [size, size],
-      options: TRACE_DEFAULTS,
-    });
-
     const { work, undoSteps, result, added, restored } = await countedWrite(
       w,
-      "image trace commit",
-      [],
-      (host) => applyImageTracePlan(host, plan),
+      "image trace",
+      [source],
+      (host) => applyImageTrace(host, { mode: "bw", pathMode: "polygon" }),
     );
-    // One region, two contours: a ring — ONE element once re-merged.
+    // One region of two contours: a ring.
     expect(result).toHaveLength(1);
     expect(added).toEqual(["polygon"]);
-    // ONE batch (DRW-6, ADR 360): the record names no region ids, each
-    // region carries a marker naming its source instead.
-    expect(work.mutations.map((m) => m.op)).toEqual(["batch"]);
+    expect(work.mutations.map((m) => m.op)).toEqual(["traceImage"]);
     expect(undoSteps).toBe(1);
     expect(restored).toBe(true);
-    // What the batch minted comes off the engine's reply. As found: 2 —
-    // the before/after diff (3 when a group has to be found too).
     expect(work.count("document.tree")).toBe(0);
-    expect(work.count("document.getMetadata")).toBe(1);
+    expect(work.count("document.getMetadata")).toBe(0);
+    expect(work.count("document.lookup")).toBe(2);
   });
 });

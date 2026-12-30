@@ -657,9 +657,9 @@
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/brushes.ts",
-      "in": "rewriteStacks",
+      "in": "applyStrokeStyle",
       "kind": "ui",
-      "why": "writes each selected item's stroke stack, one step for the selection"
+      "why": "the panel's brush and width profile, applied together in one undo step"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/envelope.ts",
@@ -679,30 +679,6 @@
       "kind": "core",
       "function": "paged.placeFile",
       "why": "makes the frame and puts the generated picture in it, before it is traced"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
-      "in": "traceBatchFor",
-      "kind": "core",
-      "function": "paged.traceImage",
-      "missing": true,
-      "why": "the whole trace, or a new trace in the old one's place"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
-      "in": "traceFinishBatchFor",
-      "kind": "core",
-      "function": "paged.traceImage",
-      "missing": true,
-      "why": "the regions' fills, record and group"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/image-trace.ts",
-      "in": "traceInsertBatchFor",
-      "kind": "core",
-      "function": "paged.traceImage",
-      "missing": true,
-      "why": "the traced regions as paths"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/join-average.ts",
@@ -739,21 +715,6 @@
       "in": "engineBreakSymbolLinks",
       "kind": "ui",
       "why": "one breakSymbolLink per selected instance"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/symbols-migrate.ts",
-      "in": "migrateSymbolLibrary",
-      "count": 2,
-      "kind": "core",
-      "function": "paged.open",
-      "why": "turns the symbols older files keep in the module's part into engine symbols when the editor opens them. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
-    },
-    {
-      "file": "modules/draw/packages/draw-bundle/src/commands/symbols.ts",
-      "in": "symbolFinishBatchFor",
-      "kind": "core",
-      "function": "paged.open",
-      "why": "paints the pieces of an older file's symbol, for the migration of the symbol library. The engine's loader will do it, so every surface's open migrates (planned, phase 5)"
     },
     {
       "file": "modules/draw/packages/draw-bundle/src/commands/text-on-path.ts",

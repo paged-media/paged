@@ -37,8 +37,13 @@
 // Revert drops them. Options edited and not yet written are marked. The
 // menu row finds this panel as "Vector brushes" too.
 
-import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
-import { WIDTH_PROFILE_PRESETS } from "@paged-media/vector-geometry";
+import type {
+  BrushInfo,
+  BrushLibrary,
+  BrushType,
+  BundleHost,
+  PanelProps,
+} from "@paged-media/plugin-api";
 import {
   About,
   Checkbox,
@@ -58,17 +63,14 @@ import {
   BRUSH_LIBRARIES,
   BRUSH_MESSAGES,
   BRUSH_OPTION_RANGES,
-  BRUSH_TYPES,
-  BUILTIN_BRUSHES,
-  DEFAULT_BRUSH_OPTIONS,
-  documentBrushes,
+  brushLibrary,
+  brushName,
+  brushSettingsOf,
   newBrushFromSelection,
   readStroke,
   removeBrush,
   takesStrokeStyle,
-  type BrushDef,
   type BrushOptions,
-  type BrushType,
 } from "../commands/brushes";
 import { widthProfilePreview } from "../commands/width-profile-preview";
 import { NumberRow, PanelIntro } from "./panel-parts";
@@ -147,7 +149,7 @@ const OPTIONS_OF: Record<
   bristle: ["scalePct", "bristles", "bristleThicknessPct", "seed"],
 };
 
-/** The width profile library's names (vector-geometry's presets). */
+/** The names of the program's width profiles. */
 const PROFILE_NAMES: Record<string, string> = defineMessages(
   "draw.widthProfiles",
   {
@@ -186,16 +188,10 @@ interface Current {
 function currentOf(stack: readonly Record<string, unknown>[]): Current | null {
   const e = stack.find((x) => x.kind === "brush");
   if (!e) return null;
-  const type = (
-    BRUSH_TYPES.includes(e.brushType as BrushType) ? e.brushType : "art"
-  ) as BrushType;
-  const options = { ...DEFAULT_BRUSH_OPTIONS };
-  for (const k of Object.keys(options) as (keyof BrushOptions)[]) {
-    const v = e[k];
-    if (typeof v === typeof options[k])
-      (options as Record<string, unknown>)[k] = v;
-  }
-  return { type, options };
+  return {
+    type: e.brushType as BrushType,
+    options: brushSettingsOf(e) as BrushOptions,
+  };
 }
 
 export function makeBrushesPanel(host: BundleHost): {
@@ -206,7 +202,9 @@ export function makeBrushesPanel(host: BundleHost): {
   const Component: React.FC<PanelProps> = () => {
     const s = useStrings();
     const [library, setLibrary] = React.useState("basic");
-    const [docBrushes, setDocBrushes] = React.useState<BrushDef[]>([]);
+    const [{ brushes, widthProfiles }, setThere] = React.useState<BrushLibrary>(
+      { brushes: [], widthProfiles: [] },
+    );
     const [current, setCurrent] = React.useState<Current | null>(null);
     const [edit, setEdit] = React.useState<BrushOptions | null>(null);
     const [newType, setNewType] = React.useState<BrushType>("art");
@@ -223,11 +221,11 @@ export function makeBrushesPanel(host: BundleHost): {
     } | null>(null);
 
     const reload = usePanelReload(host, "brushes", async ({ live }) => {
-      const brushes = await documentBrushes(host);
+      const there = await brushLibrary(host);
       const id = host.selection.get().find(takesStrokeStyle);
       const read = id ? await readStroke(host, id) : null;
       if (!live()) return;
-      setDocBrushes(brushes);
+      setThere(there);
       const cur = read ? currentOf(read.stack) : null;
       setCurrent(cur);
       setHasTarget(id !== undefined);
@@ -239,31 +237,24 @@ export function makeBrushesPanel(host: BundleHost): {
     });
     const { refusal, run } = useActionFeedback(host, reload, "draw panel");
 
-    const shown =
-      library === "document"
-        ? docBrushes
-        : BUILTIN_BRUSHES.filter((b) => b.library === library);
-    const name = (b: BrushDef) =>
-      b.library === "document" ? b.name : s.t(b.name);
-    const allShown = [...BUILTIN_BRUSHES, ...docBrushes];
-    const pendingDef = allShown.find((b) => b.id === pendingBrush) ?? null;
+    const shown = brushes.filter((b) => b.library === library);
+    const name = (b: BrushInfo) => s.t(brushName(b));
+    const pendingDef = brushes.find((b) => b.id === pendingBrush) ?? null;
     /** The brush the options form edits: the pending one, else the
      *  stroke's own. */
     const formType: BrushType | null =
       pendingDef?.type ?? current?.type ?? null;
     const formOptions: BrushOptions | null =
-      edit ??
-      (pendingDef ? { ...DEFAULT_BRUSH_OPTIONS, ...pendingDef.options } : null);
+      edit ?? (pendingDef ? (pendingDef.settings as BrushOptions) : null);
 
     const audition = (brush: string) => {
       if (!hasTarget) return;
-      const def = allShown.find((b) => b.id === brush);
+      const def = brushes.find((b) => b.id === brush);
       setPendingBrush(brush);
-      if (!optionsDirty && def)
-        setEdit({ ...DEFAULT_BRUSH_OPTIONS, ...def.options });
+      if (!optionsDirty && def) setEdit(def.settings as BrushOptions);
     };
     const profileName = (id: string) => {
-      const p = WIDTH_PROFILE_PRESETS.find((w) => w.id === id);
+      const p = widthProfiles.find((w) => w.id === id);
       return PROFILE_NAMES[id] ? s.t(PROFILE_NAMES[id]!) : (p?.name ?? id);
     };
     const pendingParts = [
@@ -298,13 +289,14 @@ export function makeBrushesPanel(host: BundleHost): {
     };
     // The pending width profile, drawn on the selected path.
     React.useEffect(() => {
-      if (!target || !pendingProfile) return;
+      const profile = widthProfiles.find((w) => w.id === pendingProfile);
+      if (!target || !profile) return;
       const layer = host.overlay.layer();
       let live = true;
       void widthProfilePreview(
         host,
         { kind: target.kind, id: target.id } as never,
-        pendingProfile,
+        profile.points,
       ).then((shapes) => {
         if (live) layer.set(shapes);
       });
@@ -312,7 +304,7 @@ export function makeBrushesPanel(host: BundleHost): {
         live = false;
         layer.dispose();
       };
-    }, [target, pendingProfile]);
+    }, [target, pendingProfile, widthProfiles]);
 
     const enterCommits = (e: React.KeyboardEvent) => {
       if (e.key !== "Enter") return;
@@ -447,7 +439,7 @@ export function makeBrushesPanel(host: BundleHost): {
 
         <div className="pg-row pg-panel-heading">{s.t(M.widthProfiles)}</div>
         <ChoiceGroup label={s.t(M.profileList)} data-draw-width-profiles>
-          {WIDTH_PROFILE_PRESETS.map((p) => (
+          {widthProfiles.map((p) => (
             <ChoiceRow
               key={p.id}
               checked={pendingProfile === p.id}

@@ -24,7 +24,7 @@
 //! item may stand on another page of it, or beside its pages.
 
 use paged_geom::affine64::{invert, multiply, Affine64, IDENTITY};
-use paged_model::{FrameRef, Spread};
+use paged_model::{ColorEntry, FrameRef, Spread};
 use paged_mutate::operation::{PathAnchorSpec, PathPieceSpec};
 use paged_mutate::{PropertyPath, SwatchSpec, Value};
 use paged_vector_ops::path::{box_through, Box4};
@@ -618,6 +618,8 @@ struct Draft {
     name: &'static str,
     made: usize,
     inks: Vec<String>,
+    /// The swatch each wanted colour came to.
+    colors: HashMap<String, String>,
 }
 
 impl Draft {
@@ -627,6 +629,7 @@ impl Draft {
             name,
             made: 0,
             inks: Vec::new(),
+            colors: HashMap::new(),
         }
     }
 
@@ -709,38 +712,62 @@ impl Draft {
         let [r, g, b] = rgb.map(|v| v as u8);
         let hex = format!("{r:02X}{g:02X}{b:02X}");
         let value = rgb.map(|v| v as f32).to_vec();
-        self.swatch(model, &hex, format!("#{hex}"), "RGB", value)
+        let id = format!("Color/{hex}");
+        self.swatch(model, swatch_spec(&id, format!("#{hex}"), "RGB", value))
     }
 
     /// The swatch of these process colours, in percent, named by them.
     fn process(&mut self, model: &CanvasModel, cmyk: [f32; 4]) -> String {
         let [c, m, y, k] = cmyk;
         let name = format!("C={c} M={m} Y={y} K={k}");
-        let id = format!("C{c}M{m}Y{y}K{k}");
-        self.swatch(model, &id, name, "CMYK", cmyk.to_vec())
+        let id = format!("Color/C{c}M{m}Y{y}K{k}");
+        self.swatch(model, swatch_spec(&id, name, "CMYK", cmyk.to_vec()))
     }
 
-    /// The swatch with this name, made when the document has none.
-    fn swatch(
-        &mut self,
-        model: &CanvasModel,
-        id: &str,
-        name: String,
-        space: &str,
-        value: Vec<f32>,
-    ) -> String {
-        let mut colors = model.scene().palette.colors.values();
-        let same = |n: &Option<String>| n.as_ref().is_some_and(|n| n.eq_ignore_ascii_case(&name));
-        if let Some(there) = colors.find(|c| same(&c.name)) {
-            return there.self_id.clone();
+    /// The swatch of the document with the name or the id of `spec` and its
+    /// colour, made when there is none. A name or an id that stands for
+    /// another colour by now gets a number.
+    fn swatch(&mut self, model: &CanvasModel, mut spec: SwatchSpec) -> String {
+        let (wanted, name) = (
+            spec.self_id.take().unwrap_or_default(),
+            spec.name.take().unwrap_or_default(),
+        );
+        if let Some(id) = self.colors.get(&wanted) {
+            return id.clone();
         }
-        let id = format!("Color/{id}");
-        if !self.inks.contains(&id) {
-            self.inks.push(id.clone());
-            self.ops.push(Mutation::CreateSwatch {
-                spec: swatch_spec(&id, name, space, value),
-            });
-        }
+        let there = &model.scene().palette.colors;
+        let kind = spec.model.as_deref().unwrap_or("Process");
+        let near = |(a, b): (&f32, &f32)| (a - b).abs() < 0.01;
+        let same = |c: &ColorEntry| {
+            c.space.as_attr() == spec.space
+                && c.model.as_attr() == kind
+                && c.value.len() == spec.value.len()
+                && c.value.iter().zip(&spec.value).all(near)
+                && c.tint.is_none()
+                && c.alpha.is_none()
+        };
+        let (mut id, mut called) = (wanted.clone(), name.clone());
+        let mut n = 1;
+        let id = loop {
+            let is = |c: &&ColorEntry| {
+                let own = c.name.as_deref();
+                c.self_id == id || own.is_some_and(|own| own.eq_ignore_ascii_case(&called))
+            };
+            let mut taken: Vec<&ColorEntry> = there.values().filter(is).collect();
+            if taken.is_empty() {
+                spec.self_id = Some(id.clone());
+                spec.name = Some(called);
+                self.ops.push(Mutation::CreateSwatch { spec });
+                break id;
+            }
+            taken.sort_by(|a, b| a.self_id.cmp(&b.self_id));
+            if let Some(found) = taken.into_iter().find(|c| same(c)) {
+                break found.self_id.clone();
+            }
+            n += 1;
+            (id, called) = (format!("{wanted}-{n}"), format!("{name} {n}"));
+        };
+        self.colors.insert(wanted, id.clone());
         id
     }
 }

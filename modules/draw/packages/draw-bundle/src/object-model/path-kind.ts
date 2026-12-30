@@ -49,7 +49,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { formatAddress, parseAddress } from "@paged-media/plugin-sdk";
-import { framePathMutationFor } from "../commands/compound-path";
+import { framePathMutationFor } from "../commands/path-rewrite";
 import { fromWrite, kindBatch, type Planner } from "./plan";
 import {
   ANCHOR,

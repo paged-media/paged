@@ -28,11 +28,10 @@
 // DOWNSAMPLING. The tracer's caps are hard refusals, so an over-cap photo
 // is shrunk by the engine as it decodes (`maxDimension`), to the size
 // `decodeSizeFor` picks inside BOTH caps; the factor is reported on
-// `scale`.
+// `scale`. This is the `trace` action's, which has a file and no document:
+// for a placed picture the engine says what to read (`tracePlan`).
 //
-// A host without the door (an older editor, the headless harness) gets an
-// honest refusal rather than a stub; the trace pipeline itself is driven
-// there from synthetic pixels instead.
+// A host without the door gets an honest refusal rather than a stub.
 
 import type { BundleHost } from "@paged-media/plugin-api";
 
@@ -108,62 +107,35 @@ export function decodeSizeFor(
 }
 
 /**
- * Decode `bytes` (an original placed file) to RGBA8 through the engine,
- * DOWNSAMPLED to fit `limits` when needed. `natural` is the file's pixel
- * size when the caller knows it (a placed image does), which spares a
- * second decode of an over-cap file. With it, `side` (the longest side to
- * decode at) is taken instead of the one `limits` give the whole file: a
- * caller that crops afterwards fits the crop, not the file. Rejects — never returns a stub — when
- * the host has no decoder or the engine refuses the bytes.
+ * Decode `bytes` (an original file) to RGBA8 through the engine, DOWNSAMPLED
+ * to fit `limits` when needed. Rejects — never returns a stub — when the host
+ * has no decoder or the engine refuses the bytes.
  */
 export async function decodeRasterBytes(
   host: BundleHost,
   bytes: Uint8Array,
   limits: TraceLimits,
-  natural?: { width: number; height: number },
-  side?: number,
 ): Promise<DecodedRaster> {
   if (!rasterDecoderAvailable(host)) {
     throw new Error(RASTER_DECODER_UNAVAILABLE);
   }
-  const decode = (maxDimension?: number) =>
-    host.assets.decodeImage!(
-      bytes,
-      maxDimension !== undefined ? { maxDimension } : undefined,
-    );
-  const refused = () =>
-    new Error(
-      "the engine could not decode this placed image — its bytes are not " +
-        "an image format the document can place",
-    );
-  const fit = (w: number, h: number) => {
-    const t = decodeSizeFor(w, h, limits);
-    return t.scale < 1 ? Math.max(t.width, t.height) : undefined;
-  };
-  let sourceWidth: number;
-  let sourceHeight: number;
-  let image;
-  if (natural && natural.width > 0 && natural.height > 0) {
-    sourceWidth = natural.width;
-    sourceHeight = natural.height;
-    image = await decode(
-      side === undefined
-        ? fit(sourceWidth, sourceHeight)
-        : side < Math.max(sourceWidth, sourceHeight)
-          ? side
-          : undefined,
-    );
-  } else {
-    // Unknown size: decode inside the edge cap, then shrink further when
-    // the area cap still binds.
-    image = await decode(limits.maxDimension);
-    if (!image) throw refused();
-    sourceWidth = image.width;
-    sourceHeight = image.height;
-    const again = fit(image.width, image.height);
-    if (again !== undefined) image = await decode(again);
+  const decode = (maxDimension: number) =>
+    host.assets.decodeImage!(bytes, { maxDimension });
+  // Its size is not known: decode inside the edge cap, then shrink further
+  // when the area cap still binds.
+  let image = await decode(limits.maxDimension);
+  const whole = image;
+  if (whole) {
+    const t = decodeSizeFor(whole.width, whole.height, limits);
+    if (t.scale < 1) image = await decode(Math.max(t.width, t.height));
   }
-  if (!image) throw refused();
+  if (!image || !whole) {
+    throw new Error(
+      "the engine could not decode this image — its bytes are not an image " +
+        "format the document can place",
+    );
+  }
+  const { width: sourceWidth, height: sourceHeight } = whole;
   return {
     width: image.width,
     height: image.height,

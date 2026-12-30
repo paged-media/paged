@@ -52,7 +52,7 @@ import {
   applyPlaceSymbolInstance,
   applyRedefineSymbol,
   applyResetSymbolTransform,
-  type SymbolDefinition,
+  type SymbolRegistration,
 } from "../commands/symbols";
 import {
   applyReplaceSymbol,
@@ -201,14 +201,13 @@ const nameStyle: React.CSSProperties = {
  *  instances follow it. Pure — exported so the conformance spec pins the
  *  wording without a DOM. */
 export function symbolRowLabel(
-  symbol: SymbolDefinition,
+  registration: SymbolRegistration,
+  pieces: number,
   instances: number,
-  pieceCount?: number,
 ): string {
-  const pieces = pieceCount ?? symbol.pieces.length;
   return t(M.rowLabel, {
     pieces,
-    registration: tokenLabel(symbol.registration).toLowerCase(),
+    registration: tokenLabel(registration).toLowerCase(),
     instances,
   });
 }
@@ -532,17 +531,7 @@ export function makeSymbolsPanel(host: BundleHost): {
                   {thumb(row)}
                   <span
                     style={nameStyle}
-                    title={symbolRowLabel(
-                      {
-                        id: row.id,
-                        name: row.name,
-                        registration: "center",
-                        origin: [0, 0],
-                        pieces: [],
-                      },
-                      instances,
-                      row.itemCount,
-                    )}
+                    title={symbolRowLabel("center", row.itemCount, instances)}
                   >
                     {row.name}
                     <span style={{ ...mutedStyle, display: "block" }}>

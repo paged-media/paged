@@ -23,7 +23,8 @@
 import type { BundleHost } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-type Read = "meta" | "tree" | "pathAnchors" | "planarRegions" | "mutate";
+type Read =
+  "meta" | "tree" | "pathAnchors" | "planarRegions" | "lookup" | "mutate";
 
 /** The bundle's host kept on the document on screen now. */
 export const keptHost = (h: HeadlessHost): BundleHost =>

@@ -62,8 +62,9 @@ import {
   openTraceSession,
   traceBudget,
   DEFAULT_TRACE_PIXELS,
+  TRACE_KEYS,
+  type Traced,
   type TraceOptions,
-  type TraceResult,
 } from "./trace-engine";
 
 const PREFIX = "media.paged.draw/";
@@ -73,37 +74,12 @@ export const DRAW_ACTION_IDS = {
   recolor: `${PREFIX}recolor`,
 } as const;
 
-/** The trace parameters an action takes (the kernel's own, by name). */
-const TRACE_KEYS = [
-  "mode",
-  "pathMode",
-  "colorPrecision",
-  "filterSpeckle",
-  "layerDifference",
-  "bwThreshold",
-  "ignoreWhite",
-  "cornerThresholdDeg",
-  "segmentLength",
-  "spliceThresholdDeg",
-  "maxIterations",
-  "maxRegions",
-  "stacked",
-  "maxColors",
-  "grayscale",
-  "maxTracePixels",
-] as const satisfies readonly (keyof TraceOptions)[];
-
 function assetOf(input: unknown, id: string): ActionAsset {
   const a = input as Partial<ActionAsset> | null;
   if (!a || !(a.bytes instanceof Uint8Array))
     throw new Error(`${id}: the input is not an asset ({ bytes, mediaType })`);
   return { bytes: a.bytes, mediaType: a.mediaType ?? "" };
 }
-
-const scaled = (p: readonly [number, number], k: number): [number, number] => [
-  p[0] * k,
-  p[1] * k,
-];
 
 /** One traced path: its contours and its one paint. */
 export interface TracedPath {
@@ -115,47 +91,35 @@ export interface TracedPath {
   strokeWidth?: number;
 }
 
-/** A trace result as paths, in the SOURCE picture's pixels (`k` undoes
- *  the decoder's downsample). Each region is one even-odd path — its outer
- *  boundary and its holes; each centreline one stroked open path. */
-export function traceShapes(result: TraceResult, k = 1): TracedPath[] {
-  const shapes: TracedPath[] = [];
-  for (const region of result.regions) {
+/** What was traced as paths: a region is one even-odd path, its outer
+ *  boundary and its holes; a centreline one stroked path. */
+export function traceShapes(traced: Traced): TracedPath[] {
+  return traced.shapes.map(({ color, contours, width, open }) => {
     const anchors: AnchorTable["anchors"][number][] = [];
     const subpathStarts: number[] = [];
-    for (const contour of region.contours) {
-      if (contour.anchors.length === 0) continue;
+    for (const contour of contours) {
       subpathStarts.push(anchors.length);
-      for (const a of contour.anchors)
-        anchors.push({
-          anchor: scaled(a.anchor, k),
-          left: scaled(a.left, k),
-          right: scaled(a.right, k),
-        });
+      for (let i = 0; i < contour.length; i += 6) {
+        const [ax, ay, lx, ly, rx, ry] = contour.slice(i, i + 6) as [
+          number,
+          number,
+          number,
+          number,
+          number,
+          number,
+        ];
+        anchors.push({ anchor: [ax, ay], left: [lx, ly], right: [rx, ry] });
+      }
     }
-    if (anchors.length === 0) continue;
-    shapes.push({
-      anchors: { anchors, subpathStarts },
-      fill: rgbToHex(region.color),
-    });
-  }
-  for (const stroke of result.strokes ?? []) {
-    if (stroke.anchors.length === 0) continue;
-    shapes.push({
-      anchors: {
-        anchors: stroke.anchors.map((a) => ({
-          anchor: scaled(a.anchor, k),
-          left: scaled(a.left, k),
-          right: scaled(a.right, k),
-        })),
-        subpathStarts: [0],
-        subpathOpen: [!stroke.closed],
-      },
-      stroke: rgbToHex(stroke.color),
-      strokeWidth: stroke.width * k,
-    });
-  }
-  return shapes;
+    const table = { anchors, subpathStarts };
+    const paint = rgbToHex(color);
+    if (width === undefined) return { anchors: table, fill: paint };
+    return {
+      anchors: { ...table, subpathOpen: [open ?? false] },
+      stroke: paint,
+      strokeWidth: width,
+    };
+  });
 }
 
 /** A trace's SVG document, `width` × `height` pixels. The trace's own
@@ -284,18 +248,20 @@ export function drawActions(host: BundleHost): ActionDefinition[] {
               );
             },
           );
-          const result = await session.trace(
-            raster.data,
-            raster.width,
-            raster.height,
+          // Traced across the file's own size, however small it was read.
+          const { sourceWidth, sourceHeight, data, width, height } = raster;
+          const traced = await session.trace(
+            data,
+            width,
+            height,
+            {
+              size: [sourceWidth, sourceHeight],
+              frame: [0, 0, sourceHeight, sourceWidth],
+            },
             options,
           );
           return svgAsset(
-            traceSvg(
-              traceShapes(result, 1 / raster.scale),
-              raster.sourceWidth,
-              raster.sourceHeight,
-            ),
+            traceSvg(traceShapes(traced), sourceWidth, sourceHeight),
           );
         } finally {
           session.close();

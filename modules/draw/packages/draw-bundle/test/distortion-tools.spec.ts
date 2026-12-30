@@ -26,7 +26,12 @@
 import { describe, expect, it } from "bun:test";
 
 import type { ElementId } from "@paged-media/plugin-api";
-import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
+import {
+  covers,
+  gestures,
+  type GestureDsl,
+  waitFor,
+} from "@paged-media/test-kit";
 
 import { rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
 import { gridReply } from "./recipe-records";
@@ -93,10 +98,11 @@ describe("the Liquify tools through the gesture DSL [plugin-draw.distortion-tool
     const { r, g } = rig([A]);
     await arm(r, g, `${T}.${tool}`);
     await slowDrag(g, from, to);
-    await g.settle();
-    expect(r.sent()).toMatchObject([
-      { op: "liquifyPaths", args: { items: [A], kind: tool } },
-    ]);
+    await waitFor(() =>
+      expect(r.sent()).toMatchObject([
+        { op: "liquifyPaths", args: { items: [A], kind: tool } },
+      ]),
+    );
     await escapeSendsNothing(`${T}.${tool}`, [A], from, to);
   };
 

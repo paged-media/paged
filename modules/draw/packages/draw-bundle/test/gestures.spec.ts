@@ -41,6 +41,7 @@ import {
 } from "@paged-media/test-kit";
 
 import { drawBundle } from "../src";
+import { isOlderDrawConversion } from "./older-conversion";
 import { recipesReply } from "./recipe-records";
 
 const PATH = { kind: "polygon", id: "p1" } as ElementId;
@@ -84,7 +85,7 @@ function drawHarness(options: FakeEditorOptions = {}) {
 
 /** What was sent, without the conversion of older documents on open. */
 const sentBy = (fake: ReturnType<typeof createFakeEditor>) => () =>
-  fake.mutations().filter((m) => m.op !== "convertAppearances");
+  fake.mutations().filter((m) => !isOlderDrawConversion(m));
 
 describe("paged.draw tools through the gesture DSL", () => {
   it("Add Anchor: a click on a segment of the path inserts ONE anchor there (one batch) @level:gesture", async () => {

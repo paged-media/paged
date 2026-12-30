@@ -28,6 +28,7 @@ import type {
 import { defineMessages } from "@paged-media/strings";
 
 import { hostHere } from "../open-document";
+import { refused } from "./drawing";
 import { supportsPathOps } from "./path-ops";
 import {
   asked,
@@ -206,7 +207,7 @@ export async function applyReplaceBlendSpine(
     return applyUpdateBlend(host, p, label);
   const blend = await recipeFor(host, "blend", p.blendId);
   if (!blend) {
-    host.log.warn(`${label}: make a blend first`);
+    refused(host, label, "make a blend first");
     return [];
   }
   const owned = new Set(
@@ -238,7 +239,7 @@ async function toggle(
   const p = payloadOf(payload);
   const blend = await recipeFor(host, "blend", p.blendId);
   if (!blend) {
-    host.log.warn(`${label}: make a blend first`);
+    refused(host, label, "make a blend first");
     return [];
   }
   const now = blend.blend?.[setting] ?? false;

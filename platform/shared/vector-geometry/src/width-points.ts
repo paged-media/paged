@@ -20,8 +20,8 @@
 // as data: a list of `[t, width]`, `t` the arc-length fraction along each
 // contour (0 its start, 1 its end), `width` the stroke's width there as a
 // multiple of its weight. The engine draws it (the `widthProfile` stroke
-// style); this module is what the Width tool and the profile library
-// compute it with, and the overlay preview draws it.
+// style) and has the library of profiles; this module is what the Width
+// tool moves its points with, and the overlay preview draws it.
 //
 // The easing between two points is the engine's (`WidthProfileParams::
 // factor_at`, smoothstep), so the preview and the drawn band agree.
@@ -187,70 +187,3 @@ export function widthOutlinePolyline(
   }
   return [...left, ...right.reverse(), left[0]!];
 }
-
-/** A width profile of the library: an id, an English name, its points. */
-export interface WidthProfilePreset {
-  id: string;
-  name: string;
-  points: readonly WidthPoint[];
-}
-
-/** The width profile library: Illustrator's uniform stroke and six
- *  profiles of the same family (a lens, tapers, a bulge, a pinch). */
-export const WIDTH_PROFILE_PRESETS: readonly WidthProfilePreset[] = [
-  { id: "uniform", name: "Uniform", points: [] },
-  {
-    id: "lens",
-    name: "Lens",
-    points: [
-      [0, 0],
-      [0.5, 1],
-      [1, 0],
-    ],
-  },
-  {
-    id: "taperEnd",
-    name: "Taper to the end",
-    points: [
-      [0, 1],
-      [1, 0],
-    ],
-  },
-  {
-    id: "taperStart",
-    name: "Taper from the start",
-    points: [
-      [0, 0],
-      [1, 1],
-    ],
-  },
-  {
-    id: "bulge",
-    name: "Bulge",
-    points: [
-      [0, 0.5],
-      [0.5, 1.5],
-      [1, 0.5],
-    ],
-  },
-  {
-    id: "pinch",
-    name: "Pinch",
-    points: [
-      [0, 1],
-      [0.5, 0.2],
-      [1, 1],
-    ],
-  },
-  {
-    id: "teardrop",
-    name: "Teardrop",
-    points: [
-      [0, 0],
-      [0.25, 1],
-      [1, 0],
-    ],
-  },
-];
-
-export const WIDTH_PROFILE_IDS = WIDTH_PROFILE_PRESETS.map((p) => p.id);

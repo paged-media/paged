@@ -198,7 +198,7 @@ below or beside `paged-geom`). The IDML
 renderer); the f64 affine (`[f64;6]`: slide-resolve, pptx-export's `geom`, `dml-geom::live`, `slide-native`, draw-dxf) is `paged_geom::affine64`, product, point map and the inverse (one singularity rule, `|det| < 1e-12`), bit-identical and tested against each old copy (single-owner rule `affine-product`). The f32 inverse's arithmetic is `paged_geom::affine::invert_if` (`paged-mutate`, `idml-export`, `paged-canvas` hit test, `paged-compose`'s `Transform::inverse`); each caller keeps its own singularity test (`|det| < 1e-9`, `< 1e-12`, zero or non-finite), since unifying them would change which matrices invert (single-owner rule `affine-inverse`). Open: `slide-native`'s pattern-tile inverse, which solves the translation in another arrangement (not bit-identical, so left). The `Affine` of
 `paged-svg` and `Transform` of `paged-compose` keep their types but their product and point map call
 `paged_geom::affine`.
-Drawing operations (partial, 2026-12-30; engine ADR 1550, draw ADR 379): cutting, erasing, joining,
+Drawing operations (done, 2026-12-30; engine ADR 1550, draw ADR 379): cutting, erasing, joining,
 reshaping and compound paths and the Shape Builder's plan are `paged-vector-ops`, reached as wire
 operations and script functions; paged.draw sends them and keeps gestures, handles and panels.
 Repeats, patterns, blends and objects on a path (engine ADR 1551, draw ADR 380) are made, updated and
@@ -209,9 +209,14 @@ Liquify and Puppet Warp, the Symbolism tools, recolouring and graphic styles (en
 draw ADR 382) are operations the same way. The colour rules of recolouring are `paged_color::harmony`, for
 documents and for an SVG file; the harmony wheel angles are also in `vector-geometry` `color-harmony.ts`,
 for the Color Guide.
+Image Trace is `paged-trace` under the operation `traceImage` (engine ADR 1560, draw ADR 383); the module's
+worker runs the same kernel and hands its paths in. Brushes and width profiles are the operations of engine
+ADR 1561, their library is the lookup `brushes`.
 `modules/draw/docs/engine-operations.md` lists every command, tool and object kind with who does the
-work. Open: the rows marked "module" there.
-Brush and along-path (done, 2026-11-12): draw has no TypeScript brush: `commands/brushes.ts` writes the `brush` and `widthProfile` entries and `paged_vector_fx::stroke_style` draws them (the panel has no preview of its own). The arc-length walk, `vector-geometry`'s `along-path` (`measureAnchorRun`, `pointAtFraction`, `distributeAlongPath`), stays TypeScript for the Width tool's preview on a drag (the recipes measure in `paged-vector-ops::along` since 2026-12-30), and it is pinned to `paged_geom::trim` (`run_length`, `point_along`) by the same engine-written fixture, to 2e-3 of a run's length (it flattens into 24 chords per segment). Width and envelope (2026-11-11): the
+work. `paged-host` `modules/draw.rs` answers the module's typed commands and objects without an editor (draw
+ADR 384); the ones only an editor runs, with the reason, are in
+`engine/core/docs/reference/module-commands.json`.
+Brush and along-path (done, 2026-11-12): draw has no TypeScript brush: the operation `applyBrush` writes the `brush` and `widthProfile` entries (since 2026-12-30) and `paged_vector_fx::stroke_style` draws them (the panel has no preview of its own). The arc-length walk, `vector-geometry`'s `along-path` (`measureAnchorRun`, `pointAtFraction`, `distributeAlongPath`), stays TypeScript for the Width tool's preview on a drag (the recipes measure in `paged-vector-ops::along` since 2026-12-30), and it is pinned to `paged_geom::trim` (`run_length`, `point_along`) by the same engine-written fixture, to 2e-3 of a run's length (it flattens into 24 chords per segment). Width and envelope (2026-11-11): the
 Width and Envelope Mesh tools preview in TypeScript (a pointer move cannot wait for the engine), so
 `vector-geometry`'s `widthFactorAt`, `normalizeWidthPoints` and `envelopePoint` are preview twins pinned to
 `paged_model` `WidthProfileParams` and `paged_vector_fx::envelope::envelope_point` by one engine-written

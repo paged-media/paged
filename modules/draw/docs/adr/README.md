@@ -46,6 +46,8 @@ their status says so.
 | [380](380-recipes-are-made-and-updated-by-the-engine.md) | Repeats, patterns, blends and objects on a path are made, updated and released by the engine | Accepted 2026-12-30 |
 | [381](381-live-paint-over-the-engine.md) | Live paint, envelopes and perspective send the engine's operations and read its lookups | Accepted 2026-12-30 |
 | [382](382-shapes-brushes-styles-and-colour-over-the-engine.md) | Shapes, brushes, distortion, symbols, graphic styles and recolouring send the engine's operations | Accepted 2026-12-30 |
+| [383](383-image-trace-and-brushes-over-the-engine.md) | Image Trace, brushes and width profiles send the engine's operations; the worker stays for the time tracing takes | Accepted 2026-12-30 |
+| [384](384-drawing-without-the-editor.md) | The module's typed commands and objects are answered natively, without an editor | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

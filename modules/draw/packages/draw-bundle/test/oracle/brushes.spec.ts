@@ -37,10 +37,9 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
-import type { ElementId } from "@paged-media/plugin-api";
+import type { ElementId, MutationInput } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { brushEntryFor, stackMutationFor } from "../../src/commands/brushes";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
 import { openOracleHost, pathsOf } from "./engine";
 import { loadOracle, type OraclePath, type Vec2 } from "./oracle";
@@ -118,10 +117,28 @@ describe("oracle — Illustrator's art brush vs the engine's (engine ADR 1053)",
       for (const a of p.anchors)
         nodes.push([...frame(a.anchor), ...frame(a.left), ...frame(a.right)]);
     }
-    const entry = brushEntryFor({
-      type: "art",
-      options: { scalePct: height * 100 },
-      art: { nodes, starts, closed },
+    const brushed = (elementId: ElementId): MutationInput => ({
+      op: "setElementProperty",
+      args: {
+        elementId,
+        path: "frameEffectStack",
+        value: {
+          type: "effectStack",
+          value: {
+            entries: [
+              {
+                kind: "brush",
+                enabled: true,
+                brushType: "art",
+                scalePct: height * 100,
+                artNodes: nodes,
+                artStarts: starts,
+                artClosed: closed,
+              },
+            ],
+          },
+        },
+      },
     });
     for (const c of FIXTURE.cases.slice(1)) {
       const len = c.parameters.length;
@@ -166,7 +183,7 @@ describe("oracle — Illustrator's art brush vs the engine's (engine ADR 1053)",
           },
         });
         const id = inserted.createdId as ElementId;
-        await apply(stackMutationFor(id, [entry]));
+        await apply(brushed(id));
         await apply({ op: "expandAppearance", args: { elementId: id } });
         const got = anchorsOf(await pathsOf(h, id));
         const want = anchorsOf(c.measured.paths);

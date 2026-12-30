@@ -16,8 +16,7 @@ ones. Pure path math over one vocabulary, `AnchorTriple` (anchor plus two handle
 `AnchorTable` (anchors plus contour boundaries): polyline simplification, Bézier split and
 closest-point, handle derivation, a smooth fit through points, affine helpers, arc-length
 placement (`along-path.ts`), brush and
-width profiles, parametric shapes, contour re-winding for compound paths (`compound.ts`),
-and an SVG reader and writer with its own XML scanner (`svg-doc.ts`, `svg-path.ts`,
+width profiles, parametric shapes, and an SVG reader and writer with its own XML scanner (`svg-doc.ts`, `svg-path.ts`,
 `svg-arc.ts`, `svg-shapes.ts`, `svg-color.ts`).
 
 **`packages/vector-tools`** — private. Eleven tool modules that take page-local points and
@@ -37,8 +36,9 @@ and the loader for the trace wasm (`trace-engine.ts`).
 **`paged-trace`** (an engine crate, engine ADR 1560) — the image-trace kernel: RGBA pixels in, regions of cubic contours
 out, over the `visioncortex` crate. No wasm-bindgen dependency.
 
-**`crates/trace-js`** — the wasm-bindgen surface over `paged-trace`: three exported functions,
-`traceInit`, `traceLimits` and `traceRgba`, with options and results as JSON strings.
+**`crates/trace-js`** — the module's wasm: `paged-trace` for the trace worker (`traceShown`, `traceLimits`),
+`paged-warp` for the previews of Liquify and Puppet Warp, `draw-dxf`, and the colours of an SVG file. Options
+and results are JSON strings.
 
 ```
  vector-geometry     imports nothing
@@ -120,7 +120,7 @@ the six region pathfinder commands each send an engine operation; the bundle bui
 reports a refusal. The brushes send the pen's line as one operation, `paintStroke` or
 `eraseStroke`, and so do the Liquify and Symbolism tools
 ([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)). The
-Width tool applies a variable-width outline to an existing open path. The Shape Builder and the
+Width tool sends `applyWidthProfile`, or outlines an open path at the widths drawn. The Shape Builder and the
 Live Paint bucket read the regions of the paths through
 `host.document.planarRegions`; `handlers/planar-regions.ts` is the one place that calls it,
 caches the answer per gesture, and maps between page space and the raw path space the
@@ -130,25 +130,15 @@ and so do the Knife (`cutPath`), the erasers and the joining tools
 geometry is used for what a gesture needs synchronously. See
 [ADR 353](adr/353-path-algebra-runs-in-the-engine.md).
 
-**Page space and the stored transform.** The geometry reads answer an item's transform in
-the space of the page it sits on, with the page's origin in its spread beside it
-(`pageOrigin`, from core's page-space geometry; an older engine answers in spread space and
-reports none). The document stores the transform in spread space, and two writes speak it:
-the `frameTransform` property, and `framePath` on a path `insertPath` has just made
-(`insertPath` adds the page's origin, `framePath` stores its table as given).
-`src/page-origin.ts` holds the one conversion, stored = translate(`pageOrigin`) ∘
-`itemTransform`, with an absent origin read as `[0, 0]` — exact on both engines. A new path that `framePath`
-re-tables gets the origin added. The two spaces differ only on a page that does
-not start at its spread's origin: a verso, and every page of an InDesign document. A GROUP's
-stored transform is relative to the group holding it (spread space only at the top level), so
-the host's Reflect writes a nested group's in its parent's frame (`G ∘ E⁻¹ ∘ R ∘ E`, which is
-`F⁻¹ ∘ R ∘ F ∘ G` with `F = E ∘ G⁻¹`).
+**Page space and the stored transform.** The geometry reads answer an item's transform in the space of
+the page it sits on, with the page's origin in its spread beside it (`pageOrigin`). The document stores
+the transform in spread space. The engine's operations take points on the page and convert them
+themselves, so nothing here writes a transform it read.
 
-**Appearance.** Extra fills and strokes are a stack in the element's metadata; the front
-fill and stroke are written to the frame's own paint. "Bake" lowers the stack to a group:
-the source frame stays as the carrier of the metadata, with its own paint cleared, and one
-path per paint is inserted (fills, then strokes) and grouped with it. "Release" is the
-inverse. See [ADR 354](adr/354-multi-paint-bakes-to-a-group.md).
+**Appearance.** Fills, strokes and effects of an object are the engine's (engine ADR 1043). The kinds
+`appearance` and `graphicStyle` read the lookups `appearances` and `graphicStyles` and write with one
+operation ([ADR 382](adr/382-shapes-brushes-styles-and-colour-over-the-engine.md)). What an older Draw
+kept beside an object is converted by the engine as part of opening (`commands/older-documents.ts`).
 
 **Recipes.** Live paint, pattern fields, repeats, blends and objects on a path have no
 object in the document model. Each is a recipe stored with the document plus ordinary page
@@ -160,14 +150,14 @@ automatic update (`commands/recipe-auto-update.ts`, engine ADR 1004) runs the en
 the step (`commands/recipe-steps.ts`), so the automatic update does not place them a second
 time. See ADRs [380](adr/380-recipes-are-made-and-updated-by-the-engine.md) and [ADR 356](adr/356-live-constructs-are-recipes.md).
 
-**Image trace.** `commands/image-trace.ts` fetches the placed image's original bytes with
-`host.assets.getPlacedImage`, has the engine decode them through `host.assets.decodeImage`
-(`io/raster-decode.ts`, extensions ADR 1105) at no more than 1,048,576 pixels by
-default, and calls `traceRgba` synchronously on the calling thread. The kernel refuses
-rasters above 4096 px on a side or 4,194,304 pixels. Each region's contours are merged and
-re-wound by `makeCompoundTable` in `vector-geometry`. Two mutations follow: one creates the
-colour swatches and inserts every contour, the second merges contours, deletes the
-surplus, sets fills, stamps a record on the image frame and groups the result.
+**Image trace.** `commands/image-trace.ts` asks the lookup `tracePlan` which part of the picture is read and
+how finely, traces it in a host worker with the kernel of `crates/trace-js`, and sends the paths with the
+operation `traceImage`. Where the host has no worker or no picture decoder the operation traces by itself.
+See [ADR 383](adr/383-image-trace-and-brushes-over-the-engine.md).
+
+**Without the editor.** The engine's native host answers the typed commands and object kinds of the
+manifest with the same operations (`paged-host` `modules/draw.rs`,
+[ADR 384](adr/384-drawing-without-the-editor.md)).
 
 **SVG.** The importer parses the file with the reader in `vector-geometry` and inserts one
 path per contour into the open document. Solid colours become swatches and reach each new

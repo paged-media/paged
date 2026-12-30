@@ -64,7 +64,7 @@ import {
   HANDLE_PREFIX,
 } from "./batch-handles";
 import { applyImageTrace } from "./image-trace";
-import { mutateMinting } from "./minted";
+import { draw } from "./drawing";
 import {
   artworkColors,
   hexOf,
@@ -309,7 +309,7 @@ export async function textToVectorByImage(
   const { side, page } = await frameSideFor(host, pageId);
   const left = (page[0] - side) / 2;
   const top = (page[1] - side) / 2;
-  const placed = await mutateMinting(
+  const placed = await draw(
     host,
     batchMutationFor([
       {
@@ -327,13 +327,9 @@ export async function textToVectorByImage(
       },
     ]),
   );
-  if (!placed.outcome.applied) {
-    return refused(
-      host,
-      `the picture could not be placed: ${JSON.stringify(placed.outcome.error)}`,
-    );
-  }
-  const created = placed.minted[0]?.element;
+  if (!placed.done)
+    return refused(host, `the picture could not be placed: ${placed.why}`);
+  const created = placed.made[0];
   if (!created) return refused(host, "the placed picture was not reported");
   await host.selection.set([created]);
   const traced = await applyImageTrace(host, tracePayload);

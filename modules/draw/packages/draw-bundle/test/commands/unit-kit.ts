@@ -58,6 +58,7 @@ import {
 } from "@paged-media/test-kit";
 
 import { drawBundle, setRecipeAutoUpdate } from "../../src";
+import { isOlderDrawConversion } from "../older-conversion";
 
 export const META_KEY = "x-paged:media.paged.draw";
 const STATS = { hits: 0, misses: 0, len: 0, capacity: 0, rebuildMs: 0 };
@@ -128,6 +129,7 @@ const NOTHING_THERE: Record<string, unknown> = {
   graphicStyles: { styles: [] },
   appearances: [],
   artworkColors: { colors: [] },
+  imageTraces: [],
 };
 
 const key = (id: ElementId) => `${id.kind}:${String(id.id)}`;
@@ -675,14 +677,14 @@ export function unitRig(
     });
   }
   setRecipeAutoUpdate(host, false);
-  // The conversion of older appearances on open (draw ADR 367) is background
+  // The conversion of older artwork on open (draw ADRs 365, 367) is background
   // work too. Off here; its own specs run it on the engine
-  // (test/headless/appearance.spec.ts).
+  // (test/headless/older-documents.spec.ts and appearance.spec.ts).
   {
     const doc = host.document;
     const mutate = doc.mutate.bind(doc);
     (doc as { mutate: typeof doc.mutate }).mutate = (mutation, opts) =>
-      (mutation as { op?: string }).op === "convertAppearances"
+      isOlderDrawConversion(mutation as { op?: string })
         ? Promise.resolve({
             applied: false,
             error: { kind: "refused", message: "held off by the rig" },

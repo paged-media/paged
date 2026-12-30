@@ -48,7 +48,7 @@ import type { AnchorTable, AnchorTriple, Vec2, Vec2Mut } from "./types";
 import { simplifyRdp } from "./rdp";
 import { ellipseToPath, lineToPath } from "./svg-shapes";
 import { regularPolygonPath } from "./star";
-import { polylineDistance, polylineLength } from "./path-locate";
+import { polylineDistance, polylineLength } from "./polyline";
 
 export type ShaperKind =
   "line" | "rectangle" | "ellipse" | "triangle" | "polygon" | "scribble";

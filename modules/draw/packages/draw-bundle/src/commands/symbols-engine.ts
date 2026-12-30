@@ -33,17 +33,13 @@
 //   break     → breakSymbolLink, one batch for the selection
 //   delete    → deleteSymbol (the engine breaks every instance first)
 //
-// The re-emitted artwork of draw ADR 356 (`commands/symbols.ts`) survives
-// only as the v0 library a document made before engine ADR 1039 carries;
-// `symbols-migrate.ts` moves it onto the engine on open.
+// The re-emitted artwork of draw ADR 356 survives only as the
+// library a document made before engine ADR 1039 carries, which the engine
+// converts when it opens.
 
-import type {
-  BundleHost,
-  ElementId,
-  Mutation,
-  MutationInput,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId, Mutation } from "@paged-media/plugin-api";
 
+import { drawOrLog } from "./drawing";
 import { resolveTargetPage } from "../target-page";
 import { hostHere } from "../open-document";
 
@@ -86,21 +82,6 @@ function capturable(host: BundleHost): ElementId[] {
   });
 }
 
-async function run(
-  host: BundleHost,
-  label: string,
-  mutation: MutationInput,
-): Promise<{ createdId: ElementId | null } | null> {
-  const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) {
-    host.log.warn(
-      `${label}: refused by the engine: ${JSON.stringify(outcome.error)}`,
-    );
-    return null;
-  }
-  return { createdId: outcome.createdId ?? null };
-}
-
 /** DEFINE — a new engine symbol from the selection. Answers its id. */
 export async function engineDefineSymbol(
   host: BundleHost,
@@ -114,7 +95,7 @@ export async function engineDefineSymbol(
     return null;
   }
   const before = new Set((await readEngineSymbols(host)).map((s) => s.id));
-  const done = await run(host, label, {
+  const done = await drawOrLog(host, label, {
     op: "createSymbol",
     args: {
       name: name ?? `Symbol ${before.size + 1}`,
@@ -122,7 +103,7 @@ export async function engineDefineSymbol(
       replace: false,
     },
   } as Mutation);
-  if (!done) return null;
+  if (!done.done) return null;
   return (
     (await readEngineSymbols(host)).find((s) => !before.has(s.id))?.id ?? null
   );
@@ -154,13 +135,13 @@ export async function enginePlaceSymbol(
     Number.isFinite(y)
       ? ([x, y] as [number, number])
       : null;
-  const done = await run(host, label, {
+  const done = await drawOrLog(host, label, {
     op: "placeSymbolInstance",
     args: { symbolId, pageId, at },
   } as Mutation);
-  if (!done?.createdId) return [];
-  await host.selection.set([done.createdId]);
-  return [done.createdId];
+  if (!done.done || done.made.length === 0) return [];
+  await host.selection.set(done.made);
+  return done.made;
 }
 
 /** REDEFINE — the selection becomes `symbolId`'s artwork; every instance
@@ -176,11 +157,11 @@ export async function engineRedefineSymbol(
     return false;
   }
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "redefineSymbol",
       args: { symbolId, elementIds, replace: false },
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }
 
 /** RENAME — one undo step. */
@@ -191,11 +172,11 @@ export async function engineRenameSymbol(
   name: string,
 ): Promise<boolean> {
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "redefineSymbol",
       args: { symbolId, name },
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }
 
 /** DELETE — the engine breaks every instance first, so the artwork stays. */
@@ -205,11 +186,11 @@ export async function engineDeleteSymbol(
   symbolId: string,
 ): Promise<boolean> {
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "deleteSymbol",
       args: { symbolId },
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }
 
 /** BREAK LINK — every selected instance, one batch. Answers how many. */
@@ -222,7 +203,7 @@ export async function engineBreakSymbolLinks(
     host.log.debug(`${label}: no symbol instance in the selection — no-op`);
     return 0;
   }
-  const done = await run(host, label, {
+  const done = await drawOrLog(host, label, {
     op: "batch",
     args: {
       ops: instances.map((elementId) => ({
@@ -231,7 +212,7 @@ export async function engineBreakSymbolLinks(
       })),
     },
   } as Mutation);
-  return done ? instances.length : 0;
+  return done.done ? instances.length : 0;
 }
 
 /** RESET TRANSFORM — every selected instance back to its definition's own
@@ -255,8 +236,8 @@ async function replaced(
     return 0;
   }
   const args = { items, ...change };
-  const done = await run(host, label, { op: "replaceSymbol", args });
-  return done ? items.length : 0;
+  const done = await drawOrLog(host, label, { op: "replaceSymbol", args });
+  return done.done ? items.length : 0;
 }
 
 // ------------------------------------------------------------- WP6.8
@@ -410,9 +391,9 @@ export async function engineSymbolOptions(
       options.nineSlice === null ? [] : [...options.nineSlice];
   if (Object.keys(args).length === 1) return false;
   return (
-    (await run(host, label, {
+    await drawOrLog(host, label, {
       op: "redefineSymbol",
       args,
-    } as Mutation)) !== null
-  );
+    } as Mutation)
+  ).done;
 }

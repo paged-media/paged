@@ -45,6 +45,7 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { registerCommand } from "../command-registry";
+import { drawOrLog } from "./drawing";
 import { batchMutationFor } from "./batch-handles";
 import { defineMessages } from "@paged-media/strings";
 
@@ -187,12 +188,7 @@ export async function applyFillGradientPreset(
   // ONE batch: one undo step for the swatches, the gradient and every
   // fill (DRW-1); a refused child rolls the whole batch back, so no fill
   // points at a gradient that failed to exist.
-  const outcome = await host.document.mutate(batchMutationFor(mutations));
-  if (!outcome.applied) {
-    host.log.warn(
-      `${preset.id} rejected by engine: ${JSON.stringify(outcome.error)}`,
-    );
-  }
+  await drawOrLog(host, preset.id, batchMutationFor(mutations));
 }
 
 /** Register both gradient-fill commands (the dash-command pattern).

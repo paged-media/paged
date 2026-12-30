@@ -19,8 +19,7 @@
 // IMAGE TRACE construct depth (WP6.6) through the REAL tracer wasm and the
 // REAL engine: the PRESETS reach the kernel, the CENTRELINE presets lower
 // line art to OPEN STROKED paths, RE-TRACE replaces a trace with new
-// options in ONE undo step (and its regions name their source, so the old
-// ones are found without any id in the record), and a LIVE trace is
+// options in ONE undo step, and a LIVE trace is
 // traced again inside the edit that changes its image's link.
 
 import {
@@ -40,14 +39,12 @@ import {
   applyImageTrace,
   applyRetraceImage,
   drawBundle,
-  imageTraceOf,
+  imageTraces,
   liveRetraceOf,
-  tracedRegionOf,
   IMAGE_TRACE_OPTIONS_COMMAND_ID,
 } from "../../src";
 import { imageItem, packageWithSpread, pngBytes } from "../fixtures/build-idml";
 import { ringPixels } from "../fixtures/corpus";
-import { linkIndex } from "../../src/link-index";
 import { openHost } from "./host";
 import { showDuring } from "./show-during";
 
@@ -81,12 +78,11 @@ const doc = () =>
     ),
   );
 
-async function tracedRegions(h: HeadlessHost): Promise<ElementId[]> {
-  const { linked } = await linkIndex(h.host).snapshot();
-  return linked
-    .filter(({ envelope }) => tracedRegionOf(envelope)?.of.id === IMG.id)
-    .map(({ id }) => id);
-}
+const traceNow = async (h: HeadlessHost) =>
+  (await imageTraces(h.host, [IMG]))[0];
+
+const tracedRegions = async (h: HeadlessHost): Promise<ElementId[]> =>
+  (await traceNow(h))?.regions ?? [];
 
 async function prop(
   h: HeadlessHost,
@@ -125,9 +121,9 @@ describe("draw conformance — IMAGE TRACE construct depth (WP6.6)", () => {
       expect(weight).toBeGreaterThan(4);
       expect(weight).toBeLessThan(14);
     }
-    const record = imageTraceOf(await h.host.document.getMetadata(IMG));
-    expect(record?.preset).toBe("lineArt");
-    expect(record?.options.mode).toBe("centerline");
+    const made = await traceNow(h);
+    expect(made?.preset).toBe("lineArt");
+    expect(made?.settings.mode).toBe("centerline");
     // ONE undo takes the trace back.
     await h.host.document.undo();
     expect(await tracedRegions(h)).toHaveLength(0);
@@ -141,9 +137,7 @@ describe("draw conformance — IMAGE TRACE construct depth (WP6.6)", () => {
     expect(rec).toBeDefined();
     await (rec!.value as CommandContribution).handler(undefined, undefined);
     expect((await tracedRegions(h)).length).toBeGreaterThan(0);
-    expect(
-      imageTraceOf(await h.host.document.getMetadata(IMG))?.preset,
-    ).toBeNull();
+    expect((await traceNow(h))?.preset).toBe("default");
     await h.host.document.undo();
     expect(await tracedRegions(h)).toHaveLength(0);
   });
@@ -177,16 +171,12 @@ describe("draw conformance — IMAGE TRACE construct depth (WP6.6)", () => {
         await h.host.document.pathAnchors(id).catch(() => null),
       ).toBeNull();
     }
-    expect(imageTraceOf(await h.host.document.getMetadata(IMG))?.preset).toBe(
-      "lineArt",
-    );
+    expect((await traceNow(h))?.preset).toBe("lineArt");
     // ONE undo brings the first trace back.
     await h.host.document.undo();
     const restored = (await tracedRegions(h)).map((id) => String(id.id)).sort();
     expect(restored).toEqual(first.map((id) => String(id.id)).sort());
-    expect(imageTraceOf(await h.host.document.getMetadata(IMG))?.preset).toBe(
-      "blackAndWhiteLogo",
-    );
+    expect((await traceNow(h))?.preset).toBe("blackAndWhiteLogo");
   });
 
   it("RE-TRACE keeps the record's options it is not given, and refuses an image that was never traced", async () => {
@@ -197,12 +187,14 @@ describe("draw conformance — IMAGE TRACE construct depth (WP6.6)", () => {
     expect(
       (await applyRetraceImage(h.host, { filterSpeckle: 2 })).length,
     ).toBeGreaterThan(0);
-    const record = imageTraceOf(await h.host.document.getMetadata(IMG));
-    expect(record?.options.mode).toBe("centerline");
-    expect(record?.options.pathMode).toBe("polygon");
-    expect(record?.options.filterSpeckle).toBe(2);
+    const made = await traceNow(h);
+    expect(made?.settings).toMatchObject({
+      mode: "centerline",
+      pathMode: "polygon",
+      filterSpeckle: 2,
+    });
     // A changed option is no longer the preset.
-    expect(record?.preset).toBeNull();
+    expect(made?.preset).toBeUndefined();
   });
 
   it("a LIVE trace is traced again inside the edit that replaces its image", async () => {
@@ -247,7 +239,7 @@ describe("draw conformance — IMAGE TRACE construct depth (WP6.6)", () => {
     await h.documents.show(first);
     const before = (await tracedRegions(h)).map((id) => String(id.id)).sort();
     // On to a copy of it, whose picture has the same id, before it traces.
-    showDuring(h, "tree", second);
+    showDuring(h, "lookup", second);
     const outcome = await h.host.document.mutateWithBytes(
       { op: "replaceImageBytes", args: { elementId: "uline", bytes: [] } },
       pngBytes(48, 48, ringPixels(48)),

@@ -16,101 +16,53 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// IMAGE TRACE v0 through the REAL tracer wasm and the REAL engine wasm
-// (protocol 57). Nothing here is stubbed: the pixels are synthetic, the
-// TRACER is `crates/trace-js` over visioncortex, and the DOCUMENT side is
-// the booted engine. Pins:
-//   (1) the tracer itself — a ring traces to ONE region with TWO
-//       contours, walked with OPPOSITE windings, at the areas the
-//       fixture's pixels dictate;
-//   (2) the caps are REFUSALS that name the size, and the decoder's
-//       downsample target is derived from the wasm's own limits (one
-//       source of truth);
-//   (3) the exact wire shapes the two batches emit;
-//   (4) the REAL undo count (RFI C-15 — assert it, never claim "one"):
-//       insert = 1 batch, paint/group = 1 batch, so a trace is TWO;
-//   (5) THE HOLE ACTUALLY RENDERS. An anchor table cannot tell a ring
-//       from a coin — under the engine's NON-ZERO fill that is decided by
-//       the inner contour's WINDING. So the traced ring is exported to a
-//       real PDF, the page content stream is inflated, and the painted
-//       path's two subpaths are measured: same fill op, one path,
-//       opposite signed areas;
-//   (6) THE GAPS CLOSED, asserted: in this headless harness
-//       `host.assets.getPlacedImage` serves the bytes and the engine's
-//       decoded-pixels door decodes them (extensions ADR 1105); a host
-//       without the door refuses and spawns nothing.
-//   (7) THE TRACE RUNS OFF THE CALLING THREAD when the host can spawn the
-//       worker, and on it when the host cannot — BOTH lanes, to the same
-//       result. The fallback is the real engine on this thread, as
-//       before. The worker lane is the REAL worker entry and the REAL
-//       tracer wasm behind an in-memory stand-in for the worker REALM,
-//       because the headless harness cannot be handed a worker backend
-//       (`HarnessOptions` does not carry `workers`). The stand-in clones
-//       every message WITH its transfer list, so a pixel buffer that was
-//       handed over really is gone on the sender's side.
+// IMAGE TRACE through the real tracer wasm and the real engine: what the
+// commands of the editor add to the engine's `traceImage` (engine ADR 1560).
+// The kernel has its tests in `paged-trace`, the operation in `paged-canvas`.
+// Here:
+//   (1) the kernel behind the module's boundary, and its caps;
+//   (2) a holed region prints with its hole: the PDF is read, since an anchor
+//       table cannot tell a ring from a coin;
+//   (3) the picture is traced in a worker when the host has one, and by the
+//       engine when not, to the same artwork in the same one undo step. The
+//       worker is the real worker entry behind an in-memory stand-in for the
+//       worker REALM: the headless harness takes no worker backend. The
+//       stand-in clones every message WITH its transfer list, so a pixel
+//       buffer that was handed over really is gone on the sender's side.
 
 import { inflateSync } from "node:zlib";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { t } from "@paged-media/strings";
 import { fileURLToPath } from "node:url";
-import {
-  describe,
-  expect,
-  it,
-  beforeAll,
-  afterAll,
-  beforeEach,
-} from "bun:test";
+import { describe, expect, it, beforeAll, afterAll } from "bun:test";
 import { waitFor } from "@paged-media/test-kit";
+import { applyAffine } from "@paged-media/vector-geometry";
 
 import type {
   BundleHost,
   CommandContribution,
   ElementId,
-  Mutation,
+  ShownPicture,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
-import { contourSignedArea, rgbToHex } from "@paged-media/vector-geometry";
 
 import {
   drawBundle,
   applyImageTrace,
-  applyImageTracePlan,
-  bindTraceRegions,
+  applyRetraceImage,
   bootTraceEngine,
-  decodeScaleFor,
-  decodeSizeFor,
-  imageTraceOf,
-  pixelToPageAffine,
-  imagePlacementOf,
-  visibleRasterRect,
-  cropRaster,
-  rasterDecoderAvailable,
-  regionTableFor,
-  traceContourHandle,
-  traceFinishBatchFor,
-  traceHandleBindings,
-  traceInsertBatchFor,
-  tracedRegionOf,
-  traceOptionsFrom,
-  tracePlanFor,
-  traceSwatchMutationFor,
-  withImageTrace,
+  imageTraces,
   traceBudget,
   DEFAULT_TRACE_PIXELS,
   IMAGE_TRACE_COMMAND_ID,
-  IMAGE_TRACE_COMMAND_TITLE,
-  TRACE_DEFAULTS,
-  TRACE_SLOW_PIXELS,
   type TraceEngine,
-  type TracePlan,
-  type TraceResult,
+  type Traced,
 } from "../../src";
 import {
   answerTraceRequest,
   openTraceSession,
   TRACE_WORKER_MODULE,
+  workerSession,
   type TraceWorkerReply,
   type TraceWorkerRequest,
 } from "../../src/trace-engine";
@@ -124,41 +76,15 @@ import {
   ringPixels,
 } from "../fixtures/corpus";
 import { openHost } from "./host";
-import { runThrough, type LaneName } from "./one-batch";
+import { standInWorkers } from "./stand-in-workers";
 import { oneDocument } from "../one-document";
 
 const IMAGE = { kind: "rectangle", id: F7_PLACED_IMAGE.imageId } as ElementId;
-const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
+const SPARE = { kind: "polygon", id: "uspare" } as ElementId;
 
-/** A `w × h` RGBA raster painted by `paint`. */
-function raster(
-  w: number,
-  h: number,
-  paint: (x: number, y: number) => [number, number, number],
-): Uint8Array {
-  const out = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const [r, g, b] = paint(x, y);
-      const at = (y * w + x) * 4;
-      out[at] = r;
-      out[at + 1] = g;
-      out[at + 2] = b;
-      out[at + 3] = 255;
-    }
-  }
-  return out;
-}
-
-/** Two flat colours side by side — the multi-region case. */
-const twoColours = (): Uint8Array =>
-  raster(64, 32, (x) => (x < 32 ? [200, 30, 40] : [30, 60, 200]));
-
-function commandFor(h: HeadlessHost, id: string): CommandContribution {
-  const rec = h.contributions.find((c) => c.kind === "command" && c.id === id);
-  if (!rec) throw new Error(`no command recorded for ${id}`);
-  return rec.value as CommandContribution;
-}
+/** A picture of 48 pixels that fills a frame of its own size. */
+const WHOLE: ShownPicture = { size: [48, 48], frame: [0, 0, 48, 48] };
+const INK = { mode: "bw", pathMode: "polygon" } as const;
 
 /** Every leaf element id in the scene tree. */
 async function leafIds(h: HeadlessHost): Promise<string[]> {
@@ -172,34 +98,6 @@ async function leafIds(h: HeadlessHost): Promise<string[]> {
   };
   walk((await h.host.document.tree()) as never);
   return out.sort();
-}
-
-/** The element's contours, in the space the engine stores them. */
-async function contoursOf(
-  h: HeadlessHost,
-  id: ElementId,
-): Promise<{ starts: number[]; areas: number[] } | null> {
-  const r = await h.host.document.pathAnchors(id).catch(() => null);
-  if (!r) return null;
-  const starts = r.subpathStarts.length > 0 ? [...r.subpathStarts] : [0];
-  const areas = starts.map((from, i) =>
-    contourSignedArea(
-      r.anchors.slice(from, starts[i + 1] ?? r.anchors.length) as never,
-    ),
-  );
-  return { starts, areas };
-}
-
-async function readProp(
-  h: HeadlessHost,
-  id: ElementId,
-  path: string,
-): Promise<unknown> {
-  const props = await h.host.document.elementProperties(id);
-  for (const e of props?.entries ?? []) {
-    if (e.path === path) return e.value;
-  }
-  return undefined;
 }
 
 // ------------------------------------------------------- export helper
@@ -285,782 +183,6 @@ function filledBlocks(stream: string): [number, number][][][] {
     .map(subpathsOf);
 }
 
-// =====================================================================
-
-describe("draw conformance — IMAGE TRACE v0", () => {
-  let engine: TraceEngine;
-
-  beforeAll(async () => {
-    engine = await bootTraceEngine();
-  }, 60_000);
-
-  describe("the tracer wasm itself (crates/trace-js over visioncortex)", () => {
-    it("the caps come FROM the wasm — one source of truth for the decoder", () => {
-      const limits = engine.limits();
-      expect(limits).toEqual({ maxDimension: 4096, maxPixels: 4_194_304 });
-    });
-
-    it("a RING traces to one region with TWO contours, wound OPPOSITE ways", () => {
-      // 48×48: ink from 8..40 (32 px square) with a hole from 18..30
-      // (12 px square). Those areas are what the walked contours must
-      // measure — the fixture is arithmetic, not a vibe.
-      const out = engine.trace(ringPixels(48), 48, 48, {
-        mode: "bw",
-        pathMode: "polygon",
-      });
-      expect(out.width).toBe(48);
-      expect(out.regions).toHaveLength(1);
-      const region = out.regions[0];
-      expect(region.color).toEqual([0, 0, 0]);
-      expect(region.contours).toHaveLength(2);
-      expect(Math.abs(region.contours[0].area)).toBeCloseTo(32 * 32, 3);
-      expect(Math.abs(region.contours[1].area)).toBeCloseTo(12 * 12, 3);
-      // The walk gives the hole the opposite winding already
-      // (`image_to_paths` passes `i == 0` as its clockwise flag). The
-      // document lowering does NOT rely on that — it re-winds by nesting
-      // depth through vector-geometry — but if upstream ever stopped doing
-      // it, this is where it shows.
-      expect(Math.sign(region.contours[0].area)).toBe(
-        -Math.sign(region.contours[1].area),
-      );
-    });
-
-    it("spline mode emits real curve handles; polygon mode emits only corners", () => {
-      const spline = engine.trace(ringPixels(48), 48, 48, {
-        mode: "bw",
-        pathMode: "spline",
-      });
-      const polygon = engine.trace(ringPixels(48), 48, 48, {
-        mode: "bw",
-        pathMode: "polygon",
-      });
-      for (const contour of polygon.regions[0].contours) {
-        for (const a of contour.anchors) {
-          expect(a.left).toEqual(a.anchor);
-          expect(a.right).toEqual(a.anchor);
-        }
-      }
-      // The ring is axis-aligned, so its FIT is also all corners — the
-      // honest assertion is that the spline lane produced geometry of the
-      // same shape, not that it invented curves in a square.
-      expect(spline.regions[0].contours).toHaveLength(2);
-      expect(Math.abs(spline.regions[0].contours[0].area)).toBeCloseTo(
-        32 * 32,
-        1,
-      );
-    });
-
-    it("colour mode separates two flat colours and drops the paper", () => {
-      const out = engine.trace(twoColours(), 64, 32, {});
-      expect(out.regions.length).toBeGreaterThanOrEqual(2);
-      expect(out.regions.some((r) => r.color[0] > 150)).toBe(true);
-      expect(out.regions.some((r) => r.color[2] > 150)).toBe(true);
-      // Largest first — the emit order, and what the region cap keeps.
-      for (let i = 1; i < out.regions.length; i++) {
-        expect(out.regions[i - 1].pixels).toBeGreaterThanOrEqual(
-          out.regions[i].pixels,
-        );
-      }
-    });
-
-    it("`{}` means the DOCUMENTED defaults — TRACE_DEFAULTS is not drifting", () => {
-      // The Rust side owns the defaults; TRACE_DEFAULTS is the TS mirror
-      // the UI and the logs quote. Tracing with `{}` and with the full
-      // explicit mirror must produce byte-identical results, which is the
-      // only way to catch a mirror that has gone stale.
-      const implicit = engine.trace(twoColours(), 64, 32, {});
-      const explicit = engine.trace(twoColours(), 64, 32, TRACE_DEFAULTS);
-      expect(JSON.stringify(explicit)).toEqual(JSON.stringify(implicit));
-    });
-
-    it("the region cap TRUNCATES largest-first and reports the drop", () => {
-      const out = engine.trace(twoColours(), 64, 32, {
-        maxRegions: 1,
-        filterSpeckle: 1,
-      });
-      expect(out.regions).toHaveLength(1);
-      expect(out.truncated).toBeGreaterThanOrEqual(1);
-    });
-
-    it("the caps are REFUSALS that name the size — never a wedge", () => {
-      // 5000×5000 is over both caps. The kernel refuses; nothing is
-      // traced; the message says what was refused.
-      expect(() => engine.trace(new Uint8Array(0), 5000, 5000, {})).toThrow(
-        /5000×5000/,
-      );
-      // A short buffer is refused too, rather than read past its end.
-      expect(() => engine.trace(new Uint8Array(3), 4, 4, {})).toThrow(
-        /expected 64 RGBA bytes/,
-      );
-    });
-
-    it("the DECODER's downsample target is derived from those same caps", () => {
-      const limits = engine.limits();
-      // In cap: untouched.
-      expect(decodeScaleFor(800, 600, limits)).toBe(1);
-      expect(decodeSizeFor(800, 600, limits)).toEqual({
-        width: 800,
-        height: 600,
-        scale: 1,
-      });
-      // The 6000×4000 photo the brief names: the AREA cap binds (24 Mpx
-      // against 4.19 Mpx), so it is traced at ~41 % and the factor is
-      // reported rather than implied.
-      const big = decodeSizeFor(6000, 4000, limits);
-      expect(big.scale).toBeLessThan(1);
-      expect(big.width * big.height).toBeLessThanOrEqual(limits.maxPixels);
-      expect(big.width).toBeLessThanOrEqual(limits.maxDimension);
-      // A long thin image: the EDGE cap binds even though the area does
-      // not.
-      const wide = decodeSizeFor(9000, 200, limits);
-      expect(wide.width).toBeLessThanOrEqual(limits.maxDimension);
-      // …and the downsampled size is what the tracer then accepts.
-      expect(() =>
-        engine.trace(
-          new Uint8Array(big.width * big.height * 4),
-          big.width,
-          big.height,
-          { mode: "bw" },
-        ),
-      ).not.toThrow();
-    });
-
-    it("the DEFAULT budget is 1 MP — well under the kernel's 4 MP refusal", () => {
-      const limits = engine.limits();
-      // The kernel cap is a REFUSAL; the budget is the resolution a trace
-      // actually runs at, and it is four times lower on purpose (the
-      // measured 41 s worst case at 4 MP against ~6 s at 1 MP).
-      expect(DEFAULT_TRACE_PIXELS).toBe(1_048_576);
-      expect(TRACE_DEFAULTS.maxTracePixels).toBe(DEFAULT_TRACE_PIXELS);
-      expect(DEFAULT_TRACE_PIXELS).toBeLessThan(limits.maxPixels);
-      expect(traceBudget(limits, undefined)).toEqual({
-        maxDimension: limits.maxDimension,
-        maxPixels: DEFAULT_TRACE_PIXELS,
-      });
-      // A caller may raise it — but never past the kernel's cap.
-      expect(traceBudget(limits, 99_000_000).maxPixels).toBe(limits.maxPixels);
-      expect(traceBudget(limits, 250_000).maxPixels).toBe(250_000);
-      // Under the default budget a 6000×4000 photo lands ~1 MP.
-      const budgeted = decodeSizeFor(6000, 4000, traceBudget(limits));
-      expect(budgeted.width * budgeted.height).toBeLessThanOrEqual(
-        DEFAULT_TRACE_PIXELS,
-      );
-      // The warn threshold sits under the budget, so the default path
-      // still warns before a slow trace rather than after it.
-      expect(TRACE_SLOW_PIXELS).toBeLessThan(DEFAULT_TRACE_PIXELS);
-    });
-
-    it("`maxTracePixels` is a DECODER knob and never crosses into the wasm", () => {
-      // Passing it must not change the trace: the kernel has never heard
-      // of it and `trace()` strips it rather than smuggling it across as
-      // an ignored field.
-      const plain = engine.trace(twoColours(), 64, 32, {});
-      const budgeted = engine.trace(twoColours(), 64, 32, {
-        maxTracePixels: 4,
-      });
-      expect(JSON.stringify(budgeted)).toEqual(JSON.stringify(plain));
-    });
-  });
-
-  describe("the pure lowering (pixel space → page space → the wire)", () => {
-    const bounds = F7_PLACED_IMAGE.bounds;
-
-    it("pixelToPageAffine stretches the raster across the FRAME's bounds", () => {
-      const m = pixelToPageAffine(bounds, [1, 0, 0, 1, 0, 0], 48, 48)!;
-      // 240 pt over 48 px = 5 pt per pixel, origin at the frame's
-      // top-left.
-      expect(m).toEqual([5, 0, 0, 5, 100, 100]);
-      // The frame's own ItemTransform composes on top.
-      expect(pixelToPageAffine(bounds, [1, 0, 0, 1, 10, 20], 48, 48)).toEqual([
-        5, 0, 0, 5, 110, 120,
-      ]);
-      // Degenerate inputs answer null rather than emitting NaNs.
-      expect(pixelToPageAffine(bounds, null, 0, 48)).toBeNull();
-      expect(pixelToPageAffine([0, 0, 0, 0], null, 48, 48)).toBeNull();
-    });
-
-    it("regionTableFor merges the contours and RE-WINDS the hole", () => {
-      const out = engine.trace(ringPixels(48), 48, 48, {
-        mode: "bw",
-        pathMode: "polygon",
-      });
-      const m = pixelToPageAffine(bounds, null, 48, 48)!;
-      const table = regionTableFor(out.regions[0], m)!;
-      // ONE table, TWO contours.
-      expect(table.subpathStarts).toHaveLength(2);
-      const outer = contourSignedArea(
-        table.anchors.slice(0, table.subpathStarts[1]) as never,
-      );
-      const hole = contourSignedArea(
-        table.anchors.slice(table.subpathStarts[1]) as never,
-      );
-      // Opposite windings — the non-zero hole condition. This is
-      // vector-geometry's `orientForNonZeroHoles` (via `makeCompoundTable`)
-      // doing it, not code in this repo's trace lane.
-      expect(Math.sign(outer)).toBe(-Math.sign(hole));
-      // …at 5 pt per pixel, so 25× the pixel areas.
-      expect(Math.abs(outer)).toBeCloseTo(32 * 32 * 25, 2);
-      expect(Math.abs(hole)).toBeCloseTo(12 * 12 * 25, 2);
-    });
-
-    it("traceOptionsFrom merges a payload over the documented defaults", () => {
-      expect(traceOptionsFrom(undefined)).toEqual(TRACE_DEFAULTS);
-      expect(traceOptionsFrom({ mode: "bw", bwThreshold: 90 })).toEqual({
-        ...TRACE_DEFAULTS,
-        mode: "bw",
-        bwThreshold: 90,
-      });
-      // Junk is ignored, not coerced.
-      expect(
-        traceOptionsFrom({
-          mode: "sideways",
-          filterSpeckle: "lots",
-          ignoreWhite: 1,
-          nonsense: true,
-        }),
-      ).toEqual(TRACE_DEFAULTS);
-    });
-
-    it("traceSwatchMutationFor names the swatch with its hex (the SVG-io convention)", () => {
-      expect(traceSwatchMutationFor("Color/u1", [18, 52, 86])).toEqual({
-        op: "createSwatch",
-        args: {
-          spec: {
-            selfId: "Color/u1",
-            name: "#123456",
-            space: "RGB",
-            value: [18, 52, 86],
-          },
-        },
-      });
-    });
-
-    it("batch 1 = the swatches, then one insertPath per CONTOUR", () => {
-      const plan = ringPlan();
-      const batch = traceInsertBatchFor(plan) as Extract<
-        Mutation,
-        { op: "batch" }
-      >;
-      expect(batch.op).toBe("batch");
-      // One swatch (black) + two contours (outer + hole).
-      expect(plan.swatches).toHaveLength(1);
-      expect(plan.regions[0].contours).toBe(2);
-      expect(batch.args.ops).toHaveLength(5);
-      expect(batch.args.ops[0]).toEqual(
-        traceSwatchMutationFor(plan.swatches[0].id, plan.swatches[0].color),
-      );
-      expect((batch.args.ops[1] as { op: string }).op).toBe("insertPath");
-      // Each contour is named right after its insert (ADR 360).
-      expect(batch.args.ops[2]).toEqual({
-        op: "bindCreated",
-        args: { handle: traceContourHandle(0, 0) },
-      });
-      expect((batch.args.ops[3] as { op: string }).op).toBe("insertPath");
-      expect(batch.args.ops[4]).toEqual({
-        op: "bindCreated",
-        args: { handle: traceContourHandle(0, 1) },
-      });
-      // `insertPath` carries ONE contour and no `subpathStarts`, which is
-      // exactly why the batch has to re-merge through `framePath`.
-      const first = batch.args.ops[1] as {
-        args: { pageId: string; anchors: unknown[]; open: boolean };
-      };
-      expect(first.args.pageId).toBe(F7_PLACED_IMAGE.pageId);
-      expect(first.args.open).toBe(false);
-      expect(first.args.anchors).toHaveLength(4);
-    });
-
-    it("bindTraceRegions chunks the minted ids back onto their regions", () => {
-      const plan = ringPlan();
-      const bound = bindTraceRegions(plan, [poly("a"), poly("b")])!;
-      expect(bound).toHaveLength(1);
-      expect(bound[0].keep).toEqual(poly("a"));
-      expect(bound[0].absorb).toEqual([poly("b")]);
-      // A count mismatch REFUSES rather than mis-binding.
-      expect(bindTraceRegions(plan, [poly("a")])).toBeNull();
-      expect(
-        bindTraceRegions(plan, [poly("a"), poly("b"), poly("c")]),
-      ).toBeNull();
-    });
-
-    it("traceHandleBindings binds every region to its contours' handles", () => {
-      const plan = ringPlan();
-      const bound = traceHandleBindings(plan);
-      expect(bound).toHaveLength(1);
-      expect(bound[0].keep).toEqual(poly(`$h:${traceContourHandle(0, 0)}`));
-      expect(bound[0].absorb).toEqual([poly(`$h:${traceContourHandle(0, 1)}`)]);
-    });
-
-    it("the finishing ops = re-merge + delete the surplus + fill + clear stroke + mark + stamp", () => {
-      const plan = ringPlan();
-      const bindings = bindTraceRegions(plan, [poly("a"), poly("b")])!;
-      const batch = traceFinishBatchFor({
-        plan,
-        bindings,
-        record: {
-          uri: plan.sourceUri,
-          source: [48, 48],
-          traced: [48, 48],
-          scale: 1,
-          options: TRACE_DEFAULTS,
-          regions: ["a"],
-          truncated: 0,
-          oneShot: true,
-        },
-        sourceEnvelope: null,
-      }) as Extract<Mutation, { op: "batch" }>;
-      const kinds = batch.args.ops.map((o) => (o as { op: string }).op);
-      // framePath (re-merge) → deleteFrame (the absorbed contour) →
-      // fill → stroke:null → the region's marker → the record on the
-      // SOURCE. ONE region, so no group (a one-member group would be
-      // noise).
-      expect(kinds).toEqual([
-        "setElementProperty",
-        "deleteFrame",
-        "setElementProperty",
-        "setElementProperty",
-        "setPluginMetadata",
-        "setPluginMetadata",
-      ]);
-      // The marker names the source the region was traced from, and the
-      // shape and paint it was traced with (what a hand edit changes).
-      const marker = batch.args.ops[4] as {
-        args: { elementId: ElementId; value: string };
-      };
-      expect(marker.args.elementId).toEqual(poly("a"));
-      const read = tracedRegionOf(JSON.parse(marker.args.value));
-      expect(read?.of).toEqual(IMAGE);
-      expect(read?.paint).toBe(plan.regions[0].swatchId);
-      expect(read?.shape).toMatch(/^\d+:/);
-      expect(batch.args.ops[2]).toEqual({
-        op: "setElementProperty",
-        args: {
-          elementId: poly("a"),
-          path: "frameFillColor",
-          value: { type: "colorRef", value: plan.regions[0].swatchId },
-        },
-      });
-      // A traced region is a FILL: the stroke is cleared so an inherited
-      // document default does not outline every shape.
-      expect(batch.args.ops[3]).toEqual({
-        op: "setElementProperty",
-        args: {
-          elementId: poly("a"),
-          path: "frameStrokeColor",
-          value: { type: "colorRef", value: null },
-        },
-      });
-    });
-
-    it("two or more regions DO get grouped", () => {
-      const plan = twoColourPlan();
-      expect(plan.regions.length).toBeGreaterThanOrEqual(2);
-      const minted = plan.regions.flatMap((r, i) =>
-        Array.from({ length: r.contours }, (_, k) => poly(`u${i}_${k}`)),
-      );
-      const bindings = bindTraceRegions(plan, minted)!;
-      const batch = traceFinishBatchFor({
-        plan,
-        bindings,
-        record: {
-          uri: "x",
-          source: [64, 32],
-          traced: [64, 32],
-          scale: 1,
-          options: TRACE_DEFAULTS,
-          regions: [],
-          truncated: 0,
-          oneShot: true,
-        },
-        sourceEnvelope: null,
-      }) as Extract<Mutation, { op: "batch" }>;
-      const last = batch.args.ops[batch.args.ops.length - 1] as {
-        op: string;
-        args: { memberIds: ElementId[] };
-      };
-      expect(last.op).toBe("createGroup");
-      expect(last.args.memberIds).toEqual(bindings.map((b) => b.keep));
-    });
-
-    it("the metadata record round-trips and says ONE-SHOT out loud", () => {
-      const record = {
-        uri: "file:ring-48.png",
-        source: [48, 48] as [number, number],
-        traced: [48, 48] as [number, number],
-        scale: 1,
-        options: TRACE_DEFAULTS,
-        regions: ["u1"],
-        truncated: 7,
-        oneShot: true as const,
-      };
-      const env = withImageTrace({ v: 1, data: { other: 1 } }, record);
-      expect((env!.data as { other: number }).other).toBe(1);
-      const back = imageTraceOf(env)!;
-      expect(back.uri).toBe("file:ring-48.png");
-      expect(back.truncated).toBe(7);
-      expect(back.oneShot).toBe(true);
-      expect(back.options).toEqual(TRACE_DEFAULTS);
-      // Dropping the record leaves the other keys alone.
-      expect(imageTraceOf(withImageTrace(env, null))).toBeNull();
-      // A record written since ADR 360 names no region ids: it is written
-      // without the list and reads back with an empty one.
-      const fresh = withImageTrace(null, { ...record, regions: [] })!;
-      expect(
-        (fresh.data.imageTrace as Record<string, unknown>).regions,
-      ).toBeUndefined();
-      expect(imageTraceOf(fresh)!.regions).toEqual([]);
-      expect(imageTraceOf(null)).toBeNull();
-      expect(imageTraceOf({ v: 1, data: { imageTrace: "nope" } })).toBeNull();
-    });
-  });
-
-  // ------------------------------------------------------------------
-
-  describe("against the real engine (F7: a placed-image frame + a polygon)", () => {
-    let h: HeadlessHost;
-
-    beforeAll(async () => {
-      h = await openHost();
-      await h.load(F7_PLACED_IMAGE.bytes());
-      h.loadBundle(drawBundle);
-    }, 60_000);
-    afterAll(() => h?.dispose());
-
-    beforeEach(async () => {
-      await h.host.selection.set([]);
-    });
-
-    it("the fixture really is a placed-image frame (elementGeometry says so)", async () => {
-      const items = await h.host.document.elementGeometry([IMAGE]);
-      expect(items[0].hasImage).toBe(true);
-      expect(items[0].bounds).toEqual(F7_PLACED_IMAGE.bounds);
-      expect(items[0].pageId).toBe(F7_PLACED_IMAGE.pageId);
-    });
-
-    it("THE GAP CLOSED: the bytes arrive and the ENGINE decodes them (extensions ADR 1105)", async () => {
-      // `assets.images@1` is unconditionally implemented (the read is
-      // engine-served through `requestPlacedAssetBytes`, not an injected
-      // source) …
-      expect(h.host.supports("assets.images@1")).toBe(true);
-      // … but the engine only serves what its BUILD already decoded and
-      // cached UNDER THE LINK URI. This fixture's pixels ride inline
-      // `<Image><Contents>` base64, which core caches under an
-      // `inline:<ptr>:<len>` key, not the URI — so the C-5 door answered
-      // null here.
-      //
-      // THE PIN FIRED, EXACTLY AS DESIGNED (2026-08-08). C-26 rekeyed
-      // the inline cache by the owning element's id, canvas-wasm 0.61.1
-      // shipped it, and this assertion went red on the first run
-      // afterwards. It now asserts the FIXED behaviour: an
-      // inline-embedded payload is reachable, with its real natural
-      // size. Keeping the old `toBeNull()` would have meant a green
-      // test asserting a bug.
-      const placed = await h.host.assets.getPlacedImage(
-        F7_PLACED_IMAGE.imageId,
-      );
-      expect(placed, "C-26 — inline-embedded bytes are served").not.toBeNull();
-      expect(placed!.bytes.byteLength).toBeGreaterThan(0);
-      expect(placed!.width).toBeGreaterThan(0);
-      expect(placed!.height).toBeGreaterThan(0);
-      // The DECODER half closed too (2026-11-11): the host's decoded-pixels
-      // door, the engine's decoder, serves the harness as it serves the
-      // editor — at the file's own size, or fitted when asked.
-      expect(rasterDecoderAvailable(h.host)).toBe(true);
-      const px = await h.host.assets.decodeImage!(placed!.bytes);
-      expect(px?.width).toBe(placed!.width);
-      expect(px?.height).toBe(placed!.height);
-      expect(px?.data.byteLength).toBe(placed!.width * placed!.height * 4);
-      const fitted = await h.host.assets.decodeImage!(placed!.bytes, {
-        maxDimension: 8,
-      });
-      expect(Math.max(fitted!.width, fitted!.height)).toBe(8);
-    });
-
-    it("a selection that is not ONE image frame is a no-op", async () => {
-      const before = await leafIds(h);
-      await h.host.selection.set([]);
-      expect(await applyImageTrace(h.host)).toEqual([]);
-      await h.host.selection.set([IMAGE, poly("uspare")]);
-      expect(await applyImageTrace(h.host)).toEqual([]);
-      // A frame with no placed image is refused on `hasImage`.
-      await h.host.selection.set([poly("uspare")]);
-      expect(await applyImageTrace(h.host)).toEqual([]);
-      expect(await leafIds(h)).toEqual(before);
-    });
-
-    it("A TRACED RING LANDS AS ONE COMPOUND ELEMENT — ONE batch", async () => {
-      const before = await leafIds(h);
-      const plan = ringPlan();
-      const created = await applyImageTracePlan(h.host, plan);
-      expect(created).toHaveLength(1);
-
-      // ONE element carrying BOTH contours — the surplus insert was
-      // absorbed by the `framePath` re-merge and deleted.
-      const ring = await contoursOf(h, created[0]);
-      expect(ring!.starts).toHaveLength(2);
-      expect(Math.sign(ring!.areas[0])).toBe(-Math.sign(ring!.areas[1]));
-      expect(Math.abs(ring!.areas[0])).toBeCloseTo(32 * 32 * 25, 0);
-      expect(Math.abs(ring!.areas[1])).toBeCloseTo(12 * 12 * 25, 0);
-      expect(await leafIds(h)).toHaveLength(before.length + 1);
-
-      // It is filled with the minted swatch and carries no stroke.
-      expect(await readProp(h, created[0], "frameFillColor")).toEqual({
-        type: "colorRef",
-        value: plan.swatches[0].id,
-      });
-      // …and the swatch really was created, named with its hex.
-      const swatches = await h.host.document.collection<{
-        selfId: string;
-        name: string;
-      }>("swatches");
-      const minted = swatches.find((s) => s.selfId === plan.swatches[0].id);
-      expect(minted?.name).toBe(rgbToHex(plan.swatches[0].color));
-
-      // The SOURCE frame carries the record.
-      const record = imageTraceOf(await h.host.document.getMetadata(IMAGE));
-      expect(record?.uri).toBe(F7_PLACED_IMAGE.uri);
-      expect(record?.oneShot).toBe(true);
-      // The record names no region; the region names its source (ADR 360).
-      expect(record?.regions).toEqual([]);
-      const marker = tracedRegionOf(
-        await h.host.document.getMetadata(created[0]),
-      );
-      expect(marker?.of).toEqual(IMAGE);
-      // The region belongs to the record's generation (Trace as copy).
-      expect(marker?.gen).toBe(record?.generation);
-
-      // ONE batch ⇒ ONE undo (DRW-6).
-      await h.host.document.undo();
-      expect(await leafIds(h)).toEqual(before);
-      expect(imageTraceOf(await h.host.document.getMetadata(IMAGE))).toBeNull();
-    });
-
-    it("THE HOLE RENDERS: the exported PDF paints ONE path, two OPPOSITE contours", async () => {
-      const before = filledBlocks(await pdfContentStream(h));
-      // Every pre-existing filled path is a single contour — which also
-      // proves this parser sees real path construction ops.
-      expect(before.every((b) => b.length === 1)).toBe(true);
-
-      const created = await applyImageTracePlan(h.host, ringPlan());
-      expect(created).toHaveLength(1);
-
-      const after = filledBlocks(await pdfContentStream(h));
-      const compound = after.filter((b) => b.length === 2);
-      expect(compound).toHaveLength(1);
-      const [outerRing, innerRing] = compound[0];
-      // The engine fills NON-ZERO (`paged-export-pdf` emits `f`, never
-      // `f*`), so opposite windings are what carves the hole. Same sign
-      // here would mean the traced ring printed as a solid coin.
-      expect(Math.sign(ringArea(outerRing))).toBe(
-        -Math.sign(ringArea(innerRing)),
-      );
-      expect(Math.abs(ringArea(outerRing))).toBeCloseTo(32 * 32 * 25, -1);
-      expect(Math.abs(ringArea(innerRing))).toBeCloseTo(12 * 12 * 25, -1);
-
-      await h.host.document.undo();
-    });
-
-    it("SEVERAL regions land as a GROUP, each with its own swatch", async () => {
-      const before = await leafIds(h);
-      const plan = twoColourPlan();
-      expect(plan.regions.length).toBeGreaterThanOrEqual(2);
-      expect(plan.swatches.length).toBeGreaterThanOrEqual(2);
-      const created = await applyImageTracePlan(h.host, plan);
-      expect(created).toHaveLength(plan.regions.length);
-      expect(await leafIds(h)).toHaveLength(before.length + created.length);
-
-      // Each region got ITS OWN colour, not a shared one.
-      const fills = await Promise.all(
-        created.map((id) => readProp(h, id, "frameFillColor")),
-      );
-      expect(new Set(fills.map((f) => JSON.stringify(f))).size).toBe(
-        plan.swatches.length,
-      );
-
-      // The selection is the GROUP the batch created — named by the
-      // engine's reply (`commands/minted.ts`), no longer looked up in the
-      // tree.
-      const selected = h.host.selection.get();
-      expect(selected).toHaveLength(1);
-      expect(selected[0].kind).toBe("group");
-
-      await h.host.document.undo();
-      expect(await leafIds(h)).toEqual(before);
-    });
-
-    // What the trace created used to cost reads of the whole scene tree:
-    // before and after the insert, diffed, and once more to find the
-    // group. It comes off the engine's reply now (`commands/minted.ts`). A
-    // batch can apply and the ids still be wrong, so a commit runs through
-    // every lane of that seam and each must leave the SAME document — the
-    // regions' outlines, paint and markers, the group, the record, the
-    // selection — in the same one undo step, which restores it exactly
-    // (DRW-6, ADR 360).
-    // [scenario, plan]
-    for (const [name, plan] of [
-      ["a ring (one region, no group)", () => ringPlan()],
-      ["two colours (a group)", () => twoColourPlan()],
-    ] as const) {
-      it(`the created ids off the reply, ${name}: no tree read, and the document every other lane leaves`, async () => {
-        const fixed = plan();
-        const through = (lane: LaneName) =>
-          runThrough(h, lane, {
-            carrier: IMAGE,
-            command: (host) => applyImageTracePlan(host, fixed),
-          });
-        const shipped = await through("oneBatch");
-        expect(shipped.result).toHaveLength(fixed.regions.length);
-        expect(shipped.work.mutations.map((m) => m.op)).toEqual(["batch"]);
-        expect(shipped.undoSteps).toBe(1);
-        expect(shipped.restored).toBe(true);
-        // As found: 2 for the ring, 3 with a group to find.
-        expect(shipped.work.count("document.tree")).toBe(0);
-      });
-    }
-
-    it("a plan with no regions inserts nothing (a blank image is not artwork)", async () => {
-      const before = await leafIds(h);
-      const blank = engine.trace(
-        raster(32, 32, () => [255, 255, 255]),
-        32,
-        32,
-        {},
-      );
-      expect(blank.regions).toHaveLength(0);
-      expect(await applyImageTracePlan(h.host, planFor(blank, 32, 32))).toEqual(
-        [],
-      );
-      expect(await leafIds(h)).toEqual(before);
-    });
-
-    it("the RECORDED command handler is registered with the honest title", async () => {
-      const cmd = commandFor(h, IMAGE_TRACE_COMMAND_ID);
-      expect(cmd.title).toBe(t(IMAGE_TRACE_COMMAND_TITLE));
-      // The title itself has to carry the scope — CommandContribution has
-      // no description field.
-      // (WP6.6: presets and Re-trace exist now, and the title says how
-      // the result behaves — ordinary artwork that Re-trace rebuilds.)
-      expect(cmd.title).toContain("preset");
-      expect(cmd.title).toContain("Re-trace rebuilds it");
-      expect(cmd.title).toContain("ordinary artwork");
-      expect(cmd.category).toBe("Image");
-
-      // Driving it through the recorded handler on nothing selected
-      // refuses quietly and does not throw.
-      const before = await leafIds(h);
-      await h.host.selection.set([]);
-      await cmd.handler({} as never, { mode: "bw" } as never);
-      expect(await leafIds(h)).toEqual(before);
-    });
-  });
-
-  // ------------------------------------------------------------- plans
-
-  /** A plan built from a REAL trace of the fixture's OWN pixels, mapped
-   *  onto the fixture's frame. Everything but the pixel intake is live. */
-  function ringPlan(): TracePlan {
-    const result = engine.trace(ringPixels(48), 48, 48, {
-      mode: "bw",
-      pathMode: "polygon",
-    });
-    return planFor(result, 48, 48);
-  }
-
-  function twoColourPlan(): TracePlan {
-    return planFor(engine.trace(twoColours(), 64, 32, {}), 64, 32);
-  }
-
-  function planFor(result: TraceResult, w: number, h: number): TracePlan {
-    return tracePlanFor({
-      pageId: F7_PLACED_IMAGE.pageId,
-      source: IMAGE,
-      sourceUri: F7_PLACED_IMAGE.uri,
-      result,
-      pixelToPage: pixelToPageAffine(F7_PLACED_IMAGE.bounds, null, w, h)!,
-      scale: 1,
-      sourcePixels: [w, h],
-      options: TRACE_DEFAULTS,
-    });
-  }
-});
-
-// =====================================================================
-// (7) OFF THE CALLING THREAD
-
-/** One spawn, as the stand-in saw it. */
-interface SpawnRecord {
-  module: string;
-  name?: string;
-  terminated: boolean;
-  /** Every post TO the worker, with the transfer list it came with. */
-  posts: { message: TraceWorkerRequest; transfer: Transferable[] }[];
-}
-
-/**
- * An in-memory stand-in for the worker REALM behind `host.workers`.
- *
- * What is real: the worker ENTRY (`serveTraceRequests`, unless a test
- * hands in a broken one) and, through it, the tracer wasm. What is stood
- * in for: the thread. Messages are delivered on a later task, and cloned
- * the way `postMessage` clones them — `structuredClone` WITH the transfer
- * list — so a transferred buffer is detached on the sender's side exactly
- * as it would be across a real worker boundary.
- */
-function standInWorkers(
-  options: {
-    serve?: (scope: TraceWorkerScope) => void;
-    refuse?: string;
-  } = {},
-): { workers: BundleHost["workers"]; spawned: SpawnRecord[] } {
-  const spawned: SpawnRecord[] = [];
-  const workers: BundleHost["workers"] = {
-    concurrency: () => 2,
-    async spawn({ module, name }) {
-      if (options.refuse) throw new Error(options.refuse);
-      const record: SpawnRecord = {
-        module,
-        name,
-        terminated: false,
-        posts: [],
-      };
-      spawned.push(record);
-      const listeners = new Set<(message: unknown) => void>();
-      const scope: TraceWorkerScope = {
-        onmessage: null,
-        postMessage(message) {
-          const copy = structuredClone(message);
-          setTimeout(() => {
-            if (!record.terminated) for (const l of [...listeners]) l(copy);
-          }, 0);
-        },
-      };
-      (options.serve ?? serveTraceRequests)(scope);
-      return {
-        post(message, transfer = []) {
-          record.posts.push({
-            message: message as TraceWorkerRequest,
-            transfer,
-          });
-          const copy = structuredClone(message, { transfer });
-          setTimeout(() => {
-            if (!record.terminated) scope.onmessage?.({ data: copy });
-          }, 0);
-        },
-        onMessage(handler) {
-          listeners.add(handler);
-          return { dispose: () => void listeners.delete(handler) };
-        },
-        allocateShared: () => null,
-        terminate() {
-          record.terminated = true;
-          listeners.clear();
-        },
-      };
-    },
-  };
-  return { workers, spawned };
-}
-
 /** The real headless host with a worker door laid over it, and its log
  *  captured. (The harness itself cannot be given a worker backend.) */
 function hostWith(
@@ -1096,25 +218,165 @@ function hostWith(
   );
 }
 
-describe("draw conformance — IMAGE TRACE off the calling thread", () => {
-  let engine: TraceEngine;
-  let h: HeadlessHost;
+/** One page: the frame with the ring, and a plain polygon. */
+async function opened(): Promise<HeadlessHost> {
+  const h = await openHost();
+  await h.load(F7_PLACED_IMAGE.bytes());
+  h.loadBundle(drawBundle);
+  return h;
+}
 
+/** `host` without the feature `gone`. */
+const without = (host: BundleHost, gone: string): BundleHost =>
+  new Proxy(host, {
+    get(target, prop, receiver) {
+      if (prop === "supports")
+        return (f: string) => f !== gone && target.supports(f as never);
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+
+const ringOf = (engine: TraceEngine): Traced =>
+  engine.trace(ringPixels(48), 48, 48, WHOLE, INK);
+
+describe("the tracer behind the module's boundary", () => {
+  let engine: TraceEngine;
   beforeAll(async () => {
     engine = await bootTraceEngine();
-    h = await openHost();
-    await h.load(F7_PLACED_IMAGE.bytes());
-    h.loadBundle(drawBundle);
+  }, 60_000);
+
+  it("a ring is one shape with its hole, in the space of the frame", () => {
+    const { size, scale, truncated, shapes } = ringOf(engine);
+    expect([size, scale, truncated]).toEqual([[48, 48], 1, 0]);
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]!.color).toEqual([0, 0, 0]);
+    expect(shapes[0]!.contours).toHaveLength(2);
+    expect(Math.min(...shapes[0]!.contours[0]!)).toBe(8);
+    expect(Math.max(...shapes[0]!.contours[0]!)).toBe(40);
+  });
+
+  it("a preset's name and the budget are for the reader, not the kernel", () => {
+    const options = { ...INK, preset: "default", maxTracePixels: 1 } as const;
+    const out = engine.trace(ringPixels(48), 48, 48, WHOLE, options);
+    expect(out).toEqual(ringOf(engine));
+  });
+
+  it("the caps come from the wasm, and a budget is clamped to them", () => {
+    const limits = engine.limits();
+    expect(limits).toEqual({ maxDimension: 4096, maxPixels: 4_194_304 });
+    expect(traceBudget(limits).maxPixels).toBe(DEFAULT_TRACE_PIXELS);
+    expect(traceBudget(limits, 1e9).maxPixels).toBe(limits.maxPixels);
+    expect(traceBudget(limits, 10.7).maxPixels).toBe(10);
+  });
+});
+
+describe("Image Trace on a document", () => {
+  let h: HeadlessHost;
+  beforeAll(async () => {
+    h = await opened();
   }, 60_000);
   afterAll(() => h?.dispose());
 
-  const RING = {
-    width: 48,
-    height: 48,
-    options: { mode: "bw", pathMode: "polygon" } as const,
+  const trace = async (payload: unknown) => {
+    await h.host.selection.set([IMAGE]);
+    return applyImageTrace(h.host, payload);
   };
-  const ringOnThisThread = (): TraceResult =>
-    engine.trace(ringPixels(48), RING.width, RING.height, RING.options);
+
+  it("a selection that is not one placed picture is refused", async () => {
+    const before = await leafIds(h);
+    for (const selection of [[], [IMAGE, SPARE], [SPARE]]) {
+      await h.host.selection.set(selection);
+      expect(await applyImageTrace(h.host)).toEqual([]);
+    }
+    expect(await leafIds(h)).toEqual(before);
+  });
+
+  it("the hole prints: the PDF paints one path of two opposite contours", async () => {
+    const before = await leafIds(h);
+    expect(
+      filledBlocks(await pdfContentStream(h)).every((b) => b.length === 1),
+    ).toBe(true);
+    expect(await trace(INK)).toHaveLength(1);
+    const after = filledBlocks(await pdfContentStream(h));
+    const compound = after.filter((b) => b.length === 2);
+    expect(compound).toHaveLength(1);
+    const [outer, inner] = compound[0]!.map(ringArea) as [number, number];
+    expect(Math.sign(outer)).toBe(-Math.sign(inner));
+    expect(Math.abs(outer)).toBeCloseTo(32 * 32 * 25, -1);
+    expect(Math.abs(inner)).toBeCloseTo(12 * 12 * 25, -1);
+    await h.host.document.undo();
+    expect(await leafIds(h)).toEqual(before);
+  });
+
+  it("several regions are a group, which is selected", async () => {
+    const made = await trace({ mode: "color", ignoreWhite: false });
+    expect(made.length).toBeGreaterThanOrEqual(2);
+    expect(h.host.selection.get().map((id) => id.kind)).toEqual(["group"]);
+    const [found] = await imageTraces(h.host, h.host.selection.get());
+    expect(found).toMatchObject({ item: IMAGE, edited: 0, removed: 0 });
+    expect(found!.regions).toEqual(made);
+    await h.host.document.undo();
+  });
+
+  it("Image Trace keeps a trace that is there; Re-trace takes its place", async () => {
+    const before = await leafIds(h);
+    const [first] = await trace(INK);
+    const [copy] = await trace(INK);
+    expect(await leafIds(h)).toEqual(
+      [...before, first!.id, copy!.id].map(String).sort(),
+    );
+    const again = await applyRetraceImage(h.host, { preset: "silhouettes" });
+    expect(again).toHaveLength(1);
+    expect(await leafIds(h)).toEqual(
+      [...before, first!.id, again[0]!.id].map(String).sort(),
+    );
+    const [found] = await imageTraces(h.host, [IMAGE]);
+    expect(found!.preset).toBe("silhouettes");
+    for (let i = 0; i < 3; i++) await h.host.document.undo();
+    expect(await leafIds(h)).toEqual(before);
+  });
+
+  it("a trace edited by hand is left alone until that is asked for", async () => {
+    const [made] = await trace(INK);
+    await h.host.document.mutate({
+      op: "setElementProperty",
+      args: {
+        elementId: made!,
+        path: "frameOpacity",
+        value: { type: "length", value: 50 },
+      },
+    });
+    expect(await applyRetraceImage(h.host, {})).toEqual([]);
+    const [kept] = await imageTraces(h.host, [IMAGE]);
+    expect(kept).toMatchObject({ edited: 1, regions: [made] });
+    const again = await applyRetraceImage(h.host, { replaceEdited: true });
+    expect(again).toHaveLength(1);
+    for (let i = 0; i < 3; i++) await h.host.document.undo();
+  });
+
+  it("the command says what its result is", async () => {
+    const rec = h.contributions.find(
+      (c) => c.kind === "command" && c.id === IMAGE_TRACE_COMMAND_ID,
+    );
+    const command = rec!.value as CommandContribution;
+    expect(command.title).toContain("Re-trace rebuilds it");
+    expect(command.title).toContain("ordinary artwork");
+    expect(command.category).toBe("Image");
+    const before = await leafIds(h);
+    await h.host.selection.set([]);
+    await command.handler({} as never, { mode: "bw" } as never);
+    expect(await leafIds(h)).toEqual(before);
+  });
+});
+
+describe("Image Trace off the calling thread", () => {
+  let engine: TraceEngine;
+  let h: HeadlessHost;
+  beforeAll(async () => {
+    engine = await bootTraceEngine();
+    h = await opened();
+  }, 60_000);
+  afterAll(() => h?.dispose());
 
   describe("the worker's side of the protocol", () => {
     it("answers the caps and a trace against the real wasm — the trace as the kernel's own JSON", () => {
@@ -1131,19 +393,22 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
         pixels: pixels.buffer,
         byteOffset: pixels.byteOffset,
         byteLength: pixels.byteLength,
-        ...RING,
+        width: 48,
+        height: 48,
+        shown: WHOLE,
+        options: INK,
       });
       expect(reply.ok && reply.kind === "trace").toBe(true);
       const json = (reply as Extract<TraceWorkerReply, { kind: "trace" }>).json;
       expect(typeof json).toBe("string");
-      expect(JSON.parse(json)).toEqual(ringOnThisThread());
+      expect(JSON.parse(json)).toEqual(ringOf(engine));
     });
 
     it("a kernel REFUSAL is an answer carrying the kernel's own words — never a throw the other side cannot see", () => {
       const short = new Uint8Array(16);
       let thrown = "";
       try {
-        engine.trace(short, 48, 48, {});
+        engine.trace(short, 48, 48, WHOLE);
       } catch (err) {
         // The wasm throws its refusal as a bare string.
         thrown = err instanceof Error ? err.message : String(err);
@@ -1158,6 +423,7 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
           byteLength: short.byteLength,
           width: 48,
           height: 48,
+          shown: WHOLE,
         }),
       ).toEqual({ id: 9, ok: false, error: thrown });
     });
@@ -1178,7 +444,10 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
           pixels: pixels.buffer,
           byteOffset: 0,
           byteLength: pixels.byteLength,
-          ...RING,
+          width: 48,
+          height: 48,
+          shown: WHOLE,
+          options: INK,
         } satisfies TraceWorkerRequest,
       });
       scope.onmessage!({
@@ -1201,6 +470,14 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
   });
 
   describe("openTraceSession — which thread, and why", () => {
+    it("Image Trace asks for a worker's or for none: the engine traces then", async () => {
+      expect(await workerSession(hostWith(h.host, null))).toBeNull();
+      const { workers } = standInWorkers();
+      const session = await workerSession(hostWith(h.host, workers));
+      expect(session?.thread).toBe("worker");
+      session?.close();
+    });
+
     it("NO worker backend (this harness): the session is the calling thread, and says so", async () => {
       const logs: string[] = [];
       expect(h.host.supports("workers@1")).toBe(false);
@@ -1209,9 +486,9 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
       expect(logs.join("\n")).toContain('supports("workers@1") is false');
       expect(await session.limits()).toEqual(engine.limits());
       const pixels = ringPixels(48);
-      expect(
-        await session.trace(pixels, RING.width, RING.height, RING.options),
-      ).toEqual(ringOnThisThread());
+      expect(await session.trace(pixels, 48, 48, WHOLE, INK)).toEqual(
+        ringOf(engine),
+      );
       // Nothing was handed over: the caller still owns its pixels.
       expect(pixels.byteLength).toBe(48 * 48 * 4);
       session.close();
@@ -1230,13 +507,8 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
 
       const pixels = ringPixels(48);
       const buffer = pixels.buffer;
-      const result = await session.trace(
-        pixels,
-        RING.width,
-        RING.height,
-        RING.options,
-      );
-      expect(result).toEqual(ringOnThisThread());
+      const result = await session.trace(pixels, 48, 48, WHOLE, INK);
+      expect(result).toEqual(ringOf(engine));
 
       // TRANSFERRED, not copied: the buffer rode the transfer list, and
       // this side no longer has it.
@@ -1261,16 +533,16 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
       const view = new Uint8ClampedArray(padded.buffer, 64, ring.byteLength);
       const { workers } = standInWorkers();
       const session = await openTraceSession(hostWith(h.host, workers));
-      expect(
-        await session.trace(view, RING.width, RING.height, RING.options),
-      ).toEqual(ringOnThisThread());
+      expect(await session.trace(view, 48, 48, WHOLE, INK)).toEqual(
+        ringOf(engine),
+      );
       session.close();
     });
 
     it("the kernel's refusal crosses the worker boundary with its message intact", async () => {
       const short = (): Uint8Array => new Uint8Array(16);
       const calling = await openTraceSession(hostWith(h.host, null));
-      const onThisThread = await calling.trace(short(), 48, 48, {}).then(
+      const onThisThread = await calling.trace(short(), 48, 48, WHOLE).then(
         () => "",
         (err: Error) => err.message,
       );
@@ -1278,7 +550,7 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
 
       const { workers } = standInWorkers();
       const session = await openTraceSession(hostWith(h.host, workers));
-      await expect(session.trace(short(), 48, 48, {})).rejects.toThrow(
+      await expect(session.trace(short(), 48, 48, WHOLE)).rejects.toThrow(
         onThisThread,
       );
       session.close();
@@ -1293,14 +565,9 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
       expect(session.thread).toBe("calling");
       expect(spawned).toHaveLength(0);
       expect(logs.join("\n")).toContain(reason);
-      expect(
-        await session.trace(
-          ringPixels(48),
-          RING.width,
-          RING.height,
-          RING.options,
-        ),
-      ).toEqual(ringOnThisThread());
+      expect(await session.trace(ringPixels(48), 48, 48, WHOLE, INK)).toEqual(
+        ringOf(engine),
+      );
     });
 
     it("a worker that never answers (its module failed to load): given up at the boot deadline, terminated, calling thread", async () => {
@@ -1347,117 +614,92 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
       });
       const session = await openTraceSession(hostWith(h.host, workers));
       expect(session.thread).toBe("worker");
-      const pending = session.trace(ringPixels(48), 48, 48, {});
+      const pending = session.trace(ringPixels(48), 48, 48, WHOLE);
       session.close();
       await expect(pending).rejects.toThrow("closed");
       expect(spawned[0].terminated).toBe(true);
     });
   });
 
-  describe("the command, through both lanes", () => {
-    /** Give this realm the two decoder globals, answering the fixture's
-     *  own pixels — the one thing Node cannot do for the command. */
+  describe("the command, in a worker and without one", () => {
     /** Run the command on `host`, describe what it made, and take it back. */
-    const traceAndUndo = async (
-      host: BundleHost,
-    ): Promise<{ made: number; contours: number[] }> => {
+    const traceAndUndo = async (host: BundleHost) => {
       const before = await leafIds(h);
       await h.host.selection.set([IMAGE]);
-      const created = await applyImageTrace(host, {
-        mode: "bw",
-        pathMode: "polygon",
-      });
-      const made = (await leafIds(h)).filter((id) => !before.includes(id));
-      const contours: number[] = [];
-      for (const id of created) {
-        contours.push((await contoursOf(h, id))?.starts.length ?? 0);
-      }
-      // ONE batch ⇒ one undo step (unchanged by this lane).
+      const made = await applyImageTrace(host, INK);
+      const now = (await leafIds(h)).filter((id) => !before.includes(id));
+      expect(now).toHaveLength(made.length);
+      const paths = await Promise.all(
+        made.map((id) => h.host.document.pathAnchors(id)),
+      );
       await h.host.document.undo();
       expect(await leafIds(h)).toEqual(before);
-      return { made: made.length, contours };
+      return paths.map((p) => [p!.itemTransform, p!.anchors, p!.subpathStarts]);
     };
 
-    it("on the calling thread (no worker backend) the command traces the ring as before", async () => {
+    it("both make the same artwork in one undo step, and no worker is left", async () => {
       const logs: string[] = [];
-      const out = await traceAndUndo(hostWith(h.host, null, logs));
-      // One region, a ring: one compound element with two contours.
-      expect(out).toEqual({ made: 1, contours: [2] });
-      expect(logs.join("\n")).toContain("on the calling thread");
-    });
-
-    it("in a worker the command lands the SAME artwork, and leaves no worker behind", async () => {
-      const logs: string[] = [];
+      const here = await traceAndUndo(hostWith(h.host, null, logs));
+      expect(here).toHaveLength(1);
+      expect(logs.join("\n")).not.toContain("in a worker");
       const { workers, spawned } = standInWorkers();
-      const out = await traceAndUndo(hostWith(h.host, workers, logs));
-      expect(out).toEqual({ made: 1, contours: [2] });
+      const there = await traceAndUndo(hostWith(h.host, workers, logs));
+      expect(there).toEqual(here);
       expect(logs.join("\n")).toContain("in a worker");
       expect(spawned).toHaveLength(1);
-      expect(spawned[0].posts.map((p) => p.message.kind)).toEqual([
+      expect(spawned[0]!.posts.map((p) => p.message.kind)).toEqual([
         "limits",
         "trace",
       ]);
-      expect(spawned[0].posts[1].transfer).toHaveLength(1);
-      expect(spawned[0].terminated).toBe(true);
+      expect(spawned[0]!.posts[1]!.transfer).toHaveLength(1);
+      expect(spawned[0]!.terminated).toBe(true);
     });
 
-    it("a host that cannot decode never spawns a worker at all", async () => {
-      // A host without the decoded-pixels door.
+    it("a host that cannot decode spawns no worker, and the engine traces", async () => {
       const { workers, spawned } = standInWorkers();
-      await h.host.selection.set([IMAGE]);
-      const base = hostWith(h.host, workers);
-      const noDecoder = new Proxy(base, {
-        get(target, prop, receiver) {
-          if (prop === "supports")
-            return (f: string) =>
-              f !== "assets.decodeImage@1" && target.supports(f as never);
-          return Reflect.get(target, prop, receiver);
-        },
-      });
-      expect(await applyImageTrace(noDecoder)).toEqual([]);
+      const host = hostWith(h.host, workers);
+      const paths = await traceAndUndo(without(host, "assets.decodeImage@1"));
+      expect(paths).toHaveLength(1);
       expect(spawned).toHaveLength(0);
     });
 
-    it("a refused trace still ends the worker", async () => {
+    it("what the tracer refuses is told in its own words, and the worker ends", async () => {
       const { workers, spawned } = standInWorkers({
         serve: (scope) => {
           scope.onmessage = (event) => {
             const request = event.data as TraceWorkerRequest;
+            const no: TraceWorkerReply = {
+              id: request.id,
+              ok: false,
+              error: "over the cap",
+            };
             scope.postMessage(
               request.kind === "limits"
                 ? answerTraceRequest(engine, request)
-                : ({
-                    id: request.id,
-                    ok: false,
-                    error: "raster over the cap",
-                  } satisfies TraceWorkerReply),
+                : no,
             );
           };
         },
       });
       const logs: string[] = [];
       await h.host.selection.set([IMAGE]);
-      expect(await applyImageTrace(hostWith(h.host, workers, logs))).toEqual(
-        [],
-      );
-      expect(logs.join("\n")).toContain(
-        "the tracer refused — raster over the cap",
-      );
-      expect(spawned[0].terminated).toBe(true);
+      const host = hostWith(h.host, workers, logs);
+      expect(await applyImageTrace(host)).toEqual([]);
+      expect(logs.join("\n")).toContain("over the cap");
+      expect(spawned[0]!.terminated).toBe(true);
     });
   });
 
   describe("what the host needs in order to spawn it", () => {
     const HERE = dirname(fileURLToPath(import.meta.url));
-    const read = (relative: string): string =>
-      readFileSync(resolve(HERE, "../..", relative), "utf8");
 
     it("the manifest DECLARES the worker door — an undeclared spawn is refused by the host's gate", () => {
       expect(drawBundle.manifest.capabilities?.workers).toEqual({ max: 2 });
     });
 
     it("the worker is its own package export, and the wasm it boots ships with the package", () => {
-      const pkg = JSON.parse(read("package.json")) as {
+      const file = resolve(HERE, "../../package.json");
+      const pkg = JSON.parse(readFileSync(file, "utf8")) as {
         exports: Record<string, unknown>;
         files: string[];
       };
@@ -1469,149 +711,52 @@ describe("draw conformance — IMAGE TRACE off the calling thread", () => {
   });
 });
 
-// D-52 — THE TRACE LANDS WHERE THE PIXELS ARE DISPLAYED. The frame's
-// `links` row carries the image's own `<Image ItemTransform>` (C-27);
-// the trace maps through it and traces only what the frame shows.
-describe("draw conformance — IMAGE TRACE on a cropped / offset / scaled placement [plugin-draw.image-trace]", () => {
-  const FRAME = [100, 100, 340, 340] as [number, number, number, number];
-
-  describe("the pure mapping", () => {
-    const placed = imagePlacementOf(
-      [{ hostSelfId: "uimg", imageTransform: [2, 0, 0, 2, 150, 130] }],
-      "uimg",
-      48,
-      48,
-    )!;
-
-    it("a link row's imageTransform is the placement; a null or degenerate one is not", () => {
-      expect(placed.imageTransform).toEqual([2, 0, 0, 2, 150, 130]);
-      const rows = [
-        { hostSelfId: "a", imageTransform: null },
-        { hostSelfId: "b", imageTransform: [0, 0, 0, 0, 1, 1] },
-        { hostSelfId: "c" },
-      ];
-      for (const id of ["a", "b", "c", "missing"]) {
-        expect(imagePlacementOf(rows, id, 48, 48)).toBeNull();
-      }
-    });
-
-    it("pixels map through itemTransform ∘ imageTransform ∘ the downsample", () => {
-      // Traced at half the natural size: raster pixel 24 is natural 48.
-      const m = pixelToPageAffine(FRAME, [1, 0, 0, 1, 10, 20], 24, 24, placed)!;
-      expect(m).toEqual([4, 0, 0, 4, 160, 150]);
-      // Without a placement: stretched over the frame, as before.
-      expect(pixelToPageAffine(FRAME, null, 48, 48)).toEqual([
-        5, 0, 0, 5, 100, 100,
-      ]);
-    });
-
-    it("the visible rect is the frame carried back into raster pixels", () => {
-      // 10 pt per pixel from -60: the frame shows pixels 16..40.
-      const big = imagePlacementOf(
-        [{ hostSelfId: "f", imageTransform: [10, 0, 0, 10, -60, -60] }],
-        "f",
-        48,
-        48,
-      );
-      expect(visibleRasterRect(FRAME, big, 48, 48)).toEqual([16, 16, 24, 24]);
-      // Wholly inside the frame: the whole raster.
-      expect(visibleRasterRect(FRAME, placed, 48, 48)).toEqual([0, 0, 48, 48]);
-      // No placement: the raster fills the frame.
-      expect(visibleRasterRect(FRAME, null, 48, 48)).toEqual([0, 0, 48, 48]);
-      // Placed off the frame: nothing to trace.
-      const away = imagePlacementOf(
-        [{ hostSelfId: "f", imageTransform: [1, 0, 0, 1, 900, 900] }],
-        "f",
-        48,
-        48,
-      );
-      expect(visibleRasterRect(FRAME, away, 48, 48)).toBeNull();
-    });
-
-    it("cropRaster copies the window row by row; the whole raster is not copied", () => {
-      const data = new Uint8ClampedArray(ringPixels(4));
-      expect(cropRaster(data, 4, [0, 0, 4, 4])).toBe(data);
-      for (let i = 0; i < data.length; i++) data[i] = i % 256;
-      const out = cropRaster(data, 4, [1, 2, 2, 1]);
-      expect([...out]).toEqual([...data.subarray(36, 44)]);
-    });
-  });
-
-  describe("through the command and the real engine", () => {
-    /** The ring's ink box in natural pixels (`ringPixels`: 8..40). */
-    const INK = { from: 8, to: 40 };
-
-    /** Trace the fixture's frame and answer the PAGE-space box of every
-     *  anchor the trace made, then undo it. */
-    const traceBox = async (
-      transform: string,
-    ): Promise<{ box: [number, number, number, number]; logs: string[] }> => {
-      const h = await openHost();
-      try {
-        await h.load(placedImageWith("placed-transform", transform).bytes());
-        h.loadBundle(drawBundle);
-        const links = (await h.host.document.collection("links")) as {
-          hostSelfId: string;
-          imageTransform?: unknown;
-        }[];
-        // The engine reports the placement this fixture authored.
-        expect(
-          links.find((l) => l.hostSelfId === "uimg")?.imageTransform,
-        ).toEqual(transform.split(" ").map(Number));
-        const logs: string[] = [];
-        await h.host.selection.set([IMAGE]);
-        const created = await applyImageTrace(hostWith(h.host, null, logs), {
-          mode: "bw",
-          pathMode: "polygon",
-        });
-        expect(created.length).toBeGreaterThan(0);
-        let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-        for (const id of created) {
-          const r = (await h.host.document.pathAnchors(id))!;
-          const m = r.itemTransform ?? [1, 0, 0, 1, 0, 0];
-          for (const a of r.anchors) {
-            const x = m[0] * a.anchor[0] + m[2] * a.anchor[1] + m[4];
-            const y = m[1] * a.anchor[0] + m[3] * a.anchor[1] + m[5];
-            [x0, y0, x1, y1] = [
-              Math.min(x0, x),
-              Math.min(y0, y),
-              Math.max(x1, x),
-              Math.max(y1, y),
-            ];
-          }
+// The trace lies where the picture is drawn: the frame keeps the picture's
+// own `<Image ItemTransform>`, and only what the frame shows is traced. In
+// both lanes: the engine's own trace, and the worker's from the plan.
+describe("Image Trace of a moved, scaled or cropped picture [plugin-draw.image-trace]", () => {
+  /** The page box of what tracing the fixture makes. */
+  const traceBox = async (transform: string, inWorker: boolean) => {
+    const h = await openHost();
+    try {
+      await h.load(placedImageWith("placed-transform", transform).bytes());
+      h.loadBundle(drawBundle);
+      await h.host.selection.set([IMAGE]);
+      const { workers } = standInWorkers();
+      const host = hostWith(h.host, inWorker ? workers : null);
+      const made = await applyImageTrace(host, INK);
+      expect(made.length).toBeGreaterThan(0);
+      const [found] = await imageTraces(h.host, [IMAGE]);
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const id of made) {
+        const r = (await h.host.document.pathAnchors(id))!;
+        for (const { anchor } of r.anchors) {
+          const [x, y] = applyAffine(r.itemTransform ?? null, ...anchor);
+          [x0, y0] = [Math.min(x0, x), Math.min(y0, y)];
+          [x1, y1] = [Math.max(x1, x), Math.max(y1, y)];
         }
-        // Still ONE batch, so one undo takes it all back.
-        await h.host.document.undo();
-        expect(await leafIds(h)).toEqual(["uimg"]);
-        return { box: [x0, y0, x1, y1], logs };
-      } finally {
-        h.dispose();
       }
-    };
+      return { box: [x0, y0, x1, y1].map(Math.round), size: found!.size };
+    } finally {
+      h.dispose();
+    }
+  };
 
-    it("an OFFSET and SCALED placement: the trace covers the ring where it is drawn, not the frame", async () => {
-      // 48 px at 2 pt per pixel from (150, 130): the ink is 166..230 × 146..210.
-      const { box, logs } = await traceBox("2 0 0 2 150 130");
-      const at = (p: number, origin: number) => origin + 2 * p;
-      expect(box[0]).toBeCloseTo(at(INK.from, 150), 0);
-      expect(box[1]).toBeCloseTo(at(INK.from, 130), 0);
-      expect(box[2]).toBeCloseTo(at(INK.to, 150), 0);
-      expect(box[3]).toBeCloseTo(at(INK.to, 130), 0);
-      expect(logs.join("\n")).toContain("by the image's own transform");
-      expect(logs.join("\n")).not.toContain("fitted to the FRAME");
+  for (const inWorker of [false, true]) {
+    const lane = inWorker ? "in a worker" : "by the engine";
+
+    it(`moved and scaled, ${lane}: the paths cover the ring where it is drawn`, async () => {
+      // 48 px at 2 pt a pixel from (150, 130), its ink from pixel 8 to 40.
+      const { box, size } = await traceBox("2 0 0 2 150 130", inWorker);
+      expect(box).toEqual([166, 146, 230, 210]);
+      expect(size).toEqual([48, 48]);
     }, 60_000);
 
-    it("a CROPPED placement: only what the frame shows is traced, and it lines up", async () => {
-      // 10 pt per pixel from -60: the frame shows pixels 16..40, whose ink
-      // runs to the frame edges — and nothing of the overhang is traced.
-      const { box, logs } = await traceBox("10 0 0 10 -60 -60");
-      expect(box[0]).toBeCloseTo(100, 0);
-      expect(box[1]).toBeCloseTo(100, 0);
-      expect(box[2]).toBeCloseTo(340, 0);
-      expect(box[3]).toBeCloseTo(340, 0);
-      expect(logs.join("\n")).toContain(
-        "tracing the visible 24×24 px of 48×48",
-      );
+    it(`cropped, ${lane}: only what the frame shows is traced`, async () => {
+      // 10 pt a pixel from -60: the frame shows pixels 16 to 40.
+      const { box, size } = await traceBox("10 0 0 10 -60 -60", inWorker);
+      expect(box).toEqual([100, 100, 340, 340]);
+      expect(size).toEqual([24, 24]);
     }, 60_000);
-  });
+  }
 });

@@ -39,11 +39,10 @@ import type {
   BundleHost,
   DocumentOpenedEvent,
   ElementId,
-  Mutation,
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { drawBundle, pasteIntoMutationFor } from "../../src";
+import { drawBundle } from "../../src";
 import {
   announceRecipeChange,
   linkIndex,
@@ -248,9 +247,10 @@ describe("draw conformance — the link index", () => {
 
   it("an element nested by pasteInto is in the walk now (engine ADR 1010), its frame too", async () => {
     await stamp(CHILD, "nested");
-    const nest = await h.host.document.mutate(
-      pasteIntoMutationFor(RECT, CHILD) as Mutation,
-    );
+    const nest = await h.host.document.mutate({
+      op: "pasteInto",
+      args: { containerId: RECT, childId: CHILD },
+    });
     expect(nest.applied).toBe(true);
 
     const index = linkIndex(host);

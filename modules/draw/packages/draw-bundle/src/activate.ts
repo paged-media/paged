@@ -108,8 +108,7 @@ import {
   contributeSymbolCommands,
   SYMBOLS_COMMAND_IDS,
 } from "./commands/symbols";
-import { installSymbolMigration } from "./commands/symbols-migrate";
-import { installAppearanceMigration } from "./commands/appearance-migrate";
+import { installOlderDrawConversion } from "./commands/older-documents";
 import {
   contributeLivePaintCommands,
   LIVE_PAINT_COMMAND_IDS,
@@ -439,8 +438,8 @@ export function activate(host: BundleHost): BundleHandle {
   // layer / Move layer) are the host's: `paged.appearance.*`.
   // The group bake of draw ADR 354 (Bake / Release appearance) is gone:
   // every host draws several fills and strokes natively
-  // (`document.appearance@1`) and IDML export bakes them; a legacy bake
-  // in an old document is released when it opens (appearance-migrate.ts).
+  // (`document.appearance@1`) and IDML export bakes them; a bake in an
+  // older document is released when it opens (older-documents.ts).
   // GRAPHIC STYLES (save, apply, redefine, break link, rename, delete,
   // import, export, merge): a named look objects follow, kept by the engine
   // (engine ADR 1559).
@@ -455,13 +454,8 @@ export function activate(host: BundleHost): BundleHandle {
   // the text refusal and everything v0 deliberately does not build (the
   // eight symbol-SET tools, nine-slice scaling, 3D mapping).
   const symbolCommandsSub = contributeSymbolCommands(host);
-  // WP6.8 (draw ADR 365) — a v0 library moves onto the engine's symbols
-  // when the host keeps them, once per document, on open.
-  const symbolMigrationSub = installSymbolMigration(host);
-  // WP6.3 (draw ADR 367) — metadata appearance stacks (ADR 354) move onto
-  // the engine's native appearance when the host draws it, on open, in
-  // one undo step; a migrated document has nothing left to move.
-  const appearanceMigrationSub = installAppearanceMigration(host);
+  // What an older Draw kept in its own way (draw ADR 365, 367).
+  const olderArtworkSub = installOlderDrawConversion(host);
   const livePaintCommandsSub = contributeLivePaintCommands(host);
   // Illustrator/InDesign Phase 2 — TYPE ON A PATH over the C-29
   // protocol-58 pair (plus the tool above). The renderer has always
@@ -520,17 +514,8 @@ export function activate(host: BundleHost): BundleHandle {
   });
   const blendCommandsSub = contributeBlendCommands(host);
   const objectsOnPathCommandsSub = contributeObjectsOnPathCommands(host);
-  // Illustrator Phase 2 (last row) — IMAGE TRACE v0. The one capability
-  // in this repo whose kernel is computer vision rather than path
-  // algebra, so it is the one that ships a Rust/wasm artifact
-  // (paged-trace + crates/trace-js over `visioncortex`, declared in
-  // the manifest under capabilities.wasm[]). Pixels arrive through the
-  // C-5 placed-asset door; holes come out as COMPOUND paths through
-  // vector-geometry's `makeCompoundTable`, because the engine fills
-  // non-zero. One-shot, fills only, main-thread — commands/image-trace.ts
-  // states the whole honest scope, and the command TITLE carries it.
   const imageTraceCommandSub = contributeImageTraceCommand(host);
-  // …a LIVE trace re-traced inside the edit that changes its image's link.
+  // A live trace runs again inside the edit that changes its picture.
   const liveRetraceSub = contributeLiveRetrace(host);
   // WP6.5 — Recolor Artwork and the Color Guide's apply.
   const recolorCommandsSub = contributeRecolorCommands(host);
@@ -697,8 +682,7 @@ export function activate(host: BundleHost): BundleHandle {
       recipeHealthSub.dispose();
       livePaintCommandsSub.dispose();
       symbolCommandsSub.dispose();
-      symbolMigrationSub.dispose();
-      appearanceMigrationSub.dispose();
+      olderArtworkSub.dispose();
       graphicStyleCommandsSub.dispose();
       repeatCommandsSub.dispose();
       patternCommandsSub.dispose();

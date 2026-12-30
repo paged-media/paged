@@ -35,6 +35,7 @@ paged-mutate = { path = "../paged-mutate" }
 paged-vector-fx = { path = "../paged-vector-fx" }
 # Engine ADR 1550 — the geometry of the drawing operations.
 paged-vector-ops = { path = "../paged-vector-ops" }
+paged-trace = { path = "../paged-trace" }
 # The IDML affine product and point map.
 paged-geom = { path = "../paged-geom" }
 # Engine ADR 1096 — the live preset reads (handles, adjust values).

@@ -107,6 +107,13 @@ pub(crate) fn functions(
         ("importGraphicStyles", on_document(import_graphic_styles), 1),
         ("setAppearance", on_document(set_appearance), 1),
         ("convertAppearances", on_document(convert_appearances), 0),
+        ("traceImage", on_document(trace_image), 1),
+        ("setTraceLive", on_document(set_trace_live), 2),
+        ("convertSymbols", on_document(convert_symbols), 0),
+        ("applyBrush", on_document(apply_brush), 1),
+        ("removeBrush", on_document(remove_brush), 1),
+        ("applyWidthProfile", on_document(apply_width_profile), 1),
+        ("saveBrush", on_document(save_brush), 1),
     ]
 }
 
@@ -164,6 +171,13 @@ drawing! {
     import_graphic_styles = Mutation::ImportGraphicStyles(_), changed, "importGraphicStyles", ["json"], [];
     set_appearance = Mutation::SetAppearance(_), changed, "setAppearance", ["items"], ["fills", "strokes"];
     convert_appearances = Mutation::ConvertAppearances(_), changed, "convertAppearances", [], ["items"];
+    trace_image = Mutation::TraceImage(_), made, "traceImage", ["item"], ["settings", "live", "copy", "replaceEdited"];
+    set_trace_live = Mutation::SetTraceLive(_), changed, "setTraceLive", ["item", "live"], [];
+    convert_symbols = Mutation::ConvertSymbols(_), changed, "convertSymbols", [], [];
+    apply_brush = Mutation::ApplyBrush(_), changed, "applyBrush", ["items"], ["brush", "settings"];
+    remove_brush = Mutation::RemoveBrush { .. }, changed, "removeBrush", ["items"], [];
+    apply_width_profile = Mutation::ApplyWidthProfile(_), changed, "applyWidthProfile", ["items"], ["profile", "points"];
+    save_brush = Mutation::SaveBrush(_), changed, "saveBrush", ["from"], ["type", "name"];
 }
 
 /// The operation `op` of these arguments. Items are addresses here and

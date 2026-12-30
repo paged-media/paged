@@ -40,15 +40,6 @@ export {
   vectorGraphicEditContext,
   VECTOR_GRAPHIC_CONTEXT,
 } from "./edit-context";
-// The B-04 GROUP wire shapes, composed by Pattern / Symbols / Image
-// Trace and exported for the conformance spec. The user-facing Group /
-// Ungroup COMMANDS are the host's now (`paged.object.*`) — see
-// commands/group.ts.
-export {
-  clipGroupMutationFor,
-  groupMutationFor,
-  ungroupMutationFor,
-} from "./commands/group";
 // Phase 2d — the gradient-fill preset commands + their mutation
 // builder, exported for the conformance spec (so it asserts the EXACT
 // mutations a command emits — no second copy to drift from).
@@ -160,9 +151,6 @@ export {
   applyClosePath,
   contributeJoinAverageCommands,
 } from "./commands/join-average";
-// Reverse path direction — the per-contour reversal over vector-geometry's
-// `reverseContour` and its one-batch framePath write, exported for the
-// conformance spec (the no-second-copy rule).
 export {
   REVERSE_PATH_COMMAND_ID,
   REVERSE_PATH_COMMAND_IDS,
@@ -170,8 +158,6 @@ export {
   applyReversePath,
   contributeReversePathCommands,
 } from "./commands/reverse-path";
-// Create outlines (protocol 66, RFI C-69) — the batch builder and its
-// swatch rule, exported for the conformance spec.
 export {
   CREATE_OUTLINES_COMMAND_ID,
   CREATE_OUTLINES_COMMAND_IDS,
@@ -206,22 +192,15 @@ export {
   regionRefusalReason,
   type PathfinderRegionVerb,
 } from "./commands/pathfinder-region";
-// Illustrator Phase 2 — COMPOUND PATHS (Make / Release). The wire
-// builders, the page-space contour reader and the appliers, exported
-// for the conformance spec (the no-second-copy rule).
+// Compound paths (Make / Release).
 export {
   COMPOUND_PATH_COMMAND_IDS,
   COMPOUND_PATH_COMMAND_CATEGORY,
   MAKE_COMPOUND_PATH_COMMAND_ID,
   RELEASE_COMPOUND_PATH_COMMAND_ID,
-  framePathMutationFor,
-  compoundSourceOf,
-  compoundPaintOf,
   applyMakeCompoundPath,
   applyReleaseCompoundPath,
   contributeCompoundPathCommands,
-  type CompoundSource,
-  type CompoundPaint,
 } from "./commands/compound-path";
 // The recipes the engine makes and updates (engine ADR 1551).
 export {
@@ -298,14 +277,10 @@ export {
 } from "./commands/repeat-clip";
 export { createRepeatHandler } from "./handlers/repeat";
 // C-15 batch handles — `bindCreated` (what collapses a two-batch flow
-// into one undo step) — and the B-18 `pasteInto` / `releaseFrom` nesting
-// pair addressed through them.
+// into one undo step).
 export {
   batchMutationFor,
   bindCreatedMutationFor,
-  handleElementId,
-  pasteIntoMutationFor,
-  releaseFromMutationFor,
   HANDLE_PREFIX,
 } from "./commands/batch-handles";
 // Phase 9 (Tier B) → B-22 — Shape Builder gesture tool, now REGION
@@ -458,7 +433,7 @@ export {
 } from "./commands/live-corners";
 // paged.draw's in-batch metadata stamp.
 export { DRAW_METADATA_KEY, stampDrawMetadata } from "./commands/draw-metadata";
-export { installAppearanceMigration } from "./commands/appearance-migrate";
+export { installOlderDrawConversion } from "./commands/older-documents";
 // GRAPHIC STYLES: a named look that objects follow, kept by the engine
 // (engine ADR 1559).
 export {
@@ -496,16 +471,11 @@ export {
   GRAPHIC_STYLES_PANEL_ID,
   GRAPHIC_STYLES_NOTE,
 } from "./panels/graphic-styles-panel";
-// SYMBOLS — the commands (on the engine's symbols, engine ADR 1039) and
-// the v0 library model a document made before them carries, with the
-// wire builders its migration emits (commands/symbols.ts).
+// SYMBOLS — the commands (on the engine's symbols, engine ADR 1039).
 export {
   SYMBOLS_COMMAND_IDS,
   SYMBOLS_COMMAND_CATEGORY,
-  SYMBOLS_PART,
-  SYMBOLS_LIBRARY_VERSION,
   SYMBOL_REGISTRATIONS,
-  DEFAULT_SYMBOL_REGISTRATION,
   DEFINE_SYMBOL_COMMAND_ID,
   PLACE_SYMBOL_COMMAND_ID,
   REDEFINE_SYMBOL_COMMAND_ID,
@@ -513,18 +483,6 @@ export {
   RESET_SYMBOL_TRANSFORM_COMMAND_ID,
   RENAME_SYMBOL_COMMAND_ID,
   DELETE_SYMBOL_COMMAND_ID,
-  parseAnchorTable,
-  parseSymbolPaint,
-  parseSymbolLibrary,
-  serializeSymbolLibrary,
-  registrationPointOf,
-  symbolInstanceOf,
-  symbolPlacePlanFor,
-  symbolContourCounts,
-  symbolFinishBatchFor,
-  readSymbolLibrary,
-  writeSymbolLibrary,
-  symbolInstances,
   applyDefineSymbol,
   applyPlaceSymbolInstance,
   applyRedefineSymbol,
@@ -539,14 +497,7 @@ export {
   BIND_SYMBOL_OPTIONS_FOCUS,
   contributeSymbolCommands,
   type SymbolRegistration,
-  type SymbolPiece,
   type SymbolDefinition,
-  type SymbolLibrary,
-  type SymbolInstanceRef,
-  type SymbolInstance,
-  type SymbolPlacePlan,
-  type SymbolPieceBinding,
-  type SymbolReplacement,
 } from "./commands/symbols";
 // The SYMBOLS panel (React, the Layers / Appearance / Graphic Styles
 // idiom) — the view over the document's symbols + the instances the
@@ -814,25 +765,18 @@ export {
   OBJECTS_ON_PATH_PANEL_ID,
   OBJECTS_ON_PATH_PANEL_NOTE,
 } from "./panels/objects-on-path-panel";
-// Illustrator Phase 2 (last row) — IMAGE TRACE v0: the wasm engine
-// facade, the platform decoder, the pure plan + the exact wire builders.
-// Exported for the conformance spec (the no-second-copy rule) — which
-// boots the REAL artifact in Node and drives the REAL engine with a plan
-// built from a REAL trace.
+// IMAGE TRACE — the kernel's facade, the decoder of the `trace` action and
+// the commands over the engine's `traceImage` (engine ADR 1560).
 export {
   bootTraceEngine,
   wrapTraceEngine,
   traceBudget,
   DEFAULT_TRACE_PIXELS,
-  TRACE_DEFAULTS,
   TRACE_ENGINE_NOT_BUILT,
   type TraceEngine,
   type TraceLimits,
   type TraceOptions,
-  type TraceAnchor,
-  type TraceContour,
-  type TraceRegion,
-  type TraceResult,
+  type Traced,
 } from "./trace-engine";
 export {
   decodeRasterBytes,
@@ -846,70 +790,31 @@ export {
   IMAGE_TRACE_COMMAND_ID,
   IMAGE_TRACE_COMMAND_IDS,
   IMAGE_TRACE_COMMAND_CATEGORY,
-  IMAGE_TRACE_COMMAND_TITLE,
-  TRACE_SLOW_PIXELS,
-  imageTraceOf,
-  tracedRegionOf,
-  withImageTrace,
-  pixelToPageAffine,
-  imagePlacementOf,
-  visibleRasterRect,
-  cropRaster,
-  regionTableFor,
-  tracePlanFor,
-  traceOptionsFrom,
-  traceSwatchMutationFor,
-  traceInsertBatchFor,
-  traceContourHandle,
-  traceHandleBindings,
-  bindTraceRegions,
-  traceFinishBatchFor,
-  traceBatchFor,
   applyImageTrace,
-  applyImageTracePlan,
   applyRetraceImage,
   applyKeepEditedTrace,
-  retraceSourceOf,
-  traceGenerationOf,
-  strokeTableFor,
-  tracePresetFrom,
+  editsOf,
+  imageTraces,
+  traceMeant,
+  tracePlan,
+  traceSettingsFrom,
   contributeImageTraceCommand,
   RETRACE_IMAGE_COMMAND_ID,
   IMAGE_TRACE_OPTIONS_COMMAND_ID,
   IMAGE_TRACE_PANEL_ID,
-  type TraceGeneration,
-  type ImageTraceRecord,
-  type ImagePlacement,
-  type LinkRow,
-  type TracedRegionMarker,
-  type TracePlan,
-  type TracePlanRegion,
-  type TraceRegionBinding,
 } from "./commands/image-trace";
 // WP6.6 — Image Trace PRESETS (Illustrator's names → the kernel's
 // options) and the LIVE re-trace on a link change.
 export {
   TRACE_PRESET_IDS,
   TRACE_PRESET_NAMES,
-  isTracePreset,
-  tracePresetOptions,
-  presetMatching,
   type TracePresetId,
 } from "./commands/trace-presets";
 export {
   contributeLiveRetrace,
   liveRetraceOf,
-  linkPrintsOf,
-  changedLinks,
   type LiveRetrace,
 } from "./commands/image-trace-live";
-export { decodeSideFor, clipToOutline } from "./commands/trace-crop";
-export {
-  bytesPrint,
-  isUntouched,
-  traceEditsOf,
-  type TraceEdits,
-} from "./commands/trace-edits";
 export {
   makeImageTracePanel,
   IMAGE_TRACE_PANEL_NOTE,
@@ -961,29 +866,17 @@ export {
   APPLY_WIDTH_PROFILE_COMMAND_ID,
   BRUSH_COMMAND_IDS,
   BRUSH_LIBRARIES,
-  BRUSH_LIBRARY_PART,
   BRUSH_OPTIONS_COMMAND_ID,
-  BRUSH_TYPES,
   BRUSHES_COMMAND_ID,
   BRUSHES_PANEL_ID,
-  BUILTIN_BRUSHES,
-  DEFAULT_BRUSH_OPTIONS,
   NEW_BRUSH_COMMAND_ID,
   REMOVE_BRUSH_COMMAND_ID,
   applyBrush,
   applyWidthProfileStyle,
-  brushArtOf,
-  brushEntryFor,
   newBrushFromSelection,
   removeBrush,
   setBrushOptions,
-  stackMutationFor,
-  widthProfileEntryFor,
-  withStrokeStyle,
-  type BrushArt,
-  type BrushDef,
   type BrushOptions,
-  type BrushType,
 } from "./commands/brushes";
 export { makeBrushesPanel, BRUSHES_PANEL_NOTE } from "./panels/brushes-panel";
 // The pure tree-parentage resolver Appearance bake + Symbols read,
@@ -1056,8 +949,7 @@ export {
   DEFAULT_SIMPLIFY_CORNER_ANGLE_DEG,
 } from "./commands/path-ops";
 export {
-  rewritePathOps,
-  splitPathMutationFor,
+  framePathMutationFor,
   readEditablePath,
 } from "./commands/path-rewrite";
 export {
@@ -1221,9 +1113,3 @@ export {
   PUPPET_WARP_OPTIONS,
   PERSPECTIVE_SELECT_OPTIONS,
 } from "./tool-options";
-export {
-  migrateSymbolLibrary,
-  installSymbolMigration,
-  fitInstanceTransform,
-  type SymbolMigration,
-} from "./commands/symbols-migrate";

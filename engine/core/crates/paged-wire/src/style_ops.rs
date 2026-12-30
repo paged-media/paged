@@ -444,6 +444,15 @@ pub struct ConvertAppearances {
     pub items: Vec<ElementId>,
 }
 
+/// The payload of `convertSymbols`: the symbols an older version kept in a
+/// library of its own, and drew as items for every instance, become symbols of
+/// the document and instances of them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify, Default)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub struct ConvertSymbols {}
+
 /// How the lookup `appearances` answers an item.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Tsify)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

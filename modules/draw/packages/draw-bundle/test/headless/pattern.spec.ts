@@ -47,7 +47,6 @@ import {
   applyMakePattern,
   applyReleasePattern,
   applySelectPatternTiles,
-  compoundSourceOf,
   patternRowLabel,
   EDIT_PATTERN_COMMAND_ID,
   DELETE_PATTERN_TILES_COMMAND_ID,
@@ -66,6 +65,7 @@ import { F6_RING_PAIR } from "../fixtures/corpus";
 import { countingHost } from "../perf/counting-host";
 import { openHost, resetLibrary } from "./host";
 import { recipeIdOf, recipeInfo, someItems } from "../recipe-records";
+import { pageTableOf } from "./page-table";
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;
 
@@ -247,11 +247,11 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       ]);
 
       // Tile (1,0) really is the source, moved one step right.
-      const src = await compoundSourceOf(h.host, INNER);
-      const tile = await compoundSourceOf(h.host, created[0]);
-      expect(tile!.table.anchors[0].anchor).toEqual([
-        src!.table.anchors[0].anchor[0] + 106,
-        src!.table.anchors[0].anchor[1],
+      const src = await pageTableOf(h.host, INNER);
+      const tile = await pageTableOf(h.host, created[0]);
+      expect(tile!.anchors[0].anchor).toEqual([
+        src!.anchors[0].anchor[0] + 106,
+        src!.anchors[0].anchor[1],
       ]);
     });
 
@@ -274,7 +274,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(fitted).toHaveLength(1);
       for (const id of fitted) {
         // The whole point of the fit: a placed tile ANSWERS.
-        expect(await compoundSourceOf(h.host, id)).not.toBeNull();
+        expect(await pageTableOf(h.host, id)).not.toBeNull();
       }
       await undoTo(h, 1);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
@@ -289,7 +289,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(loose).toHaveLength(8);
       const readable: string[] = [];
       for (const id of loose) {
-        if (await compoundSourceOf(h.host, id)) readable.push(String(id.id));
+        if (await pageTableOf(h.host, id)) readable.push(String(id.id));
       }
       expect(readable).toHaveLength(3);
       expect(await leafIds(h)).toHaveLength(3 + 8);
@@ -308,11 +308,11 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       });
       expect(tiles).toHaveLength(3);
       // Row 1 is shifted by half a step (offset defaults to 0.5).
-      const src = await compoundSourceOf(h.host, INNER);
-      const shifted = await compoundSourceOf(h.host, tiles[1]);
-      expect(shifted!.table.anchors[0].anchor).toEqual([
-        src!.table.anchors[0].anchor[0] + 50,
-        src!.table.anchors[0].anchor[1] + 100,
+      const src = await pageTableOf(h.host, INNER);
+      const shifted = await pageTableOf(h.host, tiles[1]);
+      expect(shifted!.anchors[0].anchor).toEqual([
+        src!.anchors[0].anchor[0] + 50,
+        src!.anchors[0].anchor[1] + 100,
       ]);
       // Every copy is dimmed; the SOURCE is not.
       for (const id of tiles) {
@@ -339,13 +339,11 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
         overlap: { horizontal: "leftInFront", vertical: "bottomInFront" },
       });
       expect(tiles).toHaveLength(2);
-      const first = await compoundSourceOf(h.host, tiles[0]);
-      const src = await compoundSourceOf(h.host, INNER);
+      const first = await pageTableOf(h.host, tiles[0]);
+      const src = await pageTableOf(h.host, INNER);
       // "left in front" emits the RIGHTMOST column first, so tiles[0] is
       // column 2 (two steps out) and tiles[1] is column 1 …
-      expect(first!.table.anchors[0].anchor[0]).toBe(
-        src!.table.anchors[0].anchor[0] + 80,
-      );
+      expect(first!.anchors[0].anchor[0]).toBe(src!.anchors[0].anchor[0] + 80);
       const column = async (id: ElementId) =>
         (
           (await h.host.document.getMetadata(id))!.data as {
@@ -381,9 +379,9 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       });
       expect(moved.applied).toBe(true);
       // Still nothing, by itself: the tiles are copies.
-      expect(
-        (await compoundSourceOf(h.host, first[0]))!.table.anchors[0].anchor,
-      ).toEqual([306, 200]);
+      expect((await pageTableOf(h.host, first[0]))!.anchors[0].anchor).toEqual([
+        306, 200,
+      ]);
 
       // A re-plan picks the edit up AND applies the new parameters.
       const replanned = await applyEditPattern(h.host, {
@@ -394,7 +392,7 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       expect(replanned).toHaveLength(2);
       // Fresh geometry: the moved anchor rode along.
       expect(
-        (await compoundSourceOf(h.host, replanned[0]))!.table.anchors[0].anchor,
+        (await pageTableOf(h.host, replanned[0]))!.anchors[0].anchor,
       ).toEqual([316, 210]);
       // New parameters: dimmed now, where the first bake was not.
       expect(await readProp(h, replanned[0], "frameOpacity")).toEqual({
@@ -443,15 +441,15 @@ describe("draw conformance — PATTERN EDITING v1 (a re-editable tile FIELD; the
       await h.host.selection.set([INNER]);
       const tiles = await applyMakePattern(h.host, { columns: 2, rows: 2 });
       expect(tiles).toHaveLength(3);
-      const sourceBefore = await compoundSourceOf(h.host, INNER);
+      const sourceBefore = await pageTableOf(h.host, INNER);
 
       const removed = await applyDeletePatternTiles(h.host, {});
       expect(removed).toBe(3);
       expect(await sortedLeafIds(h)).toEqual(PRISTINE);
       expect(await groupShape(h)).toBeNull();
       // The source kept its geometry AND lost only the pattern link.
-      expect((await compoundSourceOf(h.host, INNER))!.table.anchors).toEqual(
-        sourceBefore!.table.anchors,
+      expect((await pageTableOf(h.host, INNER))!.anchors).toEqual(
+        sourceBefore!.anchors,
       );
       expect(await recipeIdOf(h.host, "pattern", INNER)).toBeNull();
       // The recipe is gone from the container part.

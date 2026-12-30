@@ -32,10 +32,10 @@ canary added is under [Releases](#releases).
   Artistic and Decorative libraries and the document's own brushes; a click applies an Art,
   Scatter, Pattern or Bristle brush to the selection's stroke as a live stroke style, its
   Brush Options section edits the selection's brush, Remove takes it off, New makes a brush of
-  the selected artwork (kept in the `brushes/library.json` part), and the width profile
+  the selected artwork, and the width profile
   library gives the stroke a live profile. Commands: `applyBrush`, `removeBrush`,
-  `brushOptions`, `applyWidthProfile`, `newBrush`, `brushes`, each one batch for the
-  selection. The artwork is painted with the stroke's colour.
+  `brushOptions`, `applyWidthProfile`, `newBrush`, `brushes`, each one operation of the
+  engine ([ADR 383](adr/383-image-trace-and-brushes-over-the-engine.md)). The artwork is painted with the stroke's colour.
 - **The graphic default.** A path drawn with Curvature wears the document's
   `[Normal Graphics Frame]` object style (fill, stroke colour and stroke weight), or
   InDesign's own values for it (no fill, a 1 pt `Color/Black` stroke) when the document has
@@ -59,7 +59,7 @@ canary added is under [Releases](#releases).
   between two open ends joins them with a straight segment, over one path's two ends closes
   it, over the overhangs of two crossing paths trims both at the crossing and joins them
   there). In the Shape flyout: **Flare** (two drags: size, then the rings' end; centre, halo, rays and rings
-  as one group). Each is one undo step. The pure halves are vector-geometry (`path-locate`, `shaper`) and vector-tools (`ScrubMachine`,
+  as one group). Each is one undo step. The pure halves are vector-geometry (`shaper`) and vector-tools (`ScrubMachine`,
   `ReshapeMachine`, `FlareMachine`).
 - **Tool options.** Paintbrush, Blob Brush, Eraser, Width, Lasso Select, Reshape (falloff
   radius) publish their settings to the host's
@@ -121,8 +121,8 @@ canary added is under [Releases](#releases).
   attach an existing story to a path and detach it.
 - **Create outlines.** Type ▸ Create outlines turns a text frame's glyphs into compound
   paths, one per fill colour, grouped when there are several, in one undo step.
-- **Image trace.** One command turns a placed raster image into grouped paths. It
-  runs in a host worker where the host offers one, and on the calling thread otherwise.
+- **Image trace.** One command turns a placed raster image into paths, grouped when there
+  are several. It runs in a host worker where the host offers one, and in the engine otherwise.
   The paths land where the image is displayed: the trace follows the image's own placement
   in its frame, and only the part the frame shows is traced. Since WP6.6: Illustrator's
   twelve **presets** (Default, High and Low Fidelity Photo, 3 / 6 / 16 Colors, Shades of
@@ -132,8 +132,8 @@ canary added is under [Releases](#releases).
   Drawing) thins the ink to its skeleton (Zhang–Suen) and lowers it to OPEN stroked paths at
   the ink's mean width; **Re-trace** traces again with new options and replaces the previous
   result in one undo step (the record keeps the options, every region names its image);
-  a trace made **live** is traced again inside the edit that changes its image's link or
-  bytes, over the recipe auto-update's step amend. An Image Trace panel holds the preset, the
+  a trace made **live** is traced again inside the edit that changes its image or the image's
+  place in the frame. An Image Trace panel holds the preset, the
   options, Live, Trace and Re-trace; Draw ▸ Trace image… raises it.
 - **Recolor Artwork and the Color Guide (WP6.5).** Edit ▸ Edit colors ▸ Recolor artwork…
   raises a panel that reads the selection's colours (fills, strokes, gradient stops and

@@ -68,9 +68,57 @@ pub fn invert(m: &Affine64) -> Option<Affine64> {
     Some([a, b, c, d, -(a * m[4] + c * m[5]), -(b * m[4] + d * m[5])])
 }
 
+/// The affine that brings the points `from` closest to the points `to`, one
+/// for one, by least squares; none for fewer than three or for points on one
+/// line.
+pub fn fitted(from: &[(f64, f64)], to: &[(f64, f64)]) -> Option<Affine64> {
+    let n = from.len().min(to.len());
+    if n < 3 {
+        return None;
+    }
+    let mean = |of: &[(f64, f64)]| {
+        let sum = |a: (f64, f64), b: &(f64, f64)| (a.0 + b.0, a.1 + b.1);
+        let (x, y) = of[..n].iter().fold((0.0, 0.0), sum);
+        (x / n as f64, y / n as f64)
+    };
+    let (s, t) = (mean(from), mean(to));
+    let [mut xx, mut xy, mut yy, mut xu, mut yu, mut xv, mut yv] = [0.0; 7];
+    for (p, q) in from[..n].iter().zip(to) {
+        let (x, y, u, v) = (p.0 - s.0, p.1 - s.1, q.0 - t.0, q.1 - t.1);
+        xx += x * x;
+        xy += x * y;
+        yy += y * y;
+        xu += x * u;
+        yu += y * u;
+        xv += x * v;
+        yv += y * v;
+    }
+    let det = xx * yy - xy * xy;
+    if !det.is_finite() || det.abs() < 1e-9 * (xx * yy).max(1.0) {
+        return None;
+    }
+    let (a, c) = ((xu * yy - yu * xy) / det, (yu * xx - xu * xy) / det);
+    let (b, d) = ((xv * yy - yv * xy) / det, (yv * xx - xv * xy) / det);
+    Some([a, b, c, d, t.0 - a * s.0 - c * s.1, t.1 - b * s.0 - d * s.1])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_map_between_two_sets_of_points_is_found() {
+        let m = [1.5, 0.25, -0.5, 2.0, 30.0, -7.0];
+        let from = [(0.0, 0.0), (10.0, 1.0), (3.0, 8.0), (-4.0, 2.0)];
+        let to = from.map(|p| apply(&m, p));
+        let found = fitted(&from, &to).unwrap();
+        for (a, b) in found.iter().zip(m) {
+            assert!((a - b).abs() < 1e-9, "{found:?}");
+        }
+        assert_eq!(fitted(&from[..2], &to[..2]), None);
+        let line = [(0.0, 0.0), (1.0, 1.0), (2.0, 2.0)];
+        assert_eq!(fitted(&line, &to), None);
+    }
 
     fn samples() -> Vec<Affine64> {
         let mut v = vec![

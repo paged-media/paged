@@ -33,7 +33,7 @@ import type {
 import { registerCommand } from "../command-registry";
 import { hostHere } from "../open-document";
 import { defineMessages, t } from "@paged-media/strings";
-import { draw, sayRefused } from "./drawing";
+import { draw, refused, sayRefused } from "./drawing";
 import { noteRecipeRebuilt } from "./recipe-steps";
 
 /** What a notice says could not be done. */
@@ -232,7 +232,7 @@ export async function updateRecipeOf(
 ): Promise<RecipeInfo | null> {
   const recipe = await recipeFor(host, kind, named);
   if (!recipe) {
-    host.log.warn(`${label}: ${NONE}`);
+    refused(host, label, NONE);
     return null;
   }
   const again = updateOf(recipe.id, kind, payload, settings, extra);
@@ -271,7 +271,7 @@ export async function releaseOf(
   host = hostHere(host);
   const recipe = await recipeFor(host, kind, named);
   if (!recipe) {
-    host.log.warn(`${label}: ${NONE}`);
+    refused(host, label, NONE);
     return null;
   }
   const args = { recipe: recipe.id, keepArtwork };
@@ -284,18 +284,27 @@ export async function releaseOf(
   return recipe;
 }
 
-/** Register the commands of a kind of recipe: id, title, what it runs. */
+/** Register the commands of a kind of recipe. One that `answers` hands a
+ *  script what it ran to. */
 export function recipeCommands(
   host: BundleHost,
   category: string,
-  rows: readonly [string, string, (payload: unknown) => Promise<unknown>][],
+  rows: readonly [
+    id: string,
+    title: string,
+    run: (payload: unknown) => Promise<unknown>,
+    answers?: true,
+  ][],
 ): Disposable {
-  const commands = rows.map(([id, title, run]) =>
+  const commands = rows.map(([id, title, run, answers]) =>
     registerCommand(host, {
       id,
       title,
       category,
-      handler: (_paged, payload) => run(payload).then(() => undefined),
+      handler: async (_paged, payload) => {
+        const result = await run(payload);
+        return answers ? result : undefined;
+      },
     }),
   );
   return {

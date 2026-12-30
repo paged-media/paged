@@ -68,7 +68,6 @@ import {
   applyMakeCompoundPath,
   applyReleaseCompoundPath,
   backmostIndexOf,
-  compoundSourceOf,
   framePathMutationFor,
   MAKE_COMPOUND_PATH_COMMAND_ID,
   RELEASE_COMPOUND_PATH_COMMAND_ID,
@@ -394,8 +393,8 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
     });
 
     it("an OPEN survivor is CLOSED in the same step", async () => {
-      const open = await compoundSourceOf(h.host, OPEN);
-      expect(open!.table.subpathOpen).toEqual([true]);
+      const open = await h.host.document.pathAnchors(OPEN);
+      expect(open!.subpathOpen).toEqual([true]);
 
       await h.host.selection.set([OPEN, INNER]);
       expect(await applyMakeCompoundPath(h.host)).toBe(2);
@@ -406,9 +405,8 @@ describe("draw conformance — COMPOUND PATHS (make / release)", () => {
 
       await h.host.document.undo();
       expect(await leafIds(h)).toEqual(["uinner", "uopen", "uouter"]);
-      expect((await compoundSourceOf(h.host, OPEN))!.table.subpathOpen).toEqual(
-        [true],
-      );
+      const back = await h.host.document.pathAnchors(OPEN);
+      expect(back!.subpathOpen).toEqual([true]);
     });
 
     it("a SINGLE selected element is a no-op (a compound path is made FROM several)", async () => {

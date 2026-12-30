@@ -1295,6 +1295,41 @@ export const CAPABILITIES: Capability[] = [
     note: "ADR 1559; {items}",
   },
   {
+    op: "traceImage",
+    status: "supported",
+    note: "ADR 1560; {item, settings, live, copy, replaceEdited, traced}",
+  },
+  {
+    op: "setTraceLive",
+    status: "supported",
+    note: "ADR 1560; {item, live}",
+  },
+  {
+    op: "convertSymbols",
+    status: "supported",
+    note: "ADR 1560; {}",
+  },
+  {
+    op: "applyBrush",
+    status: "supported",
+    note: "ADR 1561; {items, brush, settings}",
+  },
+  {
+    op: "removeBrush",
+    status: "supported",
+    note: "ADR 1561; {items}",
+  },
+  {
+    op: "applyWidthProfile",
+    status: "supported",
+    note: "ADR 1561; {items, profile, points}",
+  },
+  {
+    op: "saveBrush",
+    status: "supported",
+    note: "ADR 1561; {from, type, name}",
+  },
+  {
     op: "arrangeArtboards",
     status: "supported",
     note: "ADR 1529; {columns, spacing}",

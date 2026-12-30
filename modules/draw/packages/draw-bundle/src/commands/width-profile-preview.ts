@@ -31,21 +31,21 @@ import {
   applyAffine,
   widthOutlinePolyline,
   type AnchorTriple,
+  type WidthPoint,
 } from "@paged-media/vector-geometry";
 
-import { readStroke, widthPointsOf } from "./brushes";
+import { readStroke } from "./brushes";
 
-/** The outline `profile` gives `id`'s stroke, one closed polyline per
+/** The outline a width profile with `points` gives `id`'s stroke, one closed polyline per
  *  contour, in page space; empty when the path cannot be read. */
 export async function widthProfilePreview(
   host: BundleHost,
   id: ElementId,
-  profile: string,
+  points: readonly WidthPoint[],
 ): Promise<ToolPreviewShape[]> {
   const table = await host.document.pathAnchors(id).catch(() => null);
   if (!table || !table.pageId || table.anchors.length < 2) return [];
   const { weight } = await readStroke(host, id);
-  const points = widthPointsOf({ profile });
   const matrix = table.itemTransform ?? null;
   const starts =
     table.subpathStarts.length > 0 ? [...table.subpathStarts] : [0];

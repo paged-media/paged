@@ -82,7 +82,7 @@ pub enum PathMode {
 /// Trace parameters. Deserialised from the bundle as camelCase JSON;
 /// every field has a documented v0 default and every default is what
 /// [`TraceOptions::default`] returns.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct TraceOptions {
     /// Colour clustering or a single luminance threshold. Default

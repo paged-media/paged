@@ -568,6 +568,49 @@ const PIXEL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 /** A file of one graphic style. */
+/** A black square of 8 pixels on 16 × 16 white ones. */
+const INK_PNG =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAFklEQVR42mP4jwYYyBRggIKBFqDQLwCg+79B5+o5zAAAAABJRU5ErkJggg==";
+/** A library of symbols as an older version kept it: one, drawn nowhere. */
+const OLDER_SYMBOLS = {
+  op: "setDocumentMetadata",
+  args: {
+    key: "x-paged:media.paged.draw",
+    value: JSON.stringify({
+      v: 1,
+      data: {
+        recipes: {
+          symbols: {
+            h: "0",
+            inline: JSON.stringify({
+              v: 1,
+              symbols: [
+                {
+                  id: "sym-1",
+                  name: "Tile",
+                  origin: [9, 9],
+                  pieces: [
+                    {
+                      table: {
+                        anchors: [
+                          [0, 0],
+                          [9, 0],
+                          [9, 9],
+                        ].map((anchor) => ({ anchor })),
+                      },
+                      paint: { fill: "Color/Black" },
+                    },
+                  ],
+                },
+              ],
+            }),
+          },
+        },
+      },
+    }),
+    caller: "media.paged.draw",
+  },
+};
 const STYLE_FILE = JSON.stringify({
   paged: "graphicStyles",
   v: 2,
@@ -4238,6 +4281,105 @@ const COMPOSITE_PROBES: Probe[] = [
       return { op: "convertAppearances", args: { items: [item] } };
     },
     setupUndo: 2,
+  },
+  {
+    op: "traceImage",
+    build: async ({ page, fx }) => {
+      const ids = await newFrames(page, fx.pages[0].pageId, [
+        [10, 10, 120, 120],
+      ]);
+      if (!ids) return null;
+      const [item] = ids;
+      const place = {
+        op: "placeImage",
+        args: { elementId: item!.id, uri: INK_PNG },
+      };
+      if (!(await tryMutate(page, place)).ok) return null;
+      return {
+        op: "traceImage",
+        args: { item, settings: { preset: "blackAndWhiteLogo" } },
+      };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "setTraceLive",
+    build: async ({ page, fx }) => {
+      const ids = await newFrames(page, fx.pages[0].pageId, [
+        [10, 10, 120, 120],
+      ]);
+      if (!ids) return null;
+      const [item] = ids;
+      const place = {
+        op: "placeImage",
+        args: { elementId: item!.id, uri: INK_PNG },
+      };
+      if (!(await tryMutate(page, place)).ok) return null;
+      const trace = {
+        op: "traceImage",
+        args: { item, settings: { preset: "blackAndWhiteLogo" } },
+      };
+      if (!(await tryMutate(page, trace)).ok) return null;
+      return { op: "setTraceLive", args: { item, live: true } };
+    },
+    setupUndo: 3,
+  },
+  {
+    op: "convertSymbols",
+    build: async ({ page, fx }) => {
+      const older = OLDER_SYMBOLS;
+      if (!(await tryMutate(page, older)).ok) return null;
+      return { op: "convertSymbols", args: {} };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "applyBrush",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return { op: "applyBrush", args: { items: [item], brush: "confetti" } };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "removeBrush",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+
+      const brush = {
+        op: "applyBrush",
+        args: { items: [item], brush: "dots" },
+      };
+      if (!(await tryMutate(page, brush)).ok) return null;
+      return { op: "removeBrush", args: { items: [item] } };
+    },
+    setupUndo: 2,
+  },
+  {
+    op: "applyWidthProfile",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "applyWidthProfile",
+        args: { items: [item], profile: "lens" },
+      };
+    },
+    setupUndo: 1,
+  },
+  {
+    op: "saveBrush",
+    build: async ({ page, fx }) => {
+      const item = await newPath(page, fx.pages[0].pageId);
+      if (!item) return null;
+      return {
+        op: "saveBrush",
+        args: { from: item, type: "scatter", name: "Leaf" },
+      };
+    },
+    setupUndo: 1,
   },
   {
     op: "createGuides",

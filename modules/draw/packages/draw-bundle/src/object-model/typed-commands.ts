@@ -56,6 +56,7 @@ import {
   toElementId,
 } from "@paged-media/plugin-sdk";
 
+import { orRefused } from "../commands/drawing";
 import { commandHandler } from "../command-registry";
 import type {
   ArcParams,
@@ -732,7 +733,9 @@ export function typedCommands(host: BundleHost): TypedCommandContribution[] {
         if (!isOnScreen(here))
           throw new Error(`failed: ${t.id}: another document came on screen`);
       }
-      const result = await handler(undefined, payloadFor(t, args));
+      const result = await orRefused(here, async () =>
+        handler(undefined, payloadFor(t, args)),
+      );
       if (t.result === SELECTION_RESULT)
         return here.selection.get().map(fromElementId);
       return result ?? null;

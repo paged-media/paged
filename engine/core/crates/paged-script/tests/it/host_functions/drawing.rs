@@ -403,3 +403,67 @@ fn graphic_styles() {
         "no graphic style",
     );
 }
+
+#[test]
+fn traced_pictures() {
+    covers!("script:paged.traceImage");
+    covers!("script:paged.setTraceLive");
+    covers!("script:paged.convertSymbols");
+    let (mut m, _, made) = drawn();
+    let frame = &made[0];
+    let uri = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAFklEQVR42mP4jwYYyBRggIKBFqDQLwCg+79B5+o5zAAAAABJRU5ErkJggg==";
+    ok(&mut m, &format!("paged.placeImage({frame:?}, {uri:?})"));
+    let trace = |more: &str| {
+        format!("paged.traceImage({frame:?}, {{ settings: {{ mode: 'bw' }}{more} }}).length")
+    };
+    writes(&mut m, &trace(""), "1");
+    writes(&mut m, &trace(", copy: true"), "1");
+    writes(
+        &mut m,
+        &format!("paged.setTraceLive({frame:?}, true)"),
+        "true",
+    );
+    let read = "JSON.parse(paged.lookup({ kind: 'imageTraces' })).answer.map((t) => [t.live, t.regions.length]).join()";
+    assert_eq!(ok(&mut m, read), "true,1");
+    throws(
+        &mut m,
+        &format!("paged.traceImage({:?})", made[2]),
+        "it has no picture that can be read",
+    );
+    no_op(&mut m, "paged.convertSymbols()", "true");
+}
+
+#[test]
+fn brushes_and_width_profiles() {
+    covers!("script:paged.applyBrush");
+    covers!("script:paged.removeBrush");
+    covers!("script:paged.applyWidthProfile");
+    covers!("script:paged.saveBrush");
+    let (mut m, _, made) = drawn();
+    let frame = &made[0];
+    let on = |call: &str, more: &str| format!("paged.{call}([{frame:?}]{more})");
+    writes(&mut m, &on("applyBrush", ", { brush: 'dots' }"), "true");
+    writes(
+        &mut m,
+        &on("applyBrush", ", { settings: { seed: 4 } }"),
+        "true",
+    );
+    writes(
+        &mut m,
+        &on("applyWidthProfile", ", { profile: 'lens' }"),
+        "true",
+    );
+    writes(&mut m, &on("removeBrush", ""), "true");
+    throws(
+        &mut m,
+        &on("removeBrush", ""),
+        "none of the items has a brush",
+    );
+    writes(
+        &mut m,
+        &format!("paged.saveBrush({frame:?}, {{ name: 'Mine' }})"),
+        "true",
+    );
+    let read = "JSON.parse(paged.lookup({ kind: 'brushes' })).answer.brushes.pop().name";
+    assert_eq!(ok(&mut m, read), "Mine");
+}

@@ -72,10 +72,7 @@ import {
 } from "../tool-options";
 import {
   readStroke,
-  stackMutationFor,
   takesStrokeStyle,
-  widthProfileEntryFor,
-  withStrokeStyle,
   type StackEntry,
 } from "../commands/brushes";
 import { hostHere } from "../open-document";
@@ -105,7 +102,6 @@ interface LiveWidthGesture {
   closed: boolean;
   at: RunLocation;
   weight: number;
-  stack: StackEntry[];
   points: readonly (readonly [number, number])[];
   /** The width the drag sets, × the weight; null until it moves. */
   factor: number | null;
@@ -201,7 +197,6 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
       closed: best.closed,
       at: best.at,
       weight: read.weight,
-      stack: read.stack,
       points,
       factor: null,
       maxFactor: options.number("maxWidth") / read.weight,
@@ -227,15 +222,11 @@ export function createWidthHandler(host: BundleHost): GestureHandler {
 
   const commitLive = async (g: LiveWidthGesture) => {
     if (g.factor === null) return;
-    const entry = widthProfileEntryFor(
-      withWidthPoint(g.points, g.at.u, g.factor),
-    );
-    const outcome = await here.document.mutate(
-      stackMutationFor(
-        g.target,
-        withStrokeStyle(g.stack, "widthProfile", entry),
-      ),
-    );
+    const points = withWidthPoint(g.points, g.at.u, g.factor);
+    const outcome = await here.document.mutate({
+      op: "applyWidthProfile",
+      args: { items: [g.target], points },
+    });
     if (!outcome.applied) {
       host.log.warn(
         `width: the live profile was refused: ${JSON.stringify(outcome.error)}`,

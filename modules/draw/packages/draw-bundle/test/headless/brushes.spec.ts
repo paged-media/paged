@@ -34,7 +34,7 @@ import {
   BRUSHES_COMMAND_ID,
   NEW_BRUSH_COMMAND_ID,
   REMOVE_BRUSH_COMMAND_ID,
-  documentBrushes,
+  brushLibrary,
   readStroke,
 } from "../../src/commands/brushes";
 import { packageWithSpread } from "../fixtures/build-idml";
@@ -110,7 +110,7 @@ describe("brushes and width profiles through the engine [plugin-draw.brushes-wid
     }
     await expect(
       rig.run(APPLY_BRUSH_COMMAND_ID, { brush: "nope" }),
-    ).rejects.toThrow("failed: there is no brush `nope`");
+    ).rejects.toThrow("failed: there is no brush nope");
   });
 
   it("applyWidthProfile: a library profile or points; uniform takes it off; the brush stays", async () => {
@@ -123,7 +123,6 @@ describe("brushes and width profiles through the engine [plugin-draw.brushes-wid
     // The profile goes before the brush, which reads it.
     expect(await kinds(LINE)).toEqual(["widthProfile", "brush"]);
     await rig.run(APPLY_WIDTH_PROFILE_COMMAND_ID, {
-      profile: "",
       points: [
         [0, 1],
         [1, 3],
@@ -140,7 +139,7 @@ describe("brushes and width profiles through the engine [plugin-draw.brushes-wid
     expect(await kinds(LINE)).toEqual(["brush"]);
     await expect(
       rig.run(APPLY_WIDTH_PROFILE_COMMAND_ID, { points: [[0, -1]] }),
-    ).rejects.toThrow("never negative");
+    ).rejects.toThrow("a width is a number, 0 or more");
   });
 
   it("brushOptions: changes the brush the selection carries; bare it raises the panel", async () => {
@@ -154,13 +153,10 @@ describe("brushes and width profiles through the engine [plugin-draw.brushes-wid
     const entry = (await readStroke(rig.h.host, LINE)).stack[0]!;
     expect(entry.spacingPct).toBe(300);
     expect(entry.flipAcross).toBe(true);
-    await expect(
-      rig.run(BRUSH_OPTIONS_COMMAND_ID, { scalePct: 0 }),
-    ).rejects.toThrow("between 1 and 10000");
     await rig.h.host.selection.set([SQUARE]);
     await expect(
       rig.run(BRUSH_OPTIONS_COMMAND_ID, { scalePct: 50 }),
-    ).rejects.toThrow("nothing selected has a brush");
+    ).rejects.toThrow("none of the items has a brush");
   });
 
   it("removeBrush: the stroke is plain again, one undo step", async () => {
@@ -170,7 +166,7 @@ describe("brushes and width profiles through the engine [plugin-draw.brushes-wid
     await expectApplies(rig, REMOVE_BRUSH_COMMAND_ID);
     expect(await kinds(LINE)).toEqual([]);
     await expect(rig.run(REMOVE_BRUSH_COMMAND_ID, {})).rejects.toThrow(
-      "nothing selected has a brush",
+      "none of the items has a brush",
     );
     // Run bare (the menu row) it changes nothing and does not throw.
     expect(await rig.run(REMOVE_BRUSH_COMMAND_ID)).toBeUndefined();
@@ -184,7 +180,8 @@ describe("brushes and width profiles through the engine [plugin-draw.brushes-wid
       type: "pattern",
       name: "Squares",
     })) as { brush: string };
-    const library = await documentBrushes(rig.h.host);
+    const { brushes } = await brushLibrary(rig.h.host);
+    const library = brushes.filter((b) => b.library === "document");
     expect(library.map((b) => [b.name, b.type])).toEqual([
       ["Squares", "pattern"],
     ]);

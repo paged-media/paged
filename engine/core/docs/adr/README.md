@@ -348,6 +348,8 @@ is not written yet.
 | [1557](1557-instances-of-symbols-are-changed-by-operations.md) | `replaceSymbol`, `spraySymbol` and `brushSymbols` on the engine's instances (extends 1039) | Accepted 2026-12-30 |
 | [1558](1558-artwork-is-recoloured-and-replaced-by-operations.md) | `recolorArtwork` gives items other swatches and changes none; the lookup `artworkColors`; `replaceWithPicture` | Accepted 2026-12-30 |
 | [1559](1559-graphic-styles-are-kept-by-the-engine.md) | Graphic styles: eight operations and the lookup `graphicStyles`; stored form and digests unchanged (uses 1551) | Accepted 2026-12-30 |
+| [1560](1560-pictures-are-traced-by-an-operation.md) | `traceImage` and `setTraceLive`, the lookups `imageTraces` and `tracePlan`; the kernel `paged-trace` is linked into the engine; `convertSymbols` for older documents (extends 1551) | Accepted 2026-12-30 |
+| [1561](1561-brushes-and-width-profiles-are-chosen-by-operations.md) | `applyBrush`, `removeBrush`, `applyWidthProfile`, `saveBrush` and the lookup `brushes` over the stroke styles of 1053 | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

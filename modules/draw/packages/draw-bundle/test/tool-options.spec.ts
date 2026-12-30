@@ -238,26 +238,11 @@ describe("paged.draw tool options, no engine — Width", () => {
   it("mode: live (the default) writes a width profile and keeps the path; outline bakes it", async () => {
     covers("setting:media.paged.draw.tool.width.mode");
     const live = await withOptions(`${T}.width`, [POLY], {}, pull);
-    const write = live
-      .leaves()
-      .find(
-        (m) =>
-          (m as { args?: { path?: string } }).args?.path === "frameEffectStack",
-      ) as
-      | {
-          args: {
-            value: {
-              value: { entries: { kind: string; widthPoints: number[][] }[] };
-            };
-          };
-        }
-      | undefined;
-    expect(write).toBeDefined();
-    const entry = write!.args.value.value.entries.find(
-      (e) => e.kind === "widthProfile",
-    )!;
-    expect(entry.widthPoints.length).toBe(3);
-    expect(Math.max(...entry.widthPoints.map((p) => p[1]!))).toBeGreaterThan(1);
+    const [write] = live.sent();
+    expect(write).toMatchObject({ op: "applyWidthProfile" });
+    const { points } = write!.args as { points: number[][] };
+    expect(points).toHaveLength(3);
+    expect(Math.max(...points.map((p) => p[1]!))).toBeGreaterThan(1);
     expect(widths(live)).toEqual([]);
     expect(
       widths(await withOptions(`${T}.width`, [POLY], OUTLINE, pull)).length,

@@ -96,13 +96,10 @@ export {
 // Wave 2 — the width tool's peaked per-anchor profile
 // (outlineStrokeVariable stops).
 export { peakedWidthProfile } from "./width";
-// WP6.4 — live width points and the width profile library (engine ADR
-// 1053's `widthProfile` stroke style).
+// WP6.4 — live width points (engine ADR 1053's `widthProfile` stroke style).
 export {
   MAX_WIDTH_POINTS,
   WIDTH_POINT_MERGE,
-  WIDTH_PROFILE_IDS,
-  WIDTH_PROFILE_PRESETS,
   nearestOnRun,
   normalizeWidthPoints,
   widthFactorAt,
@@ -111,7 +108,6 @@ export {
   withoutWidthPoint,
   type RunLocation,
   type WidthPoint,
-  type WidthProfilePreset,
 } from "./width-points";
 // Colour harmony: the HSB wheel, the harmony rules and the variations of a
 // colour.
@@ -147,34 +143,7 @@ export {
   polylineTouchesPolygon,
   type FlatAnchorPath,
 } from "./polygon";
-// Illustrator Phase 2 — compound paths: the contour algebra (merge /
-// split) plus the two NON-ZERO winding re-orientations — by nesting
-// depth (Image Trace) and by paint order (Make Compound Path, the rule
-// Illustrator applies) — and the choice a fill rule makes between the
-// depth rule and none (SVG import).
-export {
-  contourRanges,
-  contourSignedArea,
-  reverseContour,
-  contourDepths,
-  orientForNonZeroHoles,
-  orientByPaintOrder,
-  mergeCompound,
-  makeCompoundTable,
-  splitCompound,
-} from "./compound";
-// The KNIFE's pure half — the closed strip a cut polyline becomes (the
-// engine's planar arrangement only divides by closed regions), the
-// snap that closes the strip's gap again, and the carrier-bounds hull.
-export {
-  sliverAround,
-  nearestOnPolyline,
-  snapOntoPolyline,
-  tableBounds,
-  boundsOverlap,
-  MITRE_LIMIT,
-  SNAP_SLIDE_LIMIT,
-} from "./knife";
+export { contourRanges, contourSignedArea } from "./contours";
 // How long an anchor run is, and the point and the direction at a length.
 export {
   anchorTangentAngle,
@@ -194,26 +163,11 @@ export {
   SAME_SHAPE_SHIFT_LIMIT,
   type SameShapeOptions,
 } from "./shape-match";
-// WP6.1 part 2 — locations on a contour (the Path Eraser, the Join tool
-// and the Shaper share them), the corner-aware Simplify fit behind the
-// live preview, the Reshape falloff, Star / Flare geometry and the
-// Shaper's recogniser.
 export {
-  locatedSamples,
-  locationScalar,
-  locationAlongSamples,
-  pointAtLocation,
-  segmentCubic,
-  segmentCount,
-  subCubic,
-  subRun,
+  nearestOnPolyline,
   polylineDistance,
-  polylineIntersections,
   polylineLength,
-  type PathLocation,
-  type LocatedSample,
-  type PolylineCrossing,
-} from "./path-locate";
+} from "./polyline";
 export {
   starPath,
   starAnchors,

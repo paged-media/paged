@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The operations of the drawing tools (engine ADRs 1555 to 1559) in the
+//! The operations of the drawing tools (engine ADRs 1555 to 1561) in the
 //! sweep.
 
 use super::composites::hexagon;
@@ -25,6 +25,9 @@ use crate::item_sets::op;
 use serde_json::{json, Value as Json};
 
 const PIXEL: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+/// A black square of 8 pixels on 16 × 16.
+const DOT: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAFklEQVR42mP4jwYYyBRggIKBFqDQLwCg+79B5+o5zAAAAABJRU5ErkJggg==";
 
 /// Apply `name` and answer what it made.
 fn done(m: &mut CanvasModel, name: &str, args: Json) -> Option<ElementId> {
@@ -53,6 +56,17 @@ fn styled(m: &mut CanvasModel) -> ElementId {
     done(m, "setElementProperty", thin);
     done(m, "saveGraphicStyle", json!({ "from": first }));
     second
+}
+
+/// The hexagon with a picture in it.
+fn picture(m: &mut CanvasModel) -> ElementId {
+    let frame = hexagon(m);
+    done(
+        m,
+        "placeImage",
+        json!({ "elementId": frame.raw_id(), "uri": DOT }),
+    );
+    frame
 }
 
 /// A drawing operation on a page with the hexagon.
@@ -279,4 +293,62 @@ fn style_cases(c: &mut Vec<Case>) {
         done(m, "setPluginMetadata", kept);
         op("convertAppearances", json!({}))
     }));
+    c.push(paints("TraceImage", "geometry", |m| {
+        let item = picture(m);
+        op(
+            "traceImage",
+            json!({ "item": item, "settings": { "mode": "bw" } }),
+        )
+    }));
+    let why = "the editor reads it when the picture changes";
+    c.push(inert("SetTraceLive", "geometry", why, |m| {
+        let item = picture(m);
+        done(
+            m,
+            "traceImage",
+            json!({ "item": item, "settings": { "mode": "bw" } }),
+        );
+        op("setTraceLive", json!({ "item": item, "live": true }))
+    }));
+    let why = "a symbol nothing was drawn from";
+    c.push(inert("ConvertSymbols", "geometry", why, |m| {
+        let node = |x: i32, y: i32| json!({ "anchor": [x, y] });
+        let table = json!({ "anchors": [node(0, 0), node(9, 0), node(9, 9)] });
+        let piece = json!({ "table": table, "paint": { "fill": "Color/Black" } });
+        let tile = json!({ "id": "sym-1", "name": "Tile", "origin": [9, 9], "pieces": [piece] });
+        let library = json!({ "v": 1, "symbols": [tile] }).to_string();
+        let recipes = json!({ "symbols": { "h": "0", "inline": library } });
+        let label = json!({ "v": 1, "data": { "recipes": recipes } }).to_string();
+        let of = "media.paged.draw";
+        let kept = json!({ "key": format!("x-paged:{of}"), "value": label, "caller": of });
+        done(m, "setDocumentMetadata", kept);
+        op("convertSymbols", json!({}))
+    }));
+    c.push(paints("ApplyBrush", "geometry", |m| {
+        op(
+            "applyBrush",
+            json!({ "items": [hexagon(m)], "brush": "confetti" }),
+        )
+    }));
+    c.push(paints("RemoveBrush", "geometry", |m| {
+        let items = json!([hexagon(m)]);
+        done(
+            m,
+            "applyBrush",
+            json!({ "items": items, "brush": "confetti" }),
+        );
+        op("removeBrush", json!({ "items": items }))
+    }));
+    c.push(paints("ApplyWidthProfile", "geometry", |m| {
+        op(
+            "applyWidthProfile",
+            json!({ "items": [hexagon(m)], "profile": "bulge" }),
+        )
+    }));
+    c.push(inert(
+        "SaveBrush",
+        "geometry",
+        "no stroke has it yet",
+        |m| op("saveBrush", json!({ "from": hexagon(m) })),
+    ));
 }

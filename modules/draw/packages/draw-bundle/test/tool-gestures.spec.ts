@@ -340,7 +340,9 @@ describe("paged.draw tools through the gesture DSL — drawing", () => {
     await arm(r, g, `${T}.width`);
     const before = r.picture();
     await g.drag({ from: [250, 650], to: [250, 690], steps: 4 }).settle();
-    expect(paths(r.leaves())).toEqual(["frameEffectStack"]);
+    expect(r.sent()).toMatchObject([
+      { op: "applyWidthProfile", args: { items: [POLY] } },
+    ]);
     await oneUndoStep(r, before);
     await cancelCommitsNothing(`${T}.width`, [POLY], [250, 650], [250, 690]);
   });

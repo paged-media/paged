@@ -64,12 +64,16 @@ pub mod centerline;
 mod contour;
 mod options;
 pub mod palette;
+mod presets;
+mod shown;
 
 pub use centerline::Stroke;
 pub use contour::{contours_of, Anchor, Contour};
 pub use options::{
     PathMode, TraceMode, TraceOptions, MAX_DIMENSION, MAX_PIXELS, WHITE_CHANNEL_FLOOR,
 };
+pub use presets::{preset, preset_of, PRESETS};
+pub use shown::{budget, trace_shown, Shape, Shown, Traced, DEFAULT_PIXELS};
 
 use serde::Serialize;
 use visioncortex::color_clusters::{Runner, RunnerConfig, HIERARCHICAL_MAX};

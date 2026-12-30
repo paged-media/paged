@@ -175,8 +175,9 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
     await expect(makeEnvelope(h.host, { topObject: true })).rejects.toThrow(
       /outline to bend it into/,
     );
-    // From the menu the refusal is logged and the click settles.
-    await h.objects.invoke(`${C}.envelopeMakeWithTopObject`, { targets: [] });
+    await expect(
+      h.objects.invoke(`${C}.envelopeMakeWithTopObject`, { targets: [] }),
+    ).rejects.toThrow(/^failed: .*outline to bend it into/);
     expect(await stack(h, SQ)).toEqual([]);
   });
 
@@ -264,9 +265,9 @@ describe("draw conformance — Envelope distort and Expand appearance (WP6.3) [p
     expect(out.activated).toBe(false);
     expect(h.host.selection.get()).toEqual([SQ]);
     await h.host.selection.set([poly("small")]);
-    expect(
-      await h.objects.invoke(`${C}.envelopeEditContents`, { targets: [] }),
-    ).toBeNull();
+    await expect(
+      h.objects.invoke(`${C}.envelopeEditContents`, { targets: [] }),
+    ).rejects.toThrow("failed: the selection has no envelope");
   });
 
   it("envelopeMeshTool: with no tool door it says where the tool is", async () => {

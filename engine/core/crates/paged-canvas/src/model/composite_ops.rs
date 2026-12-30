@@ -1016,7 +1016,8 @@ pub(super) fn creates(m: &Mutation) -> bool {
         | Mutation::InsertArc(_)
         | Mutation::InsertSpiral(_)
         | Mutation::InsertFlare(_)
-        | Mutation::ReplaceWithPicture(_) => true,
+        | Mutation::ReplaceWithPicture(_)
+        | Mutation::TraceImage(_) => true,
         Mutation::PaintStroke(p) => p.unite_with.is_empty(),
         _ => false,
     }

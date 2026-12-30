@@ -17,8 +17,8 @@
  */
 
 // THE RECIPE COMMANDS with no engine (`unit-kit.ts`) — blends, repeats,
-// patterns, objects on a path, live paint, symbols, graphic styles, the
-// appearance stack and Image Trace. A record is built by its "make"
+// patterns, objects on a path, live paint, symbols, graphic styles and the
+// appearance stack. A record is built by its "make"
 // command on the fake document (whose batches report `minted` the way
 // the engine does), then every other command of the family runs against
 // it: what it sends, as how many writes, what it does to the record's
@@ -31,9 +31,6 @@ import { describe, expect, it } from "bun:test";
 import type { ElementId, Mutation, RecipeKind } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import { pngBytes } from "../fixtures/build-idml";
-import { ringPixels } from "../fixtures/corpus";
-import { pngDecodeImage } from "../headless/png-decoder";
 import { recipeInfo, recipesReply } from "../recipe-records";
 import { openEl, rectEl, unitRig, type FakeElement } from "./unit-kit";
 
@@ -62,9 +59,6 @@ const doc = (): FakeElement[] => [
     "graphicLine",
   ),
 ];
-
-const count = (ms: Mutation[], op: string) =>
-  ms.filter((m) => m.op === op).length;
 
 /** What makes the rig's recipe again, with `args`. */
 const updates = (args: object) => ({
@@ -511,47 +505,4 @@ describe("paged.draw commands, no engine — graphic styles", () => {
       { op: "deleteGraphicStyle", args: { style: "gs-1" } },
     );
   });
-});
-
-describe("paged.draw commands, no engine — Image Trace", () => {
-  const IMAGE = { kind: "rectangle", id: "uimg" } as ElementId;
-  const PNG = pngBytes(48, 48, ringPixels(48));
-  const image: FakeElement = rectEl("rectangle", "uimg", [100, 100, 196, 196]);
-
-  it("traces the selected image's own pixels into paths in one batch (DRW-6); a path sends nothing", async () => {
-    covers("command:media.paged.draw.command.imageTrace");
-    {
-      const r = unitRig([image], {
-        selection: [IMAGE],
-        decodeImage: pngDecodeImage,
-        reply: (m) =>
-          m.kind === "requestPlacedAssetBytes"
-            ? {
-                kind: "placedAssetBytes",
-                payload: {
-                  elementId: "uimg",
-                  found: true,
-                  uri: "file:ring-48.png",
-                  width: 48,
-                  height: 48,
-                  encoded: Array.from(PNG),
-                },
-              }
-            : undefined,
-      });
-      // The fake's geometry answers no image: say there is one.
-      const geometry = r.fake.editor.client.elementGeometry.bind(
-        r.fake.editor.client,
-      );
-      r.fake.editor.client.elementGeometry = async (ids) =>
-        (await geometry(ids)).map((g) => ({ ...g, hasImage: true }));
-      await r.run(`${C}.imageTrace`, { mode: "bw" });
-      expect(r.steps()).toBe(1);
-      // The ring traces to one compound region: one path, then its paint.
-      expect(count(r.leaves(), "insertPath")).toBeGreaterThan(0);
-      const path = unitRig(doc(), { selection: [POLY] });
-      await path.run(`${C}.imageTrace`, { mode: "bw" });
-      expect(path.sent()).toEqual([]);
-    }
-  }, 30_000);
 });

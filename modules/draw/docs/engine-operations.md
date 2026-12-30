@@ -3,10 +3,11 @@
 Every command, and who does the work ([ADR 379](adr/379-a-command-is-an-engine-operation.md)):
 
 - **an operation's name**: the command sends that one engine operation. The command line, scripts,
-  MCP, jobs and `/run` have the operation too.
+  MCP, jobs and `/run` have the operation too, and run the command by its own id
+  ([ADR 384](adr/384-drawing-without-the-editor.md)).
 - **editor**: it opens a panel, turns something on for the screen, or changes the selection. It
   changes no document.
-- **module**: it still reads the document and builds a batch here.
+- **module**: it works here, and says why.
 
 The tools and object kinds are below the commands.
 
@@ -35,14 +36,17 @@ The tools and object kinds are below the commands.
 
 ## Shapes, gradients and brushes
 
-| Command                                                                                      | Where the work is done        |                                   |
-| -------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------- |
-| `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare`              | the operation of its name     |                                   |
-| `insertArcOptions`, `insertSpiralOptions`, `insertRectGridOptions`, `insertPolarGridOptions` | editor                        | opens the shape's options         |
-| `insertFlareOptions`                                                                         | editor                        | opens the Flare options           |
-| `fillGradientLinear`, `fillGradientRadial`                                                   | `createGradient` and the fill | the ramp is a default, not a rule |
-| `applyBrush`, `removeBrush`, `newBrush`, `widthProfile`, `applyWidthProfile`                 | the stroke's properties       | one batch of property writes      |
-| `brushes`, `brushOptions`                                                                    | editor                        | opens a panel                     |
+| Command                                                                                      | Where the work is done               |                                     |
+| -------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------- |
+| `insertArc`, `insertSpiral`, `insertRectGrid`, `insertPolarGrid`, `insertFlare`              | the operation of its name            |                                     |
+| `insertArcOptions`, `insertSpiralOptions`, `insertRectGridOptions`, `insertPolarGridOptions` | editor                               | opens the shape's options           |
+| `insertFlareOptions`                                                                         | editor                               | opens the Flare options             |
+| `fillGradientLinear`, `fillGradientRadial`                                                   | `createGradient` and the fill        | the ramp is a default, not a rule   |
+| `applyBrush`, `removeBrush`, `applyWidthProfile`                                             | the operation of its name            |                                     |
+| `brushOptions`                                                                               | `applyBrush`                         | without settings it opens the panel |
+| `newBrush`                                                                                   | `saveBrush`                          |                                     |
+| `widthProfile`                                                                               | the property `outlineStrokeVariable` |                                     |
+| `brushes`                                                                                    | editor                               | opens a panel                       |
 
 ## Distortion and perspective
 
@@ -80,28 +84,28 @@ The tools and object kinds are below the commands.
 
 ## Styles, symbols and colour
 
-| Command                                                                                                                                                                           | Where the work is done                   |                           |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------- |
-| `saveGraphicStyle`, `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`, `deleteGraphicStyle`, `importGraphicStyles`, `mergeGraphicStyles` | the operation of its name                |                           |
-| `exportGraphicStyles`                                                                                                                                                             | the lookup `graphicStyles`               | the editor saves the file |
-| `defineSymbol`                                                                                                                                                                    | `createSymbol`                           |                           |
-| `placeSymbolInstance`, `redefineSymbol`, `breakSymbolLink`, `deleteSymbol`                                                                                                        | the operation of its name                |                           |
-| `resetSymbolTransform`, `renameSymbol`                                                                                                                                            | a property of the instance or the symbol |                           |
-| `replaceSymbol`                                                                                                                                                                   | the operation of its name                |                           |
-| `symbolOptions`                                                                                                                                                                   | editor                                   | opens a panel             |
-| `recolorArtwork`                                                                                                                                                                  | the operation of its name                |                           |
-| `recolorArtworkOptions`                                                                                                                                                           | editor                                   | opens a panel             |
+| Command                                                                                                                                                                           | Where the work is done                   |                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------- |
+| `saveGraphicStyle`, `applyGraphicStyle`, `redefineGraphicStyle`, `breakGraphicStyleLink`, `renameGraphicStyle`, `deleteGraphicStyle`, `importGraphicStyles`, `mergeGraphicStyles` | the operation of its name                |                                     |
+| `exportGraphicStyles`                                                                                                                                                             | the lookup `graphicStyles`               | the editor saves the file           |
+| `defineSymbol`                                                                                                                                                                    | `createSymbol`                           |                                     |
+| `placeSymbolInstance`, `redefineSymbol`, `breakSymbolLink`, `deleteSymbol`                                                                                                        | the operation of its name                |                                     |
+| `resetSymbolTransform`, `renameSymbol`                                                                                                                                            | a property of the instance or the symbol |                                     |
+| `replaceSymbol`                                                                                                                                                                   | the operation of its name                |                                     |
+| `symbolOptions`                                                                                                                                                                   | `redefineSymbol`                         | without settings it opens the panel |
+| `recolorArtwork`                                                                                                                                                                  | the operation of its name                |                                     |
+| `recolorArtworkOptions`                                                                                                                                                           | editor                                   | opens a panel                       |
 
 ## Pictures
 
-| Command                                           | Where the work is done |                                           |
-| ------------------------------------------------- | ---------------------- | ----------------------------------------- |
-| `rasterize`                                       | `replaceWithPicture`   | the surface draws the picture             |
-| `rasterizeOptions`                                | editor                 | opens a panel                             |
-| `imageTrace`, `retraceImage`                      | module                 |                                           |
-| `imageTraceOptions`                               | editor                 | opens a panel                             |
-| `textToVector`, `generativeRecolor`               | module                 | asks a model, then places what it answers |
-| `textToVectorOptions`, `generativeRecolorOptions` | editor                 | opens a panel                             |
+| Command                                           | Where the work is done |                                                      |
+| ------------------------------------------------- | ---------------------- | ---------------------------------------------------- |
+| `rasterize`                                       | `replaceWithPicture`   | the surface draws the picture                        |
+| `rasterizeOptions`                                | editor                 | opens a panel                                        |
+| `imageTrace`, `retraceImage`                      | `traceImage`           | the editor traces in a worker and hands the paths in |
+| `imageTraceOptions`                               | editor                 | opens a panel                                        |
+| `textToVector`, `generativeRecolor`               | module                 | asks a model, then places what it answers            |
+| `textToVectorOptions`, `generativeRecolorOptions` | editor                 | opens a panel                                        |
 
 ## Selection
 
@@ -122,7 +126,7 @@ sends.
 | Shaper                                                                                    | `insertPath` or `insertFrame` for a recognised shape, `buildShapes` for a scribble |
 | Type on a Path                                                                            | `attachTextToPath`                                                                 |
 | Lasso Select                                                                              | nothing: it changes the selection                                                  |
-| Width                                                                                     | the stroke's width profile                                                         |
+| Width                                                                                     | `applyWidthProfile`                                                                |
 | Paintbrush, Blob Brush, Eraser Brush                                                      | `paintStroke`, `paintStroke` with `uniteWith`, `eraseStroke`                       |
 | Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle                                 | `liquifyPaths`                                                                     |
 | Puppet Warp                                                                               | `puppetWarp`                                                                       |

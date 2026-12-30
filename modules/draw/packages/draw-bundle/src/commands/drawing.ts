@@ -31,6 +31,8 @@ import { refusalWords } from "@paged-media/helpers";
 import { refusalText } from "@paged-media/panel-kit";
 import { t } from "@paged-media/strings";
 
+import { hostHere } from "../open-document";
+
 /** What the operation `O` takes. */
 export type ArgsOf<O extends Mutation["op"]> = Extract<
   Mutation,
@@ -55,6 +57,43 @@ export type Drawing =
 export const whyRefused = (error: unknown): string =>
   refusalWords(error) ?? JSON.stringify(error);
 
+/** What became of a command while it runs for a script. */
+interface Run {
+  done: boolean;
+  why?: string;
+}
+const runs = new WeakMap<BundleHost, Run>();
+
+const note = (host: BundleHost, why?: string): void => {
+  const run = runs.get(host) ?? runs.get(hostHere(host));
+  if (!run) return;
+  if (why === undefined) run.done = true;
+  else run.why ??= why;
+};
+
+/** Run the command `work` for a script on the document `here`: when nothing
+ *  was done and something was refused, it throws the refusal. */
+export async function orRefused<T>(
+  here: BundleHost,
+  work: () => Promise<T>,
+): Promise<T> {
+  const run: Run = { done: false };
+  runs.set(here, run);
+  try {
+    const result = await work();
+    return run.why === undefined || run.done ? result : failed(run.why);
+  } finally {
+    if (runs.get(here) === run) runs.delete(here);
+  }
+}
+
+/** The command `label` cannot do what it was asked to: in the log, and to a
+ *  script. */
+export function refused(host: BundleHost, label: string, why: string): void {
+  note(host, why);
+  host.log.warn(`${label}: ${why}`);
+}
+
 /** Say why the engine refused what a person asked for: in the log, and in a
  *  notice that names `action` ("repeat the artwork"). */
 export function sayRefused(
@@ -63,7 +102,7 @@ export function sayRefused(
   action: string,
   why: string,
 ): void {
-  host.log.warn(`${label}: ${why}`);
+  refused(host, label, why);
   if (!host.supports("notify@1")) return;
   const reason = refusalText(why);
   host.notify({ action, outcome: "blocked", reason, documentChanged: false });
@@ -76,13 +115,29 @@ export function selected(host: BundleHost, label: string): ElementId[] {
   return items;
 }
 
+/** Apply `mutation` for the command `label`, and log why not. */
+export async function drawOrLog(
+  host: BundleHost,
+  label: string,
+  mutation: Mutation,
+): Promise<Drawing> {
+  const drawing = await draw(host, mutation);
+  if (!drawing.done) host.log.warn(`${label}: ${drawing.why}`);
+  return drawing;
+}
+
 /** Apply `mutation` as one undo step. */
 export async function draw(
   host: BundleHost,
   mutation: Mutation,
 ): Promise<Drawing> {
   const outcome = await host.document.mutate(mutation);
-  if (!outcome.applied) return { done: false, why: whyRefused(outcome.error) };
+  if (!outcome.applied) {
+    const why = whyRefused(outcome.error);
+    note(host, why);
+    return { done: false, why };
+  }
+  note(host);
   const minted = outcome.minted ?? [];
   const made = minted.map((m) => m.element);
   if (made.length === 0 && outcome.createdId) made.push(outcome.createdId);

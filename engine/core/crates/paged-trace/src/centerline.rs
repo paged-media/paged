@@ -56,6 +56,7 @@
 //!
 //! Deterministic: raster-order sweeps, no hashing in the output order.
 
+use paged_geom::kurbo_kernel::rdp_kept;
 use serde::Serialize;
 
 use crate::contour::Anchor;
@@ -332,47 +333,11 @@ fn chains(mask: &Mask) -> Vec<(Vec<usize>, bool, usize)> {
     out
 }
 
-/// Ramer–Douglas–Peucker over a polyline; the first and last point stay.
-pub fn rdp(points: &[[f64; 2]], tolerance: f64) -> Vec<[f64; 2]> {
-    if points.len() < 3 {
-        return points.to_vec();
-    }
-    let mut keep = vec![false; points.len()];
-    keep[0] = true;
-    keep[points.len() - 1] = true;
-    let mut stack = vec![(0usize, points.len() - 1)];
-    while let Some((a, b)) = stack.pop() {
-        if b <= a + 1 {
-            continue;
-        }
-        let (pa, pb) = (points[a], points[b]);
-        let (dx, dy) = (pb[0] - pa[0], pb[1] - pa[1]);
-        let len = (dx * dx + dy * dy).sqrt();
-        let mut far = a;
-        let mut far_d = -1.0;
-        for (i, p) in points.iter().enumerate().take(b).skip(a + 1) {
-            let d = if len < 1e-12 {
-                ((p[0] - pa[0]).powi(2) + (p[1] - pa[1]).powi(2)).sqrt()
-            } else {
-                ((p[0] - pa[0]) * dy - (p[1] - pa[1]) * dx).abs() / len
-            };
-            if d > far_d {
-                far_d = d;
-                far = i;
-            }
-        }
-        if far_d > tolerance {
-            keep[far] = true;
-            stack.push((a, far));
-            stack.push((far, b));
-        }
-    }
-    points
-        .iter()
-        .zip(keep)
-        .filter(|(_, k)| *k)
-        .map(|(p, _)| *p)
-        .collect()
+/// The points of a polyline without those within `tolerance` of the line that
+/// replaces them.
+fn thinned(points: &[[f64; 2]], tolerance: f64) -> Vec<[f64; 2]> {
+    let kept = rdp_kept(points, tolerance);
+    kept.into_iter().map(|i| points[i]).collect()
 }
 
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
@@ -475,16 +440,16 @@ pub fn trace_centerlines(mut mask: Mask, options: TraceOptions) -> Centerlines {
                         .unwrap_or(std::cmp::Ordering::Equal)
                 })
                 .unwrap_or(0);
-            let mut first = rdp(&pts[..=far], tolerance);
+            let mut first = thinned(&pts[..=far], tolerance);
             let mut rest: Vec<[f64; 2]> = pts[far..].to_vec();
             rest.push(pts[0]);
-            let second = rdp(&rest, tolerance);
+            let second = thinned(&rest, tolerance);
             first.pop();
             first.extend(second);
             first.pop(); // the repeated start
             first
         } else {
-            rdp(&pts, tolerance)
+            thinned(&pts, tolerance)
         };
         if simplified.len() < 2 || (closed && simplified.len() < 3) {
             result.speckles += 1;
@@ -558,12 +523,12 @@ mod tests {
     }
 
     #[test]
-    fn rdp_keeps_the_ends_and_the_corner() {
+    fn thinning_keeps_the_ends_and_the_corner() {
         let pts: Vec<[f64; 2]> = (0..10)
             .map(|i| [i as f64, 0.0])
             .chain((1..10).map(|i| [9.0, i as f64]))
             .collect();
-        let out = rdp(&pts, 0.5);
+        let out = thinned(&pts, 0.5);
         assert_eq!(out, vec![[0.0, 0.0], [9.0, 0.0], [9.0, 9.0]]);
     }
 

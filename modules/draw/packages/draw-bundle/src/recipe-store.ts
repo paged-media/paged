@@ -16,10 +16,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE RECIPE LIBRARIES as they are read here: for Problems (`recipe-health.ts`)
-// and for moving the symbols of an older Draw (`commands/symbols-migrate.ts`).
-// The engine writes them, and reads them for every command (engine ADR 1551);
-// this file follows the same rules.
+// THE RECIPE LIBRARIES as Problems reads them (`recipe-health.ts`). The engine
+// writes them, and reads them for every command (engine ADR 1551); this file
+// follows the same rules.
 //
 // A library is one fixed-name `.paged` part (`paged/media.paged.draw/<name>.json`)
 // and an entry in the document's label, which undo follows:
@@ -42,7 +41,6 @@ import type {
 } from "@paged-media/plugin-api";
 
 import { linkIndex } from "./link-index";
-import { hostHere } from "./open-document";
 
 /** The host doors the store needs. `document` is optional so a spec's
  *  parts-only fake keeps the legacy lane. */
@@ -115,34 +113,12 @@ interface LegacyRead {
   base: string | null;
 }
 
-/** The `_base` each fixed-name part carried when this host last read or
- *  wrote it, so a write that follows a read of the library costs no second
- *  part read to learn it. One map per document (`basesOf`); a stale entry can
- *  only drop a stamp, which makes the part read as current. */
-const lastBase = new WeakMap<object, Map<string, string | null>>();
-
-/** What is remembered for the document `host` addresses NOW: taken before
- *  a read is awaited. The host kept on a document stands for it, whichever
- *  host of it asks; a host with one document stands for itself. */
-function basesOf(host: RecipeHost): Map<string, string | null> {
-  const key: object = host.document?.activeId
-    ? hostHere(host as BundleHost)
-    : host;
-  let m = lastBase.get(key);
-  if (!m) lastBase.set(key, (m = new Map()));
-  return m;
-}
-
 /** Read the fixed-name part and split off its `_base` stamp. */
 async function readLegacy(
   host: RecipeHost,
   legacyPart: string,
 ): Promise<LegacyRead> {
-  const bases = basesOf(host);
-  const raw = await host.parts.read(legacyPart);
-  const out = splitLegacy(raw);
-  bases.set(legacyPart, out.base);
-  return out;
+  return splitLegacy(await host.parts.read(legacyPart));
 }
 
 function splitLegacy(raw: Uint8Array | null): LegacyRead {
@@ -156,19 +132,6 @@ function splitLegacy(raw: Uint8Array | null): LegacyRead {
     return { bytes: encoder.encode(`${JSON.stringify(obj, null, 2)}\n`), base };
   } catch {
     return { bytes: raw, base: null };
-  }
-}
-
-/** The fixed-name part's bytes, stamped with the label hash (pure). */
-export function stampBase(bytes: Uint8Array, base: string | null): Uint8Array {
-  if (base === null) return bytes;
-  try {
-    const obj = JSON.parse(decoder.decode(bytes)) as Record<string, unknown>;
-    return encoder.encode(
-      `${JSON.stringify({ _base: base, ...obj }, null, 2)}\n`,
-    );
-  } catch {
-    return bytes;
   }
 }
 
@@ -228,12 +191,6 @@ export async function readRecipe(
   };
 }
 
-/** Read a library's bytes — see the header. */
-export const readRecipeBytes = async (
-  host: RecipeHost,
-  legacyPart: string,
-): Promise<Uint8Array | null> => (await readRecipe(host, legacyPart)).bytes;
-
 async function reconcile(
   host: RecipeHost,
   legacyPart: string,
@@ -264,43 +221,4 @@ async function reconcile(
   return nonEmpty(
     await host.parts.read(recipeOriginPath(name)).catch(() => null),
   );
-}
-
-/** Refuse to write over a library that cannot be read: it stays as it is,
- *  byte for byte. */
-async function assertUsable(
-  host: RecipeHost,
-  legacyPart: string,
-): Promise<void> {
-  const { damage } = await readRecipe(host, legacyPart);
-  if (damage)
-    throw new Error(
-      `the recipe library cannot be read (${legacyPart}: ${damage})`,
-    );
-}
-
-/**
- * Overwrite the fixed-name part, outside undo: what a migration on open does.
- * When a labelled write has stamped the part, the new state is stamped with
- * the label's current hash so the read keeps treating it as current.
- */
-export async function writeRecipeInPlace(
-  host: RecipeHost,
-  legacyPart: string,
-  bytes: Uint8Array,
-): Promise<void> {
-  await assertUsable(host, legacyPart);
-  let base: string | null = null;
-  const bases = basesOf(host);
-  const known = bases.get(legacyPart);
-  const stamped =
-    known !== undefined ? known : (await readLegacy(host, legacyPart)).base;
-  if (stamped !== null) {
-    const entry = recipeEntriesOf(await readLabel(host))[
-      recipeNameOf(legacyPart)
-    ];
-    base = entry?.h ?? null;
-  }
-  await host.parts.write(legacyPart, stampBase(bytes, base));
-  bases.set(legacyPart, base);
 }

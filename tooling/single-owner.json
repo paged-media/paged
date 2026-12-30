@@ -261,7 +261,6 @@
         "apps/editor/apps/canvas/tests/e2e/gesture-width.spec.ts",
         "apps/editor/apps/canvas/tests/e2e/mesh-tool.spec.ts",
         "modules/draw/packages/draw-bundle/test/headless/shape-builder-regions.spec.ts",
-        "modules/draw/packages/draw-bundle/test/page-space/fake-engine.ts",
         "modules/draw/packages/draw-bundle/test/roundtrip/view.ts"
       ]
     },
@@ -603,7 +602,7 @@
         "function (rdp\\w*|simplifyRdp\\w*|douglasPeucker\\w*|ramerDouglasPeucker\\w*)\\s*[<(]"
       ],
       "extensions": [".rs", ".ts", ".tsx", ".mjs"],
-      "baseline": ["engine/core/crates/paged-trace/src/centerline.rs"]
+      "baseline": []
     },
     {
       "name": "curve-fit-tolerance",

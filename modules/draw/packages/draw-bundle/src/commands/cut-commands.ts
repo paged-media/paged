@@ -36,7 +36,7 @@ import type {
   ElementId,
 } from "@paged-media/plugin-api";
 
-import { whyRefused } from "./drawing";
+import { draw } from "./drawing";
 import { applyKnife } from "./knife";
 import { applyShapeBuild } from "./shape-build";
 import { registerCommand } from "../command-registry";
@@ -117,7 +117,7 @@ export async function runScissorsAt(
   const selection = host.selection.get();
   if (selection.length !== 1) failed("select the one path to cut");
   const target = selection[0]!;
-  const out = await host.document.mutate({
+  const out = await draw(host, {
     op: "cutPathAt",
     args: {
       item: target,
@@ -127,7 +127,7 @@ export async function runScissorsAt(
         : {}),
     },
   });
-  if (!out.applied) failed(whyRefused(out.error));
+  if (!out.done) failed(out.why);
   return { cut: String(target.id) };
 }
 

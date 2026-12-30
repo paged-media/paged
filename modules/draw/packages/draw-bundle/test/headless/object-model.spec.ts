@@ -566,6 +566,37 @@ describe("paged.draw — the object model (ADR 323) on a real engine", () => {
       expect(got).toContain(RECT);
     });
 
+    it("a command the engine refuses throws its sentence, and answers no null", async () => {
+      const refusals = [
+        ["applyBrush", { targets: [POLY], brush: "nope" }],
+        ["updateBlend", { blend: "" }],
+      ] as const;
+      const said: string[] = [];
+      for (const [id, args] of refusals)
+        await h.objects
+          .invoke(`${D}.command.${id}`, args)
+          .catch((e: Error) => said.push(e.message));
+      expect(said).toEqual([
+        "failed: there is no brush nope",
+        "failed: nothing selected belongs to one, and no one is named",
+      ]);
+    });
+
+    it("savePatternSwatch answers the swatch", async () => {
+      await h.objects.invoke(`${D}.command.makePatternFromSelection`, {
+        targets: [RECT],
+        name: "Dots",
+      });
+      const swatch = await h.objects.invoke(`${D}.command.savePatternSwatch`, {
+        pattern: "",
+        name: "Dots",
+        exit: true,
+      });
+      expect(swatch).toMatch(/^Pattern\//);
+      await h.host.document.undo();
+      await h.host.document.undo();
+    });
+
     it("bad args are refused before the handler runs", async () => {
       await expect(
         h.objects.invoke(`${D}.command.insertArc`, { cx: "left" }),

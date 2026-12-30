@@ -37,7 +37,6 @@ import { outlineStrokeVariableMutationFor } from "../src/commands/path-ops";
 import {
   batchMutationFor,
   bindCreatedMutationFor,
-  handleElementId,
 } from "../src/commands/batch-handles";
 
 type Defaults = {
@@ -250,7 +249,7 @@ describe("withGraphicPaint — where the paint goes", () => {
   it("the pencil's pressure batch: the paint rides right after the insert, BEFORE the bind and the outline", () => {
     const bind = bindCreatedMutationFor("stroke");
     const outline = outlineStrokeVariableMutationFor(
-      handleElementId("stroke"),
+      { kind: "polygon", id: "$h:stroke" },
       [1, 2, 3],
     );
     expect(
@@ -336,7 +335,7 @@ describe("withGraphicPaint — where the paint goes", () => {
 
   it("a mutation that inserts no shape is left alone", () => {
     const outline = outlineStrokeVariableMutationFor(
-      handleElementId("stroke"),
+      { kind: "polygon", id: "$h:stroke" },
       [1, 2],
     );
     expect(withGraphicPaint(outline, STYLE)).toBe(outline);

@@ -39,7 +39,7 @@ import { applyRasterize, drawBundle } from "../../src/index";
 import { packageWithSpread } from "../fixtures/build-idml";
 import { countingHost } from "../perf/counting-host";
 import { openHost } from "./host";
-import { treeShapeOf, undoMarkOn, undoStepsBackTo } from "./one-batch";
+import { treeShapeOf, undoMarkOn, undoStepsBackTo } from "./undo-marks";
 
 const DOC = packageWithSpread(
   `<Rectangle Self="ur" GeometricBounds="100 100 160 220" ItemTransform="1 0 0 1 0 0" FillColor="Color/Black" StrokeColor="Swatch/None"/>` +

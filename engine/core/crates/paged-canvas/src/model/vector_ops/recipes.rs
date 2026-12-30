@@ -44,14 +44,17 @@ use crate::PageId;
 
 mod appearances;
 mod blend;
+mod brushes;
 mod graphic_styles;
 mod info;
 mod links;
 mod live_paint;
+mod older_symbols;
 mod on_path;
 mod pattern;
 mod repeat;
 mod store;
+mod trace;
 
 pub(super) use links::stamped;
 use links::{linked_copy, spec, Linked, Recipe, Role, Spec};
@@ -245,6 +248,13 @@ impl CanvasModel {
             Mutation::ReleaseRecipe(r) => self.release_recipe(r),
             Mutation::SetAppearance(s) => self.set_appearance(s),
             Mutation::ConvertAppearances(c) => self.convert_appearances(c),
+            Mutation::ApplyBrush(a) => self.apply_brush(a),
+            Mutation::RemoveBrush { items } => self.remove_brush(items),
+            Mutation::ApplyWidthProfile(a) => self.apply_width_profile(a),
+            Mutation::SaveBrush(s) => self.save_brush(s),
+            Mutation::ConvertSymbols(c) => self.convert_symbols(c),
+            Mutation::TraceImage(t) => self.trace_image(t),
+            Mutation::SetTraceLive(s) => self.set_trace_live(s),
             Mutation::SaveGraphicStyle(s) => self.save_graphic_style(s),
             Mutation::ApplyGraphicStyle(a) => self.apply_graphic_style(a),
             Mutation::RedefineGraphicStyle(r) => self.redefine_graphic_style(r),

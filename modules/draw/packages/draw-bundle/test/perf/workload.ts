@@ -70,10 +70,6 @@ import {
   drawBundle,
   insertPathMutationFor,
   leafIdsOf,
-  symbolFinishBatchFor,
-  symbolPlacePlanFor,
-  writeSymbolLibrary,
-  type SymbolDefinition,
   recipesOfKind,
 } from "../../src";
 import { openHost } from "../headless/host";
@@ -201,13 +197,12 @@ const CELLS = {
 /** The features whose records are LINKS — a `.paged` container part plus
  *  a metadata stamp on every participating leaf. */
 export type LinkedFeature =
-  "blend" | "repeat" | "pattern" | "symbols" | "objectsOnPath" | "livePaint";
+  "blend" | "repeat" | "pattern" | "objectsOnPath" | "livePaint";
 
 export const LINKED_FEATURES: readonly LinkedFeature[] = [
   "blend",
   "repeat",
   "pattern",
-  "symbols",
   "objectsOnPath",
   "livePaint",
 ];
@@ -242,14 +237,11 @@ export interface LinkedRecords {
   /** How many records were asked for. */
   wanted: number;
   /** The library-local ids of the records that were actually built, in
-   *  order, read back from each recipe part (for symbols: the INSTANCE
-   *  ids, read off the instances' own links). */
+   *  order, read back from each recipe part. */
   records: string[];
   /** Per built record: an element that carries its link — select it and
    *  the feature's commands resolve the record from the selection. */
   handles: ElementId[];
-  /** Symbols only: the one definition every instance points at. */
-  symbolId?: string;
 }
 
 export interface Workload {
@@ -607,67 +599,6 @@ export async function addLinkedRecords(
         else {
           out.records.push(lastOf(await recipesOfKind(host, "pattern")));
           out.handles.push(source);
-        }
-      }
-      break;
-    }
-    case "symbols": {
-      // ONE v0 definition, `count` v0 instances — the linked records a
-      // document made before the engine kept symbols carries, which the
-      // migration enumerates (`symbolInstances`). The definition lives
-      // only in the library part; each instance is re-emitted artwork with
-      // a link, built here as the v0 place built it.
-      const [x0, y0] = cells[0]!;
-      const [source] = await insertPaths(w, "symbol source", [
-        rectPath(x0 + 1, y0 + 3, 6, 6),
-      ]);
-      if (!source) break;
-      const symbol: SymbolDefinition = {
-        id: "sym-1",
-        name: "Perf symbol",
-        registration: "center",
-        origin: [x0 + 4, y0 + 6],
-        pieces: [
-          {
-            table: {
-              anchors: rectPath(-3, -3, 6, 6).anchors,
-              subpathStarts: [0],
-              subpathOpen: [false],
-            },
-            paint: { fill: WORKLOAD_FILL, stroke: null, weight: null },
-          },
-        ],
-      };
-      if (!(await writeSymbolLibrary(host, { v: 1, symbols: [symbol] }))) {
-        refuse("symbol definition");
-        break;
-      }
-      out.symbolId = symbol.id;
-      for (const [i, [x, y]] of cells.entries()) {
-        const instance = `si-${i + 1}`;
-        const plan = symbolPlacePlanFor({
-          symbol,
-          pageId: w.pageId,
-          instanceId: instance,
-          origin: [x + 24, y + 8],
-        });
-        const piece = plan.pieces[0]!;
-        const inserted = await host.document.mutate(
-          insertPathMutationFor(w.pageId, piece.table.anchors, false),
-        );
-        const leaf = inserted.applied ? inserted.createdId : undefined;
-        const finished = leaf
-          ? await host.document.mutate(
-              symbolFinishBatchFor({
-                plan,
-                bindings: [{ pieceIndex: 0, keep: leaf, absorb: [] }],
-              }),
-            )
-          : null;
-        if (!leaf || !finished?.applied) refuse(`symbol instance #${i + 1}`);
-        else {
-          out.records.push(instance);
-          out.handles.push(leaf);
         }
       }
       break;

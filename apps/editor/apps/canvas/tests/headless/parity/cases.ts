@@ -1627,6 +1627,111 @@ export const PARITY_CASES: readonly ParityCase[] = [
     boa: () => `paged.convertAppearances()`,
   },
   {
+    op: "traceImage",
+    setup: [PICTURE_SETUP],
+    args: {
+      item: E("rectangle", P.apart),
+      settings: { mode: "color", ignoreWhite: false },
+    },
+    boa: () =>
+      `paged.traceImage(${q(A("rectangle", P.apart))}, { settings: { mode: "color", ignoreWhite: false } })`,
+  },
+  {
+    op: "setTraceLive",
+    setup: [
+      PICTURE_SETUP,
+      { op: "traceImage", args: { item: E("rectangle", P.apart) } },
+    ],
+    args: { item: E("rectangle", P.apart), live: true },
+    boa: () => `paged.setTraceLive(${q(A("rectangle", P.apart))}, true)`,
+  },
+  {
+    op: "convertSymbols",
+    setup: [
+      {
+        op: "setDocumentMetadata",
+        args: {
+          key: "x-paged:media.paged.draw",
+          value: JSON.stringify({
+            v: 1,
+            data: {
+              recipes: {
+                symbols: {
+                  h: "0",
+                  inline: JSON.stringify({
+                    v: 1,
+                    symbols: [
+                      {
+                        id: "sym-1",
+                        name: "Tile",
+                        origin: [150, 300],
+                        pieces: [
+                          {
+                            table: {
+                              anchors: [
+                                { anchor: [-10, -10] },
+                                { anchor: [10, -10] },
+                                { anchor: [10, 10] },
+                                { anchor: [-10, 10] },
+                              ],
+                            },
+                            paint: { fill: "Color/Black" },
+                          },
+                        ],
+                      },
+                    ],
+                  }),
+                },
+              },
+            },
+          }),
+          caller: "media.paged.draw",
+        },
+      },
+    ],
+    args: {},
+    boa: () => `paged.convertSymbols()`,
+  },
+  {
+    op: "applyBrush",
+    args: {
+      items: [E("rectangle", P.frame)],
+      brush: "dashes",
+      settings: { scalePct: 200 },
+    },
+    boa: () =>
+      `paged.applyBrush([${q(A("rectangle", P.frame))}], { brush: "dashes", settings: { scalePct: 200 } })`,
+  },
+  {
+    op: "removeBrush",
+    setup: [
+      {
+        op: "applyBrush",
+        args: { items: [E("rectangle", P.frame)], brush: "dots" },
+      },
+    ],
+    args: { items: [E("rectangle", P.frame)] },
+    boa: () => `paged.removeBrush([${q(A("rectangle", P.frame))}])`,
+  },
+  {
+    op: "applyWidthProfile",
+    args: {
+      items: [E("rectangle", P.frame)],
+      points: [
+        [0, 0.2],
+        [1, 2],
+      ],
+    },
+    boa: () =>
+      `paged.applyWidthProfile([${q(A("rectangle", P.frame))}], { points: [[0, 0.2], [1, 2]] })`,
+  },
+  {
+    op: "saveBrush",
+    args: { from: E("rectangle", P.frame), type: "pattern", name: "Tile" },
+    boa: () =>
+      `paged.saveBrush(${q(A("rectangle", P.frame))}, { type: "pattern", name: "Tile" })`,
+  },
+  {
     op: "insertBarcode",
     role: "author",
     args: {

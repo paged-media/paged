@@ -13820,7 +13820,14 @@
             "mergeGraphicStyles",
             "importGraphicStyles",
             "setAppearance",
-            "convertAppearances"
+            "convertAppearances",
+            "traceImage",
+            "setTraceLive",
+            "convertSymbols",
+            "applyBrush",
+            "removeBrush",
+            "applyWidthProfile",
+            "saveBrush"
           ],
           "repeatable": false,
           "required": true,

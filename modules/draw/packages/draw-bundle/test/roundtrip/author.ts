@@ -63,7 +63,6 @@ import {
   applyAttachTextToPath,
   cornerStyleMutationFor,
   drawBundle,
-  groupMutationFor,
   importSvg,
   setTextOnPathStory,
 } from "../../src";
@@ -816,7 +815,10 @@ export const ROUNDTRIP_CASES: readonly RoundtripCase[] = [
       const c = await ctx.pen([{ at: [380, 100] }, { at: [480, 220] }], false);
       await ctx.fill(a, "Color/Black");
       ctx.surfaces.add("builder");
-      await ctx.mutate(groupMutationFor([a, b, c]) as MutationInput, "group");
+      await ctx.mutate(
+        { op: "createGroup", args: { memberIds: [a, b, c] } },
+        "group",
+      );
     },
   },
   {

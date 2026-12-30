@@ -28,7 +28,7 @@ import type {
 import { defineMessages, t } from "@paged-media/strings";
 
 import { hostHere } from "../open-document";
-import { draw, sayRefused } from "./drawing";
+import { draw, refused, sayRefused } from "./drawing";
 import {
   asked,
   buildRecipe,
@@ -208,7 +208,7 @@ export async function applySavePatternSwatch(
   const p = payloadOf(payload);
   const recipe = await recipeFor(host, "pattern", p.patternId);
   if (!recipe) {
-    host.log.warn(`${label}: make a pattern first`);
+    refused(host, label, "make a pattern first");
     return null;
   }
   const settings = asked(p, PATTERN_DEFAULTS).set;
@@ -251,5 +251,6 @@ export const contributePatternCommands = (host: BundleHost): Disposable =>
       SAVE_PATTERN_SWATCH_COMMAND_ID,
       M.saveSwatch,
       (p) => applySavePatternSwatch(host, p),
+      true,
     ],
   ]);

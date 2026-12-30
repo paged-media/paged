@@ -57,10 +57,12 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 use paged_wire::artwork_ops::PerspectiveHandle;
+use paged_wire::brush_ops::BrushLibrary;
 use paged_wire::recipe_ops::{
     BlendSettings, OnPathSettings, PatternSettings, RecipeKind, RepeatSettings,
 };
 use paged_wire::style_ops::{ArtworkColors, GraphicStyles, ItemAppearance, RecolorSettings};
+use paged_wire::trace_ops::{ImageTrace, TracePlan, TraceSettings};
 use paged_wire::ElementId;
 
 use crate::channel::{Mutation, PathAnchorTriple};
@@ -192,6 +194,26 @@ pub enum LookupQuery {
         #[serde(default)]
         items: Vec<ElementId>,
     },
+    /// Engine ADR 1560 — the traced pictures of the document, or those
+    /// `items` are or were traced from. `changed`: only the live ones whose
+    /// picture is another now, or shown otherwise.
+    ImageTraces {
+        #[serde(default)]
+        items: Vec<ElementId>,
+        #[serde(default)]
+        changed: bool,
+    },
+    /// Engine ADR 1560 — what `traceImage` would do with `settings`, and what
+    /// it would read; without `item` only what the settings come to.
+    TracePlan {
+        #[serde(default)]
+        item: Option<ElementId>,
+        #[serde(default)]
+        settings: Option<TraceSettings>,
+    },
+    /// Engine ADR 1561 — the brushes and width profiles a stroke can take:
+    /// the program's and the document's.
+    Brushes {},
     /// Engine ADR 1559 — the graphic styles of the document, what follows
     /// each and what of that has been changed since. `file`: with the text of
     /// a file of these styles, of all when it names none.
@@ -287,6 +309,9 @@ pub enum LookupAnswer {
     ArtworkColors(ArtworkColors),
     Appearances(Vec<ItemAppearance>),
     GraphicStyles(GraphicStyles),
+    Brushes(BrushLibrary),
+    ImageTraces(Vec<ImageTrace>),
+    TracePlan(TracePlan),
     Constraints(Vec<crate::constraints::ConstraintResult>),
 }
 
@@ -348,6 +373,13 @@ impl CanvasModel {
             LookupQuery::Appearances { items } => {
                 LookupAnswer::Appearances(self.appearances(items))
             }
+            LookupQuery::ImageTraces { items, changed } => {
+                LookupAnswer::ImageTraces(self.image_traces(items, *changed))
+            }
+            LookupQuery::TracePlan { item, settings } => {
+                LookupAnswer::TracePlan(self.trace_plan(item.as_ref(), settings.as_ref()))
+            }
+            LookupQuery::Brushes {} => LookupAnswer::Brushes(self.brush_library()),
             LookupQuery::GraphicStyles { file } => {
                 LookupAnswer::GraphicStyles(self.graphic_styles(file.as_deref()))
             }

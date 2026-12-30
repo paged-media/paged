@@ -205,15 +205,10 @@ describe("DL-09.41 — Variable width: the peak holds, outlining is said first",
     expect(reach).toBeGreaterThan(3.9);
     await g.up([250, 780]).settle();
     // Applied: the profile peaks at factor 4 (8 pt on the 2 pt stroke).
-    const written = r.leaves();
+    const written = r.sent();
     expect(written).toHaveLength(1);
-    const entry = (
-      written[0]!.args as {
-        path: string;
-        value: { value: { entries: { widthPoints: [number, number][] }[] } };
-      }
-    ).value.value.entries[0]!;
-    expect(Math.max(...entry.widthPoints.map((p) => p[1]))).toBeCloseTo(4, 6);
+    const { points } = written[0]!.args as { points: number[][] };
+    expect(Math.max(...points.map((p) => p[1]!))).toBeCloseTo(4, 6);
     expect(r.steps()).toBe(1);
     // One undo: the width change goes, the path is as it was.
     await r.undo();

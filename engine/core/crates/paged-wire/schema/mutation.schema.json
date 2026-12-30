@@ -354,7 +354,7 @@
           ]
         },
         {
-          "description": "v53 — the hyperlink CREATE door: make the story range `[start, end)`\n(contiguous char offsets, the `ApplyStyle` address space) a native\nclickable link to `url`. The model mints the three cross-referencing\nids a link needs (a `HyperlinkTextSource` tag, a `Hyperlink`, and a\n`HyperlinkURLDestination`) and registers them, so the renderer's\nexisting link resolution makes the span clickable. Undoable in one\nstep (inverse drops the tag + the two designmap resources). Backs\npaged.doc's `w:hyperlink` runs. v70: with `page`, the link goes to\nthat page instead (`url` is then ignored and may be empty): a\nslide's jump to another slide.",
+          "description": "v53 — make the story range `[start, end)` (contiguous char offsets,\nthe `ApplyStyle` address space) a link to `url`. v70: with `page`,\nthe link goes to that page instead (`url` is then ignored and may be\nempty): a slide's jump to another slide.",
           "type": "object",
           "properties": {
             "op": {
@@ -1264,7 +1264,7 @@
           ]
         },
         {
-          "description": "v81 (engine ADR 1308) — relink a placed picture: the graphic frame\n`element_id` (a Rectangle / Oval / Polygon) takes `uri` as its link\nsource (IDML `LinkResourceURI`; for a picked file, `file:///<name>`),\nand `bytes`, when given, as the new source's contents (embedded,\nfor a source the engine cannot read itself). The frame, its\nfitting and the picture's place in it stay; the picture keeps the\nsize it had on the page when both sources' pixel sizes are known\n(InDesign's \"Preserve image dimensions when relinking\"). The old\nsource's recorded colour space and ppi are dropped. One undo step.\nRoutes to `Operation::RelinkImage`.",
+          "description": "v81 (engine ADR 1308) — relink a placed picture: the graphic frame\n`element_id` (a Rectangle / Oval / Polygon) takes `uri` as its link\nsource (for a picked file, `file:///<name>`), and `bytes`, when\ngiven, as the contents of a source the engine cannot read itself.\nThe frame and its fitting stay, and the picture keeps its size on\nthe page when both pixel sizes are known.",
           "type": "object",
           "properties": {
             "op": {
@@ -2385,7 +2385,7 @@
           ]
         },
         {
-          "description": "v56 (B-18) — InDesign paste-into: nest an existing TOP-LEVEL\npage item inside a container Rectangle / Oval / Polygon. The\nchild keeps its document-space geometry (nothing moves on\ncanvas) and renders clipped by the container's outline. Rides\n`Operation::PasteInto`; one undo pops the child back to its\nexact stacking slot. Already-nested children and non-container\nhosts are rejected with an honest error. Engine ADR 1010: the\nchild may be a group, and a grouped item pastes its outermost\ngroup in (the reply's op names that group).",
+          "description": "v56 (B-18) — InDesign's paste-into: an item of the page goes into a\nRectangle, Oval or Polygon. It stays where it is and is clipped by\nthe container's outline. An item that is in one already is refused.\nEngine ADR 1010: it may be a group, and a grouped item takes its\noutermost group along (the reply's op names that group).",
           "type": "object",
           "properties": {
             "op": {
@@ -2468,7 +2468,7 @@
           ]
         },
         {
-          "description": "v58 (C-28) — Illustrator's **Make Opacity Mask**: the item at\n`mask_id` stops painting on its own and becomes the alpha mask\nof the item at `target_id`. Unlike `PasteInto`'s hard clip the\ncoverage is CONTINUOUS, so a black→white gradient fades the\ntarget out. Both must be Rectangle / Oval / GraphicLine /\nPolygon on the SAME spread; a TextFrame on either side is\nrejected with an honest error (its glyphs are emitted outside\nthe mask bracket). `mask_type` defaults to `\"luminosity\"`\n(Illustrator's default — the artwork's colour drives coverage);\n`\"alpha\"` reads its opacity instead. `invert` is Illustrator's\nInvert Mask. Rides `Operation::ApplyOpacityMask`; one undo pops\nthe artwork back to its exact stacking slot.",
+          "description": "v58 (C-28) — Illustrator's **Make Opacity Mask**: the item at\n`mask_id` stops painting on its own and becomes the mask of the item\nat `target_id`, so a black to white gradient fades the target out.\nBoth are a Rectangle, Oval, GraphicLine or Polygon of one spread; a\ntext frame is refused. `mask_type` is `\"luminosity\"` (the default:\nthe artwork's colour drives the coverage) or `\"alpha\"` (its\nopacity); `invert` is Illustrator's Invert Mask.",
           "type": "object",
           "properties": {
             "op": {
@@ -3582,7 +3582,7 @@
           ]
         },
         {
-          "description": "B-22 (protocol v57) — Shape Builder's click/drag output: ONE\nelement built from the selected faces of the arrangement, united.\n`faces` carries the stable ids `RequestPlanarRegions` reported;\n`mode` selects them (`keep`) or every other face (`remove`; with\nno id named, every face — the op then unites its inputs). The\nresult is written onto the topmost input covering a selected face\nand every other input is removed: a face outside the selection is\nNOT kept. A Shape Builder that leaves the faces a gesture did not\ncross builds those pieces itself (paged.draw does) and unites only\nthe crossed ones here. An unknown id is refused, not ignored.",
+          "description": "B-22 (v57) — one element of the selected faces of the arrangement.\n`faces` has the ids `RequestPlanarRegions` reported; `mode` selects\nthem (`keep`) or every other face (`remove`; with no id, every\nface). The result is written onto the topmost input that covers a\nselected face, and every other input goes: a face that is not\nselected is not kept (`buildShapes` keeps it). An unknown id is\nrefused.",
           "type": "object",
           "properties": {
             "op": {
@@ -9579,6 +9579,136 @@
             },
             "args": {
               "$ref": "#/$defs/ConvertAppearances"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1560) — A placed picture becomes paths on top of it; one\ntraced before is traced again.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "traceImage"
+            },
+            "args": {
+              "$ref": "#/$defs/TraceImage"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1560) — Whether a traced picture is traced again when it\nchanges.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "setTraceLive"
+            },
+            "args": {
+              "$ref": "#/$defs/SetTraceLive"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1560) — The symbols an older version drew as items\nbecome symbols of the document.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "convertSymbols"
+            },
+            "args": {
+              "$ref": "#/$defs/ConvertSymbols"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1561) — Strokes are drawn with a brush.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "applyBrush"
+            },
+            "args": {
+              "$ref": "#/$defs/ApplyBrush"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1561) — Strokes are drawn without their brush.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "removeBrush"
+            },
+            "args": {
+              "type": "object",
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ElementId"
+                  }
+                }
+              },
+              "required": [
+                "items"
+              ]
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1561) — Strokes swell and thin along their path.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "applyWidthProfile"
+            },
+            "args": {
+              "$ref": "#/$defs/ApplyWidthProfile"
+            }
+          },
+          "required": [
+            "op",
+            "args"
+          ]
+        },
+        {
+          "description": "v93 (engine ADR 1561) — Artwork becomes a brush of the document.",
+          "type": "object",
+          "properties": {
+            "op": {
+              "type": "string",
+              "const": "saveBrush"
+            },
+            "args": {
+              "$ref": "#/$defs/SaveBrush"
             }
           },
           "required": [
@@ -22156,6 +22286,619 @@
           }
         }
       }
+    },
+    "TraceImage": {
+      "description": "The payload of `traceImage`: a placed picture becomes paths on top of it. For\na picture traced before, or artwork traced from one, the new paths take the\nplace of the old.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "description": "The frame of the picture, or artwork traced from it.",
+          "$ref": "#/$defs/ElementId"
+        },
+        "settings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TraceSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "live": {
+          "description": "Whether a surface that watches the document traces it again when the\npicture changes.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "copy": {
+          "description": "Leave the artwork of an earlier trace as it is.",
+          "type": "boolean"
+        },
+        "replaceEdited": {
+          "description": "Replace artwork that was edited by hand.",
+          "type": "boolean"
+        },
+        "traced": {
+          "description": "What was found already; the engine traces the picture itself without.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TracedPicture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "item"
+      ]
+    },
+    "TraceSettings": {
+      "description": "How a picture is traced. What is not given is as `preset` has it; without\na preset as the picture was traced before, else as the default preset.",
+      "type": "object",
+      "properties": {
+        "preset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TracePreset"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TraceMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pathMode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TracePaths"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "colorPrecision": {
+          "description": "Bits of colour that tell two colours apart, 1 to 8.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "filterSpeckle": {
+          "description": "Areas of fewer pixels are left out.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "layerDifference": {
+          "description": "How far a colour is from its neighbour to be a layer of its own.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "bwThreshold": {
+          "description": "The luminance that splits black from white, 0 to 255.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "ignoreWhite": {
+          "description": "Leave the paper out.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "cornerThresholdDeg": {
+          "description": "A sharper turn stays a corner, in degrees.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "segmentLength": {
+          "description": "The shortest piece of a curve, in pixels.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "spliceThresholdDeg": {
+          "description": "A sharper turn starts another curve, in degrees.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "double",
+          "default": null
+        },
+        "maxIterations": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "maxRegions": {
+          "description": "The smallest areas over this number are left out.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "stacked": {
+          "description": "Areas lie on each other instead of being cut out of each other.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "maxColors": {
+          "description": "Bring the picture to so many colours first; 0 for all.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "grayscale": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "maxTracePixels": {
+          "description": "A larger picture is read smaller; about a million.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "TracePreset": {
+      "description": "A named set of options.",
+      "type": "string",
+      "enum": [
+        "default",
+        "highFidelityPhoto",
+        "lowFidelityPhoto",
+        "colors3",
+        "colors6",
+        "colors16",
+        "shadesOfGray",
+        "blackAndWhiteLogo",
+        "sketchedArt",
+        "silhouettes",
+        "lineArt",
+        "technicalDrawing"
+      ]
+    },
+    "TraceMode": {
+      "description": "What a picture is taken apart into.",
+      "oneOf": [
+        {
+          "description": "Areas of like colour.",
+          "type": "string",
+          "const": "color"
+        },
+        {
+          "description": "What is darker than a threshold, and what is not.",
+          "type": "string",
+          "const": "bw"
+        },
+        {
+          "description": "Lines down the middle of the ink, stroked.",
+          "type": "string",
+          "const": "centerline"
+        }
+      ]
+    },
+    "TracePaths": {
+      "description": "How an outline is drawn.",
+      "oneOf": [
+        {
+          "description": "Curves.",
+          "type": "string",
+          "const": "spline"
+        },
+        {
+          "description": "Corners.",
+          "type": "string",
+          "const": "polygon"
+        }
+      ]
+    },
+    "TracedPicture": {
+      "description": "A picture traced beforehand, off the document, as the lookup `tracePlan`\nsaid.",
+      "type": "object",
+      "properties": {
+        "of": {
+          "description": "The `of` of that answer. The picture has to be the same still.",
+          "type": "string"
+        },
+        "size": {
+          "description": "The pixels that were traced.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "scale": {
+          "description": "Below 1 when the picture was read smaller.",
+          "type": "number",
+          "format": "double"
+        },
+        "truncated": {
+          "description": "Areas left out.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0,
+          "default": 0
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TracedShape"
+          }
+        }
+      },
+      "required": [
+        "of",
+        "size",
+        "scale",
+        "shapes"
+      ]
+    },
+    "TracedShape": {
+      "description": "A shape found in a picture, in the space of its frame.",
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint8",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "contours": {
+          "description": "Six numbers a point: the anchor, the handle before it and the one after.\nThe first contour is the outer one, the others are holes.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        },
+        "width": {
+          "description": "The width of a centre line; none for a filled area.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "open": {
+          "description": "A centre line that does not close.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "color",
+        "contours"
+      ]
+    },
+    "SetTraceLive": {
+      "description": "The payload of `setTraceLive`.",
+      "type": "object",
+      "properties": {
+        "item": {
+          "description": "The frame of a traced picture, or artwork traced from it.",
+          "$ref": "#/$defs/ElementId"
+        },
+        "live": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "item",
+        "live"
+      ]
+    },
+    "ConvertSymbols": {
+      "description": "The payload of `convertSymbols`: the symbols an older version kept in a\nlibrary of its own, and drew as items for every instance, become symbols of\nthe document and instances of them.",
+      "type": "object"
+    },
+    "ApplyBrush": {
+      "description": "The payload of `applyBrush`.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Paths, frames, ovals and text frames; of a group, those in it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "brush": {
+          "description": "A brush of the lookup `brushes`, by its id. Without one the settings\nchange the brush each item has.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "settings": {
+          "description": "Over the brush's own.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BrushSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "BrushSettings": {
+      "description": "The settings of a brush.",
+      "type": "object",
+      "properties": {
+        "scalePct": {
+          "description": "Size across the path, percent of the stroke weight.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "spacingPct": {
+          "description": "Between copies, percent of a copy; between tiles, percent of a tile.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "scatterPct": {
+          "description": "How far copies leave the path, percent of the stroke weight.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "rotateDeg": {
+          "description": "Turn of the copies, in degrees.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "rotateVariationDeg": {
+          "description": "How far that turn varies, up to 180.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "sizeMinPct": {
+          "description": "The smallest copies, percent of the size.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "flipAlong": {
+          "description": "End to start.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "flipAcross": {
+          "description": "Left to right.",
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "default": null
+        },
+        "tileAspect": {
+          "description": "A tile's length over its height.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "bristles": {
+          "description": "How many bristles, up to 200.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        },
+        "bristleThicknessPct": {
+          "description": "Of one bristle, percent of the stroke weight.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "format": "float",
+          "default": null
+        },
+        "seed": {
+          "description": "Another number, another arrangement.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0,
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "ApplyWidthProfile": {
+      "description": "The payload of `applyWidthProfile`: a profile or points.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "description": "Paths, frames, ovals and text frames; of a group, those in it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ElementId"
+          }
+        },
+        "profile": {
+          "description": "A profile of the lookup `brushes`, by its id. `uniform` takes the\nprofile off.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "points": {
+          "description": "`[where, width]` pairs: where along the path from 0 to 1, and how many\ntimes the stroke weight. None at all is uniform.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "SaveBrush": {
+      "description": "The payload of `saveBrush`.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "The artwork; its box becomes the box of the brush.",
+          "$ref": "#/$defs/ElementId"
+        },
+        "type": {
+          "description": "Any but bristle, which has no artwork.",
+          "$ref": "#/$defs/BrushType",
+          "default": "art"
+        },
+        "name": {
+          "description": "One made of the type and a number.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "from"
+      ]
+    },
+    "BrushType": {
+      "description": "How a brush draws: its artwork stretched along the path, scattered around\nit or repeated as tiles, or a band of bristles.",
+      "type": "string",
+      "enum": [
+        "art",
+        "scatter",
+        "pattern",
+        "bristle"
+      ]
     }
   }
 }

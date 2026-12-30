@@ -50,7 +50,7 @@ import {
 import { applyMakeRepeat } from "../../src/commands/repeat";
 import { applyCreateOutlines } from "../../src/commands/create-outlines";
 import { importSvg } from "../../src/io/svg";
-import { pageOriginOf, storedTransformOf } from "../../src/page-origin";
+import { pageOriginOf } from "../../src/page-origin";
 import { buildIdml, packageWithSpread } from "../fixtures/build-idml";
 import { openHost } from "./host";
 
@@ -58,6 +58,15 @@ type Vec = [number, number];
 
 /** Where InDesign puts a single 612 × 792 page in its spread. */
 const ORIGIN: Vec = [-612, -396];
+/** The transform the document stores of an item that is read on its page. */
+function storedTransformOf(
+  m: Affine | null,
+  [x, y]: readonly [number, number],
+): Affine | null {
+  if (x === 0 && y === 0) return m;
+  const [a, b, c, d, tx, ty] = m ?? [1, 0, 0, 1, 0, 0];
+  return [a, b, c, d, tx + x, ty + y];
+}
 const PAGE_TRANSFORM = `1 0 0 1 ${ORIGIN[0]} ${ORIGIN[1]}`;
 
 const poly = (id: string): ElementId => ({ kind: "polygon", id }) as ElementId;

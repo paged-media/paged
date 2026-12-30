@@ -36,7 +36,7 @@ import { join } from "node:path";
 import type { ElementId } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { drawBundle, installAppearanceMigration } from "../../src";
+import { drawBundle, installOlderDrawConversion } from "../../src";
 import { F1_MULTI_SHAPE } from "../fixtures/corpus";
 import { layersOf, leaveOldStack, type OldStack } from "./layers";
 import { openHost } from "./host";
@@ -84,7 +84,7 @@ describe("an older appearance on opening [frames-paths.native-appearance]", () =
   it("a stack in an item's label becomes its fills and strokes, in one undo step, once", async () => {
     await leaveOldStack(h.host, RECT, STACK);
     const before = (await h.host.document.undoLog()).undoLen;
-    const m = installAppearanceMigration(h.host);
+    const m = installOlderDrawConversion(h.host);
     await m.idle();
     m.dispose();
     expect(await kinds()).toEqual(DRAWN);
@@ -92,7 +92,7 @@ describe("an older appearance on opening [frames-paths.native-appearance]", () =
     expect((await h.host.document.undoLog()).undoLen).toBe(before + 1);
 
     // Nothing is left to convert.
-    const again = installAppearanceMigration(h.host);
+    const again = installOlderDrawConversion(h.host);
     await again.idle();
     again.dispose();
     expect((await h.host.document.undoLog()).undoLen).toBe(before + 1);
@@ -161,7 +161,7 @@ describe("an older appearance on opening [frames-paths.native-appearance]", () =
     const off = h.host.document.onDidChange(() => {
       if (scopes > 0) writesInside += 1;
     });
-    const m = installAppearanceMigration(h.host);
+    const m = installOlderDrawConversion(h.host);
     await m.idle();
     m.dispose();
     off.dispose();

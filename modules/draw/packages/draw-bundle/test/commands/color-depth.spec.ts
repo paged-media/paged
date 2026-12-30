@@ -16,38 +16,24 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// RECOLOR ARTWORK and the IMAGE TRACE presets / re-trace (WP6.5, WP6.6) with
-// NO ENGINE: what each command decides and sends. What a recolour does is the
-// engine's own test (`paged-canvas`, `tests/it/colors.rs`).
+// RECOLOR ARTWORK and IMAGE TRACE (WP6.5, WP6.6) with NO ENGINE: what each
+// command decides and sends. What they do is the engine's own test
+// (`paged-canvas`, `tests/it/colors.rs` and `image_traces.rs`).
 
 import { describe, expect, it } from "bun:test";
 
-import type { ElementId, Mutation } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
 import {
-  presetMatching,
   recolorSettingsFrom,
-  tracePresetFrom,
-  tracePresetOptions,
-  traceOptionsFrom,
+  traceSettingsFrom,
   RECOLOR_PANEL_ID,
-  TRACE_DEFAULTS,
-  TRACE_PRESET_IDS,
 } from "../../src";
-import { pngBytes } from "../fixtures/build-idml";
-import { ringPixels } from "../fixtures/corpus";
-import { pngDecodeImage } from "../headless/png-decoder";
 import { rectEl, unitRig, type FakeElement } from "./unit-kit";
 
 const C = "media.paged.draw.command";
 const A = { kind: "polygon", id: "ua" } as ElementId;
-
-const ops = (sent: Mutation[], op: string) =>
-  sent.filter((m) => m.op === op) as {
-    op: string;
-    args: Record<string, unknown>;
-  }[];
 
 describe("paged.draw commands, no engine — Recolor Artwork", () => {
   const rig = (selection: ElementId[]) =>
@@ -94,117 +80,93 @@ describe("paged.draw commands, no engine — Recolor Artwork", () => {
   });
 });
 
-describe("Image Trace presets (WP6.6) — the mapping", () => {
-  it("every preset is a full option set; the named ones map to their modes", () => {
-    for (const id of TRACE_PRESET_IDS) {
-      const o = tracePresetOptions(id);
-      expect(Object.keys(o).sort()).toEqual(Object.keys(TRACE_DEFAULTS).sort());
-      expect(presetMatching(o)).toBe(id);
-    }
-    expect(tracePresetOptions("lineArt").mode).toBe("centerline");
-    expect(tracePresetOptions("technicalDrawing")).toMatchObject({
-      mode: "centerline",
-      pathMode: "polygon",
-    });
-    expect(tracePresetOptions("colors3").maxColors).toBe(3);
-    expect(tracePresetOptions("colors6").maxColors).toBe(6);
-    expect(tracePresetOptions("colors16").maxColors).toBe(16);
-    expect(tracePresetOptions("shadesOfGray")).toMatchObject({
-      grayscale: true,
-      maxColors: 8,
-    });
-    expect(tracePresetOptions("silhouettes").mode).toBe("bw");
-    expect(tracePresetOptions("highFidelityPhoto").colorPrecision).toBe(8);
-    expect(tracePresetOptions("default")).toEqual(TRACE_DEFAULTS);
-  });
-
-  it("a payload's preset is the base its other keys override", () => {
-    const o = traceOptionsFrom({ preset: "colors6", maxColors: 5 });
-    expect(o.maxColors).toBe(5);
-    expect(o.colorPrecision).toBe(8);
-    expect(tracePresetFrom({ preset: "colors6" })).toBe("colors6");
-    expect(tracePresetFrom({ preset: "x" })).toBeNull();
-    expect(presetMatching(o)).toBeNull();
-    // Without a preset the record's options are the base (a re-trace).
-    expect(
-      traceOptionsFrom({ filterSpeckle: 9 }, tracePresetOptions("lineArt"))
-        .mode,
-    ).toBe("centerline");
-  });
-});
-
-describe("paged.draw commands, no engine — Image Trace options and Re-trace", () => {
+describe("paged.draw commands, no engine — Image Trace", () => {
   const IMAGE = { kind: "rectangle", id: "uimg" } as ElementId;
-  const PNG = pngBytes(48, 48, ringPixels(48));
   const image: FakeElement = rectEl("rectangle", "uimg", [100, 100, 196, 196]);
-  const bytesReply = (m: { kind: string }) =>
-    m.kind === "requestPlacedAssetBytes"
-      ? {
-          kind: "placedAssetBytes",
-          payload: {
-            elementId: "uimg",
-            found: true,
-            uri: "file:ring-48.png",
-            width: 48,
-            height: 48,
-            encoded: Array.from(PNG),
-          },
-        }
-      : undefined;
+  const TRACED = {
+    item: IMAGE,
+    uri: "file:ring-48.png",
+    settings: { mode: "bw", maxRegions: 1500 },
+    live: false,
+    changed: false,
+    source: [48, 48],
+    size: [48, 48],
+    scale: 1,
+    truncated: 0,
+    regions: [{ kind: "polygon", id: "u9" }],
+    edited: 0,
+    removed: 0,
+    unknown: 0,
+    groupEdited: false,
+  };
+  /** A rig whose document answers the two lookups with these. */
+  const rig = (traces: object[], refusal?: string) =>
+    unitRig([image], {
+      selection: [IMAGE],
+      shell: true,
+      lookups: {
+        imageTraces: traces,
+        tracePlan: {
+          settings: {},
+          item: IMAGE,
+          ...(refusal ? { refusal } : {}),
+        },
+      },
+    });
 
   it("the “…” row raises the Image Trace panel and writes nothing", async () => {
     covers("command:media.paged.draw.command.imageTraceOptions");
-    const r = unitRig([image], { selection: [IMAGE], shell: true });
+    const r = rig([]);
     await r.run(`${C}.imageTraceOptions`);
     expect(r.opened).toEqual(["media.paged.draw.panel.imageTrace"]);
     expect(r.sent()).toEqual([]);
   });
 
-  it("Re-trace refuses an image that was never traced, and replaces a trace in ONE batch", async () => {
+  it("a payload gives the settings it names and nothing else", () => {
+    expect(
+      traceSettingsFrom({ preset: "colors6", maxColors: 5, live: true }),
+    ).toEqual({ preset: "colors6", maxColors: 5 });
+    expect(traceSettingsFrom(undefined)).toEqual({});
+  });
+
+  it("Image Trace is one operation that keeps an older trace, from the default preset", async () => {
+    const r = rig([TRACED]);
+    await r.run(`${C}.imageTrace`, { mode: "bw" });
+    const args = {
+      item: IMAGE,
+      settings: { preset: "default", mode: "bw" },
+      live: false,
+      copy: true,
+    };
+    expect(r.sent()).toEqual([{ op: "traceImage", args }] as never);
+  });
+
+  it("a picture the plan refuses is not sent", async () => {
+    const r = rig([], "traceImage: uimg: it has no picture that can be read");
+    await r.run(`${C}.imageTrace`);
+    expect(r.sent()).toEqual([]);
+    expect(r.logs.join("\n")).toContain("no picture that can be read");
+  });
+
+  it("Re-trace refuses what was not traced, and an edited trace until it is asked for", async () => {
     covers("command:media.paged.draw.command.retraceImage");
-    {
-      const r = unitRig([image], {
-        selection: [IMAGE],
-        decodeImage: pngDecodeImage,
-        reply: bytesReply as never,
-      });
-      const geometry = r.fake.editor.client.elementGeometry.bind(
-        r.fake.editor.client,
-      );
-      (r.fake.editor.client as { elementGeometry: unknown }).elementGeometry =
-        async (ids: ElementId[]) =>
-          (await geometry(ids)).map((g) => ({ ...g, hasImage: true }));
-      await r.run(`${C}.retraceImage`);
-      expect(r.sent()).toEqual([]);
-      expect(r.logs.join("\n")).toContain("has not been traced yet");
-      await r.run(`${C}.imageTrace`, { preset: "blackAndWhiteLogo" });
-      expect(r.steps()).toBe(1);
-      r.reset();
-      r.fake.setSelection([IMAGE]);
-      // The fake keeps no paint, so nothing shows the trace is untouched:
-      // it is not replaced unasked (ADR 377).
-      await r.run(`${C}.retraceImage`, { preset: "lineArt" });
-      expect(r.sent()).toEqual([]);
-      await r.run(`${C}.retraceImage`, {
-        preset: "lineArt",
-        replaceEdited: true,
-      });
-      expect(r.steps()).toBe(1);
-      expect(r.sent()).toHaveLength(1);
-      const leaves = r.leaves();
-      expect(ops(leaves, "insertPath").length).toBeGreaterThan(0);
-      expect(ops(leaves, "deleteFrame").length).toBeGreaterThan(0);
-      // Centreline strokes (the ring is a drawn LOOP, so its one stroke is
-      // closed): a stroke weight, and no fill.
-      const writes = ops(leaves, "setElementProperty");
-      expect(writes.some((w) => w.args.path === "frameStrokeWeight")).toBe(
-        true,
-      );
-      expect(
-        writes
-          .filter((w) => w.args.path === "frameFillColor")
-          .every((w) => (w.args.value as { value: unknown }).value === null),
-      ).toBe(true);
-    }
+    const none = rig([]);
+    await none.run(`${C}.retraceImage`);
+    expect(none.sent()).toEqual([]);
+    expect(none.logs.join("\n")).toContain("not a traced image");
+
+    const edited = rig([{ ...TRACED, edited: 1 }]);
+    await edited.run(`${C}.retraceImage`, { preset: "lineArt" });
+    expect(edited.sent()).toEqual([]);
+    await edited.run(`${C}.retraceImage`, {
+      preset: "lineArt",
+      replaceEdited: true,
+    });
+    const args = {
+      item: IMAGE,
+      settings: { preset: "lineArt" },
+      replaceEdited: true,
+    };
+    expect(edited.sent()).toEqual([{ op: "traceImage", args }] as never);
   });
 });

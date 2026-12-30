@@ -100,7 +100,6 @@ import { leafIdsOf, linkIndex } from "../link-index";
 import { registerCommand } from "../command-registry";
 import { defineMessages } from "@paged-media/strings";
 import { appearancesOf } from "./graphic-styles";
-import { symbolInstanceOf } from "./symbols";
 import { readEngineSymbols } from "./symbols-engine";
 import { hostHere } from "../open-document";
 
@@ -393,7 +392,8 @@ export async function selectSameMatches(
   }
   // WP6.8 (draw ADR 365) — an engine instance is one page item that names
   // its symbol; the store lists every instance of each.
-  if (c === "symbol" && reference.kind === "instance") {
+  if (c === "symbol") {
+    if (reference.kind !== "instance") return [];
     const address = `instance:${String(reference.id)}`;
     const row = (await readEngineSymbols(host)).find((r) =>
       r.instances.includes(address),
@@ -402,14 +402,6 @@ export async function selectSameMatches(
       (a) =>
         ({ kind: "instance", id: a.slice("instance:".length) }) as ElementId,
     );
-  }
-  if (c === "symbol") {
-    const symbol = symbolInstanceOf(await index.envelopeOf(reference))?.symbol;
-    if (symbol === undefined) return [];
-    const { leaves } = await index.snapshot();
-    return leaves
-      .filter((leaf) => symbolInstanceOf(leaf.envelope)?.symbol === symbol)
-      .map((leaf) => leaf.id);
   }
   if (c === "appearance" || c === "graphicStyle") {
     const field = c === "appearance" ? "look" : "style";

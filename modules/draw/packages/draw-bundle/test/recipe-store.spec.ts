@@ -27,11 +27,8 @@ import type { PluginMetadataEnvelope } from "@paged-media/plugin-api";
 
 import {
   readRecipe,
-  readRecipeBytes,
   recipeOriginPath,
   recipePartPath,
-  stampBase,
-  writeRecipeInPlace,
   type RecipeHost,
   type RecipeLabelEntry,
 } from "../src/recipe-store";
@@ -65,10 +62,10 @@ function fakeHost() {
     const entry: RecipeLabelEntry = { h, ...(inline ? { inline: text } : {}) };
     label = { v: 1, data: { recipes: { repeat: entry } } };
     if (!inline) parts.set(recipePartPath("repeat", h), enc(text));
-    parts.set(PART, stampBase(enc(text), h));
+    parts.set(PART, enc(JSON.stringify({ _base: h, ...JSON.parse(text) })));
   };
   const read = async () => {
-    const bytes = await readRecipeBytes(host, PART);
+    const bytes = (await readRecipe(host, PART)).bytes;
     return bytes && JSON.parse(new TextDecoder().decode(bytes));
   };
   return {
@@ -118,12 +115,5 @@ describe("recipe store — one read", () => {
       bytes: null,
       damage: "gone",
     });
-  });
-
-  it("a write in place is what reads next", async () => {
-    const f = fakeHost();
-    f.commit("b", library("B"));
-    await writeRecipeInPlace(f.host, PART, enc(library("D")));
-    expect(await f.read()).toEqual({ v: 1, repeats: ["D"] });
   });
 });

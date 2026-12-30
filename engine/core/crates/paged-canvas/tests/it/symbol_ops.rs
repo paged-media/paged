@@ -18,7 +18,7 @@
 
 //! The operations on instances of symbols (engine ADR 1557).
 
-use crate::item_sets::{once, op, package, refusal};
+use crate::item_sets::{once, op, package, refusal, unchanged};
 use paged_canvas::lookup::{LookupAnswer, LookupQuery};
 use paged_canvas::CanvasModel;
 use paged_model::SymbolInstance;
@@ -132,4 +132,67 @@ fn a_brush_colours_and_fades() {
     let empty = json!({ "page": "p1", "brush": "shift", "line": [[1, 1]] });
     let why = refusal(&mut m, op("brushSymbols", empty));
     assert_eq!(why, "brushSymbols: the page has no instance of a symbol");
+}
+
+/// An older version kept outlines in a library of its own and drew them again
+/// for every instance.
+#[test]
+fn symbols_of_an_older_version_become_symbols() {
+    let spread = r#"<Spread Self="s" PageCount="1"><Page Self="p" GeometricBounds="0 0 792 612"/>
+  <Group Self="g1" ItemTransform="1 0 0 1 0 0"><Rectangle Self="a1" GeometricBounds="90 90 110 110" ItemTransform="1 0 0 1 0 0"/></Group>
+  <Group Self="g2" ItemTransform="1 0 0 1 0 0"><Rectangle Self="a2" GeometricBounds="-20 -20 20 20" ItemTransform="1 0 0 1 300 200"/><Oval Self="own" GeometricBounds="0 0 9 9" ItemTransform="1 0 0 1 0 0"/></Group></Spread>"#;
+    let mut m = package(&[("Spread", "Spreads/1.xml", spread)]);
+    let corner = |x: i32, y: i32| json!({ "anchor": [x, y], "left": [x, y], "right": [x, y] });
+    let tile = json!({
+        "id": "sym-1",
+        "name": "Tile",
+        "registration": "center",
+        "origin": [100, 100],
+        "pieces": [{
+            "table": { "anchors": [corner(-10, -10), corner(10, -10), corner(10, 10), corner(-10, 10)], "subpathStarts": [0], "subpathOpen": [false] },
+            "paint": { "fill": "Color/Black", "stroke": null, "weight": null },
+        }],
+    });
+    let unused = json!({ "id": "sym-2", "name": "Nothing", "origin": [0, 0], "pieces": [] });
+    let library = json!({ "v": 1, "symbols": [tile, unused] }).to_string();
+    let label = |data: Value| json!({ "v": 1, "data": data }).to_string();
+    let (key, caller) = ("x-paged:media.paged.draw", "media.paged.draw");
+    let recipes = json!({ "recipes": { "symbols": { "h": "0", "inline": library } } });
+    let mut marks = vec![op(
+        "setDocumentMetadata",
+        json!({ "key": key, "value": label(recipes), "caller": caller }),
+    )];
+    for (raw, at) in [("a1", [100, 100]), ("a2", [300, 200])] {
+        let link = json!({ "symbol": "sym-1", "instance": raw, "piece": 0, "origin": at });
+        let of = json!({ "kind": "rectangle", "id": raw });
+        let args = json!({ "elementId": of, "key": key, "value": label(json!({ "symbolInstance": link })), "caller": caller });
+        marks.push(op("setPluginMetadata", args));
+    }
+    for mark in &marks {
+        m.apply_mutation(mark).expect("a label");
+    }
+
+    once(&mut m, op("convertSymbols", json!({})));
+    let [symbol] = &m.scene().symbols[..] else {
+        panic!("one symbol")
+    };
+    assert_eq!(
+        (symbol.id.as_str(), symbol.name.as_str()),
+        ("sym-1", "Tile")
+    );
+    let there: Vec<[f32; 6]> = placed(&m).iter().map(|i| i.item_transform).collect();
+    assert_eq!(there.len(), 2);
+    let near = |a: [f32; 6], b: [f32; 6]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-3);
+    assert!(
+        near(there[0], [1.0, 0.0, 0.0, 1.0, 100.0, 100.0]),
+        "{there:?}"
+    );
+    assert!(
+        near(there[1], [2.0, 0.0, 0.0, 2.0, 300.0, 200.0]),
+        "{there:?}"
+    );
+    let spread = &m.scene().spreads[0].spread;
+    assert_eq!((spread.rectangles.len(), spread.ovals.len()), (0, 1));
+    assert_eq!(spread.groups.len(), 1, "the group with other artwork stays");
+    unchanged(&mut m, op("convertSymbols", json!({})));
 }
