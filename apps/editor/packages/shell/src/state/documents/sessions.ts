@@ -218,7 +218,8 @@ const SESSIONS = scoped("documentSessions", (editor): Registry => {
   };
   const holds = (session: DocumentSession) => {
     const record = documentRecordOf(session.scope);
-    return record.handle() !== null || record.loading() !== null;
+    const loading = record.loading();
+    return record.handle() !== null || (loading !== null && !loading.expected);
   };
 
   /** Put `next` on screen, with `open` as the sessions left. */

@@ -5999,6 +5999,7 @@
   "app.storyDetail.continueNone": "Wählen Sie einen leeren Textrahmen aus, um den Textabschnitt dort fortzusetzen.",
   "app.storyDetail.readStory": "Textabschnitt lesen",
   "app.storyDetail.counts": "{words, plural, one {# Wort} other {# Wörter}} · {paragraphs, plural, one {# Absatz} other {# Absätze}}",
+  "app.templateSubmitGate.notOpen": "Das Dokument ist noch nicht geöffnet",
   "app.templateSubmitGate.fillOne": "„{field}“ ausfüllen",
   "app.templateSubmitGate.correctOne": "„{field}“ korrigieren",
   "app.templateSubmitGate.correct": "{count, plural, one {# Feld} other {# Felder}} korrigieren",

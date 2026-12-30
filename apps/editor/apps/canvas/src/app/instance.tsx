@@ -43,6 +43,7 @@ import type {
   ResolvedProfile,
   ToolContribution,
 } from "@paged-media/shell";
+import { whenNeeds } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { completeJob, jobSessionOf } from "../embed/job-scope";
@@ -218,7 +219,8 @@ export function hostCommands(
     out.push({
       id: "paged.host.submit",
       title: t(HOST.submit),
-      applicability: () => submitApplicability(gate),
+      applicability: (editor) =>
+        submitApplicability(gate, whenNeeds("document")(editor)),
       // Editor ADR 1253 — an embedded editor's Submit goes through its job
       // session: one request for the approved proof, never two.
       handler: () => {

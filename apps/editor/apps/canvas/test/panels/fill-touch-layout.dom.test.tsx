@@ -34,6 +34,8 @@ import {
   REGION_IDS,
   TOUCH_TARGET_PX,
   chromeRegionsOf,
+  createEditorScope,
+  documentRecordOf,
   useRegistries,
   isCompactWidth,
   widthBand,
@@ -148,11 +150,15 @@ async function layout(compact: CompactLayout | null): Promise<Filler> {
     workerFactory: () => engine as unknown as Worker,
   });
   const handle = await client.newBlankDocument(612, 792);
+  // Opened, as the editor's loader leaves it.
+  const scope = createEditorScope();
+  documentRecordOf(scope).setHandle(handle);
   let view!: ReturnType<typeof render>;
   await act(async () => {
     view = render(
       <TestShell
         client={client}
+        scope={scope}
         embedded
         panels={[
           {

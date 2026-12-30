@@ -74,6 +74,9 @@ export interface LoadingState {
   bytes: number;
   /** The stage the load has reached (absent: `recognized`). */
   stage?: LoadingStage;
+  /** No load yet: a host's document is on its way (`expectDocument`). It
+   *  takes no document's place. */
+  expected?: boolean;
   /** The page count, once the structure is read. */
   pageCount?: number;
   /** Pages prepared so far, from the first useful paint on. */
@@ -216,6 +219,27 @@ const RECORD = documentScoped("documentRecord", (scope): DocumentRecord => {
 /** The record of the document of `scope`. */
 export function documentRecordOf(scope: EditorScope): DocumentRecord {
   return scope.get(RECORD);
+}
+
+/**
+ * Say from the first paint that a document is on its way: an embedding host
+ * brings it, and the engine is still starting (editor ADR 274, amendment of
+ * 2026-12-30). The canvas and the header show the first stage of a load;
+ * the load itself replaces it. Call the answer once the host's document is
+ * open, or none came: it ends the wait and leaves a load alone.
+ */
+export function expectDocument(scope: EditorScope, name = ""): () => void {
+  const record = documentRecordOf(scope);
+  const wait: LoadingState = {
+    name,
+    bytes: 0,
+    stage: "recognized",
+    expected: true,
+  };
+  record.setLoading(wait);
+  return () => {
+    if (record.loading() === wait) record.setLoading(null);
+  };
 }
 
 /** Draws the record of the document of its scope. `headless`: for the

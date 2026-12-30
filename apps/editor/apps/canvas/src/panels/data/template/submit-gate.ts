@@ -40,6 +40,7 @@ import { EMPTY_FORM, useFormStore, type FormState } from "./form-state";
 import { formProgress } from "./progress";
 
 const M = defineMessages("app.templateSubmitGate", {
+  notOpen: "The document is not open yet",
   fillOne: "Fill in “{field}”",
   correctOne: "Correct “{field}”",
   correct: "Correct {count, plural, one {# field} other {# fields}}",
@@ -80,10 +81,13 @@ export function submitGateOf(
   };
 }
 
-/** The completion action's applicability under `gate`. */
+/** The completion action's applicability under `gate`; without an open
+ *  document there is nothing to complete. */
 export function submitApplicability(
   gate: SubmitGate | null,
+  open = true,
 ): CommandApplicability {
+  if (!open) return { state: "disabled", reason: t(M.notOpen) };
   if (!gate) return { state: "here" };
   const { missing, refused, overset, field } = gate;
   return {

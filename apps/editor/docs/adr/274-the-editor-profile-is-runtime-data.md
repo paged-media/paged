@@ -279,11 +279,23 @@ directly and through the frame: each is refused or told, and none hangs.
    ([ADR 1203](1203-save-status-says-what-is-saved-where.md)). In a filler's or a viewer's
    session it runs the host's `save` action, else it downloads the `.paged`
    (`SaveDoors.asksWhere`), from the button and from its key.
+7. **The host brings the document.** On a slow connection a customer met the full editor's start
+   screen before the document was there: New document, Open… and the sample publications, beside a
+   form that said it had no fields and a Submit that did nothing. In an embedded `template-fill`,
+   `form` or `viewer` the permission `open` is withheld unless the host sets it to true
+   (`hostPermissions`), and the canvas with nothing open offers what the editor offers: there, a
+   line that nothing is open. While `createEditor` starts, an editor whose document the host brings
+   (in the config, as a sample or a seed, or in these presets) shows the first stage of a load,
+   "Opening…" (`expectDocument`), which takes no document's place. Until a document is open the
+   form says nothing about fields, and Submit and Save are grey. An editor that is the page keeps
+   New and Open… in every preset.
 
 Evidence: `apps/canvas/test/unit/profiles/presets.test.ts`,
 `packages/shell/test/chrome/rail/rail-features.dom.test.tsx`,
 `packages/shell/test/state/role-tools.dom.test.tsx`,
 `packages/shell/test/overlays/role-handles.dom.test.tsx`,
 `apps/canvas/test/embed/fill-chrome.dom.test.tsx`,
-`packages/shell/test/cockpit/thumbnail-rail.dom.test.tsx` and
-`apps/canvas/test/unit/app/save-paged.test.ts`.
+`packages/shell/test/cockpit/thumbnail-rail.dom.test.tsx`,
+`apps/canvas/test/unit/app/save-paged.test.ts`,
+`apps/canvas/test/embed/nothing-open.dom.test.tsx` and
+`packages/editor/e2e/host-page.spec.mjs`.

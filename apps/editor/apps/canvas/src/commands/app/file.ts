@@ -69,6 +69,7 @@ export function fileCommands(
       id: PAGED_FILE_SAVE_PAGED,
       title: t(M.savePaged),
       category: "File",
+      applicability: commandNeeds("document"),
       handler: () => handlers.savePaged(),
     },
     // UX audit F-06 — the library's and the recent files, and Close.

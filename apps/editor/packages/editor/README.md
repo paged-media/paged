@@ -165,7 +165,8 @@ handler a profile names but you did not give, an unknown permission. A framed ed
 report as it becomes ready, and `handle.report()` keeps it (transport, the parent origin it hears,
 isolation, engine, profile and role, storage and your actions).
 `permissions: { export: false, open: false, place: false }` withholds those everywhere: menus,
-shortcuts, search, the context menu, drops and the API.
+shortcuts, search, the context menu, drops and the API. In `template-fill`, `form` and `viewer` you
+bring the document, so `open` is withheld there unless you set it to `true`.
 
 ## Several documents
 
