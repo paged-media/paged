@@ -639,6 +639,13 @@
     display: none !important;
   }
 }
+/* One of two editors side by side: the state and the view leave the name no
+   letter to show. */
+@container pg-document-row (max-width: 300px) {
+  [data-dl-breadcrumb] {
+    display: none;
+  }
+}
 /* What the row says and offers after the name, in groups: a divider stands
    between two that show something. */
 .pg-document-row > [data-row-group] {
