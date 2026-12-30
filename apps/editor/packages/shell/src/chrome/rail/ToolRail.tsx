@@ -401,7 +401,17 @@ export function ToolRail({
       opensWith: prefs.opensWith,
     });
   const slotVisible = (slot: SlotModel): boolean => {
-    if (slot.members.some((m) => m.id === effectiveTool)) return true;
+    // The tool in hand always shows; one held for a moment (Cmd for Direct
+    // Selection) only where the rail has it, so no slot comes and goes with
+    // the key.
+    if (
+      slot.members.some(
+        (m) =>
+          m.id === effectiveTool &&
+          (m.id === toolState.base || keptTools.has(m.id)),
+      )
+    )
+      return true;
     if (!slot.members.some((m) => keptTools.has(m.id))) return false;
     const face = faceToolOf(slot);
     if (restrictedTools)

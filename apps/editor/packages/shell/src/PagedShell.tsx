@@ -119,6 +119,7 @@ import {
 } from "./state/paged-editor";
 import { ScreenModeProvider } from "./state/screen-mode-context";
 import { SelectionProvider } from "./state/selection-context";
+import { useRoleTools } from "./state/role-tools";
 import { SessionPolicyProvider } from "./state/session-role";
 import { TableSelectionProvider } from "./state/table-selection-context";
 import { ThemeProvider, useThemeCommands } from "./state/theme-context";
@@ -495,6 +496,7 @@ function ShellChrome({
   useSuppliedContributions(panels, overlays, tools);
   // The host's own tools — every other rail tool came from a bundle.
   const hostToolIds = new Set((tools ?? []).map((t) => t.id));
+  useRoleTools(hostToolIds);
   useWindowMenu();
   const chromeHide = useChromeToggles();
   useDerivedContributions();
