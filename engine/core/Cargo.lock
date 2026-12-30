@@ -9266,6 +9266,7 @@ dependencies = [
  "paged-pixel",
  "parley",
  "peniko",
+ "png",
  "serde",
  "serde_json",
  "skrifa 0.42.1",

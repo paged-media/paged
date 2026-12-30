@@ -60,10 +60,20 @@
 //! (ADR 403). `engine_source_hash` answers the hash of the sources the
 //! artifact was built from, so the bundle's test suite can refuse a stale one.
 
+pub mod bake;
 pub mod display_list;
 pub mod effects;
+pub mod fit;
+pub mod flow_syntax;
+pub mod import_html;
+pub mod inputs;
+pub mod js;
+pub mod json;
 pub mod lower;
 pub mod perf;
+pub mod sanitize;
+pub mod source;
+pub mod template;
 
 // The exports' native bodies (boundary byte counting) + the perf exports.
 #[cfg(feature = "blitz")]
