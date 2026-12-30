@@ -567,7 +567,6 @@ const ACROSS = [
 const PIXEL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
-/** A file of one graphic style. */
 /** A black square of 8 pixels on 16 × 16 white ones. */
 const INK_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAAAAAA6mKC9AAAAFklEQVR42mP4jwYYyBRggIKBFqDQLwCg+79B5+o5zAAAAABJRU5ErkJggg==";
@@ -4024,8 +4023,8 @@ const COMPOSITE_PROBES: Probe[] = [
         args: {
           page: fx.pages[0].pageId,
           anchors: [
-            { anchor: [90, 200], left: [90, 200], right: [90, 200] },
-            { anchor: [400, 230], left: [400, 230], right: [400, 230] },
+            { anchor: [10, 70], left: [10, 70], right: [10, 70] },
+            { anchor: [130, 70], left: [130, 70], right: [130, 70] },
           ],
           items: [item],
         },
@@ -4044,9 +4043,9 @@ const COMPOSITE_PROBES: Probe[] = [
           page: fx.pages[0].pageId,
           kind: "warp",
           line: [
-            [200, 200],
-            [220, 210],
-            [240, 230],
+            [30, 30],
+            [45, 40],
+            [60, 50],
           ],
           items: [item],
         },
