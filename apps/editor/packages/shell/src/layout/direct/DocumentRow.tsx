@@ -132,8 +132,9 @@ function Breadcrumb({ status }: { status?: string }) {
     <nav
       aria-label={strings.t(DL.breadcrumb)}
       data-dl-breadcrumb
-      // It gives way to the tabs before they narrow.
-      style={{ minWidth: 0, flexShrink: 1000, overflow: "hidden" }}
+      // It gives way to the tabs and the save state before they narrow. By
+      // far: a state narrower by a tenth of a pixel already ends in "…".
+      style={{ minWidth: 0, flexShrink: 1e6, overflow: "hidden" }}
     >
       <ol style={crumbsStyle}>
         <li style={crumbStyle} data-dl-crumb="name">

@@ -873,7 +873,7 @@
   "shell.saveStatus.details": "Details",
   "shell.saveStatus.detailsTitle": "Speicherstatus",
   "shell.saveStatus.downloaded": "Download gestartet",
-  "shell.saveStatus.editing": "Ungespeicherte Änderungen",
+  "shell.saveStatus.editing": "Ungespeichert",
   "shell.saveStatus.editingSince": "Änderungen seit {time} sind noch nirgends gespeichert.",
   "shell.saveStatus.exportFailed": "das Dokument konnte nicht geschrieben werden",
   "shell.saveStatus.failed": "Speichern fehlgeschlagen",
