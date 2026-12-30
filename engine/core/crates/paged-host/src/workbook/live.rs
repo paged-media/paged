@@ -169,7 +169,7 @@ pub(crate) fn refusal(r: Refusal) -> HostObjectError {
 }
 
 /// Apply `ops` together; answers what they made.
-pub(super) fn mutate(doc: &mut DocSession, ops: Vec<Mutation>) -> Result<Vec<MintedElement>> {
+pub(crate) fn mutate(doc: &mut DocSession, ops: Vec<Mutation>) -> Result<Vec<MintedElement>> {
     let batch = Mutation::Batch { ops, label: None };
     match doc.send(MainToWorkerKind::Mutate(batch))? {
         WorkerToMainKind::MutationApplied { minted, .. } => Ok(minted),

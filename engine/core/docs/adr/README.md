@@ -341,6 +341,7 @@ is not written yet.
 | [1540](1540-a-documents-workbook-is-live-on-every-surface.md) | A document's workbook is live on every surface: the host holds it, a write is one undo step of workbook, stored version and pages, and the tables, chains and charts follow (extends 1539; sheet ADRs 537, 539, 540) | Accepted 2026-12-30 |
 | [1545](1545-web-frames-on-every-surface.md) | Web frames on every surface: the host lays their HTML out before it draws or checks a page, which is no edit, and bakes them into page items (extends 1317, 1521 and 1535, applies PM-0026) | Accepted 2026-12-30 |
 | [1570](1570-the-image-modules-actions-on-every-surface.md) | The image module's actions run on every surface: scripts have them in `paged.actions`, and a data column's chain runs where its picture is placed (extends 1014 and 1015, amends 1521) | Accepted 2026-12-30 |
+| [1571](1571-the-layers-of-placed-pictures-on-every-surface.md) | The layers, masks, adjustments and smart objects of placed pictures are read and written by address in scripts, jobs, on the command line and over MCP, with the parts, the picture and the label the editor writes (extends 1539, 1540, 1570) | Accepted 2026-12-30 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

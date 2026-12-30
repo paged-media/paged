@@ -1,4 +1,902 @@
 {
+  "media.paged.image": {
+    "commands": {
+      "media.paged.image.command.addLayer": "everywhere",
+      "media.paged.image.command.addLayerMask": "everywhere",
+      "media.paged.image.command.addLayerMaskHideAll": "everywhere",
+      "media.paged.image.command.adjustSelected": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.alignBottom": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.alignHCenter": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.alignLeft": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.alignRight": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.alignTop": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.alignVCenter": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.applyAdjustment": "everywhere",
+      "media.paged.image.command.applyToFile": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.autoEnhance": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.average": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.backToFrame": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.bakeAdjustToLayer": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.blendingOptions": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.canvasSize": "everywhere",
+      "media.paged.image.command.channelToSelection": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.claimTiles": {
+        "editorOnly": "it draws the picture on the editor's canvas"
+      },
+      "media.paged.image.command.clearCount": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.clearGuides": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.clearLayerStyle": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.clearNotes": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.clearRuler": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.clearSlices": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.colorRange": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.colorize": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.commitCrop": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.commitImage": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.commitPerspectiveCrop": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.contentAwareFill": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.contentAwareFillWorkspace": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.contentAwareScale": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.convertForSmartFilters": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.convertLayerToSmart": "everywhere",
+      "media.paged.image.command.copyLayerStyle": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.cropImage": "everywhere",
+      "media.paged.image.command.curvesTarget": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.defineBrushPreset": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.definePattern": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.desaturate": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.deselect": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.distributeHorizontal": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.distributeVertical": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.equalize": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.exportAs": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.exportBrushPresetsAbr": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.exportBrushPresetsJson": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.exportSlices": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.facet": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.featherSelection": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.fillForeground": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.fillNoise": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.fillPath": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.fillPattern": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.fillSelection": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.filterAccentedEdges": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterAddNoise": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterAngledStrokes": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterBasRelief": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterBoxBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterChalkCharcoal": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterCharcoal": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterChrome": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterClouds": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterColorHalftone": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterColoredPencil": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterConteCrayon": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterCraquelure": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterCrosshatch": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterCrystallize": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterCutout": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDarkStrokes": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDespeckle": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDevelop": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDifferenceClouds": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDiffuseGlow": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDisplace": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDryBrush": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterDustScratches": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterEmboss": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterExtrude": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterFibers": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterFieldBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterFilmGrain": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterFindEdges": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterFresco": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGallery": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGaussianBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGlass": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGlowingEdges": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGradientMap": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGrain": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterGraphicPen": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterHalftone": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterHdrToning": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterHighPass": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterInkOutlines": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterIrisBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterLensBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterLensFlare": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterLightingEffects": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterLiquify": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMatchColor": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMaximum": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMedian": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMezzotint": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMinimum": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMosaic": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMosaicTiles": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterMotionBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterNeonGlow": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterNotePaper": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterOceanRipple": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterOffset": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPaintDaubs": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPaletteKnife": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPatchwork": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPathBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPhotocopy": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPlaster": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPlasticWrap": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPointillize": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPolarCoordinates": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterPosterEdges": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterRadialBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterReduceNoise": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterRegion": "everywhere",
+      "media.paged.image.command.filterReplaceColor": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterReticulation": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterRipple": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterRoughPastels": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSelectiveColour": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterShadowsHighlights": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterShear": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSmartSharpen": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSmudgeStick": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSpatter": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSpinBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSponge": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSprayedStrokes": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterStainedGlass": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterStamp": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSumiE": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterSurfaceBlur": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterTexturizer": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterTiles": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterTiltShift": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterTornEdges": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterTraceContour": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterUnderpainting": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterWaterPaper": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterWatercolor": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterWind": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.filterZigzag": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.flattenImage": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.flipHorizontal": "everywhere",
+      "media.paged.image.command.flipVertical": "everywhere",
+      "media.paged.image.command.focusArea": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.freeTransform": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.gamutWarning": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.generateImage": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.generativeExpand": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.generativeFill": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.globalLight": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.grow": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.historyOptions": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.imageSize": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.importBrushPresets": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.invertSelection": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.jpegArtifacts": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.layerStyleBevel": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleColorOverlay": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleDropShadow": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleGradientOverlay": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleInnerGlow": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleInnerShadow": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleOuterGlow": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStylePatternOverlay": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleSatin": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerStyleStroke": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.layerViaCopy": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.layerViaCut": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.linkLayers": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.loadBrushLibrary": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.loadSelection": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.makeWorkPath": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.maximum": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.median": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.mergeDown": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.mergeGroup": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.mergeVisible": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.minimum": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeBits16": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeBits32": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeBits8": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeCmyk": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeGray": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeIndexed": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.modeLab": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeMultichannel": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.modeRgb": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentBlackWhite": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentBrightnessContrast": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentChannelMixer": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentColorBalance": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentColorLookup": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentCurves": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentDevelop": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentExposure": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentGradientMap": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentHueSaturation": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentInvert": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentLevels": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentPhotoFilter": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentPosterize": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentSelectiveColor": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentThreshold": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newAdjustmentVibrance": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newCountGroup": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newFillGradient": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newFillPattern": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newFillSolid": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newGuide": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.newImage": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.newLayerComp": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.newSnapshot": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.openBrushPresets": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.openBrushSettings": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.openCloneSource": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.openImage": {
+        "editorOnly": "it opens the image editor"
+      },
+      "media.paged.image.command.paintTextIntoLayer": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.pasteLayerStyle": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.pathToSelection": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.placeLayersAsFrames": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.presetManager": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.proofColors": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.proofSetupCmyk": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.proofSetupGray": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.puppetWarp": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.quickMask": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.rasterizeLayer": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.rasterizeType": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.redo": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.removeBackground": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.removeHq": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.replaceLayerPixels": "everywhere",
+      "media.paged.image.command.rotate180": "everywhere",
+      "media.paged.image.command.rotateArbitrary": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.rotateCcw": "everywhere",
+      "media.paged.image.command.rotateCw": "everywhere",
+      "media.paged.image.command.rulerUnitCm": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.rulerUnitIn": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.rulerUnitMm": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.rulerUnitPx": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.saveSelection": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.saveToFile": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.saveWorkPath": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.scaleEffects": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.selectAll": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.selectAndMask": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.selectSky": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.selectSubject": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.selectionToPath": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.setType": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.shapeBlur": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.similar": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.skinSmoothing": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.skyReplacement": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.slicesFromGuides": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.smartCloseContents": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.smartEditContents": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.smartEmbed": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.smartExportContents": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.smartPlacePageItems": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.smartRelink": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.smartReplaceContents": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.smartSaveContents": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.smartTransform": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.smartUpdateLinked": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.solarize": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.stampVisible": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.straightenToRuler": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.strokePath": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.superZoom": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.toggleEffects": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.toggleGuides": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.toggleLockGuides": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.toggleLockTransparent": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.toggleSnapGuides": {
+        "editorOnly": "it sets how the editor shows an image"
+      },
+      "media.paged.image.command.transformDistort": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.transformPerspective": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.transformWarp": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.trim": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      },
+      "media.paged.image.command.undo": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.unlinkLayer": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskCurrentPath": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskDelete": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskHideAll": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskInvert": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskRasterize": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskRevealAll": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.vectorMaskToggle": {
+        "editorOnly": "it acts on the image open in the editor, and none is open"
+      },
+      "media.paged.image.command.warpText": {
+        "editorOnly": "it asks in a dialog, for the image open in the editor"
+      }
+    },
+    "kinds": {
+      "adjustment": "everywhere",
+      "image": "everywhere",
+      "layer": "everywhere",
+      "mask": "everywhere",
+      "smartObject": "everywhere"
+    }
+  },
   "media.paged.publish": {
     "commands": {
       "media.paged.publish.exportIdml": "everywhere",

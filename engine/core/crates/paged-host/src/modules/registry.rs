@@ -260,7 +260,7 @@ enum Checked {
 }
 
 /// `objects.batch(ops)`: all of them or none, one undo step.
-fn batch(doc: &mut DocSession, ops: &[Value]) -> Answer<Value> {
+pub(super) fn batch(doc: &mut DocSession, ops: &[Value]) -> Answer<Value> {
     let is_module_command = |op: &Value| {
         op["op"] == "invoke" && !command_of(op).is_some_and(|(id, _)| core::is_command(&id))
     };
@@ -378,8 +378,12 @@ fn check(
             {
                 props.insert(path.clone(), writable(module, kind, path, value)?);
             }
-            let kind = name.to_string();
-            Ok(Checked::Module(module, Op::Create { kind, props }))
+            let op = Op::Create {
+                kind: name.to_string(),
+                props,
+                within: op["within"].as_str().map(str::to_string),
+            };
+            Ok(Checked::Module(module, op))
         }
         "delete" => {
             let address = text("address");
