@@ -1,6 +1,6 @@
 # ADR 603 — Two entry points: Open opens the file as the document, Insert places it in a frame
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `76e1d06`.
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `76e1d06`. Amended by [ADR 631](631-a-word-file-is-a-whole-document.md): both entry points are Rust, and a placement is one paste.
 - **Scope:** `packages/doc-bundle` (`activate.ts`, `open.ts`, `place.ts`, `menu.ts`,
   `manifest.json`), `docx-skeleton`, `docx-lower/src/sections.rs`
 

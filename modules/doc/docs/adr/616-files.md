@@ -1,6 +1,6 @@
 # ADR 616 — Files: templates, macros, RTF, OpenDocument, .doc, and "Save as .docx"
 
-- **Status:** Accepted 2026-10-25.
+- **Status:** Accepted 2026-10-25. Amended by [ADR 631](631-a-word-file-is-a-whole-document.md): OpenDocument text needs no flag; pasted RTF brings its styles; the write is made from the whole document.
 - **Scope:** `docx-js/src/files.rs` (`DocSession::open_file`, the wasm `open_file`,
   `source_docx`, `native_docx`), `docx-export/src/write.rs` (`write_docx`),
   `docx-export/src/native.rs` (`native_document`), the new crates `docx-rtf` and

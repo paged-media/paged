@@ -14,16 +14,15 @@ image transform, `[w / (1 - l - r) / pixels_w, 0, 0, h / (1 - t - b) / pixels_h,
 - The pixel size is read from the image's header (`paged_ooxml::media::pixel_size`,
   the reader slide uses). A picture whose size the bytes do not give (a metafile)
   shows whole, fitted to the cropped size, and the lowering says so.
-- The host model (`doc-host-model`, `pictureCropOps`) sets the placement on the
-  anchored frame `insertAnchoredFrame` made, as `imageContentTransform`, in the
-  frame's batch (one undo step). The engine takes it on an anchored picture frame
-  since engine ADR 1045's amendment of 2026-11-02, in the body and in table cells.
+- `docx-skeleton` writes the placement on the anchored frame it makes, as its
+  `imageContentTransform`, in the body and in table cells (engine ADR 1045's amendment
+  of 2026-11-02).
 - A crop that leaves no picture (the sides overlap) or pads (a negative side) is not
   carried; the picture shows whole.
 - Save-back writes a changed crop back (below); an unedited picture keeps its XML byte for byte.
 - Table cells take the same path: `picture_crop_cell_docx` (`dump-fixture <out> picture-crop-cell`)
   holds an inline and an anchored cropped picture in two cells; `reach.rs` checks their crop and
-  placement against the definition, `picture-crop-cell.spec.ts` the cell's pour.
+  placement against the definition.
 
 ## Save-back
 

@@ -1,14 +1,13 @@
 # Architecture
 
 How the `paged.doc` plugin is built: Microsoft Word documents (`.docx`, `.dotx`) as content
-in a page-layout editor. It describes what the code does at commit `76e1d06`. The reason
+in a page-layout editor. The reason
 behind each choice is in an ADR under [`adr/`](adr/README.md), linked where it applies.
 
 ## Crates and packages
 
-The repo is a Cargo workspace and a pnpm workspace side by side. The eight crates sit at the
-repo root, not under `crates/`; the two TypeScript packages are under `packages/`. The list
-after the table gives the dependency direction.
+The crates sit at the module's root, not under `crates/`; the two TypeScript packages are under
+`packages/`. The list after the table gives the dependency direction.
 
 | Crate or package          | What it owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -16,20 +15,21 @@ after the table gives the dependency direction.
 | `docx-core`               | Plain serde structs for what the plugin reads of a Word document: body blocks (paragraphs, runs, tables), the style catalogue, sections, notes, headers and footers, pictures. Lengths stay in Word's units. Depends on `serde` only.                                                                                                                                                                                                                                                      |
 | `docx-import`             | `.docx` bytes to `docx-core`. Finds the main document, styles, numbering, settings, footnote, endnote, header and footer parts through the relationship graph, parses them with `ooxmlsdk`, and records where each paragraph and run came from in the source XML.                                                                                                                                                                                                                          |
 | `docx-lower`              | A pure function from `docx-core` to `LoweredDoc` (`docx-lower/src/ir.rs`): swatches, a style catalogue ordered parents first, one story of blocks, the geometry of every section, diagnostics. `sections.rs` decides which Word sections share a native story; `line_height.rs` holds Word's line height per typeface.                                                                                                                                                                     |
-| `docx-export`             | Save-back: the provenance map (`bindings.rs`), the overlay of a read-back story onto the lowering (`overlay.rs`), the differ (`diff.rs`) and the byte patcher (`splice.rs`, `rpr.rs`).                                                                                                                                                                                                                                                                                                     |
-| `docx-skeleton`           | Builds the page skeleton for standalone open as a native document with the engine's model crates (`paged-model`, `paged-scene`) and packages it with core's `.paged` writer (`paged-store`), ADR 606.                                                                                                                                                                                                                                                                                      |
-| `docx-js`                 | The one `cdylib`. `DocSession` (`docx-js/src/core.rs`) is plain Rust and does the work; `DocEngine` (`docx-js/src/lib.rs`) is compiled only for `wasm32` and forwards to it.                                                                                                                                                                                                                                                                                                               |
+| `docx-export`             | Save-back: the provenance map (`bindings.rs`), the line-up of the document's paragraphs with the file's (`lineup.rs`), the overlay of the document's text onto the lowering (`overlay.rs`), the differ (`diff.rs`) and the byte patcher (`splice.rs`, `rpr.rs`).                                                                                                                                                                                                                           |
+| `docx-skeleton`           | Builds the native document with the engine's model crates (`paged-model`, `paged-scene`): pages, masters, styles, stories with their tables, pictures, fields and notes (`body`, `catalog`, `look`), ADR 606 and 631.                                                                                                                                                                                                                                                                      |
+| `doc-file`                | The one door for every surface (ADR 631): a Word, RTF or OpenDocument file to a whole `.paged` container (`open`), to page items (`place`) or to text (`text_copy`), and a Word file from such a container (`export`).                                                                                                                                                                                                                                                                     |
+| `docx-js`                 | The one `cdylib`: a forwarding wasm surface over `doc-file`.                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `docx-conformance`        | Test-only: builders that assemble `.docx` packages in memory, the recorded answers of Microsoft Word (`fixtures/*.word.json`), and the integration tests.                                                                                                                                                                                                                                                                                                                                  |
-| `packages/doc-host-model` | `@paged-media/doc-host-model`, private. Pure TypeScript: `LoweredDoc` to host mutations (`src/mutations.ts`), and a hand-written TypeScript copy of the IR types (`src/lowered.ts`).                                                                                                                                                                                                                                                                                                       |
-| `packages/doc-bundle`     | `@paged-media/doc`. The manifest, `activate(host)`, the engine facade, the two entry points, the pour, the outline panel and the menu entry. The only package that touches the host.                                                                                                                                                                                                                                                                                                       |
+| `packages/doc-host-model` | `@paged-media/doc-host-model`, private. Pure TypeScript: a hand-written copy of the IR types (`src/lowered.ts`), and where the engine put each block, run and cell (`src/places.ts`), which the object model reads.                                                                                                                                                                                                                                                                        |
+| `packages/doc-bundle`     | `@paged-media/doc`. The manifest, `activate(host)`, the engine facade, the importers and exporter, the Word editing chrome, the object model and the outline panel. The only package that touches the host.                                                                                                                                                                                                                                                                                |
 
 - `docx-import` depends on `paged-ooxml` and `docx-core`; `docx-lower` on `docx-core`;
   `docx-export` on `docx-core`, `docx-lower` and `paged-ooxml`; `docx-skeleton` on
   `docx-core`, `docx-lower` and the engine's `paged-model`, `paged-scene` and `paged-store`
   (path dependencies on `engine/core/crates`, built from the same commit, ADR 606);
-  `docx-js` on all six. `paged-ooxml` and `docx-import` are the only crates that name an
+  `doc-file` on all of them, `docx-js` and the engine's `paged-host` on `doc-file`. `paged-ooxml` and `docx-import` are the only crates that name an
   `ooxmlsdk` type.
-- `docx-skeleton` is the only crate that depends on an engine crate; no crate depends on
+- `docx-skeleton` and `doc-file` depend on engine crates; no crate depends on
   another plugin, and `Cargo.toml` has no git dependency. `deny.toml` denies unknown registries and git sources;
   the contract-import lint rule (`/bunfig.toml`, PM-0003) rejects any import in the packages' non-test
   source files that is outside the contract packages `@paged-media/plugin-api` and
@@ -47,18 +47,18 @@ after the table gives the dependency direction.
 ## From a `.docx` to native content
 
 ```
-.docx bytes
+.docx bytes  (.dotx, .docm, .rtf, .odt: made into one first, doc-file/src/files.rs)
    |  OpcPackage::read, parse_root                         paged-ooxml
    v
 DocxDocument, retained package, provenance                 docx-import, docx-core
    |  lower_with(options)                                  docx-lower
    v
-LoweredDoc as JSON  ......... wasm boundary .........      docx-js
-   |  buildStyleMutations, buildStory / buildStoryBlocks   packages/doc-host-model
+LoweredDoc                                                 the Word-side view, kept beside the document
+   |  native document: pages, styles, stories, tables      docx-skeleton
    v
-host.document.mutate(...)                                  packages/doc-bundle/src/pour.ts
+.paged container, or a snippet of page items               doc-file
    v
-swatches, styles, stories, tables, anchored frames, hyperlinks, laid out by the host engine
+paged-host (command line, scripts, MCP, server)  |  docx-js -> packages/doc-bundle (editor)
 ```
 
 - **Reading.** `OpcPackage::read` returns a named error for a legacy binary `.doc` or an
@@ -80,40 +80,29 @@ swatches, styles, stories, tables, anchored frames, hyperlinks, laid out by the 
   page numbers. An inserted document leaves headers, footers and notes unplaced. A floating
   picture is placed inline, without its position and wrap. `LoweredDoc.diagnostics` reports
   what is not placed.
-- **The wasm boundary.** `DocEngine` has eleven methods besides its constructor. Byte arrays
-  cross it (the `.docx` in; the skeleton and the saved `.docx` out) and JSON strings (the
-  lowering, story ids, the read-back story, the skipped edits), with no version number.
+- **The wasm boundary.** Bytes and JSON strings cross it, with no version number: a file in, a
+  `.paged` container or a snippet with a report out; a container in, a Word file out.
   `packages/doc-bundle/src/engine.ts` imports the wasm-bindgen glue itself, not through the
   host's wasm loader, and boots the engine for one import or one export, then frees it.
 
 ## Two entry points
 
-Both run `ingest` in `packages/doc-bundle/src/activate.ts` and share the lowering and the
-pour ([ADR 603](adr/603-two-entry-points.md)).
+Both run `ingest` in `packages/doc-bundle/src/activate.ts` and call `doc-file`
+([ADR 603](adr/603-two-entry-points.md), [ADR 631](adr/631-a-word-file-is-a-whole-document.md)).
 
 **Place.** The command `media.paged.doc.command.placeDoc` ("Place Word document…"), the
-panel button and the menu entry `Object/Insert Word document…` pick a file and call
-`placeEmbedded` (`src/place.ts`). It inserts one text frame on the active page (else the
-first), sized to the margin box of the Word document's first section, finds its story by a
-hit test, applies the style catalogue and pours the whole story. Nothing here adds a frame
-or a page.
+panel button and the menu entry `Object/Insert Word document…` pick a file. `doc-file` makes a
+snippet of it: one text frame the size of the first section's text area with the whole story, the
+first page's floats and text boxes, the styles, the Word file and its faces. The bundle gives it to
+the page in view (else the first) with `pasteElements`, one undo step. No page is added. On the
+command line `paged place` puts the same items where a frame is.
 
-**Open.** The importer `media.paged.doc.importer.docx` (`.docx`, `.dotx`) calls
-`openStandalone` (`src/open.ts`) when the host reports `document.openNative@1`; otherwise it
-places the document as above and logs that it did.
-
-1. `docx-skeleton` builds a native document with one spread, page, text frame and empty
-   story per native story, with the fixed ids `docx_sp{k}`, `docx_p{k}`, `docx_f{k}`,
-   `docx_s{k}`, and packages it as `.paged` (ADR 606). The page has the size and margins of
-   the story's first section; the frame is the margin box with the story's columns, a
-   `LeadingOffset` first baseline and zero insets. It builds no master spread.
-   `host.nativeDocument.open` makes this package the open document; the engine reads its
-   model part with no IDML parse.
-2. The style catalogue is applied. Each story then gets `setFlowGrowRule` with `grow: true`
-   and `copyFrameOptions: true`. From then on the host
-   engine adds pages while a story oversets; the plugin inserts no page.
-3. `sectionBlocks` cuts the block list at each story's first section, and each group is
-   poured into its story.
+**Open.** The importers `media.paged.doc.importer.docx` and `.odt` open the container `doc-file`
+makes with `host.nativeDocument.open`, when the host has that door; otherwise they place the
+document as above. The document has one spread, page, text frame and story per native story, with the
+fixed ids `docx_sp{k}`, `docx_p{k}`, `docx_f{k}`, `docx_s{k}`; section masters with their headers and
+footers; and a grow rule per story, by which the engine adds pages while a story oversets. Nothing is
+written after the open.
 
 A Word section that starts a page is a new story. A `continuous` or `nextColumn` section
 joins the story before it when the native model can say what Word does there: other left
@@ -122,78 +111,42 @@ and right margins become paragraph indents, a column change becomes span or spli
 `place_sections_with`, so their story indices agree. The page-growth design this rests on
 is the subject of ADR 029, a proposal that is not published yet.
 
-## The pour
-
-- `buildStoryBlocks` turns a block list into steps; `pourSteps` (`src/pour.ts`) runs them.
-- Consecutive paragraphs are one text step: one `insertText` with the paragraphs joined by
-  `\n`, then `applyStyle` ranges, an `insertAnchoredFrame` per inline picture (the image
-  travels in the mutation as a `data:` URI) and an `insertHyperlink` per linked run, sent
-  as one `batch`. Blank lines are styled in a last step, by zero-length `applyStyle` ranges.
-- A table is `insertTable`, whose outcome carries the new table's id, then one batch for
-  its cells: `insertText`, cell-addressed `applyStyle`, `setElementProperty` for insets and
-  vertical alignment, `setCellSpan` for merged cells. This is why a story is not one batch.
-- Two offsets run side by side: style, anchor and link ranges count characters, contiguous
-  across paragraphs; `insertText` counts UTF-8 bytes including the separators.
-- Review markup (doc ADR 613) comes last, in a step of its own: `recordChange` for each
-  tracked run, cell run, paragraph mark and property change, then `insertComment` and
-  `replyComment` per thread; `open.ts` then turns `documentTrackChanges` on for a document
-  Word tracked changes in, so the pour is never recorded.
-
-## One build, several engine versions
-
-Optional doors are probed with `host.supports(...)`
-([ADR 305](https://github.com/paged-media/paged/blob/main/platform/extensions/docs/adr/305-doors-always-present.md)).
-No flag reports whether an engine knows a single operation or property path, so the bundle
-sends the batch and reads the outcome: a refused batch applies nothing, and the operations
-are replayed one by one. A refused style operation becomes a warning under
-`media.paged.doc/styles`, a refused grow rule one under `media.paged.doc/open`; a refused
-pour operation is logged. On open, if the engine refuses a span or split column property
-that the lowering uses, the bundle lowers again with a page break at each column change,
-rebuilds the skeleton, reopens it and warns under `media.paged.doc/columns`.
-
 ## Save-back
 
-The exporter `media.paged.doc.exporter.docx` runs `exportDocx` in `activate.ts`
-([ADR 602](adr/602-save-back-is-a-byte-splice.md)).
+`doc_file::export` writes the Word file from the document's `.paged` form
+([ADR 602](adr/602-save-back-is-a-byte-splice.md), [ADR 631](adr/631-a-word-file-is-a-whole-document.md)).
+The exporter `media.paged.doc.exporter.docx` hands it the document on screen and the colours its
+swatches show as.
 
-- With no document imported in this session it returns nothing. Without
-  `document.readStory@1`, or without a story id, it returns the original bytes.
-- Otherwise it reads each story with `host.document.storyContent`, joins them into one body
-  (`mergeSectionContents`), reads each native table cell's `text` (`src/save-cells.ts`; the
-  story read-back holds no table), boots the engine, loads the original bytes again and calls
-  `save_edited_from_content` with both: lower again as the baseline; overlay the read-back
-  onto it (the cells through `overlay_cells`, which patches a cell paragraph's changed span
-  into its existing runs, and for a cell whose paragraph count changed aligns its paragraphs
-  by text — `align_cell_paragraphs`, which the differ repeats — so an added paragraph becomes
-  a `CloneCellParagraph` of its neighbour and a removed one a `DeleteCellParagraph`, never of
-  the cell's last `<w:p>`). Which native table each lowered table became is found by
-  signature (`src/tables.ts`, `matchTables`): shape, then unchanged cells, then story and
-  ordinal, then place between matched neighbours;
-  diff the two lowerings into an `EditSet` in lowered `(block, run)` coordinates; resolve
-  those through `DocxBindings` to source ordinals; patch the main document part.
+- The label on the document's frame names the stored Word file and how it was lowered. That file is
+  lowered again as the baseline; the stories, tables, masters, notes and styles are read from the
+  model (`doc-file/src/read.rs`), as the plug-in host's story read gives them.
+- The document's paragraphs are lined up with the file's (`lineup.rs`): by text, then by place
+  between the ones found. Each paragraph then edits its own `<w:p>`, a new one is written beside its
+  neighbour, a removed one taken out. Without added or removed paragraphs the pairing is by position.
+- The overlay puts what the document holds onto the baseline (cells through `overlay_cells`); the
+  differ compares the two lowerings into an `EditSet` in lowered `(block, run)` coordinates; those
+  resolve through `DocxBindings` to source ordinals; the parts are patched.
 - `splice.rs` uses `quick-xml` only to find byte ranges in one streaming pass and copies
   every byte outside them. The patched part goes into a clone of the retained package, and
   `OpcPackage::write` re-emits all other parts unchanged. The ZIP is written anew, so the
   guarantee is per part, not per file. `scripts/build-wasm.sh` fails if `docx-export/src`
   calls the `ooxmlsdk` serializer.
-- An edit the patcher cannot place is skipped and named; the bundle publishes the list
-  under `media.paged.doc/save-back`. If the save throws, the original bytes are exported.
+- An edit the patcher cannot place is skipped and named (`docx.save`); the bundle publishes the
+  list under `media.paged.doc/save-back`. If the save fails, the editor exports the stored file as
+  it is and says so.
 - The overlay starts from a copy of the baseline lowering and walks its blocks in order:
   each paragraph block takes the next read-back paragraphs by position (one, plus one for
   each break that split it) and takes their runs: text, character style, and for a run the
   canvas formatted directly an edit style (`CharacterStyle/docx-edit-N`, based on its
-  character style, holding the overrides); table blocks are stepped over; the read-back paragraph style is not applied. It never adds or
-  removes a block and does not read read-back paragraphs beyond those the baseline's blocks
-  take (`docx-export/src/overlay.rs:96-140`). The differ and the patcher also handle
+  character style, holding the overrides); table blocks are stepped over. The differ and the patcher also handle
   paragraph insert and delete, paragraph properties, table-cell runs, rows and columns. A
   paragraph's runs, body or cell, are diffed character by character (`plan_runs` in
   `diff.rs`): each Word run is left alone, edited in place (text, and its look merged into its
   own `<w:rPr>` by `rpr::merge_rpr`), removed, or split into copies of itself
   (`SplitRun` / `SplitCellRun`, `splice::split_run`; a run holding more than text is not
   split). Cells are overlaid from their `text` and, where the engine has it, their styled
-  `paragraphs` read (`overlay_cells`); the
-  tests in `docx-conformance/tests/it/save_back.rs` reach those through lowerings or edit sets
-  built in the test, and no test of the read-back path adds or removes a paragraph.
+  `paragraphs` read (`overlay_cells`).
 - Review markup ([ADR 613](adr/613-tracked-changes-and-comments.md), `docx-export/src/review.rs`).
   The overlay also carries each read-back run's review markup (change, format change,
   comments) and each paragraph's mark and property change. Before it, `review::prepare` lines
@@ -214,18 +167,13 @@ The exporter `media.paged.doc.exporter.docx` runs `exportDocx` in `activate.ts`
 ## Where data is stored
 
 - **In the document:** ordinary native content, plus a metadata envelope on one frame,
-  `{ v: 1, data: { part, blocks } }` (and `sections` after a standalone open). The object
-  type `wordDocument` matches a frame whose `data.part` is a string. A placement is one
-  batch (one undo step, finding DOC-1), so its envelope cannot name the story the batch
-  mints; `discoverDocs` reads a placed document's story from its frame.
-- **As a container part:** the original file, written through `host.parts.write` as
-  `<story id>/source.docx` (a standalone open) or `placed-<unique>/source.docx` (a placement)
-  inside the plugin's part namespace. The bundle never reads it
-  back: no `host.parts.read` call exists.
-- **In memory, for the session:** the original bytes, the story ids, the paragraph count
-  poured per story and the column flag (`last` in `activate.ts`); the lowering, for the
-  panel. The exporter works from these bytes, so save-back to `.docx` is available only in
-  the session that imported the file. The provenance map is rebuilt by `DocSession::load`.
+  `{ v: 1, data: { part, lowered, blocks, fileName, midPageColumns, tableParagraphs, carriesFonts } }`
+  (and `sections` after an open). The object type `wordDocument` matches a frame whose `data.part` is
+  a string. A placement's label names no stories: its text is the frame's own story.
+- **As container parts** in the plug-in's namespace: the Word file (`sources/<sha256>.docx`) and its
+  lowering (`lowered/<sha256>.json`); the faces the file embeds under `paged/core/fonts/`.
+- **In memory, for the session:** which document was opened or placed last, and the lowering for the
+  panel. A save needs neither, so it works in any session.
 
 ## Host doors
 
@@ -234,21 +182,19 @@ The exporter `media.paged.doc.exporter.docx` runs `exportDocx` in `activate.ts`
 | `host.contribute.panel`, `.command`, `.menu`                                           | the "Document outline" panel, one command, one menu entry (skipped when the host has no menu door)                          |
 | `host.contribute.importer`, `.exporter`                                                | open a `.docx` or `.dotx`; save a `.docx`                                                                                   |
 | `host.contribute.objectType`, `.editContext`                                           | the `wordDocument` type; its double-click edit context names the host's own tools `paged.tool.type` and `paged.tool.select` |
-| `host.document.mutate`                                                                 | every write: styles, the pour, the text frame, grow rules                                                                   |
+| `host.document.mutate`                                                                 | a placement (`pasteElements`), pasted RTF, and the Word chrome's own edits                                                  |
 | `host.document.meta`, `.collection("pages")`, `.hitTest`                               | the page to place on; the story of the new frame                                                                            |
-| `host.document.storyContent`                                                           | read the edited stories back for save-back                                                                                  |
-| `host.nativeDocument.open`                                                             | open the skeleton as the document                                                                                           |
-| `host.parts.write`, `host.document.setMetadata`                                        | store the original file and bind it to a frame                                                                              |
-| `host.diagnostics.set`                                                                 | lowering diagnostics on a place (`media.paged.doc`), and the `/styles`, `/open`, `/columns`, `/save-back` keys              |
+| `host.documents.exportPaged`, `host.document.swatchDisplay`                            | the document and the colours it shows, for the exporter                                                                     |
+| `host.nativeDocument.open`                                                             | open a file as the document                                                                                                 |
+| `host.parts.read`, `host.parts.write`                                                  | the stored file and its lowering, for the object model                                                                      |
+| `host.diagnostics.set`                                                                 | what reading a file said (`media.paged.doc/file`), and the `/save-back` and `/embedded-fonts` keys                          |
 | `host.shell.pickFile`, `.openPanel`, `host.selection.set`, `host.supports`, `host.log` | pick a file; open the panel; the panel's "Select" button; probing optional doors; logging                                   |
 | `host.contribute.marginBand`, `.statusItem`, `.keybinding` (scoped)                    | doc ADR 613: the review balloons beside the page, the Track Changes status item, Cmd+Shift+E and Cmd+Alt+M                  |
 | `host.document.collection("trackedChanges" / "comments")`, `host.viewport.revealText`  | the Review panel's and the band's changes and threads; Next / Previous select the change or comment                         |
 
-After a standalone open the lowering's diagnostics are shown in the panel but not sent to
-`host.diagnostics`. The manifest declares `document` (read `broad`, write `scoped`,
+The manifest declares `document` (read `broad`, write `scoped`,
 `readNative`, `openNative`), `rendering` (`hitTest`), `editContext` (`wordDocument`),
-`clipboard: "none"` and one wasm module, `bin/docx_js_bg.wasm`, with `maxBytes` 8388608. No
-code uses `readNative` or the declared part type `docLowered`.
+`clipboard: "none"` and one wasm module, `bin/docx_js_bg.wasm`, with a `maxBytes`.
 
 ## Build and test
 
@@ -270,7 +216,8 @@ run --profile corpus --run-ignored only` runs them (`docs/development/testing.md
   repository root).
 - TypeScript lane: `pnpm test` runs the import lint, then `bun test` in both packages;
   `.github/workflows/vitest.yml` adds a typecheck and a manifest check with the published
-  `@paged-media/plugin-cli`. The tests use recording hosts and stub engines, not the wasm.
+  `@paged-media/plugin-cli`. The unit tests use recording hosts and stub engines; the specs under
+  `test/headless/` run the real engine and the module's wasm, which `scripts/build-wasm.sh` makes.
 - The `scripts/word-*-probe.sh` scripts put the questions to desktop Microsoft Word on
   macOS; the fixtures record their output. `tooling/oracle/office/word/real-docx-acceptance.sh` needs an editor
   checkout; its results are [`reference/acceptance-real-docx.md`](reference/acceptance-real-docx.md).

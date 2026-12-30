@@ -1,6 +1,6 @@
 # ADR 602 — Save-back is a byte-level splice into the original file, never a regeneration
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `76e1d06`.
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `76e1d06`. Amended by [ADR 631](631-a-word-file-is-a-whole-document.md): paragraphs typed or removed find their place before the splice.
 - **Scope:** `docx-export`, `docx-js/src/core.rs`, the exporter in `packages/doc-bundle/src/activate.ts`
 
 ## Context

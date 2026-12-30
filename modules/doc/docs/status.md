@@ -1,8 +1,21 @@
 # paged.doc — status
 
-> Status as of 2026-11-14, commit `b51c55f4e`: the last time this page was brought up to date. The
+> Status as of 2026-12-30: the last time this page was brought up to date. The
 > live, tested state of every capability is the capability record,
 > [docs.paged.media/state](https://docs.paged.media/state/).
+
+## Word files on every surface (2026-12-30, ADR 631)
+
+- **One door.** `doc-file` opens a `.docx`, `.dotx`, `.docm`, `.dotm`, `.rtf`, `.odt` or `.ott` as a
+  whole `.paged` document, places one as page items and writes a `.docx` or `.docm` from a document.
+  The editor, the command line, scripts, the MCP server, jobs and `/run` call the same functions.
+- **Every document is built natively.** The TypeScript pour, the placement batch and the bundle's own
+  read-back are deleted. What the model has no place for is left out and reported (`docx.*`).
+- **Paragraphs typed or removed find their place.** They are written beside or taken out of the
+  neighbours they have in the document; before, the text after them moved into other paragraphs.
+- **Not written back:** direct paragraph formatting and hyperlinks made on the canvas, in the ways
+  listed further down; a table or a section deleted in Paged keeps its Word text, and the save says so.
+- **Not placed with an inserted document:** headers, footers, endnotes and further pages.
 
 ## Written files checked; wrappers in every place (2026-11-28)
 
@@ -310,14 +323,14 @@ bytes (`DocSession::open_file`) and turns each into the `.docx` the session work
   save-back, saves as `.docm`, and says the macros are never run.
 - **`.rtf`** (also RTF named `.doc`) is read by the new `docx-rtf` crate and written as
   a new package (`docx_export::write_docx`).
-- **`.odt` / `.ott`** are read by the new `docx-odt` crate, behind a flag
-  (`docBundleWith({ odt: true })`; the docx-js `odt` feature). They save as `.docx`.
+- **`.odt` / `.ott`** are read by the `docx-odt` crate (behind a flag until 2026-12-30). They save
+  as `.docx`.
 - **`.doc`** is refused at the door: "save it as a Word Document (.docx)".
 - **"Save as .docx"** for a document not from Word: the exporter and
   `media.paged.doc.command.saveAsDocx` write a new package from the stories, the styles
   they use, their colours and the first page (`docx_export::native_document`). Not
   written: tables, pictures, frames (not in the story read).
-- **Styled paste**: `media.paged.doc.command.pasteRtf` pours RTF at the caret. Paste from
+- **Styled paste**: `media.paged.doc.command.pasteRtf` puts RTF at the caret, with its styles. Paste from
   the system clipboard needs contract C8 (`host.clipboard` carries text and tabular data
   only); that is a follow-up.
 - **Tagged PDF:** the two gaps found here are closed by [ADR 621](adr/621-word-headings-tag-a-pdf.md)

@@ -45,3 +45,9 @@ typed letter was a step of its own, and copied text had no way to carry its form
 - `formatting` is written and read by the same engine. It is not a file format: a copy that a
   later engine cannot read is pasted as plain text.
 - What is copied is text. An anchored object or a table inside the range is not in the copy.
+
+## Amendment (2026-12-30): text from another application's file
+
+The text copy is `paged_store::TextClip`, which a file reader can fill as well. The styles such a text
+names come as a snippet of styles alone (`pasteElements` takes a snippet without items), sent before
+the text in the same batch: a style the document lacks arrives, one it has stays its own.

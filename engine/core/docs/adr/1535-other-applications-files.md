@@ -36,3 +36,12 @@ its embedded fonts were handed to the session and were gone on any other surface
 - Clearing or replacing the session's fonts leaves the document its own.
 - The native binary links the modules' readers and grows with them; the engine's wasm does not.
 - An IDML export names the faces in `Resources/Fonts.xml` as before and does not contain them.
+
+## Amendment (2026-12-30): Word files, placing, and faces that come with a paste
+
+- `.docx`, `.dotx`, `.docm`, `.dotm`, `.rtf`, `.odt` and `.ott` open on every surface (doc ADR 631),
+  and `docx` and `docm` are written. Any document with text can be written as a new `.docx`; decision
+  3's refusal holds for the PowerPoint formats and for a `.docm` without macros.
+- **`paged place` puts such a file where a frame is**, through the snippet a paste takes. A snippet
+  may carry faces under `paged/core/fonts/`; the document takes those it lacks and keeps its own.
+- A binary `.doc`, `.ppt` or `.xls` is refused with what to do.

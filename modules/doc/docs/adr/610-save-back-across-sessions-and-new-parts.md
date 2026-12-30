@@ -1,6 +1,6 @@
 # ADR 610 — Save-back across sessions and new parts
 
-- **Status:** Accepted 2026-10-24.
+- **Status:** Accepted 2026-10-24. Amended by [ADR 631](631-a-word-file-is-a-whole-document.md): the document is read from its `.paged` form, not through the host.
 - **Amends:** [ADR 602](602-save-back-is-a-byte-splice.md) (save-back is a byte splice).
 - **Scope:** `docx-export` (`styles.rs`, `overlay.rs`, `diff.rs`, `splice.rs`,
   `apply_style_plan`), `docx-js/src/core.rs` (`save_edited_full`, `style_tokens`), the bundle's

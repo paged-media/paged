@@ -1,6 +1,6 @@
 # ADR 626 — A Word document's embedded fonts reach the document
 
-- **Status:** Accepted 2026-11-08.
+- **Status:** Accepted 2026-11-08. Amended by [ADR 631](631-a-word-file-is-a-whole-document.md): the document carries the faces itself (engine ADR 1535).
 - **Scope:** `paged-ooxml` (`fonts`), `docx-import` (`fonts`), `docx-js` (`embedded_fonts`),
   `docx-conformance` (`embedded_fonts_docx`), `packages/doc-bundle` (`fonts.ts`, the
   `assets: ["fonts"]` capability).

@@ -1,6 +1,6 @@
 # ADR 625 — Doc builds the engine's model in Rust; the plugin-local IR retires slice by slice
 
-- **Status:** Accepted 2026-11-02. Slices 1 to 7 implemented, looks, endnotes and breaks included; the prefilled open is ON (2026-11-02); 4b, 6 and 7 and the removal of the IR remain; the rest is a plan.
+- **Status:** Accepted 2026-11-02. Slices 1 to 7 implemented, looks, endnotes and breaks included; the prefilled open is ON (2026-11-02); 4b, 6 and 7 and the removal of the IR remain; the rest is a plan. **Completed by [ADR 631](631-a-word-file-is-a-whole-document.md) (2026-12-30): nothing is deferred, the pour and the placement batch are deleted.** The IR stays as the Word-side view the save-back compares against.
 - **Scope:** `docx-skeleton` (`body`), later `docx-lower`, `docx-export`, `docx-js`,
   `packages/doc-host-model`.
 - **Builds on:** ADR 600 (lowering onto the native model), 602 and 613 (save-back is a

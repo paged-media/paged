@@ -88,13 +88,9 @@ they test does.
   size, colour, alignment, indent and repeat-fill tab as direct properties on the cell-qualified
   `storyRange`. Doc sets Word's direct formatting the same way everywhere it writes through the mutation
   door (2026-11-12, doc ADR 600 amendments): the Word style a synthesized `docx-auto-*` style stands on,
-  then its properties. One rule, `docx_skeleton::body::paragraph_plan` (the native body, the placement
-  batch and the pour); the pour reads it as `direct` looks `docx-js` writes into the IR
-  (`docx_skeleton::direct`), and its TypeScript twin (`direct-format.ts`) is deleted. Blank lines and a
-  table's own paragraph take them through a caret that names its paragraph, a tracked change's look before
-  through `recordChange`'s before-properties (engine ADR 1098 amendment); a synthesized style is minted only
-  where the native body keeps one. Later: the Rust adapters build
-  `paged_model` tables directly (doc ADR 625's path) instead of lowering to ops.
+  then its properties. One rule, `docx_skeleton::body::paragraph_plan`. Since
+  2026-12-30 every Word document is built natively by the crate every surface links (doc ADR 631); the
+  pour and the placement batch are deleted.
 - **Consolidation pass 2, Rust (2026-11-11):** the oval outline is `paged_geom::oval_anchors`
   (`paged-mutate` re-exports it; IDML writers, snapping, the generators); `slide-resolve` and
   `sheet-js` place shapes through `dml_geom::place` (`Space`, `orient`); the layer colour adjustment's

@@ -1,6 +1,6 @@
 # ADR 606 — The standalone-open skeleton is a native document built with the engine's model crates
 
-- **Status:** Accepted 2026-10-19. Amends [ADR 603](603-two-entry-points.md) (how the skeleton
+- **Status:** Accepted 2026-10-19. Amends [ADR 603](603-two-entry-points.md) (how the skeleton Amended by [ADR 631](631-a-word-file-is-a-whole-document.md): the document is built whole, not a skeleton to pour into.
   is written) and the isolation rule in `CLAUDE.md`.
 - **Scope:** `docx-skeleton`, `docx-js` (`skeleton_paged`), `packages/doc-bundle`
   (`engine.ts`, `open.ts`), `Cargo.toml`, `deny.toml`, `moon.yml`
