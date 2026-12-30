@@ -26,6 +26,7 @@ import type {
   DeactivateReason,
   GestureHandler,
 } from "./gesture-handler";
+import { escapeKeyEvent } from "../interaction/escape-arbiter";
 import { gestureReady } from "./lazy-gesture";
 
 // Concept 1 (Phase 2) — the gesture spine. Framework-agnostic: it
@@ -45,14 +46,33 @@ import { gestureReady } from "./lazy-gesture";
 // waits until the drag settles. The press's release and cancel go to the
 // handler that took the press, in hand or suspended, so a drag suspended
 // mid-press still ends in the handler that began it.
+//
+// A handler is a tool's own code, a plug-in's as often as not, and its
+// throw is the end of that tool, not of the editor (editor ADR 208,
+// amendment of 2026-12-30): most calls come from an effect, where an
+// exception takes the whole shell down. Every call therefore goes through
+// `run` (or `putDown`): a tool that throws is out of the hand, its drag is
+// cancelled, and `onFailure` hears its name and the error, once.
+
+/** A mounted tool. */
+interface Mounted {
+  id: ToolId;
+  handler: GestureHandler;
+}
+
+/** A tool whose code threw. It is no longer mounted. */
+export interface ToolFailure {
+  readonly id: ToolId;
+  readonly error: unknown;
+}
 
 export class GestureSpine {
-  private current: { id: ToolId; handler: GestureHandler } | null = null;
+  private current: Mounted | null = null;
   /** Handlers a spring-load suspended, innermost last. */
-  private suspended: Array<{ id: ToolId; handler: GestureHandler }> = [];
-  /** The handler that took the press in progress (D-09: it may have been
+  private suspended: Mounted[] = [];
+  /** The tool that took the press in progress (D-09: it may have been
    *  suspended since). */
-  private press: GestureHandler | null = null;
+  private press: Mounted | null = null;
   /** The editor handle as of the latest render. */
   private latest: PagedEditor | null = null;
   /**
@@ -94,6 +114,68 @@ export class GestureSpine {
   readonly modifierHints = (): readonly ModifierHint[] | null =>
     this.current?.handler.modifierHints ?? null;
 
+  private readonly failureListeners = new Set<(f: ToolFailure) => void>();
+  /** Calls `listener` for each tool whose code threw, after it is dropped.
+   *  With no listener the failure goes to the console. */
+  readonly onFailure = (listener: (f: ToolFailure) => void): (() => void) => {
+    this.failureListeners.add(listener);
+    return () => this.failureListeners.delete(listener);
+  };
+  private report(id: ToolId, error: unknown): void {
+    const listeners = [...this.failureListeners];
+    if (listeners.length === 0) console.error(`[tool:${id}] caught:`, error);
+    for (const l of listeners) l({ id, error });
+  }
+
+  /** `code` of a mounted tool: its answer, or undefined when it threw (and
+   *  is dropped) or when there is no tool. */
+  private run<T>(
+    tool: Mounted | null,
+    code: (handler: GestureHandler) => T,
+  ): T | undefined {
+    if (!tool) return undefined;
+    try {
+      return code(tool.handler);
+    } catch (error) {
+      this.drop(tool, error);
+      return undefined;
+    }
+  }
+
+  /** Put a mounted tool down; false when that threw (and it is dropped). */
+  private putDown(tool: Mounted, reason: DeactivateReason): boolean {
+    try {
+      tool.handler.onDeactivate(reason);
+      return true;
+    } catch (error) {
+      this.drop(tool, error, true);
+      return false;
+    }
+  }
+
+  /** The end of a tool that threw. Its drag is cancelled (Escape commits
+   *  nothing, INV-8) and it is put down, unless that is what threw; what
+   *  it throws now is no news. The press stays its own: the release does
+   *  not reach the tool that comes next (`pressOwner`). */
+  private drop(tool: Mounted, error: unknown, ended = false): void {
+    const last: Array<() => void> = [];
+    if (this.press === tool)
+      last.push(() => tool.handler.onKey?.(escapeKeyEvent()));
+    if (!ended) last.push(() => tool.handler.onDeactivate("switch"));
+    this.suspended = this.suspended.filter((s) => s !== tool);
+    const inHand = this.current === tool;
+    if (inHand) this.current = null;
+    for (const step of last) {
+      try {
+        step();
+      } catch {
+        // Already named below.
+      }
+    }
+    if (inHand) this.changed();
+    this.report(tool.id, error);
+  }
+
   hasActive(): boolean {
     return this.current !== null;
   }
@@ -115,11 +197,8 @@ export class GestureSpine {
     // A permanent switch ends what every suspended handler was building.
     if (reason === "switch") this.dropSuspended();
     if (this.current?.id === id) return;
-    try {
-      this.swap(id, paged, reason, why);
-    } finally {
-      this.changed();
-    }
+    this.swap(id, paged, reason, why);
+    this.changed();
   }
 
   private swap(
@@ -128,10 +207,9 @@ export class GestureSpine {
     reason: DeactivateReason,
     why: ActivateReason,
   ): void {
-    if (this.current) {
-      this.current.handler.onDeactivate(reason);
-      if (reason === "suspend") this.suspended.push(this.current);
-    }
+    const outgoing = this.current;
+    if (outgoing && this.putDown(outgoing, reason) && reason === "suspend")
+      this.suspended.push(outgoing);
     this.current = null;
     // A released override hands back the handler it suspended.
     if (reason === "suspend") {
@@ -143,16 +221,25 @@ export class GestureSpine {
         return;
       }
     }
-    const handler = paged.registries.tools.get(id)?.gesture?.();
-    if (handler) {
-      handler.onActivate(this.live, why);
-      this.current = { id, handler };
-      // A handler whose code is still loading (lazy-gesture.ts) names its
-      // modifiers once it is there: tell the hint strip.
-      void gestureReady(handler)?.then(() => {
-        if (this.current?.handler === handler) this.changed();
-      });
+    let handler: GestureHandler | undefined;
+    try {
+      handler = paged.registries.tools.get(id)?.gesture?.();
+    } catch (error) {
+      this.report(id, error);
     }
+    if (!handler) return;
+    const tool: Mounted = { id, handler };
+    this.current = tool;
+    this.run(tool, (h) => h.onActivate(this.live, why));
+    // A handler whose code is still loading (lazy-gesture.ts) names its
+    // modifiers once it is there: tell the hint strip. What was asked of it
+    // meanwhile is replayed then, and may throw then.
+    void gestureReady(handler)?.then(
+      () => {
+        if (this.current === tool) this.changed();
+      },
+      (error: unknown) => this.drop(tool, error),
+    );
   }
 
   /** The handlers a spring-load holds, innermost last (diagnostics). */
@@ -163,31 +250,34 @@ export class GestureSpine {
   /** Does the handler in hand hold something Escape would cancel (a Pen
    *  path between two clicks)? */
   busy(): boolean {
-    return this.current?.handler.busy?.() === true;
+    return this.run(this.current, (h) => h.busy?.()) === true;
   }
 
   /** Does the handler in hand declare that its drag suspends losslessly
    *  (D-09; `GestureHandler.suspendsLosslessly`)? */
   suspendsLosslessly(): boolean {
-    return this.current?.handler.suspendsLosslessly?.() === true;
+    return this.run(this.current, (h) => h.suspendsLosslessly?.()) === true;
   }
 
-  /** The handler the press in progress belongs to: the one that took it,
+  /** The tool the press in progress belongs to: the one that took it,
    *  while it is still mounted (in hand or suspended); none once a switch
-   *  has dropped it; the one in hand when no press was recorded. Clears
-   *  the press. */
-  private takePress(): GestureHandler | null {
+   *  has dropped it; the one in hand when no press was recorded. */
+  private pressOwner(): Mounted | null {
     const owner = this.press;
+    if (owner === null || owner === this.current) return this.current;
+    return this.suspended.includes(owner) ? owner : null;
+  }
+
+  /** The press ends in `code` of the tool it belongs to. */
+  private endPress(code: (handler: GestureHandler) => void): void {
+    this.run(this.pressOwner(), code);
     this.press = null;
-    const inHand = this.current?.handler ?? null;
-    if (owner === null || owner === inHand) return inHand;
-    return this.suspended.some((s) => s.handler === owner) ? owner : null;
   }
 
   private dropSuspended(): void {
     const held = this.suspended;
     this.suspended = [];
-    for (const s of held.reverse()) s.handler.onDeactivate("switch");
+    for (const s of held.reverse()) this.putDown(s, "switch");
   }
 
   /** Start the tool in hand over: what it was building ends, and what it
@@ -196,49 +286,55 @@ export class GestureSpine {
   renew(): void {
     const { current, latest } = this;
     if (!current || !latest) return this.dropSuspended();
-    this.clear("switch");
-    this.setEffectiveTool(current.id, latest, "switch", "document");
+    // One that throws as it is put down does not come back.
+    if (this.takeDown("switch"))
+      this.setEffectiveTool(current.id, latest, "switch", "document");
   }
 
   /** Tear down the current handler (e.g. on unmount). */
   clear(reason: DeactivateReason = "switch"): void {
+    this.takeDown(reason);
+  }
+
+  /** {@link clear}; false when the tool in hand threw. */
+  private takeDown(reason: DeactivateReason): boolean {
     this.press = null;
-    if (this.current) {
-      this.current.handler.onDeactivate(reason);
-      this.current = null;
-    }
+    const { current } = this;
+    const well = current === null || this.putDown(current, reason);
+    this.current = null;
     this.dropSuspended();
     this.changed();
+    return well;
   }
 
   pointerDown(e: CanvasPointerEvent): void {
-    this.press = this.current?.handler ?? null;
-    this.current?.handler.onPointerDown(e);
+    this.press = this.current;
+    this.run(this.current, (h) => h.onPointerDown(e));
   }
   /** A move reaches the handler in hand only: a suspended one hears none
    *  of the Hand's pan. */
   pointerMove(e: CanvasPointerEvent): void {
-    this.current?.handler.onPointerMove(e);
+    this.run(this.current, (h) => h.onPointerMove(e));
   }
   /** The press's release, to the handler that took the press (D-09). */
   pointerUp(e: CanvasPointerEvent): void {
-    this.takePress()?.onPointerUp(e);
+    this.endPress((h) => h.onPointerUp(e));
   }
   /** Cancel the press in progress: `escape` (an Escape key event) to the
    *  handler that took it, in hand or suspended — every handler's
    *  zero-mutation cancel (INV-8). */
   cancelPress(escape: KeyboardEvent): void {
-    this.takePress()?.onKey?.(escape);
+    this.endPress((h) => h.onKey?.(escape));
   }
   key(e: KeyboardEvent): void {
-    this.current?.handler.onKey?.(e);
+    this.run(this.current, (h) => h.onKey?.(e));
   }
   cursorAt(e: CanvasPointerEvent) {
-    return this.current?.handler.cursorAt?.(e);
+    return this.run(this.current, (h) => h.cursorAt?.(e));
   }
   /** The mounted handler's cursor while its press holds the pointer
    *  (`GestureHandler.pressCursor`), or undefined. */
   pressCursor(e: CanvasPointerEvent) {
-    return this.current?.handler.pressCursor?.(e);
+    return this.run(this.current, (h) => h.pressCursor?.(e));
   }
 }

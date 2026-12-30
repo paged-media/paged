@@ -23,7 +23,8 @@
 //
 // ADR 323 — `contributes.objectModel`: a kind with no schema rows, a row
 // whose type is not a ValueType, and a typed command with no `args` FAIL.
-// Untyped commands (a `contributes.commands` id with no typed twin) are the
+// Untyped commands (a `contributes.commands` id that declares no arguments,
+// with no typed twin in `contributes.objectModel.commands`) are the
 // migration debt: a shrink-only baseline (`untyped-commands.baseline.json`,
 // shipped beside this file) lists them per plugin. For a plugin in the
 // baseline, a NEW untyped command fails and a baseline entry that is no
@@ -59,6 +60,14 @@ import process from "node:process";
 
 const ID_PATTERN = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/;
 const SEMVER_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+// The ranges the host reads, and what it says of another one. Both are
+// version.ts's (API_RANGE_PATTERN, notAnApiRange), written out here because
+// this CLI has no build step; plugin-sdk/test/api-range.spec.ts holds them
+// equal, and the schema's pattern with them.
+const API_RANGE_PATTERN = /^(\*|\^?\d+\.\d+(\.\d+)?)$/;
+const notAnApiRange = (range) =>
+  `"${range}" is not a range Paged reads: write "^0.2" (any 0.2.x), ` +
+  `"^0.2.5" (0.2.5 or a later 0.2.x), an exact version, or "*"`;
 // The closed capability vocabularies below are PROJECTIONS of the enums in
 // plugin-api `manifest.schema.json` (the single source of truth, ADR 019). They
 // stay hand-mirrored here because this CLI is zero-dep and runs standalone — but
@@ -381,7 +390,12 @@ function checkUntyped(manifest, baseline, err, warn) {
   if (!Array.isArray(listed)) {
     if (untyped.length > 0) {
       warn(
-        `${untyped.length} untyped command(s) with no typed twin (ADR 323): ${untyped.join(", ")}`,
+        `${untyped.length} command(s) declare no arguments: ${untyped.join(", ")}. ` +
+          `They run from menus, shortcuts and the command palette, but ` +
+          `scripts, the command line and other plugins do not see them. To ` +
+          `offer one there, list its id and arguments under ` +
+          `contributes.objectModel.commands and register it with ` +
+          `host.contribute.objectModel`,
       );
     }
     return;
@@ -390,14 +404,14 @@ function checkUntyped(manifest, baseline, err, warn) {
   for (const id of untyped) {
     if (!allowed.has(id))
       err(
-        `command "${id}" is untyped and not in the baseline — contribute it typed (contributes.objectModel.commands, ADR 323)`,
+        `command "${id}" declares no arguments and is not in the baseline: list it under contributes.objectModel.commands and register it with host.contribute.objectModel`,
       );
   }
   const still = new Set(untyped);
   for (const id of listed) {
     if (!still.has(id))
       warn(
-        `baseline lists "${id}" as untyped, but it is typed or gone — shrink untyped-commands.baseline.json`,
+        `the baseline lists "${id}" as a command without declared arguments, but it declares them or is gone: remove it from untyped-commands.baseline.json`,
       );
   }
 }
@@ -441,11 +455,10 @@ function validateManifest(manifest, manifestDir) {
   ) {
     err(`"version" must be semver (got ${JSON.stringify(manifest.version)})`);
   }
-  if (
-    typeof manifest.apiVersion !== "string" ||
-    manifest.apiVersion.length === 0
-  ) {
-    err(`"apiVersion" must be a non-empty semver range`);
+  if (typeof manifest.apiVersion !== "string") {
+    err(`"apiVersion" must be a string: the plugin API range, e.g. "^0.2"`);
+  } else if (!API_RANGE_PATTERN.test(manifest.apiVersion)) {
+    err(`"apiVersion" ${notAnApiRange(manifest.apiVersion)}`);
   }
   if ("publisher" in manifest && typeof manifest.publisher !== "string") {
     err(`"publisher" must be a string`);

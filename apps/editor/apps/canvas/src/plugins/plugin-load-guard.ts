@@ -19,20 +19,15 @@
 
 // Guarded bundle loading (ADR 025 §4a).
 //
-// The editor loads its eight first-party bundles in one array literal over
-// `loadBundle`, whose `bundle.activate(host)` is UNGUARDED in the SDK. A throw
-// in bundle #3 therefore prevented #4-#8 from loading at all, with nothing
-// naming the culprit: no journal entry, no Problems row, no console
-// attribution. Seven working plugins beat eight broken ones.
+// One plug-in that does not start must not take the others down, and must be
+// NAMED: in the journal, in Problems and in the notice (`plugin-failure.ts`).
+// The SDK's `loadBundle` contains a throw from `activate()` and answers with
+// a handle whose `active` is false (extensions ADR 304); it throws for a
+// manifest it refuses. Both are a plug-in that is not there.
 //
 // Extracted from `main.tsx` so the FAILURE path is testable without a browser
 // and without a real bundle — the success path proves itself every time the
 // app boots, but the failure path is exactly the one that must not rot.
-//
-// The structural fix belongs in plugin-sdk's `load.ts`, where the try/catch
-// would protect every host, not just this one. Doing it there costs a contract
-// bump + canary publish + editor re-pin, so it rides the single bump in the
-// phase that needs one anyway (deliberate deferral, 2026-08-22).
 
 // Subpath, not the barrel: this module needs one function, and the barrel
 // drags in the SAB primitives with it.
@@ -48,6 +43,8 @@ const M = defineMessages("app.pluginLoadGuard", {
 export interface LoadedBundleLike {
   readonly id: string;
   readonly active: boolean;
+  /** Why `active` is false: what the bundle's `activate()` threw. */
+  readonly activationError?: unknown;
   dispose(): void;
 }
 
@@ -87,7 +84,8 @@ export interface GuardDeps<B extends BundleLike, L extends LoadedBundleLike> {
 
 /**
  * Wrap `load` so one bundle's activation failure is recorded and contained
- * rather than taking every bundle after it down.
+ * rather than taking every bundle after it down: a throw, or a handle that
+ * says it is not active.
  *
  * Returns `null` for a failed bundle — deliberately NOT a rethrow, and
  * deliberately not a fake handle either. `null` is filtered out by the caller,
@@ -112,6 +110,7 @@ export function createGuardedLoader<
     try {
       pluginId = bundle.manifest.id;
       const handle = deps.load(bundle);
+      if (!handle.active) throw handle.activationError;
       deps.notePlugin?.(pluginId, bundle.manifest.version ?? "unknown", true);
       deps.record({
         code: "plugin.activate",

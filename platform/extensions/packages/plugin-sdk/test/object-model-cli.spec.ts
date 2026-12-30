@@ -206,6 +206,11 @@ describe("plugin-cli — the untyped-command baseline (shrink-only)", () => {
       [],
     );
     expect(r.code).toBe(0);
+    // In plain words: what does not work, and what to write instead.
+    expect(r.err).toContain("media.paged.om.a");
+    expect(r.err).toMatch(/scripts, the command line and other plugins/);
+    expect(r.err).toMatch(/contributes\.objectModel\.commands/);
+    expect(r.err).not.toMatch(/ADR|twin/);
   });
 
   it("a plugin in the baseline: a NEW untyped command fails; a typed twin clears it; stale entries warn", () => {
@@ -227,10 +232,10 @@ describe("plugin-cli — the untyped-command baseline (shrink-only)", () => {
     );
     expect(grown.code).toBe(1);
     expect(grown.err).toMatch(
-      /"media\.paged\.om\.b" is untyped and not in the baseline/,
+      /"media\.paged\.om\.b" declares no arguments and is not in the baseline/,
     );
     expect(grown.err).toMatch(
-      /warning: baseline lists "media\.paged\.om\.gone"/,
+      /warning: the baseline lists "media\.paged\.om\.gone"/,
     );
 
     const typed = write(

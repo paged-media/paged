@@ -4,4 +4,4 @@ $ paged-plugin validate <TMP>/untyped.json --untyped-baseline <TMP>/baseline.jso
 (empty)
 # stderr
 ✗ <TMP>/untyped.json
-  - command "media.paged.test.go" is untyped and not in the baseline — contribute it typed (contributes.objectModel.commands, ADR 323)
+  - command "media.paged.test.go" declares no arguments and is not in the baseline: list it under contributes.objectModel.commands and register it with host.contribute.objectModel

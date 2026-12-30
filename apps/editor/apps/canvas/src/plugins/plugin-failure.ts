@@ -26,6 +26,7 @@ import { operationFeedbackOf, type EditorScope } from "@paged-media/shell";
 
 import {
   editorProblemsOf,
+  problemsOf,
   type ProblemsStore,
 } from "../panels/review/problems-store";
 
@@ -46,6 +47,9 @@ function nameOf(pluginId: string): string {
  *  missing in every document (editor ADR 1250). */
 export function pluginFailures(scope: EditorScope): ProblemsStore["publish"] {
   return (pluginId, key, diagnostics) => {
+    // The SDK's loader files the same failure under the document on screen;
+    // the row belongs to all of them, once.
+    problemsOf(scope).clear(pluginId, key);
     editorProblemsOf(scope).publish(pluginId, key, diagnostics);
     operationFeedbackOf(scope).report({
       action: t(M.action, { name: nameOf(pluginId) }),

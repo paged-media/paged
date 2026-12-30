@@ -34,6 +34,9 @@
 // title bar, rulers or thumbnails) and the surface fills the work area,
 // upright and unscaled, its bar along the top. Esc or the bar's button
 // asks for the frame again.
+//
+// A surface or a bar that throws is gone, and the canvas has the frame's
+// pointer back (editor ADR 281, amendment of 2026-12-30).
 
 import {
   useEffect,
@@ -48,6 +51,7 @@ import {
 
 import type { Camera, ElementGeometryItem, PageId } from "@paged-media/client";
 import {
+  ContributionErrorBoundary,
   FRAME_SURFACE_ATTR,
   useChromeOverride,
   useOptionalEditContextStack,
@@ -210,35 +214,50 @@ export function FrameSurfaceHost(props: FrameSurfaceHostProps) {
   const maxY = Math.max(...corners.map((c) => c[1]));
   const Render = surface.render;
   const Bar = surface.bar;
+  // The error nets stand around the boxes the host gives them: without its
+  // box, presses reach the canvas and the frame under it again. Without the
+  // surface nothing fills the screen, so full screen ends with it.
   return (
     <>
       {Bar ? (
-        <SurfaceBar
-          key={activeKey}
-          type={active.type}
-          presentation={presentation}
-          left={minX}
-          top={minY}
-          bottom={maxY}
-          hostHeight={props.hostSize.height}
+        <ContributionErrorBoundary
+          key={`bar:${activeKey}`}
+          part="frameSurfaceBar"
+          id={active.type}
         >
-          <Bar {...surfaceProps} />
-        </SurfaceBar>
+          <SurfaceBar
+            type={active.type}
+            presentation={presentation}
+            left={minX}
+            top={minY}
+            bottom={maxY}
+            hostHeight={props.hostSize.height}
+          >
+            <Bar {...surfaceProps} />
+          </SurfaceBar>
+        </ContributionErrorBoundary>
       ) : null}
-      <div
-        {...{ [FRAME_SURFACE_ATTR]: active.type }}
-        data-testid="frame-surface"
-        data-presentation={presentation}
-        style={style}
-        onPointerDown={stop}
-        onPointerMove={stop}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-        onDoubleClick={stop}
-        onContextMenu={stop}
+      <ContributionErrorBoundary
+        key={`surface:${activeKey}`}
+        part="frameSurface"
+        id={active.type}
+        onFailed={() => setFullscreenOf(null)}
       >
-        <Render {...surfaceProps} />
-      </div>
+        <div
+          {...{ [FRAME_SURFACE_ATTR]: active.type }}
+          data-testid="frame-surface"
+          data-presentation={presentation}
+          style={style}
+          onPointerDown={stop}
+          onPointerMove={stop}
+          onPointerUp={stop}
+          onPointerCancel={stop}
+          onDoubleClick={stop}
+          onContextMenu={stop}
+        >
+          <Render {...surfaceProps} />
+        </div>
+      </ContributionErrorBoundary>
     </>
   );
 }

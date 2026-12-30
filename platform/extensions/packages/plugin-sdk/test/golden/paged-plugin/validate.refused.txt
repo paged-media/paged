@@ -7,4 +7,4 @@ $ paged-plugin validate <TMP>/bad.json
   - "id" must match /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/ (reverse-DNS, e.g. "media.paged.draw")
   - "name" must be a non-empty string
   - "version" must be semver (got "x")
-  - "apiVersion" must be a non-empty semver range
+  - "apiVersion" must be a string: the plugin API range, e.g. "^0.2"

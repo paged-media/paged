@@ -32,7 +32,7 @@ import type {
 
 /**
  * What a matcher sees about a candidate element — a plain snapshot, so
- * the predicate is clonable + isolate-portable (DESIGN.md §6). The host
+ * the predicate is clonable + isolate-portable. The host
  * resolves it once per double-click (or programmatic test) from the
  * engine: the element's kind, its containing-group ancestry, and —
  * crucially — this plugin's OWN metadata envelope on the element (the
@@ -123,7 +123,7 @@ export interface EditContextContribution {
    *  plugin code — the exact coupling binding providers removed from the
    *  value lane — and it could drift from `provides`, which is the only
    *  declaration that decides who actually answers. The host infers
-   *  "serves" from `BindingProviderScope` instead (DESIGN.md §18.12).
+   *  "serves" from `BindingProviderScope` instead.
    *
    *  WHAT THE HOST GUARANTEES, corrected 2026-08-05: it OPENS these. It
    *  raises them too, EXCEPT when raising would displace a panel the

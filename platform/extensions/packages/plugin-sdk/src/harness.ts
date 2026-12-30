@@ -55,8 +55,8 @@
 //     synthetic (no canvas; camera is a fixed identity unless set).
 //   · contribute.editContext / objectType / importer / exporter /
 //     schemaPanel — RECORDED (the harness hooks are the registration log).
-//   · contribute.menu — a no-op headlessly (no menu registry is wired);
-//     the host adapter still refuses an entry onto an undeclared command.
+//   · contribute.menu — RECORDED (kind `menu`, its path the id), and a
+//     path that is taken is refused, as in the editor.
 //
 // THE TWO-WAY CHECK (`checkManifestConformance`, at the end of this file):
 // the host adapter refuses to register what the manifest does not
@@ -197,6 +197,7 @@ export interface RecordedContribution {
     | "controlGroup"
     | "statusItem"
     | "marginBand"
+    | "menu"
     | "presentation"
     | "view";
   id: string;
@@ -216,9 +217,16 @@ export interface RecordedContribution {
     | ControlGroupContribution
     | StatusItemContribution
     | MarginBandContribution
+    | RecordedMenuEntry
     | PresentationContribution
     | ViewContribution;
 }
+
+type MenuRegistry = NonNullable<PagedEditor["registries"]["menus"]>;
+
+/** A menu entry as the host's registry receives it: the bundle's
+ *  `MenuContribution` with its scope turned into the `when` predicate. */
+export type RecordedMenuEntry = Parameters<MenuRegistry["register"]>[0];
 
 export interface HarnessOptions
   extends
@@ -676,7 +684,7 @@ function makeEngineEditor(
 
   const recordingRegistry = <
     T extends Extract<RecordedContribution["value"], { id: string }>,
-    K extends Exclude<RecordedContribution["kind"], "keybinding">,
+    K extends Exclude<RecordedContribution["kind"], "keybinding" | "menu">,
   >(
     kind: K,
   ) => ({
@@ -705,6 +713,27 @@ function makeEngineEditor(
         kind: "keybinding",
         id: `${contribution.command}#${keybindingSeq++}`,
         value: contribution,
+      };
+      recorder.push(entry);
+      return {
+        dispose() {
+          const i = recorder.indexOf(entry);
+          if (i >= 0) recorder.splice(i, 1);
+        },
+      };
+    },
+  };
+
+  // Menu entries are known by their place: the editor refuses a second one
+  // at a path that is taken (shell registries/menu.ts), so the log does.
+  const menuRegistry: MenuRegistry = {
+    register(item) {
+      if (recorder.some((e) => e.kind === "menu" && e.id === item.path))
+        throw new Error(`menus: path "${item.path}" already registered`);
+      const entry: RecordedContribution = {
+        kind: "menu",
+        id: item.path,
+        value: item,
       };
       recorder.push(entry);
       return {
@@ -825,6 +854,7 @@ function makeEngineEditor(
       commands: recordingRegistry<CommandContribution, "command">("command"),
       keybindings: keybindingRegistry,
       overlays: recordingRegistry<OverlayContribution, "overlay">("overlay"),
+      menus: menuRegistry,
       importers: recordingRegistry<ImporterContribution, "importer">(
         "importer",
       ),

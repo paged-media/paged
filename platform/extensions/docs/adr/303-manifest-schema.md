@@ -1,6 +1,7 @@
 # ADR 303 — The manifest is a closed-vocabulary schema; the CLI mirrors it without dependencies
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `d90f727`.
+  Amended 2026-12-30 (at the end).
 - **Scope:** `packages/plugin-api/src/manifest.schema.json`, `packages/plugin-api/src/manifest.ts`,
   `packages/plugin-cli/bin/paged-plugin.mjs`
 
@@ -88,3 +89,14 @@ Comments and code disagree in places:
 - [ADR 308](308-plugin-wasm.md), [ADR 318](318-host-spawned-workers.md) — `wasm`, `workers`
 - [ADR 019](https://github.com/paged-media/core/blob/main/docs/adr/019-capability-catalog-one-contract.md)
   — the record the vocabulary test cites
+
+## Amendment — 2026-12-30: `apiVersion` has a pattern
+
+The schema and the CLI took any non-empty string as `apiVersion`, so `">=0.2 <0.4"` or `"~0.2"`
+was "valid" and the host refused it at load. Both carry the host's pattern now, and the CLI
+answers in the host's words; `packages/plugin-sdk/test/api-range.spec.ts` compares the three
+([ADR 304](304-bundle-lifecycle.md), amendment 2026-12-30).
+
+Two texts were corrected with it: the comment on `capabilities.assets` no longer calls
+`"images"` reserved, and the CLI's note about commands without declared arguments says what
+does not work and what to write, where it named an ADR.

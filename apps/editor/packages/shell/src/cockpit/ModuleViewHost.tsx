@@ -20,14 +20,17 @@
 // Editor ADR 306 — a module view (extensions ADR 345, C5) in place of the
 // canvas: the canvas column renders it where the document viewport was,
 // as it renders an export-style mode's panel, and keeps the viewport
-// mounted and hidden behind it (ADR 240).
+// mounted and hidden behind it (ADR 240). A view that throws says so where it
+// stands; the document is behind it, a Close away.
 
+import { ViewErrorBoundary } from "../chrome/ContainedError";
 import type { ViewContribution } from "../registries/view";
 import { useRegistries } from "../state/registries-context";
 
 export function ModuleViewHost({ view }: { view: ViewContribution }) {
   const views = useRegistries().views;
   const Render = view.render;
+  const close = () => void views.show(null);
   return (
     <div
       data-paged-module-view={view.id}
@@ -43,7 +46,14 @@ export function ModuleViewHost({ view }: { view: ViewContribution }) {
         background: "var(--pg-bg)",
       }}
     >
-      <Render id={view.id} close={() => void views.show(null)} />
+      <ViewErrorBoundary
+        key={view.id}
+        id={view.id}
+        name={view.title}
+        onClose={close}
+      >
+        <Render id={view.id} close={close} />
+      </ViewErrorBoundary>
     </div>
   );
 }

@@ -79,8 +79,10 @@ registration).
   corpus) through the REGISTERED importer, and assert the document it produced.
 - **Exporter.** Export, assert the bytes (signature, structure), and round-trip through the
   importer where there is one.
-- **Menu entry.** In Playwright, through the real menu bar: the entry is at its path, its
-  enablement follows the state its command depends on, and clicking it runs the command.
+- **Menu entry.** The harness records it (`contributions`, kind `menu`, the path as id) and, like
+  the fake editor and the editor, refuses a path that is taken. In Playwright, through the real
+  menu bar: the entry is at its path, its enablement follows the state its command depends on,
+  and clicking it runs the command.
 - **Key binding.** The binding names the command, and the key runs it where its `when` holds.
 - **Tool option.** The field the tool declares, and that the gesture reads the value the host's
   tool-options store holds (`host.tools.settings`, the harness's `toolSettings.set`).

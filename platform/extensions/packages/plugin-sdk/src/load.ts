@@ -36,8 +36,8 @@ export interface LoadedBundle {
   readonly id: string;
   readonly active: boolean;
   /** Set when `activate()` threw. `active` is then false and this bundle
-   *  contributed nothing — the host can surface the reason rather than
-   *  discovering an inert plugin by its absence. */
+   *  contributed nothing. `loadBundle` does not throw for it: a host that
+   *  tells the person what is missing reads `active`. */
   readonly activationError?: unknown;
   dispose(): void;
 }
@@ -67,7 +67,7 @@ export function loadBundle(
         `same-realm bundle execution is first-party-only during ` +
         `incubation. Loading non-first-party bundles is gated on the ` +
         `isolate/RPC host, enforced capabilities, and package signing ` +
-        `(see docs/reference/trust-gate.md, the gate checklist).`,
+        `(https://github.com/paged-media/paged/blob/main/platform/extensions/docs/reference/trust-gate.md).`,
     );
   }
   if (!ID_PATTERN.test(manifest.id)) {
@@ -96,15 +96,22 @@ export function loadBundle(
   // culprit: no journal entry, no Problems row, no console attribution.
   // Seven working plugins beat eight broken ones.
   //
-  // It does NOT rethrow. The failure lands in three visible places — the
-  // journal entry below, the diagnostics fan-out, and `active === false` on
-  // the returned handle — which is the same posture as the write doors
-  // (`mutate` never throws; it returns a non-applied outcome). A host that
-  // wants the old behaviour reads `active`.
+  // It does NOT rethrow. The failure lands where someone looks — the
+  // console, always; the journal entry and the diagnostics fan-out where the
+  // host wired them; and `active === false` on the returned handle — which is
+  // the same posture as the write doors (`mutate` never throws; it returns a
+  // non-applied outcome). A host that wants the old behaviour reads `active`.
   let handle: BundleHandle;
   try {
     handle = bundle.activate(host);
   } catch (err) {
+    // First: what the bundle managed to register or show goes, its rows in
+    // Problems too. The row below says why, and stays.
+    disposeHost();
+    (options?.console ?? console).error(
+      `[${manifest.id}] failed to activate; the plugin is not loaded:`,
+      err,
+    );
     options?.journal?.record(manifest.id, {
       code: `${manifest.id}.activate`,
       severity: "error",
@@ -119,7 +126,6 @@ export function loadBundle(
         source: "loadBundle",
       },
     ]);
-    disposeHost();
     return inertBundle(manifest.id, err);
   }
   options?.journal?.record(manifest.id, {

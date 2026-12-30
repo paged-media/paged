@@ -1,6 +1,8 @@
 # ADR 305 — Every door is always present; a missing backend answers honestly and `supports()` reports it
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `d90f727`.
+  Amended 2026-12-30: a contribution the host has no place for is said once (the amendment at
+  the end).
 - **Scope:** `BundleHost` in `packages/plugin-api/src/host.ts`; `HOST_FEATURES` and the door
   implementations in `packages/plugin-sdk/src/host-impl.ts`
 
@@ -88,3 +90,16 @@ lists two doors as still throwing.
 - [ADR 301](301-host-adapter-lives-in-plugin-sdk.md) — the injected backends
 - [ADR 304](304-bundle-lifecycle.md), [ADR 310](310-one-write-door.md) — the load check; outcomes
 - [ADR 010](010-raw-mutate-gate-capability-enforcement.md) — refusal of an undeclared use
+
+## Amendment — 2026-12-30: a contribution without a place says so
+
+`contribute.frameSurface` warned when the host wired no registry for it; `menu`, `importer`,
+`exporter`, `commentAnchor` and `workbookEditor` returned an empty handle and said nothing, so an
+author saw a menu entry that never appeared and no reason. Each now logs one warning a bundle
+("registered nothing", with the flag to probe), however many entries the bundle has, and the
+bundle still loads.
+
+`contribute.menu@1` is new: a dynamic flag, true exactly when the host shows menus. The headless
+harness records menu entries (kind `menu`, the path as id) and refuses a path that is taken, as
+the editor's registry and the fake editor do, so a bundle that registers one twice fails its own
+test and not the user's start.

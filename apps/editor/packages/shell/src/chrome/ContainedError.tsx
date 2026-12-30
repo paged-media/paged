@@ -28,16 +28,22 @@
 //     portal): it closes, and the failure goes to the feedback channel
 //     with "Try again" as its remedy;
 //   · a part that loads when first shown (`Deferred`) and whose files do
-//     not arrive closes the same way.
+//     not arrive closes the same way;
+//   · what a plug-in draws on the canvas (`ContributionErrorBoundary`: an
+//     overlay, a frame's live surface, its bar, a balloon) disappears, and
+//     the feedback channel says so with "Try again"; a module view that
+//     stands in for the canvas shows the failure in its place;
+//   · a tool that throws is no React part: the gesture spine drops it, and
+//     `reportToolFailure` says so.
 //
 // All record the crash in the journal the way the root boundary does:
 // the boundary's label and the error's kind, never its message.
 
 import React from "react";
 import { errorIdent, identOf, journal } from "@paged-media/client";
-import { defineMessages, useStrings } from "@paged-media/strings";
+import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
-import { useEditorScope } from "../state/editor-scope";
+import { useEditorScope, type EditorScope } from "../state/editor-scope";
 import {
   FEEDBACK_STRINGS,
   operationFeedbackOf,
@@ -48,6 +54,8 @@ const M = defineMessages("shell.containedError", {
   panelTitle: "{panel} stopped working.",
   panelBody:
     "An error occurred in this panel. The rest of the editor keeps working.",
+  viewBody:
+    "An error occurred in this view. The rest of the editor keeps working.",
   retry: "Try again",
   partTitle: "{panel} could not be loaded.",
   partBody:
@@ -57,6 +65,14 @@ const M = defineMessages("shell.containedError", {
     "its files did not arrive. Check the connection, then try again; if Paged was updated meanwhile, save and reload",
   dialogAction: "show {dialog}",
   dialogReason: "an error occurred in it. The rest of the editor keeps working",
+  contributionReason: "an error occurred. The rest of the editor keeps working",
+  overlayAction: "show some marks over the page",
+  balloonAction: "show some balloons beside the page",
+  frameSurfaceAction: "show the live view of this frame",
+  frameSurfaceBarAction: "show the bar of this frame",
+  toolAction: "use the tool “{tool}”",
+  toolReason:
+    "an error occurred in it, so another tool was taken. The rest of the editor keeps working",
   exportDialog: "the export dialog",
   newDocumentDialog: "the new document dialog",
   replacePrompt: "the unsaved changes prompt",
@@ -87,6 +103,23 @@ interface BoundaryProps {
   children?: React.ReactNode;
 }
 
+/** A contained crash on record: the console has the error, the journal the
+ *  label and the error's kind. */
+function recordCrash(label: string, error: unknown): void {
+  // eslint-disable-next-line no-console
+  console.error(`[${label}] caught:`, error);
+  journal.record({
+    code: "shell.panel.crash",
+    severity: "error",
+    data: {
+      // The journal's identifiers end at 64 characters; the front of a
+      // plug-in's id is the plug-in's name.
+      label: identOf(label.slice(0, 64)) ?? "unknown",
+      error: errorIdent(error),
+    },
+  });
+}
+
 /** The boundary itself: a class, as React requires of one. */
 class Boundary extends React.Component<BoundaryProps, { error: Error | null }> {
   override state = { error: null as Error | null };
@@ -99,16 +132,7 @@ class Boundary extends React.Component<BoundaryProps, { error: Error | null }> {
   };
   override componentDidCatch(error: Error) {
     if (this.props.only && !this.props.only(error)) return;
-    // eslint-disable-next-line no-console
-    console.error(`[${this.props.label}] caught:`, error);
-    journal.record({
-      code: "shell.panel.crash",
-      severity: "error",
-      data: {
-        label: identOf(this.props.label) ?? "unknown",
-        error: errorIdent(error),
-      },
-    });
+    recordCrash(this.props.label, error);
     this.props.onCaught?.(error, this.retry);
   }
   override render() {
@@ -163,6 +187,68 @@ export function Deferred({
   );
 }
 
+/** The failure in the place of what threw: what stopped, "Try again", and
+ *  the error's message behind Details. */
+function ContainedNotice({
+  id,
+  name,
+  body,
+  error,
+  onRetry,
+  onClose,
+}: {
+  id: string;
+  name: string;
+  /** What it was, when its code threw (a part whose files did not arrive
+   *  has its own words). */
+  body: string;
+  error: Error;
+  onRetry: () => void;
+  onClose?: () => void;
+}) {
+  const strings = useStrings();
+  const missing = error instanceof PartLoadError;
+  return (
+    <div
+      role="alert"
+      data-panel-error={id}
+      className="pg-ui-xs"
+      style={{
+        padding: 12,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        gap: 8,
+      }}
+    >
+      <strong style={{ color: "var(--status-error)" }}>
+        {strings.t(missing ? M.partTitle : M.panelTitle, { panel: name })}
+      </strong>
+      <span>{strings.t(missing ? M.partBody : body)}</span>
+      <button type="button" data-panel-error-retry="" onClick={onRetry}>
+        {strings.t(M.retry)}
+      </button>
+      {onClose && (
+        <button type="button" data-panel-error-close="" onClick={onClose}>
+          {strings.t(FEEDBACK_STRINGS.close)}
+        </button>
+      )}
+      <details>
+        <summary>{strings.t(FEEDBACK_STRINGS.details)}</summary>
+        <pre
+          style={{
+            margin: 0,
+            whiteSpace: "pre-wrap",
+            fontFamily: "var(--font-mono)",
+          }}
+        >
+          {error.message}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
 /** A panel's own error net: `id` names it in the journal, `name` in the
  *  message. Give it the panel's id as its `key` where one slot shows
  *  several panels, so another panel does not inherit the failure. */
@@ -175,50 +261,72 @@ export function PanelErrorBoundary({
   name: string;
   children: React.ReactNode;
 }) {
-  const strings = useStrings();
   return (
     <Boundary
       label={`panel:${id}`}
       fallback={(error, retry) => (
-        <div
-          role="alert"
-          data-panel-error={id}
-          className="pg-ui-xs"
-          style={{
-            padding: 12,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "flex-start",
-            gap: 8,
+        <ContainedNotice
+          id={id}
+          name={name}
+          body={M.panelBody}
+          error={error}
+          onRetry={retry}
+        />
+      )}
+    >
+      {children}
+    </Boundary>
+  );
+}
+
+/** A module view's error net. The view stands where the canvas was, so its
+ *  notice does too, with a way back to the document beside "Try again";
+ *  Problems keeps it until one of them is taken. */
+export function ViewErrorBoundary({
+  id,
+  name,
+  onClose,
+  children,
+}: {
+  id: string;
+  name: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const scope = useEditorScope();
+  const strings = useStrings();
+  const key = `${id}|crash`;
+  const settled = () => operationFeedbackOf(scope).resolve(key);
+  return (
+    <Boundary
+      label={`view:${id}`}
+      onCaught={(error) =>
+        operationFeedbackOf(scope).report({
+          action: strings.t(M.dialogAction, { dialog: name }),
+          outcome: "recoverable-failure",
+          reason: strings.t(M.contributionReason),
+          detail: error.message,
+          source: id,
+          key,
+          // The notice is on screen; the row is what remains of it.
+          channel: "problem",
+        })
+      }
+      fallback={(error, retry) => (
+        <ContainedNotice
+          id={id}
+          name={name}
+          body={M.viewBody}
+          error={error}
+          onRetry={() => {
+            settled();
+            retry();
           }}
-        >
-          <strong style={{ color: "var(--status-error)" }}>
-            {strings.t(
-              error instanceof PartLoadError ? M.partTitle : M.panelTitle,
-              { panel: name },
-            )}
-          </strong>
-          <span>
-            {strings.t(
-              error instanceof PartLoadError ? M.partBody : M.panelBody,
-            )}
-          </span>
-          <button type="button" data-panel-error-retry="" onClick={retry}>
-            {strings.t(M.retry)}
-          </button>
-          <details>
-            <summary>{strings.t(FEEDBACK_STRINGS.details)}</summary>
-            <pre
-              style={{
-                margin: 0,
-                whiteSpace: "pre-wrap",
-                fontFamily: "var(--font-mono)",
-              }}
-            >
-              {error.message}
-            </pre>
-          </details>
-        </div>
+          onClose={() => {
+            settled();
+            onClose();
+          }}
+        />
       )}
     >
       {children}
@@ -239,36 +347,122 @@ export function DialogErrorBoundary({
   name: string;
   children: React.ReactNode;
 }) {
-  const scope = useEditorScope();
-  const strings = useStrings();
+  const report = useClosedReport();
   return (
     <Boundary
       label={`dialog:${id}`}
-      onCaught={(error, retry) => {
-        const feedback = operationFeedbackOf(scope);
-        const key = `paged.shell|dialog|${id}`;
-        feedback.report({
-          action: strings.t(M.dialogAction, { dialog: name }),
-          outcome: "recoverable-failure",
-          reason: strings.t(M.dialogReason),
-          remedy: {
-            label: strings.t(M.retry),
-            run: () => {
-              feedback.resolve(key);
-              retry();
-            },
-          },
-          detail: error.message,
+      onCaught={(error, retry) =>
+        report(error, retry, {
+          action: { key: M.dialogAction, params: { dialog: name } },
+          reason: M.dialogReason,
           source: "paged.shell",
-          key,
-          // Kept in Problems: the dialog stays closed until it is tried
-          // again, and the toast does not stay that long.
-          persistent: true,
+          key: `paged.shell|dialog|${id}`,
+        })
+      }
+      fallback={() => null}
+    >
+      {children}
+    </Boundary>
+  );
+}
+
+/** What the feedback channel says of a part that is gone from the screen:
+ *  with "Try again", and kept in Problems, because it stays away until it
+ *  is tried again and the toast does not stay that long. */
+function useClosedReport() {
+  const scope = useEditorScope();
+  const strings = useStrings();
+  return (
+    error: Error,
+    retry: () => void,
+    what: {
+      action: { key: string; params?: Record<string, string> };
+      reason: string;
+      source: string;
+      key: string;
+    },
+  ) => {
+    const feedback = operationFeedbackOf(scope);
+    feedback.report({
+      action: strings.t(what.action.key, what.action.params),
+      outcome: "recoverable-failure",
+      reason: strings.t(what.reason),
+      remedy: {
+        label: strings.t(M.retry),
+        run: () => {
+          feedback.resolve(what.key);
+          retry();
+        },
+      },
+      detail: error.message,
+      source: what.source,
+      key: what.key,
+      persistent: true,
+    });
+  };
+}
+
+/** What a plug-in draws on the canvas, and what cannot be shown without it. */
+const CONTRIBUTION_PARTS = {
+  overlay: M.overlayAction,
+  balloon: M.balloonAction,
+  frameSurface: M.frameSurfaceAction,
+  frameSurfaceBar: M.frameSurfaceBarAction,
+} as const;
+
+/** The error net of one contribution on the canvas: `id` names it in the
+ *  journal, in Problems and on the console. It has no place for a message,
+ *  so it is gone until it is tried again (or shown anew: another document,
+ *  another entered frame); what is drawn beside it stays. `onFailed` for a
+ *  host that keeps something open for it. Give it the id as its `key`. */
+export function ContributionErrorBoundary({
+  part,
+  id,
+  onFailed,
+  children,
+}: {
+  part: keyof typeof CONTRIBUTION_PARTS;
+  id: string;
+  onFailed?: () => void;
+  children: React.ReactNode;
+}) {
+  const report = useClosedReport();
+  return (
+    <Boundary
+      label={`${part}:${id}`}
+      onCaught={(error, retry) => {
+        report(error, retry, {
+          action: { key: CONTRIBUTION_PARTS[part] },
+          reason: M.contributionReason,
+          source: id,
+          key: `${id}|${part}`,
         });
+        onFailed?.();
       }}
       fallback={() => null}
     >
       {children}
     </Boundary>
   );
+}
+
+/** Say that a tool's code threw (the gesture spine dropped it): on the
+ *  console, in the journal, as a toast and in Problems, by its name.
+ *  `replaced`: it was in hand, and another tool is now. */
+export function reportToolFailure(
+  scope: EditorScope,
+  tool: { id: string; title: string; error: unknown; replaced: boolean },
+  t: Strings["t"],
+): void {
+  const { id, title, error, replaced } = tool;
+  recordCrash(`tool:${id}`, error);
+  operationFeedbackOf(scope).report({
+    action: t(M.toolAction, { tool: title }),
+    outcome: "recoverable-failure",
+    reason: t(replaced ? M.toolReason : M.contributionReason),
+    detail: error instanceof Error ? error.message : String(error),
+    source: id,
+    key: `${id}|tool`,
+    persistent: true,
+  });
 }
