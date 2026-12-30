@@ -22,7 +22,19 @@
 // runs carry the plug-in's id to the engine (`paged.runAs`), which holds
 // their writes in the plug-ins' namespace to the same key.
 
-import type { MutationInput, PluginManifest } from "@paged-media/plugin-api";
+import type {
+  MutationInput,
+  PluginManifest,
+  PluginMetadataEnvelope,
+} from "@paged-media/plugin-api";
+
+import { escapeLabelValue } from "./object-registry.js";
+
+/** A label as the document keeps it: ASCII only (extensions ADR 347). */
+export const labelText = (
+  envelope: PluginMetadataEnvelope | null,
+): string | null =>
+  envelope === null ? null : escapeLabelValue(JSON.stringify(envelope));
 
 /** The label a raw mutation writes that is not the bundle's own key
  *  (batches included); `null` when there is none. */

@@ -41,7 +41,7 @@ import { tmpdir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 
-import { differing, parts } from "./file-parts";
+import { differing, parts, pdfObjects } from "./file-parts";
 import { createHeadlessEditor } from "./harness";
 import { pagedBinary, unavailable } from "./parity/doors";
 
@@ -129,27 +129,6 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, Cell>>>> = {
     digest: "same",
   },
 };
-
-/** A PDF's objects, each stream unpacked. */
-function objects(pdf: Uint8Array): Map<string, Buffer> {
-  const text = Buffer.from(pdf).toString("latin1");
-  const out = new Map<string, Buffer>();
-  for (const [, id, body] of text.matchAll(/(\d+) 0 obj\s([^]*?)endobj/g)) {
-    const stream = /stream\r?\n([^]*)\r?\nendstream/.exec(body!);
-    let bytes = Buffer.from(body!, "latin1");
-    if (stream) {
-      const head = body!.slice(0, stream.index).replace(/\/Length \d+/, "");
-      const data = Buffer.from(stream[1]!, "latin1");
-      const packed = head.includes("/FlateDecode");
-      bytes = Buffer.concat([
-        Buffer.from(head, "latin1"),
-        packed ? inflateSync(data) : data,
-      ]);
-    }
-    out.set(id!, bytes);
-  }
-  return out;
-}
 
 /** An 8-bit PNG's colours; an alpha channel must be opaque throughout. */
 function pixels(png: Uint8Array): { width: number; rgb: Buffer } {
@@ -285,8 +264,8 @@ describe.skipIf(!paged)(
             expect(differing(a, b)).toEqual([]);
 
           same(
-            objects(read("pdf")),
-            objects((await client.exportPdf({} as never)).bytes),
+            pdfObjects(read("pdf")),
+            pdfObjects((await client.exportPdf({} as never)).bytes),
           );
           same(parts(read("idml")), parts((await client.exportIdml()).bytes));
           same(parts(read("paged")), parts(await client.exportPaged()));

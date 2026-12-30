@@ -15,7 +15,7 @@ workspace = true
 
 [dependencies]
 paged-pixel = { path = "../paged-pixel" }
-paged-fmt = { path = "../paged-fmt" }
+paged-fmt = { path = "../paged-fmt", features = ["serde"] }
 paged-data-core = { path = "../paged-data-core" }
 paged-data-sources = { path = "../paged-data-sources" }
 paged-data-bind = { path = "../paged-data-bind" }

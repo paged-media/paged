@@ -22,7 +22,7 @@
 // placement records know of it. A document opened from a file starts from
 // its parts.
 
-import type { GridSelection } from "../../sheet-host-model/src";
+import type { GridSelection, LoweredContent } from "../../sheet-host-model/src";
 
 import type { SheetEngine } from "./engine";
 
@@ -82,10 +82,14 @@ export interface DocumentMemory {
   keptRecords: Set<string>;
   /** Hashes whose record this session wrote (it may drop them again). */
   ownRecords: Set<string>;
+  /** What tables of a workbook since replaced showed then: they are still on
+   *  the page, and an undo or a later session finds them by it. */
+  leftContents: Map<string, LoweredContent>;
 }
 
 export const documentMemory = (): DocumentMemory => ({
   workbook: null,
   keptRecords: new Set(),
   ownRecords: new Set(),
+  leftContents: new Map(),
 });

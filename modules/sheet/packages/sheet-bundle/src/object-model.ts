@@ -380,7 +380,9 @@ export function contributeObjectModel(
         addressOf(kinds[i] as SheetKind, id),
       );
     } catch (err) {
-      return { kind: "rejected", reason: messageOf(err) };
+      if (!(err instanceof SheetRefusal))
+        return { kind: "rejected", reason: messageOf(err) };
+      return { kind: "rejected", code: err.code, reason: err.reason };
     }
     const mutations: Mutation[] = [];
     for (const index of r.done.deletedCharts)

@@ -108,6 +108,7 @@ export {
   LABEL_PREFIX,
   asciiEscape,
   asciiJson,
+  sortedJson,
   decodeEnvelope,
   encodeEnvelope,
   labelKey,

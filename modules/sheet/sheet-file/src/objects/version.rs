@@ -18,11 +18,13 @@
 
 //! The workbook's stored versions (sheet ADR 539).
 //!
-//! A write saves the workbook under a name made of what it holds, and the
-//! document's label says which one is current: that is how a document's undo
+//! A write saves the workbook under a name made of what it holds (its parts,
+//! not how they are packed: a browser's deflate packs otherwise than a native
+//! one, engine ADR 1542), and the document's label says which one is current: that is how a document's undo
 //! takes a change of the workbook back. Every host keeps them in the same two
 //! container parts, `versions/<hash>.xlsx` and `versions/<hash>.json`.
 
+use paged_ooxml::{read_zip_each, ZipEntry, ZipReadError, MAX_UNCOMPRESSED_BYTES};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -63,11 +65,19 @@ pub fn save(s: &mut SheetSession, name: &str) -> Answer<Version> {
         charts_in_xlsx: true,
         chart_slots: s.chart_tombstones(),
     });
-    let digest = Sha256::new()
-        .chain_update(&xlsx)
-        .chain_update([0])
-        .chain_update(&meta)
-        .finalize();
+    let mut held = Sha256::new();
+    read_zip_each(&xlsx, MAX_UNCOMPRESSED_BYTES, |entry| {
+        if let ZipEntry::File { name, bytes } = entry {
+            for part in [name.as_bytes(), &bytes] {
+                held.update((part.len() as u64).to_le_bytes());
+                held.update(part);
+            }
+        }
+        Ok::<(), ZipReadError>(())
+    })
+    .map_err(|e| failed(e.to_string()))?;
+    held.update(&meta);
+    let digest = held.finalize();
     let hash = digest[..16].iter().map(|b| format!("{b:02x}")).collect();
     Ok(Version { hash, xlsx, meta })
 }

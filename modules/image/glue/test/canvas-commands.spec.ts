@@ -162,7 +162,7 @@ lane("the typed commands lower to host.objects writes (unit)", () => {
     const r = rig();
     expect(() => r.run("median", {})).toThrow(/^unmapped: /);
     await expect(r.run("rotateCw", {})).rejects.toThrow(
-      /^unmapped: .*name the image to run it headless/,
+      /^unmapped: .*name the image to run it here/,
     );
     expect(r.writes).toEqual([]);
   });

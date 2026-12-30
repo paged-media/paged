@@ -50,7 +50,9 @@ Doing it once found six defects:
 
 8. **What is stored in a document is computed by `libm`** on every target: the sRGB transfer curve
    (`paged-colour-math`), arcs (`paged-geom`), the guides of a preset shape (`paged-preset-geom`) and the
-   place of a turned shape (`dml-geom`). A quarter turn a rounding error too long stays one curve.
+   place of a turned shape (`dml-geom`). A quarter turn a rounding error too long stays one curve. A colour
+   of a PDF taken over as page items is converted in floating point: the fixed-point arithmetic of the
+   colour library is another one on every processor, up to 3 of 255 apart.
    Angles met only while drawing still go through the platform's functions: where an effect turns, two
    machines' digests can differ while their files are the same.
 

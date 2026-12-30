@@ -18,7 +18,9 @@
 
 // Two files compared by what they hold: the parts of a zip, unpacked.
 
-import { inflateRawSync } from "node:zlib";
+import { createHash } from "node:crypto";
+import { basename } from "node:path";
+import { inflateRawSync, inflateSync } from "node:zlib";
 
 /** The files of a zip, a zip inside one by its own. */
 export function parts(zip: Uint8Array): Map<string, Buffer> {
@@ -50,4 +52,70 @@ export function differing(
 ): string[] {
   const names = new Set([...a.keys(), ...b.keys()]);
   return [...names].filter((n) => !a.get(n) || !b.get(n)?.equals(a.get(n)!));
+}
+
+/** A PNG without its packing: the browser's build has another deflate. */
+function unpacked(png: Buffer): Buffer {
+  const out: Buffer[] = [];
+  const packed: Buffer[] = [];
+  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
+    const end = at + 12 + png.readUInt32BE(at);
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT")
+      packed.push(png.subarray(at + 8, end - 4));
+    else out.push(png.subarray(at, end));
+  }
+  return Buffer.concat([...out, inflateSync(Buffer.concat(packed))]);
+}
+
+/** How many changes a session had made to a workbook when it placed a table:
+ *  it tells two states of one session apart and says nothing else. */
+const COUNTED = /(contentVersion(?:\\?"|&quot;):)\d+/g;
+
+/** The parts of a `.paged` file, a picture under the hash of what it shows
+ *  wherever it is named by the hash of its bytes. The manifest holds the
+ *  hashes of the packed parts. */
+export function contents(paged: Uint8Array): Map<string, Buffer> {
+  const all = parts(paged);
+  all.delete("manifest.json");
+  const names: [string, string][] = [];
+  for (const [path, bytes] of all) {
+    const name = basename(path);
+    if (
+      bytes.toString("latin1", 1, 4) !== "PNG" ||
+      !/^[0-9a-f]{32}$/.test(name)
+    )
+      continue;
+    const shown = unpacked(bytes);
+    const hash = createHash("md5").update(shown).digest("hex");
+    names.push([name, hash]);
+    all.delete(path);
+    all.set(path.replace(name, hash), shown);
+  }
+  for (const [path, bytes] of all) {
+    let text = bytes.toString("latin1").replace(COUNTED, (_, key) => `${key}0`);
+    for (const [name, hash] of names) text = text.replaceAll(name, hash);
+    all.set(path, Buffer.from(text, "latin1"));
+  }
+  return all;
+}
+
+/** A PDF's objects, each stream unpacked. */
+export function pdfObjects(pdf: Uint8Array): Map<string, Buffer> {
+  const text = Buffer.from(pdf).toString("latin1");
+  const out = new Map<string, Buffer>();
+  for (const [, id, body] of text.matchAll(/(\d+) 0 obj\s([^]*?)endobj/g)) {
+    const stream = /stream\r?\n([^]*)\r?\nendstream/.exec(body!);
+    let bytes = Buffer.from(body!, "latin1");
+    if (stream) {
+      const head = body!.slice(0, stream.index).replace(/\/Length \d+/, "");
+      const data = Buffer.from(stream[1]!, "latin1");
+      const packed = head.includes("/FlateDecode");
+      bytes = Buffer.concat([
+        Buffer.from(head, "latin1"),
+        packed ? inflateSync(data) : data,
+      ]);
+    }
+    out.set(id!, bytes);
+  }
+  return out;
 }

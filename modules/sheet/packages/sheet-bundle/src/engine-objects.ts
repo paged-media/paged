@@ -22,7 +22,7 @@
 // here and for the command line, scripts and jobs natively. The doors speak
 // JSON text.
 
-import type { ObjectValue } from "@paged-media/plugin-api";
+import type { ObjectErrorCode, ObjectValue } from "@paged-media/plugin-api";
 
 import type { DocSwatch } from "./engine";
 
@@ -146,15 +146,16 @@ export interface SheetWasmEngineObjects {
   version_restore?(meta: string): string;
 }
 
-/** The engine did not do what it was asked. */
+/** The engine did not do what it was asked. The message names the code, as
+ *  every refusal of the object model does. */
 export class SheetRefusal extends Error {
   constructor(
-    readonly code: string,
-    reason: string,
+    readonly code: ObjectErrorCode,
+    readonly reason: string,
     /** The workbook is half written: the host goes back to what it held. */
     readonly halfDone: boolean,
   ) {
-    super(code === "invalidValue" ? `${code}: ${reason}` : reason);
+    super(`${code}: ${reason}`);
   }
 }
 

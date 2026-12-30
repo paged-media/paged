@@ -5202,6 +5202,7 @@ name = "paged-fmt"
 version = "0.0.0"
 dependencies = [
  "csv",
+ "serde",
  "serde_json",
 ]
 

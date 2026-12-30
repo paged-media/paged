@@ -54,7 +54,7 @@ image-engine = { path = "../../../../modules/image/image-engine", default-featur
 paged-action = { path = "../paged-action", default-features = false }
 web-render.workspace = true
 # XML escaping has one owner (engine ADR 1358's writer uses it).
-paged-fmt = { path = "../paged-fmt" }
+paged-fmt = { path = "../paged-fmt", features = ["serde"] }
 sha2 = "0.11"
 # A data file a document carries inline (engine ADR 1386, amendment).
 base64 = { workspace = true }

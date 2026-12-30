@@ -197,7 +197,12 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         counts,
     } = load(session, run, true)?;
     let recipe = open.recipe.clone();
-    let Held { data, saved, .. } = &mut open.held;
+    let Held {
+        data,
+        saved,
+        facts: on,
+        ..
+    } = &mut open.held;
 
     // Where each per-record binding resolves (PM-0023): at the run's key or
     // record when it names one, else at the record it was placed at, found
@@ -359,6 +364,14 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         targets.stepped.remove(&row.binding);
         if *record > 0 || targets.record.contains_key(&row.binding) {
             targets.record.insert(row.binding.clone(), *record);
+        }
+    }
+    // The first frame of a flow is the one that keeps its binding.
+    for row in &applied {
+        if row.outcome == "written" && row.path.as_deref() == Some("recordFlow") {
+            if let Some(frame) = row.targets.first().and_then(|t| held::element(t)) {
+                on.lowered.insert(row.binding.clone(), frame);
+            }
         }
     }
     let tables = applied.iter().filter(|r| r.outcome == "written");

@@ -43,7 +43,7 @@ use data_core::{QueryId, RecordKey, RecordSet, Value};
 use data_query::content_hash;
 use serde::{Deserialize, Serialize};
 
-use super::{DataSession, SessionError};
+use super::{DataSession, QueryRun, SessionError};
 
 /// A query's records as one snapshot: which query, the revision of its
 /// result, and each record's key in record order (the session's numbering).
@@ -123,6 +123,35 @@ impl DataSession {
         }
         rev.written = written;
         rev.written_note = note;
+    }
+
+    /// Run every query of the session in the store, as the bundle's refresh
+    /// does, a CSV's records as written with them (a merge places those): a
+    /// document's queries are code it carries (§11), so each passes
+    /// the query guard ([`data_store::guard`]) before it runs, and one that
+    /// is refused or fails is reported and leaves the others running.
+    pub fn refresh_queries(&mut self) -> Vec<QueryRun> {
+        let queries: Vec<(QueryId, String)> = self
+            .queries
+            .iter()
+            .map(|q| (q.id.clone(), q.sql.clone()))
+            .collect();
+        // Without the store no query runs, and each says why.
+        let store = self.store().and_then(|s| s.as_written());
+        let csv = store.unwrap_or_default();
+        queries
+            .into_iter()
+            .map(|(query, sql)| {
+                let outcome = match data_store::guard::check_query(&sql) {
+                    Err(e) => Err(format!("not run: {e}")),
+                    Ok(()) => self
+                        .snapshot_query(query.clone(), data_store::guard::trim_sql(&sql), &csv)
+                        .map(|r| r.keys.len())
+                        .map_err(|e| format!("failed: {e}")),
+                };
+                QueryRun { query, outcome }
+            })
+            .collect()
     }
 
     /// Run `sql` in the store and deliver its rows as `query`'s result, like

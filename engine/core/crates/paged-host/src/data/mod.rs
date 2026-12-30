@@ -418,28 +418,19 @@ fn apply_properties(session: &mut Session, applies: &[PropertyApply]) -> Vec<App
         .collect()
 }
 
-fn apply_variable(session: &mut Session, binding: &str, key: &str, text: &str) -> Applied {
+/// Write the variable binding `binding`'s `text` where the document shows it:
+/// into the text variable named after it (data ADR 559; one a document made
+/// by hand names after its `target`), else into its placeholder fields. One
+/// the document does not show yet is placed on the first page, as the editor
+/// does where nothing says which.
+fn apply_variable(session: &mut Session, binding: &str, target: &str, text: &str) -> Applied {
     let mut row = Applied::new(binding, "written");
     row.path = Some("textVariableContents".into());
     row.value = Some(Value::String(text.to_string()));
-    // PM-0023 D9: the engine's one variable writer sets the definition every
-    // instance shows; placing a new instance needs a point in the text, the
-    // editor's.
-    let written = session
-        .model_mut()
-        .map_err(|e| e.to_string())
-        .and_then(|m| paged_merge::variable::update(m, key, Some(text)));
-    match written {
-        Ok(targets) if targets.is_empty() => Applied {
-            outcome: "notHeadless",
-            ..row
-        }
-        .because(format!(
-            "no text variable {}{key} (a placeholder field is written by the module)",
-            paged_merge::variable::NAME_PREFIX
-        )),
-        Ok(targets) => {
+    match write_variable(session, binding, target, text) {
+        Ok((targets, note)) => {
             row.targets = targets;
+            row.message = note;
             row
         }
         Err(e) => Applied {
@@ -448,6 +439,66 @@ fn apply_variable(session: &mut Session, binding: &str, key: &str, text: &str) -
         }
         .because(e),
     }
+}
+
+/// The addresses written, and what to say of it.
+fn write_variable(
+    session: &mut Session,
+    binding: &str,
+    target: &str,
+    text: &str,
+) -> std::result::Result<(Vec<String>, Option<String>), String> {
+    use paged_merge::variable::{self, ValueWrite, Variable, VariableAt};
+    let model = session.model_mut().map_err(|e| e.to_string())?;
+    for key in [binding, target] {
+        let written = variable::update(model, key, Some(text))?;
+        if !written.is_empty() {
+            return Ok((written, None));
+        }
+    }
+    let fields = model.document_placeholders();
+    let fields = fields
+        .iter()
+        .filter(|f| f.plugin == held::CALLER && f.key == binding);
+    let writes: Vec<ValueWrite<'_>> = fields
+        .map(|f| ValueWrite {
+            key: binding,
+            value: Some(text),
+            story: &f.story_id,
+            offset: f.offset,
+            variable: None,
+        })
+        .collect();
+    if !writes.is_empty() {
+        let report = variable::write_values(model, &writes);
+        let refused = report["skipped"].as_array().into_iter().flatten().next();
+        if let Some(why) = refused.and_then(|s| s["error"].as_str()) {
+            return Err(why.to_string());
+        }
+        let mut stories: Vec<String> = writes
+            .iter()
+            .map(|w| format!("story:{}", w.story))
+            .collect();
+        stories.dedup();
+        return Ok((stories, None));
+    }
+    let page = model.page_ids().next().map(|p| p.0.clone());
+    let page = page.ok_or("the document has no page to place it on")?;
+    let item = Variable {
+        binding,
+        key: binding,
+        value: Some(text),
+    };
+    let at = VariableAt {
+        page: Some(&page),
+        ..VariableAt::default()
+    };
+    let report = variable::place(model, &[item], at, false)?;
+    let made = report["placed"][0]["variable"].as_str().unwrap_or_default();
+    Ok((
+        vec![format!("textVariable:{made}")],
+        Some("the document did not show it yet: placed on the first page".into()),
+    ))
 }
 
 // ── The lowered kinds (core ADR 1014, amendment 2026-10-28) ────────────────

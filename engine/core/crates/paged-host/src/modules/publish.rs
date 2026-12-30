@@ -26,7 +26,7 @@ use serde_json::{json, Map, Value};
 
 use super::manifest::Manifest;
 use super::{failed, invalid, unknown, Answer, Module, Object, Op, Read};
-use crate::export::{self, PdfExportOptions};
+use crate::export::{self, PdfExport, PdfExportOptions};
 use crate::DocSession;
 
 macro_rules! bundle {
@@ -86,8 +86,10 @@ impl Module for Publish {
     fn invoke(&self, doc: &mut DocSession, name: &str, args: Map<String, Value>) -> Answer<Value> {
         match name {
             "exportPdf" => {
-                let (bytes, findings) = pdf(doc, args)?;
-                file(doc, "pdf", "application/pdf", &bytes, findings)
+                let (out, findings) = pdf(doc, args)?;
+                let mut answer = file(doc, "pdf", "application/pdf", &out.bytes, findings)?;
+                answer["pageCount"] = json!(out.pages);
+                Ok(answer)
             }
             "exportIdml" => {
                 let base = args.get("linkBase").and_then(Value::as_str);
@@ -180,7 +182,7 @@ fn options(mut args: Map<String, Value>) -> Answer<PdfExportOptions> {
 }
 
 /// The document as a PDF, and what the writer says of it.
-fn pdf(doc: &mut DocSession, args: Map<String, Value>) -> Answer<(Vec<u8>, Vec<Value>)> {
+fn pdf(doc: &mut DocSession, args: Map<String, Value>) -> Answer<(PdfExport, Vec<Value>)> {
     let options = options(args)?;
     doc.show_web_frames().map_err(failed)?;
     let out = export::export_pdf(doc, options.wire_options()).map_err(failed)?;
@@ -197,7 +199,7 @@ fn pdf(doc: &mut DocSession, args: Map<String, Value>) -> Answer<(Vec<u8>, Vec<V
     let rest =
         rest.map(|line| json!({ "severity": "info", "code": "pdf", "message": line, "page": 0 }));
     let rows = findings.chain(rest).collect();
-    Ok((out.bytes, rows))
+    Ok((out, rows))
 }
 
 fn severity(s: &str) -> &'static str {
@@ -278,15 +280,14 @@ fn preflight(doc: &mut DocSession, args: Map<String, Value>) -> Answer<Value> {
         }
         findings.push(row);
     }
-    let page_count = model.page_count();
-    let (_, of_the_writer) = pdf(doc, args)?;
+    let (out, of_the_writer) = pdf(doc, args)?;
     let more = of_the_writer.into_iter();
     findings.extend(more.filter(|d| !JUDGED.contains(&d["code"].as_str().unwrap_or_default())));
     let count = |s: &str| findings.iter().filter(|f| f["severity"] == s).count();
     let errors = count("error");
     Ok(json!({
         "ok": errors == 0,
-        "pageCount": page_count,
+        "pageCount": out.pages,
         "errors": errors,
         "warnings": count("warning"),
         "findings": findings,

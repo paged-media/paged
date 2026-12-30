@@ -60,9 +60,13 @@ pub fn data(json: &str) -> Option<Data> {
 }
 
 /// `data` as a label, `None` when it is empty: an empty label is no label.
+///
+/// The text is the same whether the data went through a browser or not.
 pub fn envelope(data: Data) -> Option<String> {
-    (!data.is_empty())
-        .then(|| paged_fmt::json::ascii(&serde_json::json!({ "v": 1, "data": data }).to_string()))
+    (!data.is_empty()).then(|| {
+        let label = serde_json::json!({ "v": 1, "data": data });
+        paged_fmt::json::ascii(&paged_fmt::js_json::sorted_json(&label))
+    })
 }
 
 fn labelled(labels: &[(String, String)]) -> Option<Data> {
@@ -256,6 +260,11 @@ mod tests {
             "{written}"
         );
         assert_eq!(text(&data(&written).unwrap(), "notes"), Some("Grüße 👋"));
+        let sizes = data(r#"{"v":1,"data":{"deck":{"size":[540.0,7.5]}}}"#).unwrap();
+        assert_eq!(
+            envelope(sizes).as_deref(),
+            Some(r#"{"data":{"deck":{"size":[540,7.5]}},"v":1}"#)
+        );
         assert_eq!(envelope(Data::new()), None);
         for other in ["", "[]", r#"{"v":1}"#, r#"{"data":[1]}"#] {
             assert_eq!(data(other), None, "{other}");

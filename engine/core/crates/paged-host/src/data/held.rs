@@ -42,7 +42,7 @@ use serde_json::{json, Value};
 use super::{label_of, mutate, query, Session};
 
 /// The module's id, as the engine's part gate knows the writer.
-const CALLER: &str = "media.paged.data";
+pub(super) const CALLER: &str = "media.paged.data";
 
 /// What a document holds of its data.
 pub(crate) struct Document {
@@ -462,8 +462,9 @@ fn follow(session: &mut Session, held: &Held, items: &Items) -> Result<HostFacts
         let data_core::Binding::Variable { target, .. } = &def.binding else {
             continue;
         };
-        let frame = shown
-            .get(&(false, target.to_string()))
+        let named = |key: String| shown.get(&(false, key));
+        let frame = named(def.id.to_string())
+            .or_else(|| named(target.to_string()))
             .or_else(|| shown.get(&(true, def.id.to_string())));
         if let Some(frame) = frame {
             let host = StoryHost {

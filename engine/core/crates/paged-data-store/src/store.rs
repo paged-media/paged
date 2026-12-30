@@ -284,6 +284,14 @@ impl Store {
             .collect())
     }
 
+    /// The sources that are also kept as written, by name.
+    pub fn as_written(&self) -> Result<Vec<String>> {
+        let tables = self.all_tables()?.into_iter();
+        Ok(tables
+            .filter_map(|t| t.strip_prefix(AS_WRITTEN_PREFIX).map(str::to_string))
+            .collect())
+    }
+
     /// Run one query on the `query_only` connection: its rows as a record set.
     /// A column that reads a table column has that column's declared type; a
     /// computed one is typed by its first value.

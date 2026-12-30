@@ -27,6 +27,8 @@
 import type { BundleHost } from "@paged-media/plugin-api";
 import { contentHash, type LoweredContent } from "../../sheet-host-model/src";
 
+import type { DocumentMemory } from "./document-memory";
+
 const partOf = (hash: string): string => `placements/${hash}.json`;
 
 /** Keep `content`. Without it a later session puts a new table in the place
@@ -73,5 +75,27 @@ export async function forgetShownContent(
     await host.parts.delete(partOf(hash));
   } catch (err) {
     host.log.warn("placement record delete failed", err);
+  }
+}
+
+/** Write the records of what the placed tables show (`shown`, and what the
+ *  tables of a workbook since replaced showed), and drop the ones this
+ *  session wrote that no table shows any more. */
+export async function keepShownContents(
+  host: BundleHost,
+  { keptRecords, ownRecords, leftContents }: DocumentMemory,
+  shown: Map<string, LoweredContent>,
+): Promise<void> {
+  for (const [hash, content] of [...leftContents, ...shown]) {
+    if (keptRecords.has(hash)) continue;
+    await rememberShownContent(host, content);
+    keptRecords.add(hash);
+    ownRecords.add(hash);
+  }
+  for (const hash of [...ownRecords]) {
+    if (shown.has(hash) || leftContents.has(hash)) continue;
+    await forgetShownContent(host, hash);
+    ownRecords.delete(hash);
+    keptRecords.delete(hash);
   }
 }

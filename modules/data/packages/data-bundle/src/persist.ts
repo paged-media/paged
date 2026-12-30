@@ -67,6 +67,7 @@ import {
   bytesToBase64,
   base64ToBytes,
   sha256HexPrefix,
+  sortedJson,
 } from "@paged-media/helpers";
 
 import type {
@@ -382,8 +383,10 @@ export async function loadAppliedValues(
     : { engine, missing, parts };
 }
 
+/** The part: the text the native host writes of the same session
+ *  (`Saved::version`), so one content has one name. */
 export function encodeSession(s: PersistedSession): Uint8Array {
-  return encoder.encode(JSON.stringify(s));
+  return encoder.encode(sortedJson(s));
 }
 
 /** Parse a session part. Returns the session, or a reason it cannot be used. */

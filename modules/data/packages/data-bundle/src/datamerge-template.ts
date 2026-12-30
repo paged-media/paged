@@ -32,7 +32,6 @@ import { t as tr } from "@paged-media/strings";
 
 import type { PlaceholderField } from "../../data-host-model/src";
 import { ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
-import { hasDocumentsDoors } from "./merge-command";
 import { BINDINGS, STATUS } from "./messages";
 import type { DataMergeExport } from "./session";
 
@@ -40,7 +39,7 @@ import type { DataMergeExport } from "./session";
 export interface DataMergeTemplateContext {
   held: HeldDocument;
   host: BundleHost;
-  /** The host with the documents doors. */
+  /** The host whose engine writes the IDML. */
   rawHost: BundleHost;
   ensureEngine(): Promise<DataEngineLike>;
   flushPersist(): Promise<void>;
@@ -103,9 +102,6 @@ async function read(
   opts: { dataSourceFile?: string },
 ): Promise<DataMergeExport> {
   const { held, host, rawHost } = ctx;
-  if (!hasDocumentsDoors(rawHost))
-    return fail("this host cannot export the document (documents.exportPaged)");
-  const docs = rawHost.documents;
   let e: DataEngineLike;
   try {
     e = await ctx.ensureEngine();
@@ -120,10 +116,19 @@ async function read(
   );
   let entries: ZipEntry[];
   try {
-    const bytes = await docs.exportPaged();
+    const reply = await rawHost.editor.client.send({
+      kind: "exportIdml",
+      payload: { linkBase: null },
+    });
     // The document exported is the one on screen.
     if (held.left()) return fail(tr(BINDINGS.mergeCopyLeft));
-    entries = await unzip(bytes);
+    if (reply.kind !== "idmlExported")
+      throw new Error(
+        reply.kind === "exportIdmlFailed"
+          ? reply.payload.error
+          : "the engine wrote no IDML",
+      );
+    entries = await unzip(Uint8Array.from(reply.payload.idmlBytes));
   } catch (err) {
     return fail(`the document could not be exported: ${errText(err)}`);
   }
@@ -148,7 +153,7 @@ async function read(
     made.names.map((name, i) => [name, parts[i]!] as const),
     { ocf: true, deflate: deflateRaw },
   );
-  let name = "Document";
+  let name = "document";
   try {
     name = ((await host.document.meta()).documentName as string) || name;
   } catch {

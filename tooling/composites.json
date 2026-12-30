@@ -1373,10 +1373,8 @@
     {
       "file": "modules/web/packages/web-bundle/src/insert.ts",
       "in": "insertWebFrame",
-      "kind": "core",
-      "function": "paged.insertWebFrame",
-      "missing": true,
-      "why": "a frame and the label that carries its source"
+      "kind": "door",
+      "why": "the menu's and the panel's Insert web frame on the page in view; the frame and its label are the ones the insertWebFrame command makes on every surface (surface-commands.test.ts)"
     },
     {
       "file": "modules/web/packages/web-bundle/src/object-model.ts",

@@ -86,3 +86,9 @@ paged.doc's tables (nested ones too) and paged.data's lowering build through it;
 unchanged. And `loss.ts`: `lossDiagnostics`, `lossDiagnosticSeverity` and `lossRank` put the shared
 `LossEntry` rows (engine ADR 1097) on the diagnostics channel, so a module words its own codes and
 nothing else (`0.74.3-canary.88`).
+
+## Amendment 3 (2026-12-30): the document surface escapes too
+
+`host.document.setMetadata` and `setDocumentMetadata` write their envelope through `escapeLabelValue`, as the
+object registry does. A web frame's label with an umlaut came back from InDesign as `<?AID …?>` when a panel or a
+command had written it, and as plain ASCII when a script had.

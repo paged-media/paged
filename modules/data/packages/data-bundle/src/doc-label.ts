@@ -21,9 +21,13 @@ import type {
   Mutation,
   MutationOutcome,
 } from "@paged-media/plugin-api";
-import { labelKey as sharedLabelKey } from "@paged-media/helpers";
+import {
+  asciiEscape,
+  labelKey as sharedLabelKey,
+  sortedJson,
+} from "@paged-media/helpers";
 
-import { BINDING_KEY, asciiJson } from "../../data-host-model/src";
+import { BINDING_KEY } from "../../data-host-model/src";
 
 /** The folder session versions are written to (under `paged/media.paged.data/`). */
 export const SESSION_VERSION_DIR = "sessions/";
@@ -57,7 +61,7 @@ export function labelMutation(
 ): Mutation {
   return {
     op: "setDocumentMetadata",
-    args: { key, value: asciiJson(labelEnvelope(hash, recipe)) },
+    args: { key, value: asciiEscape(sortedJson(labelEnvelope(hash, recipe))) },
   };
 }
 
@@ -218,9 +222,12 @@ export function labelRider(
               ? { ...o, lowered: { ...o.lowered, docLabel: args } }
               : { ...o, docLabel: args },
           )) as { label?: string } | null;
-          if (out?.label === "written") state.written(hash);
-          else if (out?.label === "refused") state.refused();
-          return out;
+          if (!out) return out;
+          // What became of the label is this rider's to know.
+          const { label, ...report } = out;
+          if (label === "written") state.written(hash);
+          else if (label === "refused") state.refused();
+          return report;
         };
       },
     });

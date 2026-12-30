@@ -504,25 +504,55 @@ fn item_on_page(
     Ok((id, page))
 }
 
-/// The item `item` alone, on nothing, as a PNG: a picture for a file that
-/// cannot hold the item as it is. `None` for one that is on no page or
-/// draws nothing.
+/// The item `item` alone, on nothing, as a PNG of exactly its frame's box: a
+/// picture for a file that cannot hold the item as it is and stretches this
+/// one over the frame. `None` for one that is on no page.
 pub(crate) fn item_png(session: &mut DocSession, item: &str, dpi: f32) -> Result<Option<Vec<u8>>> {
     session.show_web_frames()?;
     let handle = session.model()?.handle();
     let Ok((id, page)) = item_on_page(session, &handle, item) else {
         return Ok(None);
     };
-    let pixels = draw_item(session, &handle, &id, page, dpi)?;
-    if pixels.rgba.is_empty() {
+    let geometry = session.model()?.element_geometry(std::slice::from_ref(&id));
+    let Some(clip) = geometry.first().and_then(box_on_page) else {
         return Ok(None);
-    }
-    let opts = RenderOptions {
-        dpi,
-        transparent: true,
-        ..RenderOptions::default()
     };
-    Ok(Some(encode(pixels, ImageFormat::Png, &opts)?.data))
+    let shot = request(
+        session,
+        &handle.page_ids[page],
+        dpi,
+        Some(clip),
+        vec![id.clone()],
+        SnapshotFormat::Png,
+        true,
+        false,
+        None,
+        &format!("render item {}", id.raw_id()),
+    )?;
+    Ok(Some(shot.png_bytes))
+}
+
+/// The box around an item on its page, as the editor asks for it
+/// (`regionAround`): in the same arithmetic, so both draw the same pixels.
+fn box_on_page(g: &paged_canvas::channel::ElementGeometryItem) -> Option<SnapshotClip> {
+    let [top, left, bottom, right] = g.bounds.map(f64::from);
+    let m = g.item_transform.unwrap_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    let [a, b, c, d, tx, ty] = m.map(f64::from);
+    let corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+        .map(|(x, y)| (a * x + c * y + tx, b * x + d * y + ty));
+    let (x, y) = corners
+        .iter()
+        .fold((f64::INFINITY, f64::INFINITY), |m, p| (m.0.min(p.0), m.1.min(p.1)));
+    let (x1, y1) = corners
+        .iter()
+        .fold((f64::NEG_INFINITY, f64::NEG_INFINITY), |m, p| (m.0.max(p.0), m.1.max(p.1)));
+    let clip = SnapshotClip {
+        x: x as f32,
+        y: y as f32,
+        width: (x1 - x) as f32,
+        height: (y1 - y) as f32,
+    };
+    clip.is_valid().then_some(clip)
 }
 
 /// A page's pixels at `dpi` as a finished document shows them: width, height
@@ -702,6 +732,7 @@ fn draw_pages(
             dpi,
             clip,
             Vec::new(),
+            SnapshotFormat::Rgba,
             opts.transparent,
             false,
             plate_settings(opts)?,
@@ -773,6 +804,7 @@ fn draw_item(
         dpi,
         None,
         vec![id.clone()],
+        SnapshotFormat::Rgba,
         true,
         true,
         None,
@@ -793,6 +825,7 @@ fn request(
     dpi: f32,
     clip: Option<SnapshotClip>,
     only: Vec<ElementId>,
+    format: SnapshotFormat,
     transparent: bool,
     trim: bool,
     plates: Option<paged_canvas::view::PlateViewSettings>,
@@ -807,7 +840,7 @@ fn request(
         markers: false,
         only,
         clip,
-        format: SnapshotFormat::Rgba,
+        format,
         background: if transparent {
             SnapshotBackground::Transparent
         } else {

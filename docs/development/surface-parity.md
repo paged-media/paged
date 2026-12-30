@@ -224,6 +224,22 @@ paged-cli --test it -E 'test(surface_outputs)'`, and `PARITY_WRITE=1` with the
 second. A new surface or a new form gets its row or column there, and a surface
 that lacks a form says so with the reason.
 
+## What a module's commands do
+
+[`module-commands.json`](../../engine/core/docs/reference/module-commands.json) lists the typed commands of the
+built-in modules: `everywhere`, or that one stays with the open editor and why. (`paged-host`'s
+`tests/it/modules.rs` writes it.) `apps/editor/apps/canvas/tests/headless/surface-commands.test.ts` holds the
+first kind to one behaviour: chains of calls (`module-chains.ts`) run as the same script in the editor's
+modules and in `paged script`, on the same document. Every answer, refusals and their codes included, and
+the document left behind are compared, part by part. A command that runs everywhere and that no chain gets an
+answer from fails the last test, unless its list names what holds it instead.
+
+Left out of the comparison: times of the moment and ids made from them, how a zip or a PDF is packed, and the
+earlier versions a workbook or a data session keeps beside the one the document names.
+
+A new command of a module joins a chain. One that writes to the document and stays with the editor needs its
+reason in `paged-host`.
+
 ## The command line and scripting
 
 The matrix above measures the catalog's operations through every surface. The

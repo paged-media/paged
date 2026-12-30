@@ -27,9 +27,10 @@
 
 use paged_canvas::channel::Mutation;
 use paged_canvas::CanvasModel;
+use paged_fmt::js_json::js_json;
 use paged_pixel::fnv1a_32;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::Value;
 use sheet_file::objects::version::Version;
 use sheet_file::page::binding::BINDING_KEY;
 use sheet_file::page::content::PageContent;
@@ -112,11 +113,16 @@ pub(super) fn label(model: &CanvasModel) -> Option<String> {
 
 /// What makes the version `hash` the document's.
 pub(super) fn name_version(model: &CanvasModel, hash: &str) -> Mutation {
+    #[derive(Serialize)]
+    struct Label {
+        v: u32,
+        data: serde_json::Map<String, Value>,
+    }
     let mut data = data(model);
     data.insert("wb".into(), hash.into());
     Mutation::SetDocumentMetadata {
         key: BINDING_KEY.into(),
-        value: Some(json!({ "v": 1, "data": data }).to_string()),
+        value: Some(js_json(&Label { v: 1, data })),
         caller: Some(CALLER.into()),
     }
 }

@@ -88,8 +88,13 @@ export interface RepeatContext {
   ensureEngine(): Promise<DataEngineLike>;
   /** The session's queries, by id. */
   queries: { has(query: string): boolean };
-  /** The id the query's result as written is delivered under. */
-  asWritten(query: string): Promise<string>;
+  /** The query's records as a merge reads them (result-ref.ts). */
+  refs: {
+    mergeInput(
+      engine: DataEngineLike,
+      query: string,
+    ): Promise<{ records: unknown; written?: string }>;
+  };
   /** The session: a query with no result yet is run first; the layout a
    *  run made is written with the session. */
   session(): {
@@ -156,7 +161,9 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
       };
     },
 
-    async repeatWithData(o) {
+    async repeatWithData(given) {
+      // A group by its address, or by its id as the panel has it.
+      const o = { ...given, group: given.group.replace(/^group:/, "") };
       if (!o.group) return failed("select a group to repeat");
       if (!ctx.queries.has(o.query)) return failed(`no query "${o.query}"`);
       let e: DataEngineLike;
@@ -170,10 +177,10 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
           return failed("this engine build cannot hand records over");
         if ((e.query_record_count?.(o.query) ?? 0) === 0)
           await ctx.session().refreshData();
-        const written = await ctx.asWritten(o.query);
-        records = e.merge_records(written);
+        const input = await ctx.refs.mergeInput(e, o.query);
+        records = input.records;
         key = e.query_key?.(o.query) ?? [];
-        kept = (e.kept_texts?.(o.group, written) ?? []).map(
+        kept = (e.kept_texts?.(o.group, input.written) ?? []).map(
           ({ row, field, value }) => ({
             row,
             field,
@@ -189,25 +196,30 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
       try {
         const doc = await model?.activeDocument();
         if (!doc) return failed("no document to repeat in");
-        const r = (await doc.dataCompose({
-          records,
-          key,
-          ...(kept.length ? { kept } : {}),
-          group: o.group,
-          query: o.query,
-          ...(o.columns !== undefined ? { columns: o.columns } : {}),
-          ...(o.columnGapPt !== undefined
-            ? { columnGapPt: o.columnGapPt }
-            : {}),
-          ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
-          ...(o.preview ? { preview: true } : {}),
-          ...pictures,
-          ...(o.fit ? { fit: o.fit } : {}),
-          ...(o.imageBase ? { imageBase: o.imageBase } : {}),
-        })) as Omit<RepeatResult, "ok" | "error">;
-        if (o.preview) return { ok: true, ...r, preview: true };
+        const compose = async () =>
+          (await doc.dataCompose({
+            records,
+            key,
+            ...(kept.length ? { kept } : {}),
+            group: o.group,
+            query: o.query,
+            ...(o.columns !== undefined ? { columns: o.columns } : {}),
+            ...(o.columnGapPt !== undefined
+              ? { columnGapPt: o.columnGapPt }
+              : {}),
+            ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
+            ...(o.preview ? { preview: true } : {}),
+            ...pictures,
+            ...(o.fit ? { fit: o.fit } : {}),
+            ...(o.imageBase ? { imageBase: o.imageBase } : {}),
+          })) as Omit<RepeatResult, "ok" | "error">;
+        if (o.preview) return { ok: true, ...(await compose()), preview: true };
         // The layout is kept in the recipe, so a data run composes it again
-        // without being told (engine ADR 1385).
+        // without being told (engine ADR 1385). Kept before the copies are
+        // made: the write that makes them names this version of the session,
+        // and one undo takes both back.
+        const layouts = (e.layouts?.() ?? []) as { group: string }[];
+        const before = layouts.find((l) => l.group === o.group);
         e.set_layout?.({
           group: o.group,
           query: o.query,
@@ -218,7 +230,14 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
           ...(o.fit ? { fit: o.fit } : {}),
         });
         await ctx.session().flushPersist();
-        return { ok: true, ...r };
+        try {
+          return { ok: true, ...(await compose()) };
+        } catch (err) {
+          if (before) e.set_layout?.(before);
+          else e.remove_layout?.(o.group);
+          await ctx.session().flushPersist();
+          throw err;
+        }
       } catch (e) {
         return failed(text(e));
       }

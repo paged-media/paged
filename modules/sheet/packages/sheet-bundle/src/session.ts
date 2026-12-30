@@ -109,11 +109,7 @@ import {
   tableNow,
   tableUnderFrame,
 } from "./page-reads";
-import {
-  forgetShownContent,
-  recallShownContent,
-  rememberShownContent,
-} from "./shown-content";
+import { keepShownContents, recallShownContent } from "./shown-content";
 import type { PaletteEntry } from "./page-doors";
 import { maxOf, minOf } from "./lists";
 import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
@@ -3382,25 +3378,8 @@ export function createWorkbookSession(
   // written when the document is about to be saved (and on dispose), not on
   // every placement or refresh: only what the tables show at save time is
   // ever read back.
-  /** Write the records of what the placed tables show now, and drop the
-   *  ones this session wrote that no table shows any more. */
-  async function flushPlacementRecords(
-    shown: Map<string, LoweredContent> = shownContents(),
-  ): Promise<void> {
-    const { keptRecords, ownRecords } = memory.current;
-    for (const [hash, content] of shown) {
-      if (keptRecords.has(hash)) continue;
-      await rememberShownContent(host, content);
-      keptRecords.add(hash);
-      ownRecords.add(hash);
-    }
-    for (const hash of [...ownRecords]) {
-      if (shown.has(hash)) continue;
-      await forgetShownContent(host, hash);
-      ownRecords.delete(hash);
-      keptRecords.delete(hash);
-    }
-  }
+  const flushPlacementRecords = (shown = shownContents()) =>
+    keepShownContents(host, memory.current, shown);
 
   /** What each placed table shows, by content hash. */
   function shownContents(): Map<string, LoweredContent> {
@@ -4203,8 +4182,14 @@ export function createWorkbookSession(
     chains.clear();
   }
 
-  /** Make `engine` the session's workbook (a blank or CSV one): the old
-   *  one is freed, placements and journal forgotten, persisted as an edit. */
+  /** {@link forgetPlacements} where another workbook takes this one's place
+   *  in the same document: its tables stay on the page. */
+  function leavePlacements(): void {
+    for (const [hash, content] of shownContents())
+      memory.current.leftContents.set(hash, content);
+    forgetPlacements();
+  }
+
   /** The workbook's file name without its spreadsheet extension. */
   function baseName(): string {
     return (state.fileName ?? "workbook").replace(
@@ -4213,6 +4198,8 @@ export function createWorkbookSession(
     );
   }
 
+  /** Make `engine` the session's workbook (a blank or CSV one): the old
+   *  one is freed, placements and journal forgotten, persisted as an edit. */
   function adoptWorkbook(engine: SheetEngine, name: string): void {
     if (state.engine && state.engine !== engine) {
       try {
@@ -4222,7 +4209,7 @@ export function createWorkbookSession(
       }
     }
     cancelPendingPersist();
-    forgetPlacements();
+    leavePlacements();
     loadEpoch += 1;
     state.engine = engine;
     dialectEngine(); // learn the formula display while loading
@@ -4328,7 +4315,7 @@ export function createWorkbookSession(
       dialectEngine(); // learn the formula display while loading
       state.fileName = name;
       state.gridSelection = null;
-      forgetPlacements(); // the prior placements belonged to the old workbook
+      leavePlacements();
       editJournal = [];
       journalCursor = 0;
       state.activeSheet = firstSheet(state.engine.listSheets())?.id ?? null;
@@ -6289,7 +6276,7 @@ export function createWorkbookSession(
 
       cancelPendingPersist(); // the prior workbook is replaced
       loadEpoch += 1; // a new workbook: its version history starts here
-      forgetPlacements();
+      leavePlacements();
       state.engine = engine;
       dialectEngine(); // learn the formula display while loading
       state.activeSheet = 0;
@@ -6374,7 +6361,7 @@ export function createWorkbookSession(
       }
       cancelPendingPersist();
       loadEpoch += 1;
-      forgetPlacements();
+      leavePlacements();
       state.engine = engine;
       dialectEngine();
       state.activeSheet = 0;

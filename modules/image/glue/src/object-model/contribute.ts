@@ -15,6 +15,7 @@ import type {
   BundleHost,
   ObjectModelHandle,
   ObjectOp,
+  ObjectWriteResult,
   ObjectsSurface,
   TypedCommandContribution,
   ValueType,
@@ -134,7 +135,7 @@ export const TYPED_ARGS: Record<string, { args: ValueType; title?: string }> = {
   },
 };
 
-const fail = (r: { applied: boolean; reason?: string; code?: string }) => {
+const fail = (r: ObjectWriteResult) => {
   if (!r.applied)
     throw new Error(`${r.code ?? "failed"}: ${r.reason ?? "not applied"}`);
   return r;
@@ -173,7 +174,10 @@ async function runTargeted(
   for (const op of ops)
     if (op.path === "content" && typeof op.value === "string")
       op.value = base64ToBytes(op.value);
-  return fail(await objects.batch(ops as unknown as ObjectOp[]));
+  const done = fail(await objects.batch(ops as unknown as ObjectOp[]));
+  // The engine's outcome is the caller's business only in this process.
+  const { applied, created, undoSteps } = done;
+  return { applied, ...(created ? { created } : {}), undoSteps };
 }
 
 /** The typed commands: one twin per untyped command, plus the new ones. */
@@ -191,8 +195,8 @@ export function typedCommands(
     const interactive = () => {
       if (!STARTS_A_SESSION.has(c.id) && !live())
         throw new Error(
-          `unmapped: ${c.id} acts on the image open in the editor, and none is open` +
-            (TARGETED.has(c.id) ? "; name the image to run it headless" : ""),
+          `unmapped: ${c.id}: it acts on the image open in the editor, and none is open` +
+            (TARGETED.has(c.id) ? "; name the image to run it here" : ""),
         );
       c.handler(null, undefined);
       return null;

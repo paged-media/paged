@@ -57,6 +57,7 @@ import type {
 } from "@paged-media/plugin-api";
 import { base64ToBytes, bytesToBase64 } from "@paged-media/helpers";
 import { refusalText } from "@paged-media/panel-kit";
+import { escapeLabelValue } from "@paged-media/plugin-sdk";
 import {
   contentHash,
   isWebFrameEnvelope,
@@ -349,7 +350,7 @@ export async function documentValuesMutation(
     op: "setDocumentMetadata",
     args: {
       key: LABEL_KEY,
-      value: JSON.stringify(envelope),
+      value: escapeLabelValue(JSON.stringify(envelope)),
       caller: PLUGIN_ID,
     },
   } as MutationInput;

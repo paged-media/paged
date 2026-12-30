@@ -523,6 +523,10 @@ pub struct DataSession {
     revisions: HashMap<QueryId, snapshot::Revision>,
 }
 
+/// Illustrator names a document's one variable set `binding1`; match it so an
+/// exported library drops into that workflow unremarkably.
+const SET_NAME: &str = "binding1";
+
 impl DataSession {
     /// A fresh session with an injected `today` serial (days since 1970-01-01).
     pub fn new(today: i32) -> Self {
@@ -536,9 +540,7 @@ impl DataSession {
             last_fingerprints: None,
             column_hashes: HashMap::new(),
             pending_columns: None,
-            // Illustrator names a document's one variable set `binding1`; match
-            // it so an exported library drops into that workflow unremarkably.
-            variables: VariableSet::new("binding1"),
+            variables: VariableSet::new(SET_NAME),
             binding_locales: BTreeMap::new(),
             applied_rows: HashMap::new(),
             applied_saved: BTreeMap::new(),
@@ -579,30 +581,6 @@ impl DataSession {
     /// The store's source tables.
     pub fn store_tables(&mut self) -> Result<Vec<String>, data_store::StoreError> {
         self.store()?.tables()
-    }
-
-    /// Run every query of the session in the store, as the bundle's refresh
-    /// does: a document's queries are code it carries (§11), so each passes
-    /// the query guard ([`data_store::guard`]) before it runs, and one that
-    /// is refused or fails is reported and leaves the others running.
-    pub fn refresh_queries(&mut self) -> Vec<QueryRun> {
-        let queries: Vec<(QueryId, String)> = self
-            .queries
-            .iter()
-            .map(|q| (q.id.clone(), q.sql.clone()))
-            .collect();
-        queries
-            .into_iter()
-            .map(|(query, sql)| {
-                let outcome = match data_store::guard::check_query(&sql) {
-                    Err(e) => Err(format!("not run: {e}")),
-                    Ok(()) => self
-                        .store_ingest(query.clone(), data_store::guard::trim_sql(&sql))
-                        .map_err(|e| format!("failed: {e}")),
-                };
-                QueryRun { query, outcome }
-            })
-            .collect()
     }
 
     /// Apply row edits to a source table (the data door's `write`): one
@@ -1739,6 +1717,10 @@ impl DataSession {
         // deriving on load would make `from_payload(payload(s))` differ from `s`
         // — the recipe round-trip must be exact (`roundtrip.rs` pins it).
         s.variables = payload.variables;
+        // A recipe that names no set (one read from the labels alone).
+        if s.variables.name.is_empty() {
+            s.variables.name = SET_NAME.into();
+        }
         for (id, l) in payload.locales {
             s.set_binding_locale(&BindingId::from(id.as_str()), Some(l));
         }

@@ -1156,7 +1156,6 @@ export function createSession(
     warn: (message) => report({ level: "warn", source: "flow", message }),
     memory: () => memory.current.records,
   }); // data ADR 572
-  const asWritten = refs.asWritten;
   /** Data ADR 562 / editor ADR 291's pipeline: each transform's and query's
    *  outcome at the last run (its rows, or why it gave none). */
   const lastRuns = new Map<string, LastRun>();
@@ -3235,7 +3234,7 @@ export function createSession(
       fields: () => readOwnFields("preview"),
       others: othersAt,
     }),
-    ...repeat({ host, ensureEngine, queries, asWritten, session: () => self }),
+    ...repeat({ host, ensureEngine, queries, refs, session: () => self }),
     ...dataRun({
       ensureEngine,
       session: () => self,

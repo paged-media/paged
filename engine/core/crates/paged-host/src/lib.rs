@@ -127,6 +127,9 @@ macro_rules! expect_reply {
             $crate::__private::WorkerToMainKind::MutationFailed { error } => {
                 Err($crate::Error::engine(::std::format!("{}: {error}", $what)))
             }
+            $crate::__private::WorkerToMainKind::ExportPdfFailed { error } => {
+                Err($crate::Error::engine(error))
+            }
             other => Err($crate::Error::engine(::std::format!(
                 "{}: the engine answered {other:?}",
                 $what

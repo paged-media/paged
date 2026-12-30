@@ -149,7 +149,8 @@ export function mergeCommandResult(
     oversetRecords: [...r.overset],
     undoSteps: r.mutateCalls,
     message: session.getState().message,
-    diagnostics: r.diagnostics,
+    // `merge: ` is for the list of problems.
+    diagnostics: r.diagnostics.map((d) => d.replace(/^merge: /, "")),
     ...(r.ref
       ? {
           revision: r.ref.revision,

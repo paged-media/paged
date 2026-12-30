@@ -26,18 +26,16 @@
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, extname, join, resolve } from "node:path";
-import { inflateSync } from "node:zlib";
 
 import doc from "@paged-media/doc";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 import { sheetBundle as sheet } from "@paged-media/sheet";
 import slide from "@paged-media/slide";
 
-import { differing, parts } from "./file-parts";
+import { contents, differing } from "./file-parts";
 import { pagedBinary, unavailable } from "./parity/doors";
 
 const REPO = resolve(import.meta.dir, "../../../../../..");
@@ -88,51 +86,6 @@ const BOOK = new Set([".xlsx", ".csv"]);
 const WRITTEN_AS: Record<string, string> = { ".docm": ".docx" };
 /** What is read and not written. */
 const READ_ONLY = new Set([".rtf", ".odt"]);
-
-/** A PNG without its packing: the browser's build has another deflate. */
-function unpacked(png: Buffer): Buffer {
-  const out: Buffer[] = [];
-  const packed: Buffer[] = [];
-  for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) {
-    const end = at + 12 + png.readUInt32BE(at);
-    if (png.toString("latin1", at + 4, at + 8) === "IDAT")
-      packed.push(png.subarray(at + 8, end - 4));
-    else out.push(png.subarray(at, end));
-  }
-  return Buffer.concat([...out, inflateSync(Buffer.concat(packed))]);
-}
-
-/** How many changes a session had made to a workbook when it placed a table:
- *  it tells two states of one session apart and says nothing else. */
-const COUNTED = /(contentVersion(?:\\?"|&quot;):)\d+/g;
-
-/** The parts of a `.paged` file, a picture under the hash of what it shows
- *  wherever it is named by the hash of its bytes. The manifest holds the
- *  hashes of the packed parts. */
-function contents(paged: Uint8Array): Map<string, Buffer> {
-  const all = parts(paged);
-  all.delete("manifest.json");
-  const names: [string, string][] = [];
-  for (const [path, bytes] of all) {
-    const name = basename(path);
-    if (
-      bytes.toString("latin1", 1, 4) !== "PNG" ||
-      !/^[0-9a-f]{32}$/.test(name)
-    )
-      continue;
-    const shown = unpacked(bytes);
-    const hash = createHash("md5").update(shown).digest("hex");
-    names.push([name, hash]);
-    all.delete(path);
-    all.set(path.replace(name, hash), shown);
-  }
-  for (const [path, bytes] of all) {
-    let text = bytes.toString("latin1").replace(COUNTED, (_, key) => `${key}0`);
-    for (const [name, hash] of names) text = text.replaceAll(name, hash);
-    all.set(path, Buffer.from(text, "latin1"));
-  }
-  return all;
-}
 
 const paged = pagedBinary();
 const work = mkdtempSync(join(tmpdir(), "paged-surface-sources-"));

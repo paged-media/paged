@@ -287,7 +287,8 @@ say(frames());
             r#"invalidValue: invalidValue: no query "none""#,
             "true 3 2",
             "true 3 8",
-            "8",
+            // The apply puts the variable no frame shows on the first page.
+            "9",
             "2",
         ]
     );

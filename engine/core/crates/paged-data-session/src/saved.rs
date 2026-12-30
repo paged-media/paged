@@ -600,8 +600,9 @@ impl Saved {
     }
 
     /// The version this session is: its bytes, and the hash that names it.
+    /// The editor's module writes the same ones (`persist.ts`).
     pub fn version(&self) -> (Vec<u8>, String) {
-        let bytes = serde_json::to_vec(self).expect("a session is JSON");
+        let bytes = paged_fmt::js_json::sorted_json(self).into_bytes();
         let hash = content_hash(&bytes);
         (bytes, hash)
     }

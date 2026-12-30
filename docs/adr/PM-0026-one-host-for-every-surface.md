@@ -26,7 +26,8 @@ JavaScript only. The same job came out differently from two doors, or was missin
 6. **Checked mechanically**: a table of surface × form runs on shared files and compares bytes
    ([surface-outputs.json](../../engine/core/docs/reference/surface-outputs.json); how, in
    [surface-parity.md](../development/surface-parity.md)). A cell that is not `same` needs a
-   recorded reason.
+   recorded reason. The modules' commands run as the same script in the editor and in `paged`, and their
+   answers and documents are compared.
 7. **What stays in the user interface:** tools, handles, panels, previews of a gesture. A command
    that writes to the document is an engine operation with a `paged.*` name.
 

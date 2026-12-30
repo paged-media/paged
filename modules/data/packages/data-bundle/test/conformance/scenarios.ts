@@ -319,12 +319,12 @@ export async function merge(env: DataEnv): Promise<void> {
 
 export async function exportDataMergeTemplate(env: DataEnv): Promise<void> {
   if (env.kind === "unit") {
-    // The fake host wires no documents door to export through.
+    // The fake host has no engine to export with.
     expect(
       await invoke(env, `${D}.exportDataMergeTemplate`, { save: false }),
     ).toMatchObject({
       ok: false,
-      reason: "this host cannot export the document (documents.exportPaged)",
+      reason: "the document could not be exported: the engine wrote no IDML",
     });
     return;
   }

@@ -19,13 +19,14 @@
 //! A number as JavaScript writes it (`String(n)`, `JSON.stringify(n)`), for
 //! text both languages hash or compare, and JSON in ASCII.
 
-/// JSON text with every character beyond ASCII as a `\uXXXX` escape: labels
+/// JSON text with DEL and every character beyond ASCII as a `\uXXXX` escape,
+/// as TypeScript's `asciiEscape` writes it: labels
 /// travel through InDesign as XML attribute text, and only an ASCII one comes
 /// back byte for byte.
 pub fn ascii(json: &str) -> String {
     let mut out = String::with_capacity(json.len());
     for c in json.chars() {
-        if c.is_ascii() {
+        if c < '\u{7f}' {
             out.push(c);
             continue;
         }

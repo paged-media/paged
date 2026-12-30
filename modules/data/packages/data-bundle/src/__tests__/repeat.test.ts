@@ -51,6 +51,7 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
     },
     query_key: () => ["sku"],
     set_layout: (l: unknown) => void layouts.push(l),
+    remove_layout: () => layouts.pop() !== undefined,
     layouts: () => layouts,
   } as unknown as DataEngineLike;
   const doc = {
@@ -67,7 +68,12 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
     host,
     ensureEngine: async () => engine,
     queries: new Set(["lighting"]),
-    asWritten: async (q) => `${q}#written`,
+    refs: {
+      mergeInput: async (e, q) => ({
+        records: e.merge_records!(`${q}#written`),
+        written: `${q}#written`,
+      }),
+    },
     session: () => ({
       refreshData: async () => {
         refreshed += 1;

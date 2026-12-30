@@ -363,6 +363,9 @@ fn a_version_brings_back_what_its_file_does_not_hold() {
     let first = version::save(&mut s, "prices.xlsx").unwrap();
     assert_eq!(first.hash.len(), 32);
     assert_eq!(version::save(&mut s, "prices.xlsx").unwrap(), first);
+    // It is made of the parts, not of how a surface packs them (the hash of a
+    // packed file would be another one in the browser).
+    assert_eq!(first.hash, "75fad696f97b6ca3046bfa189f363045");
     // The name is part of it.
     assert_ne!(
         version::save(&mut s, "costs.xlsx").unwrap().hash,

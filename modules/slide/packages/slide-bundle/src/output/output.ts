@@ -129,6 +129,8 @@ export class Output {
     return slides;
   }
 
+  /** What the export dialog starts with. A command that names no paper
+   *  gets Letter wherever it runs (slide ADR 729). */
   defaultPaper(): "letter" | "a4" {
     const lang = (globalThis as { navigator?: { language?: string } }).navigator
       ?.language;
@@ -183,10 +185,7 @@ export class Output {
   async pdf(req: PdfRequest): Promise<WrittenPdfExport> {
     const here = hostHere(this.host);
     const engine = await this.deps.engine();
-    const plan = await this.plan<PdfPlan>("pdfPlan", here, {
-      paper: this.defaultPaper(),
-      ...req,
-    });
+    const plan = await this.plan<PdfPlan>("pdfPlan", here, req);
     return this.run(
       "pdf",
       (onProgress, signal) =>

@@ -6,6 +6,15 @@ use moxcms::{
 use std::fmt::{Debug, Formatter};
 use std::sync::{Arc, OnceLock};
 
+/// The fixed-point arithmetic is another one per processor (NEON, SSE, AVX and
+/// WebAssembly differ by up to 3 of 255); the floating-point one is the same.
+fn options() -> TransformOptions {
+    TransformOptions {
+        prefer_fixed_point: false,
+        ..TransformOptions::default()
+    }
+}
+
 struct ICCColorRepr {
     number_components: usize,
     is_srgb: bool,
@@ -62,7 +71,7 @@ impl ICCProfile {
                 .create_in_place_transform_8bit(
                     src_layout,
                     &dest_luma_profile,
-                    TransformOptions::default(),
+                    options(),
                 )
                 .ok()
         } else {
@@ -73,7 +82,7 @@ impl ICCProfile {
                 .create_in_place_transform_8bit(
                     src_layout,
                     &dest_profile,
-                    TransformOptions::default(),
+                    options(),
                 )
                 .ok()
         } else {
@@ -87,7 +96,7 @@ impl ICCProfile {
                     src_layout,
                     &dest_profile,
                     Layout::Rgb,
-                    TransformOptions::default(),
+                    options(),
                 )
                 .ok()?;
             (None, OnceLock::from(Some(transform_u8)))
@@ -128,7 +137,7 @@ impl ICCProfile {
                         self.0.src_layout,
                         &ColorProfile::new_srgb(),
                         Layout::Rgb,
-                        TransformOptions::default(),
+                        options(),
                     )
                     .ok()
             })

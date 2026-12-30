@@ -214,7 +214,7 @@ lane("the targeted commands, headless", () => {
     covers("command:media.paged.image.command.median");
     const h = await doc();
     await expect(h.objects.invoke(`${C}.rotateCw`, {})).rejects.toThrow(
-      /^unmapped: .*rotateCw .*none is open; name the image/,
+      /^unmapped: .*rotateCw: .*none is open; name the image/,
     );
     await expect(h.objects.invoke(`${C}.median`, {})).rejects.toThrow(
       /^unmapped: /,

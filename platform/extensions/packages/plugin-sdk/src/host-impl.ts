@@ -228,7 +228,7 @@ import {
 } from "./doors-publication.js";
 import { mediaExtension, sha256Name } from "./media-names.js";
 import { bundleHostModel } from "./model.js";
-import { foreignLabelKey } from "./labels.js";
+import { foreignLabelKey, labelText } from "./labels.js";
 import { FALLBACK_WIDGETS } from "./widgets-fallback.js";
 import { makeSchemaPanelComponent } from "./schema-panel.js";
 import { mapBacking } from "./testing.js";
@@ -3352,7 +3352,7 @@ export function createBundleHost(
         args: {
           elementId: id,
           key: metadataKey(manifest),
-          value: envelope === null ? null : JSON.stringify(envelope),
+          value: labelText(envelope),
           caller: manifest.id,
         },
       });
@@ -3378,7 +3378,7 @@ export function createBundleHost(
         op: "setDocumentMetadata",
         args: {
           key: metadataKey(manifest),
-          value: envelope === null ? null : JSON.stringify(envelope),
+          value: labelText(envelope),
           caller: manifest.id,
         },
       });

@@ -2656,6 +2656,10 @@ dependencies = [
 [[package]]
 name = "paged-fmt"
 version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "paged-geom"

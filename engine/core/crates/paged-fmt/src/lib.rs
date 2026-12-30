@@ -30,6 +30,8 @@ pub mod calendar;
 pub mod charset;
 pub mod delimited;
 pub mod digits;
+#[cfg(feature = "serde")]
+pub mod js_json;
 pub mod json;
 pub mod locale;
 pub mod units;

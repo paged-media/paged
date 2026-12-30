@@ -25,10 +25,14 @@
 // of its own pixels (slide ADR 723). Any other format PowerPoint does not
 // open (PSD, AVIF, JPEG XL, …) is written as a PNG of the frame. Export
 // asks for those PNGs (`rastersNeeded`); the host renders them
-// (`render.element`) and the export runs again with them.
+// (`render.snapshot`) and the export runs again with them.
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
-import { FRAME_PICTURE_FORMATS, pictureAccept } from "@paged-media/plugin-sdk";
+import {
+  FRAME_PICTURE_FORMATS,
+  pictureAccept,
+  regionAround,
+} from "@paged-media/plugin-sdk";
 import { bytesToBase64 } from "@paged-media/helpers";
 
 import type { RasterNeed } from "./engine.js";
@@ -40,8 +44,10 @@ export const PICTURE_ACCEPT: readonly string[] = pictureAccept(
 );
 
 /** PNGs of the pictures an export asked for, rendered by the host at the
- *  resolution asked, by element id (base64). A picture the host cannot
- *  render is left out (the export then names it). */
+ *  resolution asked, by element id (base64). Each is exactly its frame's
+ *  box: PowerPoint stretches it over the frame, so an empty margin stays
+ *  one. A picture the host cannot render is left out (the export then names
+ *  it). */
 export async function renderRasters(
   host: BundleHost,
   needs: readonly RasterNeed[],
@@ -50,10 +56,16 @@ export async function renderRasters(
   if (needs.length === 0) return out;
   for (const n of needs) {
     try {
-      const r = await host.render.element(
-        { kind: "rectangle", id: n.id } as ElementId,
-        { dpi: n.dpi, format: "png", background: "transparent", marginPt: 0 },
-      );
+      const id = { kind: "rectangle", id: n.id } as ElementId;
+      const [g] = await host.document.elementGeometry([id]);
+      if (!g?.pageId) continue;
+      const r = await host.render.snapshot(g.pageId, {
+        dpi: n.dpi,
+        only: [id],
+        clip: regionAround([g], 0),
+        format: "png",
+        background: "transparent",
+      });
       if (r && r.png.length > 0) out[n.id] = bytesToBase64(r.png);
     } catch (err) {
       host.log.warn(

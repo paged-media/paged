@@ -176,6 +176,14 @@ Now a `bytes` value may be given as base64 text or a base64 `data:` URI, which `
 decodes before the handler sees it, and the script bridge answers a command's bytes as base64 text.
 A caller in TypeScript passes and gets a `Uint8Array` as before.
 
+## Amendment 2 (2026-12-30): a refused write is answered in the plugin's words
+
+A `rejected` write may carry a `code` beside its `reason` (`failed` without one), and the registry
+answers both as they are. It used to put `plugin <id>: ` before the reason and to answer `failed`
+always, so a caller could not tell a missing object from a wrong value, and the native `paged`,
+which asks the same modules without the registry, answered another text. An error a handler throws
+without a code still names the plugin.
+
 ## Related
 
 - [ADR 324](324-node-cli-over-the-headless-host.md) — the Node CLI, the third host that injects

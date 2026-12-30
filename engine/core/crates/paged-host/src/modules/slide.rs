@@ -233,15 +233,12 @@ fn deck_file(doc: &mut DocSession, format: slide_file::Format, extension: &str) 
     let not_exported = lines(&out.not_exported);
     let mut diagnostics = lines(&out.diagnostics);
     diagnostics.extend(not_exported.iter().cloned());
-    let mut file = json!({
+    Ok(json!({
         "bytes": STANDARD.encode(&out.bytes),
         "fileName": plan["fileName"],
         "diagnostics": diagnostics,
-    });
-    if format == slide_file::Format::Pptx {
-        file["notExported"] = json!(not_exported);
-    }
-    Ok(file)
+        "notExported": not_exported,
+    }))
 }
 
 /// The deck's titles and body text as an outline.
@@ -293,7 +290,6 @@ fn pdf(doc: &mut DocSession, args: Map<String, Value>) -> Answer<Value> {
 /// Put the movie or sound `data` on a slide, its bytes in the document.
 fn insert_media(doc: &mut DocSession, mut args: Map<String, Value>) -> Answer<Value> {
     use paged_model::media::{extension_for, MediaKind, MEDIA_PART_PREFIX};
-    use sha2::{Digest as _, Sha256};
     let data = args.remove("data");
     let data = data
         .as_ref()
@@ -309,8 +305,8 @@ fn insert_media(doc: &mut DocSession, mut args: Map<String, Value>) -> Answer<Va
         Some("sound") => MediaKind::Sound,
         _ => MediaKind::Movie,
     };
-    let name = Sha256::digest(&data);
-    let name: String = name.iter().map(|b| format!("{b:02x}")).collect();
+    // Named as the editor's host names a stored medium.
+    let name = &crate::data::sha256_hex(&data)[..32];
     let path = format!("{MEDIA_PART_PREFIX}{name}.{}", extension_for(mime, kind));
     args.insert("source".into(), json!({ "type": "part", "path": path }));
     DECK.store(doc, path, data)?;

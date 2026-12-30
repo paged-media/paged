@@ -460,7 +460,9 @@ export type ObjectWrite =
       created?: readonly Address[];
       followUp?: ObjectFollowUp;
     }
-  | { kind: "rejected"; reason: string };
+  /** Refused, for the reader: `reason` is what `batch` answers, under `code`
+   *  (`failed` where none is given). */
+  | { kind: "rejected"; reason: string; code?: ObjectErrorCode };
 
 /** What a kind's `list` receives. The registry ALSO post-filters the
  *  selector's predicates by reading paths through `get`, so honouring

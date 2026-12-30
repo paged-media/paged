@@ -11,7 +11,7 @@ description = "What a slide deck keeps in its document's labels, read once for t
 workspace = true
 
 [dependencies]
-paged-fmt = { path = "../paged-fmt" }
+paged-fmt = { path = "../paged-fmt", features = ["serde"] }
 paged-model = { path = "../paged-model" }
 paged-pixel = { path = "../paged-pixel" }
 paged-scene = { path = "../paged-scene" }

@@ -220,8 +220,7 @@ impl Module for Web {
     fn write(&self, doc: &mut DocSession, ops: &[Op]) -> Answer<Vec<String>> {
         let ops: Vec<_> = ops.iter().map(web_op).collect();
         let reading = Reading(doc.model().map_err(failed)?);
-        let plan = plan(&reading, &ops)
-            .map_err(|why| failed(format!("plugin {}: {why}", objects::MODULE)))?;
+        let plan = plan(&reading, &ops).map_err(failed)?;
         let mut created = Vec::new();
         for made in plan.frames {
             match made {

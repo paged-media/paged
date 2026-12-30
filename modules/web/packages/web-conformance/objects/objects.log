@@ -54,7 +54,7 @@ webFrame/B html <p>Whole</p>
 batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"overflow","value":"spill"}] -> [{"code":"invalidValue","ok":false,"reason":"overflow must be one of clip | shrink | grow | thread"}]
 batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"storage","value":"part"}] -> [{"code":"readOnly","ok":false,"reason":"storage is derived"}]
 batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"colour","value":"red"}] -> [{"code":"unknownPath","ok":false,"reason":"plugin:media.paged.web/webFrame has no path \"colour\""}]
-batch [{"op":"set","address":"plugin:media.paged.web/webFrame/none","path":"html","value":"x"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: plugin:media.paged.web/webFrame/none: no such web frame"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/none","path":"html","value":"x"}] -> [{"code":"failed","ok":false,"reason":"plugin:media.paged.web/webFrame/none: no such web frame"}]
 batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"vars","value":{"not a name":"x"}}] -> [{"code":"invalidValue","ok":false,"reason":"vars key \"not a name\" is not allowed"}]
 webFrame/B storage part
 comes back true
@@ -71,9 +71,9 @@ batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.city","path
 templateVar/doc.city value Graz & more
 batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.city","path":"value","value":null}] -> [{"ok":true}]
 templateVar/doc.city value null
-batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.pages","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: doc.pages is read from the document"}]
-batch [{"op":"set","address":"plugin:media.paged.web/templateVar/data.row","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: data.row comes from a dataset provider's first record; set it at the source"}]
-batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.two words","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: plugin:media.paged.web/templateVar/doc.two words is not a template value"}]
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.pages","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"doc.pages is read from the document"}]
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/data.row","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"data.row comes from a dataset provider's first record; set it at the source"}]
+batch [{"op":"set","address":"plugin:media.paged.web/templateVar/doc.two words","path":"value","value":"9"}] -> [{"code":"failed","ok":false,"reason":"plugin:media.paged.web/templateVar/doc.two words is not a template value"}]
 plugin:media.paged.web/cssVar ["plugin:media.paged.web/cssVar/A/--ink","plugin:media.paged.web/cssVar/A/--gap"]
 plugin:media.paged.web/webFrame/A > plugin:media.paged.web/cssVar ["plugin:media.paged.web/cssVar/A/--ink","plugin:media.paged.web/cssVar/A/--gap"]
 cssVar/A/--gap name --gap
@@ -90,10 +90,10 @@ webFrame/A css :root { --ink: #036; --gap: 3px }
 @media print { p { --gap: 4px !important } }
 :root { --new: "a;b"; }
 
-batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":"3px; color: red"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: --gap: a value may not contain \";\""}]
-batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":""}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: --gap: a custom property value may not be empty"}]
-batch [{"op":"create","kind":"plugin:media.paged.web/cssVar","props":{}}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: create cssVar: only web frames are created"}]
-batch [{"op":"create","kind":"plugin:media.paged.web/webFrame","within":"page:#7","props":{}}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: create webFrame: page:#7 names no page"}]
+batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":"3px; color: red"}] -> [{"code":"failed","ok":false,"reason":"--gap: a value may not contain \";\""}]
+batch [{"op":"set","address":"plugin:media.paged.web/cssVar/A/--gap","path":"value","value":""}] -> [{"code":"failed","ok":false,"reason":"--gap: a custom property value may not be empty"}]
+batch [{"op":"create","kind":"plugin:media.paged.web/cssVar","props":{}}] -> [{"code":"failed","ok":false,"reason":"create cssVar: only web frames are created"}]
+batch [{"op":"create","kind":"plugin:media.paged.web/webFrame","within":"page:#7","props":{}}] -> [{"code":"failed","ok":false,"reason":"create webFrame: page:#7 names no page"}]
 batch [{"op":"create","kind":"plugin:media.paged.web/webFrame","props":{"storage":"inline"}}] -> [{"code":"readOnly","ok":false,"reason":"storage is derived"}]
 create string
 plugin:media.paged.web/webFrame[overflow=none] []
@@ -102,7 +102,7 @@ webFrame/C css h1 { font: 600 18px/1.2 "IBM Plex Sans", sans-serif; margin: 0 0 
 p  { font: 13px/1.45 "IBM Plex Sans", sans-serif; margin: 0; }
 webFrame/C overflow grow
 webFrame/C page 1
-batch [{"op":"delete","address":"plugin:media.paged.web/cssVar/A/--gap"}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: plugin:media.paged.web/cssVar/A/--gap: only a web frame can be deleted"}]
+batch [{"op":"delete","address":"plugin:media.paged.web/cssVar/A/--gap"}] -> [{"code":"failed","ok":false,"reason":"plugin:media.paged.web/cssVar/A/--gap: only a web frame can be deleted"}]
 batch [{"op":"delete","address":"plugin:media.paged.web/webFrame/C"}] -> [{"ok":true}]
 plugin:media.paged.web/webFrame ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B"]
 plugin:media.paged.web/webFrame ["plugin:media.paged.web/webFrame/A","plugin:media.paged.web/webFrame/B","plugin:media.paged.web/webFrame/C"]
@@ -116,7 +116,7 @@ batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","
 webFrame/A flow []
 batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","value":[{"frame":"rectangle:BOX","flow":""}]}] -> [{"ok":true}]
 webFrame/A flow [{"flow":"","frame":"rectangle:BOX"}]
-batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","value":[{"frame":"rectangle:none","flow":""}]}] -> [{"code":"failed","ok":false,"reason":"plugin media.paged.web: flow: rectangle:none is not a page item of this document"}]
+batch [{"op":"set","address":"plugin:media.paged.web/webFrame/A","path":"flow","value":[{"frame":"rectangle:none","flow":""}]}] -> [{"code":"failed","ok":false,"reason":"flow: rectangle:none is not a page item of this document"}]
 threadWebFlow {"frame":"rectangle:BOX","targets":["plugin:media.paged.web/webFrame/B"],"flow":""} -> refused invalidValue rectangle:BOX is not a web frame
 threadWebFlow {"frame":"plugin:media.paged.web/webFrame/A","targets":["rectangle:none"],"flow":""} -> refused invalidValue rectangle:none is not a page item
 threadWebFlowNamed {"frame":"plugin:media.paged.web/webFrame/A","targets":["plugin:media.paged.web/webFrame/B"]} -> refused failed the source declares no secondary named flow (a second flow-into rule)

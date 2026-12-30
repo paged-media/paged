@@ -23,6 +23,7 @@
 import type {
   BundleHost,
   Disposable,
+  ObjectErrorCode,
   ObjectKindContribution,
   ObjectOp,
   ObjectValue,
@@ -113,7 +114,11 @@ const unknown = (address: string): ObjectValue => ({
   reason: `no ${address}`,
 });
 const none: ObjectWrite = { kind: "mutations", mutations: [] };
-const no = (reason: string): ObjectWrite => ({ kind: "rejected", reason });
+const no = (reason: string, code?: ObjectErrorCode): ObjectWrite => ({
+  kind: "rejected",
+  reason,
+  ...(code ? { code } : {}),
+});
 
 const SHAPES = ["recordStream", "singleRecord", "scalar"] as const;
 
@@ -357,7 +362,7 @@ function kinds(
                 },
                 defer,
               );
-          if (!r.ok) return no(r.reason ?? "refused");
+          if (!r.ok) return no(r.reason ?? "refused", r.code);
           continue;
         }
         if (op.op !== "set") return no(`${op.op} is not supported on bindings`);
@@ -406,7 +411,7 @@ function kinds(
           return no(`${op.path} is read-only`);
         }
         const r = await session.redefineBinding(next, defer);
-        if (!r.ok) return no(r.reason ?? "refused");
+        if (!r.ok) return no(r.reason ?? "refused", r.code);
       }
       const mutations = await session.labelOpsForObjects();
       return mutations.length > 0 ? { kind: "mutations", mutations } : none;
@@ -481,7 +486,6 @@ function kinds(
   const restored =
     <A extends unknown[], R>(f: (...args: A) => R) =>
     async (...args: A): Promise<Awaited<R>> => {
-      await session.whenRestored();
       return await f(...args);
     };
   return [source, query, binding, dataSet, variable].map((k) => ({
@@ -559,7 +563,12 @@ function commands(
       id,
       title: spec(id).title,
       args: spec(id).args,
-      handler: (_ctx: unknown, args: A) => handler(args),
+      // A document that has just opened is still read back: what a command
+      // did before that would be lost.
+      handler: async (_ctx: unknown, args: A) => {
+        await session.whenRestored();
+        return handler(args);
+      },
     }) as TypedCommandContribution;
   return [
     cmd<{ selector: string; path: string; schema: string }>(
@@ -607,11 +616,9 @@ function commands(
         }),
     ),
     cmd<Record<string, never>>("media.paged.data.refresh", async () => {
-      await session.whenRestored();
       return session.refreshReport();
     }),
     cmd<{ record: number }>("media.paged.data.apply", async (a) => {
-      await session.whenRestored();
       return session.applyReport(a.record);
     }),
     cmd<{ name: string; csv: string }>(
@@ -626,7 +633,6 @@ function commands(
       (a) => session.captureDataSet(a.name, a.record),
     ),
     cmd<{ name: string }>("media.paged.data.applyDataSet", async (a) => {
-      await session.whenRestored();
       const { dataSets = [] } = (await recipe(session)).variables ?? {};
       if (!dataSets.some((set) => set.name === a.name))
         throw new Error(`invalidValue: no data set "${a.name}"`);
@@ -639,14 +645,12 @@ function commands(
     cmd<Record<string, never>>(
       "media.paged.data.templateFieldTargets",
       async () => {
-        await session.whenRestored();
         return session.templateFieldTargets();
       },
     ),
     cmd<{ field: string; query: string; expr: string; invert?: boolean }>(
       "media.paged.data.bindTemplateField",
       async (a) => {
-        await session.whenRestored();
         const r = await session.bindTemplateField({
           field: a.field,
           query: a.query,
@@ -663,7 +667,6 @@ function commands(
       mode?: "perRecord" | "perGroup";
       by?: string[];
     }>("media.paged.data.runCatalogue", async (a) => {
-      await session.whenRestored();
       const r = await session.runCatalogue({
         ...(a?.query ? { query: a.query } : {}),
         ...(a?.template ? { page: a.template } : {}),
@@ -677,10 +680,7 @@ function commands(
     // output's query (editor ADR 1245: the first unless one was chosen) when
     // none is named; `preview` measures and writes nothing;
     // a refusal throws with its reason.
-    cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (given) => {
-      await session.whenRestored();
-      // The group by its address or its id.
-      const a = { ...given, group: given?.group?.replace(/^group:/, "") };
+    cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (a) => {
       const query =
         a?.query ||
         (session.outputQuery?.() ?? session.getState().queries[0]) ||
@@ -704,7 +704,6 @@ function commands(
           panels.open("publish");
           return null;
         }
-        await session.whenRestored();
         const query =
           a.query ||
           (session.outputQuery?.() ?? session.getState().queries[0]) ||
@@ -730,7 +729,6 @@ function commands(
     cmd<{ bytes: Uint8Array; fileName: string; name?: string; sheet?: string }>(
       "media.paged.data.importSource",
       async (a) => {
-        await session.whenRestored();
         const r = await session.importFile(a.fileName, a.bytes, {
           ...(a.name ? { name: a.name } : {}),
           ...(a.sheet ? { sheet: a.sheet } : {}),
@@ -744,7 +742,6 @@ function commands(
       },
     ),
     cmd<BindingArgs>("media.paged.data.defineBinding", async (a) => {
-      await session.whenRestored();
       defineSessionBinding(session, a);
       return { id: a.id, kind: a.kind };
     }),
@@ -753,7 +750,6 @@ function commands(
       mode: "perRecord" | "perGroup" | "oneCatalog";
       by?: string[];
     }>("media.paged.data.planBatch", async (a) => {
-      await session.whenRestored();
       const query =
         a.query || (session.outputQuery?.() ?? session.getState().queries[0]);
       if (!query)
@@ -779,7 +775,6 @@ function commands(
     // takes them; the merge, the batch plan and the check then read these
     // records and refuse them once the data changed.
     cmd<{ query?: string }>("media.paged.data.useRecords", async (a) => {
-      await session.whenRestored();
       await session.refreshData();
       const used = await session.chooseRecords?.(a.query);
       if (!used)

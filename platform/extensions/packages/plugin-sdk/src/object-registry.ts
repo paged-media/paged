@@ -679,7 +679,7 @@ export function createObjectRegistry(
           throw new Refusal("failed", `${who}: ${String(err)}`);
         }
         if (write.kind === "rejected")
-          throw new Refusal("failed", `${who}: ${write.reason}`);
+          throw new Refusal(write.code ?? "failed", write.reason);
         if (typeof write.followUp === "function")
           followUps.push({ who, run: write.followUp });
         const g = groupCreates.get(groupKey);

@@ -131,6 +131,8 @@ pub struct IdmlExport {
 /// findings.
 pub struct PdfExport {
     pub bytes: Vec<u8>,
+    /// How many pages it has.
+    pub pages: u32,
     pub diagnostics: Vec<String>,
     pub findings: Vec<PreflightFinding>,
 }
@@ -250,6 +252,7 @@ pub fn export_pdf(session: &mut DocSession, options: ExportPdfWireOptions) -> Re
         "finish pdf export")?;
     Ok(PdfExport {
         bytes: bytes.into_vec(),
+        pages: total,
         diagnostics,
         findings,
     })

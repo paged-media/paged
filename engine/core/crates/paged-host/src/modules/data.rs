@@ -266,11 +266,24 @@ fn apply(doc: &mut DocSession, record: usize) -> Answer<Value> {
     let failed = report["failed"].as_array();
     let failed = failed.into_iter().flatten();
     let failed = failed.filter_map(|f| f.as_str().map(str::to_string));
+    // What the editor's module answers of each binding; `paged data apply`
+    // reports where and what it wrote.
+    let rows = report["applied"].as_array().into_iter().flatten();
+    let applied = rows.map(|row| {
+        let mut short = json!({ "binding": row["binding"], "outcome": row["outcome"] });
+        let done = ["written", "kept"]
+            .map(Value::from)
+            .contains(&row["outcome"]);
+        if let Some(why) = row["message"].as_str().filter(|_| !done) {
+            short["message"] = json!(why);
+        }
+        short
+    });
     Ok(json!({
         "recordCounts": report["recordCounts"],
         "failed": queries.chain(failed).collect::<Vec<_>>(),
         "missingSources": report["missingSources"],
-        "applied": report["applied"],
+        "applied": applied.collect::<Vec<_>>(),
     }))
 }
 

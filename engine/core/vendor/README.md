@@ -234,13 +234,16 @@ methods, `ColorSpace::is_device_cmyk` and `ColorSpace::is_device_gray`. A run
 of glyphs does not say which font it is set in when the file does not embed it
 (Arial and Helvetica are drawn with one substitute); `GlyphRun::font` gives the
 font's dictionary, by which the PDF reader names it (publish ADR 661).
+A profile's colours are computed in floating point (`color/icc.rs`): the
+fixed-point arithmetic differs between processors and WebAssembly, and a
+converted colour is stored in the document (engine ADR 1542, point 8).
 
 **What the copy leaves out.** The examples, `Cargo.lock` and cargo's
 `.cargo_vcs_info.json`. Every other file is byte-identical to the published
 crate, except for the patch.
 
 **Drop** when a release says which space a colour is in and which font a run
-is set in: delete
+is set in, and converts colours the same everywhere: delete
 `vendor/hayro-interpret`, `hayro-interpret.patch`, this section and the
 `hayro-interpret` lines of both `[patch.crates-io]` tables, then re-lock.
 

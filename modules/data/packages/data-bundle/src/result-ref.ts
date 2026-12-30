@@ -151,7 +151,11 @@ export function recordRefs(deps: RecordsDeps) {
   async function statusOf(ref: QueryResultRef): Promise<RefStatus> {
     const e = await engineWithRefs();
     if (!e) return { status: "gone" };
-    return e.ref_status!(ref) as RefStatus;
+    try {
+      return e.ref_status!(ref) as RefStatus;
+    } catch {
+      return { status: "gone" }; // the session ended meanwhile
+    }
   }
 
   const methods = {
@@ -236,7 +240,6 @@ export function recordRefs(deps: RecordsDeps) {
 
   return {
     methods,
-    asWritten,
     state(): RecordsState {
       const { used } = memory();
       return used ? { used } : {};
@@ -252,20 +255,26 @@ export function recordRefs(deps: RecordsDeps) {
       return ref.keys.length;
     },
     refFor,
-    /** What a merge of `query` reads: the reference (refused when stale)
-     *  and its records (as written where the snapshot holds them). */
+    /** What a merge or a repeat of `query` reads: the reference (refused
+     *  when stale) and its records (as written where the snapshot holds
+     *  them), the same records in the same order as the query names them.
+     *  `written` is the id they are delivered under where that is not the
+     *  query's (an engine without snapshots). */
     async mergeInput(
       e: DataEngineLike,
       query: string,
       given?: QueryResultRef,
-    ): Promise<{ ref: QueryResultRef | null; records: unknown }> {
+    ): Promise<{
+      ref: QueryResultRef | null;
+      records: unknown;
+      written?: string;
+    }> {
       const ref = await refFor(query, given);
       try {
-        const records =
-          ref && e.merge_records_of
-            ? e.merge_records_of(ref)
-            : e.merge_records!(await asWritten(query));
-        return { ref, records };
+        if (ref && e.merge_records_of)
+          return { ref, records: e.merge_records_of(ref) };
+        const written = await asWritten(query);
+        return { ref, records: e.merge_records!(written), written };
       } catch (err) {
         throw new Error(`the query has no records to merge: ${errText(err)}`, {
           cause: err,

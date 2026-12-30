@@ -197,7 +197,7 @@ export class ModuleModel {
       return { kind: "rejected", reason };
     } catch (e) {
       if (!(e instanceof ModelRefusal)) throw e;
-      return { kind: "rejected", reason: e.reason };
+      return { kind: "rejected", code: e.code, reason: e.reason };
     }
   }
 

@@ -163,8 +163,6 @@ for (const [id, args] of [
     assert_eq!(out[7], "unmapped", "{out:?}");
 }
 
-/// Every command and kind a module declares is answered here or says why it
-/// is not. `PAGED_UPDATE_GOLDEN=1` writes the list.
 /// What the PDF command's schema says a setting is when nobody names it is
 /// what the engine's own options say.
 #[test]
@@ -191,6 +189,8 @@ console.log(plain.length > 1000, JSON.stringify(plain) === JSON.stringify(await 
     assert_eq!(out, ["true true"]);
 }
 
+/// Every command and kind a module declares is answered here or says why it
+/// is not. `PAGED_UPDATE_GOLDEN=1` writes the list.
 #[test]
 fn the_register_of_module_commands_is_current() {
     let path = concat!(

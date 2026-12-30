@@ -52,6 +52,19 @@ export function asciiEscape(json: string): string {
   );
 }
 
+/** `JSON.stringify(value)` with every object's keys in order: the text two
+ *  programs that built the same value in another order agree on, so what a
+ *  document keeps under its hash has one name on every surface (Rust's
+ *  `paged_fmt::js_json::sorted_json`). */
+export function sortedJson(value: unknown): string {
+  if (Array.isArray(value))
+    return `[${value.map((v) => (v === undefined ? "null" : sortedJson(v))).join()}]`;
+  if (typeof value !== "object" || value === null) return JSON.stringify(value);
+  const fields = Object.entries(value).filter(([, v]) => v !== undefined);
+  fields.sort(([a], [b]) => (a < b ? -1 : 1));
+  return `{${fields.map(([k, v]) => `${JSON.stringify(k)}:${sortedJson(v)}`).join()}}`;
+}
+
 /** `JSON.stringify(value)`, ASCII-only ([`asciiEscape`]). */
 export function asciiJson(value: unknown): string {
   return asciiEscape(JSON.stringify(value));

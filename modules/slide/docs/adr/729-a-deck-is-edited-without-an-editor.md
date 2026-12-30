@@ -44,9 +44,13 @@ What a user can notice:
 - An empty comment is refused, and so is a PDF resolution outside 1 to 1200 dpi.
 - A slide asked for just before another document is shown is made in the deck it was asked for.
 
-On a native surface a movie without a player gets the engine's default size and a grey poster, and the
-paper of a PDF with several slides a page is Letter unless the caller names one; the editor uses the
-paper of the person's region.
+A picture PowerPoint cannot hold as it is goes with a rendering of exactly its frame, on every surface: the frame
+may hang over the slide's edge or show an empty margin, and PowerPoint stretches the rendering over the frame. The
+editor cut it to what was drawn, the command line to the slide.
+
+On a native surface a movie without a player gets the engine's default size and a grey poster. The paper
+of a PDF with several slides a page is Letter unless the caller names one, in the editor's scripts too;
+only the export dialog starts with the paper of the person's region.
 
 Moving an older deck's comments out of the module's part and its presets out of their labels is still
 the editor's, on open.

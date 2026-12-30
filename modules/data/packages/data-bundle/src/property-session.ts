@@ -123,6 +123,8 @@ export interface LabelMode {
 export interface DefineResult {
   ok: boolean;
   reason?: string;
+  /** What kind of refusal it is, where a script needs to tell. */
+  code?: "unknownAddress";
   /** The durable selector the binding resolves through. */
   selector?: string;
 }
@@ -836,7 +838,12 @@ export function propertyMethods(ctx: PropertyContext) {
       if (!ctx.bindingKinds.has(id))
         return {
           ok: false,
-          reason: `no ${def.kind} binding "${id}" to redefine (define it in the Bindings panel)`,
+          code: "unknownAddress",
+          reason: `no ${def.kind} binding "${id}" to redefine: define it ${
+            def.kind === "recordFlow"
+              ? "in the Bindings panel"
+              : "with media.paged.data.defineBinding"
+          }`,
         };
       const e = await ctx.ensureEngine();
       try {

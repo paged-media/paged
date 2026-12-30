@@ -149,9 +149,12 @@ impl Held {
             return self.define_property(id, &aim, &spec, hosts).map(|_| ());
         }
         if self.definition(id).is_none() {
+            let how = match kind {
+                "recordFlow" => "in the Bindings panel",
+                _ => "with media.paged.data.defineBinding",
+            };
             return Err(Refusal::unknown(format!(
-                "no {kind} binding \"{id}\" to redefine: define it with \
-                 media.paged.data.defineBinding"
+                "no {kind} binding \"{id}\" to redefine: define it {how}"
             )));
         }
         self.define(Value::Object(def.clone()))

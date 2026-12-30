@@ -58,7 +58,7 @@ pub(super) fn placed(doc: &DocSession, live: &Live) -> Answer<Vec<PlacedField>> 
             continue;
         };
         let id = def.id.to_string();
-        if let Some(v) = variable(target.as_str()).or_else(|| variable(&id)) {
+        if let Some(v) = variable(&id).or_else(|| variable(target.as_str())) {
             placed.push(PlacedField {
                 binding: id,
                 at: PlacedAt::Variable(v.self_id.clone()),

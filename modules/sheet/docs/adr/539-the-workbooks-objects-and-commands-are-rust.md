@@ -29,7 +29,10 @@ bundle, in TypeScript, over about sixty engine calls. A host without JavaScript 
 5. **The manifest is the one declaration.** The bundle reads its kinds, schemas, titles and commands from
    `manifest.json` and the schema files, as `paged-host` does. The test that compared two copies now checks that every
    declared command has a handler and nothing else is registered.
-6. **Published ranges and commands that open something on screen stay in the editor**: a published range lives as long
+6. **A stored version is named by what the workbook holds**: the hash of its parts, unpacked, and of what is
+   said about it. The browser packs the same workbook into other bytes than `paged` does, and one workbook had
+   two names.
+7. **Published ranges and commands that open something on screen stay in the editor**: a published range lives as long
    as its session, the others act on the grid's selection.
 
 ## Consequences
@@ -42,6 +45,8 @@ bundle, in TypeScript, over about sixty engine calls. A host without JavaScript 
 - A chart created with `roles` or `seriesColorGroup` gets the document's colours, as one changed later did.
 - Renaming a defined name to another case keeps it.
 - `lowerToFrame` takes a range without its sheet and means the first one.
+- When another workbook takes the place of the document's in the editor, what the tables of the former one show stays
+  recorded: they are still on the page, and an undo or a later session finds them by it.
 
 ## Evidence
 

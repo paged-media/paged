@@ -541,6 +541,10 @@ async function activeDocument(host: BundleHost) {
   return model.activeDocument();
 }
 
+/** Why the engine refused, without the code it refused under. */
+const whyOf = (e: unknown): string =>
+  errorText(e).replace(/^mergeFailed: /, "");
+
 /**
  * Merge `records` (a paged.data record set: the query's result as
  * delivered, data-js's `merge_records`) into the active document through the
@@ -555,7 +559,7 @@ export async function mergeRecords(
   try {
     doc = await activeDocument(host);
   } catch (e) {
-    return failed([`merge: ${errorText(e)}`]);
+    return failed([`merge: ${whyOf(e)}`]);
   }
   if (!doc) return failed(["merge: no document to merge into"]);
   let report: EngineReport;
@@ -569,7 +573,7 @@ export async function mergeRecords(
     // An engine built before keyed labels refuses the keys (data ADR 572):
     // merge without them, and say so.
     if (!/unknown field `(keys|revision)`/.test(errorText(e)))
-      return failed([`merge: ${errorText(e)}`]);
+      return failed([`merge: ${whyOf(e)}`]);
     notes.push(
       "merge: this engine labels merged frames without their records' keys",
     );
@@ -579,7 +583,7 @@ export async function mergeRecords(
         engineOptions({ ...opts, keys: undefined, revision: undefined }),
       )) as EngineReport;
     } catch (again) {
-      return failed([`merge: ${errorText(again)}`]);
+      return failed([`merge: ${whyOf(again)}`]);
     }
   }
   return {
