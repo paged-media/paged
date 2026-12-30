@@ -5,7 +5,7 @@
 // replay a pointer stroke from a script, but Stroke Path with a brush is
 // its own dab planner and its own tip rasteriser, which is what the
 // engine's spacing walk and tip falloff are compared against
-// (image-js/tests/it/brush_photoshop.rs).
+// (image-engine/tests/it/brush_photoshop.rs).
 //
 // Cases:
 //   round-*      a computed round tip: hardness 0/50/100 as a SINGLE dab

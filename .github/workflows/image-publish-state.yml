@@ -180,7 +180,7 @@ jobs:
           echo "PAGED_SKIP_LOG=$RUNNER_TEMP/paged-skips.tsv" >> "$GITHUB_ENV"
           cd ../../engine/core
           PAGED_SKIP_LOG="$RUNNER_TEMP/paged-skips.tsv" \
-            cargo nextest run -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --profile ci --no-tests=fail || true
+            cargo nextest run -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --profile ci --no-tests=fail || true
 
       # Unavailable tests become <skipped> rows in the JUnit, and a run that
       # executed nothing fails here (the red result above still uploads).

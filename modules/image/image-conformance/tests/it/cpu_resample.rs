@@ -18,7 +18,7 @@
 
 //! The CPU resample (`paged_resample`, ADR 467) against the GPU kernels it
 //! stands in for headless: `resample.lanczos3` for a resize and
-//! `geom.rotate_bilinear` (through `image_js::ingest::straighten_crop_rgba8`)
+//! `geom.rotate_bilinear` (through `image_engine::ingest::straighten_crop_rgba8`)
 //! for a straightened crop, on a device (the GPU lanes; without one the
 //! tests report `unavailable` and return).
 //!
@@ -36,7 +36,7 @@
 //! the picture is not opaque.
 
 use half::f16;
-use image_js::ingest::{straighten_crop_rgba8, DecodedImage};
+use image_engine::ingest::{straighten_crop_rgba8, DecodedImage};
 use image_kernels::families::resample::{ResampleParams, RESAMPLE_LANCZOS3};
 use paged_resample::{resize_rgba8, rotate_crop_rgba8, Filter, Rect};
 

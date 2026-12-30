@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-10-28. Amends [ADR 470](470-selection-and-masking.md) (the document's
   paths gain operations and a work path; Make Work Path makes the work path) and the PM-0002 lint
   boundary for this module (it imports draw's geometry and tool machines).
-- **Scope:** `image-js/src/vectors.rs`, `image-js/src/layers/vector_ops.rs`, the vector doors of
+- **Scope:** `image-engine/src/vectors.rs`, `image-engine/src/layers/vector_ops.rs`, the vector doors of
   `image-js/src/lib.rs`, the PSD read and write of vector masks, shape layers and paths
   (`layers.rs` import, `psd_layer_ext.rs`, `saveback.rs`, `engine/core/crates/paged-psd`
   `vector_mask.rs` and `model/resources.rs`), `glue/src/vector-{engine,session,tools,shapes,contrib}.ts`,

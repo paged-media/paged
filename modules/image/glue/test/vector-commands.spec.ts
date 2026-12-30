@@ -167,7 +167,7 @@ describe("[image.paths.vectors] Layer ▸ Vector Mask", () => {
     expect(step(k)).toBe("Rasterize vector mask");
     expect(depth(k)).toBe(d + 4);
     // (Undo re-folds the stack, which needs WebGPU; the steps' undo is
-    // image-js `layers::vector_ops`'s test.)
+    // image-engine `layers::vector_ops`'s test.)
     expect(k.docOps()).toEqual([]);
     k.dispose();
   });

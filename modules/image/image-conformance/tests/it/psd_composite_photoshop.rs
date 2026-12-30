@@ -35,7 +35,7 @@
 use std::path::{Path, PathBuf};
 
 use image_conformance::psd_corpus::{classify, compare_rgba8, merged_data, MergedData, Reference};
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::PsdFile;
 use zune_core::bytestream::ZCursor;
 use zune_png::PngDecoder;

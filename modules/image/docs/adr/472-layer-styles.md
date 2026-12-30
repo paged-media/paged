@@ -9,7 +9,7 @@
 - **Scope:** the style model and its descriptor reader and writer in `paged-psd`
   (`engine/core/crates/paged-psd/src/effects.rs`, `descriptor.rs`), the `style.*` kernel family
   (`image-kernels/src/families/style.rs`, `registry/kernels.yaml`), the fold
-  (`image-js/src/layers/fold.rs`, `layers/styles.rs`), the PSD import, save-back and the layer
+  (`image-engine/src/layers/fold.rs`, `layers/styles.rs`), the PSD import, save-back and the layer
   manifest (version 5), and the bundle's Layer Style dialog and Styles section.
 
 ## Context

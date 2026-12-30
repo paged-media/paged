@@ -2,8 +2,8 @@
 
 - **Status:** Accepted 2026-12-23. Amends [ADR 474](474-type-layers.md) and
   [ADR 482](482-smart-objects-in-full.md).
-- **Scope:** `paged-psd`'s `text_layer.rs`; `image-js/src/layers/{type_layer,mask_target}.rs`,
-  `image-js/src/smart.rs`; `glue/src/{type-layer,type-overlay,smart-session}.ts(x)`,
+- **Scope:** `paged-psd`'s `text_layer.rs`; `image-engine/src/layers/{type_layer,mask_target}.rs`,
+  `image-engine/src/smart.rs`; `glue/src/{type-layer,type-overlay,smart-session}.ts(x)`,
   `glue/src/object-model/canvas-ops.ts`.
 
 ## Context

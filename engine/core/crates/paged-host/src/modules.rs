@@ -27,6 +27,7 @@
 
 mod core;
 mod data;
+mod image;
 mod manifest;
 mod publish;
 mod registry;
@@ -79,7 +80,6 @@ pub(crate) struct Object {
 pub(crate) enum Read {
     Value(Value),
     /// The object has no value there.
-    #[allow(dead_code, reason = "the workbook answers null for what is not there")]
     Absent,
     /// The objects the address covers have different values.
     Mixed,
@@ -98,6 +98,8 @@ pub(crate) enum Op {
         /// The name the caller gives it, for a kind whose objects are named.
         handle: Option<String>,
         props: Map<String, Value>,
+        /// The address of what it is made in or on, when the call says one.
+        within: Option<String>,
     },
     Delete {
         object: Object,
@@ -143,7 +145,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish, &sheet::Sheet, &data::Data]
+    &[&publish::Publish, &sheet::Sheet, &data::Data, &image::Image]
 }
 
 /// The module with the id `id`.

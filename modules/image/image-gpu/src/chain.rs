@@ -34,8 +34,8 @@
 
 use image_kernels::KernelDef;
 
-use crate::resident::{check_texels, GpuBatch, TexFormat};
-use crate::{GpuContext, GpuError};
+use crate::types::{check_texels, TexFormat};
+use crate::{GpuBatch, GpuContext, GpuError};
 
 /// One stage of a chain: a kernel and its param block.
 #[derive(Clone, Copy)]

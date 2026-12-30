@@ -17,7 +17,7 @@
  */
 
 // An `.abr` preset → this engine's brush. The reader's JSON
-// (`abr_presets`, image-js/src/brushes.rs) carries every parsed field;
+// (`abr_presets`, image-engine/src/brushes.rs) carries every parsed field;
 // this maps each onto `BrushParams` + `BrushDynamics` and reports, by
 // name, everything it could not apply — a designer who picks a bristle
 // brush and gets a round one should be told, not left to guess.

@@ -160,7 +160,7 @@ lane("the targeted commands, headless", () => {
     ).rejects.toThrow(/inside the 4×2 canvas/);
   });
 
-  it("applyAdjustment: one named adjustment layer, stored pending", async () => {
+  it("applyAdjustment: one named adjustment layer, in the picture at once", async () => {
     covers("command:media.paged.image.command.applyAdjustment");
     const h = await doc();
     const r = (await h.objects.invoke(`${C}.applyAdjustment`, {
@@ -181,7 +181,7 @@ lane("the targeted commands, headless", () => {
     });
     expect(await h.objects.get(IMAGE, "pending")).toEqual({
       kind: "value",
-      value: true,
+      value: false,
     });
     await expect(
       h.objects.invoke(`${C}.applyAdjustment`, {
@@ -191,13 +191,23 @@ lane("the targeted commands, headless", () => {
     ).rejects.toThrow(/unknownPath: .*no path "no.such"/);
   });
 
-  it("a smart object is refused by name", async () => {
+  it("a canvas operation turns a smart object too", async () => {
     covers("command:media.paged.image.command.flipVertical");
     const h = await doc();
     await h.objects.invoke(`${C}.convertLayerToSmart`, { layer: LAYER });
-    await expect(
-      h.objects.invoke(`${C}.flipVertical`, { image: IMAGE }),
-    ).rejects.toThrow(/smart object/);
+    await h.objects.invoke(`${C}.rotateCw`, { image: IMAGE });
+    const smart = LAYER.replace("/layer/", "/smartObject/");
+    for (const [address, path, value] of [
+      [IMAGE, "width", 2],
+      [LAYER, "kind", "smart"],
+      // Its contents stay as they were.
+      [smart, "sourceWidth", 3],
+      [smart, "renderPending", false],
+    ] as const)
+      expect(await h.objects.get(address, path)).toEqual({
+        kind: "value",
+        value,
+      });
   });
 
   it("an interactive twin refuses headless with a code", async () => {

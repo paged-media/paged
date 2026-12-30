@@ -26,6 +26,7 @@ mod data_merge;
 mod files;
 mod font_soak;
 mod fonts;
+mod image;
 mod links;
 mod modules;
 mod pictures;

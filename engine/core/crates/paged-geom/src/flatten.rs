@@ -210,7 +210,7 @@ mod tests {
             .collect()
     }
 
-    /// `image-js masking::flatten` (before): weights in an array.
+    /// `image-engine masking::flatten` (before): weights in an array.
     fn old_array_weights(p: [Pt; 4], n: u32) -> Vec<Pt> {
         let [a, b, c, d] = p.map(|q| [q.0, q.1]);
         (1..=n)

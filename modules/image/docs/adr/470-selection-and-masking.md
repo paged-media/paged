@@ -4,7 +4,7 @@
   the one undo list) and [ADR 465](465-cpu-twins-for-region-filters.md) (one more shipped CPU
   twin).
 - **Scope:** `image-kernels/src/families/select.rs` (`select.color_range`),
-  `image-js/src/{selection,masking,refine,focus,magnetic}.rs`, `image-js/src/layers/masking_ops.rs`,
+  `image-engine/src/{selection,masking,refine,focus,magnetic}.rs`, `image-engine/src/layers/masking_ops.rs`,
   the layer manifest's trailing masking block (`layers_persist.rs`), the selection and masking
   wasm doors (`lib.rs`), `glue/src/{masking-engine,masking-session,masking-contrib,magnetic-tool}.ts`,
   `glue/src/panels/sections/masking-section.tsx`, the Photoshop probe `selection.jsx` and its replay

@@ -22,7 +22,7 @@
 //! [`RawTarget`] is its sink mirror: an `ImageTarget` that assembles the
 //! `to_encoder` strips into one tightly packed pixel buffer — the
 //! structured-readback path for consumers that want PIXELS, not a
-//! container (the image-js M4 ingest slice hands these to the C-1 image
+//! container (the image-engine M4 ingest slice hands these to the C-1 image
 //! scene item).
 
 use image_core::{PixelFormat, Region, TileSliceMut, TileSliceRef};

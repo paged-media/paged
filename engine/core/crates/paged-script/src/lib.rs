@@ -60,7 +60,7 @@ use paged_canvas::channel::{CollectionName, Mutation};
 pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
 
 mod actions;
-pub use actions::clear_actions;
+pub use actions::{clear_actions, provide_actions};
 mod budget;
 mod documents;
 mod embed;

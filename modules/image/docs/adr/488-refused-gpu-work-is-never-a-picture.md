@@ -2,7 +2,7 @@
 
 - **Status:** Accepted 2026-12-23.
 - **Scope:** `image-gpu/src/device.rs` (`GpuContext::validated`), `image-gpu/src/lib.rs`
-  (`GpuError::Invalid`), `image-js/src/layers.rs` (the fold), `image-js/src/lib.rs`
+  (`GpuError::Invalid`), `image-engine/src/layers.rs` (the fold), `image-js/src/lib.rs`
   (`kernel_sources`), `glue/browser/` (`bun run test:browser`), `.github/workflows/image-ci.yml`;
   and `style.colorize` in the engine crate `paged-kernels`. Amends
   [ADR 450](450-gpu-only-kernels.md) and [ADR 480](480-tiles-past-the-device-and-the-cpu-fold.md).

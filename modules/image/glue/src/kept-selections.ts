@@ -11,10 +11,7 @@
 // keeping the old one for an undo, and a revision it was not carried to
 // answers that the image changed since.
 
-import {
-  coverageAfterCanvasOp,
-  type CanvasOp,
-} from "./object-model/canvas-ops";
+import type { Coverage, ObjectEngine } from "./object-engine";
 
 export interface KeptSelection {
   record: string | null;
@@ -55,11 +52,14 @@ export interface KeptSelections {
     frameId: string,
     from: string | null,
     to: string,
-    ops: readonly CanvasOp[],
+    ops: readonly string[],
   ): void;
 }
 
-export function createKeptSelections(): KeptSelections {
+export function createKeptSelections(
+  /** What a canvas operation makes of a selection. */
+  after: ObjectEngine["selectionAfter"],
+): KeptSelections {
   const frames = new Map<string, KeptSelection[]>();
   return {
     keep(frameId, selection) {
@@ -85,10 +85,10 @@ export function createKeptSelections(): KeptSelections {
       const kept = frames.get(frameId);
       const base = kept ? keptOn(kept, from) : null;
       if (!kept || !base) return;
-      let next: Omit<KeptSelection, "record"> | null = base;
+      let next: Coverage | null = base;
       for (const op of ops) {
         if (!next) break;
-        next = coverageAfterCanvasOp(next, op);
+        next = after(op, next);
       }
       if (!next) return;
       kept.push({ ...next, record: to });

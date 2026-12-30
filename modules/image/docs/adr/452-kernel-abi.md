@@ -79,7 +79,7 @@ unchanged and still sizes `in0` at the output dimensions (`image-gpu/src/execute
 the Gaussian pair are dispatched only through the expanding path (`image-kernels/src/abi.rs:106-108`). Engine A passes every apply
 node, whatever its class, to `execute_tile_once` with the output tile's width and height (`image-pipeline/src/schedule.rs:299-307`),
 which creates the input texture at those dimensions (`image-gpu/src/execute.rs:262-275`), and the adjustment chain builds both
-Gaussian passes as Engine A nodes (`image-js/src/ingest.rs:1073-1083`). `image-kernels/src/lib.rs:97-99` documents `inputs: 0` for
+Gaussian passes as Engine A nodes (`image-engine/src/ingest.rs:1073-1083`). `image-kernels/src/lib.rs:97-99` documents `inputs: 0` for
 generators; no generator declares zero inputs.
 
 ## Related

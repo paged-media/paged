@@ -260,7 +260,7 @@ enum Checked {
 }
 
 /// `objects.batch(ops)`: all of them or none, one undo step.
-fn batch(doc: &mut DocSession, ops: &[Value]) -> Answer<Value> {
+pub(super) fn batch(doc: &mut DocSession, ops: &[Value]) -> Answer<Value> {
     let is_module_command = |op: &Value| {
         op["op"] == "invoke" && !command_of(op).is_some_and(|(id, _)| core::is_command(&id))
     };
@@ -382,6 +382,7 @@ fn check(
                 kind: name.to_string(),
                 handle: Some(text("handle").to_string()).filter(|h| !h.is_empty()),
                 props,
+                within: op["within"].as_str().map(str::to_string),
             };
             Ok(Checked::Module(module, create))
         }

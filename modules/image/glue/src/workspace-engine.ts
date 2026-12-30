@@ -2,7 +2,7 @@
 // image's ruler guides, the Count tool's marks and groups, the Note
 // tool's annotations and the Slice tool's rectangles, and the PSD
 // grid-and-guides resource (id 1032). Every verb is one undo step on the
-// image's own list (image-js/src/workspace.rs, layers/workspace_ops.rs).
+// image's own list (image-engine/src/workspace.rs, layers/workspace_ops.rs).
 // `ImageEngine` / `ImageWasmModule` extend these interfaces and
 // `wrapEngine` spreads `workspaceEngine` in.
 

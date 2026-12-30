@@ -42,8 +42,8 @@
 use std::path::PathBuf;
 
 use image_conformance::psd_corpus::{compare_rgba8, merged_data, MergedData, Reference};
-use image_js::layers::LayerStack;
-use image_js::psd_vector_mask::rasterize;
+use image_engine::layers::LayerStack;
+use image_engine::psd_vector_mask::rasterize;
 use image_psd::PsdFile;
 
 fn dir() -> PathBuf {

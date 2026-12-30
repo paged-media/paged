@@ -1305,10 +1305,10 @@
     },
     {
       "file": "modules/image/glue/src/object-model/contribute.ts",
-      "in": "nativeHandlers",
-      "count": 5,
+      "in": "runTargeted",
+      "count": 1,
       "kind": "ui",
-      "why": "one layer, mask, smart object or adjustment through the module's object model"
+      "why": "sends the operations the module's engine answers for the command (image ADR 497)"
     },
     {
       "file": "modules/image/glue/src/object-model/template-fields.ts",
@@ -1320,10 +1320,8 @@
     {
       "file": "modules/image/glue/src/session-store.ts",
       "in": "commitRevision",
-      "kind": "core",
-      "function": "paged.commitImageEdit",
-      "missing": true,
-      "why": "the baked pixels and the marker that names the stored session"
+      "kind": "ui",
+      "why": "the open image's pixels and label in one step; the image engine makes the record and the label (`storeSession`), on every surface"
     },
     {
       "file": "modules/publish/packages/pdf-bundle/src/vectors/place-page.ts",

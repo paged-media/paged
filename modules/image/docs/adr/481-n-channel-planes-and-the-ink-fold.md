@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-10-29 (WP5.13, second part; amends 455, 478 and 479; the
   `paged-pixel` PixelFormat amendment 1, interface version 2).
 - **Scope:** `paged-pixel`'s `ChannelLayout` (`Lab`, `LabA`, `Planes`, `PIXEL_FORMAT_VERSION`),
-  `image-js/src/planes.rs` (ink planes), `layers/fold/ink.rs` (the ink fold), `LayerExt::inks`
+  `image-engine/src/planes.rs` (ink planes), `layers/fold/ink.rs` (the ink fold), `LayerExt::inks`
   and `LayerStack::{attach_inks, adopt_mode, ink_fold_declines}`, the ink carry in
   `edit_active`, `psd_write.rs` (the layered save in the document's mode and depth),
   `color_mode.rs` (`DocMode::of_psd`, `ModeTransform::rgb_of`), `paged_color::cms::
@@ -83,7 +83,7 @@ blended square Photoshop blends in L*a*b* and the stack in RGB: 10 ΔE under a 7
 ## Evidence
 
 - `paged-pixel` `format.rs`: the layouts' counts and planes; the codecs refuse them.
-- `image-js` `saveback.rs`: a converted document saved in Gray, Lab and 16-bit RGB — header,
+- `image-engine` `saveback.rs`: a converted document saved in Gray, Lab and 16-bit RGB — header,
   channel ids, samples, profile; the refusals.
 - `image-conformance/tests/it/psd_cmyk_photoshop.rs`: the ink fold per `blend-modes` tile and on
   `normal-stack`, against Photoshop's merged CMYK through our transform.

@@ -32,7 +32,7 @@
 //! Color Range is replayed through the `select.color_range` CPU twin on
 //! the 16-bit stimulus; with a GPU adapter the kernel itself is held to
 //! the twin on the same stimulus (`gpu_kernel_agrees_with_its_twin`).
-//! Grow / Similar replay `image_js::selection::grow_coverage` on the
+//! Grow / Similar replay `image_engine::selection::grow_coverage` on the
 //! stimulus quantised to 8 bits, the engine's working depth.
 
 use std::path::PathBuf;
@@ -237,7 +237,7 @@ fn ours(c: &Json, w: usize, stim: &[[f32; 3]]) -> Vec<f32> {
         .and_then(Json::as_u64)
         .expect("tolerance") as u8;
     let contiguous = p.get("op").and_then(Json::as_str) == Some("grow");
-    let g = image_js::selection::grow_coverage(&rect, &rgba, tol, contiguous).expect("grown");
+    let g = image_engine::selection::grow_coverage(&rect, &rgba, tol, contiguous).expect("grown");
     g.data().iter().map(|&v| f32::from(v) / 255.0).collect()
 }
 

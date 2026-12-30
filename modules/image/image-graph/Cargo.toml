@@ -14,7 +14,12 @@ workspace = true
 [dependencies]
 image-core = { workspace = true }
 image-kernels = { path = "../image-kernels" }
-image-gpu = { path = "../image-gpu" }
-image-pipeline = { path = "../image-pipeline" }
+image-gpu = { path = "../image-gpu", default-features = false }
+image-pipeline = { path = "../image-pipeline", default-features = false }
 half = { workspace = true }
 thiserror = { workspace = true }
+
+[features]
+default = ["device"]
+# The kernels on a GPU (image ADR 496).
+device = ["image-gpu/device", "image-pipeline/device"]

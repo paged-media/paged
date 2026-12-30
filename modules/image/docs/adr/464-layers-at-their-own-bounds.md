@@ -1,8 +1,8 @@
 # ADR 464 — Layers live at their own bounds
 
 - **Status:** Accepted, 2026-10-05.
-- **Scope:** `image-js/src/pixels.rs`, `image-js/src/layers.rs` and `layers/fold.rs` (the stack and
-  its fold), `image-js/src/layers_persist.rs`, `image-psd/src/layer_pixels.rs` (the import plates)
+- **Scope:** `image-engine/src/pixels.rs`, `image-engine/src/layers.rs` and `layers/fold.rs` (the stack and
+  its fold), `image-engine/src/layers_persist.rs`, `image-psd/src/layer_pixels.rs` (the import plates)
 
 ## Context
 

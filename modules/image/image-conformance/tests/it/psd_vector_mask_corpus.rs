@@ -22,7 +22,7 @@
 //! layer's mask channel −2, flagged "rendered from other data". That
 //! cache is the exact answer to "what does Photoshop draw for these
 //! paths", so every one of them is an oracle case for
-//! `image_js::psd_vector_mask` — independent of colour mode, which is
+//! `image_engine::psd_vector_mask` — independent of colour mode, which is
 //! why this lane reads CMYK files the composite oracle cannot.
 //!
 //! Skipped: masks with density/feather parameters (the cache holds the
@@ -36,7 +36,7 @@
 //! ```
 
 use image_conformance::psd_corpus::{corpus_root, psds_by_magic};
-use image_js::psd_vector_mask::rasterize;
+use image_engine::psd_vector_mask::rasterize;
 use image_psd::vector_mask::{FillRule, PathOp};
 use image_psd::PsdFile;
 

@@ -97,16 +97,33 @@ pub struct RunResult {
 }
 
 /// Actions by id, and the results of the chains run.
-#[derive(Default)]
 pub struct Registry {
     actions: BTreeMap<String, Arc<dyn Action>>,
     cache: BTreeMap<String, ActionValue>,
     order: VecDeque<String>,
+    entries: usize,
+}
+
+impl Default for Registry {
+    fn default() -> Registry {
+        Registry::caching(CACHE_ENTRIES)
+    }
 }
 
 impl Registry {
     pub fn new() -> Registry {
         Registry::default()
+    }
+
+    /// A registry that keeps the last `entries` results: a host that runs
+    /// pictures by the thousand holds a few, not [`CACHE_ENTRIES`] of them.
+    pub fn caching(entries: usize) -> Registry {
+        Registry {
+            actions: BTreeMap::new(),
+            cache: BTreeMap::new(),
+            order: VecDeque::new(),
+            entries,
+        }
     }
 
     pub fn register(&mut self, action: Arc<dyn Action>) -> Result<(), ActionError> {
@@ -230,7 +247,7 @@ impl Registry {
         }
         self.cache.insert(key.clone(), value.clone());
         self.touch(&key);
-        while self.order.len() > CACHE_ENTRIES {
+        while self.order.len() > self.entries {
             if let Some(old) = self.order.pop_front() {
                 self.cache.remove(&old);
             }

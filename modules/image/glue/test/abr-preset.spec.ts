@@ -1,7 +1,7 @@
 // The `.abr` preset → brush mapping (src/abr-preset.ts): every dynamics
 // group the reader projects lands on the brush engine's settings, and
 // everything it cannot apply is NAMED in `unapplied` rather than dropped.
-// The JSON shape is the reader's (`image-js/src/brushes.rs`
+// The JSON shape is the reader's (`image-engine/src/brushes.rs`
 // `dynamics_json`, whose own tests write a preset with the `.abr` writer
 // and read it back); here it is fed literally so the mapping is tested on
 // its own.

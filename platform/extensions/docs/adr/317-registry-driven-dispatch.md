@@ -68,7 +68,7 @@ plugin-publish have no registry.
   `plugin-image: image-conformance/tests/it/registry_drift.rs:83-120`, `:38-41`,
   `plugin-image: .github/workflows/ci.yml:60-61` — the set equality tests; why no YAML
   crate; the test step
-- `plugin-image: image-js/src/lib.rs:1724`, `plugin-image: image-js/src/stroke.rs:141-150`,
+- `plugin-image: image-js/src/lib.rs:1724`, `plugin-image: image-engine/src/stroke.rs:141-150`,
   `plugin-image: image-js/src/lib.rs:70-72` — kernels named by Rust path or taken from a
   family list; the one use of `registry()` outside `image-kernels` and the tests, a count
 - `plugin-sheets: CLAUDE.md:95-102`, `plugin-data: CLAUDE.md:110-117`,

@@ -35,11 +35,11 @@
 use std::sync::Arc;
 
 use image_core::Region;
+use image_engine::ingest::AdjustParams;
+use image_engine::layers::LayerStack;
+use image_engine::pixels::Pixels;
 use image_gpu::coverage::SelectionCoverage;
 use image_gpu::{execute_tile_once, GpuContext, TileInput};
-use image_js::ingest::AdjustParams;
-use image_js::layers::LayerStack;
-use image_js::pixels::Pixels;
 use image_kernels::families::cast::{CastUnpremultiplyParams, CAST_UNPREMULTIPLY};
 use proptest::prelude::*;
 
@@ -299,7 +299,7 @@ fn stroke(
             }
         }
         painted = Arc::from(px.clone());
-        let over = image_js::pixels::Pixels::from_rgba8(Arc::clone(&painted));
+        let over = image_engine::pixels::Pixels::from_rgba8(Arc::clone(&painted));
         let got = pollster::block_on(s.composite(Some(ctx), Some(&over)));
         let want = pollster::block_on(s.composite_reference(Some(ctx), Some(&over)));
         match (got, want) {

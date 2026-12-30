@@ -3,8 +3,8 @@
 - **Status:** Accepted 2026-12-23. Amends [ADR 462](462-sessions-persist-in-parts.md) and
   [ADR 481](481-n-channel-planes-and-the-ink-fold.md).
 - **Scope:** `glue/src/session.ts` (`commitNow`), `glue/src/object-model/pgil.ts`,
-  `image-js/src/{export,ingest,planes,layers_persist,readouts}.rs`,
-  `image-js/src/layers/fold/ink.rs`.
+  `image-engine/src/{export,ingest,planes,layers_persist,readouts}.rs`,
+  `image-engine/src/layers/fold/ink.rs`.
 
 ## Context
 

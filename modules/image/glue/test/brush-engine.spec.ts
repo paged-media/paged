@@ -4,7 +4,7 @@
 // real image-js wasm in Node, through the fake editor.
 //
 // Painted pixels are not here: every dab is a WGSL dispatch and Node has
-// no navigator.gpu. The device proofs are image-js/tests/it/brush_engine.rs
+// no navigator.gpu. The device proofs are image-engine/tests/it/brush_engine.rs
 // (and the Photoshop replay, brush_photoshop.rs). What IS here: what each
 // tool and command hands the engine, and what the CPU-side doors (Define
 // Brush Preset, the .abr reader and writer) produce.

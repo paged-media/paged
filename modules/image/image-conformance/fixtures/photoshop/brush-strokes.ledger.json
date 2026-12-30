@@ -1,5 +1,5 @@
 {
-  "about": "Photoshop brush oracle (probes/brush-strokes.jsx): every recorded case, classified, with our measured distance. Coverage is 0..1; px are image pixels. Regenerate with PAGED_PHOTOSHOP_LEDGER=write (image-js tests/it/brush_photoshop.rs).",
+  "about": "Photoshop brush oracle (probes/brush-strokes.jsx): every recorded case, classified, with our measured distance. Coverage is 0..1; px are image pixels. Regenerate with PAGED_PHOTOSHOP_LEDGER=write (image-engine tests/it/brush_photoshop.rs).",
   "summary": {"agreement": 5, "convention": 15},
   "cases": {
     "round-d40-h0-single": {"class": "convention", "max_coverage": 0.1337, "placement_px": 0.002, "mean_coverage": 0.0519, "mass_ps": 549.1, "mass_ours": 377.1, "note": "Photoshop's soft falloff is a Gaussian-like bell that reaches PAST the nominal radius (hardness 0: half coverage at ~0.55 R, 9 % at R, ~2 % at 1.25 R); the engine's tip is a hardness plateau plus a smoothstep that ends exactly AT R. Same centre, same size class, a different curve: recorded, not copied."},

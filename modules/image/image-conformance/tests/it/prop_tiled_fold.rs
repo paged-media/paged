@@ -40,13 +40,13 @@ use std::sync::{Arc, OnceLock};
 
 use half::f16;
 use image_core::Region;
+use image_engine::fill::GradientKind;
+use image_engine::ingest::AdjustParams;
+use image_engine::layers::{ColorStop, FillSource, GradientFill, LayerStack, PatternFill};
+use image_engine::pixels::Pixels;
+use image_engine::region_filter::{with_f16_store, F16Store};
 use image_gpu::coverage::SelectionCoverage;
 use image_gpu::GpuContext;
-use image_js::fill::GradientKind;
-use image_js::ingest::AdjustParams;
-use image_js::layers::{ColorStop, FillSource, GradientFill, LayerStack, PatternFill};
-use image_js::pixels::Pixels;
-use image_js::region_filter::{with_f16_store, F16Store};
 use image_kernels::families::arithmetic::{MathMulConstParams, MATH_MUL_CONST};
 use image_psd::effects::{
     Bevel, BlendMode, ColorFill, Glow, GlowTechnique, GradientOverlay, LayerStyle,
@@ -480,14 +480,14 @@ fn a_small_edit_refolds_only_the_tiles_it_touches__feat__image_io_depth_color_mo
     let mut s = build(w, h, &[LayerGen::Pixel { seed: 3, alpha: 1 }]);
     s.set_fold_tile(Some(32));
     pollster::block_on(s.composite(Some(ctx), None)).expect("first");
-    let (_, e, _) = image_js::counters::measure(|| {
+    let (_, e, _) = image_engine::counters::measure(|| {
         pollster::block_on(s.composite(Some(ctx), None)).expect("again")
     });
     assert_eq!(e.fold_tiles, 0, "an unchanged stack hands its result back");
     // A dab inside one tile, away from its edges: one tile (no halo here).
     dab(&mut s, 8 * w / 7 * 7 + 40, w, h);
     let (out, e, _) =
-        image_js::counters::measure(|| pollster::block_on(s.composite(Some(ctx), None)));
+        image_engine::counters::measure(|| pollster::block_on(s.composite(Some(ctx), None)));
     out.expect("after the dab");
     assert!(
         (1..=2).contains(&e.fold_tiles),
@@ -652,13 +652,13 @@ fn cpu_apply(s: &mut LayerStack, e: &CpuEdit, w: u32, h: u32) {
         CpuEdit::Knockout(k, deep) => s.set_knockout(
             i(*k),
             if *deep {
-                image_js::layers::Knockout::Deep
+                image_engine::layers::Knockout::Deep
             } else {
-                image_js::layers::Knockout::Shallow
+                image_engine::layers::Knockout::Shallow
             },
         ),
         CpuEdit::BlendIf(k, lo) => {
-            let mut b = image_js::layers::BlendIf::default();
+            let mut b = image_engine::layers::BlendIf::default();
             b.channels[0].this = [*lo, *lo + 60, 255, 255];
             b.channels[0].under = [0, 0, 200 - *lo, 250 - *lo];
             s.set_blend_if(i(*k), Some(b))

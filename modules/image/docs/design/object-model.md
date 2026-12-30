@@ -4,7 +4,7 @@
 object-model contract (ADR 323, `contribute.objectModel` /
 `host.objects`). Code: `glue/src/object-model/`. Tests:
 `glue/test/object-model.spec.ts`, `glue/test/object-model-manifest.spec.ts`,
-`image-js/tests/it/object_schema.rs`.
+`image-engine/tests/it/object_schema.rs`.
 
 **Problem.** An image frame's layer stack lived in the engine's single
 layer slot and the image panel. A data binding, a script, the Node CLI or
@@ -31,7 +31,7 @@ selects by name, for example
 
 ### The generated adjustment schema
 
-`image-js/tests/it/object_schema.rs` writes
+`image-engine/tests/it/object_schema.rs` writes
 `glue/src/object-model/generated/image-schema.json` from two sources:
 
 - the kernels' `ParamsLayout`, through `image_kernels::lookup`;
@@ -56,11 +56,11 @@ artifact's source hash does not change.
 
 ## Reading and writing without the engine's layer slot or a GPU
 
-The stack is read and written as the stored manifest. `pgil.ts` is a
-TypeScript codec of the engine's `PGIL` format (`layers_persist.rs`). It
-re-encodes a real engine export byte for byte, which the spec proves
-against the committed wasm. The engine is used only for its CPU codec:
-decoding the placed image or a replacement, and encoding the bake.
+A frame's image is read and written by the engine's `object` module (image
+ADR 497): `Frame::open` takes the placed picture, the frame's label and the
+document's parts, `read` answers a path, and `plan` carries out a batch on a
+copy of the layers and answers what to store. The bundle reaches it through
+`object-engine.ts`, the native host directly (engine ADR 1571).
 
 **Writes** use the session store's label-hash pattern (ADR 462). The
 content-addressed parts come first: the manifest, the buffers and a record
@@ -87,19 +87,18 @@ one undo step, and redo still lands on a revision whose parts exist.
   `smartObject.source` are `heavy`: `getAll` reads them only with
   `{ content: true }`.
 
-**The bake.** Compositing is a GPU kernel fold. (Since image ADR 480 the engine
-also folds on the CPU twins where no device exists; the object model's bake has
-not moved to it yet.)
+**The picture.** Every write composes it in the same batch, on the CPU fold
+(image ADR 480), and places it with `replaceImageBytes` when it changed.
 
-- A stack whose composite is the identity is baked in the same batch with
-  `replaceImageBytes`. That covers nothing visible and a single plain
-  visible 8-bit layer.
-- Any other stack is stored with `pending: true`, and the frame keeps its
-  previous image.
-- A smart object whose source was replaced is stored with
-  `pendingRender`.
-- When a GPU realm opens the frame, the interactive session finishes both:
-  it re-renders, re-composites, and commits on exit.
+- The native build also runs the direct adjustments (Gradient Map, Selective
+  Color, Color Lookup) and fill layers from their scalar twins. The browser
+  build asks for a device for those and refuses without one.
+- A Develop layer and a layer in Dissolve need a device everywhere. A smart
+  object with smart filters is drawn again only in the open session. Such a
+  write is refused with the reason, and nothing is stored.
+- A document of an earlier version may still hold a revision stored with
+  `pending: true`: its frame shows the picture before it, and the editor
+  finishes it when the frame opens there.
 
 ## Typed commands
 

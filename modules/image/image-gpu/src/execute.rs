@@ -38,14 +38,9 @@ use std::task::{Context, Poll, Waker};
 
 use image_kernels::{abi, KernelDef};
 
-use crate::resident::{check_texels, Resident};
-use crate::{GpuContext, GpuError, KernelPipeline};
-
-/// One input tile: rgba16float texel bytes (8 bytes/px, tightly packed
-/// rows).
-pub struct TileInput<'a> {
-    pub f16_bytes: &'a [u8],
-}
+use crate::resident::Resident;
+use crate::types::check_texels;
+use crate::{GpuContext, GpuError, KernelPipeline, SizedInput, TileInput};
 
 const BYTES_PER_PIXEL: u32 = 8; // rgba16float
 
@@ -146,13 +141,6 @@ pub async fn execute_windowed_once_async(
     record_common(ctx, &pipeline, &[&in_view], def, params, mask, out_w, out_h)?
         .finish_async(ctx)
         .await
-}
-
-/// One input of a GATHER dispatch: rgba16float texels at their OWN size.
-pub struct SizedInput<'a> {
-    pub f16_bytes: &'a [u8],
-    pub w: u32,
-    pub h: u32,
 }
 
 /// Execute a `module: true` kernel whose inputs each have their own size

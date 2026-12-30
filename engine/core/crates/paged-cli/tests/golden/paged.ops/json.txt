@@ -16,6 +16,1752 @@ not invokable: [
   },
   {
     "invokable": false,
+    "op": "media.paged.image.command.adjustSelected",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.alignBottom",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.alignHCenter",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.alignLeft",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.alignRight",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.alignTop",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.alignVCenter",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.applyToFile",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.autoEnhance",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.average",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.backToFrame",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.bakeAdjustToLayer",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.blendingOptions",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.channelToSelection",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.claimTiles",
+    "owner": "media.paged.image",
+    "reason": "it draws the picture on the editor's canvas"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.clearCount",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.clearGuides",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.clearLayerStyle",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.clearNotes",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.clearRuler",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.clearSlices",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.colorRange",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.colorize",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.commitCrop",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.commitImage",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.commitPerspectiveCrop",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.contentAwareFill",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.contentAwareFillWorkspace",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.contentAwareScale",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.convertForSmartFilters",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.copyLayerStyle",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.curvesTarget",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.defineBrushPreset",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.definePattern",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.desaturate",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.deselect",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.distributeHorizontal",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.distributeVertical",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.equalize",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.exportAs",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.exportBrushPresetsAbr",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.exportBrushPresetsJson",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.exportSlices",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.facet",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.featherSelection",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.fillForeground",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.fillNoise",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.fillPath",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.fillPattern",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.fillSelection",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterAccentedEdges",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterAddNoise",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterAngledStrokes",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterBasRelief",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterBoxBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterChalkCharcoal",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterCharcoal",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterChrome",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterClouds",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterColorHalftone",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterColoredPencil",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterConteCrayon",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterCraquelure",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterCrosshatch",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterCrystallize",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterCutout",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDarkStrokes",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDespeckle",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDevelop",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDifferenceClouds",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDiffuseGlow",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDisplace",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDryBrush",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterDustScratches",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterEmboss",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterExtrude",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterFibers",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterFieldBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterFilmGrain",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterFindEdges",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterFresco",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGallery",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGaussianBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGlass",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGlowingEdges",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGradientMap",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGrain",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterGraphicPen",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterHalftone",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterHdrToning",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterHighPass",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterInkOutlines",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterIrisBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterLensBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterLensFlare",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterLightingEffects",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterLiquify",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMatchColor",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMaximum",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMedian",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMezzotint",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMinimum",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMosaic",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMosaicTiles",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterMotionBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterNeonGlow",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterNotePaper",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterOceanRipple",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterOffset",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPaintDaubs",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPaletteKnife",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPatchwork",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPathBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPhotocopy",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPlaster",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPlasticWrap",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPointillize",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPolarCoordinates",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterPosterEdges",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterRadialBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterReduceNoise",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterReplaceColor",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterReticulation",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterRipple",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterRoughPastels",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSelectiveColour",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterShadowsHighlights",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterShear",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSmartSharpen",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSmudgeStick",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSpatter",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSpinBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSponge",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSprayedStrokes",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterStainedGlass",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterStamp",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSumiE",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterSurfaceBlur",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterTexturizer",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterTiles",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterTiltShift",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterTornEdges",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterTraceContour",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterUnderpainting",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterWaterPaper",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterWatercolor",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterWind",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.filterZigzag",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.flattenImage",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.focusArea",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.freeTransform",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.gamutWarning",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.generateImage",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.generativeExpand",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.generativeFill",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.globalLight",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.grow",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.historyOptions",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.imageSize",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.importBrushPresets",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.invertSelection",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.jpegArtifacts",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleBevel",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleColorOverlay",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleDropShadow",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleGradientOverlay",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleInnerGlow",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleInnerShadow",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleOuterGlow",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStylePatternOverlay",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleSatin",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerStyleStroke",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerViaCopy",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.layerViaCut",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.linkLayers",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.loadBrushLibrary",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.loadSelection",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.makeWorkPath",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.maximum",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.median",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.mergeDown",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.mergeGroup",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.mergeVisible",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.minimum",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeBits16",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeBits32",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeBits8",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeCmyk",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeGray",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeIndexed",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeLab",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeMultichannel",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.modeRgb",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentBlackWhite",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentBrightnessContrast",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentChannelMixer",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentColorBalance",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentColorLookup",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentCurves",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentDevelop",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentExposure",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentGradientMap",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentHueSaturation",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentInvert",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentLevels",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentPhotoFilter",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentPosterize",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentSelectiveColor",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentThreshold",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newAdjustmentVibrance",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newCountGroup",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newFillGradient",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newFillPattern",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newFillSolid",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newGuide",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newImage",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newLayerComp",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.newSnapshot",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.openBrushPresets",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.openBrushSettings",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.openCloneSource",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.openImage",
+    "owner": "media.paged.image",
+    "reason": "it opens the image editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.paintTextIntoLayer",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.pasteLayerStyle",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.pathToSelection",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.placeLayersAsFrames",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.presetManager",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.proofColors",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.proofSetupCmyk",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.proofSetupGray",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.puppetWarp",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.quickMask",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rasterizeLayer",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rasterizeType",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.redo",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.removeBackground",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.removeHq",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rotateArbitrary",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rulerUnitCm",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rulerUnitIn",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rulerUnitMm",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.rulerUnitPx",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.saveSelection",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.saveToFile",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.saveWorkPath",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.scaleEffects",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.selectAll",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.selectAndMask",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.selectSky",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.selectSubject",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.selectionToPath",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.setType",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.shapeBlur",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.similar",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.skinSmoothing",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.skyReplacement",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.slicesFromGuides",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartCloseContents",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartEditContents",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartEmbed",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartExportContents",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartPlacePageItems",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartRelink",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartReplaceContents",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartSaveContents",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartTransform",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.smartUpdateLinked",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.solarize",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.stampVisible",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.straightenToRuler",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.strokePath",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.superZoom",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.toggleEffects",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.toggleGuides",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.toggleLockGuides",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.toggleLockTransparent",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.toggleSnapGuides",
+    "owner": "media.paged.image",
+    "reason": "it sets how the editor shows an image"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.transformDistort",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.transformPerspective",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.transformWarp",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.trim",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.undo",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.unlinkLayer",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskCurrentPath",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskDelete",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskHideAll",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskInvert",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskRasterize",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskRevealAll",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.vectorMaskToggle",
+    "owner": "media.paged.image",
+    "reason": "it acts on the image open in the editor, and none is open"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.image.command.warpText",
+    "owner": "media.paged.image",
+    "reason": "it asks in a dialog, for the image open in the editor"
+  },
+  {
+    "invokable": false,
     "op": "media.paged.publish.importIdml",
     "owner": "media.paged.publish",
     "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"

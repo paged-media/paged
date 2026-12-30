@@ -26,7 +26,7 @@
 
 use std::path::PathBuf;
 
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::PsdFile;
 
 fn fixtures() -> Vec<PathBuf> {

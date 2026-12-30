@@ -38,8 +38,8 @@
 use std::sync::Arc;
 
 use image_core::Region;
-use image_js::layers::LayerStack;
-use image_js::pixels::Pixels;
+use image_engine::layers::LayerStack;
+use image_engine::pixels::Pixels;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 

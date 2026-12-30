@@ -551,6 +551,7 @@ fn op(op: &Op) -> held::Op {
             kind,
             handle,
             props,
+            ..
         } => held::Op::Create {
             kind,
             handle,

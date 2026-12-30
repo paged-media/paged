@@ -59,31 +59,14 @@ use std::task::{Context, Poll, Waker};
 
 use image_kernels::{abi, KernelDef};
 
+use crate::types::{texture_bytes, ReadTicket, TexFormat};
 use crate::{GpuContext, GpuError};
-
-/// The two texel formats the ABI binds: rgba16float images and r16float
-/// masks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum TexFormat {
-    /// rgba16float — kernel inputs and outputs (8 bytes per texel).
-    Rgba16Float,
-    /// r16float — the `@group(2)` mask (2 bytes per texel).
-    R16Float,
-}
 
 impl TexFormat {
     fn wgpu(self) -> wgpu::TextureFormat {
         match self {
             TexFormat::Rgba16Float => wgpu::TextureFormat::Rgba16Float,
             TexFormat::R16Float => wgpu::TextureFormat::R16Float,
-        }
-    }
-
-    /// Bytes per texel.
-    pub fn bytes_per_texel(self) -> u32 {
-        match self {
-            TexFormat::Rgba16Float => 8,
-            TexFormat::R16Float => 2,
         }
     }
 
@@ -127,10 +110,6 @@ impl ScratchPool {
         self.idle_bytes += bytes;
         self.free.entry((w, h, format)).or_default().push(tex);
     }
-}
-
-fn texture_bytes(w: u32, h: u32, format: TexFormat) -> u64 {
-    w as u64 * h as u64 * format.bytes_per_texel() as u64
 }
 
 struct Inner {
@@ -222,33 +201,6 @@ fn wrap(
         format,
         pool,
     }))
-}
-
-/// Check that `bytes` holds at least the `w`×`h` tightly packed texels
-/// of `format` an upload into a `w`×`h` texture copies. A shorter slice
-/// is a wgpu validation error at `write_texture`: a panic natively, a
-/// console message and a texture of garbage on the web. Every lane that
-/// uploads caller bytes checks first and returns the mismatch as a
-/// typed error instead (GPU audit I-1).
-pub(crate) fn check_texels(
-    kernel: &'static str,
-    what: &str,
-    bytes: &[u8],
-    w: u32,
-    h: u32,
-    format: TexFormat,
-) -> Result<(), GpuError> {
-    let want = texture_bytes(w, h, format);
-    if bytes.len() as u64 >= want {
-        return Ok(());
-    }
-    Err(GpuError::Kernel {
-        kernel,
-        detail: format!(
-            "{what}: {} bytes for a {w}x{h} {format:?} upload of {want} bytes",
-            bytes.len()
-        ),
-    })
 }
 
 fn write_whole(ctx: &GpuContext, r: &Resident, bytes: &[u8]) {
@@ -372,11 +324,6 @@ pub struct GpuBatch<'c> {
     read_bytes: u64,
     recorded: bool,
 }
-
-/// A handle to one readback of a batch: index into
-/// [`GpuBatch::finish`]'s result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ReadTicket(pub usize);
 
 impl<'c> GpuBatch<'c> {
     pub fn new(ctx: &'c GpuContext) -> Self {

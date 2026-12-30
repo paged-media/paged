@@ -16,10 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! GPU execution layer (spec §9) — the ONLY execution layer. WGSL
-//! compute through wgpu: WebGPU in the browser (via the bundle realm,
-//! BREAKAGE I-07), Vulkan/Metal/DX12 natively, software adapter in CI.
-//! No CPU kernel path exists anywhere in production.
+//! The device the kernels run on (spec §9): WGSL compute through wgpu —
+//! WebGPU in the browser (via the bundle realm, BREAKAGE I-07),
+//! Vulkan/Metal/DX12 in the native tests, a software adapter in CI. Without
+//! the feature `device` there is none: the types stay, `GpuContext` cannot
+//! exist, and what runs without a device runs by the kernels' scalar twins
+//! (image ADR 496).
 //!
 //! M0 fan-out adds `pool` (rgba16float tile-slot arrays, LRU),
 //! `residency` (the three tiers; Tier 2 stubbed on I-03), and batched
@@ -30,14 +32,28 @@
 // Work counters (thread-local, always on) — what performance budgets
 // are written against.
 pub mod counters;
+// The plain data both builds share.
+mod types;
+// The device itself: everything that names `wgpu` (feature `device`, on by
+// default).
+#[cfg(feature = "device")]
 mod device;
+#[cfg(feature = "device")]
 mod dispatch;
+#[cfg(feature = "device")]
 mod execute;
+#[cfg(feature = "device")]
 mod pipeline;
+#[cfg(feature = "device")]
 mod pool;
+#[cfg(feature = "device")]
 mod residency;
 // Device-resident textures and the one-submit recording batch.
+#[cfg(feature = "device")]
 mod resident;
+// The build without a device (image ADR 496): the same names, no values.
+#[cfg(not(feature = "device"))]
+mod absent;
 // Multi-stage per-tile chains through one batch.
 pub mod chain;
 
@@ -89,29 +105,42 @@ pub mod distance;
 #[cfg(feature = "test-support")]
 pub mod test_support;
 
+#[cfg(not(feature = "device"))]
+pub use absent::{
+    execute_gather_once, execute_gather_once_async, execute_tile_once, execute_tile_once_async,
+    execute_windowed_once, execute_windowed_once_async, GpuBatch, GpuContext, Resident,
+};
 pub use counters::GpuCounters;
 pub use coverage::{CombineMode, SelectionCoverage};
 pub use dab::{
     plan_segment, BrushTip, Dab, PressureTarget, SampledTip, StrokeAccumulator, StrokeSample,
     StrokeWalk, TipCoverage,
 };
+#[cfg(feature = "device")]
 pub use device::GpuContext;
+#[cfg(feature = "device")]
 pub use dispatch::{BatchTile, DispatchBatch};
 pub use distance::{distance_transform, DistanceParams, MaskChannel};
+#[cfg(feature = "device")]
 pub use execute::{
     execute_gather_once, execute_gather_once_async, execute_tile_once, execute_tile_once_async,
-    execute_windowed_once, execute_windowed_once_async, SizedInput, TileInput,
+    execute_windowed_once, execute_windowed_once_async,
 };
+#[cfg(feature = "device")]
 pub use pipeline::KernelPipeline;
+#[cfg(feature = "device")]
 pub use pool::{PoolSlot, TexturePool};
 pub use reduce::{
     auto_enhance, histogram, histogram_rgba8, statistics, AutoEnhance, Histogram,
     RgbaLumaHistogram, Stats, AUTO_LEVELS_CLIP_HIGH, AUTO_LEVELS_CLIP_LOW,
 };
+#[cfg(feature = "device")]
 pub use residency::{Acquired, ResidencyManager, Tier, HEAP_TILE_BYTES};
-pub use resident::{GpuBatch, ReadTicket, Resident, TexFormat};
+#[cfg(feature = "device")]
+pub use resident::{GpuBatch, Resident};
 pub use selection::SelectionMask;
 pub use stroke::{composite_stroke_window, keep_alpha_window, PaintMode};
+pub use types::{ReadTicket, SizedInput, TexFormat, TileInput};
 
 #[derive(Debug, thiserror::Error)]
 pub enum GpuError {

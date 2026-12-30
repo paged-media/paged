@@ -428,7 +428,7 @@ pub struct Symmetry {
 }
 
 /// The options of the tools that paint through the stroke session
-/// beyond the brush (read by `image-js`'s stroke session; carried here
+/// beyond the brush (read by `image-engine`'s stroke session; carried here
 /// so one key list feeds one struct).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ToolOptions {

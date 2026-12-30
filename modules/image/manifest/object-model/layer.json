@@ -280,6 +280,14 @@
       "kind": "asset"
     },
     "heavy": true,
-    "summary": "Pixel replacement (Photoshop's pixel-replacement variable): a data: URL, or the address of a page item whose placed image supplies the pixels. Placed as is, centred. Reads the last source applied."
+    "summary": "Pixel replacement (Photoshop's pixel-replacement variable): an encoded image as bytes, base64 or a data: URL. Placed as is, centred. Reads the last source applied."
+  },
+  {
+    "path": "content",
+    "type": {
+      "kind": "bytes"
+    },
+    "heavy": true,
+    "summary": "The layer's pixels on the whole canvas. Reads a PNG; takes a PNG, a JPEG or a PSD."
   }
 ]

@@ -451,13 +451,15 @@ fn adjust_match_color_transfers_the_source_statistics__feat__image_editor_filter
             })
             .collect()
     };
-    let dst = image_js::adjust_readouts::color_stats(&to_rgba8(&win), W, H, None).expect("stats");
+    let dst =
+        image_engine::adjust_readouts::color_stats(&to_rgba8(&win), W, H, None).expect("stats");
     let src = [62.0, 18.0, -12.0, 12.0, 6.0, 9.0];
     let p = MatchColorParams::new(src, dst, 1.0, 1.0, 0.0);
     let moved: Vec<Px> = (0..W * H)
         .map(|i| match_ref(&win, W, H, i % W, i / W, &p))
         .collect();
-    let got = image_js::adjust_readouts::color_stats(&to_rgba8(&moved), W, H, None).expect("stats");
+    let got =
+        image_engine::adjust_readouts::color_stats(&to_rgba8(&moved), W, H, None).expect("stats");
     for i in 0..3 {
         assert!(
             (got[i] - src[i]).abs() < 2.0,

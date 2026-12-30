@@ -30,7 +30,7 @@ describe("[image.selection.select-and-mask] the Magnetic Lasso", () => {
     const { k } = await ingested();
     // At 100 % contrast no edge is strong enough to pull the wire, so on
     // this 4×2 image the outline follows the clicks (the edge-hugging
-    // wire is image-js magnetic.rs's own test).
+    // wire is image-engine magnetic.rs's own test).
     k.session.masking().setMagneticOptions({ width: 1, contrast: 100 });
     const g = gestures(k.toolTarget).tool(`${T}.magneticLasso`).settle();
     // Abandoned: two anchors, then Escape — nothing selected.

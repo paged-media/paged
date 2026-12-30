@@ -16,7 +16,7 @@ image-core = { workspace = true }
 image-kernels = { path = "../image-kernels" }
 # The selection feather's Gaussian (engine ADR 1013, amendment "Blur").
 paged-kernels = { workspace = true }
-wgpu = { workspace = true }
+wgpu = { workspace = true, optional = true }
 thiserror = { workspace = true }
 # T2 reductions (reduce.rs) decode rgba16float tile bytes on the CPU
 # (the M2 correctness path; M3 moves the reduce to a compute shader).
@@ -25,9 +25,14 @@ pollster = { workspace = true, optional = true }
 paged-test-resources = { workspace = true, optional = true }
 
 [features]
+default = ["device"]
+# The GPU itself. Off, the crate has the same names and no device (src/absent.rs,
+# image ADR 496): what the native `paged` links, whose results may not depend on
+# the machine's graphics.
+device = ["dep:wgpu"]
 # The shared test device (src/test_support.rs). Enabled ONLY from
 # dev-dependencies, so it never reaches the shipped wasm.
-test-support = ["dep:pollster", "dep:paged-test-resources"]
+test-support = ["device", "dep:pollster", "dep:paged-test-resources"]
 
 [dev-dependencies]
 pollster = { workspace = true }

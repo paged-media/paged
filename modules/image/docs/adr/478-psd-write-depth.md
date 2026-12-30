@@ -1,7 +1,7 @@
 # ADR 478 — The layered PSD save writes what it reads
 
 - **Status:** Accepted, 2026-10-28 (WP5.15).
-- **Scope:** the layered save (`image-js/src/psd_write.rs`, `psd_source.rs`), the adjustment
+- **Scope:** the layered save (`image-engine/src/psd_write.rs`, `psd_source.rs`), the adjustment
   model, the descriptor writer, the deep-document layer list and the 16-bit channel codec in
   `paged-psd` (`engine/core/crates/paged-psd/src/adjustment.rs`, `descriptor.rs`,
   `model/layers.rs`, `model/channel.rs`, `layer_list.rs`), the sRGB-to-ink helper in

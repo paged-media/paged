@@ -23,7 +23,7 @@
 
 use std::sync::Arc;
 
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::{LayerImport, LayerPlate};
 
 const W: u32 = 4;

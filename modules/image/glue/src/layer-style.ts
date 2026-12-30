@@ -20,7 +20,7 @@
 // form of `paged-psd`'s `LayerStyle` (camelCase fields, snake_case enum
 // values), Photoshop's defaults for each effect, the Styles presets, and
 // the small pure edits the Layer Style dialog makes. Everything here is
-// data; the engine draws it (`image-js` `layers::styles`).
+// data; the engine draws it (`image-engine` `layers::styles`).
 
 export type BlendModeName =
   | "normal"

@@ -180,10 +180,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: fmt
-        run: cargo fmt -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --check
+        run: cargo fmt -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --check
 
       - name: clippy
-        run: cargo clippy -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --all-targets -- -D warnings
+        run: cargo clippy -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --all-targets -- -D warnings
 
       # There is no adapter on ubuntu-latest, so this lane does NOT test the
       # GPU: its device tests print `unavailable: GPU adapter` and return,
@@ -198,7 +198,7 @@ jobs:
           set -o pipefail
           echo "PAGED_SKIP_LOG=$RUNNER_TEMP/paged-skips.tsv" >> "$GITHUB_ENV"
           PAGED_SKIP_LOG="$RUNNER_TEMP/paged-skips.tsv" \
-            cargo test -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance 2>&1 | tee "$RUNNER_TEMP/cargo-test.log"
+            cargo test -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance 2>&1 | tee "$RUNNER_TEMP/cargo-test.log"
       - name: lane report
         if: ${{ !cancelled() && steps.cargo_test.outcome != 'skipped' }}
         run: python3 ../../tooling/rust/skip-report.py --lane "image rust engine (no GPU)" --cargo-log "$RUNNER_TEMP/cargo-test.log"
@@ -213,8 +213,8 @@ jobs:
       - name: guard — image-kernels has no engine deps
         run: |
           if cargo tree -p image-kernels --edges normal \
-               | grep -E 'image-(pipeline|graph|gpu|cms|js)'; then
-            echo "::error::image-kernels reached an engine crate (pipeline/graph/gpu/cms/js)"
+               | grep -E 'image-(pipeline|graph|gpu|cms|engine|js)'; then
+            echo "::error::image-kernels reached an engine crate (pipeline/graph/gpu/cms/engine/js)"
             exit 1
           fi
 
@@ -239,6 +239,17 @@ jobs:
           if cargo tree -p image-js --target wasm32-unknown-unknown -e normal,features \
                | grep -E '(image|paged)-kernels feature "reference"'; then
             echo "::error::image-js wasm32 tree enables image-kernels/reference (TEST-ONLY)"
+            exit 1
+          fi
+
+      # Guard 2c (ADR 496): a native host takes the engine without a device,
+      # so no result depends on the computer and `paged` links no GPU stack.
+      - name: guard — the engine builds without a device, and paged links none
+        run: |
+          cargo check -p image-engine --no-default-features
+          if { cargo tree -p image-engine --no-default-features -e normal; cargo tree -p paged-cli -e normal; } \
+               | grep -E '(wgpu|naga)'; then
+            echo "::error::image-engine without \`device\`, or paged-cli, reaches wgpu"
             exit 1
           fi
 
@@ -357,7 +368,7 @@ jobs:
         id: cargo_test
         run: |
           set -o pipefail
-          cargo test -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/cargo-test.log"
+          cargo test -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/cargo-test.log"
       # A lane that executed nothing fails.
       - name: lane report
         if: ${{ !cancelled() && steps.cargo_test.outcome != 'skipped' }}
@@ -396,7 +407,7 @@ jobs:
         id: cargo_test
         run: |
           set -o pipefail
-          cargo test -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/cargo-test.log"
+          cargo test -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --no-fail-fast 2>&1 | tee "$RUNNER_TEMP/cargo-test.log"
       # A lane that executed nothing fails.
       - name: lane report
         if: ${{ !cancelled() && steps.cargo_test.outcome != 'skipped' }}

@@ -24,7 +24,7 @@
 //! Scope: 8- and 16-bit (reduced, reported) RGB[A] and Grayscale[+A]
 //! through [`PsdFile::composite_rgba8`]; 8- and 16-bit CMYK[+A] through
 //! [`PsdFile::composite_cmyk8`], which hands back INK (the conversion to
-//! RGB needs the file's ICC profile and a CMS, and lives in `image-js`).
+//! RGB needs the file's ICC profile and a CMS, and lives in `image-engine`).
 //! RAW (0) and RLE (1) compression, PSD and PSB count-table widths.
 //! 1/32-bit, Lab/Indexed/Bitmap/Duotone and ZIP-compressed composites
 //! answer [`PsdError::Unsupported`]. The PRESERVATION model is untouched: this is a pure
@@ -150,7 +150,7 @@ impl PsdFile {
                 return Err(PsdError::Unsupported(
                     "composite decode for color mode Cmyk to RGBA8 needs a colour \
                      transform: read the ink with `composite_cmyk8` and convert it \
-                     through the file's profile (image-js does)"
+                     through the file's profile (image-engine does)"
                         .into(),
                 ));
             }
@@ -217,7 +217,7 @@ impl PsdFile {
 
 /// A decoded CMYK merged composite: the INK, not a colour. Turning ink
 /// into RGB needs the file's ICC profile and a CMS, which this crate
-/// deliberately does not have (it is plain data); `image-js` converts.
+/// deliberately does not have (it is plain data); `image-engine` converts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompositeCmyk8 {
     pub width: u32,
@@ -226,7 +226,7 @@ pub struct CompositeCmyk8 {
     /// INK AMOUNTS: 0 = no ink (paper), 255 = 100 % ink. The file stores
     /// the inverse (see [`PsdFile::composite_cmyk8`]); this is already
     /// flipped, so it is the convention an ICC CMYK device profile and
-    /// `image-js`'s ink cast expect.
+    /// `image-engine`'s ink cast expect.
     pub cmyk: Vec<u8>,
     /// Straight transparency, one byte per pixel, when the document has
     /// it (the layer-count sign flag); `None` = opaque. The ink above is

@@ -23,7 +23,7 @@
 //! * MODES — the `colour-sweep` stimulus converted to CMYK (Coated
 //!   FOGRA39, the profile read from the PSD Photoshop wrote), Gray Gamma
 //!   2.2 and Lab and back to sRGB, at 16 and at 8 bits per channel:
-//!   [`image_js::color_mode::ModeTransform`] on the same stimulus against
+//!   [`image_engine::color_mode::ModeTransform`] on the same stimulus against
 //!   Photoshop's sRGB result, in 8-bit levels. [`MODES`] holds the stated
 //!   tolerances and the distances measured when they were set.
 //! * DEPTH — a Levels gamma of 2.2 on the `deep-ramp` stimulus (16384
@@ -38,8 +38,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use image_core::SampleDepth;
-use image_js::color_mode::{ColorMode, DocMode, ModeTransform};
-use image_js::pixels::Pixels;
+use image_engine::color_mode::{ColorMode, DocMode, ModeTransform};
+use image_engine::pixels::Pixels;
 use zune_core::bytestream::ZCursor;
 use zune_core::result::DecodingResult;
 use zune_png::PngDecoder;
@@ -265,15 +265,15 @@ fn a_16bit_levels_keeps_the_levels_photoshop_keeps__feat__image_io_depth_color_m
         return;
     };
     let (w, h, ramp) = png16("stimuli/deep-ramp.png");
-    let img = image_js::ingest::DecodedImage {
+    let img = image_engine::ingest::DecodedImage {
         width: w as u32,
         height: h as u32,
         rgba: pixels_of(&ramp, SampleDepth::U16),
-        display: image_js::display::DisplayTreatment::AssumedSrgb,
+        display: image_engine::display::DisplayTreatment::AssumedSrgb,
         depth_reduced: false,
     };
-    let params = image_js::ingest::AdjustParams {
-        levels: image_js::ingest::LevelsParams {
+    let params = image_engine::ingest::AdjustParams {
+        levels: image_engine::ingest::LevelsParams {
             in_black: 0.0,
             in_white: 1.0,
             gamma: 2.2,
@@ -282,8 +282,8 @@ fn a_16bit_levels_keeps_the_levels_photoshop_keeps__feat__image_io_depth_color_m
         },
         ..Default::default()
     };
-    let ours =
-        pollster::block_on(image_js::ingest::adjust_px(ctx, &img, &params, None)).expect("adjust");
+    let ours = pollster::block_on(image_engine::ingest::adjust_px(ctx, &img, &params, None))
+        .expect("adjust");
     let ours_rgb: Vec<[u16; 3]> = (0..ours.pixel_count())
         .map(|i| {
             [
@@ -333,7 +333,7 @@ fn a_16bit_levels_keeps_the_levels_photoshop_keeps__feat__image_io_depth_color_m
 /// layer's 16-bit samples back without narrowing them.
 #[test]
 fn a_16bit_psd_opens_and_saves_its_layers_at_16_bits__feat__image_io_depth_color_modes() {
-    use image_js::layers::LayerStack;
+    use image_engine::layers::LayerStack;
     use image_psd::PsdFile;
     let bytes = std::fs::read(dir().join("psd-containers/sixteen-bit.psd")).expect("fixture");
     let file = PsdFile::parse(&bytes).expect("parse");
@@ -376,7 +376,7 @@ fn a_16bit_psd_opens_and_saves_its_layers_at_16_bits__feat__image_io_depth_color
         .expect("edit");
     let mut out = file.clone();
     let n = w as usize * h as usize;
-    image_js::psd_write::psd_write_stack(&mut out, &stack, &vec![128u8; n * 4]).expect("save");
+    image_engine::psd_write::psd_write_stack(&mut out, &stack, &vec![128u8; n * 4]).expect("save");
     let back = PsdFile::parse(&out.write().expect("bytes")).expect("reparse");
     let again = back.layer_plates_rgba8().expect("layers");
     assert!(!again.depth_reduced);

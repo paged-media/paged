@@ -1189,7 +1189,7 @@
   oracle: none
   status: implemented
   provenance:
-    - "dodge/burn: darkroom exposure terms; the brush masks the effect by its coverage (image-js stroke.rs FILTER STROKE)"
+    - "dodge/burn: darkroom exposure terms; the brush masks the effect by its coverage (image-engine stroke.rs FILTER STROKE)"
     - "tonal-range weights are the quadratic Bernstein basis of Rec. 601 luma: shadows (1-y)^2, midtones 4y(1-y), highlights y^2"
     - "dodge c + k(1-c) and burn c(1-k): screen / multiply against a constant grey k = exposure * weight (standard compositing algebra)"
     - "sponge: linear saturation about the luma, y + (c-y)(1 +/- amount) (Haeberli, Matrix Operations for Image Processing, 1993)"
@@ -1950,7 +1950,7 @@
     - "the field is packed three texels per entry (split source centre, 2x2 patch transform, weight + colour bias) so rotation, scale and mirror adaptation and the colour bias vote on the device too; the split centre keeps whole-pixel precision past the f16 integer limit up to 8192 px"
     - "bilinear taps clamped to the source window; an entry with weight at or below min_weight does not vote, and a texel no entry reaches keeps the pixel already there"
   tests:
-    rust: ["image-js/src/patchmatch.rs", "image-conformance/tests/it/gpu_module_kernels.rs"]
+    rust: ["image-engine/src/patchmatch.rs", "image-conformance/tests/it/gpu_module_kernels.rs"]
 - id: conv.lens
   rust_path: families::conv::CONV_LENS
   state_row: image.kernel.family-t2

@@ -33,12 +33,11 @@
 // absent. Every write is one `host.objects` batch, so one undo step, and
 // lands through the object model's own planner (the label-hash commit).
 //
-// THE GRANT. A write moves this module's label (`document.metadata`) and,
-// when the new composite is the identity (one plain visible layer), places
-// the baked image (`image.replace`). Any other stack is stored PENDING:
-// the frame keeps its previous image until a GPU realm re-composites it.
-// The picture's read answers `pending` so a form, a CLI and a check can
-// say so instead of showing a stale frame as filled.
+// THE GRANT. A write moves this module's label (`document.metadata`) and
+// places the picture it composed (`image.replace`). A document of an earlier
+// version may hold a frame whose picture was never composed: the picture's
+// read answers `pending`, so a form, a CLI and a check can say so instead of
+// showing a stale frame as filled.
 
 import type {
   ObjectsSurface,
@@ -53,7 +52,7 @@ import {
   KIND_PREFIX,
   layerAddress,
   parseImageAddress,
-} from "./image-objects";
+} from "./kinds";
 
 type Ctx = { objects: ObjectsSurface };
 

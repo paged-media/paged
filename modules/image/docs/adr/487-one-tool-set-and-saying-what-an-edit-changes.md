@@ -86,7 +86,7 @@ ADR 1255, amendment of the same day):
    outside the selection is refused instead of spending an undo step on nothing.
 2. **Regions before the click.** `flood_region` answers the pixels a Paint bucket or Magic eraser
    click would take and `history_region` those a History brush could bring back, as bounds and
-   outlines in image pixels (`image-js/src/regions.rs`). Both only read: coverage the engine
+   outlines in image pixels (`image-engine/src/regions.rs`). Both only read: coverage the engine
    already works out for the edit, traced by `paths::trace`. A region longer than 1024 px is traced
    in cells, and the 48 largest outlines are kept, so a grainy picture stays readable. The glue asks
    when the pointer rests, and not above 24 megapixels.

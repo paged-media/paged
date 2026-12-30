@@ -20,7 +20,7 @@
 ## Context
 
 A layer style was drawn twice. paged.image drew Photoshop's layer styles with its own plan and
-kernel dispatches (`image-js` `layers/styles.rs` over the `style.*` kernels of `image-kernels`),
+kernel dispatches (`image-engine` `layers/styles.rs` over the `style.*` kernels of `image-kernels`),
 measured against Photoshop 27.10 by 66 recorded files (`image-conformance`'s `psd_layer_styles`:
 each file's composite against Photoshop's own, a recorded max and mean per file). The engine drew
 its effect stack (ADR 1008) with InDesign's parameters and falloffs, as display-list commands the

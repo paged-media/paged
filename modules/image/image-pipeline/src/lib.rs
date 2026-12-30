@@ -283,7 +283,7 @@ impl Pipeline {
     }
 
     /// [`Self::to_encoder`]'s ASYNC twin (see [`Self::to_buffer_async`]
-    /// for the lane rationale) — the image-js M4 ingest slice's readback:
+    /// for the lane rationale) — the image-engine M4 ingest slice's readback:
     /// decode → adjust → RGBA8 out, awaited in the bundle realm.
     pub async fn to_encoder_async(
         &mut self,

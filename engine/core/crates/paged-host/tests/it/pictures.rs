@@ -100,7 +100,7 @@ fn what_a_drawing_loses_is_a_notice() {
 }
 
 /// A document with one graphic frame, and its address.
-fn framed(app: &mut App) -> (DocHandle, String) {
+pub(super) fn framed(app: &mut App) -> (DocHandle, String) {
     let doc = app.create_document(&NewDocument::default()).unwrap();
     let session = app.session(doc).unwrap();
     let page = session.model().unwrap().page_ids().next().unwrap().clone();

@@ -183,39 +183,8 @@ pub async fn layers_frame_image(ppi: f32) -> Result<Vec<u8>, JsValue> {
     let ctx = GPU.with(|g| g.borrow().clone());
     let ppi = (ppi > 0.0).then_some(f64::from(ppi));
     with_stack_async(|doc| async move {
-        let result = async {
-            let st = &doc.stack;
-            let size = (st.width(), st.height());
-            if let Some(inks) = st
-                .composite_cmyk(ctx.as_deref())
-                .await
-                .map_err(ingest_err)?
-            {
-                let sixteen = st.depth() == image_core::SampleDepth::U16;
-                let profile = st.mode().profile.as_deref();
-                return crate::export::cmyk_tiff(&inks, size, sixteen, profile, ppi)
-                    .map_err(ingest_err);
-            }
-            let Some(own) = st.mode().rgb_profile() else {
-                return Ok(Vec::new());
-            };
-            let px = st
-                .composite_px(ctx.as_deref(), None)
-                .await
-                .map_err(ingest_err)?;
-            let spec = crate::export::ExportSpec {
-                sixteen: false,
-                keep_metadata: false,
-                rgb_profile: Some(own.to_vec()),
-                ..crate::export::ExportSpec::save_back(paged_raster::EncodeFormat::Png, 90, ppi)
-            };
-            let rgba = px.to_rgba8();
-            crate::export::export(crate::export::Rgba::U8(&rgba), size.0, size.1, &spec, None)
-                .map(|e| e.bytes)
-                .map_err(ingest_err)
-        }
-        .await;
-        (doc, result)
+        let made = crate::output::own_space_picture(&doc.stack, ctx.as_deref(), ppi).await;
+        (doc, made.map(Option::unwrap_or_default).map_err(ingest_err))
     })
     .await
 }

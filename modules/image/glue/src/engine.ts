@@ -45,6 +45,16 @@ import {
   type OutputEngine,
   type OutputWasm,
 } from "./output-engine";
+import {
+  actionEngine,
+  type ActionEngine,
+  type ActionWasm,
+} from "./action-engine";
+import {
+  objectEngine,
+  type ObjectEngine,
+  type ObjectWasm,
+} from "./object-engine";
 import { modeEngine, type ModeEngine, type ModeWasm } from "./mode-engine";
 import type { GlobalLight, LayerStyle } from "./layer-style";
 import {
@@ -1279,36 +1289,6 @@ export interface PerfCounters {
   };
 }
 
-/** How a mask polygon folds into the shape (`FilterMask.ops`). */
-export type PolygonOp = "add" | "subtract" | "intersect";
-/** How a mask's add polygons fill together (`FilterMask.fillRule`). */
-export type FillRule = "nonzero" | "evenodd";
-
-const POLYGON_OP_CODE: Record<PolygonOp, number> = {
-  add: 0,
-  subtract: 1,
-  intersect: 2,
-};
-const FILL_RULE_CODE: Record<FillRule, number> = { nonzero: 1, evenodd: 2 };
-
-/** A region filter's mask given as data (`ImageEngine.filterRegion`). */
-export interface FilterMask {
-  /** Closed polygons, `[x, y]` vertices in image pixels. */
-  polygons?: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
-  /** Each polygon's op, in order (absent: every polygon adds). The add
-   *  polygons are the shape; a subtract polygon cuts it, an intersect
-   *  polygon keeps only its overlap, in order. */
-  ops?: ReadonlyArray<PolygonOp>;
-  /** How the add polygons fill: absent, each alone and unioned;
-   *  `nonzero` / `evenodd`, together as one path, so an inner polygon
-   *  cuts a hole (non-zero: when wound the other way). */
-  fillRule?: FillRule;
-  /** `width·height` coverage bytes (0 untouched … 255 filtered). */
-  alpha?: Uint8Array;
-  /** Gaussian feather of the mask's edge, σ in image pixels. */
-  feather?: number;
-}
-
 /** WP5.8 — the retouching doors live in `retouch-engine.ts`; WP5.2's filter
  *  doors in `engine-filters.ts`; the vectors (ADR 476) in `vector-engine.ts`;
  *  the workspace (image ADR 475) in `workspace-engine.ts`; the
@@ -1319,6 +1299,8 @@ export interface ImageEngine
     MaskingEngine,
     ModeEngine,
     OutputEngine,
+    ActionEngine,
+    ObjectEngine,
     RetouchEngine<DecodedInfo>,
     MlEngine<DecodedInfo>,
     FilterEngine,
@@ -1337,31 +1319,6 @@ export interface ImageEngine
    *  are GPU-only; identity adjusts still work, nothing else). */
   initGpu(): Promise<boolean>;
   gpuReady(): boolean;
-  /** A filter on a region (ADR 465): the adjustment chain given as an
-   *  adjustment layer's wire block, applied to the rectangle of a
-   *  straight RGBA8 image; resolves the whole image. On the GPU when
-   *  `initGpu` succeeded, otherwise on the CPU twins of the same
-   *  kernels — the one kernel path that runs without a device. `mask`
-   *  narrows the rectangle (a selection given as data): its polygons'
-   *  shape (`ops`, `fillRule`), intersected with `alpha` (`width·height` coverage bytes),
-   *  feathered by `feather` (σ px); partial coverage blends. */
-  filterRegion(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    wire: Float32Array,
-    rect: { x: number; y: number; w: number; h: number },
-    mask?: FilterMask,
-  ): Promise<Uint8Array>;
-  /** Engine ADR 1037 — straight RGBA8 pixels through a filter stack (a
-   *  list of `RasterOp`), on the engine's one evaluator: the same
-   *  operations as a picture's corrections in any module. */
-  adjustRasterOps(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    ops: readonly unknown[],
-  ): Uint8Array;
   /** Decode PSD/PNG/JPEG bytes (magic-sniffed) to an engine-held RGBA8
    *  image. Throws with the engine's honest message on unsupported
    *  inputs (16-bit, CMYK, ZIP composites, …). */
@@ -1450,15 +1407,6 @@ export interface ImageEngine
     outW: number,
     outH: number,
     filter: CpuResampleFilter,
-  ): DecodedInfo;
-  /** STRAIGHTEN + CROP on the CPU (ADR 467): turn by `−degrees` about the
-   *  rect's centre and cut the rect (bilinear, premultiplied,
-   *  clamp-to-edge). The rect must lie inside the image. Returns a NEW
-   *  engine-held image; the source stays. */
-  straightenCropCpu(
-    handle: number,
-    rect: CropRect,
-    degrees: number,
   ): DecodedInfo;
   /** PSD structural session — the mutatable tier's wasm reach ("Paged
    *  never destroys a PSD" was a Rust-test-only property until these).
@@ -1555,26 +1503,6 @@ export interface ImageEngine
     width: number,
     height: number,
     format: RasterFormat,
-  ): Uint8Array;
-  /**
-   * `encode` with the two knobs it has not got: a JPEG `quality` (the
-   * plain door rides a fixed 90) and a LOSSLESS channel reduction for
-   * PNG.
-   *
-   * `reduce` is not a quality setting — it re-expresses an already-grey
-   * buffer in a layout that says so (one byte per pixel instead of
-   * four when the alpha is constant-opaque, two when it varies), so the
-   * decoded pixels are identical byte for byte. It pays on the images
-   * that tend to be large AND grey: scans, masks, line art, mattes. On
-   * a colour photograph the classifier exits within a few pixels.
-   */
-  encodeOpt(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    format: RasterFormat,
-    quality: number,
-    reduce: boolean,
   ): Uint8Array;
   /** EXPORT AS: straight RGBA8 written as `spec` (`exportSpec`) says,
    *  carrying `source`'s metadata (empty = none) and converting to CMYK
@@ -2459,6 +2387,8 @@ export interface ImageWasmModule
     MaskingWasm,
     ModeWasm,
     OutputWasm,
+    ActionWasm,
+    ObjectWasm,
     RetouchWasm,
     MlWasm,
     FilterWasm,
@@ -2478,28 +2408,6 @@ export interface ImageWasmModule
   perf_counters_reset(): void;
   init_gpu(): Promise<void>;
   gpu_ready(): boolean;
-  adjust_raster_ops_rgba8(
-    width: number,
-    height: number,
-    rgba: Uint8Array,
-    ops: string,
-  ): Uint8Array;
-  filter_region_rgba8(
-    width: number,
-    height: number,
-    rgba: Uint8Array,
-    wire: Float32Array,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    polygons: Float32Array,
-    polygonLens: Uint32Array,
-    polygonOps: Uint8Array,
-    fillRule: number,
-    alpha: Uint8Array,
-    feather: number,
-  ): Promise<Uint8Array>;
   decode_image(bytes: Uint8Array): DecodedHandleWasm;
   ingest_rgba8(
     width: number,
@@ -2594,14 +2502,6 @@ export interface ImageWasmModule
     height: number,
     format: string,
   ): Uint8Array;
-  encode_image_opt(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    format: string,
-    quality: number,
-    reduce: boolean,
-  ): Uint8Array;
   export_image(
     rgba: Uint8Array,
     width: number,
@@ -2692,14 +2592,6 @@ export interface ImageWasmModule
     outW: number,
     outH: number,
     filter: string,
-  ): DecodedHandleWasm;
-  straighten_crop_image_cpu(
-    handle: number,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    degrees: number,
   ): DecodedHandleWasm;
   selection_bind(handle: number): void;
   image_channel_stats(handle: number): string;
@@ -3303,10 +3195,23 @@ export interface ImageWasmModule
 /** Wrap a booted wasm module in the camelCase facade. Split out so the
  *  mapping is unit-testable over a fake wasm object (no real wasm). */
 export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
+  /** Request the device in this realm; the kernels run on it from then on. */
+  const initGpu = async (): Promise<boolean> => {
+    if (wasm.gpu_ready()) return true;
+    try {
+      await wasm.init_gpu();
+      return true;
+    } catch {
+      // No device: what has a CPU side runs on that, the rest declines.
+      return false;
+    }
+  };
   return {
     ...maskingEngine(wasm),
     ...modeEngine(wasm),
     ...outputEngine(wasm, adjustArgs),
+    ...actionEngine(wasm),
+    ...objectEngine(wasm, async () => !wasm.gpu_ready() && initGpu()),
     ...wrapRetouch(wasm, decodedInfoOf),
     ...wrapMl(wasm, decodedInfoOf),
     ...filterEngineOf(wasm, decodedInfoOf),
@@ -3319,36 +3224,8 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     kernelCount: () => wasm.kernel_count(),
     perfCounters: () => JSON.parse(wasm.perf_counters()) as PerfCounters,
     perfCountersReset: () => wasm.perf_counters_reset(),
-    async initGpu() {
-      if (wasm.gpu_ready()) return true;
-      try {
-        await wasm.init_gpu();
-        return true;
-      } catch {
-        // The honest no-GPU state — no CPU kernel fallback ships.
-        return false;
-      }
-    },
+    initGpu,
     gpuReady: () => wasm.gpu_ready(),
-    adjustRasterOps: (rgba, width, height, ops) =>
-      wasm.adjust_raster_ops_rgba8(width, height, rgba, JSON.stringify(ops)),
-    filterRegion: (rgba, width, height, wire, r, mask) =>
-      wasm.filter_region_rgba8(
-        width,
-        height,
-        rgba,
-        wire,
-        r.x,
-        r.y,
-        r.w,
-        r.h,
-        Float32Array.from((mask?.polygons ?? []).flat(2)),
-        Uint32Array.from((mask?.polygons ?? []).map((p) => p.length)),
-        Uint8Array.from((mask?.ops ?? []).map((o) => POLYGON_OP_CODE[o])),
-        mask?.fillRule ? FILL_RULE_CODE[mask.fillRule] : 0,
-        mask?.alpha ?? new Uint8Array(0),
-        mask?.feather ?? 0,
-      ),
     decode(bytes) {
       const h = wasm.decode_image(bytes);
       const info = {
@@ -3484,8 +3361,6 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     },
     encode: (rgba, width, height, format) =>
       wasm.encode_image(rgba, width, height, format),
-    encodeOpt: (rgba, width, height, format, quality, reduce) =>
-      wasm.encode_image_opt(rgba, width, height, format, quality, reduce),
     exportImage: (rgba, width, height, spec, source, cmykProfile) =>
       wasm.export_image(rgba, width, height, spec, source, cmykProfile),
     exportImageHandle: (handle, spec, source, cmykProfile) =>
@@ -3515,25 +3390,6 @@ export function wrapEngine(wasm: ImageWasmModule): ImageEngine {
     },
     resizeCpu(handle, outW, outH, filter) {
       const h = wasm.resize_image_cpu(handle, outW, outH, filter);
-      const info = {
-        handle: h.handle,
-        width: h.width,
-        height: h.height,
-        display: displayTreatmentOf(h.display),
-        depthReduced: h.depth_reduced === true,
-      };
-      h.free();
-      return info;
-    },
-    straightenCropCpu(handle, rect, degrees) {
-      const h = wasm.straighten_crop_image_cpu(
-        handle,
-        rect.x,
-        rect.y,
-        rect.w,
-        rect.h,
-        degrees,
-      );
       const info = {
         handle: h.handle,
         width: h.width,

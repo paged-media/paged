@@ -1,7 +1,7 @@
 # ADR 474 — A type layer's text lives in the image; the engine lays it out and the GPU warps it
 
 - **Status:** Accepted 2026-10-27.
-- **Scope:** `image-js/src/layers/type_layer.rs` (`TypeSource`, `TypeLayer`, `TypeRender`, the
+- **Scope:** `image-engine/src/layers/type_layer.rs` (`TypeSource`, `TypeLayer`, `TypeRender`, the
   PSD conversion), `LayerKind::Type` and its verbs (`layers.rs`, `layers/verbs.rs`), the session
   manifest v5 (`layers_persist.rs`), the PSD read and write (`layers.rs`, `saveback.rs`), the
   wasm exports `layers_add_type`, `layers_set_type`, `layers_type_source`;
@@ -12,7 +12,7 @@
 
 ## Context
 
-The image module painted type as pixels (the raster type of `image-js/src/text.rs`): the text
+The image module painted type as pixels (the raster type of `image-engine/src/text.rs`): the text
 was gone once painted, there was no wrapping, and a PSD's text layers opened as pixels.
 Photoshop keeps type editable, wraps paragraph type, bends it with Warp Text, and writes it into
 the PSD as a `TySh` block.
@@ -53,6 +53,6 @@ the PSD as a `TySh` block.
 
 ## Evidence
 
-- `image-js/src/layers/type_tests.rs`, `type_layer.rs` tests; `image-conformance/tests/it/
+- `image-engine/src/layers/type_tests.rs`, `type_layer.rs` tests; `image-conformance/tests/it/
   psd_text_layers.rs` (Photoshop's text layers open as type; written back as type);
   `family_warp.rs` (gpu↔ref parity for every style); `glue/test/type-layers.spec.ts`.

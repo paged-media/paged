@@ -282,21 +282,10 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         match binding {
             Binding::Property { .. } | Binding::Visibility { .. } => {}
             Binding::Table { .. } => applied.push(apply_table(session, data, id, record, facts)),
-            // The picture is what the column's actions make of the file
-            // (data ADR 563). They run in the editor; the file itself in
-            // the frame would be another picture, so it is not placed.
-            Binding::Image { .. } if doc_assets.actions_of(session, binding).is_some() => {
-                let actions = doc_assets.actions_of(session, binding).unwrap_or_default();
-                applied.push(Applied::new(id.as_str(), "notHeadless").because(format!(
-                    "its column sends its pictures through actions ({}), which run in the \
-                     editor: the frame keeps the picture it has",
-                    actions.join(", ")
-                )));
-            }
             Binding::Image { .. } => applied.push(apply_image(
                 session,
                 data,
-                id,
+                (id, binding),
                 record,
                 facts,
                 &mut *run.read_image,

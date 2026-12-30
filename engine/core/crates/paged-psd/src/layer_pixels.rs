@@ -87,7 +87,7 @@
 //! one. This module cannot tell a current cache from a stale one — it
 //! does not render sources — so it imports the stored render and MARKS
 //! it, and the consumer must check each marked plate against the file's
-//! own merged composite before accepting the import (`image-js`'s
+//! own merged composite before accepting the import (`image-engine`'s
 //! `smart_renders_agree`). A cache the composite agrees with is what
 //! Photoshop drew when it saved the file; one it disagrees with declines
 //! the whole import. Without real merged data (resource 0x0421) nothing
@@ -181,7 +181,7 @@ pub struct LayerPlate {
     pub adjustment: Option<Adjustment>,
     /// The mask record's density/feather PARAMETERS, when they are not
     /// the defaults. Photoshop applies them live, to the user mask and the
-    /// vector mask alike; the consumer does too (`image-js`'s
+    /// vector mask alike; the consumer does too (`image-engine`'s
     /// `plate_mask`). A user mask with parameters stays canvas-wide here
     /// (a feather reaches past the layer's rectangle).
     pub mask_params: Option<crate::model::MaskParameters>,
@@ -495,7 +495,7 @@ const NOT_REPRODUCED: &[(&[u8; 4], &str)] = &[(b"vibA", "Vibrance (77 levels fro
 /// edges, opacity below 100 %: up to ~60 levels on a 60 % layer), which
 /// depends on the colours involved — so normal is admitted here and
 /// judged per file by the consumer against the file's own composite
-/// (`image-js`'s `cmyk_flatten_agrees`), the way a smart object's stored
+/// (`image-engine`'s `cmyk_flatten_agrees`), the way a smart object's stored
 /// render is.
 ///
 /// MULTIPLY is admitted the same way (2026-10-05). On the synthetic tiles
@@ -510,7 +510,7 @@ pub const CMYK_RGB_SAFE_BLENDS: &[&[u8; 4]] = &[b"norm", b"mul "];
 /// The blend modes that still decline a CMYK document's LAYER import
 /// (image ADR 484): those its consumer cannot composite in the inks. Since
 /// image ADR 481 a CMYK document with a profile folds every SEPARABLE mode
-/// in its inks as Photoshop does (`image-js`'s ink fold, within 7 levels
+/// in its inks as Photoshop does (`image-engine`'s ink fold, within 7 levels
 /// of Photoshop's merged composite on `cmyk-stacks/blend-modes`), and Hue,
 /// Saturation, Color and Luminosity too (image ADR 484); the consumer's
 /// per-file check against the merged composite still judges each file.
@@ -719,7 +719,7 @@ impl PsdFile {
             return Err(PsdError::Unsupported(
                 "layer import for color mode Cmyk needs the ink conversion: call \
                  `layer_plates_rgba8_via` with the file's CMYK→RGB transform \
-                 (image-js builds it from the embedded profile)"
+                 (image-engine builds it from the embedded profile)"
                     .into(),
             ));
         }

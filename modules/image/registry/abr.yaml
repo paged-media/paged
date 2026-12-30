@@ -225,7 +225,7 @@
     - "abr-brush-format-spec.md §5.3 RESOLVED — Dmtr maps to the bitmap's LARGER dimension: Dmtr == max(w,h) in 3,176 of 3,202 tips, measured on 234 distinct w x h pairs in one fixture alone, which excludes width/height/diagonal. The 26 exceptions are authors having dragged the size slider, so max(w,h) is the DEFAULT, not an invariant — a reader must never derive one from the other, and painting the bitmap at native size would render some tips 4x too large. [OBS]"
     - "abr-brush-format-spec.md §2.5 — the coverage polarity the bridge relies on (255 = painted, no inversion); see image.abr.samp."
   # ROTATION AND WIRING (WP5.7). The brush engine now stamps sampled
-  # tips from `abr_tip` (image-js/src/brushes.rs `tip_bitmap`) and
+  # tips from `abr_tip` (image-engine/src/brushes.rs `tip_bitmap`) and
   # rotates them by Angl. Rotation convention: see oracle fixture
   # brush-strokes (the Photoshop recording that settles the sign and the
   # composition order with flipX/flipY) — the reader still only reports
@@ -284,7 +284,7 @@
   tests:
     rust:
       - "image-conformance/tests/it/abr_reader.rs (image_abr_brush_model_unmodelled_keys_survive_on_the_descriptor — now also asserts the typed Build-up / brushGroup / interpretation; image_abr_brush_model_tool_options_class_id_names_the_tool_and_unknown_ids_fall_back — smoothing typed FROM toolOptions; image_abr_brush_model_brush_level_options_are_typed_on_the_brush_first)"
-      - "image-js/src/brushes.rs (unit: image_abr_engine_bridge_exports_and_projects_every_dynamics_group, image_abr_engine_bridge_the_wire_shape_is_pinned_on_both_sides)"
+      - "image-engine/src/brushes.rs (unit: image_abr_engine_bridge_exports_and_projects_every_dynamics_group, image_abr_engine_bridge_the_wire_shape_is_pinned_on_both_sides)"
 
 - id: image.abr.writer
   state_row: image.psd.abr
@@ -303,4 +303,4 @@
     rust:
       - "paged-psd/src/abr/write.rs (unit: image_abr_write_round_trips_every_typed_field, _a_plain_round_brush_parses_with_no_warnings, _tool_options_go_back_verbatim_with_their_keys, _pads_every_section_to_four_bytes)"
       - "image-conformance/tests/it/abr_reader.rs (image_abr_write_the_independent_emitters_files_survive_a_rewrite)"
-      - "image-js/src/brushes.rs (unit: image_abr_engine_bridge_exports_and_projects_every_dynamics_group, image_abr_engine_bridge_export_refuses_a_mis_sized_value_list)"
+      - "image-engine/src/brushes.rs (unit: image_abr_engine_bridge_exports_and_projects_every_dynamics_group, image_abr_engine_bridge_export_refuses_a_mis_sized_value_list)"

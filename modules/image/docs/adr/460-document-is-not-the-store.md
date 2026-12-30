@@ -68,7 +68,7 @@ the previous image handle and closes its PSD parse (`glue/src/session.ts:1393-13
 session state, and none links the frame to a saved file: save-back produces bytes for the host's saver or export UI and stops there.
 
 There are two undo stacks. The host's undo does not cover pixel edits; the plugin's
-journal does not cover layer structure (`image-js/src/layers.rs:101-110`). `glue/src/menu.ts:17-21`
+journal does not cover layer structure (`image-engine/src/layers.rs:101-110`). `glue/src/menu.ts:17-21`
 keeps the plugin's undo out of the menu bar because it works on "a DIFFERENT stack (the
 image session's, not the document's)". The marker write is itself a document mutation, so
 it is skipped when a marker is already present (`glue/src/session.ts:1373-1376`).

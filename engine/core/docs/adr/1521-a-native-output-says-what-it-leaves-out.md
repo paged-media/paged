@@ -16,6 +16,8 @@ empty frame, and `paged data apply` placed the picture as it came, without a wor
    report's `diagnostics` on every host (a command's scripts got an empty list before). What is
    drawn is what was last baked for them.
 2. An image binding whose column has actions is not placed. Its row reads `notHeadless` and names
-   the actions; the frame keeps the picture it has.
+   the actions; the frame keeps the picture it has. *Since
+   [ADR 1570](1570-the-image-modules-actions-on-every-surface.md) the image module's actions run
+   here; the row says so only for a step this host does not have.*
 3. Both end when the work itself runs natively. A capability a surface lacks is said there until
    then, never passed over.

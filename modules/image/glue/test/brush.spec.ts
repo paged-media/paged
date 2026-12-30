@@ -24,7 +24,7 @@
 //
 // What is NOT here: painted pixels. Every dab composite is a WGSL
 // dispatch and Node has no navigator.gpu, so the pixel proofs live in
-// Rust (image-js/src/stroke.rs's device tests + image-conformance's
+// Rust (image-engine/src/stroke.rs's device tests + image-conformance's
 // brush_stroke suite). What IS here over the real wasm: the honest
 // GPU-less decline, and the blend list coming from the kernel registry.
 

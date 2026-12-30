@@ -1,5 +1,5 @@
 {
-  "generatedBy": "image-js/tests/it/object_schema.rs",
+  "generatedBy": "image-engine/tests/it/object_schema.rs",
   "wireLength": 1113,
   "kernels": ["adjust.black_white","adjust.brightness_contrast","adjust.channel_mixer","adjust.color_balance","adjust.exposure","adjust.hue_rotate","adjust.hue_saturation","adjust.invert_rgb","adjust.levels","adjust.levels_rgb","adjust.photo_filter","adjust.posterize","adjust.saturation","adjust.threshold","adjust.vibrance","adjust.white_balance","conv.gaussian_h","conv.unsharp"],
   "blendModes": ["normal","dissolve","darken","multiply","color_burn","linear_burn","darker_color","lighten","screen","color_dodge","linear_dodge","lighter_color","overlay","soft_light","hard_light","vivid_light","linear_light","pin_light","hard_mix","difference","exclusion","subtract","divide","hue","saturation","color","luminosity"],

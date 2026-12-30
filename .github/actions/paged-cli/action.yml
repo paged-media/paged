@@ -50,12 +50,17 @@ runs:
           hashFiles('engine/core/crates/**', 'engine/core/vendor/**', 'engine/core/corpus/**',
           'engine/core/Cargo.toml', 'engine/core/Cargo.lock', 'engine/core/rust-toolchain.toml',
           'modules/doc/doc-*/**', 'modules/doc/docx-*/**', 'modules/draw/crates/**',
+          'modules/image/image-cms/**', 'modules/image/image-codecs/**',
+          'modules/image/image-engine/**', 'modules/image/image-gpu/**',
+          'modules/image/image-graph/**', 'modules/image/image-kernels/**',
+          'modules/image/image-pipeline/**', 'modules/image/registry/kernels.yaml',
           'modules/publish/crates/pdf-import/**',
           'modules/sheet/sheet-*/**', 'modules/sheet/registry/functions/**',
           'modules/slide/pptx-*/**', 'modules/slide/slide-*/**',
           'modules/web/packages/web-render/**',
           'modules/web/packages/web-file/**',
           'platform/shared/dml-*/**', 'platform/shared/ooxml/**',
+          'platform/shared/test-resources/**',
           '.cargo/config.toml', 'tooling/rust/**') }}
 
     - name: paged — read the toolchain pin

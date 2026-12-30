@@ -1,40 +1,39 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
 // paged.image's OBJECT MODEL (ADR 323): every image frame's layer stack
-// as addressable, typed objects that a data binding, a script, the Node
-// CLI or a panel field reads and writes through `host.objects`.
+// as addressable, typed objects that a data binding, a script or a panel
+// field reads and writes through `host.objects`. The kinds are in kinds.ts.
 //
-// Kinds (addresses are `plugin:media.paged.image/<kind>/<id>`):
+// What a path reads and writes is the ENGINE's (image-engine/src/object,
+// image ADR 497), the same code the native application answers with: this
+// file finds the frames, hands over their pictures and stored revisions,
+// and writes back what a plan leaves.
 //
-//   image        `<frame>`             the frame's stack: size, layer count
-//   layer        `<frame>/<layerId>`   name, visible, opacity, blendMode,
-//                                      order, locked, clipped, kind, the
-//                                      pixels (`content`, `pixelSource`)
-//   mask         `<frame>/<layerId>`   a layer's mask: enabled, coverage
-//   adjustment   `<frame>/<layerId>`   an adjustment layer's parameters —
-//                                      GENERATED from the kernels (adjust.ts)
-//   smartObject  `<frame>/<layerId>`   a smart object's preserved source
-//
-// `<frame>` is the frame's Self id and `<layerId>` the engine's stable
-// layer id: SESSION handles. InDesign renumbers Self ids and drops the
-// container parts, so nothing persisted names one — a stored binding
-// selects by layer `name` inside a frame it finds by name or label.
-//
-// HEADLESS by construction: the stack is read and written as the stored
-// manifest (pgil.ts), never through the engine's one layer slot (which
-// the interactive session owns), and the engine is used only for its CPU
-// codec (decode the placed image / a replacement, encode the bake).
+// HEADLESS by construction: a frame is read from what the document holds of
+// it, never through the engine's one layer slot (which the interactive
+// session owns).
 //
 // WRITES use the image session store's own label-hash pattern
 // (session-store.ts): content-addressed parts, then ONE engine batch that
-// moves the frame's `x-paged:media.paged.image` marker to the new
-// revision — and, when the composite can be formed without a GPU, also
-// places the baked image. Undo reverts the marker (and the image) in one
-// step; the previous revision's parts are still there.
-//
-// The BAKE: the composite is a GPU kernel fold (constitution: no CPU
-// blend path ships). A stack whose composite is the identity (one plain
-// visible layer) bakes here; any other stack is stored with
-// `pending: true` and the frame keeps its previous image until a GPU
-// realm opens the frame (the session re-composites and commits on exit).
+// places the new composite and moves the frame's
+// `x-paged:media.paged.image` marker to the new revision. Undo reverts both
+// in one step; the previous revision's parts are still there.
 
 import type {
   Address,
@@ -45,91 +44,42 @@ import type {
   ObjectValue,
   ObjectWrite,
   PartChange,
-  PropertySchema,
   SceneTreeNode,
-  StructField,
 } from "@paged-media/plugin-api";
 
-import type { FilterMask } from "../engine";
 import {
   escapeLabelValue,
   fromElementId,
   parseAddress,
 } from "@paged-media/plugin-sdk";
-import {
-  base64ToBytes,
-  documentStays,
-  hostHere,
-  labelKey,
-  sha256Hex,
-} from "@paged-media/helpers";
+import { documentStays, hostHere, sha256Hex } from "@paged-media/helpers";
 
+import type {
+  Coverage,
+  FrameOp,
+  FramePlan,
+  ImageFrame,
+  ObjectEngine,
+} from "../object-engine";
+import { MARKER_KEY, parseMarker, readSession } from "../session-store";
 import {
   activeDocument,
+  forget,
   nothingHeld,
   remember,
-  type Held,
   type Read,
 } from "./held";
 import {
-  blobPath,
-  readSession,
-  recordPath,
-  type CommittedMarker,
-  type SessionRecord,
-} from "../session-store";
-import {
-  adjustSchemaRows,
-  IMAGE_SCHEMA,
-  readAdjust,
-  widenAdjust,
-  writeAdjust,
-  defaultAdjust,
-} from "./adjust";
-import {
-  ANCHORS,
-  applyCanvasOp,
-  canvasOpProblem,
-  QUARTER_OPS,
-  type Anchor,
-  type CanvasOp,
-  type QuarterOp,
-} from "./canvas-ops";
-import {
-  clonePgil,
-  DEFAULT_EXT,
-  readPgil,
-  stackFromImage,
-  writePgil,
-  type PgilLayer,
-  type PgilStack,
-} from "./pgil";
-
-export const PLUGIN_ID = "media.paged.image";
-export const LABEL_KEY = labelKey(PLUGIN_ID);
-export const KIND_PREFIX = `plugin:${PLUGIN_ID}/`;
-
-/** The engine's CPU codec — all the object model needs of the wasm. */
-export interface ImageCodec {
-  decode(bytes: Uint8Array): {
-    width: number;
-    height: number;
-    rgba: Uint8Array;
-  };
-  encodePng(rgba: Uint8Array, width: number, height: number): Uint8Array;
-  /** The adjustment chain (an adjustment layer's wire block) on a
-   *  rectangle of straight RGBA8, the whole image back; `gpu` says which
-   *  lane ran (ADR 465: the GPU where a device exists, else the CPU
-   *  twins). Absent on a codec that cannot filter. */
-  filterRegion?(
-    rgba: Uint8Array,
-    width: number,
-    height: number,
-    wire: Float32Array,
-    rect: { x: number; y: number; w: number; h: number },
-    mask?: FilterMask,
-  ): Promise<{ rgba: Uint8Array; gpu: boolean }>;
-}
+  imageAddress,
+  KIND_CONTENT,
+  KIND_PREFIX,
+  KIND_ROWS,
+  KIND_TITLES,
+  layerAddress,
+  parseImageAddress,
+  PLUGIN_ID,
+  type ImageKind,
+} from "./kinds";
 
 /** The editor session's selection for a frame, as `filterRegion`'s
  *  `selection: true` reads it: the coverage bytes at the size of the
@@ -143,516 +93,35 @@ export type SelectionSource = (
    *  the revision it was made on, or one a canvas operation it followed
    *  made from it. */
   record: string | null,
-) =>
-  { width: number; height: number; coverage: Uint8Array } | { refused: string };
+) => Coverage | { refused: string };
 
-/** A canvas operation committed on a frame through the object model, from
- *  stored revision `from` to `to`: the session carries the selection it
- *  kept for the frame along, as its canvas operations carry the live one
- *  (`coverageAfterCanvasOp`). Absent headless. */
+/** Canvas operations (by name) committed on a frame through the object
+ *  model, from stored revision `from` to `to`: the session carries the
+ *  selection it kept for the frame along. Absent headless. */
 export type SelectionFollow = (
   frameId: string,
   from: string | null,
   to: string,
-  ops: readonly CanvasOp[],
+  ops: readonly string[],
 ) => void;
-
-const MASK_KEYS = ["polygons", "ops", "fillRule", "alpha", "feather"];
-
-/** A selection's coverage at the canvas size. The same size: as is. The
- *  same image at another resolution (the aspect agrees within a pixel):
- *  resampled bilinearly at pixel centres, as resizing an image resizes
- *  its selection. Another aspect is another crop of the image, and where
- *  the selection lies on this canvas is not known: refused. */
-export function coverageAt(
-  sel: { width: number; height: number; coverage: Uint8Array },
-  W: number,
-  H: number,
-): Uint8Array {
-  const { width: sw, height: sh, coverage } = sel;
-  if (sw === W && sh === H) return coverage;
-  if (Math.abs(sh * W - H * sw) > Math.max(sw, W))
-    throw new Refused(
-      `the editor's selection is on a ${sw}×${sh} image, the canvas is ${W}×${H}: ` +
-        "another crop of the image, so where the selection lies on it is not known",
-    );
-  const out = new Uint8Array(W * H);
-  const at = (x: number, y: number) => coverage[y * sw + x]!;
-  for (let y = 0; y < H; y++) {
-    const fy = Math.min(Math.max(((y + 0.5) * sh) / H - 0.5, 0), sh - 1);
-    const y0 = Math.floor(fy);
-    const y1 = Math.min(y0 + 1, sh - 1);
-    const ty = fy - y0;
-    for (let x = 0; x < W; x++) {
-      const fx = Math.min(Math.max(((x + 0.5) * sw) / W - 0.5, 0), sw - 1);
-      const x0 = Math.floor(fx);
-      const x1 = Math.min(x0 + 1, sw - 1);
-      const tx = fx - x0;
-      const top = at(x0, y0) * (1 - tx) + at(x1, y0) * tx;
-      const bottom = at(x0, y1) * (1 - tx) + at(x1, y1) * tx;
-      out[y * W + x] = Math.round(top * (1 - ty) + bottom * ty);
-    }
-  }
-  return out;
-}
-
-/** The `filter` row's value type, and `filterRegion`'s fields beside
- *  `layer`: the chain, a rectangle, a mask given as data, the live
- *  selection. */
-export const FILTER_FIELDS = {
-  params: { kind: "struct", fields: {}, open: true },
-  region: { kind: "bounds", optional: true },
-  mask: {
-    kind: "struct",
-    optional: true,
-    fields: {
-      polygons: {
-        kind: "list",
-        of: { kind: "list", of: { kind: "point" } },
-        optional: true,
-      },
-      ops: {
-        kind: "list",
-        of: { kind: "enum", members: ["add", "subtract", "intersect"] },
-        optional: true,
-      },
-      fillRule: {
-        kind: "enum",
-        members: ["nonzero", "evenodd"],
-        optional: true,
-      },
-      alpha: { kind: "bytes", optional: true },
-      feather: { kind: "number", optional: true },
-    },
-  },
-  selection: { kind: "bool", optional: true },
-} as const satisfies Record<string, StructField>;
-
-/** What one stored revision adds to the session store's record. */
-interface ObjectRecord extends SessionRecord {
-  /** The last pixel source applied per layer id (a binding reads it). */
-  sources?: Record<string, string>;
-  /** Layer ids whose smart-object render is older than their source. */
-  pendingRender?: number[];
-  /** The frame still shows the previous bake (the composite needs a GPU). */
-  pending?: boolean;
-}
-
-export interface ImageMarker extends CommittedMarker {
-  /** The frame's image is NOT this revision's composite yet. */
-  pending?: boolean;
-}
-
-interface Frame {
-  frameId: string;
-  elementId: ElementId;
-}
-
-interface FrameState {
-  frame: Frame;
-  stack: PgilStack;
-  marker: ImageMarker | null;
-  /** SHA-256 of the frame's placed image as it is now. */
-  placedSha: string;
-  sources: Record<string, string>;
-  pendingRender: Set<number>;
-}
 
 class Refused extends Error {}
 
-/** A mask's `alpha`: one coverage byte per canvas pixel, or an encoded
- *  image (PNG, JPEG, …) of the canvas size whose luminance times its
- *  alpha is the coverage (white and opaque: filtered). */
-function alphaCoverage(
-  c: ImageCodec,
-  v: unknown,
-  W: number,
-  H: number,
-): Uint8Array {
-  if (!(v instanceof Uint8Array)) throw new Refused("mask.alpha is bytes");
-  if (v.length === W * H) return v;
-  let img: { width: number; height: number; rgba: Uint8Array };
-  try {
-    img = c.decode(v);
-  } catch {
-    throw new Refused(
-      `mask.alpha is ${W}×${H} = ${W * H} coverage bytes or an image of that size; got ${v.length} bytes that are neither`,
-    );
-  }
-  if (img.width !== W || img.height !== H)
-    throw new Refused(
-      `the mask image is ${img.width}×${img.height}, the canvas ${W}×${H}`,
-    );
-  const out = new Uint8Array(W * H);
-  for (let i = 0; i < out.length; i++) {
-    const o = i * 4;
-    const luma =
-      0.299 * img.rgba[o]! +
-      0.587 * img.rgba[o + 1]! +
-      0.114 * img.rgba[o + 2]!;
-    out[i] = Math.round((luma * img.rgba[o + 3]!) / 255);
-  }
-  return out;
-}
+const why = (err: unknown) => (err instanceof Error ? err.message : `${err}`);
 
-const value = (v: unknown): ObjectValue => ({ kind: "value", value: v });
-const absent: ObjectValue = { kind: "absent" };
-/** The adjustment wire at its defaults: a filter must differ from it. */
-const IDENTITY_WIRE = defaultAdjust();
-
-const refusedValue = (
-  code: "unknownAddress" | "unknownPath" | "failed",
-  reason: string,
-): ObjectValue => ({
+const refused = (reason: string): ObjectValue => ({
   kind: "refused",
-  code,
+  code: "unknownAddress",
   reason,
 });
-
-// ------------------------------------------------------------- schemas
-
-const BLEND_MODES = IMAGE_SCHEMA.blendModes;
-
-const IMAGE_ROWS: PropertySchema[] = [
-  {
-    path: "width",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-    summary: "Canvas width in image pixels.",
-  },
-  {
-    path: "height",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-    summary: "Canvas height in image pixels.",
-  },
-  {
-    path: "layerCount",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-  },
-  {
-    path: "revision",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-    summary:
-      "The stored revision the frame's marker points at; 0 = never committed.",
-  },
-  {
-    path: "canvasSize",
-    type: {
-      kind: "struct",
-      fields: {
-        width: { kind: "number", integer: true },
-        height: { kind: "number", integer: true },
-        anchor: { kind: "enum", members: ANCHORS, default: "center" },
-      },
-    },
-    summary:
-      "Canvas Size over every layer: the old canvas sits at `anchor`; added area is transparent. Reads the current size.",
-  },
-  {
-    path: "crop",
-    type: { kind: "bounds" },
-    summary:
-      "Crop every layer to [top, left, bottom, right] (image pixels). Reads the whole canvas.",
-  },
-  {
-    path: "transform",
-    type: { kind: "enum", members: ["none", ...QUARTER_OPS] },
-    default: "none",
-    summary:
-      "An action: writing a quarter turn or a flip transforms every layer; reads none.",
-  },
-  {
-    path: "nextLayerId",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-    summary:
-      "The id the next new layer takes (a session handle), so a batch that creates a layer can address it.",
-  },
-  {
-    path: "pending",
-    type: { kind: "bool" },
-    access: "readOnly",
-    summary:
-      "The frame still shows an older composite: this stack needs a GPU realm to bake.",
-  },
-];
-
-/** Photoshop's colour labels, in its order (the manifest's index). */
-const LABELS = [
-  "none",
-  "red",
-  "orange",
-  "yellow",
-  "green",
-  "blue",
-  "violet",
-  "gray",
-] as const;
-const KNOCKOUTS = ["none", "shallow", "deep"] as const;
-
-const LAYER_ROWS: PropertySchema[] = [
-  {
-    path: "name",
-    type: { kind: "text" },
-    summary: "The layer's name (what a stored binding selects by).",
-  },
-  { path: "visible", type: { kind: "bool" }, default: true },
-  {
-    path: "opacity",
-    type: { kind: "number", unit: "percent" },
-    range: { min: 0, max: 100 },
-    default: 100,
-  },
-  {
-    path: "blendMode",
-    type: { kind: "enum", members: BLEND_MODES },
-    default: "normal",
-    summary:
-      "A registered compose.* kernel (generated from the kernel registry).",
-  },
-  {
-    path: "order",
-    type: { kind: "number", integer: true },
-    range: { min: 0 },
-    summary: "Stack position, 0 = bottom.",
-  },
-  {
-    path: "locked",
-    type: { kind: "bool" },
-    default: false,
-    summary: "Locks the layer's PIXELS; its properties stay editable.",
-  },
-  {
-    path: "clipped",
-    type: { kind: "bool" },
-    default: false,
-    summary: "Clipped to the layer beneath.",
-  },
-  {
-    path: "kind",
-    type: {
-      kind: "enum",
-      members: ["pixels", "adjustment", "smart", "fill"],
-    },
-    access: "readOnly",
-  },
-  {
-    path: "fillOpacity",
-    type: { kind: "number", unit: "percent" },
-    range: { min: 0, max: 100 },
-    default: 100,
-    summary:
-      "Fill opacity: the layer's own pixels, apart from its opacity (on the eight special " +
-      "blend modes it acts inside the blend).",
-  },
-  {
-    path: "knockout",
-    type: { kind: "enum", members: ["none", "shallow", "deep"] },
-    default: "none",
-    summary:
-      "Knockout: the layer cuts through the layers beneath it to its group's start (shallow) " +
-      "or to the Background (deep).",
-  },
-  {
-    path: "colorLabel",
-    type: { kind: "enum", members: [...LABELS] },
-    default: "none",
-  },
-  {
-    path: "lockTransparency",
-    type: { kind: "bool" },
-    default: false,
-    summary: "Paint, fills and filters keep every pixel's alpha.",
-  },
-  {
-    path: "lockPosition",
-    type: { kind: "bool" },
-    default: false,
-  },
-  {
-    path: "lockAll",
-    type: { kind: "bool" },
-    default: false,
-    summary: "Pixels, transparency, position and the blending properties.",
-  },
-  {
-    path: "adjustmentKind",
-    type: { kind: "text" },
-    access: "readOnly",
-    summary:
-      "An adjustment layer's kind (levels, curves, … ; chain for a stored chain), else absent.",
-  },
-  {
-    path: "fillKind",
-    type: { kind: "text" },
-    access: "readOnly",
-    summary: "A fill layer's kind (solid, gradient, pattern), else absent.",
-  },
-  {
-    path: "id",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-    summary: "The engine's stable layer id (a session handle).",
-  },
-  { path: "hasMask", type: { kind: "bool" }, access: "readOnly" },
-  {
-    path: "bounds",
-    type: { kind: "bounds" },
-    access: "readOnly",
-    summary: "[top, left, bottom, right] in image pixels.",
-  },
-  {
-    path: "filter",
-    type: { kind: "struct", fields: FILTER_FIELDS },
-    summary:
-      "An action: writing runs a filter on the layer's pixels — `params` are adjustment-layer paths " +
-      "(blur, sharpen, hue, invert, exposure, levels, …) — inside `region` ([top, left, bottom, right] " +
-      "in image pixels; the whole canvas when absent), narrowed by `mask` (a selection as data: " +
-      "`polygons` of [x, y] image pixels, each filled alone and unioned, or with `fillRule` " +
-      "(`evenodd`, `nonzero`) filled together, so an inner polygon cuts a hole; `ops`, one of " +
-      "`add`, `subtract`, `intersect` per polygon, folds the subtract and intersect polygons into " +
-      "the add polygons' shape in order; `alpha`, one coverage byte per canvas pixel or an encoded " +
-      "image of the canvas size, its luminance times its alpha; `feather`, σ px) and, with " +
-      "`selection: true`, by the editor's selection of that frame (the open image's live selection, " +
-      "or the one it kept when the frame closed, resampled when the canvas is the same image at " +
-      "another size; refused where there is none). Partial coverage blends filtered and original " +
-      "pixels. On the GPU where one exists, otherwise on the CPU twins of the same kernels " +
-      "(ADR 465). Reads nothing.",
-  },
-  {
-    path: "pixelSource",
-    type: { kind: "asset" },
-    // Up to 2 KiB of data: URL per layer: `getAll` skips it unless asked.
-    heavy: true,
-    summary:
-      "Pixel replacement (Photoshop's pixel-replacement variable): a data: URL, or the address of a page item " +
-      "whose placed image supplies the pixels. Placed as is, centred. Reads the last source applied.",
-  },
-];
-
-const MASK_ROWS: PropertySchema[] = [
-  {
-    path: "enabled",
-    type: { kind: "bool" },
-    default: true,
-    summary: "Whether the mask applies (disabling keeps the coverage).",
-  },
-  { path: "bounds", type: { kind: "bounds" }, access: "readOnly" },
-];
-
-const SMART_ROWS: PropertySchema[] = [
-  {
-    path: "source",
-    type: { kind: "asset" },
-    heavy: true,
-    summary:
-      "Replace contents: a data: URL or a page item whose placed image becomes the preserved source.",
-  },
-  {
-    path: "sourceWidth",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-  },
-  {
-    path: "sourceHeight",
-    type: { kind: "number", integer: true },
-    access: "readOnly",
-  },
-  {
-    path: "scale",
-    type: { kind: "number" },
-    access: "readOnly",
-    summary:
-      "Re-rendering at a new scale is a GPU resample: the editor's panel.",
-  },
-  {
-    path: "renderPending",
-    type: { kind: "bool" },
-    access: "readOnly",
-    summary:
-      "The cached render predates the source (re-rendered in a GPU realm).",
-  },
-];
-
-export const KIND_ROWS = {
-  image: IMAGE_ROWS,
-  layer: LAYER_ROWS,
-  mask: MASK_ROWS,
-  adjustment: adjustSchemaRows(),
-  smartObject: SMART_ROWS,
-} as const;
-
-export type ImageKind = keyof typeof KIND_ROWS;
-
-export const KIND_TITLES: Record<ImageKind, string> = {
-  image: "Image (layer stack)",
-  layer: "Image layer",
-  mask: "Layer mask",
-  adjustment: "Adjustment layer",
-  smartObject: "Smart object",
-};
-
-export const KIND_CONTENT: Partial<
-  Record<ImageKind, { kind: "pixels"; mime: string[] }>
-> = {
-  layer: {
-    kind: "pixels",
-    mime: ["image/png", "image/jpeg", "image/vnd.adobe.photoshop"],
-  },
-  mask: { kind: "pixels", mime: ["image/png", "image/jpeg"] },
-};
-
-// ------------------------------------------------------------ addresses
-
-export function imageAddress(frameId: string): Address {
-  return `${KIND_PREFIX}image/${encodeURIComponent(frameId)}`;
-}
-export function layerAddress(
-  kind: Exclude<ImageKind, "image">,
-  frameId: string,
-  layerId: number,
-): Address {
-  return `${KIND_PREFIX}${kind}/${encodeURIComponent(frameId)}/${layerId}`;
-}
-
-/** `{ kind, frameId, layerId }` of one of this plugin's addresses. */
-export function parseImageAddress(
-  address: Address,
-): { kind: ImageKind; frameId: string; layerId: number | null } | null {
-  if (!address.startsWith(KIND_PREFIX)) return null;
-  const [kind, frame, layer, ...extra] = address
-    .slice(KIND_PREFIX.length)
-    .split("/");
-  if (!kind || !(kind in KIND_ROWS) || !frame || extra.length > 0) return null;
-  let frameId: string;
-  try {
-    frameId = decodeURIComponent(frame);
-  } catch {
-    return null;
-  }
-  if (kind === "image")
-    return layer === undefined ? { kind, frameId, layerId: null } : null;
-  if (layer === undefined || !/^\d+$/.test(layer)) return null;
-  return { kind: kind as ImageKind, frameId, layerId: Number(layer) };
-}
-
-// -------------------------------------------------------------- the store
 
 /** Counts the store's own work, so the perf spec can hold it to budgets. */
 export interface ImageObjectCounters {
   treeReads: number;
   placedReads: number;
   sessionReads: number;
-  decodes: number;
-  encodes: number;
   /** Planner calls (one per `host.objects` batch, whatever its kinds). */
   plans: number;
-  /** Region filters run, and how many of them on the GPU. */
-  filters: number;
-  gpuFilters: number;
 }
 
 export interface ImageObjects {
@@ -662,42 +131,43 @@ export interface ImageObjects {
    *  masks, adjustments and smart objects share one stack. */
   batch(ops: readonly ObjectOp[]): Promise<ObjectWrite>;
   counters: ImageObjectCounters;
-  /** Forget every cached stack (the document changed). */
+  /** Forget what was validated (the document changed). */
   invalidate(): void;
   dispose(): void;
 }
 
 const ITEM_KINDS = new Set(["rectangle", "oval", "polygon"]);
-const KEEP_SOURCE_CHARS = 2048;
 
-/**
- * Build the five kinds over `host`. `codec` boots lazily (the wasm's CPU
- * codec — no GPU is ever requested here).
- */
+/** A page item that could hold an image. */
+interface Candidate {
+  id: string;
+  element: ElementId;
+  marker: string | null;
+  /** The groups it lies in. */
+  within: string[];
+}
+
+/** Build the five kinds over `host`. `engine` starts lazily; no GPU is
+ *  requested here unless a picture cannot be composed without one. */
 export function createImageObjects(
   host: BundleHost,
-  codec: () => Promise<ImageCodec>,
+  engine: () => Promise<ObjectEngine>,
   selection?: SelectionSource,
   selectionFollow?: SelectionFollow,
 ): ImageObjects {
-  /** The canvas operations a planned state took, in order. */
-  const canvasOpsOf = new WeakMap<FrameState, CanvasOp[]>();
   const counters: ImageObjectCounters = {
     treeReads: 0,
     placedReads: 0,
     sessionReads: 0,
-    decodes: 0,
-    encodes: 0,
     plans: 0,
-    filters: 0,
-    gpuFilters: 0,
   };
-  /** What is remembered of the document on screen, and of no other: two
-   *  copies of one template share every frame id, and the same revision
-   *  number names other layers in each. */
-  let held: Held<FrameState> = nothingHeld(host);
-  const read = (): Read<FrameState> => {
-    if (held.of !== activeDocument(host)) held = nothingHeld(host);
+  let held = nothingHeld(host);
+  const start = () => {
+    forget(held);
+    held = nothingHeld(host);
+  };
+  const read = (): Read => {
+    if (held.of !== activeDocument(host)) start();
     return { host: hostHere(host), held };
   };
   const invalidate = () => {
@@ -707,12 +177,10 @@ export function createImageObjects(
   };
   const subs = [
     host.document.onDidChange(() => invalidate()),
-    host.document.onDidOpen(() => {
-      held = nothingHeld(host);
-    }),
+    host.document.onDidOpen(start),
   ];
 
-  const tree = ({ host, held }: Read<FrameState>) => {
+  const tree = ({ host, held }: Read) => {
     if (!held.tree) {
       counters.treeReads++;
       held.tree = host.document.tree();
@@ -722,321 +190,90 @@ export function createImageObjects(
     return held.tree;
   };
 
-  /** Every page item that could hold an image, with its marker value. */
-  async function frames(
-    from: Read<FrameState>,
-  ): Promise<
-    Array<{ node: SceneTreeNode; marker: string | null; within: string[] }>
-  > {
-    const out: Array<{
-      node: SceneTreeNode;
-      marker: string | null;
-      within: string[];
-    }> = [];
+  async function frames(from: Read): Promise<Candidate[]> {
+    const out: Candidate[] = [];
     const walk = (nodes: readonly SceneTreeNode[], within: string[]) => {
       for (const n of nodes) {
-        const id = n.id as ElementId | null | undefined;
-        const ownId = id && typeof id.id === "string" ? id.id : null;
-        if (id && ownId && ITEM_KINDS.has(id.kind)) {
-          const m =
-            n.pluginMetadata?.find((e) => e.key === LABEL_KEY)?.value ?? null;
-          out.push({ node: n, marker: m, within });
+        const element = n.id as ElementId | null | undefined;
+        const id = typeof element?.id === "string" ? element.id : null;
+        if (element && id && ITEM_KINDS.has(element.kind)) {
+          const label = n.pluginMetadata?.find((e) => e.key === MARKER_KEY);
+          out.push({ id, element, marker: label?.value ?? null, within });
         }
         // Groups scope their members. Page / spread scopes never reach
         // `list`: the registry resolves them through `hostOf`.
-        if (n.children) walk(n.children, ownId ? [...within, ownId] : within);
+        if (n.children) walk(n.children, id ? [...within, id] : within);
       }
     };
     walk(await tree(from), []);
     return out;
   }
 
-  async function findFrame(from: Read<FrameState>, frameId: string) {
-    return (
-      (await frames(from)).find(
-        (f) => (f.node.id as ElementId).id === frameId,
-      ) ?? null
-    );
-  }
+  const findFrame = async (from: Read, id: string) =>
+    (await frames(from)).find((f) => f.id === id) ?? null;
 
-  function parseMarker(raw: string | null): ImageMarker | null {
-    if (!raw) return null;
-    try {
-      const env = JSON.parse(raw) as {
-        v?: number;
-        data?: Partial<ImageMarker>;
-      };
-      if (env.v !== 2 || !env.data?.record || !env.data.baked) return null;
-      return env.data as ImageMarker;
-    } catch {
-      return null;
-    }
-  }
-
-  async function load(
-    from: Read<FrameState>,
-    frameId: string,
-  ): Promise<FrameState> {
-    const { host, held } = from;
+  async function candidate(from: Read, frameId: string): Promise<Candidate> {
     const found = await findFrame(from, frameId);
     if (!found)
       throw new Refused(`no page item ${frameId} that can hold an image`);
-    const key = frameKey(frameId, found.marker);
-    const hit = held.cache.get(key);
-    if (hit && held.validated.has(key)) return hit;
-    if (held.notImages.has(frameId))
-      throw new Refused(`page item ${frameId} has no placed image`);
+    return found;
+  }
+
+  const load = async (from: Read, frameId: string) =>
+    open(from, await candidate(from, frameId));
+
+  async function open(
+    { host, held }: Read,
+    { id, marker }: Candidate,
+  ): Promise<ImageFrame> {
+    const key = frameKey(id, marker);
+    const valid = held.validated.has(key) && held.cache.get(key);
+    if (valid) return valid;
+    if (held.notImages.has(id))
+      throw new Refused(`page item ${id} has no placed image`);
     counters.placedReads++;
-    const placed = await host.assets.getPlacedImage(frameId);
-    if (!placed) {
-      held.notImages.add(frameId);
-      throw new Refused(`page item ${frameId} has no placed image`);
+    const picture = await host.assets.getPlacedImage(id);
+    if (!picture) {
+      held.notImages.add(id);
+      throw new Refused(`page item ${id} has no placed image`);
     }
-    const placedSha = await sha256Hex(placed.bytes);
-    if (hit && hit.placedSha === placedSha) {
+    const placed = await sha256Hex(picture.bytes);
+    const hit = () => {
+      const frame = held.cache.get(key);
+      if (frame?.placed !== placed) return null;
       held.validated.add(key);
-      return hit;
-    }
-    const frame: Frame = { frameId, elementId: found.node.id as ElementId };
-    const marker = parseMarker(found.marker);
-    let state: FrameState | null = null;
-    // The session's rule: restore the stored stack only when the frame
-    // shows exactly what that revision baked (else it was changed outside
-    // paged.image and opens flat).
-    if (marker && marker.baked === placedSha) {
+      return frame;
+    };
+    const known = hit();
+    if (known) return known;
+    // The stored layers are restored only when the frame shows exactly what
+    // that revision baked: otherwise the image was changed outside
+    // paged.image and opens flat.
+    const at = marker ? parseMarker(marker) : null;
+    let stored: { record: Uint8Array; parts: Uint8Array[] } | null = null;
+    if (at?.record && at.baked === placed) {
       counters.sessionReads++;
-      const stored = await readSession(host.parts, marker.record);
-      if (stored.ok) {
-        const record = stored.record as ObjectRecord;
-        state = {
-          frame,
-          stack: readPgil(stored.manifest, stored.buffers),
-          marker,
-          placedSha,
-          sources: { ...(record.sources ?? {}) },
-          pendingRender: new Set(record.pendingRender ?? []),
-        };
-      }
+      const s = await readSession(host.parts, at.record);
+      if (s.ok) stored = { record: s.raw, parts: [s.manifest, ...s.buffers] };
     }
-    if (!state) {
-      counters.decodes++;
-      const d = (await codec()).decode(placed.bytes);
-      state = {
-        frame,
-        stack: stackFromImage(d.width, d.height, d.rgba),
-        marker: null,
-        placedSha,
-        sources: {},
-        pendingRender: new Set(),
-      };
-    }
-    remember(held, key, state);
+    const e = await engine();
+    const opened = hit();
+    if (opened) return opened;
+    const frame = e.openFrame(id, picture.bytes, placed, marker ?? "", stored);
+    remember(held, key, frame);
     held.validated.add(key);
-    return state;
-  }
-
-  const layerOf = (s: FrameState, layerId: number): PgilLayer => {
-    const l = s.stack.layers.find((x) => x.id === layerId);
-    if (!l)
-      throw new Refused(`frame ${s.frame.frameId} has no layer ${layerId}`);
-    return l;
-  };
-
-  // ------------------------------------------------------------ reads
-
-  function readLayer(s: FrameState, l: PgilLayer, path: string): ObjectValue {
-    const bounds = l.rect
-      ? [l.rect.y, l.rect.x, l.rect.y + l.rect.h, l.rect.x + l.rect.w]
-      : [0, 0, s.stack.height, s.stack.width];
-    switch (path) {
-      case "name":
-        return value(l.name);
-      case "visible":
-        return value(l.visible);
-      case "opacity":
-        return value(Math.round(l.opacity * 100 * 1000) / 1000);
-      case "blendMode":
-        return value(l.blend.replace(/^compose\./, ""));
-      case "order":
-        return value(s.stack.layers.indexOf(l));
-      case "locked":
-        return value(l.locked);
-      case "clipped":
-        return value(l.clipped);
-      case "kind":
-        return value(l.kind);
-      case "fillOpacity":
-        return value(Math.round(l.ext.fillOpacity * 100 * 1000) / 1000);
-      case "knockout":
-        return value(KNOCKOUTS[l.ext.knockout] ?? "none");
-      case "colorLabel":
-        return value(LABELS[l.ext.color] ?? "none");
-      case "lockTransparency":
-        return value((l.ext.locks & 1) !== 0);
-      case "lockPosition":
-        return value((l.ext.locks & 2) !== 0);
-      case "lockAll":
-        return value((l.ext.locks & 4) !== 0);
-      case "adjustmentKind":
-        return l.kind === "adjustment"
-          ? value(l.typed ? l.typed.kind : "chain")
-          : absent;
-      case "fillKind":
-        return l.fill ? value(l.fill.kind) : absent;
-      case "id":
-        return value(l.id);
-      case "hasMask":
-        return value(l.mask !== null);
-      case "bounds":
-        return value(bounds);
-      case "filter":
-        return absent;
-      case "pixelSource": {
-        const src = s.sources[String(l.id)];
-        return src === undefined ? absent : value(src);
-      }
-      default:
-        return refusedValue("unknownPath", `layer has no path "${path}"`);
-    }
-  }
-
-  async function readContent(
-    s: FrameState,
-    l: PgilLayer,
-    mask: boolean,
-  ): Promise<ObjectValue> {
-    const { width: W, height: H } = s.stack;
-    let rgba: Uint8Array;
-    if (mask) {
-      if (!l.mask) return absent;
-      const cov = l.maskRect ? expandMask(l, W, H) : l.mask;
-      rgba = new Uint8Array(W * H * 4);
-      for (let i = 0; i < W * H; i++)
-        rgba.set([cov[i]!, cov[i]!, cov[i]!, 255], i * 4);
-    } else {
-      if (l.kind === "adjustment") return absent;
-      if (l.depth !== 8)
-        return refusedValue(
-          "failed",
-          "reading 16-bit layer pixels is not supported here",
-        );
-      rgba = l.rect ? expandBounded(l, W, H) : l.pixels;
-    }
-    counters.encodes++;
-    return value((await codec()).encodePng(rgba, W, H));
+    return frame;
   }
 
   async function get(address: Address, path: string): Promise<ObjectValue> {
     const a = parseImageAddress(address);
-    if (!a)
-      return refusedValue(
-        "unknownAddress",
-        `${address} is not a paged.image address`,
-      );
-    let s: FrameState;
+    if (!a) return refused(`${address} is not a paged.image address`);
     try {
-      s = await load(read(), a.frameId);
+      return (await load(read(), a.frameId)).read(a.kind, a.layerId, path);
     } catch (err) {
-      return refusedValue(
-        "unknownAddress",
-        err instanceof Error ? err.message : String(err),
-      );
+      return refused(why(err));
     }
-    if (a.kind === "image") {
-      switch (path) {
-        case "width":
-          return value(s.stack.width);
-        case "height":
-          return value(s.stack.height);
-        case "layerCount":
-          return value(s.stack.layers.length);
-        case "revision":
-          return value(s.marker?.rev ?? 0);
-        case "pending":
-          return value(s.marker?.pending === true);
-        case "nextLayerId":
-          return value(s.stack.nextId);
-        case "canvasSize":
-          return value({
-            width: s.stack.width,
-            height: s.stack.height,
-            anchor: "center",
-          });
-        case "crop":
-          return value([0, 0, s.stack.height, s.stack.width]);
-        case "transform":
-          return value("none");
-        default:
-          return refusedValue("unknownPath", `image has no path "${path}"`);
-      }
-    }
-    const l = s.stack.layers.find((x) => x.id === a.layerId);
-    if (!l)
-      return refusedValue(
-        "unknownAddress",
-        `frame ${a.frameId} has no layer ${a.layerId}`,
-      );
-    switch (a.kind) {
-      case "layer":
-        return path === "content"
-          ? readContent(s, l, false)
-          : readLayer(s, l, path);
-      case "mask":
-        if (!l.mask)
-          return refusedValue("unknownAddress", `layer ${l.id} has no mask`);
-        if (path === "content") return readContent(s, l, true);
-        if (path === "enabled") return value(l.maskEnabled);
-        if (path === "bounds") {
-          const r = l.maskRect;
-          return value(
-            r
-              ? [r.y, r.x, r.y + r.h, r.x + r.w]
-              : [0, 0, s.stack.height, s.stack.width],
-          );
-        }
-        return refusedValue("unknownPath", `mask has no path "${path}"`);
-      case "adjustment": {
-        if (l.kind !== "adjustment" || !l.adjust)
-          return refusedValue(
-            "unknownAddress",
-            `layer ${l.id} is not an adjustment layer`,
-          );
-        const v = readAdjust(l.adjust, path);
-        return v === undefined
-          ? refusedValue("unknownPath", `adjustment has no path "${path}"`)
-          : value(v);
-      }
-      case "smartObject": {
-        if (l.kind !== "smart" || !l.smart)
-          return refusedValue(
-            "unknownAddress",
-            `layer ${l.id} is not a smart object`,
-          );
-        switch (path) {
-          case "source": {
-            const src = s.sources[`smart:${l.id}`];
-            return src === undefined ? absent : value(src);
-          }
-          case "sourceWidth":
-            return value(l.smart.width);
-          case "sourceHeight":
-            return value(l.smart.height);
-          case "scale":
-            return value(l.smart.scale);
-          case "renderPending":
-            return value(s.pendingRender.has(l.id));
-          default:
-            return refusedValue(
-              "unknownPath",
-              `smartObject has no path "${path}"`,
-            );
-        }
-      }
-    }
-    return refusedValue("unknownPath", path);
   }
-
-  // ------------------------------------------------------------ lists
 
   async function list(
     kind: ImageKind,
@@ -1045,835 +282,139 @@ export function createImageObjects(
     const from = read();
     let all = await frames(from);
     if (within !== undefined && within !== "doc") {
-      const w = parseAddress(within);
-      const id =
-        w && (w.kind === "item" || w.kind === "frame")
-          ? w.id
-          : w && w.kind === "plugin"
-            ? parseImageAddress(within)?.frameId
-            : undefined;
+      const id = frameOf(within);
       if (id === undefined) return [];
-      all = all.filter(
-        (f) => (f.node.id as ElementId).id === id || f.within.includes(id),
-      );
+      all = all.filter((f) => f.id === id || f.within.includes(id));
     }
     const out: Address[] = [];
     for (const f of all) {
-      const frameId = (f.node.id as ElementId).id as string;
-      let s: FrameState;
+      let frame: ImageFrame;
       try {
-        s = await load(from, frameId);
+        frame = await open(from, f);
       } catch {
         continue; // not an image frame
       }
-      if (kind === "image") {
-        out.push(imageAddress(frameId));
-        continue;
-      }
-      for (const l of [...s.stack.layers].reverse()) {
-        const keep =
-          kind === "layer" ||
-          (kind === "mask" && l.mask !== null) ||
-          (kind === "adjustment" && l.kind === "adjustment") ||
-          (kind === "smartObject" && l.kind === "smart");
-        if (keep) out.push(layerAddress(kind, frameId, l.id));
-      }
+      if (kind === "image") out.push(imageAddress(f.id));
+      else
+        for (const layer of frame.list(kind))
+          out.push(layerAddress(kind, f.id, layer));
     }
     return out;
   }
 
-  // ------------------------------------------------------------ writes
-
-  /** Pixels from an `asset` string or bytes, decoded by the CPU codec. */
-  async function pixelsFrom(
-    from: Read<FrameState>,
-    src: unknown,
-  ): Promise<{ width: number; height: number; rgba: Uint8Array }> {
-    let bytes: Uint8Array;
-    if (src instanceof Uint8Array) bytes = src;
-    else if (typeof src === "string" && src.startsWith("data:")) {
-      const comma = src.indexOf(",");
-      if (comma < 0 || !/;base64$/i.test(src.slice(0, comma)))
-        throw new Refused("a data: URL source must be base64");
-      bytes = base64ToBytes(src.slice(comma + 1));
-    } else if (typeof src === "string" && /^[a-z]+:\/\//i.test(src)) {
-      throw new Refused(
-        "loading an image from a network URL is not supported; " +
-          "pass the bytes, a data: URL or a placed image's page item",
-      );
-    } else if (typeof src === "string") {
-      const a = parseAddress(src);
-      const id = a && (a.kind === "item" || a.kind === "frame") ? a.id : null;
-      if (!id)
-        throw new Refused(
-          `"${src}" is neither a data: URL nor a page item address`,
-        );
-      counters.placedReads++;
-      const placed = await from.host.assets.getPlacedImage(id);
-      if (!placed) throw new Refused(`${src} has no placed image`);
-      bytes = placed.bytes;
-    } else
-      throw new Refused(
-        "a pixel source is bytes, a data: URL or a page item address",
-      );
-    counters.decodes++;
-    try {
-      return (await codec()).decode(bytes);
-    } catch (err) {
-      throw new Refused(
-        `the source does not decode: ${err instanceof Error ? err.message : err}`,
-      );
-    }
-  }
-
-  /** Replace a pixel layer's pixels "as is", centred (no resample: the
-   *  scaling placements are GPU kernels). */
-  function placeAsIs(
-    s: FrameState,
-    l: PgilLayer,
-    img: { width: number; height: number; rgba: Uint8Array },
-  ) {
-    const { width: W, height: H } = s.stack;
-    const x0 = Math.floor((W - img.width) / 2);
-    const y0 = Math.floor((H - img.height) / 2);
-    const left = Math.max(0, x0),
-      top = Math.max(0, y0);
-    const right = Math.min(W, x0 + img.width),
-      bottom = Math.min(H, y0 + img.height);
-    const w = right - left,
-      h = bottom - top;
-    if (w <= 0 || h <= 0)
-      throw new Refused("the replacement covers no pixel of the canvas");
-    const px = new Uint8Array(w * h * 4);
-    for (let y = 0; y < h; y++) {
-      const sy = top - y0 + y;
-      const sx = left - x0;
-      px.set(
-        img.rgba.subarray(
-          (sy * img.width + sx) * 4,
-          (sy * img.width + sx + w) * 4,
-        ),
-        y * w * 4,
-      );
-    }
-    l.depth = 8;
-    if (w === W && h === H) {
-      l.pixels = px;
-      l.rect = null;
-    } else {
-      l.pixels = px;
-      l.rect = { x: left, y: top, w, h };
-    }
-  }
-
-  function applyLayerSet(
-    s: FrameState,
-    l: PgilLayer,
-    path: string,
-    v: unknown,
-  ) {
-    switch (path) {
-      case "name":
-        l.name = v as string;
-        return;
-      case "visible":
-        l.visible = v as boolean;
-        return;
-      case "opacity":
-        l.opacity = Math.fround((v as number) / 100);
-        return;
-      case "blendMode":
-        l.blend = `compose.${v as string}`;
-        return;
-      case "locked":
-        l.locked = v as boolean;
-        return;
-      case "clipped":
-        l.clipped = v as boolean;
-        return;
-      case "fillOpacity":
-        l.ext = { ...l.ext, fillOpacity: Math.fround((v as number) / 100) };
-        return;
-      case "knockout": {
-        const k = KNOCKOUTS.indexOf(v as (typeof KNOCKOUTS)[number]);
-        if (k > 0 && l.kind === "adjustment")
-          throw new Refused("knockout needs pixels to cut with");
-        l.ext = { ...l.ext, knockout: Math.max(0, k) };
-        return;
-      }
-      case "colorLabel":
-        l.ext = {
-          ...l.ext,
-          color: Math.max(0, LABELS.indexOf(v as (typeof LABELS)[number])),
-        };
-        return;
-      case "lockTransparency":
-      case "lockPosition":
-      case "lockAll": {
-        const bit =
-          path === "lockTransparency" ? 1 : path === "lockPosition" ? 2 : 4;
-        l.ext = {
-          ...l.ext,
-          locks: (v as boolean) ? l.ext.locks | bit : l.ext.locks & ~bit,
-        };
-        return;
-      }
-      case "order": {
-        if (s.stack.groups.length > 0)
-          throw new Refused(
-            "reordering inside a grouped stack is the editor's (group runs must stay contiguous)",
-          );
-        const to = v as number;
-        if (to >= s.stack.layers.length)
-          throw new Refused(
-            `order ${to} is past the top (${s.stack.layers.length - 1})`,
-          );
-        const activeId = s.stack.layers[s.stack.active]?.id;
-        const from = s.stack.layers.indexOf(l);
-        s.stack.layers.splice(from, 1);
-        s.stack.layers.splice(to, 0, l);
-        s.stack.active = Math.max(
-          0,
-          s.stack.layers.findIndex((x) => x.id === activeId),
-        );
-        return;
-      }
-    }
-    throw new Refused(`layer path "${path}" is not writable`);
-  }
-
-  async function replacePixels(
-    from: Read<FrameState>,
-    s: FrameState,
-    l: PgilLayer,
-    src: unknown,
-    label: string | null,
-  ) {
-    if (l.kind === "adjustment")
-      throw new Refused("an adjustment layer has no pixels");
-    if (l.locked)
-      throw new Refused(`layer "${l.name}" is locked (its pixels are)`);
-    const img = await pixelsFrom(from, src);
-    if (l.kind === "smart") {
-      replaceSmartSource(s, l, img, label);
-      return;
-    }
-    placeAsIs(s, l, img);
-    rememberSource(s, String(l.id), label);
-  }
-
-  /** `filter`'s mask: polygons, an alpha coverage (raw `W·H` bytes or
-   *  an encoded image of the canvas size), a feather, and the live
-   *  selection when asked for — checked here, rasterised by the engine. */
-  function filterMask(
-    s: FrameState,
-    c: ImageCodec,
-    mask: unknown,
-    useSelection: unknown,
-  ): FilterMask | undefined {
-    const { width: W, height: H } = s.stack;
-    const out: FilterMask = {};
-    if (mask !== undefined && mask !== null) {
-      if (typeof mask !== "object" || Array.isArray(mask))
-        throw new Refused(
-          "a mask is { polygons?, ops?, fillRule?, alpha?, feather? }",
-        );
-      const m = mask as Record<string, unknown>;
-      for (const k of Object.keys(m))
-        if (!MASK_KEYS.includes(k))
-          throw new Refused(
-            `a mask has no "${k}" (it takes ${MASK_KEYS.join(", ")})`,
-          );
-      if (m["polygons"] !== undefined) {
-        const polys = m["polygons"];
-        if (!Array.isArray(polys))
-          throw new Refused("mask.polygons is a list of polygons");
-        out.polygons = polys.map((p, i) => {
-          if (!Array.isArray(p) || p.length < 3)
-            throw new Refused(
-              `mask.polygons[${i}] needs at least 3 [x, y] points`,
-            );
-          return p.map((pt) => {
-            if (
-              !Array.isArray(pt) ||
-              pt.length !== 2 ||
-              !pt.every((n) => typeof n === "number" && Number.isFinite(n))
-            )
-              throw new Refused(
-                `mask.polygons[${i}] has a point that is not [x, y]`,
-              );
-            return [pt[0], pt[1]] as const;
-          });
-        });
-      }
-      if (m["ops"] !== undefined) {
-        const ops = m["ops"];
-        const n = out.polygons?.length ?? 0;
-        if (!Array.isArray(ops) || ops.length !== n)
-          throw new Refused(
-            `mask.ops names one op per polygon (${n}): "add", "subtract" or "intersect"`,
-          );
-        out.ops = ops.map((o, i) => {
-          if (o !== "add" && o !== "subtract" && o !== "intersect")
-            throw new Refused(
-              `mask.ops[${i}] is "add", "subtract" or "intersect"`,
-            );
-          return o;
-        });
-      }
-      if (m["fillRule"] !== undefined) {
-        const r = m["fillRule"];
-        if (r !== "nonzero" && r !== "evenodd")
-          throw new Refused('mask.fillRule is "nonzero" or "evenodd"');
-        if (!out.polygons)
-          throw new Refused("mask.fillRule needs polygons to fill");
-        out.fillRule = r;
-      }
-      if (m["alpha"] !== undefined)
-        out.alpha = alphaCoverage(c, m["alpha"], W, H);
-      if (m["feather"] !== undefined) {
-        const f = m["feather"];
-        if (typeof f !== "number" || !Number.isFinite(f) || f < 0 || f > 250)
-          throw new Refused("mask.feather is 0 to 250 pixels");
-        out.feather = f;
-      }
-    }
-    if (useSelection === true) {
-      if (!selection)
-        throw new Refused(
-          "there is no editor session here, so no selection; pass the selection as `mask` (polygons or an alpha mask)",
-        );
-      const live = selection(s.frame.frameId, s.marker?.record ?? null);
-      if ("refused" in live) throw new Refused(live.refused);
-      const cov = coverageAt(live, W, H);
-      out.alpha = out.alpha
-        ? out.alpha.map((a, i) => Math.min(a, cov[i]!))
-        : cov;
-    } else if (useSelection !== undefined && useSelection !== false)
-      throw new Refused("selection is true or false");
-    return out.polygons || out.alpha ? out : undefined;
-  }
-
-  /** A filter on a region of a pixel layer (ADR 465): the adjustment
-   *  chain baked into the pixels inside the rectangle and the mask,
-   *  destructively. */
-  async function filterRegion(s: FrameState, l: PgilLayer, v: unknown) {
-    if (l.kind !== "pixels")
-      throw new Refused(
-        l.kind === "adjustment"
-          ? "an adjustment layer has no pixels to filter"
-          : "a smart object re-renders from its source; filter its source or rasterize it in the editor",
-      );
-    if (l.locked)
-      throw new Refused(`layer "${l.name}" is locked (its pixels are)`);
-    if (l.depth !== 8)
-      throw new Refused("a 16-bit layer is filtered in the editor");
-    const { params, region, mask, selection } = (v ?? {}) as {
-      params?: Record<string, unknown>;
-      region?: number[];
-      mask?: unknown;
-      selection?: unknown;
-    };
-    const wire = defaultAdjust();
-    for (const [p, val] of Object.entries(params ?? {})) {
-      const why = writeAdjust(wire, p, val);
-      if (why) throw new Refused(why);
-    }
-    if (wire.every((x, i) => Object.is(x, IDENTITY_WIRE[i])))
-      throw new Refused(
-        "the filter changes nothing: every parameter is at its default",
-      );
-    const { width: W, height: H } = s.stack;
-    const [top, left, bottom, right] = region ?? [0, 0, H, W];
-    const rect = {
-      x: left!,
-      y: top!,
-      w: right! - left!,
-      h: bottom! - top!,
-    };
-    if (![rect.x, rect.y, rect.w, rect.h].every(Number.isInteger))
-      throw new Refused("a region is whole pixels");
-    if (rect.w < 1 || rect.h < 1)
-      throw new Refused("a region covers at least one pixel");
-    if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > W || rect.y + rect.h > H)
-      throw new Refused(`the region must lie inside the ${W}×${H} canvas`);
-    const c = await codec();
-    if (!c.filterRegion)
-      throw new Refused("this host's image engine cannot run a filter");
-    const m = filterMask(s, c, mask, selection);
-    if (mask && !m)
-      throw new Refused("a mask needs polygons or an alpha coverage");
-    const pixels = l.rect ? expandBounded(l, W, H) : l.pixels;
-    let out: { rgba: Uint8Array; gpu: boolean };
-    try {
-      out = await c.filterRegion(pixels, W, H, wire, rect, m);
-    } catch (e) {
-      // The engine's word on the mask (it covers no pixel, …).
-      throw new Refused(e instanceof Error ? e.message : String(e));
-    }
-    counters.filters++;
-    if (out.gpu) counters.gpuFilters++;
-    l.pixels = out.rgba;
-    l.rect = null;
-  }
-
-  function replaceSmartSource(
-    s: FrameState,
-    l: PgilLayer,
-    img: { width: number; height: number; rgba: Uint8Array },
-    label: string | null,
-  ) {
-    l.smart = {
-      width: img.width,
-      height: img.height,
-      scale: l.smart?.scale ?? 1,
-      source: img.rgba,
-      // A new source drops the old file and placement: it is drawn at the
-      // origin at `scale` (the pre-ADR-482 meaning of no placement).
-      ext: null,
-    };
-    // The cached render is now older than the source; re-rendering is a
-    // GPU resample, so it is recorded and done where a device exists.
-    s.pendingRender.add(l.id);
-    rememberSource(s, `smart:${l.id}`, label);
-  }
-
-  function rememberSource(s: FrameState, key: string, label: string | null) {
-    if (label !== null && label.length <= KEEP_SOURCE_CHARS)
-      s.sources[key] = label;
-    else delete s.sources[key];
-  }
-
-  async function applyOp(
-    from: Read<FrameState>,
-    kind: ImageKind,
-    s: FrameState,
-    op: ObjectOp,
-  ) {
-    if (op.op === "create") {
-      const props = op.props ?? {};
-      if (kind === "layer" || kind === "adjustment") {
-        const l = newLayer(s, kind === "layer" ? "pixels" : "adjustment");
-        for (const [p, v] of Object.entries(props)) {
-          if (kind === "adjustment") {
-            const why = writeAdjust(l.adjust!, p, v);
-            if (why) throw new Refused(why);
-          } else if (p === "content" || p === "pixelSource") {
-            await replacePixels(
-              from,
-              s,
-              l,
-              v,
-              p === "pixelSource" ? (v as string) : null,
-            );
-          } else applyLayerSet(s, l, p, v);
-        }
-        return;
-      }
-      // A mask or a smart object is created ON a layer: `within` is it.
-      const on = op.within ? parseImageAddress(op.within) : null;
-      if (!on || on.layerId === null)
-        throw new Refused(`create ${kind} needs within: the layer it goes on`);
-      const l = layerOf(s, on.layerId);
-      if (kind === "mask") {
-        if (l.mask) throw new Refused(`layer "${l.name}" already has a mask`);
-        // Reveal all (white); `content` in the same batch paints it.
-        l.mask = new Uint8Array(s.stack.width * s.stack.height).fill(255);
-        l.maskRect = null;
-        l.maskEnabled =
-          props.enabled === undefined ? true : (props.enabled as boolean);
-        return;
-      }
-      if (kind === "smartObject") {
-        if (l.kind !== "pixels")
-          throw new Refused(
-            `layer "${l.name}" is ${l.kind === "smart" ? "already a smart object" : "an adjustment layer"}`,
-          );
-        if (l.depth !== 8)
-          throw new Refused(
-            "a 16-bit layer becomes a smart object in the editor",
-          );
-        // `make_smart`: the layer's own canvas pixels become the source.
-        const canvas = l.rect
-          ? expandBounded(l, s.stack.width, s.stack.height)
-          : l.pixels;
-        l.kind = "smart";
-        l.pixels = canvas;
-        l.rect = null;
-        l.smart = {
-          width: s.stack.width,
-          height: s.stack.height,
-          scale: 1,
-          source: canvas,
-          ext: null,
-        };
-        return;
-      }
-      throw new Refused(`create ${kind} is not supported`);
-    }
-    if (op.op === "invoke") throw new Refused("invoke is not a write");
-    const a = parseImageAddress(op.address)!;
-    if (a.kind === "image") {
-      if (op.op !== "set")
-        throw new Refused("an image is deleted with its frame");
-      return applyCanvas(s, op.path, op.value);
-    }
-    const l = layerOf(s, a.layerId!);
-    if (op.op === "delete") {
-      if (kind === "mask") {
-        l.mask = null;
-        l.maskRect = null;
-        return;
-      }
-      if (kind !== "layer")
-        throw new Refused(`delete a ${kind} by deleting its layer`);
-      if (s.stack.layers.length === 1)
-        throw new Refused("a document keeps at least one layer");
-      const activeId = s.stack.layers[s.stack.active]?.id;
-      s.stack.layers.splice(s.stack.layers.indexOf(l), 1);
-      const at = s.stack.layers.findIndex((x) => x.id === activeId);
-      s.stack.active = at >= 0 ? at : s.stack.layers.length - 1;
-      delete s.sources[String(l.id)];
-      return;
-    }
-    const { path, value: v } = op;
-    switch (kind) {
-      case "layer":
-        if (path === "content") return replacePixels(from, s, l, v, null);
-        if (path === "pixelSource")
-          return replacePixels(from, s, l, v, v as string);
-        if (path === "filter") return filterRegion(s, l, v);
-        return applyLayerSet(s, l, path, v);
-      case "mask": {
-        if (!l.mask)
-          throw new Refused(`layer ${l.id} has no mask (addLayerMask first)`);
-        if (path === "enabled") {
-          l.maskEnabled = v as boolean;
-          return;
-        }
-        if (path === "content") {
-          const img = await pixelsFrom(from, v);
-          const { width: W, height: H } = s.stack;
-          if (img.width !== W || img.height !== H)
-            throw new Refused(`a mask image must be ${W}×${H}`);
-          const cov = new Uint8Array(W * H);
-          for (let i = 0; i < W * H; i++) {
-            const [r, g, b] = [
-              img.rgba[i * 4]!,
-              img.rgba[i * 4 + 1]!,
-              img.rgba[i * 4 + 2]!,
-            ];
-            cov[i] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
-          }
-          l.mask = cov;
-          l.maskRect = null;
-          return;
-        }
-        throw new Refused(`mask path "${path}" is not writable`);
-      }
-      case "adjustment": {
-        if (l.kind !== "adjustment" || !l.adjust)
-          throw new Refused(`layer ${l.id} is not an adjustment layer`);
-        l.adjust = widenAdjust(l.adjust);
-        const why = writeAdjust(l.adjust, path, v);
-        if (why) throw new Refused(why);
-        return;
-      }
-      case "smartObject": {
-        if (l.kind !== "smart")
-          throw new Refused(`layer ${l.id} is not a smart object`);
-        if (path !== "source")
-          throw new Refused(`smartObject path "${path}" is not writable`);
-        replaceSmartSource(s, l, await pixelsFrom(from, v), v as string);
-        return;
-      }
-    }
-  }
-
-  /** A canvas operation on the whole stack (canvas-ops.ts). */
-  function applyCanvas(s: FrameState, path: string, v: unknown) {
-    let op: CanvasOp;
-    if (path === "transform") {
-      if (v === "none") return;
-      op = { kind: v as QuarterOp };
-    } else if (path === "crop") {
-      const [top, left, bottom, right] = v as number[];
-      op = {
-        kind: "crop",
-        x: left!,
-        y: top!,
-        width: right! - left!,
-        height: bottom! - top!,
-      };
-    } else if (path === "canvasSize") {
-      const c = v as { width: number; height: number; anchor?: Anchor };
-      op = {
-        kind: "canvas",
-        width: c.width,
-        height: c.height,
-        anchor: c.anchor ?? "center",
-      };
-    } else throw new Refused(`image path "${path}" is not writable`);
-    const why = canvasOpProblem(s.stack, op);
-    if (why) throw new Refused(why);
-    applyCanvasOp(s.stack, op);
-    const ops = canvasOpsOf.get(s) ?? [];
-    ops.push(op);
-    canvasOpsOf.set(s, ops);
-  }
-
-  function newLayer(s: FrameState, kind: "pixels" | "adjustment"): PgilLayer {
-    const { width: W, height: H } = s.stack;
-    const l: PgilLayer = {
-      id: s.stack.nextId++,
-      name:
-        kind === "adjustment"
-          ? "Adjustment"
-          : `Layer ${s.stack.layers.length + 1}`,
-      visible: true,
-      locked: false,
-      opacity: 1,
-      blend: "compose.normal",
-      clipped: false,
-      group: null,
-      maskEnabled: true,
-      kind,
-      depth: 8,
-      // An adjustment layer's pixels are a transparent placeholder.
-      pixels: new Uint8Array(W * H * 4),
-      rect: null,
-      blendGamma: 0,
-      mask: null,
-      maskRect: null,
-      adjust: kind === "adjustment" ? defaultAdjust() : null,
-      typed: null,
-      fill: null,
-      smart: null,
-      ext: { ...DEFAULT_EXT },
-    };
-    s.stack.layers.push(l);
-    s.stack.active = s.stack.layers.length - 1;
-    return l;
-  }
-
-  /** The kind an op writes: the created kind, or its address's. */
-  function kindOfOp(op: ObjectOp): ImageKind | null {
-    if (op.op === "create") {
-      const k = op.kind.startsWith(KIND_PREFIX)
-        ? op.kind.slice(KIND_PREFIX.length)
-        : "";
-      return k in KIND_ROWS ? (k as ImageKind) : null;
-    }
-    return op.op === "set" || op.op === "delete"
-      ? (parseImageAddress(op.address)?.kind ?? null)
-      : null;
-  }
-
   /** Plan every op (on ANY of this plugin's kinds) into ONE write: one
-   *  stack per frame, every op applied to it in batch order. */
+   *  plan per frame, its ops in batch order. */
   async function plan(ops: readonly ObjectOp[]): Promise<ObjectWrite> {
     counters.plans++;
-    const byFrame = new Map<string, Array<{ kind: ImageKind; op: ObjectOp }>>();
-    for (const op of ops) {
-      let frameId: string | undefined;
-      const kind = kindOfOp(op);
-      if (!kind)
-        return {
-          kind: "rejected",
-          reason: `${op.op} names no paged.image kind`,
-        };
-      if (op.op === "create") {
-        const w = op.within ? parseImageAddress(op.within) : null;
-        // A mask / smart object create names the LAYER it goes on.
-        const core = op.within && !w ? parseAddress(op.within) : null;
-        frameId =
-          w?.frameId ??
-          (core && (core.kind === "item" || core.kind === "frame")
-            ? core.id
-            : undefined);
-        if (!frameId)
-          return {
-            kind: "rejected",
-            reason: `create ${kind} needs within: an image or its frame`,
-          };
-      } else if (op.op === "set" || op.op === "delete") {
-        frameId = parseImageAddress(op.address)?.frameId;
-        if (!frameId)
-          return {
-            kind: "rejected",
-            reason: `${op.address} is not a paged.image address`,
-          };
-      } else
-        return { kind: "rejected", reason: `${op.op} is not a ${kind} write` };
-      const list = byFrame.get(frameId) ?? [];
-      list.push({ kind, op });
-      byFrame.set(frameId, list);
-    }
     const from = read();
     const stays = documentStays(host);
-    const planned: Array<{ base: FrameState; next: FrameState }> = [];
     try {
-      for (const [frameId, frameOps] of byFrame) {
-        const base = await load(from, frameId);
-        const next: FrameState = {
-          ...base,
-          stack: clonePgil(base.stack),
-          sources: { ...base.sources },
-          pendingRender: new Set(base.pendingRender),
-        };
-        for (const { kind, op } of frameOps)
-          await applyOp(from, kind, next, op);
-        planned.push({ base, next });
+      const targets = ops.map(targetOf);
+      const planned: Planned[] = [];
+      for (const frameId of new Set(targets.map((t) => t.frameId))) {
+        const item = await candidate(from, frameId);
+        const base = await open(from, item);
+        const record = base.record;
+        const plan = await base.plan(
+          targets.filter((t) => t.frameId === frameId).map((t) => t.op),
+          selection && (() => selection(frameId, record)),
+        );
+        planned.push({
+          frameId,
+          element: item.element,
+          record,
+          placed: base.placed,
+          plan,
+        });
       }
+      const created: Address[] = [];
+      const ids = new Map(planned.map((p) => [p.frameId, [...p.plan.created]]));
+      for (const { frameId, op } of targets)
+        if (op.op === "create")
+          created.push(
+            layerAddress(
+              op.kind as Exclude<ImageKind, "image">,
+              frameId,
+              ids.get(frameId)!.shift()!,
+            ),
+          );
+      const write = await commit(from, stays, planned, created);
+      // The caller commits a plan to the document on screen: one made from
+      // another document's layers must not reach it.
+      if (!stays()) throw new Refused("another document has come on screen");
+      return write;
     } catch (err) {
-      return {
-        kind: "rejected",
-        reason: err instanceof Error ? err.message : String(err),
-      };
+      return { kind: "rejected", reason: why(err) };
     }
-    const write = await commitPlan(from, stays, planned);
-    // The caller commits a plan to the document on screen: one made from
-    // another document's layers must not reach it.
-    return stays()
-      ? write
-      : { kind: "rejected", reason: "another document has come on screen" };
   }
 
-  async function commitPlan(
-    from: Read<FrameState>,
+  async function commit(
+    from: Read,
     stays: () => boolean,
-    planned: Array<{ base: FrameState; next: FrameState }>,
+    planned: readonly Planned[],
+    created: Address[],
   ): Promise<ObjectWrite> {
     const parts: PartChange[] = [];
     const mutations: Array<{ op: string; args: Record<string, unknown> }> = [];
-    const labels: Array<{ frame: Frame; value: string }> = [];
-    /** The canvas operations to carry the kept selections along. */
-    const follows: Array<{
-      frameId: string;
-      from: string | null;
-      to: string;
-      ops: CanvasOp[];
-    }> = [];
+    const labels: Array<{ element: ElementId; value: string }> = [];
     const have = new Set(await from.host.parts.list("px/"));
-    const c = await codec();
-    for (const { base, next } of planned) {
-      const exported = writePgil(next.stack);
-      const hashes = await Promise.all(exported.map(sha256Hex));
-      exported.forEach((bytes, i) => {
-        const p = blobPath(hashes[i]!);
-        if (!have.has(p)) {
-          have.add(p);
-          parts.push({ path: p, bytes });
+    for (const { frameId, element, placed, plan } of planned) {
+      for (const part of plan.parts)
+        if (!have.has(part.path)) {
+          have.add(part.path);
+          parts.push(part);
         }
-      });
-      const rgba =
-        next.pendingRender.size === 0 ? trivialComposite(next.stack) : null;
-      let baked = base.placedSha;
-      if (rgba) {
-        counters.encodes++;
-        const png = c.encodePng(rgba, next.stack.width, next.stack.height);
-        baked = await sha256Hex(png);
+      if (plan.frame.placed !== placed)
         mutations.push({
           op: "replaceImageBytes",
-          args: { elementId: next.frame.frameId, bytes: Array.from(png) },
+          args: { elementId: frameId, bytes: Array.from(plan.picture) },
         });
-      }
-      const record: ObjectRecord = {
-        v: 1,
-        width: next.stack.width,
-        height: next.stack.height,
-        manifest: hashes[0]!,
-        buffers: hashes.slice(1),
-        baked,
-        ...(Object.keys(next.sources).length > 0
-          ? { sources: next.sources }
-          : {}),
-        ...(next.pendingRender.size > 0
-          ? { pendingRender: [...next.pendingRender].sort((a, b) => a - b) }
-          : {}),
-        ...(rgba ? {} : { pending: true }),
-      };
-      const recordBytes = new TextEncoder().encode(JSON.stringify(record));
-      const rev = (base.marker?.rev ?? 0) + 1;
-      // Content-addressed, so a revision a redo can still reach is never
-      // overwritten by a different write that reuses its number.
-      const path = await recordPath(next.frame.frameId, rev, recordBytes);
-      parts.push({ path, bytes: recordBytes });
-      const ops = canvasOpsOf.get(next);
-      if (ops)
-        follows.push({
-          frameId: next.frame.frameId,
-          from: base.marker?.record ?? null,
-          to: path,
-          ops,
-        });
-      const marker: ImageMarker = {
-        owns: "pixels",
-        rev,
-        record: path,
-        baked,
-        ...(rgba ? {} : { pending: true }),
-      };
-      const labelValue = JSON.stringify({ v: 2, data: marker });
-      labels.push({ frame: next.frame, value: labelValue });
-      // The state this write leaves, under the marker it will carry —
-      // unused if the commit never lands (its marker never appears).
-      remember(
-        from.held,
-        frameKey(next.frame.frameId, escapeLabelValue(labelValue)),
-        {
-          ...next,
-          marker,
-          placedSha: baked,
-        },
-      );
+      labels.push({ element, value: plan.label });
+      // The frame this write leaves, under the marker it will carry: not
+      // used if the commit never lands (its marker never appears).
+      const key = frameKey(frameId, escapeLabelValue(plan.label));
+      remember(from.held, key, plan.frame);
     }
     const [first, ...rest] = labels;
-    if (!first) return { kind: "rejected", reason: "nothing to write" };
+    if (!first) throw new Refused("nothing to write");
+    // What listens to the write reads the labels it leaves.
+    from.held.tree = null;
     // The registry sets the FIRST frame's marker; any further frame's
     // goes in the same batch (one undo step for all of them).
-    for (const l of rest) {
+    for (const l of rest)
       mutations.push({
         op: "setPluginMetadata",
         args: {
-          elementId: l.frame.elementId,
-          key: LABEL_KEY,
+          elementId: l.element,
+          key: MARKER_KEY,
           value: escapeLabelValue(l.value),
           caller: PLUGIN_ID,
         },
       });
-    }
-    // The canonical item address (`rectangle:<id>`), never the `frame:`
-    // alias: the frame's element id carries its kind.
-    const hostAddress = fromElementId(first.frame.elementId);
     // Once the write committed, the session's kept selections follow its
     // canvas operations (it writes nothing, so the step stays as it is).
+    const turned = planned.filter((p) => p.plan.canvas.length > 0);
     const followUp =
-      selectionFollow && follows.length > 0
+      selectionFollow && turned.length > 0
         ? async () => {
             if (!stays()) return;
-            for (const f of follows)
-              selectionFollow(f.frameId, f.from, f.to, f.ops);
+            for (const { frameId, record, plan } of turned)
+              selectionFollow(frameId, record, plan.frame.record!, plan.canvas);
           }
         : undefined;
+    const state = {
+      parts,
+      // The canonical item address (`rectangle:<id>`), never the `frame:`
+      // alias: the frame's element id carries its kind.
+      host: fromElementId(first.element),
+      labelKey: MARKER_KEY,
+      labelValue: first.value,
+      created,
+      ...(followUp ? { followUp } : {}),
+    };
     return mutations.length > 0
-      ? {
-          kind: "both",
-          mutations: mutations as never,
-          parts,
-          host: hostAddress,
-          labelKey: LABEL_KEY,
-          labelValue: first.value,
-          ...(followUp ? { followUp } : {}),
-        }
-      : {
-          kind: "state",
-          parts,
-          host: hostAddress,
-          labelKey: LABEL_KEY,
-          labelValue: first.value,
-          ...(followUp ? { followUp } : {}),
-        };
+      ? { kind: "both", mutations: mutations as never, ...state }
+      : { kind: "state", ...state };
   }
 
   const kinds: ObjectKindContribution[] = (
@@ -1889,7 +430,7 @@ export function createImageObjects(
     async hostOf(address: Address) {
       const a = parseImageAddress(address);
       const found = a ? await findFrame(read(), a.frameId) : null;
-      return found ? fromElementId(found.node.id as ElementId) : null;
+      return found ? fromElementId(found.element) : null;
     },
     list: (q) => list(kind, q.within),
     get,
@@ -1907,63 +448,59 @@ export function createImageObjects(
     dispose() {
       for (const s of subs) s.dispose();
       invalidate();
+      forget(held);
     },
   };
+}
+
+/** One frame's part of a write: what it showed, and the plan. */
+interface Planned {
+  frameId: string;
+  element: ElementId;
+  record: string | null;
+  placed: string;
+  plan: FramePlan;
 }
 
 const frameKey = (frameId: string, marker: string | null) =>
   `${frameId}|${marker ?? ""}`;
 
-function expandBounded(l: PgilLayer, W: number, H: number): Uint8Array {
-  const out = new Uint8Array(W * H * 4);
-  const r = l.rect!;
-  for (let y = 0; y < r.h; y++) {
-    out.set(
-      l.pixels.subarray(y * r.w * 4, (y + 1) * r.w * 4),
-      ((r.y + y) * W + r.x) * 4,
-    );
+/** The page item an address names, or one of this plugin's lies on. */
+function frameOf(address: Address): string | undefined {
+  const a = parseAddress(address);
+  return a?.kind === "item" || a?.kind === "frame"
+    ? a.id
+    : parseImageAddress(address)?.frameId;
+}
+
+/** The frame an op is on, and the op as the engine takes it. */
+function targetOf(op: ObjectOp): { frameId: string; op: FrameOp } {
+  if (op.op === "create") {
+    const kind = op.kind.startsWith(KIND_PREFIX)
+      ? op.kind.slice(KIND_PREFIX.length)
+      : "";
+    if (!(kind in KIND_ROWS))
+      throw new Refused("create names no paged.image kind");
+    const frameId = op.within ? frameOf(op.within) : undefined;
+    if (!frameId)
+      throw new Refused(`create ${kind} needs within: an image or its frame`);
+    // A mask or a smart object names the LAYER it goes on.
+    const layer = parseImageAddress(op.within!)?.layerId ?? null;
+    return {
+      frameId,
+      op: { op: "create", kind, layer, props: op.props ?? {} },
+    };
   }
-  return out;
-}
-
-function expandMask(l: PgilLayer, W: number, H: number): Uint8Array {
-  const r = l.maskRect!;
-  const out = new Uint8Array(W * H).fill(r.outside);
-  for (let y = 0; y < r.h; y++)
-    out.set(l.mask!.subarray(y * r.w, (y + 1) * r.w), (r.y + y) * W + r.x);
-  return out;
-}
-
-const fullyTransparent = (px: Uint8Array) => {
-  for (let i = 3; i < px.length; i += 4) if (px[i] !== 0) return false;
-  return true;
-};
-
-/**
- * The composite when it is the IDENTITY (the engine's
- * `composite_is_trivial`): nothing contributes (a transparent canvas), or
- * exactly one plain, visible, 8-bit pixel layer — its pixels ARE the
- * composite. Anything that blends is a GPU kernel fold: null.
- */
-export function trivialComposite(stack: PgilStack): Uint8Array | null {
-  const { width: W, height: H } = stack;
-  if (stack.groups.length > 0) return null;
-  const live = stack.layers.filter(
-    (l) =>
-      l.visible &&
-      l.opacity > 0 &&
-      !(l.kind !== "adjustment" && fullyTransparent(l.pixels)),
-  );
-  if (live.length === 0) return new Uint8Array(W * H * 4);
-  if (live.length > 1) return null;
-  const l = live[0]!;
-  const plain =
-    l.kind !== "adjustment" &&
-    l.opacity >= 1 &&
-    l.blend === "compose.normal" &&
-    !(l.mask && l.maskEnabled) &&
-    !l.clipped &&
-    l.depth === 8;
-  if (!plain) return null;
-  return l.rect ? expandBounded(l, W, H) : l.pixels;
+  if (op.op !== "set" && op.op !== "delete")
+    throw new Refused(`${op.op} is not a write`);
+  const a = parseImageAddress(op.address);
+  if (!a) throw new Refused(`${op.address} is not a paged.image address`);
+  const at = { kind: a.kind, layer: a.layerId };
+  return {
+    frameId: a.frameId,
+    op:
+      op.op === "set"
+        ? { op: "set", ...at, path: op.path, value: op.value }
+        : { op: "delete", ...at },
+  };
 }

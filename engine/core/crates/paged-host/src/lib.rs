@@ -71,6 +71,7 @@
 //!
 //! Native only: the host reads and writes files.
 
+pub mod actions;
 pub mod app;
 pub mod assets;
 pub mod data;

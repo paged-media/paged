@@ -7,7 +7,7 @@
 - **Scope:** `paged-warp`'s `field` (displacement fields and the Liquify brushes) and `puppet`
   (the as-rigid-as-possible mesh) modules; `paged-resample`'s `warp_map_rgba8` and
   `seam_carve_rgba8`; the `geom.warp_field` kernel (`image-kernels` `families/warp.rs`, its
-  registry row and its parity); `image-js`'s `warps.rs`, `wasm/warps.rs` and the
+  registry row and its parity); `image-engine`'s `warps.rs`, `wasm/warps.rs` and the
   `CanvasOp::Perspective` canvas op; the bundle's `warp-engine.ts`, `filters-warp.ts`,
   `warp-canvas.ts`, `perspective-crop-tool.ts`, Edit ▸ Transform ▸ Free distort / Perspective /
   Warp…, Edit ▸ Puppet warp…, Edit ▸ Content-aware scale…, Image ▸ Filter ▸ Liquify…, the

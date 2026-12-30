@@ -22,6 +22,7 @@
 
 #![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -414,9 +415,9 @@ fn lowered_document(dir: &Path) -> PathBuf {
 }
 
 /// `paged data apply DOC --record N -o OUT --json`, its `applied` rows by id.
-fn apply_lowered(dir: &Path, doc: &Path, record: &str, out: &Path) -> Vec<Value> {
+fn apply_lowered_run(dir: &Path, doc: &Path, record: &str, out: &Path) -> Output {
     let csv = format!("products={}", s(&dir.join("products.csv")));
-    let report: Value = serde_json::from_str(&ok(paged(&[
+    paged(&[
         "data",
         "apply",
         s(doc),
@@ -427,8 +428,12 @@ fn apply_lowered(dir: &Path, doc: &Path, record: &str, out: &Path) -> Vec<Value>
         "-o",
         s(out),
         "--json",
-    ])))
-    .unwrap();
+    ])
+}
+
+fn apply_lowered(dir: &Path, doc: &Path, record: &str, out: &Path) -> Vec<Value> {
+    let report: Value =
+        serde_json::from_str(&ok(apply_lowered_run(dir, doc, record, out))).unwrap();
     report["applied"].as_array().unwrap().clone()
 }
 
@@ -755,11 +760,12 @@ fn data_apply_places_a_document_asset_id_from_the_paged_container__feat__data_bi
     );
 }
 
-/// Data ADR 563 — an asset column's actions make the picture (a background
-/// removed, a crop): a run without them leaves the frame alone and says so,
-/// it never places the file as it came.
+/// Data ADR 563, engine ADR 1570 — an asset column's actions make the picture
+/// (a crop, a resize): the frame gets what they give, as the editor places it.
+/// A step this host cannot run, or one that refuses the picture, leaves the
+/// frame alone with the reason; the file as it came is never placed instead.
 #[test]
-fn data_apply_places_no_picture_whose_column_runs_actions__feat__data_bind_labels_native() {
+fn data_apply_runs_the_actions_of_an_asset_column__feat__data_bind_labels_native() {
     let d = dir("asset-actions");
     let lowered = lowered_document(&d);
     let bindings: serde_json::Value =
@@ -774,8 +780,12 @@ fn data_apply_places_no_picture_whose_column_runs_actions__feat__data_bind_label
     let query = photo["query"].as_str().unwrap();
     let session = d.join("session.json");
     let doc = d.join("actions.paged");
-    let with_columns = |column: serde_json::Value| {
-        let part = serde_json::json!({ "v": 1, "assets": { format!("{query}.photo"): column } });
+    let out = d.join("out.paged");
+    let with_chain = |chain: serde_json::Value| {
+        let part = serde_json::json!({
+            "v": 1,
+            "assets": { format!("{query}.photo"): { "chain": chain } },
+        });
         std::fs::write(&session, part.to_string()).unwrap();
         ok(paged(&[
             "parts",
@@ -786,17 +796,86 @@ fn data_apply_places_no_picture_whose_column_runs_actions__feat__data_bind_label
             "--save",
             s(&doc),
         ]));
-        row(&apply_lowered(&d, &doc, "0", &d.join("out.paged")), "photo").clone()
+        doc.clone()
     };
-    let acted = with_columns(serde_json::json!({
-        "chain": [{ "action": "image.removeBackground", "params": {} }]
-    }));
-    assert_eq!(acted["outcome"], "notHeadless", "{acted:#}");
-    let why = acted["message"].as_str().unwrap();
-    assert!(why.contains("image.removeBackground"), "{why}");
+    let written = |chain: serde_json::Value| {
+        row(&apply_lowered(&d, &with_chain(chain), "0", &out), "photo").clone()
+    };
+
+    // The results the image module's tests hold the editor's wasm to
+    // (`action-results.spec.ts`): the column gives the same file here, under
+    // the same key.
+    let shared: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../../modules/image/glue/test/fixtures/action-results.json"
+    ))
+    .unwrap();
+    let picture = STANDARD
+        .decode(shared["inputs"][0]["base64"].as_str().unwrap())
+        .unwrap();
+    std::fs::write(d.join("red.png"), picture).unwrap();
+    let results = shared["results"].as_array().unwrap();
+    for result in results.iter().filter(|r| r["input"] == 0) {
+        let acted = written(result["chain"].clone());
+        assert_eq!(acted["outcome"], "written", "{acted:#}");
+        assert_eq!(acted["value"]["actions"], result["key"], "{acted:#}");
+        let frame = acted["targets"][0].as_str().unwrap();
+        let placed = d.join("placed.bin");
+        ok(paged(&[
+            "read",
+            "placed-asset",
+            s(&out),
+            frame,
+            "-o",
+            s(&placed),
+        ]));
+        assert_eq!(
+            sha256_hex(&std::fs::read(&placed).unwrap()),
+            result["sha256"],
+            "{result:#}"
+        );
+    }
+
+    // No model here, an action only an extension offers, and a refusal.
+    let not_here = |chain: serde_json::Value, words: &[&str]| {
+        let row = written(chain);
+        assert_eq!(row["outcome"], "notHeadless", "{row:#}");
+        let why = row["message"].as_str().unwrap();
+        for word in words {
+            assert!(why.contains(word), "{word}: {why}");
+        }
+    };
+    not_here(
+        serde_json::json!([{ "action": "media.paged.image/remove-background" }]),
+        &["media.paged.image/remove-background", "no model installed"],
+    );
+    not_here(
+        serde_json::json!([{ "action": "acme.photos/tint" }]),
+        &[
+            "no action acme.photos/tint here",
+            "keeps the picture it has",
+        ],
+    );
+    // One that fails here fails the binding, and with it the command.
+    let fails = |chain: serde_json::Value, why: &str| {
+        let ran = apply_lowered_run(&d, &with_chain(chain), "0", &out);
+        assert!(!ran.status.success());
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        assert!(said.contains("1 binding(s) failed: photo"), "{said}");
+        assert!(said.contains(why), "{why}: {said}");
+    };
+    fails(
+        serde_json::json!([{ "action": "media.paged.image/resize", "params": { "width": 0 } }]),
+        "the action chain failed: media.paged.image/resize:",
+    );
+    fails(
+        serde_json::json!([{ "action": "media.paged.image/info" }]),
+        "the action chain did not give an asset",
+    );
+
     // A column without actions is placed as before.
-    let plain = with_columns(serde_json::json!({ "chain": [] }));
+    let plain = written(serde_json::json!([]));
     assert_eq!(plain["outcome"], "written", "{plain:#}");
+    assert!(plain["value"].get("actions").is_none(), "{plain:#}");
 }
 
 #[test]

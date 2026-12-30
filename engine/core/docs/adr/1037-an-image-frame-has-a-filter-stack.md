@@ -228,7 +228,7 @@ This supersedes the Consequences' note that a pptx export loses a stack added in
 
 ## Amendment 2026-11-11 (2) — one adjustment model: a Photoshop adjustment layer is RasterOps
 
-paged.image's adjustment layers kept a model of their own (`image-js` `layers::kinds::Adjustment`, Photoshop's
+paged.image's adjustment layers kept a model of their own (`image-engine` `layers::kinds::Adjustment`, Photoshop's
 units, evaluated by the image module's GPU chain) beside `RasterOp`. That model is deleted: an adjustment layer
 holds engine ops, and Photoshop's encoding lives only in the PSD reader and writer.
 
@@ -286,7 +286,7 @@ from the Adjust panel with float Levels now evaluates them as Photoshop's table,
 Evidence: `paged-model` `image_adjust.rs` (an op written before the superset reads and writes as before; the
 superset round-trips), `paged-image-adjust` `lib.rs` (channel then composite Levels, the exposure table, per-channel
 curves, vibrance / white balance / photo filter, a lookup of any size, selective colour, develop, the gradient map),
-`paged-kernels` `cpu.rs`, `paged-psd-fx` `adjustment.rs`, `image-js` `layers/adjust_ops.rs` (the panel's units, the
+`paged-kernels` `cpu.rs`, `paged-psd-fx` `adjustment.rs`, `image-engine` `layers/adjust_ops.rs` (the panel's units, the
 chain's migration and order), `layers/parity_tests.rs` (the GPU fold against the engine, the v3 and v9 manifests
 migrate), `image-conformance` `filters_develop.rs` (the shaders held to the moved twins).
 

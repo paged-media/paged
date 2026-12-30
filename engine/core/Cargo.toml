@@ -124,6 +124,7 @@ members = [
     "../../modules/image/image-graph",
     "../../modules/image/image-cms",
     "../../modules/image/image-codecs",
+    "../../modules/image/image-engine",
     "../../modules/image/image-js",
     "../../modules/image/image-conformance",
     "../../platform/shared/ooxml",

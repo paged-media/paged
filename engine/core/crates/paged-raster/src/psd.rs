@@ -20,7 +20,7 @@
 //! copied), the decode its merged composite.
 //!
 //! The composite is the one paged.image opens a flat PSD with
-//! (`image-js`'s ingest): RGB and Grayscale through
+//! (`image-engine`'s ingest): RGB and Grayscale through
 //! `PsdFile::composite_rgba8`, CMYK through `PsdFile::composite_cmyk8`
 //! (straight ink, un-matted), 8 and 16 bits (16 reduced to the high
 //! byte), RAW and RLE. The CMYK ink converts in [`crate::to_rgba8`] with

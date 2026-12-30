@@ -19,7 +19,7 @@
 //! VECTOR MASKS — the `vmsk` / `vsms` additional-layer-info block as
 //! paths in canvas pixels, plus everything Photoshop reads from it when
 //! it draws the mask. Plain data: rasterizing is the consumer's job
-//! (`image-js`), where the coverage type lives.
+//! (`image-engine`), where the coverage type lives.
 //!
 //! # The layout ([PUB] Adobe Photoshop File Formats Specification)
 //!

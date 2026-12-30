@@ -40,6 +40,11 @@ regress = "0.12.0"
 # FNV-1a, the key of what a document keeps beside its workbook.
 paged-pixel = { path = "../paged-pixel" }
 web-file.workspace = true
+# The image module's engine without a GPU device (image ADR 496): its actions
+# and its objects (engine ADRs 1570, 1571).
+image-engine = { path = "../../../../modules/image/image-engine", default-features = false }
+# The actions' registry (engine ADR 1015); no interpreter of its own here.
+paged-action = { path = "../paged-action", default-features = false }
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"

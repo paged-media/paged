@@ -13,5 +13,13 @@
       "kind": "bounds"
     },
     "access": "readOnly"
+  },
+  {
+    "path": "content",
+    "type": {
+      "kind": "bytes"
+    },
+    "heavy": true,
+    "summary": "The mask's coverage on the whole canvas as grays, white shown. Reads a PNG; takes a PNG or a JPEG."
   }
 ]

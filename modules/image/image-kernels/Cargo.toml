@@ -19,7 +19,7 @@ default = []
 # build must never activate it (CI cargo-tree guard).
 reference = ["paged-kernels/reference"]
 # The shipped CPU twins of the adjustment chain (src/cpu.rs), used only
-# where no GPU device exists (ADR 465). image-js turns it on.
+# where no GPU device exists (ADR 465). image-engine turns it on.
 cpu = ["paged-kernels/cpu"]
 
 [dependencies]

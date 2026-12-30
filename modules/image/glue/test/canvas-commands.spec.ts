@@ -19,9 +19,12 @@
 
 // @feat: image.object-model
 //
-// The targeted canvas commands (plan G4), with no engine: the pixel moves
-// on a stored stack (canvas-ops.ts), and what each typed command lowers
-// to on `host.objects`. The headless spec runs them on the real engine.
+// What each command that names its target lowers to on `host.objects`: the
+// engine says it (image-engine/src/object/commands.rs), so this runs over
+// the built wasm. The object model's spec commits them.
+
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "bun:test";
 import type {
@@ -31,80 +34,23 @@ import type {
 } from "@paged-media/plugin-api";
 import { covers } from "@paged-media/test-kit";
 
-import { applyCanvasOp, canvasOpProblem } from "../src/object-model/canvas-ops";
+import { bootEngine } from "../src/engine";
 import { typedCommands } from "../src/object-model/contribute";
-import { stackFromImage } from "../src/object-model/pgil";
+
+const built = existsSync(
+  fileURLToPath(new URL("../wasm/image_js_bg.wasm", import.meta.url)),
+);
+if (process.env.REQUIRE_REAL_WASM === "1" && !built)
+  throw new Error(
+    "REQUIRE_REAL_WASM=1 but glue/wasm/image_js_bg.wasm is missing",
+  );
+const lane = built ? describe : describe.skip;
 
 const C = "media.paged.image.command";
 const P = "plugin:media.paged.image";
 const IMAGE = `${P}/image/urect`;
 
-/** A 3×2 image whose pixel (x, y) has red = 10·x + y + 1. */
-const W = 3;
-const H = 2;
-const pixels = () => {
-  const px = new Uint8Array(W * H * 4);
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++)
-      px.set([10 * x + y + 1, 0, 0, 255], (y * W + x) * 4);
-  return px;
-};
-/** The red channel, row by row. */
-const reds = (px: Uint8Array, w: number, h: number) =>
-  Array.from({ length: h }, (_, y) =>
-    Array.from({ length: w }, (_, x) => px[(y * w + x) * 4]!),
-  );
-
-describe("canvas operations on a stored stack (pure)", () => {
-  const stack = () => stackFromImage(W, H, pixels());
-
-  it("a quarter turn clockwise, and back", () => {
-    const s = stack();
-    applyCanvasOp(s, { kind: "rotateCw" });
-    expect([s.width, s.height]).toEqual([2, 3]);
-    expect(reds(s.layers[0]!.pixels, 2, 3)).toEqual([
-      [2, 1],
-      [12, 11],
-      [22, 21],
-    ]);
-    applyCanvasOp(s, { kind: "rotateCcw" });
-    expect(reds(s.layers[0]!.pixels, W, H)).toEqual(reds(pixels(), W, H));
-  });
-
-  it("flips, crops and resizes the canvas", () => {
-    const f = stack();
-    applyCanvasOp(f, { kind: "flipHorizontal" });
-    expect(reds(f.layers[0]!.pixels, W, H)).toEqual([
-      [21, 11, 1],
-      [22, 12, 2],
-    ]);
-    const c = stack();
-    applyCanvasOp(c, { kind: "crop", x: 1, y: 1, width: 2, height: 1 });
-    expect(reds(c.layers[0]!.pixels, 2, 1)).toEqual([[12, 22]]);
-    const r = stack();
-    r.layers[0]!.mask = new Uint8Array(W * H).fill(0);
-    applyCanvasOp(r, { kind: "canvas", width: 5, height: 2, anchor: "right" });
-    expect(reds(r.layers[0]!.pixels, 5, 2)).toEqual([
-      [0, 0, 1, 11, 21],
-      [0, 0, 2, 12, 22],
-    ]);
-    // A layer mask's new area reveals.
-    expect(Array.from(r.layers[0]!.mask!.subarray(0, 5))).toEqual([
-      255, 255, 0, 0, 0,
-    ]);
-  });
-
-  it("names what it refuses", () => {
-    const s = stack();
-    expect(
-      canvasOpProblem(s, { kind: "crop", x: 2, y: 0, width: 2, height: 1 }),
-    ).toBe("the crop must lie inside the 3×2 canvas");
-    s.layers[0]!.kind = "smart";
-    expect(canvasOpProblem(s, { kind: "rotate180" })).toMatch(/smart object/);
-  });
-});
-
-describe("the typed commands lower to host.objects writes (unit)", () => {
+lane("the typed commands lower to host.objects writes (unit)", () => {
   const untyped = [
     "rotateCw",
     "rotateCcw",
@@ -123,10 +69,6 @@ describe("the typed commands lower to host.objects writes (unit)", () => {
     const writes: ObjectOp[][] = [];
     const ok: ObjectWriteResult = { applied: true, undoSteps: 1 } as never;
     const objects = {
-      set: async (address: string, path: string, value: unknown) => {
-        writes.push([{ op: "set", address, path, value }]);
-        return ok;
-      },
       batch: async (ops: readonly ObjectOp[]) => {
         writes.push([...ops]);
         return ok;
@@ -134,15 +76,9 @@ describe("the typed commands lower to host.objects writes (unit)", () => {
       get: async (_a: string, path: string) =>
         path === "nextLayerId"
           ? { kind: "value", value: 7 }
-          : { kind: "absent" },
+          : { kind: "value", value: 4 },
     } as unknown as ObjectsSurface;
-    const commands = typedCommands(
-      untyped,
-      async () => {
-        throw new Error("no codec needed");
-      },
-      () => false,
-    );
+    const commands = typedCommands(untyped, bootEngine, () => false);
     const run = (id: string, args: unknown) =>
       commands.find((c) => c.id === `${C}.${id}`)!.handler({ objects }, args);
     return { writes, run };

@@ -15,7 +15,7 @@ default = []
 # The scalar reference twins `kernel_family!` emits (test-only golden source,
 # image spec 6.3). Enabled solely through image-conformance, via image-kernels.
 reference = []
-# The shipped CPU twins' prelude (image ADR 465). image-js turns it on, via
+# The shipped CPU twins' prelude (image ADR 465). image-engine turns it on, via
 # image-kernels.
 cpu = []
 

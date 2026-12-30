@@ -3,8 +3,8 @@
 - **Status:** Accepted 2026-12-23.
 - **Scope:** `glue/src/revisions.ts` (the identities), `glue/src/file-output.ts` (every file the
   editor hands out, moved out of `session.ts`), `glue/src/session.ts`;
-  `image-js/src/layers/history.rs` (`HistoryMark`), `image-js/src/wasm/document_doors.rs`,
-  `image-js/src/readouts.rs` (`read_ppi` of a PSD); and `ImageResources::set_ppi` in the engine
+  `image-engine/src/layers/history.rs` (`HistoryMark`), `image-js/src/wasm/document_doors.rs`,
+  `image-engine/src/readouts.rs` (`read_ppi` of a PSD); and `ImageResources::set_ppi` in the engine
   crate `paged-psd`. Builds on [ADR 458](458-psd-preservation.md) (preservation) and
   [ADR 463](463-one-undo-list.md) (one undo list).
 

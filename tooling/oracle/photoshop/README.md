@@ -114,10 +114,10 @@ Photoshop's warped bounds as a recorded convention) and
 `image-conformance/tests/it/psd_vector_masks_photoshop.rs` (vector masks: the
 merged composite, and the render Photoshop caches in each masked layer's
 channel −2).
-`image-js/tests/it/brush_photoshop.rs` (brush strokes: Stroke Path with the
+`image-engine/tests/it/brush_photoshop.rs` (brush strokes: Stroke Path with the
 Brush tool -- dab placement, spacing, the round tip's profile, elliptical and
 sampled tips under angle and flips -> `fixtures/photoshop/brush-strokes.ledger.json`;
-regenerate with `PAGED_PHOTOSHOP_LEDGER=write cargo nextest run -p image-js brush_photoshop`).
+regenerate with `PAGED_PHOTOSHOP_LEDGER=write cargo nextest run -p image-engine brush_photoshop`).
 The brush probe reads and RESTORES the user's paintbrush options, foreground
 colour and current tool, and deletes the one temporary brush preset it
 defines, by name. A partial tool-options descriptor resets the unnamed
@@ -254,8 +254,8 @@ Checked against Photoshop 27.10 on 2026-10-24, and recorded here instead of as f
   (`setd` on `cloneSource`, `cloneSourceToolOptions` and `setCloneSource` are all "not
   available"). The source is set only by an interactive Alt-click, so the offset, transform
   and membrane-tone behaviour has no Photoshop oracle; paged's conventions are pinned by the
-  Rust tests in `image-js/src/clone_source.rs`, `heal.rs` and `stroke.rs`.
+  Rust tests in `image-engine/src/clone_source.rs`, `heal.rs` and `stroke.rs`.
 - **Content-Aware Fill, Move, Remove and Spot Healing** are not reproducible numerically from
   run to run or version to version, so no ledger case could hold them. Their quality is
   measured on synthetic stimuli with a known ground truth instead (mean colour error and seam
-  excess, `image-js/src/patchmatch.rs` tests; ADR 469).
+  excess, `image-engine/src/patchmatch.rs` tests; ADR 469).

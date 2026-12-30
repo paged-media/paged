@@ -16,7 +16,7 @@
   provenance:
     - "trivial interleaved buffer adapter; no container"
   tests:
-    rust: ["image-codecs/src/raw.rs (unit)", "image-conformance/tests/it/pipeline_async.rs", "image-js/tests/it/ingest.rs"]
+    rust: ["image-codecs/src/raw.rs (unit)", "image-conformance/tests/it/pipeline_async.rs", "image-engine/tests/it/ingest.rs"]
 
 - id: image.codec.core-codecs
   state_row: image.codec.core-codecs
@@ -25,8 +25,8 @@
   # ImageSource/ImageTarget traits and implements them as thin adapters
   # (RasterSource, RasterTarget) over engine/core/crates/paged-raster. Every
   # decoder and encoder below is paged-raster's; this workspace links no
-  # codec crate of its own. Ingest (image-js ingest.rs) accepts every format
-  # paged-raster decodes; Export As (image-js export.rs, the bundle's
+  # codec crate of its own. Ingest (image-engine ingest.rs) accepts every format
+  # paged-raster decodes; Export As (image-engine export.rs, the bundle's
   # dialog) and the save-back write PNG/JPEG/WebP/TIFF with metadata.
   decision: "paged-raster is the only decoder and encoder (plan C5); zune-png, zune-jpeg and jpeg-encoder left the adapters"
   provenance:
@@ -34,8 +34,8 @@
   tests:
     rust:
       - "engine/core/crates/paged-raster/tests/it/encode.rs"
-      - "image-js/src/export.rs (unit)"
-      - "image-js/tests/it/ingest_formats.rs"
+      - "image-engine/src/export.rs (unit)"
+      - "image-engine/tests/it/ingest_formats.rs"
     ts:
       - "glue/test/export-as.spec.ts"
       - "glue/test/export-dialog.dom.test.tsx"
@@ -90,7 +90,7 @@
   provenance:
     - "TIFF 6.0 via paged-raster (`tiff` 0.11)"
   tests:
-    rust: ["engine/core/crates/paged-raster/tests/it/matrix.rs", "image-js/src/export.rs (unit)", "image-js/tests/it/ingest_formats.rs"]
+    rust: ["engine/core/crates/paged-raster/tests/it/matrix.rs", "image-engine/src/export.rs (unit)", "image-engine/tests/it/ingest_formats.rs"]
 
 - id: image.codec.webp
   state_row: image.codec.core-codecs
@@ -100,7 +100,7 @@
   provenance:
     - "WebP container + VP8L via paged-raster (image-webp 0.2)"
   tests:
-    rust: ["engine/core/crates/paged-raster/tests/it/encode.rs", "image-js/tests/it/ingest_formats.rs"]
+    rust: ["engine/core/crates/paged-raster/tests/it/encode.rs", "image-engine/tests/it/ingest_formats.rs"]
 
 - id: image.codec.small-formats
   state_row: image.codec.core-codecs
@@ -120,8 +120,8 @@
     rust:
       - "engine/core/crates/paged-raster/tests/it/formats.rs"
       - "engine/core/crates/paged-raster/tests/it/encode_tail.rs"
-      - "image-js/src/export.rs (unit)"
-      - "image-js/tests/it/ingest_formats.rs"
+      - "image-engine/src/export.rs (unit)"
+      - "image-engine/tests/it/ingest_formats.rs"
     ts:
       - "glue/test/layered-tiff.spec.ts"
       - "glue/test/export-dialog.dom.test.tsx"
@@ -190,7 +190,7 @@
     - "CIPA orientation transform table (the eight values)"
     - "hand-rolled bounded reader — no EXIF crate dependency (8 MiB wasm budget, I-07)"
   tests:
-    rust: ["image-codecs/src/exif.rs (unit: 10 tags/endianness/garbage)", "image-js/src/ingest.rs (unit: 6 orientation geometries)", "image-js/tests/it/ingest.rs (e2e: APP1 orientation auto-rotate)"]
+    rust: ["image-codecs/src/exif.rs (unit: 10 tags/endianness/garbage)", "image-engine/src/ingest.rs (unit: 6 orientation geometries)", "image-engine/tests/it/ingest.rs (e2e: APP1 orientation auto-rotate)"]
 
 - id: image.codec.avif
   state_row: image.codec.avif
@@ -224,7 +224,7 @@
     rust:
       - "engine/core/crates/paged-raster/tests/it/formats.rs"
       - "engine/core/crates/paged-raster/tests/it/encode_tail.rs"
-      - "image-js/src/export.rs (unit)"
+      - "image-engine/src/export.rs (unit)"
 
 - id: image.codec.raw_heic
   state_row: image.codec.avif   # placeholder; explicit-NON-GOAL marker, no own state row
