@@ -215,9 +215,7 @@ impl WorkerCore {
         let mut slot = Some(bytes);
         fill_bytes_slot(&mut m, &mut slot);
         if slot.is_some() {
-            return fail(
-                "mutateWithBytes: no replaceImageBytes with an empty `bytes` slot to fill".into(),
-            );
+            return fail("mutateWithBytes: no operation with an empty slot for the bytes".into());
         }
         let kind = match amend {
             Some(applied_seq) => MainToWorkerKind::AmendMutation {
@@ -273,9 +271,10 @@ pub(super) fn detach_reply_bytes(kind: &mut WorkerToMainKind) -> Option<(&'stati
     (!bytes.is_empty()).then_some((field, bytes))
 }
 
-/// Hand `slot` to the first `ReplaceImageBytes` or (v81, engine ADR 1308)
-/// `RelinkImage` (depth-first through batches) whose bytes are present and
-/// empty. Leaves `slot` `Some` when there is none.
+/// Hand `slot` to the first `ReplaceImageBytes`, (v81, engine ADR 1308)
+/// `RelinkImage` or (v93, engine ADR 1581) `InsertMedia`, its poster
+/// (depth-first through batches), whose bytes are present and empty; the
+/// plugin SDK's `BYTES_SLOTS` holds the same list. Leaves `slot` `Some` when there is none.
 pub(super) fn fill_bytes_slot(m: &mut paged_canvas::channel::Mutation, slot: &mut Option<Vec<u8>>) {
     use paged_canvas::channel::Mutation as M;
     if slot.is_none() {

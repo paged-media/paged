@@ -246,19 +246,25 @@ import {
   type StringsBacking,
 } from "./strings.js";
 
-/** Is `bytes: []` a slot? The engine fills a `replaceImageBytes` whose
- *  `bytes` is PRESENT and empty — an absent `bytes` is not a slot. */
-function isBytesSlot(m: MutationInput): boolean {
-  if (m.op !== "replaceImageBytes") return false;
-  const b = (m.args as { bytes?: unknown }).bytes;
-  return Array.isArray(b) && b.length === 0;
+/** The argument `mutateWithBytes` fills, by operation: the engine's
+ *  `fill_bytes_slot` rule. */
+const BYTES_SLOTS: { [op: string]: string | undefined } = {
+  replaceImageBytes: "bytes",
+  relinkImage: "bytes",
+  insertMedia: "poster",
+};
+
+/** The slot of `m`: PRESENT and empty. An absent argument is not a slot. */
+function bytesSlotOf(m: MutationInput): string | null {
+  const name = BYTES_SLOTS[m.op];
+  if (name === undefined) return null;
+  const b = (m.args as { [name: string]: unknown })[name];
+  return Array.isArray(b) && b.length === 0 ? name : null;
 }
 
-/** Does `m` carry a slot for `mutateWithBytes`: a `replaceImageBytes` with
- *  `bytes: []`, itself or depth-first inside a `batch` (the engine's
- *  `fill_bytes_slot` rule)? */
+/** Does `m` carry a slot, itself or depth-first inside a `batch`? */
 function hasBytesSlot(m: MutationInput): boolean {
-  if (isBytesSlot(m)) return true;
+  if (bytesSlotOf(m) !== null) return true;
   if (m.op === "batch") return m.args.ops.some((op) => hasBytesSlot(op));
   return false;
 }
@@ -270,9 +276,13 @@ function spliceBytesSlot(m: MutationInput, bytes: number[]): MutationInput {
   let filled = false;
   const visit = (node: MutationInput): MutationInput => {
     if (filled) return node;
-    if (isBytesSlot(node)) {
+    const slot = bytesSlotOf(node);
+    if (slot !== null) {
       filled = true;
-      return { ...node, args: { ...node.args, bytes } } as MutationInput;
+      return {
+        ...node,
+        args: { ...node.args, [slot]: bytes },
+      } as MutationInput;
     }
     if (node.op === "batch") {
       return {
@@ -3016,7 +3026,7 @@ export function createBundleHost(
         return {
           applied: false,
           error:
-            "mutateWithBytes: no replaceImageBytes with an empty `bytes` slot to fill",
+            "mutateWithBytes: no operation with an empty slot for the bytes",
         };
       }
       if (options?.amend !== undefined) {

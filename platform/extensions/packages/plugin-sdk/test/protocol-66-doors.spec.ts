@@ -522,6 +522,33 @@ describe("document.mutateWithBytes", () => {
     });
   });
 
+  it("fills every slot the engine fills: a relinked picture, a movie's poster", async () => {
+    const slots = [
+      { op: "relinkImage", args: { elementId: "r1", bytes: [] } },
+      { op: "insertMedia", args: { pageId: "p1", media: {}, poster: [] } },
+    ];
+    for (const mutation of slots) {
+      const binary = writer(true);
+      const sent = await binary.host.document.mutateWithBytes(
+        mutation as never,
+        new Uint8Array([7]),
+      );
+      expect(sent.applied).toBe(true);
+      expect(binary.calls[0].mutation).toEqual(mutation);
+
+      const older = writer(false);
+      await older.host.document.mutateWithBytes(
+        mutation as never,
+        new Uint8Array([7]),
+      );
+      const slot = mutation.op === "insertMedia" ? "poster" : "bytes";
+      expect(older.fake.mutations[0]).toEqual({
+        op: mutation.op,
+        args: { ...mutation.args, [slot]: [7] },
+      });
+    }
+  });
+
   it("refuses a mutation without a slot on both lanes, sending nothing", async () => {
     for (const binary of [true, false]) {
       const { host, fake, calls } = writer(binary);
@@ -531,7 +558,7 @@ describe("document.mutateWithBytes", () => {
       );
       expect(outcome.applied).toBe(false);
       expect(String((outcome as { error: unknown }).error)).toMatch(
-        /no replaceImageBytes/,
+        /no operation with an empty slot/,
       );
       expect(fake.mutations).toHaveLength(0);
       expect(calls).toHaveLength(0);
