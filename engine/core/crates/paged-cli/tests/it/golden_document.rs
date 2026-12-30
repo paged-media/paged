@@ -809,11 +809,17 @@ fn ops() {
         .lines()
         .map(|l| l.split_whitespace().next().unwrap_or_default())
         .collect();
+    let (of_the_engine, of_modules) = listed.split_at(ops.len());
     assert_eq!(
-        listed,
+        of_the_engine,
         ops.iter().map(String::as_str).collect::<Vec<_>>(),
         "one line per catalog op, in catalog order"
     );
+    assert!(
+        of_modules.iter().all(|id| id.starts_with("media.paged.")),
+        "then the modules' commands: {of_modules:?}"
+    );
+    let count = listed.len();
     // Keep the shape and the excused ops; the list itself is the catalog's.
     text.map_stdout(|s| {
         let excused: Vec<&str> = s.lines().filter(|l| l.contains("  (")).collect();
@@ -822,7 +828,7 @@ fn ops() {
     .golden("paged ops", "text");
     let json = fx.run(&["ops", "--json"]).code(0);
     let rows = json.json();
-    assert_eq!(rows.as_array().map(Vec::len), Some(ops.len()));
+    assert_eq!(rows.as_array().map(Vec::len), Some(count));
     json.map_stdout(|s| {
         let rows: serde_json::Value = serde_json::from_str(s).unwrap();
         let excused: Vec<&serde_json::Value> = rows

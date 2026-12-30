@@ -79,4 +79,7 @@ export interface ObjectBridge {
   /** A sheet was renamed through the object model (`was` its old name):
    *  the refresh re-stamps the bindings that still carry it. */
   sheetRenamed(id: number, was: string): void;
+  /** Sheet `id` was deleted through the object model: the sheets after it
+   *  move up, and what the session keeps by a sheet's id follows. */
+  sheetDeleted(id: number): void;
 }

@@ -67,6 +67,15 @@ export class Placements extends Map<string, LoweredTableInfo> {
   shown(hash: string): LoweredContent | undefined {
     return this.#kept.get(hash);
   }
+
+  /** Sheet `id` is gone, and the ids after it moved up. */
+  sheetDeleted(id: number): void {
+    for (const [frameId, info] of [...this]) {
+      if (info.sheet === id) this.delete(frameId);
+      else if (info.sheet > id)
+        this.set(frameId, { ...info, sheet: info.sheet - 1 });
+    }
+  }
 }
 
 export interface DocumentChangesDeps {

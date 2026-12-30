@@ -52,6 +52,7 @@ it stood, for decisions made earlier; their status says so.
 | [536](536-a-table-longer-than-its-page-continues-on-pages-the-engine-adds.md) | A table longer than its page continues on pages the engine adds (engine ADR 026), instead of running off the page | Accepted 2026-12-28; amends 510 |
 | [537](537-a-workbooks-page-is-written-by-rust.md) | What a workbook writes on a page is worked out in Rust (`sheet-file`), for every surface | Accepted 2026-12-30; amends 016, 505, 508, 518, 522, 526, 527, 529, 530, 531, 536 |
 | [538](538-a-workbook-opens-is-placed-and-written-on-every-surface.md) | A workbook opens, is placed and is written on every surface | Accepted 2026-12-30 |
+| [539](539-the-workbooks-objects-and-commands-are-rust.md) | The workbook's objects and commands are Rust | Accepted 2026-12-30 |
 
 The measured comparison behind ADR 501 is [`DECIMAL-SPIKE.md`](../../DECIMAL-SPIKE.md) at the
 repo root. Decisions made in other repositories that this plugin's code rests on are listed

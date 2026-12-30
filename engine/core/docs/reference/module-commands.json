@@ -1,0 +1,14 @@
+{
+  "media.paged.publish": {
+    "commands": {
+      "media.paged.publish.exportIdml": "everywhere",
+      "media.paged.publish.exportPaged": "everywhere",
+      "media.paged.publish.exportPdf": "everywhere",
+      "media.paged.publish.importIdml": {
+        "editorOnly": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+      },
+      "media.paged.publish.preflight": "everywhere"
+    },
+    "kinds": {}
+  }
+}

@@ -2931,6 +2931,12 @@ They are now TYPED COMMANDS beside the plugins' own:
   `to` names the ADR 131 kind. `--check` and a spec fail when the file
   drifts from the schema; the engine's tests fail when the schema drifts
   from the Rust types or from what tsify declares in `wire.d.ts`.
+  The same run writes the table the native host reads
+  (`engine/core/crates/paged-host/src/modules/core-commands.json`, engine
+  ADR 1539), so `core.<op>` is one list, with one reading of its arguments,
+  in the editor, in a native script and in `paged invoke`. What no schema
+  says, the operations that are no commands and what a command creates, is
+  data in `scripts/core-command-table.json`.
 - **The guard.** `object-model-commands.spec.ts` fails a catalog
   `operations` entry that is neither a command nor in
   `CORE_COMMAND_EXCLUSIONS` with a reason. Excluded (8): `batch` (that is

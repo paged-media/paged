@@ -13,6 +13,7 @@
 # scripts/gen-object-model.mjs --check
 platform/extensions/packages/plugin-api/src/wire.d.ts
 platform/extensions/packages/plugin-sdk/src/core-commands.generated.ts
+engine/core/crates/paged-host/src/modules/core-commands.json
 platform/extensions/packages/plugin-api/src/model.generated.ts
 platform/extensions/packages/plugin-sdk/src/model-table.generated.ts
 # bun run gen:shaders (modules/slide/packages/slide-bundle; its
@@ -51,6 +52,7 @@ engine/core/docs/reference/ids-dom.json
 # (engine ADRs 1322, 1323)
 engine/core/docs/reference/object-model.json
 engine/core/docs/reference/cli-script-parity.json
+engine/core/docs/reference/module-commands.json
 # paged-compat-ids-dom's conformance test writes it (PAGED_IDS_CONFORMANCE_WRITE=1)
 engine/core/docs/reference/ids-conformance.json
 # paged-compat-ids-census writes it (`-- public`) and its tests read it

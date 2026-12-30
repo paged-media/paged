@@ -164,7 +164,6 @@ describe("which verbs are the native program's", () => {
     ["data", ["a.paged"], "paged.data"],
     ["apply", ["a", "b", "--data", "c.csv"], "--source"],
     ["describe", ["a.paged"], "schema <doc>"],
-    ["invoke", ["a", "core.insertText"], "`insertText`"],
     ["invoke", ["a", "paged.ml.generate"], "ml generate"],
     ["invoke", ["a", "media.paged.web.command.x"], "--plugins"],
     ["mcp", ["--plugins=x"], "no JavaScript plug-ins"],

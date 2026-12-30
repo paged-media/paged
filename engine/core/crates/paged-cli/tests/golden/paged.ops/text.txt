@@ -3,5 +3,6 @@ $ paged ops
 --- stdout
 <one catalog op per line>
 bindCreated  (not invoked on its own: legal only as a child of a batch: it names the element the previous creating child minted, so there is nothing for it to name on its own; invoke a `batch` whose ops carry it)
+media.paged.publish.importIdml  (in the editor only: it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names))
 --- stderr
 (empty)

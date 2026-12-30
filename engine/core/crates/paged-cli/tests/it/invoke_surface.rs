@@ -70,8 +70,10 @@ fn ops_lists_the_catalog_and_invoke_applies_any_of_them() {
     assert!(rows.len() > 100, "only {} ops listed", rows.len());
     let excused: Vec<&serde_json::Value> =
         rows.iter().filter(|r| r["invokable"] == false).collect();
-    assert_eq!(excused.len(), 1);
     assert_eq!(excused[0]["op"], "bindCreated");
+    // What else is not run here is a module's, which says why.
+    let editor = |r: &&serde_json::Value| r["owner"].is_string() && r["reason"].is_string();
+    assert!(excused[1..].iter().all(editor), "{excused:?}");
 
     let d = dir();
     let blank = d.join("blank.paged");
@@ -148,6 +150,34 @@ fn ops_lists_the_catalog_and_invoke_applies_any_of_them() {
         ok(&["get", two, "swatch:Color/Invoked", "name"]).contains("Invoked"),
         "the swatch was saved"
     );
+
+    // The same operation as the typed command a script invokes, with an
+    // address for the page and the address of what it made for the answer.
+    let page = ids(two, "page").into_iter().next().expect("a page");
+    let typed = ok(&[
+        "invoke",
+        two,
+        "core.insertTextFrame",
+        &format!(r#"{{"pageId":"page:{page}","bounds":[10,10,60,60]}}"#),
+        "-o",
+        two,
+    ]);
+    let answer: serde_json::Value = serde_json::from_str(typed.trim()).expect("a JSON answer");
+    assert_eq!(answer["undoSteps"], 1);
+    let made = answer["created"][0].as_str().expect("what it made");
+    assert!(ok(&["query", two, "textFrame"]).lines().any(|l| l == made));
+    // A module's command; the bytes it answers go to a file.
+    let pdf = d.join("two.pdf");
+    let id = "media.paged.publish.exportPdf";
+    let said = ok(&["invoke", two, id, "--result-out", pdf.to_str().unwrap()]);
+    assert!(said.contains("two.pdf"), "{said}");
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+    let (good, _, err) = run(&["invoke", two, "media.paged.publish.importIdml", "{}"]);
+    assert!(!good && err.contains("editor only"), "{err}");
+    let (good, _, err) = run(&["invoke", two, "media.nobody.command.x", "{}"]);
+    assert!(!good && err.contains("no command"), "{err}");
+    let (good, _, err) = run(&["get", two, "plugin:media.nobody/thing/1", "name"]);
+    assert!(!good && err.contains("unknownAddress"), "{err}");
 
     // Refusals: not an op, the excused op, arguments that do not fit.
     let (good, _, err) = run(&["invoke", two, "notAnOp", "{}"]);

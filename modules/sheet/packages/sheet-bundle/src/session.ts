@@ -1275,6 +1275,16 @@ export function createWorkbookSession(
   function sheetRenamed(id: number, was: string): void {
     if (!boundSheetNames.has(id)) boundSheetNames.set(id, was);
   }
+  /** The ids after a deleted sheet moved up: the journal is moot. */
+  function sheetDeleted(id: number): void {
+    boundSheetNames.clear();
+    [editJournal, journalCursor] = [[], 0];
+    loweredTables.sheetDeleted(id);
+    if (state.activeSheet === null || state.activeSheet < id) return;
+    state.activeSheet = 0;
+    state.gridSelection = null;
+    defaultRangeForActive();
+  }
   // Wave 4 — the charts this session placed (their elements, so a refresh
   // can replace them) and the live paginated chains (storyId → handle).
   let placedCharts: PlacedChart[] = [];
@@ -4560,6 +4570,7 @@ export function createWorkbookSession(
       return taken;
     },
     sheetRenamed,
+    sheetDeleted,
     rediscoverCharts: () =>
       held.run(rediscoverCharts()).catch((err) => {
         host.log.warn("chart rediscovery failed", err);
@@ -6686,18 +6697,7 @@ export function createWorkbookSession(
         e.deleteSheet(id);
       });
       if (r.ok) {
-        // Sheet ids shifted; the journal and placements on that sheet are moot.
-        boundSheetNames.clear();
-        editJournal = [];
-        journalCursor = 0;
-        for (const [k, info] of [...loweredTables]) {
-          if (info.sheet === id) loweredTables.delete(k);
-          else if (info.sheet > id)
-            loweredTables.set(k, { ...info, sheet: info.sheet - 1 });
-        }
-        state.activeSheet = 0;
-        state.gridSelection = null;
-        defaultRangeForActive();
+        sheetDeleted(id);
         emitter.emit();
       }
       return r;

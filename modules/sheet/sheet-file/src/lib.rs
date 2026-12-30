@@ -21,6 +21,7 @@
 //! [`session::SheetSession`] is the workbook engine every door opens: the
 //! editor through `sheet-js`, the native programs through `paged-host`.
 
+pub mod objects;
 pub mod page;
 pub mod session;
 pub mod snapshot;

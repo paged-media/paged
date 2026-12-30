@@ -23,14 +23,12 @@
 // its label names only when the label moved without it.
 
 import type { WorkbookBase } from "./object-bridge";
-import type { ChartOp } from "./version-commit";
 
 export interface VersionTrack {
   /** The version the engine holds now (null = not yet tracked). */
   loadedHash: string | null;
   /** The version "no label" stands for (the state before the first write). */
   baselineHash: string | null;
-  chartOps: ChartOp[];
   /** A workbook replaced by another starts its version history anew. */
   sync(): void;
   /** The version to load for the document's label `label`, read now: null
@@ -57,7 +55,6 @@ export function trackVersions(epoch: () => number): VersionTrack {
   const at: VersionTrack = {
     loadedHash: null,
     baselineHash: null,
-    chartOps: [],
     sync() {
       const now = epoch();
       if (now === seen) return;
@@ -67,7 +64,6 @@ export function trackVersions(epoch: () => number): VersionTrack {
       passed = null;
       at.loadedHash = null;
       at.baselineHash = null;
-      at.chartOps = [];
     },
     toLoad(read, force) {
       label = read;
@@ -86,15 +82,14 @@ export function trackVersions(epoch: () => number): VersionTrack {
     },
     leave() {
       at.sync();
-      const { loadedHash, baselineHash, chartOps } = at;
-      return { loadedHash, baselineHash, chartOps };
+      const { loadedHash, baselineHash } = at;
+      return { loadedHash, baselineHash };
     },
     open(base, kept) {
       seen = epoch();
       label = passed = base?.label ?? null;
       at.loadedHash = base?.loaded ?? null;
       at.baselineHash = null;
-      at.chartOps = [];
       Object.assign(at, kept);
     },
   };

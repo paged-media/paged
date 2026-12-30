@@ -172,7 +172,7 @@ const UNREACHED: &[(&str, &str)] = &[
     ("ClearFontRegistry",
      "no CLI verb: every subcommand builds a fresh `Session`, so a new process IS the reset this kind performs"),
     ("HostObjectsResult",
-     "the answer half of the ADR 323 script host bridge: only a host with an object registry (the editor, the SDK's headless host, the Node CLI) can answer for plugin objects; the Rust CLI sends `executeScript` without `hostObjects`, so its scripts never suspend and a `plugin:` address throws noHost"),
+     "the answer half of the ADR 323 script host bridge: a page answers a worker's script with it; here the registry is in the same program and `App::run_script` answers the script's calls itself (engine ADR 1539)"),
     ("RequestDerivedTemplateFields",
      "the Node CLI's `paged-node template ingest` sends these through the same worker core; the Rust CLI's `paged template` has no ingest yet"),
     ("OpenAsTemplate",

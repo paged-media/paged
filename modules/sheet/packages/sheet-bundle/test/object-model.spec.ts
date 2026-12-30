@@ -26,7 +26,8 @@ import type {
 import { parseBinding } from "@paged-media/sheet-host-model";
 
 import { sheetBundle } from "../src";
-import { contributeObjectModel, SHEET_KINDS } from "../src/object-model";
+import { SHEET_KINDS } from "../src/declared";
+import { contributeObjectModel } from "../src/object-model";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -362,7 +363,7 @@ describe.skipIf(!ENGINE_BUILT)(
       await place();
       await h.objects.set(`${P}/cell/Sheet1!A1`, "value", "1"); // the baseline version is stored once
       const engine = s.state().engine!;
-      const count = { setCells: 0, setCell: 0, save: 0, commit: 0, parts: 0 };
+      const count = { write: 0, save: 0, commit: 0, parts: 0 };
       const wrap = <T extends object, K extends keyof T>(
         o: T,
         k: K,
@@ -374,8 +375,7 @@ describe.skipIf(!ENGINE_BUILT)(
           return f.apply(o, a);
         };
       };
-      wrap(engine, "setCells", "setCells");
-      wrap(engine, "setCell", "setCell");
+      wrap(engine, "objectWrite", "write");
       wrap(engine, "saveXlsx", "save");
       wrap(h.objects.core!, "commit", "commit");
       wrap(host.parts, "write", "parts");
@@ -391,8 +391,7 @@ describe.skipIf(!ENGINE_BUILT)(
       // The budget (never raise it): one engine write, one save, one commit,
       // two content-addressed parts (the bytes and the meta).
       expect(count).toEqual({
-        setCells: 1,
-        setCell: 0,
+        write: 1,
         save: 1,
         commit: 1,
         parts: 2,

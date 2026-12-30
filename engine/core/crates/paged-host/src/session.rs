@@ -36,8 +36,8 @@
 //! needs is a wire parameter, not a reason to reach past the dispatcher.
 
 use paged_canvas::channel::{
-    MainToWorker, MainToWorkerKind, ProtocolVersion, ScriptBudgetWire, WorkerToMainKind,
-    PROTOCOL_VERSION,
+    HostObjectAnswer, HostObjectCall, MainToWorker, MainToWorkerKind, ProtocolVersion,
+    ScriptBudgetWire, WorkerToMainKind, PROTOCOL_VERSION,
 };
 use paged_canvas_wasm::dispatch::WorkerCore;
 
@@ -138,7 +138,13 @@ pub struct DocSession {
     kept: Vec<Notice>,
     /// What the session reads links and faces through (engine ADRs 1330, 1331).
     assets: Option<std::sync::Arc<crate::assets::HostAssets>>,
+    /// What the modules keep of the document between two calls (engine ADR
+    /// 1539): a workbook that is read, say.
+    #[allow(dead_code, reason = "no module that keeps anything answers here yet")]
+    pub(crate) modules: paged_host_api::HostState,
     pub(crate) made_from: MadeFrom,
+    /// What the document is called; empty for one without a name.
+    pub(crate) title: String,
 }
 
 /// What the document of a session was opened from.
@@ -175,7 +181,9 @@ impl DocSession {
             sink,
             kept: Vec::new(),
             assets: None,
+            modules: paged_host_api::HostState::default(),
             made_from: MadeFrom::default(),
+            title: String::new(),
         }
     }
 
@@ -391,7 +399,8 @@ impl DocSession {
         let reply = self.send(MainToWorkerKind::ExecuteScript {
             source: source.to_string(),
             budget,
-            // A native host has no object registry: `plugin:` throws noHost.
+            // The script asks nobody; `App::run_script` answers its calls on
+            // a module's objects.
             host_objects: false,
         })?;
         let (output, error, budget_kind, writes, page_ids, applied_seq, selection) = crate::expect_reply!(
@@ -426,6 +435,13 @@ impl DocSession {
             applied_seq,
             selection,
         })
+    }
+
+    /// Answer a call on the document's named objects or commands, a module's
+    /// or the engine's (engine ADR 1539): what a script's `paged.invoke` and
+    /// `paged.get` of a `plugin:` address reach.
+    pub fn object_call(&mut self, call: &HostObjectCall) -> HostObjectAnswer {
+        crate::modules::answer(self, call)
     }
 
     pub fn protocol(&self) -> ProtocolVersion {

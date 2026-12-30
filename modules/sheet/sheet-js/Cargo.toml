@@ -31,6 +31,8 @@ paged-model = { path = "../../../engine/core/crates/paged-model" }
 serde.workspace = true
 wasm-bindgen.workspace = true
 serde-wasm-bindgen.workspace = true
+# The object model's door speaks JSON text (sheet ADR 539).
+serde_json = "1"
 console_error_panic_hook.workspace = true
 
 [features]

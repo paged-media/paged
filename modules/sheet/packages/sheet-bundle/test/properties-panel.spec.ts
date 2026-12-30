@@ -32,11 +32,7 @@ import {
 } from "@paged-media/strings";
 
 import manifest from "../manifest.json";
-import {
-  SHEET_KINDS,
-  SHEET_SCHEMAS,
-  type SheetKind,
-} from "../src/object-model";
+import { SHEET_KINDS, SHEET_SCHEMAS, type SheetKind } from "../src/declared";
 import {
   BIND,
   labelOf,
