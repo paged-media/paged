@@ -25,7 +25,6 @@
 // itself stays the host's.
 
 import { useLayoutEffect } from "react";
-import { hexToRgb } from "@paged-media/helpers";
 
 import {
   BRAND_TOKEN,
@@ -39,14 +38,14 @@ import { scoped, useEditorScope, type EditorScope } from "./editor-scope";
 /** The names the host set. */
 const HOST_TOKENS = scoped("hostTokens", () => new Set<string>());
 
-/** A `--paged-*` colour is a triple of channels; hex is read as one. */
+const CHANNELS = /^-?[\d.]+ [\d.]+% [\d.]+%$/;
+
+/** A `--paged-*` colour is a triple of channels; hex and `hsl()` are read as
+ *  one, and a triple stays as the host wrote it. */
 function tokenValue(name: string, value: string): string {
-  if (name === BRAND_TOKEN) {
-    const brand = parseTokenColour(value);
-    return brand ? colourChannels(brand) : value;
-  }
-  const hex = name.startsWith("--paged-") ? hexToRgb(value) : null;
-  return hex ? colourChannels(hex) : value;
+  if (!name.startsWith("--paged-") || CHANNELS.test(value.trim())) return value;
+  const colour = parseTokenColour(value);
+  return colour ? colourChannels(colour) : value;
 }
 
 /** Derive the accent tokens from the host's brand for the theme `root` is

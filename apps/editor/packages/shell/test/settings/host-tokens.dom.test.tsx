@@ -72,6 +72,9 @@ test("one brand colour, as hex or as channels, colours the interface", () => {
   expect(link).not.toBe("");
   expect(token("--pg-focus")).toBe(link);
 
+  // Channels stay as the host wrote them.
+  set({ "--paged-primary": "160 84% 30%" });
+  expect(token("--paged-primary")).toBe("160 84% 30%");
   set({ "--paged-primary": "142.43 71.81% 29.22%" });
   expect(token("--pg-tool-active")).toBe("#15803d");
 });

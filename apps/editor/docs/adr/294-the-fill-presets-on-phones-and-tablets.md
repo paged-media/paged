@@ -164,7 +164,9 @@ pointer); the Transform panel has the same origin. Evidence:
   canvas where there is no strip. `viewer` has them too: every shape without a shelf, and every
   compact layout, on a coarse pointer.
 - **The page strip's arrows take the pointer's target** (`--target`, 44 px for a coarse one) and
-  stand only while the strip scrolls.
+  stand only while the strip scrolls; a strip under 420 px wide has none, a finger scrolls it.
+- **On a phone the header's commands keep their sides close** (8 px), so that Undo, Redo, Save and
+  Submit stand in one row of 360 px in English; longer words wrap to a second row.
 - **A page's caption fits its page or is shorter**: the words, then the number, then nothing. It
   is never cut at the canvas's edge.
 - **A field's label is 12 px on a paper chip** beside its field: above, right, left, below, where

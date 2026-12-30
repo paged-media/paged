@@ -53,6 +53,7 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 import { PREFLIGHT, findingText } from "../panels/data/template/messages";
 import {
   LABEL_FONT_PX,
+  LABEL_PAD,
   placeLabels,
   placeReplace,
   type Box,
@@ -256,9 +257,9 @@ function TemplateFieldsRender(props: OverlayProps): ReactElement | null {
                 style={{ fill: "var(--paper)", fillOpacity: 0.92 }}
               />
               <text
-                x={tag.w / 2}
+                x={tag.side === "left" ? tag.w - LABEL_PAD : LABEL_PAD}
                 y={tag.h / 2 + 4}
-                textAnchor="middle"
+                textAnchor={tag.side === "left" ? "end" : "start"}
                 fontSize={LABEL_FONT_PX}
                 style={{
                   fill: "var(--paper-selection)",

@@ -327,6 +327,7 @@ function RailArrow({
       label={label}
       disabled={disabled}
       onClick={onClick}
+      data-thumbnail-arrow
       style={{
         width: ARROW,
         height: ARROW,

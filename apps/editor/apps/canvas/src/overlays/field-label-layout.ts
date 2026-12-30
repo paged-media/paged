@@ -40,7 +40,7 @@ export const LABEL_FONT_PX = 12;
 export const LABEL_H = 16;
 /** A character of the label's type, and the chip's sides. */
 const CHAR_W = 6.7;
-const LABEL_PAD = 4;
+export const LABEL_PAD = 4;
 /** Between a field and its label. */
 const GAP = 2;
 /** The least of a caption that still names something. */

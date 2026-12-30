@@ -37,7 +37,11 @@ import { entryApplicability } from "../registries/types";
 import { useRegistryView } from "../state/live";
 import { useOptionalPaged } from "../state/paged-editor";
 import { useRegistries } from "../state/registries-context";
-import { touchTargetStyle, useTouchSized } from "../state/compact";
+import {
+  touchTargetStyle,
+  useCompactLayout,
+  useTouchSized,
+} from "../state/compact";
 import { WhyNote, whyIdOf } from "./menu/why";
 import { REGIONS } from "./messages";
 
@@ -61,6 +65,8 @@ export function RegionItems({ items }: { items: readonly RegionItem[] }) {
   // A fill shape on a phone or tablet: every button is a touch target
   // (editor ADR 294).
   const touch = touchTargetStyle(useTouchSized());
+  // On a phone the header's commands and Submit fit one row of 360 px.
+  const tight = useCompactLayout() !== null ? { paddingInline: 8 } : null;
   const uid = useId();
 
   const render = (item: RegionItem, key: string) => {
@@ -85,7 +91,7 @@ export function RegionItems({ items }: { items: readonly RegionItem[] }) {
             variant={item === PRIMARY ? "default" : "ghost"}
             data-region-command={item}
             data-region-primary={item === PRIMARY ? "" : undefined}
-            style={touch}
+            style={item === PRIMARY ? touch : { ...touch, ...tight }}
             disabled={!here && reason === undefined}
             className="aria-disabled:cursor-default aria-disabled:opacity-50"
             {...(reason === undefined

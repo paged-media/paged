@@ -102,7 +102,13 @@ export function DirectHeader({
           </>
         )}
       </div>
-      <div style={centreStyle}>{chrome.has("palette") && <SearchEntry />}</div>
+      {chrome.has("palette") ? (
+        <div style={centreStyle}>
+          <SearchEntry />
+        </div>
+      ) : (
+        <div style={{ flex: 1 }} />
+      )}
       <div style={compact ? compactRightStyle : rightStyle}>
         <FileDrop onFile={onFile} hidden />
         {headerRegion?.kind === "list" ? (

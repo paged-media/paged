@@ -611,6 +611,17 @@
   display: none !important;
 }
 
+/* The page strip on a phone: a finger scrolls it, and the arrows' room goes
+   to the pages. */
+[data-thumbnail-rail] {
+  container: pg-thumbnail-rail / inline-size;
+}
+@container pg-thumbnail-rail (max-width: 420px) {
+  [data-thumbnail-arrow] {
+    display: none !important;
+  }
+}
+
 /* The document row in a narrow editor: the document's name stays readable,
    and the crumbs after it give way first. The shelf names the page in view
    and the pages picked, the bar what is selected. */
