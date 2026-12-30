@@ -70,9 +70,8 @@ import {
   prepareEngineInputs,
   resourceDiagnostics,
 } from "./engine-inputs";
-import type { WebEngine } from "./engine-loader";
+import { renderFrame, type WebEngine } from "./engine-loader";
 import { editorHost, hostHere, onScreen } from "./open-document";
-import { renderWithPolicy } from "./overflow";
 import { describeRefusal, loadWebSource } from "./source-part";
 
 const M = defineMessages("web.render", {
@@ -325,7 +324,7 @@ export async function bakeWebFrame(
 }
 
 /** Run the loaded engine over a frame's source → a {@link WebRenderResult},
- *  under the source's overflow policy (overflow.ts). Composes the document
+ *  under the source's overflow policy (`renderFrame`). Composes the document
  *  the engine lays out (template vars applied first, then html+css → one
  *  document, exactly the preview's `composeSrcdoc`) and feeds the content
  *  size in CSS px. `grow` resizes the frame to the content (one undoable
@@ -375,7 +374,7 @@ async function renderWithEngine(
   );
   // A threaded source's policy is its flow (render-flow-command.ts); a
   // single-frame render of it shows its own frame, clipped.
-  const fit = renderWithPolicy(engine, html, widthPx, heightPx, policy);
+  const fit = renderFrame(engine, html, widthPx, heightPx, policy);
   // The engine loaded but the render threw — honest not-loaded result (no
   // fake layer). The loader already logged the wasm error.
   if (fit === null) return notLoaded;

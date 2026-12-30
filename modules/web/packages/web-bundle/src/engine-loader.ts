@@ -60,6 +60,7 @@ import {
 import {
   parseInspected,
   type InspectedRender,
+  type OverflowPolicy,
   type SceneLayer,
   type SceneLayerEffects,
 } from "../../web-model/src";
@@ -71,6 +72,13 @@ import {
 export interface BlitzGlue {
   default: (init?: { module_or_path: unknown } | unknown) => Promise<unknown>;
   render_web_frame: (html: string, widthPx: number, heightPx: number) => string;
+  /** One frame under an overflow policy: {@link FitRender} as JSON. */
+  render_web_frame_fit?: (
+    html: string,
+    widthPx: number,
+    heightPx: number,
+    policy: string,
+  ) => string;
   /** Thread a flow across N frames (ADR-020 rung 2). `framesJson` is
    *  `[{"widthPx":N,"heightPx":M}, …]` in chain order; `flowRoot` is a CSS
    *  `flow-into` selector (Regions syntax) or "" for the whole body; returns
@@ -91,6 +99,8 @@ export interface BlitzGlue {
   /** Register a face (TTF/OTF/WOFF/WOFF2 bytes) under `family` ("" = its own
    *  name); answers the registered family names as JSON. */
   register_font?: (bytes: Uint8Array, family: string) => string;
+  /** The family a face names itself, which a run shaped with it names. */
+  face_family?: (bytes: Uint8Array) => string | undefined;
   /** The bundled face's bytes (the engine's fallback face). Absent in an
    *  artifact built before the export existed. */
   bundled_font?: () => Uint8Array;
@@ -114,11 +124,33 @@ export interface WebFlowRender {
   overset: boolean;
 }
 
+/** One frame rendered under its source's overflow policy (web-render's
+ *  `fit.rs`): `clip` cuts what does not fit, `shrink` scales the painted
+ *  layer down until it does, `grow` lays out at the content's height, and
+ *  `thread` leaves the rest to the flow chain. */
+export interface FitRender {
+  layer: SceneLayer;
+  /** The scale applied to the painted layer (1 unless shrink scaled it). */
+  scale: number;
+  /** grow: the content's height in CSS px at the frame's width. */
+  contentHeightPx: number | null;
+  /** Content remains past the frame (clip is not measured: `null`). */
+  overset: boolean | null;
+}
+
 /** A loaded engine: pure-ish render calls. Each returns the C-1
  *  `SceneLayer`(s) the engine painted (possibly empty), or `null` if the
  *  wasm itself threw — the caller then reports the honest failure. */
 export interface WebEngine {
   render(html: string, widthPx: number, heightPx: number): SceneLayer | null;
+  /** One frame under an overflow policy. Absent on an engine made for one
+   *  purpose (test stubs), whose `render` then stands for every policy. */
+  renderFit?(
+    html: string,
+    widthPx: number,
+    heightPx: number,
+    policy: OverflowPolicy,
+  ): FitRender | null;
   /** Thread one flow across the given frames (content-box CSS px, chain
    *  order) → one layer per frame + overset, or `null` on a wasm failure.
    *  `flowRoot` is an optional CSS `flow-into` selector (only that subtree
@@ -141,6 +173,9 @@ export interface WebEngine {
    *  Answers the registered family names (empty: not a face). Absent on an
    *  engine built before faces. */
   registerFont?(bytes: Uint8Array, family: string): string[];
+  /** The family a face names itself, which a run shaped with it names;
+   *  `null` for bytes that are no face. */
+  faceFamily?(bytes: Uint8Array): string | null;
   /** The bytes of the face the engine draws every family nobody registered
    *  in (`BUNDLED_FAMILY`), or `null` when the export threw. Absent on an
    *  engine built before the export. */
@@ -167,6 +202,7 @@ export function engineExtras(
 ): Pick<
   WebEngine,
   | "registerFont"
+  | "faceFamily"
   | "bundledFont"
   | "registerResource"
   | "hasResource"
@@ -187,6 +223,9 @@ export function engineExtras(
     registerFont: glue.register_font
       ? (bytes, family) =>
           json(() => glue.register_font!(bytes, family), [] as string[])
+      : undefined,
+    faceFamily: glue.face_family
+      ? (bytes) => glue.face_family!(bytes) ?? null
       : undefined,
     bundledFont: glue.bundled_font
       ? () => {
@@ -306,6 +345,22 @@ const engineOnce = singleFlight(
             return null;
           }
         },
+        renderFit(html, widthPx, heightPx, policy): FitRender | null {
+          try {
+            const json = glue.render_web_frame_fit!(
+              html,
+              widthPx,
+              heightPx,
+              policy,
+            );
+            return JSON.parse(json) as FitRender;
+          } catch (err) {
+            host.log.warn(
+              `web engine: render_web_frame_fit threw — ${stringifyErr(err)}`,
+            );
+            return null;
+          }
+        },
         renderFlow(html, frames, flowRoot): WebFlowRender | null {
           try {
             const json = glue.render_web_flow(
@@ -348,6 +403,21 @@ const engineOnce = singleFlight(
 /** Reset the memoized engine — for tests (each test loads fresh). */
 export function _resetWebEngineCache(): void {
   engineOnce.reset();
+}
+
+/** `html` in a frame of `widthPx` × `heightPx` under `policy`, or `null` when
+ *  the engine threw. */
+export function renderFrame(
+  engine: WebEngine,
+  html: string,
+  widthPx: number,
+  heightPx: number,
+  policy: OverflowPolicy,
+): FitRender | null {
+  if (engine.renderFit)
+    return engine.renderFit(html, widthPx, heightPx, policy);
+  const layer = engine.render(html, widthPx, heightPx);
+  return layer && { layer, scale: 1, contentHeightPx: null, overset: null };
 }
 
 /** Parse the engine's JSON output into a {@link SceneLayer}, defensively:

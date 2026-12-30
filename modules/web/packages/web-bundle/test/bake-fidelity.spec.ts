@@ -20,18 +20,11 @@
 // multi-subpath shapes, opacity, drop shadows and images — pure planner and
 // batch-op level (the real engine checks are in conformance/bake.spec.ts).
 
-import { inflateSync } from "node:zlib";
-
 import { describe, expect, it } from "bun:test";
 
 import type { SceneLayer } from "@paged-media/web-model";
 
-import {
-  bakeBatchOps,
-  fontStyleName,
-  sceneLayerToBakePlan,
-} from "../src/bake-plan";
-import { encodePng, zlibStored } from "../src/png";
+import { bakeBatchOps, sceneLayerToBakePlan } from "../src/bake-plan";
 
 const rectPath = (l: number, t: number, r: number, b: number) => [
   { op: "moveTo" as const, x: l, y: t },
@@ -123,14 +116,6 @@ describe("bake fidelity — text in its own face @feat:plugin-web.bake-to-native
     expect(p).toContainEqual(["characterFontFamily", "Inter"]);
     expect(p).not.toContainEqual(["characterFontStyle", "Regular"]);
     expect(p).toContainEqual(["characterFontStyle", "Bold Italic"]);
-  });
-
-  it("names faces the way the engine does", () => {
-    expect(fontStyleName(undefined, undefined)).toBe("Regular");
-    expect(fontStyleName(400, true)).toBe("Italic");
-    expect(fontStyleName(600, false)).toBe("SemiBold");
-    expect(fontStyleName(300, true)).toBe("Light Italic");
-    expect(fontStyleName(900, false)).toBe("Black");
   });
 
   it("a run without a family sets no face (the document default)", () => {
@@ -520,87 +505,24 @@ describe("bake fidelity — images @feat:plugin-web.bake-to-native", () => {
         },
       ],
     });
-    const png = new Uint8Array([1, 2, 3]);
     const { ops, handles } = bakeBatchOps([
-      {
-        plan,
-        pageId: "uP",
-        top: 100,
-        left: 50,
-        metrics: [],
-        imageBytes: [png],
-      },
+      { plan, pageId: "uP", top: 100, left: 50, metrics: [] },
     ]);
     expect(handles.images).toEqual(["i0"]);
-    expect(ops).toEqual([
+    expect(ops.slice(0, 2)).toEqual([
       { op: "insertFrame", args: { pageId: "uP", bounds: [106, 55, 116, 75] } },
       { op: "bindCreated", args: { handle: "i0" } },
-      {
-        op: "replaceImageBytes",
-        args: { elementId: "$h:i0", bytes: [1, 2, 3] },
-      },
     ]);
-  });
-
-  it("an image that did not encode is not baked", () => {
-    const plan = sceneLayerToBakePlan({
-      items: [
-        {
-          kind: "image",
-          rgba: [255, 0, 0, 255],
-          width: 1,
-          height: 1,
-          x: 0,
-          y: 0,
-          w: 1,
-          h: 1,
-        },
-      ],
-    });
-    expect(
-      bakeBatchOps([
-        {
-          plan,
-          pageId: "uP",
-          top: 0,
-          left: 0,
-          metrics: [],
-          imageBytes: [null],
-        },
-      ]).ops,
-    ).toEqual([]);
-  });
-
-  it("encodes RGBA as a PNG whose pixels decode back", async () => {
-    const rgba = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 128]);
-    const png = await encodePng(rgba, 2, 1);
-    expect([...png.subarray(0, 8)]).toEqual([
-      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-    ]);
-    const view = new DataView(png.buffer, png.byteOffset);
-    expect([view.getUint32(16), view.getUint32(20)]).toEqual([2, 1]);
-    // IDAT starts after the 8-byte signature + the 25-byte IHDR chunk.
-    const idatLen = view.getUint32(33);
-    const raw = inflateSync(png.subarray(41, 41 + idatLen));
-    expect([...raw]).toEqual([0, ...rgba]);
-  });
-
-  it("a small image's bytes are the stored stream, the same on every platform", async () => {
-    const png = await encodePng(
-      new Uint8Array([255, 0, 0, 255, 0, 255, 0, 128]),
-      2,
-      1,
-    );
-    // Recorded from the encoder before it moved onto @paged-media/helpers.
-    expect(Buffer.from(png).toString("hex")).toBe(
-      "89504e470d0a1a0a0000000d4948445200000002000000010806000000f4227f8a00000014494441547801010900f6ff00ff0000ff00ff00801079037e36a068600000000049454e44ae426082",
-    );
-  });
-
-  it("a stored zlib stream inflates to its input", () => {
-    const data = new Uint8Array(70000).map((_, i) => i % 251);
-    expect(
-      Buffer.compare(inflateSync(zlibStored(data)), Buffer.from(data)),
-    ).toBe(0);
+    expect(ops).toHaveLength(3);
+    const { elementId, bytes } = ops[2].args as {
+      elementId: string;
+      bytes: number[];
+    };
+    expect([ops[2].op, elementId]).toEqual(["replaceImageBytes", "$h:i0"]);
+    // The pixels as a PNG: signature, then the picture's size.
+    const png = Buffer.from(bytes);
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1, 1]);
+    expect(png.equals(Buffer.from(plan.images[0].png, "base64"))).toBe(true);
   });
 });

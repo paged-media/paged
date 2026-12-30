@@ -24,14 +24,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { SceneLayer } from "@paged-media/web-model";
 
-import {
-  TEXT_PAD_PT,
-  bakeBatchOps,
-  charCount,
-  pathAsRect,
-  pathToAnchors,
-  sceneLayerToBakePlan,
-} from "../src/bake-plan";
+import { bakeBatchOps, sceneLayerToBakePlan } from "../src/bake-plan";
 
 /** A closed axis-aligned rectangle path `[left,top]..[right,bottom]`. */
 const rectPath = (l: number, t: number, r: number, b: number) => [
@@ -44,44 +37,6 @@ const rectPath = (l: number, t: number, r: number, b: number) => [
 
 const RED = { r: 1, g: 0, b: 0, a: 1 };
 const BLACK = { r: 0, g: 0, b: 0, a: 1 };
-
-describe("pathAsRect", () => {
-  it("recognises a closed axis-aligned rectangle → [top,left,bottom,right]", () => {
-    expect(pathAsRect(rectPath(10, 20, 110, 60))).toEqual([20, 10, 60, 110]);
-  });
-
-  it("recognises a rect traced without an explicit close", () => {
-    expect(
-      pathAsRect([
-        { op: "moveTo", x: 0, y: 0 },
-        { op: "lineTo", x: 100, y: 0 },
-        { op: "lineTo", x: 100, y: 50 },
-        { op: "lineTo", x: 0, y: 50 },
-      ]),
-    ).toEqual([0, 0, 50, 100]);
-  });
-
-  it("rejects a path with a curve", () => {
-    expect(
-      pathAsRect([
-        { op: "moveTo", x: 0, y: 0 },
-        { op: "cubicTo", cx1: 10, cy1: 0, cx2: 20, cy2: 0, x: 30, y: 0 },
-        { op: "close" },
-      ]),
-    ).toBeNull();
-  });
-
-  it("rejects a triangle (3 corners) and an L-shape (4 x's / 4 y's)", () => {
-    expect(
-      pathAsRect([
-        { op: "moveTo", x: 0, y: 0 },
-        { op: "lineTo", x: 100, y: 0 },
-        { op: "lineTo", x: 50, y: 80 },
-        { op: "close" },
-      ]),
-    ).toBeNull();
-  });
-});
 
 describe("sceneLayerToBakePlan — text", () => {
   it("maps a text run to a BakeText + a deduped swatch it references", () => {
@@ -202,10 +157,12 @@ describe("sceneLayerToBakePlan — fills", () => {
     expect(plan.paths).toHaveLength(1);
     expect(plan.paths[0].fillColorId).toBe("Color/wb-000000");
     // The cubic set the start anchor's OUT-handle + the new anchor's IN-handle.
-    expect(plan.paths[0].anchors).toEqual([
-      { anchor: [0, 0], left: [0, 0], right: [10, 0] },
-      { anchor: [30, 20], left: [20, 10], right: [30, 20] },
-      { anchor: [0, 20], left: [0, 20], right: [0, 20] },
+    expect(plan.paths[0].subpaths).toEqual([
+      [
+        { anchor: [0, 0], left: [0, 0], right: [10, 0] },
+        { anchor: [30, 20], left: [20, 10], right: [30, 20] },
+        { anchor: [0, 20], left: [0, 20], right: [0, 20] },
+      ],
     ]);
   });
 
@@ -228,36 +185,7 @@ describe("sceneLayerToBakePlan — fills", () => {
     const plan = sceneLayerToBakePlan(layer);
     expect(plan.deferred).toEqual({});
     expect(plan.paths).toHaveLength(1);
-    expect(plan.paths[0].subpaths?.map((sp) => sp.length)).toEqual([3, 2]);
-    expect(plan.paths[0].anchors).toHaveLength(3);
-  });
-});
-
-describe("pathToAnchors", () => {
-  it("maps corner points to handle-less anchors (left = right = anchor)", () => {
-    expect(
-      pathToAnchors([
-        { op: "moveTo", x: 0, y: 0 },
-        { op: "lineTo", x: 10, y: 0 },
-        { op: "lineTo", x: 10, y: 10 },
-        { op: "close" },
-      ]),
-    ).toEqual([
-      { anchor: [0, 0], left: [0, 0], right: [0, 0] },
-      { anchor: [10, 0], left: [10, 0], right: [10, 0] },
-      { anchor: [10, 10], left: [10, 10], right: [10, 10] },
-    ]);
-  });
-
-  it("returns null for a second subpath and for a degenerate run", () => {
-    expect(
-      pathToAnchors([
-        { op: "moveTo", x: 0, y: 0 },
-        { op: "moveTo", x: 5, y: 5 },
-      ]),
-    ).toBeNull();
-    expect(pathToAnchors([{ op: "moveTo", x: 0, y: 0 }])).toBeNull(); // < 2 anchors
-    expect(pathToAnchors([{ op: "close" }])).toBeNull();
+    expect(plan.paths[0].subpaths.map((sp) => sp.length)).toEqual([3, 2]);
   });
 });
 
@@ -379,7 +307,7 @@ describe("bakeBatchOps — the whole bake as ONE batch", () => {
       op: "insertTextFrame",
       args: {
         pageId: "uP",
-        bounds: [124 - 9, 58, 124 + 3, 58 + 40 + TEXT_PAD_PT],
+        bounds: [124 - 9, 58, 124 + 3, 58 + 40 + 2],
       },
     });
     expect(ops[6]).toEqual({ op: "bindCreated", args: { handle: "t0" } });
@@ -434,7 +362,6 @@ describe("bakeBatchOps — the whole bake as ONE batch", () => {
   });
 
   it("a story range ends at the CHARACTER count (the engine's), not UTF-16 units", () => {
-    expect(charCount("a😀b")).toBe(3);
     const plan = sceneLayerToBakePlan({
       items: [
         { kind: "text", x: 0, y: 10, text: "a😀b", size: 10, paint: BLACK },

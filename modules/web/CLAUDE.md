@@ -10,17 +10,20 @@ PMEL, And The Next GmbH; license headers on every source file).
 HTML/CSS as a content type for the Paged editor (concept:
 `docs/concept.md`; architecture, status, decisions and the latest analysis are in
 `docs/`). Three packages, with their conformance suite in
-`packages/web-conformance`: `web-model` (pure source model, storage envelope,
-linter), `web-bundle` (manifest + `activate(host)`: commands, panel, importer,
-render/flow/bake) and `web-render` (Rust: Blitz capture, lowering, flow
-fragmentation → the bundle's engine wasm; its own Cargo workspace, the one
-module crate outside `engine/core`'s, PM-0017).
+`packages/web-conformance`: `web-render` (Rust: the module's rules, that is the source
+model, template pass, sanitiser, HTML file split, overflow and flow rules and the bake
+planner, and with the feature `blitz` the layout engine, its capture, lowering and flow
+fragmentation), `web-file` (Rust: the same without an editor, for `paged-host`), both in
+`engine/core`'s Cargo workspace (PM-0017), `web-model` (the typed calls of the rules, the
+linter) and `web-bundle` (manifest + `activate(host)`: commands, panel, importer,
+render/flow/bake).
 
 ## Hard rules
 
-- **`web-model` stays pure** — zero deps, no DOM APIs (the linter is a
-  scanner, not a parser; it must never crash on bad input). Every
-  behavior change lands with a unit test.
+- **A rule has one owner, `web-render`** (ADR 418). `web-model` asks it through the small wasm
+  `bin/web_source*` (`src/rust.ts`; the names are in `web-render/src/calls.rs`) and holds only the
+  linter (a scanner, not a parser; it must never crash on bad input), types and constants: no DOM
+  APIs. Every behavior change lands with a unit test.
 - **The bundle touches host surfaces + React only.** No
   `@paged-media/shell`/`client` imports — selection reactivity comes
   from `host.selection.onDidChange`, persistence from `host.storage`,
@@ -93,7 +96,7 @@ module crate outside `engine/core`'s, PM-0017).
 ```bash
 bun install && bash scripts/build-wasm.sh --engine
 bun run typecheck && REQUIRE_REAL_ENGINE=1 bun run test
-(cd ../../engine/core && cargo fmt -p web-render --check && cargo clippy -p web-render --all-targets --features blitz -- -D warnings && cargo test -p web-render --features blitz)
+(cd ../../engine/core && cargo fmt -p web-render -p web-file --check && cargo clippy -p web-render -p web-file --all-targets --features web-render/blitz -- -D warnings && cargo test -p web-render -p web-file --features web-render/blitz)
 # The same through Moon, from anywhere: engine wasm + bun test, and web-render's lanes
 moon run web:test web-render:test
 ```

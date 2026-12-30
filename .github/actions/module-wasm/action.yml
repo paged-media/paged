@@ -53,7 +53,8 @@ runs:
           slide) GLUE=slide_js.js ;;
           sheet) GLUE=sheet_js.js ;;
           data)  GLUE=data_js.js ;;
-          # The Blitz engine build, as web-vitest and web-publish build it.
+          # The layout engine, built after the small web_source, as
+          # web-vitest and web-publish build them.
           web)   GLUE=blitz_web.js; BUILD_ARGS=--engine ;;
           draw)  OUT=modules/draw/packages/draw-bundle/wasm; PATHS="$OUT"; GLUE=trace_js.js ;;
           image) OUT=modules/image/glue/wasm; PATHS="$OUT"$'\n'"modules/image/manifest/wasm"; GLUE=image_js.js; JS_DIRS="glue manifest" ;;

@@ -29,6 +29,10 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { PagedBundle } from "@paged-media/plugin-api";
 import { createHeadlessHost } from "@paged-media/plugin-sdk";
 
+import {
+  readZipText,
+  zipEntries,
+} from "../../editor/apps/canvas/tests/e2e/harness/read-zip";
 import { minimalIdml } from "../../../platform/extensions/packages/plugin-sdk/test/fixtures/minimal-idml";
 import { pendingContent, pendingLine } from "../src/module-content";
 import { captureNative } from "../src/native";
@@ -61,6 +65,8 @@ beforeAll(async () => {
   tmp = tempDir();
   const h = await createHeadlessHost({
     console: silent,
+    // Text measured by the engine, as the editor measures it.
+    engineShaper: true,
     ...(await engineOptions()),
   });
   try {
@@ -120,16 +126,23 @@ describe("a web frame made into page items", () => {
         tmp.dir,
       );
       expect(bake.code, bake.stderr).toBe(0);
-      const idml = async (doc: string, out: string) => {
+      const parts = async (doc: string, out: string) => {
         const r = await captureNative(["export", doc, "-o", out], tmp.dir);
         expect(r.code, r.stderr).toBe(0);
-        return readFileSync(join(tmp.dir, out));
+        const zip = readFileSync(join(tmp.dir, out));
+        return new Map(
+          zipEntries(zip).map(({ name }) => [
+            name,
+            readZipText(zip, name) ?? "",
+          ]),
+        );
       };
-      const ours = await idml("native.paged", "native.idml");
-      const theirs = await idml(bakedPath, "editor.idml");
-      expect(ours.equals(theirs)).toBe(true);
-      const before = await idml(docPath, "web.idml");
-      expect(ours.length).toBeGreaterThan(before.length);
+      const ours = await parts("native.paged", "native.idml");
+      expect(ours).toEqual(await parts(bakedPath, "editor.idml"));
+      const stories = (all: Map<string, string>) =>
+        [...all.keys()].filter((name) => name.startsWith("Stories/")).length;
+      const before = await parts(docPath, "web.idml");
+      expect(stories(ours)).toBeGreaterThan(stories(before));
     },
     60_000,
   );

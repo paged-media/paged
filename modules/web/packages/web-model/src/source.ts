@@ -27,7 +27,7 @@
 // the bundle's single (de)serialization point. `sourceKeyFor` remains
 // for the one-time legacy-storage migration and as the diagnostics key.
 
-import { engineStamp } from "./engine";
+import { ask } from "./rust";
 
 export interface WebFrameOptions {
   /** CSS media the frame renders under (§9: a DTP-native switch). */
@@ -54,9 +54,7 @@ export type OverflowPolicy = (typeof OVERFLOW_POLICIES)[number];
  *  passes, anything else (missing, misspelt, non-string) reads as `clip`
  *  — the behaviour every document had before the other policies. */
 export function normalizeOverflow(value: unknown): OverflowPolicy {
-  return (OVERFLOW_POLICIES as readonly unknown[]).includes(value)
-    ? (value as OverflowPolicy)
-    : "clip";
+  return ask("overflow", value);
 }
 
 /** Upper bound a viewport width is clamped to — guards malformed
@@ -69,10 +67,7 @@ export const MAX_VIEWPORT_WIDTH = 10000;
  *  clamps to `MAX_VIEWPORT_WIDTH`; everything else (strings, NaN,
  *  Infinity, zero/negative) reads as "no override" (undefined). */
 export function normalizeViewportWidth(value: unknown): number | undefined {
-  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
-  const w = Math.round(value);
-  if (w < 1) return undefined;
-  return Math.min(w, MAX_VIEWPORT_WIDTH);
+  return ask<number | null>("viewportWidth", value) ?? undefined;
 }
 
 /** Template variables for the deterministic pre-render pass (§6.2's
@@ -89,16 +84,7 @@ export type TemplateVars = Record<string, string>;
 export function normalizeTemplateVars(
   value: unknown,
 ): TemplateVars | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  const out: TemplateVars = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (typeof v === "string") out[k] = v;
-    else if (typeof v === "number" && Number.isFinite(v)) out[k] = String(v);
-    // anything else: drop the entry, keep the map.
-  }
-  return out;
+  return ask<TemplateVars | null>("vars", value) ?? undefined;
 }
 
 /** One recipient frame in a flow chain: a {@link FrameTarget} plus an
@@ -134,34 +120,7 @@ export interface WebFlowGroup {
  *  in order; anything else (non-object, non-array recipients, malformed
  *  entries, empty result) reads as "no chain" (undefined). Never throws. */
 export function normalizeFlowChain(value: unknown): WebFlowChain | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  const raw = (value as { recipients?: unknown }).recipients;
-  if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
-  const recipients: WebFlowRecipient[] = [];
-  for (const r of raw) {
-    if (typeof r !== "object" || r === null) continue;
-    const { kind, id, flow } = r as {
-      kind?: unknown;
-      id?: unknown;
-      flow?: unknown;
-    };
-    if (
-      typeof kind === "string" &&
-      kind.length > 0 &&
-      typeof id === "string" &&
-      id.length > 0 &&
-      !seen.has(id)
-    ) {
-      seen.add(id);
-      const rec: WebFlowRecipient = { kind, id };
-      if (typeof flow === "string" && flow.length > 0) rec.flow = flow;
-      recipients.push(rec);
-    }
-  }
-  return recipients.length > 0 ? { recipients } : undefined;
+  return ask<WebFlowChain | null>("flow", value) ?? undefined;
 }
 
 export interface WebFrameSource {
@@ -235,7 +194,7 @@ export const NO_LEGACY_PART = "legacyPart" as const;
 /** Whether an envelope was written by the single writer, i.e. no legacy
  *  part accompanies it (see {@link NO_LEGACY_PART}). */
 export function hasNoLegacyPart(envelope: WebSourceEnvelope | null): boolean {
-  return envelope?.data?.[NO_LEGACY_PART] === false;
+  return ask("noLegacyPart", envelope);
 }
 
 /** Wrap a source for `host.document.setMetadata`. Stamps the pinned
@@ -244,11 +203,7 @@ export function hasNoLegacyPart(envelope: WebSourceEnvelope | null): boolean {
  *  rendered under an older stack), and marks it as written without a
  *  legacy part ({@link NO_LEGACY_PART}). */
 export function envelopeFor(source: WebFrameSource): WebSourceEnvelope {
-  return {
-    v: SOURCE_METADATA_VERSION,
-    data: { ...source, [NO_LEGACY_PART]: false },
-    engine: engineStamp(),
-  };
+  return ask("envelope", source);
 }
 
 // ------------------------------------------------------------ large sources
@@ -289,21 +244,7 @@ export function utf8Length(text: string): number {
  *  lanes) as 16 hex digits. Identifies a source part's text; pure and
  *  synchronous so it runs anywhere (no Web Crypto). Not a security hash. */
 export function contentHash(text: string): string {
-  let h1 = 0xdeadbeef ^ text.length;
-  let h2 = 0x41c6ce57 ^ text.length;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 =
-    Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
-    Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 =
-    Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
-    Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  const hex = (n: number) => (n >>> 0).toString(16).padStart(8, "0");
-  return hex(h2) + hex(h1);
+  return ask("hash", text);
 }
 
 /** The container part path (relative to the plugin's namespace) of a
@@ -311,7 +252,7 @@ export function contentHash(text: string): string {
  *  that a label can name — including the ones undo returns to — because
  *  container parts themselves do not take part in undo. */
 export function sourcePartPath(ref: WebSourceRef): string {
-  return `sources/${ref.hash}.json`;
+  return ask("partPath", ref);
 }
 
 /** How a source is stored: inline in the label, or as a part + pointer. */
@@ -329,36 +270,14 @@ export type StoredSource =
  *  source whose envelope exceeds `LABEL_INLINE_MAX_BYTES` becomes a part
  *  with a pointer label `{ v, data: { ref }, engine }`. Pure. */
 export function storeSource(source: WebFrameSource): StoredSource {
-  const envelope = envelopeFor(source);
-  const text = JSON.stringify(envelope);
-  const bytes = utf8Length(text);
-  if (bytes <= LABEL_INLINE_MAX_BYTES)
-    return { kind: "inline", label: envelope };
-  const ref: WebSourceRef = { hash: contentHash(text), bytes };
-  return {
-    kind: "part",
-    label: {
-      v: SOURCE_METADATA_VERSION,
-      data: { ref, [NO_LEGACY_PART]: false },
-      engine: envelope.engine,
-    },
-    ref,
-    partText: text,
-  };
+  return ask("store", source);
 }
 
 /** The part pointer a label carries, or `null` for an inline/legacy label. */
 export function sourceRefOf(
   envelope: WebSourceEnvelope | null,
 ): WebSourceRef | null {
-  if (!envelope || envelope.v !== SOURCE_METADATA_VERSION) return null;
-  const ref = (envelope.data as { ref?: unknown }).ref;
-  if (typeof ref !== "object" || ref === null) return null;
-  const { hash, bytes } = ref as { hash?: unknown; bytes?: unknown };
-  if (typeof hash !== "string" || !/^[0-9a-f]{16}$/.test(hash)) return null;
-  if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0)
-    return null;
-  return { hash, bytes };
+  return ask("ref", envelope);
 }
 
 /** Decode a part's text, verifying it is the content the pointer names.
@@ -368,12 +287,7 @@ export function sourceFromPartText(
   text: string,
   ref: WebSourceRef,
 ): WebFrameSource | null {
-  if (contentHash(text) !== ref.hash) return null;
-  try {
-    return sourceFromEnvelope(JSON.parse(text) as WebSourceEnvelope);
-  } catch {
-    return null;
-  }
+  return ask("fromPart", text, ref);
 }
 
 /** Whether a label marks a web frame: an inline source or a part pointer. */
@@ -391,35 +305,7 @@ export function isWebFrameEnvelope(
 export function sourceFromEnvelope(
   envelope: WebSourceEnvelope | null,
 ): WebFrameSource | null {
-  if (!envelope || envelope.v !== SOURCE_METADATA_VERSION) return null;
-  const d = envelope.data as Partial<WebFrameSource>;
-  if (typeof d.html !== "string" || typeof d.css !== "string") return null;
-  const media = d.options?.media === "screen" ? "screen" : "print";
-  const options: WebFrameOptions = {
-    media,
-    overflow: normalizeOverflow(d.options?.overflow),
-  };
-  // `viewportWidth` is ADDITIVE-OPTIONAL within envelope v1: legacy
-  // envelopes simply have none, and an invalid value reads as "no
-  // override" rather than poisoning the whole source.
-  const viewportWidth = normalizeViewportWidth(d.options?.viewportWidth);
-  if (viewportWidth !== undefined) options.viewportWidth = viewportWidth;
-  const source: WebFrameSource = { html: d.html, css: d.css, options };
-  // `vars` is ADDITIVE-OPTIONAL within envelope v1 too (the §6.2
-  // template slice): legacy envelopes have none; a malformed map reads
-  // as "no vars" (pass disabled) rather than poisoning the source.
-  if ("vars" in d) {
-    const vars = normalizeTemplateVars(d.vars);
-    if (vars !== undefined) source.vars = vars;
-  }
-  // `flow` is ADDITIVE-OPTIONAL within envelope v1 (ADR-020 rung 2): legacy
-  // / single-frame web frames have none; a malformed chain reads as "not
-  // threaded" rather than poisoning the source.
-  if ("flow" in d) {
-    const flow = normalizeFlowChain(d.flow);
-    if (flow !== undefined) source.flow = flow;
-  }
-  return source;
+  return ask("fromEnvelope", envelope);
 }
 
 /** The PRIMARY flow chain for a source anchored on `sourceFrame`:
@@ -430,8 +316,7 @@ export function flowChainOf(
   source: WebFrameSource,
   sourceFrame: FrameTarget,
 ): FrameTarget[] {
-  const primary = (source.flow?.recipients ?? []).filter((r) => !r.flow);
-  return [sourceFrame, ...primary.map((r) => ({ kind: r.kind, id: r.id }))];
+  return flowGroups(source, sourceFrame)[0].frames;
 }
 
 /** All flow groups for a source, keyed by flow name (`""` = primary, whose
@@ -441,15 +326,7 @@ export function flowGroups(
   source: WebFrameSource,
   sourceFrame: FrameTarget,
 ): WebFlowGroup[] {
-  const groups = new Map<string, FrameTarget[]>();
-  groups.set("", [{ kind: sourceFrame.kind, id: sourceFrame.id }]);
-  for (const r of source.flow?.recipients ?? []) {
-    const name = r.flow ?? "";
-    const arr = groups.get(name) ?? [];
-    arr.push({ kind: r.kind, id: r.id });
-    groups.set(name, arr);
-  }
-  return [...groups.entries()].map(([name, frames]) => ({ name, frames }));
+  return ask("flowGroups", source, sourceFrame.kind, sourceFrame.id);
 }
 
 /** Return a source with `recipient` appended to its flow chain, optionally
@@ -536,13 +413,6 @@ function composeDocument(
   fontFaceCss: string,
   policyMeta: string,
 ): string {
-  return (
-    "<!doctype html><html><head>" +
-    policyMeta +
-    '<meta charset="utf-8">' +
-    `<style>${fontFaceCss}${source.css}</style>` +
-    `</head><body class="media-${source.options.media}">` +
-    source.html +
-    "</body></html>"
-  );
+  const { html, css, options } = source;
+  return ask("compose", html, css, options.media, fontFaceCss, policyMeta);
 }

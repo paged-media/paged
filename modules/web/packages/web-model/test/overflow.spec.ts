@@ -27,9 +27,7 @@ import {
   OVERFLOW_POLICIES,
   envelopeFor,
   normalizeOverflow,
-  scaleSceneLayer,
   sourceFromEnvelope,
-  type SceneLayer,
 } from "../src";
 
 describe("overflow policy persists in the source", () => {
@@ -62,117 +60,5 @@ describe("overflow policy persists in the source", () => {
       "grow",
       "thread",
     ]);
-  });
-});
-
-describe("scaleSceneLayer", () => {
-  it("scales geometry and point sizes, never colours or image pixel sizes", () => {
-    const layer = {
-      items: [
-        {
-          kind: "fillPath",
-          path: [
-            { op: "moveTo", x: 10, y: 20 },
-            { op: "cubicTo", cx1: 2, cy1: 4, cx2: 6, cy2: 8, x: 10, y: 12 },
-            { op: "close" },
-          ],
-          paint: { r: 1, g: 0.5, b: 0.25, a: 1 },
-        },
-        {
-          kind: "text",
-          x: 4,
-          y: 8,
-          text: "Hi",
-          size: 12,
-          paint: { r: 0, g: 0, b: 0, a: 1 },
-        },
-        {
-          kind: "image",
-          rgba: [1, 2, 3, 4],
-          width: 1,
-          height: 1,
-          x: 2,
-          y: 2,
-          w: 10,
-          h: 20,
-        },
-        {
-          kind: "strokePath",
-          path: [{ op: "moveTo", x: 1, y: 1 }],
-          paint: { r: 0, g: 0, b: 0, a: 1 },
-          width: 2,
-        },
-        {
-          kind: "fillPathGradient",
-          path: [],
-          gradient: {
-            type: "radial",
-            cx: 10,
-            cy: 10,
-            radius: 5,
-            stops: [{ offset: 0.5, r: 1, g: 1, b: 1, a: 1 }],
-          },
-        },
-        {
-          kind: "dropShadow",
-          path: [],
-          offset_x: 2,
-          offset_y: 4,
-          blur_radius: 6,
-          r: 0,
-          g: 0,
-          b: 0,
-          a: 0.5,
-        },
-      ],
-    } as unknown as SceneLayer;
-    const half = scaleSceneLayer(layer, 0.5) as unknown as {
-      items: Record<string, unknown>[];
-    };
-    const [path, text, image, stroke, grad, shadow] = half.items;
-    expect((path.path as Record<string, number>[])[0]).toEqual({
-      op: "moveTo",
-      x: 5,
-      y: 10,
-    });
-    expect((path.path as Record<string, number>[])[1]).toEqual({
-      op: "cubicTo",
-      cx1: 1,
-      cy1: 2,
-      cx2: 3,
-      cy2: 4,
-      x: 5,
-      y: 6,
-    });
-    expect(path.paint).toEqual({ r: 1, g: 0.5, b: 0.25, a: 1 });
-    expect(text).toMatchObject({ x: 2, y: 4, size: 6, text: "Hi" });
-    expect(image).toMatchObject({
-      width: 1,
-      height: 1,
-      x: 1,
-      y: 1,
-      w: 5,
-      h: 10,
-    });
-    expect(stroke.width).toBe(1);
-    expect(grad.gradient).toMatchObject({ cx: 5, cy: 5, radius: 2.5 });
-    expect((grad.gradient as { stops: unknown[] }).stops[0]).toEqual({
-      offset: 0.5,
-      r: 1,
-      g: 1,
-      b: 1,
-      a: 1,
-    });
-    expect(shadow).toMatchObject({
-      offset_x: 1,
-      offset_y: 2,
-      blur_radius: 3,
-      a: 0.5,
-    });
-  });
-
-  it("factor 1 returns the same layer", () => {
-    const layer: SceneLayer = { items: [] };
-    expect(scaleSceneLayer(layer, 1)).toBe(layer);
   });
 });

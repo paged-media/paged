@@ -717,6 +717,7 @@
       "dependencies": {
         "@paged-media/helpers": "workspace:*",
         "@paged-media/plugin-api": "workspace:*",
+        "@paged-media/wasm-boot": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "catalog:",

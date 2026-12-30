@@ -75,14 +75,9 @@ import type {
 import { dataUrlBytes } from "@paged-media/helpers";
 import { ASSET_BUDGETS } from "@paged-media/plugin-sdk";
 import { familiesUsed, type WebDiagnostic } from "../../web-model/src";
+import { ask, fontFormat } from "../../web-model/src/rust";
 
-import {
-  bytesHash,
-  fontFaceRules,
-  fontFormat,
-  sfntFamily,
-  type CssFace,
-} from "./css-faces";
+import { bytesHash, fontFaceRules, type CssFace } from "./css-faces";
 import type { WebEngine } from "./engine-loader";
 import { editorHost, stillOpen } from "./open-document";
 import { readResourcePart } from "./source-part";
@@ -111,22 +106,9 @@ const MAX_RESOURCES = 64;
 /** The faces asked of each document's asset store, per engine. */
 const facesAsked = new WeakMap<WebEngine, WeakMap<object, Set<string>>>();
 
-/** Styles to ask the asset store for, beyond the family's default face. */
-function stylesUsed(doc: string): (string | undefined)[] {
-  const bold =
-    /<(b|strong|h[1-6]|th)[\s>]|font-weight\s*:\s*(bold|bolder|[6-9]00)\b/i.test(
-      doc,
-    );
-  const italic =
-    /<(i|em|cite|var|dfn|address)[\s>]|font-style\s*:\s*(italic|oblique)\b/i.test(
-      doc,
-    );
-  const out: (string | undefined)[] = [undefined];
-  if (bold) out.push("Bold");
-  if (italic) out.push("Italic");
-  if (bold && italic) out.push("Bold Italic");
-  return out;
-}
+/** Styles to ask the asset store for, beyond the family's default face
+ *  (`null`). */
+const stylesUsed = (doc: string): (string | null)[] => ask("styles", doc);
 
 // ------------------------------------------------------ scene-layer faces
 
@@ -335,6 +317,7 @@ async function resolveFace(
  *  canvas. */
 async function shareCssFaces(
   host: InputsHost,
+  engine: WebEngine,
   rules: CssFace[],
   user: string | undefined,
 ): Promise<WebDiagnostic[]> {
@@ -372,7 +355,7 @@ async function shareCssFaces(
     const hash = bytesHash(bytes);
     // The family the CSS declares, and the face's own family — the engine
     // names a run shaped with an `@font-face` face by the face's own name.
-    const own = sfntFamily(bytes);
+    const own = engine.faceFamily?.(bytes);
     const families = [rule.family];
     if (own && own.toLowerCase() !== rule.family.toLowerCase())
       families.push(own);
@@ -433,7 +416,7 @@ export function heldFaces(
     const bytes = resolved.bytes;
     if (!bytes) continue;
     const [declared, style] = ruleKey.split("\u0000");
-    const own = sfntFamily(bytes);
+    const own = engine.faceFamily?.(bytes);
     if (declared.toLowerCase() !== want && own?.toLowerCase() !== want)
       continue;
     const key = `${style}\u0000${bytesHash(bytes)}`;
@@ -499,10 +482,10 @@ export async function registerSourceFaces(
       if (asked.has(key)) continue;
       asked.add(key);
       try {
-        const face = await host.assets.getFontFace(family, style);
+        const face = await host.assets.getFontFace(family, style ?? undefined);
         if (face && face.bytes.byteLength > 0) {
           engine.registerFont(face.bytes, family);
-          await shareSceneFace(host, face.bytes, family, style);
+          await shareSceneFace(host, face.bytes, family, style ?? undefined);
         }
       } catch (err) {
         host.log.debug(
@@ -515,58 +498,17 @@ export async function registerSourceFaces(
 
 // --------------------------------------------------------------- resources
 
-const SRC_ATTR =
-  /<(?:img|source)\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
-const LINK_TAG = /<link\b[^>]*>/gi;
-const HREF_ATTR = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
-const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi;
-const CSS_IMPORT = /@import\s+(?:"([^"]*)"|'([^']*)')/gi;
-
-const pick = (m: RegExpExecArray): string =>
-  (m[1] ?? m[2] ?? m[3] ?? "").trim();
-
 /** The URLs a document (HTML with inline CSS) or a stylesheet writes, in
- *  order, deduplicated. A scanner, not a parser: it never throws. */
+ *  order, deduplicated. Never throws. */
 export function resourceUrls(text: string): string[] {
-  const out: string[] = [];
-  const push = (u: string) => {
-    if (u.length > 0 && !out.includes(u)) out.push(u);
-  };
-  let m: RegExpExecArray | null;
-  SRC_ATTR.lastIndex = 0;
-  while ((m = SRC_ATTR.exec(text)) !== null) push(pick(m));
-  LINK_TAG.lastIndex = 0;
-  while ((m = LINK_TAG.exec(text)) !== null) {
-    if (!/\brel\s*=\s*["']?[^"'>]*\bstylesheet\b/i.test(m[0])) continue;
-    const href = HREF_ATTR.exec(m[0]);
-    if (href) push(pick(href as RegExpExecArray));
-  }
-  CSS_URL.lastIndex = 0;
-  while ((m = CSS_URL.exec(text)) !== null) push(pick(m));
-  CSS_IMPORT.lastIndex = 0;
-  while ((m = CSS_IMPORT.exec(text)) !== null) push(pick(m));
-  return out;
+  return ask("resources", text);
 }
 
 /** A source-relative URL's path (`./img/a.png?x` → `img/a.png`), resolved
  *  against `base` (the directory of the stylesheet that wrote it); `null`
  *  for a URL with a scheme, a protocol-relative or fragment-only URL. */
 export function relativePath(url: string, base = ""): string | null {
-  if (
-    /^[a-z][a-z0-9+.-]*:/i.test(url) ||
-    url.startsWith("//") ||
-    url.startsWith("#")
-  )
-    return null;
-  const clean = url.split(/[?#]/)[0];
-  const parts = (clean.startsWith("/") ? clean : base + clean).split("/");
-  const out: string[] = [];
-  for (const p of parts) {
-    if (p === "" || p === ".") continue;
-    if (p === "..") out.pop();
-    else out.push(p);
-  }
-  return out.length > 0 ? out.join("/") : null;
+  return ask("relativePath", url, base);
 }
 
 const ASSET_IMAGE = /^paged-image:(.+)$/;
@@ -736,6 +678,7 @@ export async function prepareEngineInputs(
   const sheetRules = await registerSourceResources(host, engine, doc);
   const problems = await shareCssFaces(
     host,
+    engine,
     [...fontFaceRules(doc), ...sheetRules],
     user,
   );

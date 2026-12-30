@@ -7,42 +7,44 @@ the `src/` folder of the package being discussed.
 
 ## Packages
 
-The repo is a pnpm workspace with three packages under `packages/`. Two are TypeScript. The
-third is a Rust crate that is its own Cargo workspace with its own `Cargo.lock`; there is no
-`Cargo.toml` at the repo root.
+Two packages are Rust crates in `engine/core`'s Cargo workspace (PM-0017), two are TypeScript.
 
-**`packages/web-model`** — TypeScript, private, no runtime dependencies, no DOM calls. It
-holds everything that needs neither a host nor an engine: the source model and its saved
-envelope (`source.ts`), the template pass (`transform.ts`), the HTML linter (`diagnose.ts`),
-the sanitiser (`sanitize.ts`), the `.html` file splitter (`import-html.ts`), the scanner for
-CSS Regions syntax (`css-flow.ts`), the font-family scan and `@font-face` composer
-(`fonts.ts`), a TypeScript copy of the scene-layer types (`render.ts`) and the engine
-version stamp (`engine.ts`). None of it parses HTML or CSS into a tree: the linter,
-sanitiser and splitters are scanners written to return a result for any input.
+**`packages/web-render`** — the module's rules, held once ([ADR 418](adr/418-one-source-model-and-bake-in-rust.md)).
+Its default build has the source model and its saved envelope (`source`), the template pass
+(`template`), the sanitiser (`sanitize`), the `.html` file splitter (`import_html`), the CSS
+Regions scanner (`flow_syntax`), what a source names (`inputs`), the bake planner (`bake`), the
+scene-layer types as serde structs (`wire`), the captured paint commands (`display_list`) and
+`lower` (a pure function from display list to scene layer, plus a coverage report). The Cargo
+feature `blitz`, off by default, adds the layout engine: `capture` (the paint sink and text
+recovery), `flow` (fragmentation across frames), `fit` (the overflow policies) and `fonts` (the one
+bundled face). See [ADR 400](adr/400-pure-lowering-and-capture-layer.md).
 
-**`packages/web-bundle`** — TypeScript and React, published to npm as `@paged-media/web`
-(`dist`, `bin` with the wasm, and `manifest.json`). It holds `activate(host)`
+**`packages/web-file`** — the module for a host without an editor: the web frames of a
+`CanvasModel` read (`source`, `named`), drawn as scene layers (`draw`) and baked (`bake`), an HTML
+file opened and placed (`file`, [ADR 419](adr/419-html-files-open-and-place-everywhere.md)).
+`paged-host` is its caller (engine ADR 1545).
+
+**`packages/web-model`** — TypeScript, private, no DOM calls. `rust.ts` loads the small wasm
+`web_source` when the package is imported; `source.ts`, `transform.ts`, `sanitize.ts`,
+`import-html.ts`, `css-flow.ts` and `fonts.ts` are typed calls into it. The HTML linter
+(`diagnose.ts`), the scene-layer types (`render.ts`) and the engine version stamp (`engine.ts`) are
+its own. None of the rules parses HTML or CSS into a tree: they are scanners written to return a
+result for any input.
+
+**`packages/web-bundle`** — TypeScript and React, a private workspace package. It holds `activate(host)`
 (`src/activate.ts`), the seven commands, the source panel (`src/panels/`), the engine loader
 (`src/engine-loader.ts`), the render path (`src/bake.ts`) and the flatten path
 (`src/bake-plan.ts`, `src/bake-to-document.ts`). It is the only package that touches the host.
 
-**`packages/web-render`** — Rust crate `web-render` (`cdylib` + `rlib`, `publish = false`).
-Three modules are always built: `wire` (the scene-layer types as serde structs),
-`display_list` (`WebDisplayList`, a plain list of captured paint commands) and `lower` (a
-pure function from display list to scene layer, plus a coverage report). Three more are
-compiled only with the Cargo feature `blitz`, which is off by default: `capture` (the paint
-sink and text recovery), `flow` (fragmentation across frames) and `fonts` (the one bundled
-face). See [ADR 400](adr/400-pure-lowering-and-capture-layer.md).
+Dependency direction:
 
-Dependency direction (`web-model` and `web-render` import nothing from this repo):
-
-- `web-bundle` imports `web-model` by relative source path (`../../web-model/src`), and in
-  one file by package name (`packages/web-bundle/src/bake-plan.ts:37`). Both are private
-  workspace packages (PM-0008); the editor builds them from source.
-- `web-bundle` reaches `web-render` only as a built artefact, `bin/blitz_web.js` and
-  `bin/blitz_web_bg.wasm`, loaded at run time. No TypeScript is generated from the Rust
-  types: the scene-layer shape is written by hand in `packages/web-render/src/wire.rs` and
-  again in `packages/web-model/src/render.ts`.
+- `web-bundle` imports `web-model`. Both are private workspace packages (PM-0008); the editor
+  builds them from source.
+- The two reach `web-render` only as built artefacts in `web-bundle/bin/`, loaded at run time:
+  `web_source*` (the default build, by `web-model`) and `blitz_web*` (with the layout engine, by
+  the bundle's loader). No TypeScript is generated from the Rust types: the scene-layer shape is
+  written by hand in `packages/web-render/src/wire.rs` and again in
+  `packages/web-model/src/render.ts`.
 - Towards the host, `@paged-media/plugin-api`, `@paged-media/plugin-sdk` and `react` are
   peer dependencies. The contract-import lint rule (`/bunfig.toml`, PM-0003) fails on any other
   package import.
@@ -139,14 +141,13 @@ Two things in the code are called "bake". `bake.ts` and `bakeWebFrame` are the r
 scene layer described above. The command "Bake web frame to document"
 (`media.paged.web.command.bakeWebFrame`, `bake-to-document.ts`) is the flatten.
 
-The flatten renders the frame, or each frame of its primary flow chain, without submitting
-a layer. `sceneLayerToBakePlan` (`bake-plan.ts`, pure) turns a layer into a plan:
-deduplicated RGB swatches named `Color/wb-RRGGBB`, rectangles (with one corner radius when
-the box has one), paths, text runs, and each box shadow attached to the rectangle or path of
-its size. Every other item kind is counted in `deferred`. `materializePlan` then issues
-ordinary document mutations at the frame's page position: `createSwatch`; `insertFrame` or
-`insertPath` plus a fill colour, rounded-corner options and the drop-shadow properties; and
-per text run `insertTextFrame`, `insertText`, a size and a colour.
+The flatten renders the frame, or each frame of its primary flow chain, as it shows (bound values
+and overflow policy applied) without submitting a layer. `web_render::bake` turns each layer into a
+plan: deduplicated RGB swatches named `Color/wb-RRGGBB`, gradients, rectangles (with one corner
+radius when the box has one), paths, pictures, text runs, groups, and each box shadow attached to the
+rectangle or path of its size. Every other item kind is counted in `deferred`. The same module turns
+the plans into one batch of ordinary document mutations at the frames' page positions. The bundle asks
+for both through `bake-plan.ts`; `web-file` calls them for `paged bake` and `frame.bake()`.
 
 This is the only export path the plugin itself provides. The manifest contributes no
 exporter, and the plugin stores no rendered output in the document. The host can include a
@@ -244,11 +245,10 @@ The manifest declares the matching capabilities: `document` (read `broad`, write
   Without `--engine` the crate is built without the engine and has neither export.
   The bundle has no build step of its own; the dispatch-only `web-publish.yml` was deleted
   with the npm deprecation (PM-0008).
-- TypeScript lane: `pnpm test` runs the import lint, then `bun test` in both packages. The
+- TypeScript lane: `bun run test` in both packages, against the built wasm. The
   engine tests in `web-bundle` replay a captured engine output through a stub loader and,
   when `bin/` is built, also load the real wasm in Node. With `REQUIRE_REAL_ENGINE=1`, set
   by `.github/workflows/web-vitest.yml` after it builds the wasm, a missing artefact fails
   instead of skipping. `test/conformance/` runs the bundle against `createHeadlessHost`.
-- Rust lane: `cargo test` in `packages/web-render` covers `lower` and `wire` without the
-  engine; `cargo test --features blitz` adds `capture`, `flow` and `fonts`. No workflow in
-  this repo runs it.
+- Rust lane (`web-rust.yml`): `cargo test -p web-render` covers the rules without the engine; the
+  feature `blitz` adds `capture`, `flow`, `fit` and `fonts`; `-p web-file` the native side.

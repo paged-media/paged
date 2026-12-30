@@ -16,41 +16,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Pre-render transforms — the DETERMINISTIC, NON-TURING W1 slice of
-// the concept's §6.2 (Boa-powered generation JavaScript).
-//
-// ===================== LOUD SEAM — READ THIS =====================
-// This is NOT the Boa lane, and it must not quietly grow into one.
-// §6.2's end state runs a real ECMAScript transform inside the core's
-// pinned Boa engine (ADR-001 — Boa over QuickJS) under the W3.9
-// ScriptBudget surface (wall-clock / iteration / recursion caps).
-// Shipping that from the BUNDLE today would mean embedding a second
-// JS engine as plugin wasm — the W-07 plugin-wasm lane plus the W-08
-// Boa-transforms row, both still open platform work. Until that lands
-// (the W2 follow-on), the honest slice is this pure TEMPLATE PASS:
-// `{{name}}` substitution plus a CLOSED whitelist of pure filters.
-//
-//   · no expressions, no loops, no conditionals, no property access;
-//   · no I/O, no Date, no Math.random, no locale APIs — the output is
-//     a total function of (text, vars), reproducible across machines
-//     and years (the §6.2 determinism contract, trivially satisfied
-//     because nothing Turing-complete exists to budget);
-//   · failures NEVER throw and NEVER guess: a malformed/unknown
-//     placeholder stays VERBATIM in the output and emits a diagnostic.
-//
-// Do NOT add arbitrary logic here — that is the Boa lane's job, with
-// real budget enforcement. Faking it with an ad-hoc expression
-// language would be the exact dishonesty this plugin's seams exist to
-// avoid.
-// =================================================================
+// The template pass (concept §6.2): `{{name}}` placeholders and a closed
+// list of filters, resolved before a source is shown, stored or laid out.
+// The pass is Rust (web-render's `template.rs`, where its rules stand); this
+// is its shape for the bundle.
 
-import { escapeXmlText } from "@paged-media/helpers";
 import type { WebDiagnostic } from "./diagnose";
-import { refusedAttribute, scanTagAttributes } from "./sanitize";
+import { ask } from "./rust";
 import type { TemplateVars, WebFrameSource } from "./source";
 
-/** The CLOSED filter whitelist — pure, deterministic, locale-free.
- *  Growing this list is an API decision, not a convenience patch. */
+/** The filters, and the only ones. */
 export const TEMPLATE_FILTERS = [
   "upper",
   "lower",
@@ -58,16 +33,6 @@ export const TEMPLATE_FILTERS = [
   "number-format",
 ] as const;
 export type TemplateFilter = (typeof TEMPLATE_FILTERS)[number];
-
-const FILTER_SET = new Set<string>(TEMPLATE_FILTERS);
-
-/** Variable names: an identifier-ish token (dots/dashes allowed so
- *  `product.price`-style keys read naturally as FLAT map keys — there
- *  is NO property traversal; the dot is part of the key string). */
-const NAME = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
-
-/** A placeholder: `{{ … }}` with no nested braces inside. */
-const PLACEHOLDER = /\{\{([^{}]*)\}\}/g;
 
 export interface TemplateResult {
   /** The text with every RESOLVED placeholder substituted; unresolved
@@ -79,164 +44,12 @@ export interface TemplateResult {
   diagnostics: WebDiagnostic[];
 }
 
-function lineOf(text: string, index: number): number {
-  let line = 1;
-  for (let i = 0; i < index && i < text.length; i++) {
-    if (text[i] === "\n") line += 1;
-  }
-  return line;
-}
-
-/** Deterministic en-style number formatting: fixed `,` thousands
- *  grouping, `.` decimal point, optional fixed decimal places. No
- *  locale APIs — same bytes on every machine, forever. */
-function formatNumber(n: number, decimals?: number): string {
-  const neg = n < 0 || Object.is(n, -0);
-  const abs = Math.abs(n);
-  const fixed = decimals !== undefined ? abs.toFixed(decimals) : String(abs);
-  const dot = fixed.indexOf(".");
-  const int = dot === -1 ? fixed : fixed.slice(0, dot);
-  const frac = dot === -1 ? "" : fixed.slice(dot + 1);
-  // Group only a plain digit run (scientific notation passes through).
-  const grouped = /^\d+$/.test(int)
-    ? int.replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-    : int;
-  return (neg ? "-" : "") + grouped + (frac ? "." + frac : "");
-}
-
-interface FilterStep {
-  name: string;
-  arg?: string;
-}
-
-/** Parse the inside of `{{ … }}`: `name | filter | filter:arg …`.
- *  Returns null when the shape isn't a placeholder we understand. */
-function parsePlaceholder(
-  inner: string,
-): { name: string; filters: FilterStep[] } | null {
-  const segments = inner.split("|").map((s) => s.trim());
-  const name = segments[0];
-  if (!NAME.test(name)) return null;
-  const filters: FilterStep[] = [];
-  for (const seg of segments.slice(1)) {
-    if (seg.length === 0) return null;
-    const colon = seg.indexOf(":");
-    if (colon === -1) filters.push({ name: seg });
-    else {
-      filters.push({
-        name: seg.slice(0, colon).trim(),
-        arg: seg.slice(colon + 1).trim(),
-      });
-    }
-  }
-  return { name, filters };
-}
-
-/**
- * Apply the deterministic template pass to one text. Pure and total:
- * the same (text, vars) always yields the same result; garbage input
- * never throws. Unresolved placeholders stay VERBATIM + diagnose —
- * silent emptiness would hide authoring mistakes in print output.
- */
+/** Apply the pass to one text: a total function of (text, vars). */
 export function applyTemplate(
   text: string,
   vars: TemplateVars,
 ): TemplateResult {
-  return applyTemplateWith(text, vars, (name, _index, map) => map[name]);
-}
-
-/** `applyTemplate` with the value of each placeholder chosen by its
- *  position: `pick(name, index, vars)` is asked once per resolved name. */
-function applyTemplateWith(
-  text: string,
-  vars: TemplateVars,
-  pick: (name: string, index: number, vars: TemplateVars) => unknown,
-): TemplateResult {
-  if (typeof text !== "string" || text.length === 0) {
-    return { output: typeof text === "string" ? text : "", diagnostics: [] };
-  }
-  const map = vars && typeof vars === "object" ? vars : {};
-  const diagnostics: WebDiagnostic[] = [];
-  PLACEHOLDER.lastIndex = 0;
-  const output = text.replace(
-    PLACEHOLDER,
-    (whole, inner: string, index: number) => {
-      const line = lineOf(text, index);
-      const parsed = parsePlaceholder(inner);
-      if (!parsed) {
-        diagnostics.push({
-          severity: "warning",
-          message: `malformed template placeholder ${whole} — expected {{name}} or {{name | filter}}`,
-          source: "template",
-          line,
-        });
-        return whole;
-      }
-      if (!Object.prototype.hasOwnProperty.call(map, parsed.name)) {
-        diagnostics.push({
-          severity: "warning",
-          message: `unknown template variable “${parsed.name}” — add it in the Variables section`,
-          source: "template",
-          line,
-        });
-        return whole;
-      }
-      let value = String(pick(parsed.name, index, map));
-      for (const f of parsed.filters) {
-        if (!FILTER_SET.has(f.name)) {
-          diagnostics.push({
-            severity: "warning",
-            message:
-              `unknown template filter “${f.name}” — available: ${TEMPLATE_FILTERS.join(", ")}` +
-              ` (scripted transforms are not supported yet)`,
-            source: "template",
-            line,
-          });
-          return whole; // unresolved: leave the placeholder verbatim
-        }
-        switch (f.name as TemplateFilter) {
-          case "upper":
-            value = value.toUpperCase();
-            break;
-          case "lower":
-            value = value.toLowerCase();
-            break;
-          case "trim":
-            value = value.trim();
-            break;
-          case "number-format": {
-            const n = Number(value.trim());
-            if (!Number.isFinite(n)) {
-              diagnostics.push({
-                severity: "warning",
-                message: `number-format: “${value}” is not a number — value passed through unformatted`,
-                source: "template",
-                line,
-              });
-              break; // keep the unformatted value, stay substituted
-            }
-            let decimals: number | undefined;
-            if (f.arg !== undefined && f.arg.length > 0) {
-              const d = Number(f.arg);
-              if (Number.isInteger(d) && d >= 0 && d <= 20) decimals = d;
-              else {
-                diagnostics.push({
-                  severity: "warning",
-                  message: `number-format: invalid decimals “${f.arg}” (0–20) — ignored`,
-                  source: "template",
-                  line,
-                });
-              }
-            }
-            value = formatNumber(n, decimals);
-            break;
-          }
-        }
-      }
-      return value;
-    },
-  );
-  return { output, diagnostics };
+  return ask("template", text, vars);
 }
 
 export interface RenderedWebFrame {
@@ -255,172 +68,16 @@ export interface RenderedWebFrame {
 
 /**
  * The single seam between an authored source and everything downstream
- * (preview srcdoc, lint, font parity — and the engine-render lane once
- * it exists): apply the template pass when, and only when, the source
- * carries a `vars` map. Absent map = byte-identical passthrough — a
- * document that never opted in is untouched, and literal `{{` in plain
- * content never warns.
+ * (preview srcdoc, lint, font parity, the engine render): the pass runs when
+ * the source carries a `vars` map or names a value of `bound`, which come
+ * from outside the source and are escaped for where they stand. Otherwise
+ * the source passes through byte for byte.
  */
 export function renderWebFrameSource(
   source: WebFrameSource,
   bound?: TemplateVars,
 ): RenderedWebFrame {
-  const hasBound =
-    !!bound && Object.keys(bound).length > 0 && referencesBoundData(source);
-  if (source.vars === undefined && !hasBound) {
-    return {
-      html: source.html,
-      css: source.css,
-      diagnostics: [],
-      applied: false,
-    };
-  }
-  // Bound data (document, frame, data provider) under its reserved
-  // namespaces; an author variable of the same name wins. Bound values come
-  // from outside the source.
-  const authored = source.vars ?? {};
-  const raw: TemplateVars = { ...(hasBound ? bound : {}), ...authored };
-  // Each lane escapes them for its own grammar, so a value stays a value:
-  // text or one attribute value in the HTML, one token in the CSS — also
-  // the CSS inside the HTML (a `style` attribute, a `<style>` element).
-  const forHtml: TemplateVars = { ...raw };
-  const forCss: TemplateVars = { ...raw };
-  const outside = new Set<string>();
-  if (hasBound && bound) {
-    for (const k of Object.keys(bound)) {
-      if (!Object.prototype.hasOwnProperty.call(authored, k)) {
-        outside.add(k);
-        forHtml[k] = escapeBoundHtml(bound[k]);
-        forCss[k] = escapeBoundCss(bound[k]);
-      }
-    }
-  }
-  const refused: WebDiagnostic[] = [];
-  let html: TemplateResult;
-  if (outside.size === 0) {
-    html = applyTemplate(source.html, forHtml);
-  } else {
-    const contexts = boundContexts(source.html, forHtml, outside, refused);
-    html = applyTemplateWith(source.html, forHtml, (name, index, map) => {
-      if (!outside.has(name)) return map[name];
-      const context = contextAt(contexts, index);
-      if (context === "refused") return "";
-      // A CSS escape holds no character HTML reads as syntax.
-      return context === "css" ? forCss[name] : map[name];
-    });
-  }
-  const css = applyTemplate(source.css, forCss);
-  return {
-    html: html.output,
-    css: css.output,
-    diagnostics: [
-      ...html.diagnostics,
-      ...refused,
-      ...css.diagnostics.map((d) => ({
-        ...d,
-        message: `css: ${d.message}`,
-        line: undefined,
-      })),
-    ],
-    applied: true,
-  };
-}
-
-/** Where a placeholder of the HTML lane stands, for a bound value. */
-type BoundContext = "css" | "refused";
-
-interface ContextRange {
-  start: number;
-  end: number;
-  context: BoundContext;
-}
-
-function contextAt(
-  ranges: readonly ContextRange[],
-  index: number,
-): BoundContext | "html" {
-  let found: BoundContext | "html" = "html";
-  for (const r of ranges) {
-    if (index >= r.start && index < r.end) {
-      if (r.context === "refused") return "refused";
-      found = r.context;
-    }
-  }
-  return found;
-}
-
-/** The parts of the HTML source in which a bound value is not plain text
- *  or a plain attribute value: CSS (a `style` attribute, a `<style>`
- *  element), where it is escaped as one CSS token, and the places it is
- *  REFUSED — a URL attribute whose substituted value starts an executable
- *  scheme (`javascript:`, `vbscript:`, `data:` other than a picture on a
- *  picture element), an event handler, a `srcdoc`. A refusal empties every
- *  bound value of that attribute and says so in `diagnostics`. */
-function boundContexts(
-  html: string,
-  vars: TemplateVars,
-  outside: ReadonlySet<string>,
-  diagnostics: WebDiagnostic[],
-): ContextRange[] {
-  // Placeholders hold no markup: mask them so one in a bare attribute
-  // value (`style={{ data.c }}`) stays inside that value.
-  PLACEHOLDER.lastIndex = 0;
-  const masked = html.replace(PLACEHOLDER, (whole) => "x".repeat(whole.length));
-  const ranges: ContextRange[] = [];
-  const holdsBound = (text: string): boolean => {
-    PLACEHOLDER.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = PLACEHOLDER.exec(text)) !== null) {
-      const parsed = parsePlaceholder(m[1]);
-      if (parsed && outside.has(parsed.name)) {
-        PLACEHOLDER.lastIndex = 0;
-        return true;
-      }
-    }
-    return false;
-  };
-  for (const a of scanTagAttributes(masked)) {
-    if (a.valueStart === -1) continue;
-    const value = html.slice(a.valueStart, a.valueEnd);
-    if (!holdsBound(value)) continue;
-    const range = { start: a.valueStart, end: a.valueEnd };
-    if (a.name === "style") {
-      ranges.push({ ...range, context: "css" });
-      continue;
-    }
-    // The attribute rules are the paste sanitizer's (`refusedAttribute`),
-    // read over the value with every placeholder resolved.
-    const refusal = refusedAttribute(
-      a.tag,
-      a.name,
-      applyTemplate(value, vars).output,
-    );
-    const why =
-      refusal === null
-        ? null
-        : refusal === "event-handler"
-          ? "an event handler"
-          : refusal === "srcdoc"
-            ? "a nested document"
-            : `a ${refusal}: URL`;
-    if (why) {
-      ranges.push({ ...range, context: "refused" });
-      diagnostics.push({
-        severity: "warning",
-        message: `bound value left out of ${a.name} on <${a.tag}> — it would be ${why}`,
-        source: "template",
-        line: lineOf(html, a.start),
-      });
-    }
-  }
-  const style = /<style\b[^>]*>([\s\S]*?)(?:<\/style\b|$)/gi;
-  let m: RegExpExecArray | null;
-  while ((m = style.exec(masked)) !== null) {
-    const start = m.index + m[0].indexOf(">") + 1;
-    ranges.push({ start, end: start + m[1].length, context: "css" });
-    if (m[0].length === 0) style.lastIndex++;
-  }
-  return ranges;
+  return ask("render", source, bound);
 }
 
 /** The reserved namespaces of BOUND data — values the bundle resolves from
@@ -430,55 +87,19 @@ function boundContexts(
  *  `{{data.<provider>.<field>}}`. */
 export const BOUND_NAMESPACES = ["doc", "frame", "data"] as const;
 
-const BOUND_REF =
-  /\{\{\s*(?:doc|frame|data)\.[A-Za-z0-9_.-]+\s*(?:\|[^{}]*)?\}\}/;
-
 /** Whether a source names any bound value — only then does a render need to
  *  resolve them (a source without such placeholders costs nothing extra). */
 export function referencesBoundData(
   source: Pick<WebFrameSource, "html" | "css">,
 ): boolean {
-  return BOUND_REF.test(source.html) || BOUND_REF.test(source.css);
+  return boundNamesIn(source).length > 0;
 }
 
 /** The bound names a source uses, in first-use order (the panel lists them). */
 export function boundNamesIn(
   source: Pick<WebFrameSource, "html" | "css">,
 ): string[] {
-  const out: string[] = [];
-  const re =
-    /\{\{\s*((?:doc|frame|data)\.[A-Za-z0-9_.-]+)\s*(?:\|[^{}]*)?\}\}/g;
-  for (const text of [source.html, source.css]) {
-    re.lastIndex = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null)
-      if (!out.includes(m[1])) out.push(m[1]);
-  }
-  return out;
-}
-
-/** A bound value for the HTML lane: safe as text and inside an attribute
- *  value, quoted either way or unquoted. Beyond `&`, `<`, `>` it escapes
- *  both quotes, the backtick and `=`, so the value can neither close the
- *  attribute it stands in nor start one with a value of its own. */
-export function escapeBoundHtml(v: unknown): string {
-  return escapeXmlText(String(v)).replace(
-    /["'`=]/g,
-    (c) => `&#${c.charCodeAt(0)};`,
-  );
-}
-
-/** A bound value for the CSS lane: every character outside a small plain
- *  set (letters, digits, space and `_ . , # % + -`; non-ASCII passes) is
- *  written as a six-digit CSS escape. An escaped character is never
- *  syntax, so the value cannot end its declaration or rule, open a
- *  function, a string, a comment or an at-rule, or close the `<style>`
- *  element. A number, a length, a hex colour, a keyword or a family name
- *  comes through unchanged; a function such as `rgb(…)` or `url(…)` does
- *  not survive as a function. */
-export function escapeBoundCss(v: unknown): string {
-  return String(v).replace(
-    /[^A-Za-z0-9 _.,#%+\-\u00a0-\uffff]/g,
-    (c) => `\\${c.charCodeAt(0).toString(16).padStart(6, "0")}`,
-  );
+  // Asked of every web frame of a document: most name none.
+  if (!source.html.includes("{{") && !source.css.includes("{{")) return [];
+  return ask("boundNames", source.html, source.css);
 }

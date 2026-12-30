@@ -18,6 +18,12 @@
         "path": "bin/blitz_web_bg.wasm",
         "purpose": "engine",
         "maxBytes": 9437184
+      },
+      {
+        "name": "source",
+        "path": "bin/web_source_bg.wasm",
+        "purpose": "compute",
+        "maxBytes": 851968
       }
     ],
     "network": false,
