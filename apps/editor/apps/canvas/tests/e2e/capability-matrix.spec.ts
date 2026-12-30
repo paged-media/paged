@@ -4239,7 +4239,7 @@ const COMPOSITE_PROBES: Probe[] = [
   },
   {
     op: "importGraphicStyles",
-    build: async ({ fx }) => {
+    build: async () => {
       return { op: "importGraphicStyles", args: { json: STYLE_FILE } };
     },
   },
@@ -4325,7 +4325,7 @@ const COMPOSITE_PROBES: Probe[] = [
   },
   {
     op: "convertSymbols",
-    build: async ({ page, fx }) => {
+    build: async ({ page }) => {
       const older = OLDER_SYMBOLS;
       if (!(await tryMutate(page, older)).ok) return null;
       return { op: "convertSymbols", args: {} };
