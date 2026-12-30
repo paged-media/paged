@@ -66,7 +66,7 @@ interface CanvasGlobal {
       elementGeometry: (ids: unknown[]) => Promise<
         Array<{
           bounds: [number, number, number, number];
-          itemTransform?: number[] | null;
+          itemTransform?: Affine | null;
         }>
       >;
       undo: () => Promise<unknown>;
@@ -128,7 +128,7 @@ async function innerToPage(page: Page, ref: Ref) {
     const [g] = await c.elementGeometry([id]);
     return g?.itemTransform ?? null;
   }, ref);
-  return (p: Vec2): Vec2 => (m ? apply(m as Affine, ...p) : p);
+  return (p: Vec2): Vec2 => (m ? apply(m, ...p) : p);
 }
 
 async function undo(page: Page): Promise<void> {
