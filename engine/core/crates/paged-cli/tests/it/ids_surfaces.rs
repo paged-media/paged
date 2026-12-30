@@ -675,20 +675,13 @@ pub(crate) fn free_port() -> u16 {
 /// script, page 1 exported as PDF with paged's `proof` profile, the one
 /// InDesign's `[High Quality Print]` maps onto (engine ADR 1359).
 fn over_paged_serve(dir: &Path) -> (Value, Vec<u8>) {
-    let port = free_port();
     let mut child = Command::new(env!("CARGO_BIN_EXE_paged"))
-        .args(["serve", "--port", &port.to_string(), "--fonts"])
+        .args(["serve", "--port", "0", "--fonts"])
         .arg(open_sans())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    // A minute: a busy machine is slow to start a new program.
-    for _ in 0..1200 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    let port = crate::engine_serve::port_of(&mut child);
     let b64 = base64::engine::general_purpose::STANDARD;
     let script = r#"const head = paged.activeDocument().frames.toArray().find((f) => f.label === "headline");
         head.story.content = "Quarterly Report 2026";
