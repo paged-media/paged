@@ -40,8 +40,6 @@ export {
   type HarnessOptions,
   type HeadlessHost,
   type HeadlessHostHandle,
-  type RecordedContribution,
-  type RecordedMenuEntry,
   type ContributionCategory,
   type CategoryDrift,
   type ManifestAllowance,
@@ -49,6 +47,10 @@ export {
   type ManifestConformanceReport,
   type RegisteredContributions,
 } from "./harness.js";
+export {
+  type RecordedContribution,
+  type RecordedMenuEntry,
+} from "./harness-registries.js";
 export {
   loadHeadlessEngine,
   resolveCanvasWasm,
@@ -156,8 +158,11 @@ export {
   satisfiesApiVersion,
 } from "./version.js";
 export {
-  createBundleHost,
   createDataProviderRegistry,
+  type DataProviderBackend,
+} from "./data-providers.js";
+export {
+  createBundleHost,
   // ADR-023 phase A — the shared binding-provider registry the editor
   // builds ONCE and injects into every bundle host; its own panels
   // resolve through it (and fall through to core on a typed refusal).
@@ -176,7 +181,6 @@ export {
   type BundleTrust,
   type BundleHostHandle,
   type ConsentBackend,
-  type DataProviderBackend,
   type CreateBundleHostOptions,
   type DiagnosticsSink,
   type NotifySink,

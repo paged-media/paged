@@ -119,14 +119,16 @@ import type {
   WorkerToMain,
 } from "@paged-media/plugin-api";
 
+import {
+  createDataProviderRegistry,
+  type DataProviderBackend,
+} from "./data-providers.js";
 import type { DocumentsBackend } from "./doors-documents.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
 import {
   createBundleHost,
   createBindingProviderRegistry,
-  createDataProviderRegistry,
   type BindingProviderBackend,
-  type DataProviderBackend,
   type NativeDocumentBackend,
   type TextSelectionBackend,
   type DocumentContextBackend,
@@ -161,6 +163,10 @@ import {
   inMemoryToolSettings,
   inMemoryWillSave,
 } from "./harness-stores.js";
+import {
+  recordingRegistries,
+  type RecordedContribution,
+} from "./harness-registries.js";
 import { documentChangeOf } from "./document-change.js";
 import {
   createObjectRegistry,
@@ -176,57 +182,6 @@ import {
   type HeadlessCanvasWorker,
   type LoadHeadlessEngineOptions,
 } from "./wasm-loader.js";
-
-/** One captured contribution — the assertable conformance log entry.
- *  `kind` is the surface; `value` is the contribution object verbatim
- *  (so a test can assert ids, titles, shortcuts, dock edges, …). */
-export interface RecordedContribution {
-  kind:
-    | "tool"
-    | "panel"
-    | "schemaPanel"
-    | "command"
-    | "keybinding"
-    | "overlay"
-    | "editContext"
-    | "objectType"
-    | "importer"
-    | "exporter"
-    | "controlBarGroup"
-    | "control"
-    | "controlGroup"
-    | "statusItem"
-    | "marginBand"
-    | "menu"
-    | "presentation"
-    | "view";
-  id: string;
-  value:
-    | ToolContribution
-    | PanelContribution
-    | SchemaPanelContribution
-    | CommandContribution
-    | KeybindingContribution
-    | OverlayContribution
-    | EditContextContribution
-    | ObjectTypeContribution
-    | ImporterContribution
-    | ExporterContribution
-    | ControlBarGroupContribution
-    | ControlContribution
-    | ControlGroupContribution
-    | StatusItemContribution
-    | MarginBandContribution
-    | RecordedMenuEntry
-    | PresentationContribution
-    | ViewContribution;
-}
-
-type MenuRegistry = NonNullable<PagedEditor["registries"]["menus"]>;
-
-/** A menu entry as the host's registry receives it: the bundle's
- *  `MenuContribution` with its scope turned into the `when` predicate. */
-export type RecordedMenuEntry = Parameters<MenuRegistry["register"]>[0];
 
 export interface HarnessOptions
   extends
@@ -682,68 +637,8 @@ function makeEngineEditor(
     },
   };
 
-  const recordingRegistry = <
-    T extends Extract<RecordedContribution["value"], { id: string }>,
-    K extends Exclude<RecordedContribution["kind"], "keybinding" | "menu">,
-  >(
-    kind: K,
-  ) => ({
-    register(contribution: T): Disposable {
-      const entry: RecordedContribution = {
-        kind,
-        id: contribution.id,
-        value: contribution,
-      };
-      recorder.push(entry);
-      return {
-        dispose() {
-          const i = recorder.indexOf(entry);
-          if (i >= 0) recorder.splice(i, 1);
-        },
-      };
-    },
-  });
-
-  // Keybindings register without a stable id in the real shell; synthesize
-  // one for the log so teardown can target it.
-  let keybindingSeq = 0;
-  const keybindingRegistry = {
-    register(contribution: KeybindingContribution): Disposable {
-      const entry: RecordedContribution = {
-        kind: "keybinding",
-        id: `${contribution.command}#${keybindingSeq++}`,
-        value: contribution,
-      };
-      recorder.push(entry);
-      return {
-        dispose() {
-          const i = recorder.indexOf(entry);
-          if (i >= 0) recorder.splice(i, 1);
-        },
-      };
-    },
-  };
-
-  // Menu entries are known by their place: the editor refuses a second one
-  // at a path that is taken (shell registries/menu.ts), so the log does.
-  const menuRegistry: MenuRegistry = {
-    register(item) {
-      if (recorder.some((e) => e.kind === "menu" && e.id === item.path))
-        throw new Error(`menus: path "${item.path}" already registered`);
-      const entry: RecordedContribution = {
-        kind: "menu",
-        id: item.path,
-        value: item,
-      };
-      recorder.push(entry);
-      return {
-        dispose() {
-          const i = recorder.indexOf(entry);
-          if (i >= 0) recorder.splice(i, 1);
-        },
-      };
-    },
-  };
+  const { recordingRegistry, keybindingRegistry, menuRegistry } =
+    recordingRegistries(recorder);
 
   let toolPreview: ToolPreviewShape | null = null;
   let toolPreviews: readonly ToolPreviewShape[] | null = null;

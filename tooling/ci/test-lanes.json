@@ -97,6 +97,18 @@
       "files": ["apps/editor/scripts/js-budget.test.mjs"]
     },
     {
+      "name": "editor / the published package",
+      "workflow": "editor-tests.yml",
+      "evidence": "bun run --filter ./packages/editor test",
+      "files": ["apps/editor/packages/editor/test/**"]
+    },
+    {
+      "name": "editor / the published package on a host's page (browser)",
+      "workflow": "editor-tests.yml",
+      "evidence": "bun run test:page",
+      "files": ["apps/editor/packages/editor/e2e/**"]
+    },
+    {
       "name": "editor / local library",
       "workflow": "editor-tests.yml",
       "evidence": "bun run test:repository",
