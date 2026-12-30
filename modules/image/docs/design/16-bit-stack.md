@@ -2,7 +2,7 @@
 
 _Status note (2026-10-28): through the shipped wasm surface 16 bits now reach the layer stack, the fold, the adjustment chain, Bake and the decode worker ([ADR 479](../adr/479-depth-and-colour-modes.md)); the in-frame image and tiles are the 8-bit display view. The note of 2026-10-02 below described the surface before that. See `status.md`._
 
-_Status note (2026-10-02): the status line describes the engine's Rust API, which `image-js/tests/it/ingest_16bit.rs` exercises. Through the shipped wasm surface 16 bits are held only after a main-thread decode and kept only by the one-shot filter door; `layers_open`, the panel's adjustment chain, the in-frame image, tiles and save-back are 8-bit, and a 16-bit greyscale PNG is refused. See `status.md`._
+_Status note (2026-10-02): the status line describes the engine's Rust API, which `image-engine/tests/it/ingest_16bit.rs` exercises. Through the shipped wasm surface 16 bits are held only after a main-thread decode and kept only by the one-shot filter door; `layers_open`, the panel's adjustment chain, the in-frame image, tiles and save-back are 8-bit, and a 16-bit greyscale PNG is refused. See `status.md`._
 
 **Status:** **DONE 2026-08-09 — all five steps.** A 16-bit PNG opens at full depth and keeps every bit through an adjustment, a layer edit, and an undo. The only remaining narrowing is 16-bit Gray/GrayA, which has no widening arm and still says so via `depth_reduced`.
 **Size:** smaller than this document first claimed — see the correction below.
@@ -12,7 +12,7 @@ Sections not relevant outside the original planning context have been removed.
 
 ## What already ships, so the gap is smaller than the row implies
 
-_Status note (2026-10-02): this section and the next were written before the work was done; the layer store listed below as unbuilt is built, and `Layer.rgba` and `DecodedImage.rgba` are now the `Pixels` type in `image-js/src/pixels.rs` (the steps further down record it). See [ADR 455](../adr/455-pixel-model.md)._
+_Status note (2026-10-02): this section and the next were written before the work was done; the layer store listed below as unbuilt is built, and `Layer.rgba` and `DecodedImage.rgba` are now the `Pixels` type in `image-engine/src/pixels.rs` (the steps further down record it). See [ADR 455](../adr/455-pixel-model.md)._
 
 The internal capability catalogue's row read as though 16-bit were one undifferentiated
 wall. It is four things, and three are done:
@@ -40,13 +40,13 @@ Change the store to 16-bit and every one of the 161 sites that does
 and starts reading the wrong pixel. The failure is a silently corrupted
 image, not a red build.
 
-| File                       | Sites touching pixel bytes |
-| -------------------------- | -------------------------- |
-| `image-js/src/ingest.rs`   | 63                         |
-| `image-js/src/layers.rs`   | 52                         |
-| `image-js/src/saveback.rs` | 27                         |
-| `image-js/src/fill.rs`     | 15                         |
-| `image-js/src/channels.rs` | 4                          |
+| File                           | Sites touching pixel bytes |
+| ------------------------------ | -------------------------- |
+| `image-engine/src/ingest.rs`   | 63                         |
+| `image-engine/src/layers.rs`   | 52                         |
+| `image-engine/src/saveback.rs` | 27                         |
+| `image-engine/src/fill.rs`     | 15                         |
+| `image-engine/src/channels.rs` | 4                          |
 
 Plus the COW journal (tile-granular, sized in bytes), the brush/dab
 engine, the PSD save-back's `replace_channel_pixels`, and every
@@ -61,7 +61,7 @@ Do not change `Arc<[u8]>` to a wider `Arc<[u8]>`. Introduce a type the
 compiler can reason about, land it at 8-bit with **zero behaviour
 change**, and only then switch the depth on.
 
-**Step 1 — a newtype, still 8-bit. DONE.** `image-js/src/pixels.rs`.
+**Step 1 — a newtype, still 8-bit. DONE.** `image-engine/src/pixels.rs`.
 Replace the bare buffer with:
 
 ```rust
@@ -117,7 +117,7 @@ failure mode this step exists to convert.
 
 **Step 5 — ingest stops narrowing. DONE for PNG.** 16-bit RGBA rides through at full depth and `depth_reduced` now reads `false`, because nothing is reduced. Other 16-bit layouts (Gray/GrayA) still narrow — they would need their own widening arms — and still say so. PSD save-back is unchanged.
 
-**Step 6 — memory.** Every layer doubles. `image-js/src/layers.rs` already documents
+**Step 6 — memory.** Every layer doubles. `image-engine/src/layers.rs` already documents
 canvas-extent layers as a deliberate simplification; at 16-bit the
 memory argument gets sharper and may force per-layer bounds, which is a
 separate decision.

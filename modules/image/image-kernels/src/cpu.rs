@@ -37,7 +37,7 @@ use crate::families::conv::{CONV_GAUSSIAN_H, CONV_GAUSSIAN_V, CONV_UNSHARP};
 use crate::KernelDef;
 
 /// Every kernel with a shipped CPU twin: the kernels the adjustment chain
-/// (`image-js` `adjust_stages`) dispatches, and `adjust.gradient_map`,
+/// (`image-engine` `adjust_stages`) dispatches, and `adjust.gradient_map`,
 /// which the engine's image filter stack evaluates for a duotone. A kernel
 /// joins this list only with its twin and its tolerance test.
 pub static CPU_KERNELS: &[&KernelDef] = &[

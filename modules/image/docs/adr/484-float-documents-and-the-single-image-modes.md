@@ -1,7 +1,7 @@
 # ADR 484 — 32-bit float documents, Lab and Grayscale in their own numbers, and the single-image modes
 
 - **Status:** Accepted, 2026-10-30 (WP5.13, third part; amends 455, 478, 479 and 481).
-- **Scope:** `image-js/src/pixels.rs` (`SampleDepth::F32` in the store), `layers.rs`
+- **Scope:** `image-engine/src/pixels.rs` (`SampleDepth::F32` in the store), `layers.rs`
   (`set_depth`, `depth`, `convert_flat`, float plates in the fold), `layers/fold/ink.rs` (the
   plane fold for Grayscale and Lab, Photoshop's Lab chroma rule), `planes.rs`, `color_mode.rs`
   (`ColorMode::{Indexed, Multichannel, Duotone}`, `ModeTable`, `StoredToSrgb`, the palettes, the

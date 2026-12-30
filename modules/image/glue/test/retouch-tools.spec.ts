@@ -19,7 +19,7 @@
 // Tone section is retouch-tools-section.dom.test.tsx.
 //
 // What is NOT here: retouched pixels. Every one of these strokes is a
-// WGSL dispatch; the pixel proofs live in Rust (image-js/src/stroke.rs
+// WGSL dispatch; the pixel proofs live in Rust (image-engine/src/stroke.rs
 // and retouch.rs, `…__feat__image_editor_*`).
 
 import { existsSync, readFileSync } from "node:fs";

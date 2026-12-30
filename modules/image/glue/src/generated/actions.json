@@ -1,0 +1,115 @@
+[
+  {
+    "id": "media.paged.image/info",
+    "input": "asset",
+    "model": false,
+    "output": "value",
+    "params": {},
+    "title": "Picture size and color"
+  },
+  {
+    "id": "media.paged.image/convert",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "format": "png",
+      "quality": 90
+    },
+    "title": "Convert to PNG or JPEG (sRGB)"
+  },
+  {
+    "id": "media.paged.image/crop",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "angle": 0,
+      "aspect": 0,
+      "format": "keep",
+      "height": 0,
+      "quality": 90,
+      "width": 0,
+      "x": 0,
+      "y": 0
+    },
+    "title": "Crop (a rectangle, or the largest centred one of an aspect ratio; straightened by an angle)"
+  },
+  {
+    "id": "media.paged.image/resize",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "filter": "lanczos3",
+      "format": "keep",
+      "height": 0,
+      "quality": 90,
+      "scale": 0,
+      "width": 0
+    },
+    "title": "Resize (to a width and/or height, or by a scale)"
+  },
+  {
+    "id": "media.paged.image/fit",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "enlarge": true,
+      "filter": "lanczos3",
+      "format": "keep",
+      "height": 0,
+      "mode": "contain",
+      "quality": 90,
+      "width": 0
+    },
+    "title": "Fit into a box (contain, or cover with the overflow cut)"
+  },
+  {
+    "id": "media.paged.image/adjust",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "format": "keep",
+      "ops": [],
+      "quality": 90
+    },
+    "title": "Adjust (a filter stack of RasterOps)"
+  },
+  {
+    "id": "media.paged.image/greyscale",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "format": "keep",
+      "quality": 90
+    },
+    "title": "Greyscale"
+  },
+  {
+    "id": "media.paged.image/sharpen",
+    "input": "asset",
+    "model": false,
+    "output": "asset",
+    "params": {
+      "amount": 0.5,
+      "format": "keep",
+      "quality": 90
+    },
+    "title": "Sharpen"
+  },
+  {
+    "id": "media.paged.image/remove-background",
+    "input": "asset",
+    "model": true,
+    "output": "asset",
+    "params": {
+      "format": "png",
+      "quality": 90
+    },
+    "title": "Remove background"
+  }
+]

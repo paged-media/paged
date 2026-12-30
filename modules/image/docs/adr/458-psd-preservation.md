@@ -1,7 +1,7 @@
 # ADR 458 — PSD is read and written by an own parser under a preservation rule
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `f7d21e5`.
-- **Scope:** `image-psd`; the PSD exports of `image-js` and `image-js/src/saveback.rs`
+- **Scope:** `image-psd`; the PSD exports of `image-js` and `image-engine/src/saveback.rs`
 
 ## Context
 
@@ -53,13 +53,13 @@ without the save-back when no adjustment is set.
   tests that clear every guard, write, parse again and compare
 - `image-conformance/src/psd_builder/mod.rs:19-23` — fixtures come from a separate emitter
 - `image-js/src/lib.rs:3629-3649`, `:3706-3720` — the retained parse and `psd_save`
-- `image-js/src/saveback.rs:504-517`, `:553-561` — the save-back: in place, or flattened
+- `image-engine/src/saveback.rs:504-517`, `:553-561` — the save-back: in place, or flattened
 - `glue/src/session.ts:1736-1749` — the exporter skips the save-back for an unadjusted file
 
 ## Alternatives considered
 
 Writing a new file from decoded pixels is what the save-back does when it cannot attribute
-adjusted pixels to one layer; it is a declared fallback (`image-js/src/saveback.rs:37-44`).
+adjusted pixels to one layer; it is a declared fallback (`image-engine/src/saveback.rs:37-44`).
 Approximating structure the import does not model was declined, as quoted above. No other
 parser or library is recorded in the repository.
 
@@ -70,7 +70,7 @@ parser or library is recorded in the repository.
 
 Editing is narrow. `image-psd/src/edit.rs` has four operations: opacity, name, channel pixel
 replacement and layer removal. Replacement writes RAW or RLE only (`image-psd/src/edit.rs:134-143`).
-Saving adjusted pixels into a PSD is 8-bit RGB only (`image-js/src/saveback.rs:456-468`). It
+Saving adjusted pixels into a PSD is 8-bit RGB only (`image-engine/src/saveback.rs:456-468`). It
 replaces channels in place only when the file has exactly one content layer, covering the
 canvas, with channels it can address; any other file becomes a new single-layer PSD and
 the original layer structure is lost, which the returned description says (`:87-90`).

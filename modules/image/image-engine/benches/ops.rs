@@ -26,9 +26,9 @@ use std::sync::Arc;
 
 use criterion::{criterion_group, criterion_main, Criterion};
 use image_core::Region;
-use image_js::ingest::{adjust_rgba8, AdjustParams, DecodedImage};
-use image_js::layers::LayerStack;
-use image_js::pixels::Pixels;
+use image_engine::ingest::{adjust_rgba8, AdjustParams, DecodedImage};
+use image_engine::layers::LayerStack;
+use image_engine::pixels::Pixels;
 
 fn ramp(w: u32, h: u32, seed: u8) -> Vec<u8> {
     (0..w * h)

@@ -235,11 +235,11 @@ fn sweep() -> Img {
     read_png16(&dir().join("stimuli/colour-sweep.png"))
 }
 
-/// The shipping adjust chain (`image_js::ingest::adjust_f16`) over the
+/// The shipping adjust chain (`image_engine::ingest::adjust_f16`) over the
 /// sweep. Photoshop's parameters are mapped onto the engine's units the
 /// way the panel exposes them; each mapping is stated in the ledger note.
 fn adjust_case(id: &str) -> Ours {
-    use image_js::ingest::{
+    use image_engine::ingest::{
         AdjustParams, BlackWhiteParams, ChannelMixerParams, ColorBalanceParams, LevelsParams,
         PhotoFilterParams,
     };
@@ -321,7 +321,7 @@ fn adjust_case(id: &str) -> Ours {
         }
         _ => panic!("adjustments: unknown case {id}"),
     }
-    let out = pollster::block_on(image_js::ingest::adjust_f16(
+    let out = pollster::block_on(image_engine::ingest::adjust_f16(
         ctx,
         img.w as u32,
         img.h as u32,
@@ -379,10 +379,10 @@ fn filter_case(id: &str) -> Ours {
         EdgePolicy, MosaicParams, OffsetParams, GEOM_MOSAIC, GEOM_OFFSET,
     };
     use image_kernels::families::morph::{MorphParams, RANK_MEDIAN3};
-    let blur = |p: image_js::ingest::AdjustParams| -> Ours {
+    let blur = |p: image_engine::ingest::AdjustParams| -> Ours {
         let ctx = image_conformance::device::test_device()?;
         let img = sweep();
-        let out = pollster::block_on(image_js::ingest::adjust_f16(
+        let out = pollster::block_on(image_engine::ingest::adjust_f16(
             ctx,
             img.w as u32,
             img.h as u32,
@@ -395,11 +395,11 @@ fn filter_case(id: &str) -> Ours {
     };
     match id {
         "identity" => Some(sweep().px),
-        "gaussian-r2" | "gaussian-r5" => blur(image_js::ingest::AdjustParams {
+        "gaussian-r2" | "gaussian-r5" => blur(image_engine::ingest::AdjustParams {
             blur_sigma: if id == "gaussian-r2" { 2.0 } else { 5.0 },
             ..Default::default()
         }),
-        "unsharp-100-r1.5" => blur(image_js::ingest::AdjustParams {
+        "unsharp-100-r1.5" => blur(image_engine::ingest::AdjustParams {
             sharpen_amount: 1.0,
             ..Default::default()
         }),
@@ -754,7 +754,7 @@ fn adjust_ext_case(id: &str) -> Ours {
         // The door's path: the CPU table over the 8-bit view, then
         // adjust.lut1d on the full-depth image.
         "equalize" => {
-            let lut = image_js::adjust_readouts::equalize_lut(
+            let lut = image_engine::adjust_readouts::equalize_lut(
                 &rgba8(&img),
                 img.w as u32,
                 img.h as u32,
@@ -771,7 +771,7 @@ fn adjust_ext_case(id: &str) -> Ours {
         // source statistics are the image's own with the colour cast (the
         // a/b means) taken out.
         "match-color-self-neutralize" => {
-            let dst = image_js::adjust_readouts::color_stats(
+            let dst = image_engine::adjust_readouts::color_stats(
                 &rgba8(&img),
                 img.w as u32,
                 img.h as u32,

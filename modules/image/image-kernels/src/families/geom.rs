@@ -1418,7 +1418,7 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
 // pixel already there (`in0` at `p + origin`) by the selection mask, so
 // a hole mask confines the vote to the hole.
 //
-// The CPU twin is `image-js::patchmatch::vote_packed` (the same decode,
+// The CPU twin is `image-engine::patchmatch::vote_packed` (the same decode,
 // the same taps, the same order); the device parity test lives beside it.
 
 /// Patch-vote params. `radius` is the patch half-width; `origin` is the

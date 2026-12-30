@@ -54,10 +54,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use image_engine::stroke::{StrokeParams, StrokeSession, StrokeTool};
 use image_gpu::brush::OrientedTip;
 use image_gpu::dynamics::{BrushDynamics, PenSample};
 use image_gpu::{SampledTip, StrokeAccumulator, StrokeSample, TipCoverage};
-use image_js::stroke::{StrokeParams, StrokeSession, StrokeTool};
 use zune_core::bytestream::ZCursor;
 use zune_png::PngDecoder;
 
@@ -541,7 +541,7 @@ fn write_ledger(rows: &[Row]) {
         })
         .collect();
     let text = format!(
-        "{{\n  \"about\": \"Photoshop brush oracle (probes/brush-strokes.jsx): every recorded case, classified, with our measured distance. Coverage is 0..1; px are image pixels. Regenerate with PAGED_PHOTOSHOP_LEDGER=write (image-js tests/it/brush_photoshop.rs).\",\n  \"summary\": {{\"agreement\": {agree}, \"convention\": {}}},\n  \"cases\": {{\n{}\n  }}\n}}\n",
+        "{{\n  \"about\": \"Photoshop brush oracle (probes/brush-strokes.jsx): every recorded case, classified, with our measured distance. Coverage is 0..1; px are image pixels. Regenerate with PAGED_PHOTOSHOP_LEDGER=write (image-engine tests/it/brush_photoshop.rs).\",\n  \"summary\": {{\"agreement\": {agree}, \"convention\": {}}},\n  \"cases\": {{\n{}\n  }}\n}}\n",
         rows.len() - agree,
         body.join(",\n")
     );

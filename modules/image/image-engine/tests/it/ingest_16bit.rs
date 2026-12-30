@@ -72,7 +72,7 @@ const PROBE: [u16; 8] = [
 fn a_16bit_png_opens_and_keeps_its_depth() {
     // It used to be `Unsupported` — the file would not open at all.
     // Then it opened NARROWED. It now opens at full depth.
-    let img = image_js::ingest::decode_rgba8(&png16(2, 1, &PROBE)).expect("must open");
+    let img = image_engine::ingest::decode_rgba8(&png16(2, 1, &PROBE)).expect("must open");
     assert_eq!(img.width, 2);
     assert_eq!(img.height, 1);
     assert!(img.rgba.is_16bit(), "the depth must survive the ingest");
@@ -85,7 +85,7 @@ fn nothing_was_narrowed_so_nothing_claims_it_was() {
     // `depth_reduced` drives the panel's Depth row. With the bits now
     // surviving there is nothing to announce, and announcing it anyway
     // would be its own small lie.
-    let img = image_js::ingest::decode_rgba8(&png16(2, 1, &PROBE)).unwrap();
+    let img = image_engine::ingest::decode_rgba8(&png16(2, 1, &PROBE)).unwrap();
     assert!(
         !img.depth_reduced,
         "a 16-bit PNG that keeps its bits was not reduced"
@@ -97,7 +97,7 @@ fn every_bit_survives_the_ingest_lane() {
     // The codec test proves the byte order at its own boundary; this
     // proves nothing downstream reorders or narrows it.
     let src = [0x1234u16, 0x5678, 0x9ABC, 0xFFFF];
-    let img = image_js::ingest::decode_rgba8(&png16(1, 1, &src)).unwrap();
+    let img = image_engine::ingest::decode_rgba8(&png16(1, 1, &src)).unwrap();
     for (c, want) in src.iter().enumerate() {
         assert_eq!(img.rgba.sample16(0, c), *want, "channel {c}");
     }
@@ -107,8 +107,8 @@ fn every_bit_survives_the_ingest_lane() {
 fn the_values_an_8bit_lane_could_not_tell_apart_stay_distinct() {
     // The whole point. 0xFFFF and 0xFF00 both narrow to 255, so if they
     // come back equal the depth did not really survive.
-    let img =
-        image_js::ingest::decode_rgba8(&png16(1, 1, &[0xFFFF, 0xFF00, 0x8000, 0xFFFF])).unwrap();
+    let img = image_engine::ingest::decode_rgba8(&png16(1, 1, &[0xFFFF, 0xFF00, 0x8000, 0xFFFF]))
+        .unwrap();
     assert_ne!(img.rgba.sample16(0, 0), img.rgba.sample16(0, 1));
     assert_eq!(img.rgba.sample16(0, 0), 0xFFFF);
     assert_eq!(img.rgba.sample16(0, 1), 0xFF00);
@@ -118,7 +118,7 @@ fn the_values_an_8bit_lane_could_not_tell_apart_stay_distinct() {
 fn an_8bit_png_is_neither_widened_nor_marked_reduced() {
     // The other direction, which stops both flags becoming constants.
     let src = [10u8, 20, 30, 255, 40, 50, 60, 128];
-    let img = image_js::ingest::decode_rgba8(&png8(2, 1, &src)).unwrap();
+    let img = image_engine::ingest::decode_rgba8(&png8(2, 1, &src)).unwrap();
     assert!(!img.depth_reduced, "an 8-bit PNG lost nothing");
     assert!(!img.rgba.is_16bit(), "an 8-bit file must not be widened");
     assert_eq!(&img.rgba.to_rgba8()[..], &src[..]);
@@ -136,11 +136,11 @@ fn an_8bit_png_is_neither_widened_nor_marked_reduced() {
 // which is the worst place to find a bug.
 
 use image_core::Region;
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use std::sync::Arc;
 
-fn px16(w: u32, h: u32, v: u16) -> image_js::pixels::Pixels {
-    image_js::pixels::Pixels::from_rgba16(&vec![v; (w * h * 4) as usize])
+fn px16(w: u32, h: u32, v: u16) -> image_engine::pixels::Pixels {
+    image_engine::pixels::Pixels::from_rgba16(&vec![v; (w * h * 4) as usize])
 }
 
 #[test]
@@ -172,7 +172,7 @@ fn a_mismatched_depth_edit_adopts_the_layers_depth_inside_its_damage() {
     // 8-bit tool on a 16-bit layer widens what it painted, and every
     // pixel outside the damage keeps its 16-bit sample.
     let mut s = LayerStack::from_image_px(4, 4, px16(4, 4, 0x1234)).unwrap();
-    let eight = image_js::pixels::Pixels::from_rgba8(Arc::from(vec![9u8; 4 * 4 * 4]));
+    let eight = image_engine::pixels::Pixels::from_rgba8(Arc::from(vec![9u8; 4 * 4 * 4]));
     s.edit_active("paint", Region::new(0, 0, 2, 2), eight)
         .expect("an edit at another depth adopts the layer's");
     let px = s.active().rgba.canvas().clone();
@@ -198,7 +198,7 @@ fn an_8bit_stack_is_untouched_by_any_of_this() {
     s.edit_active(
         "paint",
         Region::new(0, 0, 4, 4),
-        image_js::pixels::Pixels::from_rgba8(Arc::from(vec![20u8; 4 * 4 * 4])),
+        image_engine::pixels::Pixels::from_rgba8(Arc::from(vec![20u8; 4 * 4 * 4])),
     )
     .expect("unlocked");
     assert_eq!(s.active().rgba.to_rgba8()[0], 20);

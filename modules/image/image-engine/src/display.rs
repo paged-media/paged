@@ -83,6 +83,20 @@ pub enum DisplayTreatment {
 }
 
 impl DisplayTreatment {
+    /// The name the bundle, the actions and the object model call it by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Managed => "managed",
+            Self::AssumedSrgb => "assumed-srgb",
+            Self::ProfileRejected => "profile-rejected",
+            Self::CmykConverted => "cmyk-converted",
+            Self::CmykUncalibrated => "cmyk-uncalibrated",
+            Self::HdrClipped => "hdr-clipped",
+            Self::Float32 => "float-32",
+            Self::ProfileKept => "profile-kept",
+        }
+    }
+
     /// A short phrase for the panel's colour row.
     pub fn label(self) -> &'static str {
         match self {

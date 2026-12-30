@@ -20,8 +20,8 @@
 //! 16-bit), 16-bit gray PNG, WebP, Radiance HDR (clipped, stated). The
 //! fixtures are encoded here through paged-raster itself.
 
-use image_js::display::DisplayTreatment;
-use image_js::ingest::decode_rgba8;
+use image_engine::display::DisplayTreatment;
+use image_engine::ingest::decode_rgba8;
 use paged_raster::{encode, Alpha, ColorModel, EncodeFormat, EncodeOptions, RasterImage, Samples};
 
 fn file(img: &RasterImage, f: EncodeFormat) -> Vec<u8> {

@@ -23,7 +23,7 @@
 //! so every reduction here is decoded back and compared byte for byte
 //! against the input rather than merely being smaller.
 
-use image_js::saveback::{
+use image_engine::saveback::{
     encode_rgba8, encode_rgba8_opt, lossless_shape, LosslessShape, RasterFormat,
 };
 
@@ -115,7 +115,7 @@ fn a_reduced_png_decodes_back_bit_for_bit() {
             .unwrap_or_else(|e| panic!("{name}: encode failed: {e}"));
         assert_eq!(&png[0..4], &[0x89, 0x50, 0x4e, 0x47], "{name}: not a PNG");
 
-        let back = image_js::ingest::decode_rgba8(&png)
+        let back = image_engine::ingest::decode_rgba8(&png)
             .unwrap_or_else(|e| panic!("{name}: decode failed: {e}"));
         assert_eq!(
             back.rgba.raw(),

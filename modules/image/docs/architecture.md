@@ -30,10 +30,11 @@ source trees, see [ADR 461](adr/461-clean-room-protocol.md)).
 | `image-codecs`      | `ImageSource` and `ImageTarget` over a `ByteSource`; PNG, JPEG and raw adapters; an EXIF reader                                                                                                                     | core                                                                      |
 | `image-cms`         | the `CmsEngine` trait and its two backends                                                                                                                                                                          | core                                                                      |
 | `image-psd`         | the PSD/PSB parser, model, edit operations and writer; a reader for `.abr` brush files                                                                                                                              | core                                                                      |
-| `image-js`          | the wasm surface and the editor-facing logic behind it: ingest, the layer stack, selection, strokes, fills, healing, raster type, save-back                                                                         | the eight crates above                                                    |
+| `image-engine`      | the module's logic: ingest, the layer stack, selection, strokes, fills, healing, raster type, save-back, the actions; builds without a device ([ADR 496](adr/496-the-modules-engine-without-a-device.md))           | the eight crates above                                                    |
+| `image-js`          | the wasm surface                                                                                                                                                                                                    | engine                                                                    |
 | `image-conformance` | tests only: the scalar reference harness, fixture builders, property tests, one benchmark                                                                                                                           | core, kernels with feature `reference`, gpu, pipeline, graph, codecs, psd |
 
-`image-gpu` is the only crate that depends on `wgpu`; `image-js` is the only `cdylib` and
+`image-gpu` is the only crate that depends on `wgpu`, through its feature `device`; `image-js` is the only `cdylib` and
 the only crate that depends on `wasm-bindgen`. `deny.toml` denies unknown registries and
 git sources. `.github/workflows/ci.yml` adds two `cargo tree` checks: `image-kernels` must
 not reach the pipeline, graph, gpu, cms or js crates, and the wasm32 tree of `image-js` must
@@ -91,7 +92,7 @@ placed frame selected            or   file opened / dropped
    v                                   v
 original file bytes  -------------------------------------------- glue/src/session.ts
    | decode: worker pool if the host grants one, else main thread
-   |   PNG / JPEG adapters or the PSD merged composite            image-js/src/ingest.rs
+   |   PNG / JPEG adapters or the PSD merged composite            image-engine/src/ingest.rs
    |   EXIF orientation, colour transform to sRGB (CPU)           display.rs, cmyk.rs
    v
 engine-held image (u32 handle)  +  PSD parse kept for save-back   image-js/src/lib.rs
@@ -123,7 +124,7 @@ surface.submit(frame, { kind: "image", rgba, ... })               session.ts (su
    Reset ([ADR 459](adr/459-scene-layer-image-and-tiles.md)).
 4. **Save-back.** "Apply to file" runs the same chain and encodes the result into the
    retained PSD parse, or as PNG, or as JPEG when the source was a JPEG; a session with more
-   than one layer exports as a layered PSD (`image-js/src/saveback.rs`, `psd_write_stack`).
+   than one layer exports as a layered PSD (`image-engine/src/saveback.rs`, `psd_write_stack`).
    The bytes leave through `host.shell.saveFile` or an exporter.
 5. **Commit.** "Commit image edits to the document" writes the layer stack into the
    plugin's container parts and replaces the frame's placed image with the composite, in
@@ -160,7 +161,7 @@ dispatch in `image-gpu`, are called only from tests ([ADR 454](adr/454-two-evalu
 
 ## Layers, selection, colour and depth
 
-The layer stack (`image-js/src/layers.rs`) is an ordered list of canvas-sized layers:
+The layer stack (`image-engine/src/layers.rs`) is an ordered list of canvas-sized layers:
 pixel, adjustment and smart-object layers, each with visibility, lock, opacity, a blend
 mode that is one of the 26 `compose.*` kernels, an optional mask, an optional group and a
 clip flag. The composite is a bottom-up fold in premultiplied `rgba16float`: one blend
@@ -198,16 +199,16 @@ a merge composites a stack of just its layers (`LayerStack::sub_stack`) through 
 
 The selection is an 8-bit coverage field at image resolution (`image-gpu/src/coverage.rs`),
 rasterised on the CPU and passed to the kernels as the group-2 mask. A brush stroke keeps a
-base snapshot and a coverage accumulator in the engine (`image-js/src/stroke.rs`).
+base snapshot and a coverage accumulator in the engine (`image-engine/src/stroke.rs`).
 
 Colour transforms run on the CPU at decode, through the engine's one CMM (tintbox, Little CMS
 2.19 in Rust, on every target): an embedded RGB profile is converted to sRGB
-(`image-js/src/display.rs`), an embedded CMYK profile likewise, evaluating the profile's tables
-for every pixel (`image-js/src/cmyk.rs`) ([ADR 457](adr/457-colour-management.md), amendment of
+(`image-engine/src/display.rs`), an embedded CMYK profile likewise, evaluating the profile's tables
+for every pixel (`image-engine/src/cmyk.rs`) ([ADR 457](adr/457-colour-management.md), amendment of
 2026-11-30). Held pixels are straight (not premultiplied) RGBA at
-8 or 16 bits per sample in the `Pixels` type (`image-js/src/pixels.rs`), and are uploaded as
+8 or 16 bits per sample in the `Pixels` type (`image-engine/src/pixels.rs`), and are uploaded as
 encoded values: ingest applies no premultiply and no transfer to linear
-(`image-js/src/ingest.rs:29-33`; [ADR 455](adr/455-pixel-model.md)). `image-psd` re-encodes
+(`image-engine/src/ingest.rs:29-33`; [ADR 455](adr/455-pixel-model.md)). `image-psd` re-encodes
 fixed-width scalar structures, keeps the source bytes of every other block it parses, and
 writes unmodified blocks back byte for byte ([ADR 458](adr/458-psd-preservation.md)).
 

@@ -135,7 +135,7 @@ What `paged.image` ships and what it does not, read from the code on `main`, 202
   reaches it and the host's Layers panel shows this stack. The Image panel's history list
   shows every step, oldest first, with the current position marked; a click walks the journal
   to that step.
-- **Photoshop layer parity** (`image-js/src/layers/{kinds,verbs,fill_render}.rs`). Fill layers
+- **Photoshop layer parity** (`image-engine/src/layers/{kinds,verbs,fill_render}.rs`). Fill layers
   (solid colour, a gradient of any number of stops in five styles, a pattern), rendered by the
   `gen.*` kernels and re-rendered on edit or a canvas operation. Adjustment layers hold one
   adjustment each, in Photoshop's units, sixteen kinds with their own Properties (Brightness/

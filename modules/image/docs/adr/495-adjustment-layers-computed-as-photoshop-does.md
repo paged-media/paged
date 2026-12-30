@@ -4,7 +4,7 @@
   draws) and engine ADR 1037 (what these operations compute).
 - **Scope:** `paged-kernels` (`adjust.color_balance`, `adjust.selective_color`, `adjust.gradient_map`),
   `paged-image-adjust`, `paged-model`'s `RasterOp::BlackWhite`, `paged-psd`'s `layer_pixels.rs`,
-  `image-js/src/psd_vector_mask.rs`.
+  `image-engine/src/psd_vector_mask.rs`.
 
 ## Context
 

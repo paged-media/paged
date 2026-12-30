@@ -39,7 +39,7 @@ import type {
 import type { TypeRenderPixels } from "./engine";
 import type { ImageSessionState } from "./session";
 
-/** Mirrors image-js `layers::type_layer::TypeSource` (serde camelCase). */
+/** Mirrors image-engine `layers::type_layer::TypeSource` (serde camelCase). */
 export interface TypeSource {
   /** Paragraphs separated by `\n`; a forced line break is U+2028. */
   text: string;

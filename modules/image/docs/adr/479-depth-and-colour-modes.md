@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-10-28 (WP5.13, first part; amends 455). The second part — 32-bit
   float, tiled compositing past the texture limit, and N-channel planes for CMYK, Indexed,
   Duotone and Multichannel — is not decided here (see Deferred).
-- **Scope:** `image-js/src/pixels.rs` (depth conversions), `layers.rs` and `layers/fold.rs`
+- **Scope:** `image-engine/src/pixels.rs` (depth conversions), `layers.rs` and `layers/fold.rs`
   (the document's depth, the fold at each plate's depth, edits at another depth, the colour
   mode), `layers_persist.rs` (manifest version 6), `ingest.rs` (`adjust_px`),
   `color_mode.rs`, the `image_bits` / `image_set_bits` / `image_mode` / `image_set_mode` /
@@ -81,18 +81,18 @@ refused without one).
 
 ## Evidence
 
-- `image-js/src/layers/depth_tests.rs`: a 16-bit image opens a 16-bit stack whose composite is the
+- `image-engine/src/layers/depth_tests.rs`: a 16-bit image opens a 16-bit stack whose composite is the
   image; a two-layer 16-bit fold keeps more than 900 of 1024 levels; the windowed refold equals the
   full fold at 16 bits; an 8-bit edit lands inside its damage only and undo restores the low bytes;
   Mode 8 ↔ 16 bits is one undo step and rounds; a bounded layer keeps its bounds; a bake keeps 16
   bits; Grayscale is one undo step and an edit lands grey; the mode is persisted, and a version-5
   manifest opens as RGB.
-- `image-js/src/color_mode.rs`: the projections (neutral grey, the Lab round trip, a region, 16
+- `image-engine/src/color_mode.rs`: the projections (neutral grey, the Lab round trip, a region, 16
   bits, the CMYK profile's clipping) and the proof view.
 - `image-conformance/tests/it/mode_conversions_photoshop.rs` replays
   `fixtures/photoshop/mode-conversions` (Photoshop 27.10): the mode conversions at 8 and 16 bits and
   a Levels gamma on the `deep-ramp` stimulus at both depths.
-- `image-js/tests/it/ingest_16bit.rs` and `image-conformance/tests/it/prop_layer_cache.rs` (the
+- `image-engine/tests/it/ingest_16bit.rs` and `image-conformance/tests/it/prop_layer_cache.rs` (the
   resident fold against the reference fold, now including 16-bit stacks).
 - The bundle: `glue/test/mode.spec.ts`, `decode-pool.spec.ts`; the menu rows in the editor's
   `menus-image.spec.ts`.

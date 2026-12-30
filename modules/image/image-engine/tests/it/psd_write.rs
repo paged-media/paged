@@ -27,9 +27,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use image_core::Region;
-use image_js::layers::{AdjustmentOps as Adjustment, LayerStack, ADJUSTMENT_KINDS};
-use image_js::pixels::Pixels;
-use image_js::saveback::{psd_write_stack, PsdSaveBackShape};
+use image_engine::layers::{AdjustmentOps as Adjustment, LayerStack, ADJUSTMENT_KINDS};
+use image_engine::pixels::Pixels;
+use image_engine::saveback::{psd_write_stack, PsdSaveBackShape};
 use image_psd::model::{ColorMode, Compression, LayerRecord};
 use image_psd::{Container, PsdFile};
 use paged_model::RasterOp;
@@ -45,7 +45,7 @@ fn fixture(rel: &str) -> PsdFile {
 /// the document's profile).
 fn open(file: &PsdFile) -> LayerStack {
     let import = if file.header.color_mode == ColorMode::Cmyk {
-        let ink = image_js::ingest::psd_ink_transform(file);
+        let ink = image_engine::ingest::psd_ink_transform(file);
         file.layer_plates_rgba8_via(&|c| ink.to_rgba8(c))
     } else {
         file.layer_plates_rgba8()
@@ -336,7 +336,7 @@ fn every_adjustment_kind_round_trips_through_a_layered_psd__feat__image_psd_muta
         .expect("reads")
         .unwrap_or_else(|| panic!("{} has no adjustment", rec.name()));
         assert_eq!(psd.unmodelled(), None, "{}", rec.name());
-        let got = image_js::layers::psd_adjustment(&psd);
+        let got = image_engine::layers::psd_adjustment(&psd);
         match (got.ops.as_slice(), want.ops.as_slice()) {
             // Through Lab and back: within a level.
             (

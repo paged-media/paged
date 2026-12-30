@@ -29,7 +29,7 @@
 use std::path::PathBuf;
 
 use image_conformance::psd_corpus::{compare_rgba8, merged_data, MergedData, Reference};
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::PsdFile;
 
 fn dir() -> PathBuf {
@@ -133,7 +133,7 @@ fn stack_of(file: &PsdFile) -> LayerStack {
     LayerStack::from_psd_plates_with(&import, Some(&file.layer_mask.layers)).expect("stack")
 }
 
-fn text_layer(stack: &LayerStack) -> &image_js::layers::TypeLayer {
+fn text_layer(stack: &LayerStack) -> &image_engine::layers::TypeLayer {
     stack
         .layers()
         .iter()
@@ -163,7 +163,7 @@ fn photoshop_text_layers_open_as_editable_type__feat__image_layers_type() {
         assert_eq!(s.text, "Ragged 0123", "{id}");
         assert_eq!(
             s.frame,
-            image_js::layers::TypeFrame::Point { x: 4.0, y: 40.0 },
+            image_engine::layers::TypeFrame::Point { x: 4.0, y: 40.0 },
             "{id}: the probe's position"
         );
         let run = &s.runs[0];
@@ -201,7 +201,7 @@ fn type_layers_are_written_back_as_type__feat__image_layers_type() {
     let composite = vec![0u8; (stack.width() * stack.height() * 4) as usize];
 
     let mut out = PsdFile::parse(&bytes).expect("parse");
-    image_js::saveback::psd_write_stack(&mut out, &stack, &composite).expect("write");
+    image_engine::saveback::psd_write_stack(&mut out, &stack, &composite).expect("write");
     let written = PsdFile::parse(&out.write().expect("bytes")).expect("re-parse");
     assert_eq!(
         tysh(&written),
@@ -224,7 +224,7 @@ fn type_layers_are_written_back_as_type__feat__image_layers_type() {
         .recorded("Edit Type", None, |s| s.set_type(index, source, px))
         .expect("edit");
     let mut out = PsdFile::parse(&bytes).expect("parse");
-    image_js::saveback::psd_write_stack(&mut out, &stack, &composite).expect("write");
+    image_engine::saveback::psd_write_stack(&mut out, &stack, &composite).expect("write");
     let written = PsdFile::parse(&out.write().expect("bytes")).expect("re-parse");
     assert_ne!(tysh(&written), tysh(&original));
     let back = stack_of(&written);
@@ -235,6 +235,6 @@ fn type_layers_are_written_back_as_type__feat__image_layers_type() {
     assert!((t.source.warp.bend - 0.3).abs() < 1e-9);
     assert_eq!(
         t.source.frame,
-        image_js::layers::TypeFrame::Point { x: 4.0, y: 40.0 }
+        image_engine::layers::TypeFrame::Point { x: 4.0, y: 40.0 }
     );
 }

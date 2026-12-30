@@ -28,7 +28,7 @@
 // worth having a journey for at all — that the healing brush's real
 // limit is stated where a designer will read it.
 //
-// The pixel proofs live on a real adapter in `image-js/src/stroke.rs`,
+// The pixel proofs live on a real adapter in `image-engine/src/stroke.rs`,
 // including the measurement that separates the two tools: from the same
 // source, a heal must land nearer the destination tone than a clone.
 

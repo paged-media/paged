@@ -1451,7 +1451,7 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
     // r under the tiled path and 0 under the one-shot path, so the
     // kernel is correct under both instead of only the one it was
     // written against. This kernel in particular is reached through the
-    // ONE-SHOT path today (the binary door in image-js), so the derived
+    // ONE-SHOT path today (the binary door in image-engine), so the derived
     // form is not defensive here — it is the live case.
     let wd = textureDimensions(in0);
     let win = vec2<i32>(i32(wd.x), i32(wd.y));

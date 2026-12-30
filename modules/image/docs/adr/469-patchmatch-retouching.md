@@ -2,7 +2,7 @@
 
 - **Status:** Accepted, 2026-10-24. Amends [ADR 450](450-gpu-only-kernels.md) for one kernel's
   twin (below). Work package WP5.8 (gaps I-50, I-51 and the classical half of I-49).
-- **Scope:** `image-js/src/patchmatch.rs` (search, vote, sampling areas), `content_aware.rs`
+- **Scope:** `image-engine/src/patchmatch.rs` (search, vote, sampling areas), `content_aware.rs`
   (Content-Aware Fill workspace, Content-Aware Move, Remove, spot healing types),
   `clone_source.rs` (sample modes, the source transform, the overlay), `heal.rs`
   (`correction_field_diffused`), the doors in `retouch_doors.rs`, the kernel `geom.patch_vote`

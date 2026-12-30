@@ -40,8 +40,8 @@ use std::sync::Arc;
 use image_conformance::abr_corpus::json::Json;
 use image_conformance::psd_corpus::{compare_rgba8, Reference};
 use image_core::Region;
-use image_js::layers::{LayerStack, VectorMaskStart};
-use image_js::masking::{PathAnchor, SubOp, SubPath};
+use image_engine::layers::{LayerStack, VectorMaskStart};
+use image_engine::masking::{PathAnchor, SubOp, SubPath};
 use image_psd::vector_mask::{encode_path_records, parse_path_records, VectorMask};
 use image_psd::PsdFile;
 
@@ -164,7 +164,7 @@ fn assert_same(a: &Flat, b: &Flat, tol: f64) {
 fn photoshop_paths_read_as_its_dom_reports_and_write_back_byte_for_byte__feat__image_paths_vectors()
 {
     let file = psd("vector-paths/paths.psd");
-    let (paths, skipped) = image_js::vectors::paths_from_psd(&file);
+    let (paths, skipped) = image_engine::vectors::paths_from_psd(&file);
     assert!(skipped.is_empty(), "{skipped:?}");
     assert_eq!(paths.len(), 3, "two saved paths and the work path");
     assert_same(&ours(&paths), &theirs(&values("paths")), 1e-3);
@@ -220,7 +220,7 @@ fn every_photoshop_vmsk_re_encodes_byte_for_byte__feat__image_paths_vectors() {
                         continue;
                     };
                     // Through OUR model (the layer's editable mask) and back.
-                    let ours = image_js::vectors::LayerVectorMask::from_psd_mask(&m, w, h);
+                    let ours = image_engine::vectors::LayerVectorMask::from_psd_mask(&m, w, h);
                     assert_eq!(ours.to_psd_mask().encode(w, h), payload, "{dir}/{name}");
                     n += 1;
                 }
@@ -336,7 +336,7 @@ fn paged_stack(ctx: &image_gpu::GpuContext) -> LayerStack {
     s.edit_active(
         "paint",
         Region::new(0, 0, w, h),
-        image_js::pixels::Pixels::from_rgba8(solid([30, 60, 200, 255])),
+        image_engine::pixels::Pixels::from_rgba8(solid([30, 60, 200, 255])),
     )
     .expect("paint");
     let disc = s.active_index();
@@ -362,7 +362,7 @@ fn written(ctx: &image_gpu::GpuContext) -> Vec<u8> {
     let composite = pollster::block_on(s.composite(Some(ctx), None)).expect("composite");
     // A 64×64 8-bit RGB PSD of Photoshop's as the container.
     let mut file = psd("vector-masks/triangle.psd");
-    image_js::saveback::psd_write_stack(&mut file, &s, &composite).expect("layered save");
+    image_engine::saveback::psd_write_stack(&mut file, &s, &composite).expect("layered save");
     file.write().expect("write")
 }
 
@@ -384,7 +384,7 @@ fn photoshop_opens_the_psd_paged_wrote_with_its_paths_layers_and_composite__feat
     // Our file reads back to what we wrote: two paths, a shape layer, a
     // vector mask.
     let ours_file = psd("vector-paths/paged-vectors.psd");
-    let (paths, _) = image_js::vectors::paths_from_psd(&ours_file);
+    let (paths, _) = image_engine::vectors::paths_from_psd(&ours_file);
     let rt = values("roundtrip");
     // Photoshop reads the same paths, anchors and handles.
     assert_same(&ours(&paths), &theirs(&rt), 1e-3);
@@ -430,6 +430,6 @@ fn photoshop_opens_the_psd_paged_wrote_with_its_paths_layers_and_composite__feat
     // Ours again, written now, still is the committed input (the writer
     // did not drift from what Photoshop was shown).
     let now = PsdFile::parse(&written(ctx)).expect("parse");
-    let (again, _) = image_js::vectors::paths_from_psd(&now);
+    let (again, _) = image_engine::vectors::paths_from_psd(&now);
     assert_eq!(ours(&again), ours(&paths));
 }

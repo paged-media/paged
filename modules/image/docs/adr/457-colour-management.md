@@ -1,7 +1,7 @@
 # ADR 457 — Colour management: one seam, one engine for display and one for print
 
 - **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `f7d21e5`.
-- **Scope:** `image-cms`, and its two callers `image-js/src/display.rs` and `image-js/src/cmyk.rs`
+- **Scope:** `image-cms`, and its two callers `image-engine/src/display.rs` and `image-engine/src/cmyk.rs`
 
 ## Context
 
@@ -27,7 +27,7 @@ the display path and `MoxcmsEngine` for the print lane. lcms2 is a test oracle o
   interleaved RGBA8 in place. `compile_cmyk_to_rgba8` is a second trait method whose default
   returns `CmsError::Unsupported`; only `MoxcmsEngine` overrides it.
 - In the shipped path the transforms run on the CPU, once, at decode: "transform at decode,
-  keep every kernel untouched" (`image-js/src/display.rs:30`). An 8-bit PNG or JPEG that is
+  keep every kernel untouched" (`image-engine/src/display.rs:30`). An 8-bit PNG or JPEG that is
   not CMYK and has an embedded profile goes through `QcmsEngine` to sRGB. A CMYK JPEG with
   an embedded CMYK profile goes through `MoxcmsEngine`. Both calls pass `Intent::Perceptual`
   and `bpc = false`. The destination is an sRGB profile that moxcms synthesises
@@ -35,7 +35,7 @@ the display path and `MoxcmsEngine` for the print lane. lcms2 is a test oracle o
 - A profile problem does not fail the decode. Without a profile, or with one that does not
   compile, RGB pixels pass through unchanged and the image is reported as "sRGB assumed".
   CMYK without a usable profile is converted by the multiplicative ink formula: "there is
-  no free, redistributable reference CMYK profile to assume" (`image-js/src/cmyk.rs:38-39`).
+  no free, redistributable reference CMYK profile to assume" (`image-engine/src/cmyk.rs:38-39`).
 
 ## Evidence
 
@@ -43,9 +43,9 @@ the display path and `MoxcmsEngine` for the print lane. lcms2 is a test oracle o
 - `Cargo.toml:56`, `image-cms/Cargo.toml:21`, `:28`, `:21` — qcms 0.3 with `cmyk` and
   `iccv4-enabled`, moxcms 0.8.1, lcms2 under `[dev-dependencies]`
 - `core: crates/paged-color/Cargo.toml:24` — core's wasm qcms: same version, same features
-- `image-js/src/ingest.rs:685-710` — the decode bridge: the CMYK cast, then the display
+- `image-engine/src/ingest.rs:685-710` — the decode bridge: the CMYK cast, then the display
   transform for the other layouts
-- `image-js/src/display.rs:97-118`, `image-js/src/cmyk.rs:73-88` — the two calls, with fallbacks
+- `image-engine/src/display.rs:97-118`, `image-engine/src/cmyk.rs:73-88` — the two calls, with fallbacks
 - `image-cms/tests/it/parity.rs:54`, `image-cms/tests/it/cmyk_lane.rs:70-76` — the bounds against
   lcms2: 3/255 per channel for RGB; 20/255, and 8/255 away from paper white, for CMYK
 
@@ -65,12 +65,12 @@ exist, but `registry/kernels.yaml` has no `cms.apply` row and `bake_lut` is call
 from `image-cms/tests/it/parity.rs`.
 
 Not every source is managed. The PSD composite decode does not surface the file's profile
-and reports "sRGB assumed" (`image-js/src/ingest.rs:562-565`). A 16-bit RGBA PNG returns
+and reports "sRGB assumed" (`image-engine/src/ingest.rs:562-565`). A 16-bit RGBA PNG returns
 before the transform and is reported the same way, with or without a profile (`:643-665`).
 The CMYK fallback is not recorded separately. `cmyk8_to_rgba8` returns whether the
-conversion was colour-managed; the caller discards that value (`image-js/src/ingest.rs:690`)
+conversion was colour-managed; the caller discards that value (`image-engine/src/ingest.rs:690`)
 and sets `DisplayTreatment::Managed` for every CMYK source (`:706-707`), although
-`image-js/src/cmyk.rs:43-46` says the fallback is flagged.
+`image-engine/src/cmyk.rs:43-46` says the fallback is flagged.
 
 The print lane's range is not reachable by a user. Both shipped calls pass Perceptual;
 `MoxcmsEngine::compile` (RGB to RGB) has no caller outside tests; no soft proof and no CMYK
@@ -80,13 +80,13 @@ The stated reason for moxcms includes CMYK and ICC v4, yet qcms is built with it
 and `iccv4-enabled` features; `QcmsEngine` itself builds RGBA8-to-RGBA8 transforms only
 (`image-cms/src/qcms_engine.rs:71-77`). Two comments are behind the code:
 `registry/cms.yaml:86-90` says the CMYK lane is not wired into `image-js`, and
-`image-js/src/ingest.rs:29-33` says the decode bridge does no CMS cast.
+`image-engine/src/ingest.rs:29-33` says the decode bridge does no CMS cast.
 
 ## Amendment — 2026-10-05: CMYK PSDs, the intent convention, the reported treatment
 
 The decision stands (one seam, moxcms for the print lane, CPU at decode). What changed:
 
-- **CMYK PSDs are converted, through one transform per file.** `image-js/src/cmyk.rs`
+- **CMYK PSDs are converted, through one transform per file.** `image-engine/src/cmyk.rs`
   `InkTransform` compiles the file's embedded profile (resource 1039) once; the merged
   composite (`decode_psd`) and every layer plate of a layered open
   (`PsdFile::layer_plates_rgba8_via`) go through it, so the two opens cannot disagree by
@@ -106,7 +106,7 @@ The decision stands (one seam, moxcms for the print lane, CPU at decode). What c
 - **The working space after a CMYK open is RGB.** Layers are blended in RGB after conversion.
   Photoshop blends a CMYK document's inks, so a non-Normal blend, a file without real merged
   data, or a flatten that strays from the converted composite declines the layered open
-  (`image-psd/src/layer_pixels.rs`, `image-js/src/layers.rs` `cmyk_flatten_agrees`).
+  (`image-psd/src/layer_pixels.rs`, `image-engine/src/layers.rs` `cmyk_flatten_agrees`).
 
 An RGB PSD's embedded profile is still not applied: doing so at `decode_psd` alone would make
 the flattened open and the layered open (whose plates are not transformed) disagree.
@@ -149,8 +149,8 @@ Little CMS 2.19 reimplemented in Rust, which converts to the C library's bytes. 
 no longer has backends to choose from, and the seam has one engine behind it.
 
 - **One engine.** `QcmsEngine` and `MoxcmsEngine` are gone; `TintboxEngine`
-  (`image-cms/src/tintbox_engine.rs`) serves the display lane (`image-js/src/display.rs`,
-  perceptual) and the print lane (`image-js/src/cmyk.rs`, relative colorimetric with BPC). The
+  (`image-cms/src/tintbox_engine.rs`) serves the display lane (`image-engine/src/display.rs`,
+  perceptual) and the print lane (`image-engine/src/cmyk.rs`, relative colorimetric with BPC). The
   trait, its handles, `GpuLut` and the interner are unchanged; `compile_cmyk_to_rgba8` keeps its
   `Unsupported` default for an engine that does not ingest CMYK. The page, the image editor, native
   and the browser convert alike.

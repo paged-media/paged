@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! DEFECT PINS in the shipping adjust chain (`image_js::ingest::
+//! DEFECT PINS in the shipping adjust chain (`image_engine::ingest::
 //! adjust_rgba8` / `adjust_f16`, the body of the wasm adjust doors and of
 //! adjustment layers), found by the Photoshop oracle replay
 //! (`oracle_photoshop.rs`: Gaussian blur mean 84 levels and unsharp mask
@@ -36,7 +36,7 @@
 //! window across tiles and repeats the image edge outside the image
 //! (`image-pipeline/src/schedule.rs`, `windows`); these tests keep it so.
 
-use image_js::ingest::{adjust_rgba8, AdjustParams, DecodedImage};
+use image_engine::ingest::{adjust_rgba8, AdjustParams, DecodedImage};
 
 const COLOUR: [u8; 4] = [100, 150, 200, 255];
 

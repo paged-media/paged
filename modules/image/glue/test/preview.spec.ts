@@ -22,7 +22,7 @@
 // this pins is the scheduling: a proxy built once per size, a burst of
 // slider moves costing at most two previews, the full-resolution pass
 // after the sliders rest, and the layout always at full-resolution size.
-// The kernels themselves are covered natively (image-js/tests).
+// The kernels themselves are covered natively (image-engine/tests).
 
 import {
   afterEach,

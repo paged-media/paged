@@ -21,7 +21,7 @@
 // The stored stack's canvas operations (src/object-model/canvas-ops.ts)
 // at every sample depth, and what they do to layer comps. A layer's pixel
 // is 4 bytes at 8 bits, 8 at 16 bits and 16 at 32 bits (float), as the
-// engine stores them (image-js layers_persist.rs); each operation moves a
+// engine stores them (image-engine layers_persist.rs); each operation moves a
 // whole pixel, so the same channel values land in the same places at
 // every depth. A layer comp's recorded positions are pixels at the old
 // extent: a canvas operation drops them and keeps the comp's visibility

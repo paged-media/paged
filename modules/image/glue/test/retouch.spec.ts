@@ -18,7 +18,7 @@
 
 // The RETOUCHING pair — clone stamp and healing brush.
 //
-// The pixels are Rust's half (device tests in `image-js/src/stroke.rs`,
+// The pixels are Rust's half (device tests in `image-engine/src/stroke.rs`,
 // including the one that measures a heal landing nearer its destination
 // than a clone does). What lives here is the part that is glue: the
 // anchor's lifecycle, the refusal to paint without one, and the alt-click
@@ -35,7 +35,7 @@
 //
 // That leaves the no-anchor refusal unreachable in Node, so it is proven
 // where a device exists: `image_editor_clone_without_an_anchor_paints_
-// nothing` in `image-js/src/stroke.rs` runs on a real adapter and
+// nothing` in `image-engine/src/stroke.rs` runs on a real adapter and
 // asserts the pixels are untouched.
 
 import { describe, expect, it } from "bun:test";

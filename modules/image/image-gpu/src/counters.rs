@@ -111,6 +111,7 @@ pub fn measure<R>(f: impl FnOnce() -> R) -> (R, GpuCounters) {
     (r, snapshot().since(&before))
 }
 
+#[cfg(feature = "device")]
 pub(crate) fn bump(f: impl FnOnce(&mut GpuCounters)) {
     COUNTERS.with(|c| {
         let mut v = c.get();

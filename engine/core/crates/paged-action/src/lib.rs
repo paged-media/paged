@@ -39,6 +39,6 @@ mod value;
 #[cfg(feature = "js")]
 pub mod js;
 
-pub use key::{canonical, key};
+pub use key::{canonical, key, sha256_hex};
 pub use registry::{Action, ActionError, ActionInfo, Registry, RunResult, Step, CACHE_ENTRIES};
 pub use value::{ActionKind, ActionValue};

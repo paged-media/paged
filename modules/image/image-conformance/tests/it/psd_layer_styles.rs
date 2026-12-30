@@ -45,7 +45,7 @@
 use std::path::PathBuf;
 
 use image_conformance::psd_corpus::{compare_rgba8, merged_data, MergedData, Reference};
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::effects::{BevelStyle, GlowSource, LayerStyle, StrokePosition};
 use image_psd::PsdFile;
 
@@ -336,7 +336,7 @@ fn style_of(id: &str) -> LayerStyle {
     file.layer_mask
         .layers
         .iter()
-        .find_map(image_js::psd_layer_ext::style_of)
+        .find_map(image_engine::psd_layer_ext::style_of)
         .expect("a styled layer")
 }
 
@@ -399,7 +399,7 @@ fn photoshop_styles_survive_the_layered_save__feat__image_layers_styles() {
             .expect("stack");
         let mut out = file.clone();
         let composite = file.composite_rgba8().expect("composite").rgba;
-        image_js::saveback::psd_write_stack(&mut out, &stack, &composite).expect("written");
+        image_engine::saveback::psd_write_stack(&mut out, &stack, &composite).expect("written");
         let written = out.write().expect("bytes");
         let back_file = PsdFile::parse(&written).expect("re-parse");
         let back_import = back_file.layer_plates_rgba8().expect("re-imports");

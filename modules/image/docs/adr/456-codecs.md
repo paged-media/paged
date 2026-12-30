@@ -42,7 +42,7 @@ PSD is not behind these traits; it has its own crate ([ADR 458](458-psd-preserva
   `image-conformance/benches/png_d4.rs`); why the EXIF reader is hand-written
 - `deny.toml:17-43`, `:36-39` — the licence allow list; unknown registries and git denied
 - `NOTICE.md:15-23` — the IJG attribution, owed because `jpeg-encoder` ports libjpeg code
-- `image-js/src/ingest.rs:516-532`, `image-js/src/saveback.rs:289-332` — the shipped decode
+- `image-engine/src/ingest.rs:516-532`, `image-engine/src/saveback.rs:289-332` — the shipped decode
   (format chosen by magic bytes) and encode calls
 
 ## Alternatives considered
@@ -64,7 +64,7 @@ PSD is not behind these traits; it has its own crate ([ADR 458](458-psd-preserva
 
 The plugin decodes PSD (through `image-psd`), PNG and JPEG, and encodes the same three.
 `image-codecs` has no adapter for any other file format; unrecognised bytes are refused
-(`image-js/src/ingest.rs:528-530`). A binary distribution has to carry the IJG sentence:
+(`image-engine/src/ingest.rs:528-530`). A binary distribution has to carry the IJG sentence:
 `glue/package.json:17` copies `NOTICE.md` into the npm package at publish and `:25` ships it.
 
 The I/O-free seam is only partly used. `MemoryByteSource` is the one `ByteSource`;

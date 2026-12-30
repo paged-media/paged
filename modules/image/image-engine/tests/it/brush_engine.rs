@@ -29,6 +29,7 @@
 use std::sync::Arc;
 
 use image_core::Region;
+use image_engine::stroke::{blend_kernel, StrokeParams, StrokeSession, StrokeTool};
 use image_gpu::brush::{CombineKind, OrientedTip, StampSpec};
 use image_gpu::dynamics::{
     plan_pen_segment, BaseBrush, BrushDynamics, ColorPane, Control, DabPlanner, DualPane, Jitter,
@@ -38,7 +39,6 @@ use image_gpu::dynamics::{
 use image_gpu::{
     composite_stroke_window, GpuContext, SampledTip, SelectionCoverage, StrokeAccumulator,
 };
-use image_js::stroke::{blend_kernel, StrokeParams, StrokeSession, StrokeTool};
 
 const W: u32 = 64;
 const H: u32 = 48;

@@ -33,7 +33,7 @@
 //! scalar twin read exactly the same texels.
 //!
 //! Equalize has no kernel: it is a CPU histogram readout turned into the
-//! existing `adjust.lut1d` table (image-js `adjust_readouts`).
+//! existing `adjust.lut1d` table (image-engine `adjust_readouts`).
 //!
 //! Provenance: local-mean shadow/highlight recovery and local tone
 //! adaptation are textbook (Reinhard et al., "Photographic Tone

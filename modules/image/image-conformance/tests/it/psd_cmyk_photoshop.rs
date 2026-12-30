@@ -29,7 +29,7 @@
 //!
 //! 1. INK STORAGE — `patches` fills known ink percentages; the decode must
 //!    read them back (the file stores ink INVERTED: 255 = no ink).
-//! 2. WHICH CONVERSION — our ink transform (`image_js::cmyk::InkTransform`,
+//! 2. WHICH CONVERSION — our ink transform (`image_engine::cmyk::InkTransform`,
 //!    relative colorimetric + BPC through the embedded profile) applied to the
 //!    merged CMYK numbers, against Photoshop's own conversion of the same
 //!    numbers. [`CONVERSION`] holds the distances.
@@ -45,8 +45,8 @@ use std::path::PathBuf;
 
 use image_conformance::abr_corpus::json::Json;
 use image_conformance::psd_corpus::{compare_rgba8, merged_data, MergedData, Reference};
-use image_js::cmyk::InkTransform;
-use image_js::layers::{
+use image_engine::cmyk::InkTransform;
+use image_engine::layers::{
     cmyk_flatten_agreement, cmyk_flatten_agrees, CmykFlattenAgreement, LayerStack,
 };
 use image_psd::PsdFile;
@@ -99,7 +99,7 @@ fn view(id: &str, view: &str) -> Vec<u8> {
 /// embedded profile through the shipping ink transform, alpha re-attached.
 fn ours_converted_merged(file: &PsdFile) -> Vec<u8> {
     let c = file.composite_cmyk8().expect("CMYK composite decodes");
-    let ink = image_js::ingest::psd_ink_transform(file);
+    let ink = image_engine::ingest::psd_ink_transform(file);
     assert!(
         ink.is_managed(),
         "the embedded FOGRA39 profile must compile"
@@ -125,7 +125,7 @@ fn ours_layered(
     measuring: bool,
 ) -> Option<Result<(Vec<u8>, CmykFlattenAgreement), String>> {
     let ctx = image_conformance::device::test_device()?;
-    let ink = image_js::ingest::psd_ink_transform(file);
+    let ink = image_engine::ingest::psd_ink_transform(file);
     let convert = |cmyk: &[u8]| ink.to_rgba8(cmyk);
     let import = if measuring {
         file.layer_plates_rgba8_via_measuring_cmyk_blends(&convert)
@@ -368,10 +368,10 @@ fn our_ink_transform_matches_photoshops_default_cmyk_view__feat__image_cms_print
 fn a_cmyk_psd_opens_converted_through_its_profile__feat__image_cms_print() {
     for id in IDS {
         let bytes = std::fs::read(dir().join(format!("{id}.psd"))).expect("read");
-        let img = image_js::ingest::decode_rgba8(&bytes).expect("a CMYK PSD decodes");
+        let img = image_engine::ingest::decode_rgba8(&bytes).expect("a CMYK PSD decodes");
         assert_eq!(
             img.display,
-            image_js::display::DisplayTreatment::CmykConverted,
+            image_engine::display::DisplayTreatment::CmykConverted,
             "{id}: the treatment says it was converted through the profile"
         );
         assert_eq!(img.depth_reduced, *id == "normal-stack-16", "{id}: depth");
@@ -393,7 +393,7 @@ fn a_cmyk_conversion_without_a_profile_says_so__feat__image_cms_print() {
     assert!(!ink.is_managed());
     assert_eq!(
         ink.treatment(),
-        image_js::display::DisplayTreatment::CmykUncalibrated
+        image_engine::display::DisplayTreatment::CmykUncalibrated
     );
     assert!(ink.treatment().label().contains("no usable profile"));
     assert_eq!(&ink.to_rgba8(&[0, 0, 0, 0])[..], &[255, 255, 255, 255]);
@@ -532,7 +532,7 @@ fn normal_mixing_of_converted_cmyk_is_measured__feat__image_psd_layer_import() {
         a.pct_off, a.mean, a.max
     );
     assert!(
-        a.pct_off > image_js::layers::CMYK_FLATTEN_MAX_PCT,
+        a.pct_off > image_engine::layers::CMYK_FLATTEN_MAX_PCT,
         "normal-stack now agrees ({:.2}% off) — the gate would import it; re-record STACKS",
         a.pct_off
     );
@@ -647,14 +647,14 @@ fn blending_converted_cmyk_layers_in_rgb_is_measured_per_mode__feat__image_psd_l
 /// folds in inks. The import lifts the `cmyk-blend` blocker (Darker and
 /// Lighter Color only since image ADR 484).
 fn ink_stack(file: &PsdFile) -> LayerStack {
-    let ink = image_js::ingest::psd_ink_transform(file);
+    let ink = image_engine::ingest::psd_ink_transform(file);
     let convert = |cmyk: &[u8]| ink.to_rgba8(cmyk);
     let import = file
         .layer_plates_rgba8_via_measuring_cmyk_blends(&convert)
         .expect("imports");
     let mut stack =
         LayerStack::from_psd_plates_with(&import, Some(&file.layer_mask.layers)).expect("stack");
-    stack.adopt_mode(image_js::color_mode::DocMode::of_psd(file).expect("a CMYK document"));
+    stack.adopt_mode(image_engine::color_mode::DocMode::of_psd(file).expect("a CMYK document"));
     let through = |f: fn(&[u8; 4]) -> [u8; 3]| {
         move |ink: &[u8]| -> Vec<u8> {
             ink.as_chunks::<4>()
@@ -819,7 +819,7 @@ fn the_ink_fold_names_what_it_declines_and_an_edit_keeps_the_inks__feat__image_i
     s.edit_active(
         "paint",
         damage,
-        image_js::pixels::Pixels::from_rgba8(std::sync::Arc::from(px)),
+        image_engine::pixels::Pixels::from_rgba8(std::sync::Arc::from(px)),
     )
     .expect("edit");
     let after = s.layers()[i].ext.inks.0.clone().expect("inks carried");
@@ -908,7 +908,7 @@ fn a_committed_cmyk_picture_holds_photoshops_inks() {
 
         let size = (stack.width(), stack.height());
         let profile = stack.mode().profile.as_deref().expect("a profile");
-        let tiff = image_js::export::cmyk_tiff(&inks, size, false, Some(profile), Some(300.0))
+        let tiff = image_engine::export::cmyk_tiff(&inks, size, false, Some(profile), Some(300.0))
             .expect("encodes");
         assert_eq!(
             paged_raster::extract_icc_any(&tiff).as_deref(),
@@ -955,13 +955,13 @@ fn a_flat_cmyk_picture_keeps_its_inks() {
         .flat_map(|p| p.map(|v| u16::from(v) * 257).into_iter().chain([u16::MAX]))
         .collect();
     let profile = file.resources.icc_profile().expect("a profile");
-    let tiff = image_js::export::cmyk_tiff(&five, size, false, Some(profile), Some(300.0))
+    let tiff = image_engine::export::cmyk_tiff(&five, size, false, Some(profile), Some(300.0))
         .expect("encodes");
-    assert_eq!(image_js::readouts::read_ppi(&tiff), Some(300.0));
+    assert_eq!(image_engine::readouts::read_ppi(&tiff), Some(300.0));
     let ctx = image_conformance::device::test_device();
     for (what, bytes) in [("PSD", psd_bytes), ("TIFF", tiff)] {
-        let img = image_js::ingest::decode_rgba8(&bytes).expect("opens");
-        let inks = image_js::flat_inks::flat_inks(&bytes)
+        let img = image_engine::ingest::decode_rgba8(&bytes).expect("opens");
+        let inks = image_engine::flat_inks::flat_inks(&bytes)
             .expect("reads")
             .expect("CMYK with a profile");
         let mut stack =

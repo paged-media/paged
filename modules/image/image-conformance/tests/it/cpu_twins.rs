@@ -24,7 +24,7 @@
 //!   the kernel's declared `gpu_tolerance`. No device needed: these run
 //!   in every lane.
 //! - Every covered kernel against the shader on a device (the GPU lanes).
-//! - The region filter's two lanes (`image_js::region_filter`) against
+//! - The region filter's two lanes (`image_engine::region_filter`) against
 //!   each other on a device, and the CPU lane's own properties without
 //!   one — over a rectangle and over a mask given as data (polygons,
 //!   feather, an alpha mask).
@@ -32,8 +32,8 @@
 use image_conformance::harness::{assert_within, parity, ParityResult, RefTile};
 use image_conformance::quantize::{f16_ulp_distance, f32_to_f16_bits};
 use image_conformance::Px;
-use image_js::ingest::AdjustParams;
-use image_js::region_filter::{
+use image_engine::ingest::AdjustParams;
+use image_engine::region_filter::{
     filter_masked_cpu, filter_masked_gpu, filter_region_cpu, filter_region_gpu, mask_coverage,
     rasterize_polygons, FillRule, PixelRect, PolygonOp, RegionMask,
 };

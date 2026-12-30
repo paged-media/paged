@@ -37,8 +37,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use image_conformance::abr_corpus::json::Json;
-use image_js::layers::LayerStack;
-use image_js::smart::{render_placed, Quad};
+use image_engine::layers::LayerStack;
+use image_engine::smart::{render_placed, Quad};
 use image_psd::smart_object::PlacedLayer;
 use image_psd::PsdFile;
 
@@ -72,7 +72,7 @@ fn file(id: &str) -> (Vec<u8>, PsdFile) {
 /// The smart object's record (the top layer, "art").
 fn art(f: &PsdFile) -> (usize, PlacedLayer) {
     let i = f.layer_mask.layers.len() - 1;
-    let p = image_js::smart::placed_layer(&f.layer_mask.layers[i], f.container)
+    let p = image_engine::smart::placed_layer(&f.layer_mask.layers[i], f.container)
         .expect("a smart object");
     (i, p)
 }
@@ -171,7 +171,7 @@ fn the_records_say_what_photoshop_reported__feat__image_layers_smart_objects_ful
         );
         assert!(p.warp_is_none(), "{id}");
         // The source is embedded in the document.
-        let files = image_js::smart::psd_linked_files(&f);
+        let files = image_engine::smart::psd_linked_files(&f);
         assert!(
             files.iter().any(|e| Some(e.uuid.as_str()) == p.uuid()),
             "{id}: source in lnk2"
@@ -187,12 +187,12 @@ fn smart_objects_render_from_their_source_as_photoshop_stores_them__feat__image_
     for id in PLACED {
         let (_, f) = file(id);
         let (_, p) = art(&f);
-        let files = image_js::smart::psd_linked_files(&f);
+        let files = image_engine::smart::psd_linked_files(&f);
         let entry = files
             .iter()
             .find(|e| Some(e.uuid.as_str()) == p.uuid())
             .expect("source");
-        let file = image_js::smart::SmartFile::new(
+        let file = image_engine::smart::SmartFile::new(
             entry.uuid.clone(),
             entry.name.clone(),
             entry.file_type,
@@ -244,7 +244,8 @@ fn save(f: &PsdFile, s: &LayerStack) -> Vec<u8> {
     // Photoshop recomposites a layered file; a flat grey merged image
     // keeps the bytes deterministic.
     let n = f.header.width as usize * f.header.height as usize;
-    image_js::saveback::psd_write_stack(&mut out, s, &vec![128u8; n * 4]).expect("layered save");
+    image_engine::saveback::psd_write_stack(&mut out, s, &vec![128u8; n * 4])
+        .expect("layered save");
     out.write().expect("bytes")
 }
 
@@ -292,8 +293,9 @@ fn readback_inputs() -> Vec<(String, Vec<u8>)> {
     {
         let mut s = open(&plain);
         let i = top(&s);
-        let stack = image_js::smart::SmartFilterStack::from_json(&filters_json(3.0, false), None)
-            .expect("json");
+        let stack =
+            image_engine::smart::SmartFilterStack::from_json(&filters_json(3.0, false), None)
+                .expect("json");
         let mut stack = stack;
         let mut m = vec![255u8; 128 * 128];
         for y in 0..128 {
@@ -302,7 +304,7 @@ fn readback_inputs() -> Vec<(String, Vec<u8>)> {
             }
         }
         stack.mask = image_gpu::SelectionCoverage::from_data(128, 128, m)
-            .map(|c| image_js::layers::LayerMask::Canvas(Arc::new(c)));
+            .map(|c| image_engine::layers::LayerMask::Canvas(Arc::new(c)));
         s.smart_set_filters("Smart Filters", i, stack)
             .expect("filters");
         out.push(("paged-filters.psd".to_string(), save(&plain, &s)));
@@ -329,9 +331,9 @@ fn readback_inputs() -> Vec<(String, Vec<u8>)> {
             Arc::from(px.clone().into_boxed_slice()),
         )
         .expect("contents");
-        let bytes = image_js::smart::contents_bytes(&contents, None, &px).expect("psb");
+        let bytes = image_engine::smart::contents_bytes(&contents, None, &px).expect("psb");
         let old = s.layers()[i].smart_source().unwrap().file.clone().unwrap();
-        let file = image_js::smart::SmartFile::new(
+        let file = image_engine::smart::SmartFile::new(
             old.uuid.clone(),
             old.name.clone(),
             *b"8BPB",
@@ -426,7 +428,7 @@ fn photoshop_smart_filters_read_as_the_catalogue_and_write_back_as_photoshop_wro
         // is Photoshop's own descriptor, byte for byte.
         let mut fresh = e.clone();
         fresh.psd = None;
-        let ours = image_js::smart::filter_to_psd(&fresh).expect("writable");
+        let ours = image_engine::smart::filter_to_psd(&fresh).expect("writable");
         let theirs = e.psd.as_ref().expect("read");
         let bytes = |d: &image_psd::Descriptor| {
             let mut b = Vec::new();
@@ -522,7 +524,7 @@ fn a_transformed_smart_object_is_written_live_with_its_corners__feat__image_laye
         assert_eq!(p.quad(), Some(quad), "{name}");
         assert_eq!(p.transform(), Some(quad), "{name}");
         // The source is the one it was read with, still in lnk2.
-        let files = image_js::smart::psd_linked_files(&f);
+        let files = image_engine::smart::psd_linked_files(&f);
         assert!(
             files.iter().any(|e| Some(e.uuid.as_str()) == p.uuid()),
             "{name}"
@@ -583,7 +585,7 @@ fn smart_filters_and_their_mask_are_written_as_photoshop_reads_them__feat__image
         vec![("GsnB".to_string(), true), ("MtnB".to_string(), false)]
     );
     // The filter mask in the document's filter-effects cache.
-    let effects = image_js::smart::psd_filter_effects(&f).expect("FEid");
+    let effects = image_engine::smart::psd_filter_effects(&f).expect("FEid");
     let entry = effects.entry(p.placed_id().unwrap()).expect("an entry");
     let (_, plane) = entry.mask_plane().unwrap().unwrap();
     assert_eq!(plane[64 * 128 + 10], 0);
@@ -635,8 +637,8 @@ fn edited_contents_render_as_photoshop_rendered_its_own_edit__feat__image_layers
         Arc::from(px.clone().into_boxed_slice()),
     )
     .unwrap();
-    let bytes = image_js::smart::contents_bytes(&contents, None, &px).expect("psb");
-    let file = image_js::smart::SmartFile::new(
+    let bytes = image_engine::smart::contents_bytes(&contents, None, &px).expect("psb");
+    let file = image_engine::smart::SmartFile::new(
         "u",
         "art.psb",
         *b"8BPB",
@@ -666,7 +668,7 @@ fn readback() -> Json {
 
 fn png8(rel: &str) -> Vec<u8> {
     let bytes = std::fs::read(dir().join(rel)).expect("png");
-    image_js::ingest::decode_rgba8(&bytes)
+    image_engine::ingest::decode_rgba8(&bytes)
         .expect("png")
         .rgba
         .to_rgba8()
@@ -828,23 +830,23 @@ fn a_gaussian_smart_filter_draws_as_photoshop_drew_it__feat__image_layers_smart_
         let mut s = open(&f);
         let i = top(&s);
         let base = s.smart_base(i).expect("base");
-        let img = image_js::ingest::DecodedImage {
+        let img = image_engine::ingest::DecodedImage {
             width: 128,
             height: 128,
             // The pass blurs associated colour (`ASSOCIATED_FILTERS`).
-            rgba: image_js::pixels::Pixels::from_rgba8(Arc::from(
-                image_js::smart::associate(&base).into_boxed_slice(),
+            rgba: image_engine::pixels::Pixels::from_rgba8(Arc::from(
+                image_engine::smart::associate(&base).into_boxed_slice(),
             )),
-            display: image_js::display::DisplayTreatment::AssumedSrgb,
+            display: image_engine::display::DisplayTreatment::AssumedSrgb,
             depth_reduced: false,
         };
-        let p = image_js::ingest::AdjustParams {
+        let p = image_engine::ingest::AdjustParams {
             blur_sigma: sigma,
             ..Default::default()
         };
-        let blurred =
-            pollster::block_on(image_js::ingest::adjust_rgba8(ctx, &img, &p, None)).expect("blur");
-        let blurred = image_js::smart::dissociate(&blurred);
+        let blurred = pollster::block_on(image_engine::ingest::adjust_rgba8(ctx, &img, &p, None))
+            .expect("blur");
+        let blurred = image_engine::smart::dissociate(&blurred);
         s.smart_land_filters(i, &base, &blurred).expect("land");
         let ours = s.layers()[i].rgba.to_rgba8().into_owned();
         // What Photoshop shows: its stored channels through the filter

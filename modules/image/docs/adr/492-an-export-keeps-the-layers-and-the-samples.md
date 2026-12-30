@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-23. Amends [ADR 460](460-document-is-not-the-store.md),
   [ADR 468](468-export-as-and-metadata.md) and [ADR 479](479-depth-and-colour-modes.md).
 - **Scope:** `glue/src/file-output.ts`, `glue/src/decode-worker.ts`, `glue/src/decode-pool.ts`,
-  `image-js/src/{smart,psd_write,export,ingest,display,color_mode}.rs`.
+  `image-engine/src/{smart,psd_write,export,ingest,display,color_mode}.rs`.
 
 ## Context
 

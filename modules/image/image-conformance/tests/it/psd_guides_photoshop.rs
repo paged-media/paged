@@ -29,7 +29,7 @@
 
 use std::path::PathBuf;
 
-use image_js::workspace::Workspace;
+use image_engine::workspace::Workspace;
 use image_psd::model::{ImageResources, ResourceBody};
 use image_psd::PsdFile;
 

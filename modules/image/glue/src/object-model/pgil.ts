@@ -4,7 +4,7 @@
 // wasm's one-stack-per-realm slot (which the interactive session owns)
 // nor a GPU.
 //
-// The format is the engine's: image-js/src/layers_persist.rs owns it (its
+// The format is the engine's: image-engine/src/layers_persist.rs owns it (its
 // version, its layout, what an older version migrates to). This is a
 // field-level mirror of that codec, held to it by fixtures the engine
 // writes (glue/test/fixtures/pgil-parity.json, from image-js

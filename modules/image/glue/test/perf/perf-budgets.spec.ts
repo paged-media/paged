@@ -23,7 +23,7 @@
 //
 // Node has no WebGPU, so these cover the session's orchestration — how
 // often it recomposites, re-reads histograms, resubmits the page image —
-// not kernel work (image-js/tests/perf_budgets.rs counts that natively).
+// not kernel work (image-engine/tests/perf_budgets.rs counts that natively).
 
 import { describe, expect, it, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";

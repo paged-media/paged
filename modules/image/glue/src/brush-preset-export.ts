@@ -18,7 +18,7 @@
 
 // What an `.abr` export leaves out of a brush preset. The paged JSON
 // format keeps every setting; Photoshop's `.abr`, as the engine's writer
-// produces it (image-js brushes.rs, "NOT EXPORTED, and why"), has no
+// produces it (image-engine brushes.rs, "NOT EXPORTED, and why"), has no
 // place for a texture (its pattern record is kept opaque), a dual tip's
 // own image (written as a computed round tip), symmetry or Lock
 // Transparent Pixels (tool state in Photoshop, not preset fields). The

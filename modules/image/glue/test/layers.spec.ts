@@ -19,7 +19,7 @@
 // panel's Layers palette and its SCOPE NOTE are layers-section.dom.test.tsx.
 //
 // What is NOT here: composited pixels. Every blend is a WGSL dispatch,
-// so the pixel proofs live in Rust (image-js/src/layers.rs's device
+// so the pixel proofs live in Rust (image-engine/src/layers.rs's device
 // tests) and the undo proofs in image-graph's journal suite.
 
 import { describe, expect, it } from "bun:test";

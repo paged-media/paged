@@ -8,7 +8,7 @@
 // PIXELS are GPU-only — the composite is a registered WGSL dispatch and
 // no CPU blend path ships — so a pixel assertion here would skip on CI
 // and prove nothing about the lane that actually runs. The shaping and
-// rasterizing half is CPU and is proven in `image-js/src/text.rs` and in
+// rasterizing half is CPU and is proven in `image-engine/src/text.rs` and in
 // the bundle's own `type.spec.ts`, where a real face can be handed to
 // the door the way the host hands one over.
 //

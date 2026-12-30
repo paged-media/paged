@@ -38,14 +38,14 @@
 use std::sync::Arc;
 
 use image_core::Region;
+use image_engine::stroke::{blend_kernel, blend_names, StrokeParams, StrokeSession, StrokeTool};
 use image_gpu::{
     composite_stroke_window, plan_segment, Dab, PressureTarget, SelectionCoverage,
     StrokeAccumulator, StrokeSample, StrokeWalk,
 };
-use image_js::stroke::{blend_kernel, blend_names, StrokeParams, StrokeSession, StrokeTool};
 
 /// The engine's straight-RGBA8 ↔ rgba16float bridge (`/255` up,
-/// clamp-and-round down) — crate-private in `image_js::fill`, restated
+/// clamp-and-round down) — crate-private in `image_engine::fill`, restated
 /// here so the from-scratch side uses the same rounding rule.
 fn rgba8_to_f16(rgba: &[u8]) -> Vec<u8> {
     rgba.iter()

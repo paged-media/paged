@@ -1,8 +1,8 @@
 # ADR 477 — Snapshots, a configurable journal and one Preset Manager in the image context
 
 - **Status:** Accepted, 2026-10-28 (WP5.9; amends 463).
-- **Scope:** `image-graph/src/journal.rs` (bounds and read-only peeks), `image-js/src/layers/history.rs`
-  (snapshots, past states, the budget), `image-js/src/preset_files.rs` and the `presets_*` /
+- **Scope:** `image-graph/src/journal.rs` (bounds and read-only peeks), `image-engine/src/layers/history.rs`
+  (snapshots, past states, the budget), `image-engine/src/preset_files.rs` and the `presets_*` /
   `layers_snapshot_*` / `layers_set_history_budget` wasm doors, `paged-psd/src/presets.rs` (`.grd`,
   `.pat`, `.asl`), and the bundle's `session-presets.ts`, `preset-library.ts`, `preset-store.ts`,
   `context-history.ts` and the Preset Manager, History Options and snapshot UI.
@@ -68,7 +68,7 @@ dialog, with its own file formats.
 ## Evidence
 
 - `image-graph/src/journal.rs` — `set_budget`, `peek_undo_into`, `peek_redo_into` and their tests
-- `image-js/src/layers/history.rs` — snapshots, `layer_after_step`, the budget, and five tests
+- `image-engine/src/layers/history.rs` — snapshots, `layer_after_step`, the budget, and five tests
 - `paged-psd/src/presets.rs` — the three formats and their tests;
   `paged-psd/tests/it/presets_photoshop.rs` reads and round-trips every preset file a Photoshop
   installation ships (`PAGED_PHOTOSHOP_PRESETS`; 318 gradients, 312 patterns and 370 styles in 12 files

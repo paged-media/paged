@@ -6,7 +6,7 @@
 // the render Photoshop caches in the layer's mask channel.
 //
 // What each case pins (the findings are in image-psd/src/vector_mask.rs
-// and image-js/src/psd_vector_mask.rs):
+// and image-engine/src/psd_vector_mask.rs):
 //   * anti-aliasing: fractional rectangle edges, a 1/16-pixel edge ramp,
 //     diagonals, a curve, an open curved subpath;
 //   * the path operations Photoshop offers per component (combine,

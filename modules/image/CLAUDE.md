@@ -84,15 +84,17 @@ Rules for every code change in this repo:
   ADR 1037, the first step of ADR 1013), which the engine's image filter
   stack evaluates too; `image-kernels` re-exports them under the old
   paths. A covered kernel's WGSL change changes its twin too.
-  A SECOND (ADR 469): `geom.patch_vote`'s twin (`image-js` `patchmatch::vote_packed`)
+  A SECOND (ADR 469): `geom.patch_vote`'s twin (`image-engine` `patchmatch::vote_packed`)
   ships as the vote of the content-aware retouching verbs where no device exists; the
   PatchMatch search itself is CPU input preparation.
-  A THIRD (ADR 480): the layer fold's CPU path (`image-js` `layers/fold/cpu.rs`) folds a
+  A THIRD (ADR 480): the layer fold's CPU path (`image-engine` `layers/fold/cpu.rs`) folds a
   stack without a device through the compose family's twins (`image-kernels`
   `compose_twin`, which `image-conformance`'s `compose_ref` re-exports — one body), the
   `cast.*`/`band.*`/`math.*` twins and the chain's; a layer style still needs a device.
   The CPU resample of `paged-resample` (ADR 467) is a supported backend, not a twin: it
   serves headless and batch actions and draws a smart object's placement (ADR 482).
+  A native host has no device at all (ADR 496): `image-engine` without its feature
+  `device` has no `wgpu`, and goes the ways above. Never add a way that only native has.
 - **PRESERVATION INVARIANT (§10.4).** "Paged never destroys a PSD."
   Every unmodeled block is retained as opaque bytes attached to its
   owner node and re-emitted verbatim; zero-edit round-trip is
@@ -147,9 +149,11 @@ image-codecs/        ImageSource/ImageTarget/ByteSource + adapters over the
                      engine's paged-raster, the only decoder/encoder (ADR 468)
 (engine) paged-psd    PSD/PSB model + parser + preservation writer
                      (`image-psd` here; engine/core/crates/paged-psd)
-image-js/            wasm-bindgen surface (the bundle's compute artifact) +
-                     the LAYER GRAPH (layers.rs: the pixel-layer stack, its
-                     compose.* fold, and the journal-backed undo)
+image-engine/        the module's engine: the LAYER GRAPH (layers.rs: the
+                     pixel-layer stack, its compose.* fold, and the
+                     journal-backed undo), ingest, strokes, save-back, the
+                     actions; feature `device` (default) links the GPU
+image-js/            wasm-bindgen surface (the bundle's compute artifact)
 image-conformance/   TEST-ONLY: scalar refs, parity harness, PSD fixture
                      builder, property tests, benches — never shipped
 references/          READ-ONLY clean-room mounts (gitignored; see §3.1)
@@ -174,7 +178,8 @@ bun install && bun run test && bun run typecheck
 bun run validate:manifest
 
 # Dependency guards (CI runs these; run before claiming green)
-cargo tree -p image-kernels --edges normal | grep -E 'image-(pipeline|graph|gpu|cms|js)' && echo LEAK
+cargo tree -p image-kernels --edges normal | grep -E 'image-(pipeline|graph|gpu|cms|engine|js)' && echo LEAK
+cargo tree -p image-engine --no-default-features -e normal | grep -E '(wgpu|naga)' && echo LEAK
 cargo tree -p image-js --target wasm32-unknown-unknown | grep -E 'image-conformance|proptest' && echo LEAK
 (cd ../../engine/core && cargo deny check)   # one deny.toml: the engine's
 

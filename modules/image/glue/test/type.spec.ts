@@ -19,7 +19,7 @@
 // RASTER TYPE — the lane from the host's font bytes to pixels in a layer.
 //
 // WHERE THE PROOFS LIVE, and why they are split. The Rust module
-// (`image-js/src/text.rs`) asserts the contract's edges — a non-font is
+// (`image-engine/src/text.rs`) asserts the contract's edges — a non-font is
 // refused, a nonsensical size is refused, overlapping glyph coverage
 // takes the max — but it cannot assert PIXELS without a face, and the
 // bundle carries none. Fonts arrive from the HOST at runtime

@@ -63,18 +63,18 @@ fileGroups:
 # crates with -p.
 tasks:
   rust-fmt:
-    script: "cd ../../engine/core && cargo fmt -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --check"
+    script: "cd ../../engine/core && cargo fmt -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --check"
   rust-check:
-    script: "cd ../../engine/core && cargo check -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --all-targets"
+    script: "cd ../../engine/core && cargo check -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --all-targets"
   rust-lint:
-    script: "cd ../../engine/core && cargo clippy -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance --all-targets -- -D warnings"
+    script: "cd ../../engine/core && cargo clippy -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance --all-targets -- -D warnings"
   rust-test:
     script: >-
       cd ../../engine/core
-      && cargo nextest run -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance
-      && cargo test --doc -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance
+      && cargo nextest run -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance
+      && cargo test --doc -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance
   rust-build:
-    script: "cd ../../engine/core && cargo build -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-js -p image-conformance"
+    script: "cd ../../engine/core && cargo build -p image-kernels -p image-gpu -p image-pipeline -p image-graph -p image-cms -p image-codecs -p image-engine -p image-js -p image-conformance"
 
   js-check:
     inputs:

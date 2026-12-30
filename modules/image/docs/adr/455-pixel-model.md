@@ -14,7 +14,7 @@ linear for resampling and convolution (`image-core/src/format.rs:119-121`).
 `image-js` at first held decoded images and layers as bare 8-bit byte buffers. When 16-bit
 sources were to keep their depth (August 2026), a new type was introduced. Its module
 records why: with bare bytes, every `i * 4` and `chunks_exact(4)` would keep compiling and
-read the wrong pixel (`image-js/src/pixels.rs:23-28`).
+read the wrong pixel (`image-engine/src/pixels.rs:23-28`).
 
 ## Decision
 
@@ -28,8 +28,8 @@ Format is explicit, the GPU computes in `rgba16float`, and held pixels carry the
   sample, with no `Deref` to bytes. A reader chooses `to_rgba8()` (keeps the high byte),
   `sample16()` (widens 8-bit as `(v << 8) | v`, so 255 becomes 65535) or `raw()`.
 - A source its codec reports as 16-bit RGBA keeps its depth at decode, unless it carries a non-default EXIF orientation, in which case it is narrowed to 8 bits and flagged
-  `depth_reduced` (`image-js/src/ingest.rs:651-663`). A 16-bit PSD is narrowed to 8 bits by the PSD composite decode and flagged the same way (`image-psd/src/composite.rs:109`).
-  A source that reports a depth other than 8 bits in any other channel layout is refused with an `Unsupported` error (`image-js/src/ingest.rs:585-606`).
+  `depth_reduced` (`image-engine/src/ingest.rs:651-663`). A 16-bit PSD is narrowed to 8 bits by the PSD composite decode and flagged the same way (`image-psd/src/composite.rs:109`).
+  A source that reports a depth other than 8 bits in any other channel layout is refused with an `Unsupported` error (`image-engine/src/ingest.rs:585-606`).
 
 What the code does about the working space at the pinned commit:
 
@@ -46,23 +46,23 @@ What the code does about the working space at the pinned commit:
 - `image-core/src/format.rs:19-23`, `:108-136` — `PixelFormat`, `GPU_WORKING`, `REF_WORKING`
 - `image-codecs/src/raw.rs:89-94`, `image-codecs/src/png/mod.rs:58-66` — the format check
   at the codec boundary; the sRGB transfer a codec reports
-- `image-js/src/pixels.rs:19-35`, `:114-149` — `Pixels`, why it has no `Deref`, its views
-- `image-pipeline/src/schedule.rs:459-464`, `image-js/src/ingest.rs:30-33`, `:487-496` — the
+- `image-engine/src/pixels.rs:19-35`, `:114-149` — `Pixels`, why it has no `Deref`, its views
+- `image-pipeline/src/schedule.rs:459-464`, `image-engine/src/ingest.rs:30-33`, `:487-496` — the
   decode bridge: no premultiply, no transfer cast; the buffer declared linear
 - `image-js/src/lib.rs:2316-2347`, `:2423-2443` — the single-kernel door: alpha association,
   upload and readback at the source's depth
-- `image-js/src/layers.rs:43-64`, `:1192-1201` — straight layers, premultiplied accumulator;
+- `image-engine/src/layers.rs:43-64`, `:1192-1201` — straight layers, premultiplied accumulator;
   an edit at another depth is refused
-- `image-js/src/ingest.rs:582-607`, `:643-666` — which sources keep 16 bits
-- `image-js/src/ingest.rs:1109-1115`, `image-js/src/layers.rs:477-484`, `:1503`, `:1571` — the 8-bit lanes
+- `image-engine/src/ingest.rs:582-607`, `:643-666` — which sources keep 16 bits
+- `image-engine/src/ingest.rs:1109-1115`, `image-engine/src/layers.rs:477-484`, `:1503`, `:1571` — the 8-bit lanes
 
 ## Alternatives considered
 
 Widening the bare byte buffers in place: rejected for the reason given in Context (commit
 `775d7a6`). Widening by `v << 8` alone: rejected because white would no longer be white
-(`image-js/src/pixels.rs:134-137`). Narrowing a 16-bit edit onto an 8-bit layer: replaced
+(`image-engine/src/pixels.rs:134-137`). Narrowing a 16-bit edit onto an 8-bit layer: replaced
 by an error, "depths must match", because undo would restore tiles in another geometry
-(`image-js/src/layers.rs:1192-1197`). For alpha, commit `78278e5` names two options it did
+(`image-engine/src/layers.rs:1192-1197`). For alpha, commit `78278e5` names two options it did
 not take: premultiplying in the decode bridge, or changing the `adjust.*` kernels.
 
 ## Consequences
@@ -71,18 +71,18 @@ The declared working space and the data differ. `GPU_WORKING` says linear and
 premultiplied; kernels receive encoded values and, through Engine A, straight ones. The
 `alpha`, `transfer` and `space` fields are set but never read by production code, apart
 from whole-descriptor comparison in the codec adapters. The ingest header calls the bridge
-temporary (`image-js/src/ingest.rs:30-33`).
+temporary (`image-engine/src/ingest.rs:30-33`).
 
 The `adjust.*` kernels are written for premultiplied input: each unpremultiplies, does its math and re-premultiplies, except `adjust.exposure`, which scales the premultiplied values directly
 (`image-kernels/src/families/adjust.rs:19-25`). The adjustment chain reaches them through Engine A, whose bridge does not premultiply (`image-pipeline/src/schedule.rs:459-464`); the single-kernel
 door premultiplies at upload when the image has a pixel that is not opaque (`image-js/src/lib.rs:2336-2346`). For such an image the two paths hand the same kernel different input values.
 
 16-bit depth is carried by decode, by the single-kernel door, and by `LayerStack::edit_active` with its undo. The other paths are written for four bytes per pixel.
-`adjust_rgba8` hands the image's raw buffer to a `RawSource` declared as 8-bit RGBA and reads back through an 8-bit sink (`image-js/src/ingest.rs:1109-1115`); `RawSource::new`
+`adjust_rgba8` hands the image's raw buffer to a `RawSource` declared as 8-bit RGBA and reads back through an 8-bit sink (`image-engine/src/ingest.rs:1109-1115`); `RawSource::new`
 returns an error when the buffer length is not width × height × the declared bytes per pixel (`image-codecs/src/raw.rs:49-55`). `layers_open` (`image-js/src/lib.rs:2550`)
-hands the raw buffer to `LayerStack::from_image`, which returns an error unless the buffer is four bytes per pixel (`image-js/src/layers.rs:477-484`); `from_image_px`, which
-accepts either depth, has no caller outside tests. The multi-layer fold converts each layer with `rgba8_to_f16` and returns `f16_to_rgba8` (`image-js/src/layers.rs:1503`,
-`:1571`). PSD save-back is 8-bit RGB (`image-js/src/saveback.rs:34-36`). A 16-bit source also skips the display colour transform (`image-js/src/ingest.rs:643-666`).
+hands the raw buffer to `LayerStack::from_image`, which returns an error unless the buffer is four bytes per pixel (`image-engine/src/layers.rs:477-484`); `from_image_px`, which
+accepts either depth, has no caller outside tests. The multi-layer fold converts each layer with `rgba8_to_f16` and returns `f16_to_rgba8` (`image-engine/src/layers.rs:1503`,
+`:1571`). PSD save-back is 8-bit RGB (`image-engine/src/saveback.rs:34-36`). A 16-bit source also skips the display colour transform (`image-engine/src/ingest.rs:643-666`).
 
 ## Related
 

@@ -164,10 +164,10 @@ What stays, and why:
   `conv.gaussian_h` / `_v` WGSL, radius capped at 24, exponent times `1 / 2σ²`. The renderer's
   image filter stack and image-js's masked region filter use them. Their weights differ from
   `gaussian_kernel`'s in the last bit, so the two kernels are not merged.
-- **image-js `refine.rs` `gaussian`** (Refine Edge's alpha): f32, clamped, the weights divided
+- **image-engine `refine.rs` `gaussian`** (Refine Edge's alpha): f32, clamped, the weights divided
   out after the sum instead of normalised first. Moving it onto either kernel changes its output
   in the last bits; it has no golden of its own to state such a change against.
-- **image-js `psd_vector_mask.rs` large-σ feather**: three box passes over an f32 running sum,
+- **image-engine `psd_vector_mask.rs` large-σ feather**: three box passes over an f32 running sum,
   zero beyond the canvas, box widths solved in f64. The `u8` integer box differs; the small-σ
   branch already goes through the selection feather above.
 - **image-kernels `style::blur`** is the CPU reference twin of the layer-style `style.blur_*`

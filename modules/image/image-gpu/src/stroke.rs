@@ -112,8 +112,7 @@ use image_kernels::families::conv::{
 use image_kernels::families::gen::{GenSolidParams, GEN_SOLID};
 use image_kernels::KernelDef;
 
-use crate::resident::{GpuBatch, Resident, TexFormat};
-use crate::{GpuContext, GpuError};
+use crate::{GpuBatch, GpuContext, GpuError, Resident, TexFormat};
 
 /// What a stroke deposits.
 ///
@@ -276,7 +275,7 @@ pub fn window_is_opaque(f16_bytes: &[u8]) -> bool {
 }
 
 /// Premultiply a straight RGBA colour — the `gen.*` family's param
-/// contract (the same rule `image_js::fill` applies to gradient stops).
+/// contract (the same rule `image_engine::fill` applies to gradient stops).
 fn premul(c: [f32; 4]) -> [f32; 4] {
     let a = c[3].clamp(0.0, 1.0);
     [c[0] * a, c[1] * a, c[2] * a, a]

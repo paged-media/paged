@@ -1,8 +1,8 @@
 # ADR 475 — The image workspace: guides, count, notes and slices in the stack; rulers, guides and grid are the host's
 
 - **Status:** Accepted, 2026-10-28.
-- **Scope:** `image-js/src/workspace.rs`, `image-js/src/layers/workspace_ops.rs`,
-  `image-js/src/layers_persist.rs`, `image-js/src/lib.rs` (the workspace doors),
+- **Scope:** `image-engine/src/workspace.rs`, `image-engine/src/layers/workspace_ops.rs`,
+  `image-engine/src/layers_persist.rs`, `image-js/src/lib.rs` (the workspace doors),
   `engine/core/crates/paged-psd/src/model/resources.rs` (resource 1032),
   `glue/src/workspace*.ts`, `glue/src/panels/sections/workspace-section.tsx`.
   Contract: extensions ADR 340 (the workspace and readout lanes). Plan WP5.12 (I-69).

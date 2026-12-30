@@ -41,22 +41,22 @@ reported as an error.
   helper module and the scalar twin exist only under that feature
 - `image-js/src/lib.rs:158-176`, `image-js/src/lib.rs:500-505` — `init_gpu` rejects without
   WebGPU; the adjust runner errors without a device
-- `image-js/src/layers.rs:1393-1399` — the layer composite refuses instead of blending on
+- `image-engine/src/layers.rs:1393-1399` — the layer composite refuses instead of blending on
   the CPU
 - `.github/workflows/ci.yml:78-88` — the guard on the wasm32 dependency tree
-- `image-js/src/ingest.rs:1123-1133`, `image-js/src/mip.rs:27-32`,
-  `image-js/src/heal.rs:56-66`, `image-js/src/lib.rs:1631-1639` — four CPU pixel passes,
+- `image-engine/src/ingest.rs:1123-1133`, `image-engine/src/mip.rs:27-32`,
+  `image-engine/src/heal.rs:56-66`, `image-js/src/lib.rs:1631-1639` — four CPU pixel passes,
   each with its stated reason
 - `CLAUDE.md:64-70` — the rule, and the work it names as staying on the CPU
 
 ## Alternatives considered
 
 A CPU fallback for kernels is named and refused where it would have been used: the ingest
-module says "(an absent adapter is an honest error)" (`image-js/src/ingest.rs:29`).
+module says "(an absent adapter is an honest error)" (`image-engine/src/ingest.rs:29`).
 
 For the healing brush the opposite choice was weighed. A GPU version of the Jacobi
 iteration would need one dispatch per sweep, "hundreds of round-trips per dab"
-(`image-js/src/heal.rs:60`), so the solve stays on the CPU and its result is applied by the
+(`image-engine/src/heal.rs:60`), so the solve stays on the CPU and its result is applied by the
 registered kernel `math.add`.
 
 ## Consequences
@@ -73,7 +73,7 @@ type or a test. The CI guard looks for two crate names in a dependency tree; it 
 detect a CPU pixel loop written into a production crate.
 
 Three CPU passes are described in the code as interim: the curves stage, the reductions in `image-gpu/src/reduce.rs` and the mip
-pyramid each name a GPU version as future work. The curves comment, "no GPU LUT kernel exists yet" (`image-js/src/ingest.rs:1124`),
+pyramid each name a GPU version as future work. The curves comment, "no GPU LUT kernel exists yet" (`image-engine/src/ingest.rs:1124`),
 is out of date: a table kernel, `adjust.lut1d`, is registered (`image-kernels/src/families/adjust.rs:1602-1614`), but nothing in
 `image-js` dispatches it and the adjustment chain still applies the curve with a CPU lookup.
 

@@ -6,7 +6,7 @@
 - **Scope:** `paged-psd`'s `smart_object.rs` (placed-layer records, linked files, smart
   filters, the filter-effects cache) and `AdditionalLayerInfo::payload` / `opaque`;
   `paged-resample`'s `warp_projective_rgba8`; `paged-warp` (the homography, taken unchanged
-  from WP4.1's branch); `image-js`'s `smart.rs`, `layers/smart_ops.rs`, the `SmartSource`
+  from WP4.1's branch); `image-engine`'s `smart.rs`, `layers/smart_ops.rs`, the `SmartSource`
   model, the canvas ops' smart-object paths, `psd_write_smart.rs`, `layers_persist.rs`
   (manifest version 7) and the `wasm/smart_doors.rs` doors; the bundle's `smart-engine.ts`,
   `smart-session.ts`, the Smart object section and Transform dialog, Layer ▸ Smart objects ▸ …,

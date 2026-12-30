@@ -26,8 +26,8 @@ use image_core::{
     AlphaMode, ChannelLayout, ColorSpaceRef, NamedSpace, PixelFormat, Region, SampleDepth,
     TileSliceRef, Transfer, TransferCurve,
 };
+use image_engine::ingest::{adjust_rgba8, decode_rgba8, AdjustParams, IngestError};
 use image_gpu::GpuContext;
-use image_js::ingest::{adjust_rgba8, decode_rgba8, AdjustParams, IngestError};
 use std::sync::Arc;
 
 const PNG_FMT: PixelFormat = PixelFormat {
@@ -191,11 +191,13 @@ fn image_editor_resource_tile_window_cuts_and_clamps() {
     // window clamps to the extent; a fully-outside window returns empty.
     let (w, h) = (8u32, 6u32);
     let pixels = test_pixels(w, h);
-    let img = image_js::ingest::DecodedImage {
+    let img = image_engine::ingest::DecodedImage {
         width: w,
         height: h,
-        rgba: image_js::pixels::Pixels::from_rgba8(Arc::from(pixels.clone().into_boxed_slice())),
-        display: image_js::display::DisplayTreatment::AssumedSrgb,
+        rgba: image_engine::pixels::Pixels::from_rgba8(Arc::from(
+            pixels.clone().into_boxed_slice(),
+        )),
+        display: image_engine::display::DisplayTreatment::AssumedSrgb,
         depth_reduced: false,
     };
 
@@ -389,8 +391,8 @@ fn image_editor_ingest_cmyk_jpeg_decodes_instead_of_rejecting() {
 // math is right — that is the conformance family's parity job.
 
 /// A 2×1 mid-grey/blue pair with an alpha channel, as an engine image.
-fn ext_image() -> image_js::ingest::DecodedImage {
-    image_js::ingest::DecodedImage::from_rgba8(2, 1, vec![128, 128, 128, 255, 40, 90, 200, 255])
+fn ext_image() -> image_engine::ingest::DecodedImage {
+    image_engine::ingest::DecodedImage::from_rgba8(2, 1, vec![128, 128, 128, 255, 40, 90, 200, 255])
         .expect("valid rgba8")
 }
 
@@ -402,7 +404,7 @@ fn image_editor_adjust_extended_block_decodes_onto_the_params() {
     p.apply_extended(&[]).expect("empty ext is identity");
     assert!(p.is_identity(), "an EMPTY block leaves every stage neutral");
 
-    let mut ext = vec![0.0f32; image_js::ingest::ADJUST_EXT_LEN];
+    let mut ext = vec![0.0f32; image_engine::ingest::ADJUST_EXT_LEN];
     // Neutral defaults for the fields whose identity is not 0.
     ext[26] = 1.0; // channel mixer r.r
     ext[31] = 1.0; // g.g
@@ -467,7 +469,7 @@ fn image_editor_adjust_black_white_runs_through_the_chain_on_gpu() {
     };
     let img = ext_image();
     let params = AdjustParams {
-        black_white: image_js::ingest::BlackWhiteParams {
+        black_white: image_engine::ingest::BlackWhiteParams {
             enabled: true,
             ..Default::default()
         },
@@ -521,13 +523,13 @@ fn image_editor_generate_gradient_fills_through_the_selection() {
     let cov = Arc::new(
         image_gpu::SelectionCoverage::from_data(2, 1, vec![255, 0]).expect("2 px coverage"),
     );
-    let spec = image_js::fill::FillSpec::Gradient {
-        kind: image_js::fill::GradientKind::Linear,
+    let spec = image_engine::fill::FillSpec::Gradient {
+        kind: image_engine::fill::GradientKind::Linear,
         c0: [1.0, 0.0, 0.0, 1.0],
         c1: [1.0, 0.0, 0.0, 1.0], // both stops red ⇒ a flat fill, easy to assert
     };
-    let out =
-        pollster::block_on(image_js::fill::fill_rgba8(ctx, &img, &spec, Some(cov))).expect("fill");
+    let out = pollster::block_on(image_engine::fill::fill_rgba8(ctx, &img, &spec, Some(cov)))
+        .expect("fill");
     assert_eq!(out.len(), img.rgba.len());
     assert!(
         out[0] > 250 && out[1] < 5 && out[2] < 5,
@@ -554,13 +556,13 @@ fn image_editor_generate_noise_fills_the_whole_image_without_a_selection() {
     };
     // 8×8 so the hash has room to vary.
     let img =
-        image_js::ingest::DecodedImage::from_rgba8(8, 8, vec![0u8; 8 * 8 * 4]).expect("valid");
-    let spec = image_js::fill::FillSpec::Noise {
+        image_engine::ingest::DecodedImage::from_rgba8(8, 8, vec![0u8; 8 * 8 * 4]).expect("valid");
+    let spec = image_engine::fill::FillSpec::Noise {
         amount: 1.0,
         seed: 7,
     };
-    let out =
-        pollster::block_on(image_js::fill::fill_rgba8(ctx, &img, &spec, None)).expect("noise fill");
+    let out = pollster::block_on(image_engine::fill::fill_rgba8(ctx, &img, &spec, None))
+        .expect("noise fill");
     let distinct: std::collections::BTreeSet<u8> =
         out.as_chunks::<4>().0.iter().map(|p| p[0]).collect();
     assert!(
@@ -570,7 +572,7 @@ fn image_editor_generate_noise_fills_the_whole_image_without_a_selection() {
     );
     // Determinism: the same (seed, amount) yields the same field.
     let again =
-        pollster::block_on(image_js::fill::fill_rgba8(ctx, &img, &spec, None)).expect("repeat");
+        pollster::block_on(image_engine::fill::fill_rgba8(ctx, &img, &spec, None)).expect("repeat");
     assert_eq!(out, again, "same seed ⇒ same noise");
 }
 
@@ -590,15 +592,16 @@ fn image_editor_generate_fill_composites_through_the_premultiply_bracket() {
     };
     // Backdrop: HALF-TRANSPARENT red (straight (1, 0, 0, 128/255)).
     let img =
-        image_js::ingest::DecodedImage::from_rgba8(1, 1, vec![255, 0, 0, 128]).expect("valid");
+        image_engine::ingest::DecodedImage::from_rgba8(1, 1, vec![255, 0, 0, 128]).expect("valid");
     // Fill: a flat (both stops equal) HALF-TRANSPARENT blue, so the
     // generated field does not simply cover the backdrop.
-    let spec = image_js::fill::FillSpec::Gradient {
-        kind: image_js::fill::GradientKind::Linear,
+    let spec = image_engine::fill::FillSpec::Gradient {
+        kind: image_engine::fill::GradientKind::Linear,
         c0: [0.0, 0.0, 1.0, 0.5],
         c1: [0.0, 0.0, 1.0, 0.5],
     };
-    let out = pollster::block_on(image_js::fill::fill_rgba8(ctx, &img, &spec, None)).expect("fill");
+    let out =
+        pollster::block_on(image_engine::fill::fill_rgba8(ctx, &img, &spec, None)).expect("fill");
 
     // Source-over of s = (0,0,1) @ 0.5 onto b = (1,0,0) @ 128/255:
     //   αo = αs + αb(1 − αs)               = 0.5 + 0.50196·0.5 = 0.75098
@@ -630,13 +633,14 @@ fn image_editor_generate_fill_leaves_an_opaque_backdrop_on_the_fast_path() {
         return;
     };
     let img =
-        image_js::ingest::DecodedImage::from_rgba8(1, 1, vec![255, 0, 0, 255]).expect("valid");
-    let spec = image_js::fill::FillSpec::Gradient {
-        kind: image_js::fill::GradientKind::Linear,
+        image_engine::ingest::DecodedImage::from_rgba8(1, 1, vec![255, 0, 0, 255]).expect("valid");
+    let spec = image_engine::fill::FillSpec::Gradient {
+        kind: image_engine::fill::GradientKind::Linear,
         c0: [0.0, 0.0, 1.0, 1.0],
         c1: [0.0, 0.0, 1.0, 1.0],
     };
-    let out = pollster::block_on(image_js::fill::fill_rgba8(ctx, &img, &spec, None)).expect("fill");
+    let out =
+        pollster::block_on(image_engine::fill::fill_rgba8(ctx, &img, &spec, None)).expect("fill");
     for (i, (&got, &want)) in out.iter().zip([0u8, 0, 255, 255].iter()).enumerate() {
         assert!(
             (got as i32 - want as i32).abs() <= 2,
@@ -657,14 +661,14 @@ fn image_editor_crop_straighten_at_zero_degrees_needs_no_gpu_and_never_resamples
     // byte equality with a device present for the signature, so compare
     // against the windowing function directly — the door's own
     // short-circuit is asserted in the wasm layer.)
-    let img = image_js::ingest::DecodedImage::from_rgba8(4, 2, (0..32u8).collect::<Vec<u8>>())
+    let img = image_engine::ingest::DecodedImage::from_rgba8(4, 2, (0..32u8).collect::<Vec<u8>>())
         .expect("valid");
-    let cut = image_js::ingest::crop_rgba8(&img, 1, 0, 2, 2).expect("crop");
+    let cut = image_engine::ingest::crop_rgba8(&img, 1, 0, 2, 2).expect("crop");
     let Some(ctx) = device() else {
         println!("SKIP: no GPU adapter (0° path is pure CPU windowing anyway)");
         return;
     };
-    let straight = pollster::block_on(image_js::ingest::straighten_crop_rgba8(
+    let straight = pollster::block_on(image_engine::ingest::straighten_crop_rgba8(
         ctx, &img, 1, 0, 2, 2, 0.0,
     ))
     .expect("0° straighten");
@@ -691,8 +695,8 @@ fn image_editor_crop_straighten_180_degrees_reverses_the_full_frame() {
         px[i * 4 + 2] = 20;
         px[i * 4 + 3] = 255;
     }
-    let img = image_js::ingest::DecodedImage::from_rgba8(4, 2, px.clone()).expect("valid");
-    let out = pollster::block_on(image_js::ingest::straighten_crop_rgba8(
+    let img = image_engine::ingest::DecodedImage::from_rgba8(4, 2, px.clone()).expect("valid");
+    let out = pollster::block_on(image_engine::ingest::straighten_crop_rgba8(
         ctx, &img, 0, 0, 4, 2, 180.0,
     ))
     .expect("180° straighten");
@@ -716,9 +720,9 @@ fn image_editor_crop_straighten_small_angle_keeps_a_flat_field_flat() {
     // A uniform field is rotation-invariant: any angle, with clamp-to-edge,
     // must reproduce the same colour everywhere (this catches a broken
     // tap/clamp that would pull in transparent-black).
-    let img =
-        image_js::ingest::DecodedImage::from_rgba8(16, 16, vec![77u8; 16 * 16 * 4]).expect("valid");
-    let out = pollster::block_on(image_js::ingest::straighten_crop_rgba8(
+    let img = image_engine::ingest::DecodedImage::from_rgba8(16, 16, vec![77u8; 16 * 16 * 4])
+        .expect("valid");
+    let out = pollster::block_on(image_engine::ingest::straighten_crop_rgba8(
         ctx, &img, 2, 2, 12, 12, 7.5,
     ))
     .expect("7.5° straighten");
@@ -735,10 +739,10 @@ fn image_editor_crop_straighten_small_angle_keeps_a_flat_field_flat() {
 // ramp's direction and extent (FillSpec::GradientLine).
 #[test]
 fn image_editor_gradient_tool_follows_the_dragged_line() {
-    use image_js::fill::{FillSpec, GradientKind};
+    use image_engine::fill::{FillSpec, GradientKind};
     let Some(ctx) = device() else { return };
     let (w, h) = (32u32, 4u32);
-    let img = image_js::ingest::DecodedImage::from_rgba8(w, h, vec![128; (w * h * 4) as usize])
+    let img = image_engine::ingest::DecodedImage::from_rgba8(w, h, vec![128; (w * h * 4) as usize])
         .expect("img");
     let run = |from: (f32, f32), to: (f32, f32)| {
         let spec = FillSpec::GradientLine {
@@ -748,7 +752,7 @@ fn image_editor_gradient_tool_follows_the_dragged_line() {
             from,
             to,
         };
-        pollster::block_on(image_js::fill::fill_rgba8(ctx, &img, &spec, None)).expect("fill")
+        pollster::block_on(image_engine::fill::fill_rgba8(ctx, &img, &spec, None)).expect("fill")
     };
     let red = |px: &[u8], x: u32| px[((h / 2 * w + x) * 4) as usize];
     let ltr = run((0.0, 2.0), (32.0, 2.0));

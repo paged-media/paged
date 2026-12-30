@@ -242,7 +242,7 @@ pub(crate) fn rgba8_to_f16(rgba: &[u8]) -> Vec<u8> {
 
 /// rgba16float → straight RGBA8 (clamped + rounded, the resize lane's
 /// downconvert). Shared with the straighten lane.
-pub(crate) fn f16_to_rgba8(bytes: &[u8]) -> Vec<u8> {
+pub fn f16_to_rgba8(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len() / 2);
     for pair in bytes.as_chunks::<2>().0 {
         let v = f16::from_le_bytes([pair[0], pair[1]]).to_f32();
@@ -258,13 +258,9 @@ pub(crate) fn f16_to_rgba8(bytes: &[u8]) -> Vec<u8> {
 /// computes in f32 and stores rgba16float; the loss was entirely in the
 /// readback, which rounded to a byte after every single operation. A
 /// chain of N adjustments quantised N times.
-// Only the wasm realm's kernel doors read this back; on a host build
-// it has no caller and -D warnings turns that into an error. Gate
-// rather than #[allow(dead_code)], which would hide a real orphaning.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn f16_to_rgba16(bytes: &[u8]) -> Vec<u16> {
+pub fn f16_to_rgba16(bytes: &[u8]) -> Vec<u16> {
     let mut out = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2) {
+    for pair in bytes.as_chunks::<2>().0 {
         let v = f16::from_le_bytes([pair[0], pair[1]]).to_f32();
         out.push((v.clamp(0.0, 1.0) * 65535.0).round() as u16);
     }
@@ -272,8 +268,7 @@ pub(crate) fn f16_to_rgba16(bytes: &[u8]) -> Vec<u16> {
 }
 
 /// The 16-bit twin of [`f16_to_rgba8_unpremul`].
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn f16_to_rgba16_unpremul(bytes: &[u8]) -> Vec<u16> {
+pub fn f16_to_rgba16_unpremul(bytes: &[u8]) -> Vec<u16> {
     let mut out = Vec::with_capacity(bytes.len() / 2);
     for px in bytes.as_chunks::<8>().0 {
         let v = |i: usize| f16::from_le_bytes([px[i * 2], px[i * 2 + 1]]).to_f32();
@@ -295,7 +290,7 @@ pub(crate) fn f16_to_rgba16_unpremul(bytes: &[u8]) -> Vec<u16> {
 /// defensible as another, so pick the one that cannot produce a fringe.
 // Read back by the wasm realm's kernel doors and by a type layer's
 // warp (`layers::type_layer`), which runs on host builds too.
-pub(crate) fn f16_to_rgba8_unpremul(bytes: &[u8]) -> Vec<u8> {
+pub fn f16_to_rgba8_unpremul(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len() / 2);
     for px in bytes.as_chunks::<8>().0 {
         let v = |i: usize| f16::from_le_bytes([px[i * 2], px[i * 2 + 1]]).to_f32();

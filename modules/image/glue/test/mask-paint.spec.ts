@@ -18,7 +18,7 @@
 //
 // What is NOT here: a painted mask. A stroke is a WGSL dispatch and Node
 // has no GPU, so the stroke-into-mask proofs (eraser reveals, preview ==
-// commit, one undo restores) live in Rust (image-js/src/layers.rs,
+// commit, one undo restores) live in Rust (image-engine/src/layers.rs,
 // `…__feat__image_editor_mask_painting`).
 
 import { describe, expect, it } from "bun:test";

@@ -38,7 +38,7 @@
 //!    max).
 //!
 //! CMYK documents: the plates go through `layer_plates_rgba8_via` with
-//! the shipping ink transform (`image_js::ingest::psd_ink_transform`, the
+//! the shipping ink transform (`image_engine::ingest::psd_ink_transform`, the
 //! file's embedded profile), and `theirs` is Photoshop's merged CMYK
 //! composite converted by THAT SAME transform — so the comparison is
 //! ours-vs-Photoshop in one space and does not charge the CMM (measured
@@ -81,7 +81,7 @@ use image_conformance::psd_corpus::{
     classify, compare_rgba8, corpus_root, merged_data, psds_by_magic, CompositeDiff, Features,
     MergedData, Reference,
 };
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::PsdFile;
 
 /// The committed ledger may never record fewer compared files than
@@ -198,9 +198,9 @@ fn evaluate(bytes: &[u8], ctx: &image_gpu::GpuContext) -> Result<Row, String> {
         },
         smart: None,
         cmyk_gate: None,
-        opens: match image_js::ingest::decode_rgba8(bytes) {
+        opens: match image_engine::ingest::decode_rgba8(bytes) {
             Ok(img) => {
-                use image_js::display::DisplayTreatment as D;
+                use image_engine::display::DisplayTreatment as D;
                 match img.display {
                     D::Managed => "managed",
                     D::ProfileKept => "profile-kept",
@@ -225,7 +225,7 @@ fn evaluate(bytes: &[u8], ctx: &image_gpu::GpuContext) -> Result<Row, String> {
     // RGB and the comparison is ours-vs-Photoshop in one space — the CMM
     // is not on trial here, only the layer decode and the blend space.
     let cmyk = psd.header.color_mode == image_psd::model::ColorMode::Cmyk;
-    let ink = image_js::ingest::psd_ink_transform(&psd);
+    let ink = image_engine::ingest::psd_ink_transform(&psd);
     let convert = |c: &[u8]| ink.to_rgba8(c);
     let import = match if cmyk {
         psd.layer_plates_rgba8_via(&convert)
@@ -261,7 +261,7 @@ fn evaluate(bytes: &[u8], ctx: &image_gpu::GpuContext) -> Result<Row, String> {
     };
     // The shipping gate: every smart object's stored render must agree
     // with the composite inside its own footprint.
-    let checked = image_js::layers::smart_render_agreement(&import, &ours, &theirs);
+    let checked = image_engine::layers::smart_render_agreement(&import, &ours, &theirs);
     if !checked.is_empty() {
         for a in &checked {
             println!(
@@ -275,20 +275,20 @@ fn evaluate(bytes: &[u8], ctx: &image_gpu::GpuContext) -> Result<Row, String> {
             checked.iter().map(|a| a.mean).fold(0.0, f64::max),
         ));
     }
-    if let Err(e) = image_js::layers::smart_renders_agree(&import, &ours, &theirs) {
+    if let Err(e) = image_engine::layers::smart_renders_agree(&import, &ours, &theirs) {
         row.reason = Some(categorize(&e.to_string()));
         return Ok(row);
     }
     // The CMYK gate the shipping door applies: the RGB blend of the
     // converted plates must agree with the converted composite.
     if cmyk {
-        let a = image_js::layers::cmyk_flatten_agreement(&ours, &theirs);
+        let a = image_engine::layers::cmyk_flatten_agreement(&ours, &theirs);
         println!(
             "    cmyk gate: {:.2}% off, mean {:.2}, max {}",
             a.pct_off, a.mean, a.max
         );
         row.cmyk_gate = Some((a.pct_off, a.mean, a.max));
-        if let Err(e) = image_js::layers::cmyk_flatten_agrees(&ours, &theirs) {
+        if let Err(e) = image_engine::layers::cmyk_flatten_agrees(&ours, &theirs) {
             row.reason = Some(categorize(&e.to_string()));
             return Ok(row);
         }
@@ -305,7 +305,7 @@ fn evaluate(bytes: &[u8], ctx: &image_gpu::GpuContext) -> Result<Row, String> {
 /// Photoshop's merged composite as straight RGBA8: decoded for RGB and
 /// Grayscale; for CMYK the ink through `ink` — the same transform the
 /// plates took.
-fn merged_rgba8(psd: &PsdFile, ink: &image_js::cmyk::InkTransform) -> Result<Vec<u8>, String> {
+fn merged_rgba8(psd: &PsdFile, ink: &image_engine::cmyk::InkTransform) -> Result<Vec<u8>, String> {
     if psd.header.color_mode == image_psd::model::ColorMode::Cmyk {
         let c = psd.composite_cmyk8().map_err(|e| e.to_string())?;
         let mut rgba = ink.to_rgba8(&c.cmyk);

@@ -30,7 +30,7 @@
 
 use image_kernels::abi;
 
-use crate::resident::{check_texels, TexFormat};
+use crate::types::{check_texels, TexFormat};
 use crate::{GpuContext, GpuError, KernelPipeline, TileInput};
 
 const BYTES_PER_PIXEL: u32 = 8; // rgba16float

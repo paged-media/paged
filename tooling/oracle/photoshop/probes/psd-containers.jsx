@@ -3,7 +3,7 @@
 // `Lr16` document block), a PSB (the widened length fields), a CMYK
 // layered document and an EMBEDDED smart object (`PlLd`/`SoLd`, the
 // source in `lnk2`). paged-psd's writer is held to these layouts
-// (image-js tests/it/psd_write.rs, image-conformance tests/it/
+// (image-engine tests/it/psd_write.rs, image-conformance tests/it/
 // psd_write_photoshop.rs). A LINKED smart object is not recorded: its
 // `lnkE` block stores the absolute path of the linked file, a temporary
 // path of the recording machine.

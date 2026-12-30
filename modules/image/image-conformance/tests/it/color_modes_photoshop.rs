@@ -40,9 +40,9 @@
 use std::path::PathBuf;
 
 use image_core::SampleDepth;
-use image_js::color_mode::{DocMode, StoredToSrgb};
-use image_js::layers::LayerStack;
-use image_js::pixels::Pixels;
+use image_engine::color_mode::{DocMode, StoredToSrgb};
+use image_engine::layers::LayerStack;
+use image_engine::pixels::Pixels;
 use image_psd::PsdFile;
 use zune_core::bytestream::ZCursor;
 use zune_core::result::DecodingResult;
@@ -375,13 +375,13 @@ fn indexed_documents_decode_and_map_to_the_nearest_colour_as_photoshop_does__fea
     let file = psd("indexed-web");
     let pal = file.indexed_palette().expect("table");
     assert_eq!(pal.count, Some(216), "the Web palette");
-    let web = image_js::color_mode::web_palette();
+    let web = image_engine::color_mode::web_palette();
     let c = file.composite_samples().expect("indices");
     let mut differ = 0usize;
     let mut worst = 0i32;
     for (i, &rgb) in sweep.iter().enumerate() {
         let theirs = pal.colours[(c.samples[i] * 255.0).round() as usize];
-        let ours = web[image_js::color_mode::nearest_index(&web, rgb)];
+        let ours = web[image_engine::color_mode::nearest_index(&web, rgb)];
         if ours != theirs {
             differ += 1;
             worst = worst.max(
@@ -400,7 +400,7 @@ fn indexed_documents_decode_and_map_to_the_nearest_colour_as_photoshop_does__fea
     assert!(worst <= 51, "one Web step at most: {worst}");
     for id in ["indexed-web", "indexed-exact"] {
         let file = psd(id);
-        let img = image_js::ingest::decode_rgba8(
+        let img = image_engine::ingest::decode_rgba8(
             &std::fs::read(dir().join(format!("color-modes/{id}.psd"))).expect("psd"),
         )
         .expect("decodes");
@@ -414,8 +414,8 @@ fn indexed_documents_decode_and_map_to_the_nearest_colour_as_photoshop_does__fea
         println!("{id}: decode vs Photoshop's render, max {worst} levels");
         assert!(worst <= 1, "{id}: {worst}");
         assert_eq!(
-            image_js::color_mode::DocMode::of_psd(&file).map(|m| m.mode),
-            Some(image_js::color_mode::ColorMode::Indexed)
+            image_engine::color_mode::DocMode::of_psd(&file).map(|m| m.mode),
+            Some(image_engine::color_mode::ColorMode::Indexed)
         );
     }
 }
@@ -426,7 +426,7 @@ fn indexed_documents_decode_and_map_to_the_nearest_colour_as_photoshop_does__fea
 #[test]
 fn multichannel_channels_are_the_rgb_values__feat__image_io_depth_color_modes() {
     let file = psd("multichannel-8");
-    let mode = image_js::color_mode::DocMode::of_psd(&file).expect("multichannel");
+    let mode = image_engine::color_mode::DocMode::of_psd(&file).expect("multichannel");
     let spots = mode
         .table
         .as_ref()
@@ -450,7 +450,7 @@ fn multichannel_channels_are_the_rgb_values__feat__image_io_depth_color_modes() 
         .max()
         .unwrap();
     assert!(worst <= 1, "{worst}");
-    let img = image_js::ingest::decode_rgba8(
+    let img = image_engine::ingest::decode_rgba8(
         &std::fs::read(dir().join("color-modes/multichannel-8.psd")).expect("psd"),
     )
     .expect("decodes");
@@ -468,7 +468,7 @@ fn multichannel_channels_are_the_rgb_values__feat__image_io_depth_color_modes() 
 /// Indexed (Web palette) and as Multichannel. Each with our composite
 /// (the CPU fold, deterministic).
 fn saved_cases() -> Vec<(&'static str, Vec<u8>, Pixels)> {
-    use image_js::color_mode::{web_palette, ColorMode as M};
+    use image_engine::color_mode::{web_palette, ColorMode as M};
     let base = || {
         let file = PsdFile::parse(
             &std::fs::read(dir().join("adjustment-layers-ext/vibrance.psd")).expect("fixture"),
@@ -506,7 +506,7 @@ fn saved_cases() -> Vec<(&'static str, Vec<u8>, Pixels)> {
     let write = |file: &PsdFile, s: &LayerStack| -> (Vec<u8>, Pixels) {
         let composite = pollster::block_on(s.composite_px(None, None)).expect("fold");
         let mut out = file.clone();
-        image_js::psd_write::psd_write_stack_px(&mut out, s, &composite).expect("save");
+        image_engine::psd_write::psd_write_stack_px(&mut out, s, &composite).expect("save");
         (out.write().expect("bytes"), composite)
     };
     let mut cases = Vec::new();

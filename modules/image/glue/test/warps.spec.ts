@@ -8,7 +8,7 @@
 // preview declines honestly; the canvas still edits the dialog's values
 // (Puppet Warp's pins, Liquify's strokes, Warp's mesh), which is what is
 // asserted here. What the kernels compute is proved in Rust
-// (image-conformance `family_warp.rs`, image-js `warps.rs`).
+// (image-conformance `family_warp.rs`, image-engine `warps.rs`).
 
 import { describe, expect, it } from "bun:test";
 

@@ -9,7 +9,7 @@
 // these specs are what stops it becoming dead code again.
 //
 // WHAT IS PROVEN WHERE. Parsing bytes → JSON is Rust's half
-// (`image-js/src/brushes.rs`, 11 tests, including one that pins the wire
+// (`image-engine/src/brushes.rs`, 11 tests, including one that pins the wire
 // string BYTE FOR BYTE). This file covers the half that lives in glue:
 // the JSON→brush-parameter mapping, what it refuses to apply, and what
 // the panel says about it. The wire literal below is the SAME string
@@ -34,7 +34,7 @@ import {
 import { abrBytes } from "./fixtures/abr";
 
 /** The exact wire `render_json` produces for one computed preset. Pinned
- *  identically in `image-js/src/brushes.rs`
+ *  identically in `image-engine/src/brushes.rs`
  *  (`…the_wire_shape_is_pinned_on_both_sides`) — change one, the other
  *  fails and says so. */
 const ONE_PRESET_WIRE =

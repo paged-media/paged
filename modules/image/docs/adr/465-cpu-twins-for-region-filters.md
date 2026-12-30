@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-10-23. An exception to [ADR 450](450-gpu-only-kernels.md), which it amends.
   Amended 2026-10-23: a mask given as data (below); the same day, fill rules and polygon ops,
   and the selection of a frame that is not the open image.
-- **Scope:** `image-kernels` (feature `cpu`, `src/cpu.rs`), `image-js/src/region_filter.rs` and the
+- **Scope:** `image-kernels` (feature `cpu`, `src/cpu.rs`), `image-engine/src/region_filter.rs` and the
   chain it shares with the GPU (`ingest.rs`, `adjust_stages`), the wasm export
   `filter_region_rgba8`, the object model's layer `filter` row and the typed command
   `filterRegion` (`glue/src/object-model/`), `image-conformance/tests/it/cpu_twins.rs`, and the
@@ -66,8 +66,8 @@ where no GPU device exists.
 - `image-kernels/Cargo.toml` — the `cpu` feature beside `reference`; `image-kernels/src/lib.rs`,
   `src/family.rs`, `src/reference_prelude.rs` — what each feature compiles
 - `image-kernels/src/cpu.rs` — the twins and `CPU_KERNELS`
-- `image-js/src/ingest.rs` (`AdjustStage`, `adjust_stages`, `build_adjust_chain`) — the one chain
-- `image-js/src/region_filter.rs` — the CPU path and the GPU path over a region
+- `image-engine/src/ingest.rs` (`AdjustStage`, `adjust_stages`, `build_adjust_chain`) — the one chain
+- `image-engine/src/region_filter.rs` — the CPU path and the GPU path over a region
 - `image-js/src/lib.rs` (`filter_region_rgba8`) — the choice of path
 - `glue/src/object-model/image-objects.ts` (`filterRegion`), `contribute.ts` — the layer `filter`
   row and the typed command
@@ -152,10 +152,10 @@ editor's live selection:
 - **Refusals.** A polygon of fewer than three points, an alpha of the wrong size, a feather out
   of range and a mask that covers no pixel are refused with the reason.
 
-Evidence: `image-js/src/region_filter.rs` (`RegionMask`, `mask_coverage`, `filter_masked_cpu`,
+Evidence: `image-engine/src/region_filter.rs` (`RegionMask`, `mask_coverage`, `filter_masked_cpu`,
 `filter_masked_gpu`), `image-js/src/lib.rs` (`filter_region_rgba8`'s mask arguments),
 `glue/src/object-model/image-objects.ts` (`FILTER_FIELDS`, the mask and selection checks),
-`image-js/src/selection.rs` (`SessionSelection::apply_coverage`, behind `selection_set_coverage`),
+`image-engine/src/selection.rs` (`SessionSelection::apply_coverage`, behind `selection_set_coverage`),
 `glue/src/session.ts` (`liveSelection`, the kept selections, `restoreSelection`), `glue/src/object-model/image-objects.ts`
 (`coverageAt`); tests in `image-conformance/tests/it/cpu_twins.rs` (the rasteriser, the fill
 rules and ops, the CPU path under a mask, the two paths under a mask),

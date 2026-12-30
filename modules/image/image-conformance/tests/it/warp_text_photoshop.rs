@@ -33,7 +33,7 @@
 
 use std::path::PathBuf;
 
-use image_js::layers::LayerStack;
+use image_engine::layers::LayerStack;
 use image_psd::PsdFile;
 use paged_warp::envelope::{extent, mesh, Rect};
 
@@ -47,7 +47,7 @@ fn record() -> serde_json::Value {
     serde_json::from_str(&text).expect("json")
 }
 
-fn type_source(id: &str) -> image_js::layers::TypeSource {
+fn type_source(id: &str) -> image_engine::layers::TypeSource {
     let bytes = std::fs::read(fixtures().join(format!("warp-text/{id}.psd"))).expect("psd");
     let file = PsdFile::parse(&bytes).expect("parse");
     let import = file.layer_plates_rgba8().expect("plates");

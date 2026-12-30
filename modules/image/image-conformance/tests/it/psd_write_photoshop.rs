@@ -45,11 +45,11 @@ use std::sync::Arc;
 
 use image_conformance::abr_corpus::json::Json;
 use image_core::{ContentHash, Region};
-use image_js::layers::{
+use image_engine::layers::{
     AdjustmentOps as Adjustment, ColorStop, FillSource, GradientFill, LayerStack,
 };
-use image_js::pixels::Pixels;
-use image_js::saveback::psd_write_stack;
+use image_engine::pixels::Pixels;
+use image_engine::saveback::psd_write_stack;
 use image_psd::effects::{LayerStyle, Shadow, Stroke, StrokeFill};
 use image_psd::model::ColorMode;
 use image_psd::PsdFile;
@@ -64,7 +64,7 @@ fn fixture(rel: &str) -> PsdFile {
 
 fn open(file: &PsdFile) -> LayerStack {
     let import = if file.header.color_mode == ColorMode::Cmyk {
-        let ink = image_js::ingest::psd_ink_transform(file);
+        let ink = image_engine::ingest::psd_ink_transform(file);
         file.layer_plates_rgba8_via(&|c| ink.to_rgba8(c))
     } else {
         file.layer_plates_rgba8()
@@ -123,7 +123,7 @@ fn their_adjustment(file: &PsdFile) -> Adjustment {
     )
     .expect("reads")
     .expect("an adjustment layer");
-    image_js::layers::psd_adjustment(&psd)
+    image_engine::layers::psd_adjustment(&psd)
 }
 
 fn paint(stack: &mut LayerStack, index: usize, rgb: [u8; 3]) {
@@ -185,7 +185,7 @@ fn inputs() -> Vec<(String, Vec<u8>)> {
         let i = stack.add_fill_layer(
             "gradient",
             FillSource::Gradient(GradientFill {
-                style: image_js::fill::GradientKind::Linear,
+                style: image_engine::fill::GradientKind::Linear,
                 angle: 30.0,
                 scale: 100.0,
                 reverse: false,
@@ -263,40 +263,40 @@ fn inputs() -> Vec<(String, Vec<u8>)> {
 }
 
 /// The conversion cases: file name, mode, 16 bits.
-const CONVERTED: &[(&str, image_js::color_mode::ColorMode, bool)] = &[
+const CONVERTED: &[(&str, image_engine::color_mode::ColorMode, bool)] = &[
     (
         "converted-gray-8.psd",
-        image_js::color_mode::ColorMode::Gray,
+        image_engine::color_mode::ColorMode::Gray,
         false,
     ),
     (
         "converted-gray-16.psd",
-        image_js::color_mode::ColorMode::Gray,
+        image_engine::color_mode::ColorMode::Gray,
         true,
     ),
     (
         "converted-lab-8.psd",
-        image_js::color_mode::ColorMode::Lab,
+        image_engine::color_mode::ColorMode::Lab,
         false,
     ),
     (
         "converted-lab-16.psd",
-        image_js::color_mode::ColorMode::Lab,
+        image_engine::color_mode::ColorMode::Lab,
         true,
     ),
     (
         "converted-cmyk-8.psd",
-        image_js::color_mode::ColorMode::Cmyk,
+        image_engine::color_mode::ColorMode::Cmyk,
         false,
     ),
     (
         "converted-cmyk-16.psd",
-        image_js::color_mode::ColorMode::Cmyk,
+        image_engine::color_mode::ColorMode::Cmyk,
         true,
     ),
     (
         "converted-rgb-16.psd",
-        image_js::color_mode::ColorMode::Rgb,
+        image_engine::color_mode::ColorMode::Rgb,
         true,
     ),
 ];
@@ -306,10 +306,10 @@ const CONVERTED: &[(&str, image_js::color_mode::ColorMode, bool)] = &[
 /// FOGRA39, read from its CMYK document) at 8 or 16 bits.
 fn converted(
     name: &str,
-    mode: image_js::color_mode::ColorMode,
+    mode: image_engine::color_mode::ColorMode,
     sixteen: bool,
 ) -> (PsdFile, LayerStack) {
-    use image_js::color_mode::{ColorMode as M, DocMode};
+    use image_engine::color_mode::{ColorMode as M, DocMode};
     let file = fixture("adjustment-layers-ext/vibrance.psd");
     let mut stack = open_background(&file);
     let j = stack.add("painted");
@@ -560,7 +560,7 @@ fn photoshop_draws_paged_adjustment_layers_as_its_own__feat__image_psd_mutatable
 /// An 8-bit PNG's RGB samples (the probe's renders are 8-bit).
 fn read_png8(p: &std::path::Path) -> Vec<u8> {
     let bytes = std::fs::read(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-    let d = image_js::ingest::decode_rgba8(&bytes).expect("png");
+    let d = image_engine::ingest::decode_rgba8(&bytes).expect("png");
     d.rgba
         .to_rgba8()
         .chunks(4)
@@ -588,10 +588,10 @@ fn photoshop_opens_a_converted_document_in_its_new_mode__feat__image_io_depth_co
             .and_then(|v| v.get("document"))
             .expect("doc");
         let want_mode = match mode {
-            image_js::color_mode::ColorMode::Gray => "DocumentMode.GRAYSCALE",
-            image_js::color_mode::ColorMode::Lab => "DocumentMode.LAB",
-            image_js::color_mode::ColorMode::Cmyk => "DocumentMode.CMYK",
-            image_js::color_mode::ColorMode::Rgb => "DocumentMode.RGB",
+            image_engine::color_mode::ColorMode::Gray => "DocumentMode.GRAYSCALE",
+            image_engine::color_mode::ColorMode::Lab => "DocumentMode.LAB",
+            image_engine::color_mode::ColorMode::Cmyk => "DocumentMode.CMYK",
+            image_engine::color_mode::ColorMode::Rgb => "DocumentMode.RGB",
             other => unreachable!("{other:?} is not a converted case"),
         };
         assert_eq!(s(doc, "mode"), want_mode, "{name}");
@@ -615,7 +615,7 @@ fn photoshop_opens_a_converted_document_in_its_new_mode__feat__image_io_depth_co
         // A Lab document blends in L*a*b* in Photoshop and in RGB here
         // (deferred), so only the background, where nothing blends, holds
         // a Lab file's encoding; elsewhere every texel.
-        let lab_doc = *mode == image_js::color_mode::ColorMode::Lab;
+        let lab_doc = *mode == image_engine::color_mode::ColorMode::Lab;
         let painted = |i: usize| (32..96).contains(&(i % 128)) && (32..96).contains(&(i / 128));
         let mut d: Vec<f32> = ours
             .chunks(4)

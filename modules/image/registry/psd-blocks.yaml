@@ -56,7 +56,7 @@
   provenance:
     - "Adobe Photoshop File Format specification — Image Resources Section, id 1032 (Grid and guides information: version, grid cycle, guide count, per guide a 1/32-px location and a direction byte)"
   tests:
-    rust: ["engine/core/crates/paged-psd/tests/it/roundtrip.rs", "image-js/src/workspace.rs", "image-conformance/tests/it/psd_guides_photoshop.rs"]
+    rust: ["engine/core/crates/paged-psd/tests/it/roundtrip.rs", "image-engine/src/workspace.rs", "image-conformance/tests/it/psd_guides_photoshop.rs"]
     ts: ["glue/test/workspace-persist.spec.ts"]
 
 - id: image.psd.resource.opaque
@@ -70,12 +70,12 @@
 
 - id: image.psd.layer.records
   state_row: image.psd.roundtrip
-  tier: mutatable        # M0 preserved; WP5.15 (ADR 478): the layered save writes an UNEDITED imported layer as the record it read (byte for byte), an edited one as that record with only the edited fields and blocks replaced (image-js psd_write.rs), a new one built
+  tier: mutatable        # M0 preserved; WP5.15 (ADR 478): the layered save writes an UNEDITED imported layer as the record it read (byte for byte), an edited one as that record with only the edited fields and blocks replaced (image-engine psd_write.rs), a new one built
   oracle: byte_roundtrip
   provenance:
     - "Adobe Photoshop File Format specification — Layer Records"
   tests:
-    rust: ["image-psd/tests/it/roundtrip.rs", "image-conformance/tests/it/psd_fixtures.rs", "image-js/tests/it/psd_write.rs (unedited_photoshop_layers_are_written_as_read)"]
+    rust: ["image-psd/tests/it/roundtrip.rs", "image-conformance/tests/it/psd_fixtures.rs", "image-engine/tests/it/psd_write.rs (unedited_photoshop_layers_are_written_as_read)"]
 
 - id: image.psd.layer.channel-data.raw-rle
   state_row: image.psd.roundtrip
@@ -95,7 +95,7 @@
     - "Adobe Photoshop File Format specification — Channel Image Data, compression 2/3"
     - "Photoshop 27.10's 16-bit document (tooling/oracle/photoshop/probes/psd-containers.jsx, sixteen-bit): layer channels compression 3, the prediction a per-row delta of 16-bit samples [OBS]"
   tests:
-    rust: ["image-psd/tests/it/roundtrip.rs", "image-psd/tests/it/channel_decode.rs", "image-js/tests/it/psd_write.rs (a_sixteen_bit_document_is_written_at_sixteen_bits)"]
+    rust: ["image-psd/tests/it/roundtrip.rs", "image-psd/tests/it/channel_decode.rs", "image-engine/tests/it/psd_write.rs (a_sixteen_bit_document_is_written_at_sixteen_bits)"]
 
 - id: image.psd.addl.lsct
   state_row: image.psd.roundtrip
@@ -152,7 +152,7 @@
     - "Adobe Photoshop File Format specification — Layer Info (negative layer count = first alpha is merged transparency)"
     - "black-box observation, Photoshop 27.10 (tooling/oracle/photoshop/probes/cmyk-stacks.jsx): CMYK planes are stored INVERTED (255 = no ink; known-ink patches read back within 1 level); a saved alpha channel beyond the inks is not transparency; a transparent CMYK composite is matted against the paper (stored 255), the same formula as RGB; a 16-bit document's composite is written RAW [OBS]"
   tests:
-    rust: ["image-psd/tests/it/roundtrip.rs", "image-psd/tests/it/composite.rs", "image-js/tests/it/ingest.rs", "image-psd/tests/it/annual_fixture.rs", "image-conformance/tests/it/psd_cmyk_photoshop.rs"]
+    rust: ["image-psd/tests/it/roundtrip.rs", "image-psd/tests/it/composite.rs", "image-engine/tests/it/ingest.rs", "image-psd/tests/it/annual_fixture.rs", "image-conformance/tests/it/psd_cmyk_photoshop.rs"]
 
 - id: image.psd.container.psb
   state_row: image.psd.roundtrip
@@ -161,7 +161,7 @@
   provenance:
     - "Adobe Photoshop File Format specification — PSB notes (widened length fields)"
   tests:
-    rust: ["image-psd/tests/it/psb.rs", "image-conformance/tests/it/psd_fixtures.rs (psb_wide)", "image-js/tests/it/psd_write.rs (a_psb_is_written_as_a_psb)", "image-conformance/tests/it/psd_write_photoshop.rs"]
+    rust: ["image-psd/tests/it/psb.rs", "image-conformance/tests/it/psd_fixtures.rs (psb_wide)", "image-engine/tests/it/psd_write.rs (a_psb_is_written_as_a_psb)", "image-conformance/tests/it/psd_write_photoshop.rs"]
 
 - id: image.psd.mutatable
   state_row: image.psd.roundtrip
@@ -248,27 +248,27 @@
   # 25–109 levels off). Color Lookup (clrL) is neither read nor written: its
   # look is a profile Photoshop compiles; a layered save of one flattens.
   tests:
-    rust: ["image-psd/src/adjustment.rs (unit: image_psd_adjustment_every_written_kind_reads_back)", "image-conformance/tests/it/psd_adjustment_layers.rs", "image-conformance/tests/it/psd_adjustment_blocks_photoshop.rs", "image-conformance/tests/it/psd_write_photoshop.rs", "image-js/tests/it/psd_write.rs (every_adjustment_kind_round_trips_through_a_layered_psd)"]
+    rust: ["image-psd/src/adjustment.rs (unit: image_psd_adjustment_every_written_kind_reads_back)", "image-conformance/tests/it/psd_adjustment_layers.rs", "image-conformance/tests/it/psd_adjustment_blocks_photoshop.rs", "image-conformance/tests/it/psd_write_photoshop.rs", "image-engine/tests/it/psd_write.rs (every_adjustment_kind_round_trips_through_a_layered_psd)"]
 
 - id: image.psd.addl.fill
   state_row: image.psd.roundtrip
-  tier: mutatable        # SoCo (solid colour) and GdFl (gradient) READ into fill layers (image-js psd_layer_ext.rs, WP5.3) and WRITTEN through paged-psd's descriptor writer; PtFl (pattern) preserved, a new or edited pattern fill saved as its render (the document's pattern block is not written)
+  tier: mutatable        # SoCo (solid colour) and GdFl (gradient) READ into fill layers (image-engine psd_layer_ext.rs, WP5.3) and WRITTEN through paged-psd's descriptor writer; PtFl (pattern) preserved, a new or edited pattern fill saved as its render (the document's pattern block is not written)
   oracle: photoshop      # Photoshop reopens paged's fill layers as SOLIDFILL / GRADIENTFILL layers (psd_write_photoshop.rs)
   provenance:
     - "Adobe Photoshop File Formats specification — Additional Layer Information: Solid color sheet setting (SoCo), Gradient fill setting (GdFl), Pattern fill setting (PtFl), each a version-16 descriptor [PUB]"
   tests:
-    rust: ["image-js/src/psd_layer_ext.rs (unit)", "image-conformance/tests/it/psd_write_photoshop.rs"]
+    rust: ["image-engine/src/psd_layer_ext.rs (unit)", "image-conformance/tests/it/psd_write_photoshop.rs"]
 
 - id: image.psd.addl.smart-object
   state_row: image.psd.roundtrip
-  tier: mutatable        # PlLd / SoLd / SoLE READ into the smart object's placement (Trnf / nonAffineTransform), source size, warp and smart filters (filterFX), its source from the document's lnk2 / lnkD / lnk3 / lnkE (liFD embedded, liFE linked) and its filter mask from FEid (paged-psd smart_object.rs, image-js smart.rs; ADR 482). WRITTEN live: an unchanged object byte for byte; a transformed, re-filtered or re-contented one with SoLd patched (corners, size, uuid, filterFX), PlLd regenerated, a new liFD entry when its contents changed and a new FEid entry (unfiltered render + filter mask) when it has filters; an object made in paged gets both blocks and a one-layer PSB source (psd_write_smart.rs). A warp is read and kept, not drawn; a smart filter without a Photoshop counterpart rasterizes the layer on save and says so
+  tier: mutatable        # PlLd / SoLd / SoLE READ into the smart object's placement (Trnf / nonAffineTransform), source size, warp and smart filters (filterFX), its source from the document's lnk2 / lnkD / lnk3 / lnkE (liFD embedded, liFE linked) and its filter mask from FEid (paged-psd smart_object.rs, image-engine smart.rs; ADR 482). WRITTEN live: an unchanged object byte for byte; a transformed, re-filtered or re-contented one with SoLd patched (corners, size, uuid, filterFX), PlLd regenerated, a new liFD entry when its contents changed and a new FEid entry (unfiltered render + filter mask) when it has filters; an object made in paged gets both blocks and a one-layer PSB source (psd_write_smart.rs). A warp is read and kept, not drawn; a smart filter without a Photoshop counterpart rasterizes the layer on save and says so
   oracle: photoshop      # Photoshop's stored render of each of 17 recorded smart objects (transforms, filters, Edit Contents) against paged's render from the embedded source; Photoshop reopens paged's transformed, perspective, filtered, re-contented and new smart objects live (smart_objects_photoshop.rs)
   provenance:
     - "Adobe Photoshop File Formats specification — Placed Layer (PlLd), Placed Layer Data (SoLd / SoLE), Linked Layer (lnk2 / lnkE), Filter Effects (FEid / FXid), Filter Mask (FMsk) [PUB]"
     - "Photoshop 27.10's embedded smart object (tooling/oracle/photoshop/probes/psd-containers.jsx): PlLd + SoLd on the record and the file in lnk2 [OBS]; a linked one (SoLE + lnkE) was observed but not committed (lnkE holds the machine's absolute path)"
     - "Photoshop 27.10's transformed and filtered smart objects (tooling/oracle/photoshop/probes/smart-objects.jsx): Trnf and nonAffineTransform carry the same corners for an affine transform; filterFX lists the filters bottom first, each Fltr a filter descriptor (GsnB Rds, MtnB Angl + Dstn, boxblur Rds with filterID 840, HghP, Mdn , Mxm , Mnm  Rds); FEid holds per placement id the unfiltered render (channels 0–2 and max+1, RLE with 4-byte row counts) and after the entry's framed part the filter mask (rect, RLE); the liFD entry is version 8 with a child-document id, an asset time, a lock flag and a contentID descriptor after the data; a new placed layer's PSB is zero-padded to 1 MiB until its contents are saved [OBS]"
   tests:
-    rust: ["engine/core/crates/paged-psd/src/smart_object.rs (unit)", "image-js/src/smart.rs (unit)", "image-js/src/layers/smart_ops.rs (unit)", "image-js/tests/it/psd_write.rs (an_edited_smart_object_keeps_its_source_until_its_pixels_change)", "image-conformance/tests/it/smart_objects_photoshop.rs", "image-conformance/tests/it/psd_write_photoshop.rs"]
+    rust: ["engine/core/crates/paged-psd/src/smart_object.rs (unit)", "image-engine/src/smart.rs (unit)", "image-engine/src/layers/smart_ops.rs (unit)", "image-engine/tests/it/psd_write.rs (an_edited_smart_object_keeps_its_source_until_its_pixels_change)", "image-conformance/tests/it/smart_objects_photoshop.rs", "image-conformance/tests/it/psd_write_photoshop.rs"]
 
 - id: image.psd.global.lr16
   state_row: image.psd.roundtrip
@@ -278,11 +278,11 @@
     - "Adobe Photoshop File Formats specification — Additional Layer Information: Lr16 / Lr32 (the layer info of a 16- / 32-bit document) [PUB]"
     - "Photoshop 27.10 (psd-containers/sixteen-bit): the layer info sub-block is empty, the layers live in Lr16 (its length odd, padded to four outside it), channels ZIP with prediction, the composite RAW [OBS]"
   tests:
-    rust: ["image-psd/tests/it/layer_list.rs (a_sixteen_bit_documents_layers_are_read_from_its_lr16_block)", "image-js/tests/it/psd_write.rs", "image-conformance/tests/it/psd_write_photoshop.rs", "image-conformance/tests/it/mode_conversions_photoshop.rs (a_16bit_psd_opens_and_saves_its_layers_at_16_bits: the layers imported at full depth, LayerPlate::rgba16, and an edit's 16-bit samples written back, ADR 479)"]
+    rust: ["image-psd/tests/it/layer_list.rs (a_sixteen_bit_documents_layers_are_read_from_its_lr16_block)", "image-engine/tests/it/psd_write.rs", "image-conformance/tests/it/psd_write_photoshop.rs", "image-conformance/tests/it/mode_conversions_photoshop.rs (a_16bit_psd_opens_and_saves_its_layers_at_16_bits: the layers imported at full depth, LayerPlate::rgba16, and an edit's 16-bit samples written back, ADR 479)"]
 
 - id: image.psd.addl.vmsk
   state_row: image.psd.roundtrip
-  tier: rendered         # vmsk/vsms parsed to paths (image-psd/src/vector_mask.rs) and DRAWN the way Photoshop draws them (image-js/src/psd_vector_mask.rs) into the layer import's one mask; the block itself still re-emits verbatim (preservation untouched)
+  tier: rendered         # vmsk/vsms parsed to paths (image-psd/src/vector_mask.rs) and DRAWN the way Photoshop draws them (image-engine/src/psd_vector_mask.rs) into the layer import's one mask; the block itself still re-emits verbatim (preservation untouched)
   oracle: photoshop      # probes/vector-masks.jsx fixtures (merged composite + the render Photoshop caches in channel -2), and the corpus lane psd_vector_mask_corpus.rs (314 cached renders)
   provenance:
     - "Adobe Photoshop File Formats Specification — Additional Layer Information, Vector mask setting (vmsk / vsms): version, flags bit 0 invert / bit 1 not link / bit 2 disable, then path records [PUB]"
@@ -304,7 +304,7 @@
   tests:
     rust:
       - "image-psd/src/vector_mask.rs (unit: vector_mask_records_parse_to_canvas_pixels, _flags_and_operations_decode, _continuation_subpaths_join_their_component, _refuses_what_it_cannot_frame)"
-      - "image-js/src/psd_vector_mask.rs (unit: edges_count_samples_on_photoshops_17_by_15_grid, fill_rule_decides_a_self_intersecting_star, components_fold_per_sample_in_order, invert_open_subpaths_and_the_user_mask_product)"
+      - "image-engine/src/psd_vector_mask.rs (unit: edges_count_samples_on_photoshops_17_by_15_grid, fill_rule_decides_a_self_intersecting_star, components_fold_per_sample_in_order, invert_open_subpaths_and_the_user_mask_product)"
       - "image-conformance/tests/it/psd_vector_masks_photoshop.rs (photoshop_vector_masks_import_as_recorded)"
       - "image-conformance/tests/it/psd_vector_mask_corpus.rs (opt-in corpus lane: vector_masks_draw_as_photoshops_cached_renders)"
 
@@ -319,7 +319,7 @@
   tests:
     rust:
       - "paged-psd/src/text_layer.rs, engine_data.rs, descriptor_write.rs (unit: round trips)"
-      - "image-js/src/layers/type_layer.rs (unit: a_type_source_goes_through_a_psd_type_layer_and_back)"
+      - "image-engine/src/layers/type_layer.rs (unit: a_type_source_goes_through_a_psd_type_layer_and_back)"
       - "image-conformance/tests/it/psd_text_layers.rs (photoshop_text_layers_open_as_editable_type, type_layers_are_written_back_as_type)"
       - "image-conformance/tests/it/warp_text_photoshop.rs"
 

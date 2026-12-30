@@ -57,10 +57,13 @@ engine/core/docs/reference/module-commands.json
 engine/core/docs/reference/ids-conformance.json
 # paged-compat-ids-census writes it (`-- public`) and its tests read it
 engine/core/docs/reference/ids-census.json
-# image-js tests/it/object_schema.rs, glue/test/object-model-manifest.spec.ts
+# image-engine tests/it/object_schema.rs, glue/test/object-model-manifest.spec.ts
 modules/image/glue/src/object-model/generated/
 modules/image/glue/object-model/
 modules/image/manifest/object-model/
+# image-engine tests/it/actions.rs (UPDATE_IMAGE_ACTIONS=1)
+modules/image/glue/src/generated/
+modules/image/glue/test/fixtures/action-results.json
 # web-conformance test/indesign-bake.spec.ts (scripts and expected answers)
 modules/web/packages/web-conformance/indesign/scripts/
 # the surface-parity run writes these (PARITY_WRITE=1 bun run test:headless)

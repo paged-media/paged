@@ -28,7 +28,7 @@
 //!
 //! Paged's side runs the CPU twin the GPU kernel is held to
 //! (`paged-resample`'s `warp_map_rgba8` through `paged-warp`'s envelope;
-//! `image_js::warps::content_aware_scale`), on white too, and each case is
+//! `image_engine::warps::content_aware_scale`), on white too, and each case is
 //! classified as the ledgers are:
 //!
 //! * CONVENTION — the Warp styles: `paged-warp`'s styles are its own
@@ -207,7 +207,7 @@ fn content_aware_scale_keeps_photoshops_width_and_is_not_a_plain_scale__feat__im
     let theirs_cas = png8("transform-warps/content-aware-scale-w75.png");
     let theirs_plain = png8("transform-warps/plain-scale-w75.png");
     let ours = on_white(
-        &image_js::warps::content_aware_scale(&stimulus(), N, N, 0.75, 1.0, 1.0, None)
+        &image_engine::warps::content_aware_scale(&stimulus(), N, N, 0.75, 1.0, 1.0, None)
             .expect("scale"),
     );
     // The covered columns: not white.

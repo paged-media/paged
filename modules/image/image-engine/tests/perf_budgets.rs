@@ -32,11 +32,11 @@
 use std::sync::Arc;
 
 use image_core::Region;
+use image_engine::counters;
+use image_engine::ingest::{adjust_rgba8, AdjustParams, DecodedImage};
+use image_engine::layers::LayerStack;
+use image_engine::pixels::Pixels;
 use image_gpu::{GpuContext, GpuCounters};
-use image_js::counters;
-use image_js::ingest::{adjust_rgba8, AdjustParams, DecodedImage};
-use image_js::layers::LayerStack;
-use image_js::pixels::Pixels;
 
 /// Budget tests run one at a time: the device's texture pool and
 /// pipeline cache are shared, so a test running alongside another can
@@ -350,7 +350,7 @@ fn apply_with_six_stages__feat__image_editor_adjust_breadth() {
 
 /// A fresh Apply's bytes (the remembered one forgotten first).
 fn out_bytes(img: &DecodedImage, p: &AdjustParams, ctx: &GpuContext) -> Vec<u8> {
-    image_js::ingest::forget_last_apply();
+    image_engine::ingest::forget_last_apply();
     pollster::block_on(adjust_rgba8(ctx, img, p, None)).expect("fresh")
 }
 
@@ -361,7 +361,7 @@ fn out_bytes(img: &DecodedImage, p: &AdjustParams, ctx: &GpuContext) -> Vec<u8> 
 /// stack with them standing in for the active layer, copy the preview
 /// out. Returns the number of samples that painted.
 fn brush_stroke(ctx: &GpuContext, s: &LayerStack, samples: usize) -> usize {
-    use image_js::stroke::{StrokeParams, StrokeSession, StrokeTool};
+    use image_engine::stroke::{StrokeParams, StrokeSession, StrokeTool};
     let mut params = StrokeParams::defaults(StrokeTool::Brush);
     params.color = [0.9, 0.2, 0.1, 1.0];
     let mut session = StrokeSession::begin_on(
@@ -380,7 +380,7 @@ fn brush_stroke(ctx: &GpuContext, s: &LayerStack, samples: usize) -> usize {
         if pollster::block_on(session.extend(ctx, sample)).expect("extend") {
             painted += 1;
         }
-        let px = image_js::pixels::Pixels::from_rgba8(Arc::from(
+        let px = image_engine::pixels::Pixels::from_rgba8(Arc::from(
             session.pixels().to_vec().into_boxed_slice(),
         ));
         let preview = pollster::block_on(s.composite(Some(ctx), Some(&px))).expect("preview");

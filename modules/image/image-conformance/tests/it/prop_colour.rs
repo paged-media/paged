@@ -242,7 +242,7 @@ fn lab_and_delta_e_behave_on_srgb__feat__image_conformance_harness() {
 #[test]
 #[allow(non_snake_case)]
 fn device_cmyk_fallback_is_monotone_in_ink__feat__image_cms_print() {
-    use image_js::cmyk::cmyk_device_to_rgba8;
+    use image_engine::cmyk::cmyk_device_to_rgba8;
     assert_eq!(
         cmyk_device_to_rgba8(&[0, 0, 0, 0]),
         vec![255, 255, 255, 255]

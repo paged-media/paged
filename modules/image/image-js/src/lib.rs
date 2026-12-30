@@ -44,63 +44,8 @@
 //! (image-conformance / `image-kernels` feature `reference`) is
 //! reachable from this crate (cargo-tree guard, spec §4 dep rule 2).
 
-pub mod adjust_readouts;
-pub mod brushes;
-pub mod channels;
-pub mod clone_source;
-pub mod cmyk;
-// Engine work counters (thread-local, always on) — budgets count these.
-pub mod color_mode;
-pub mod content_aware;
-pub mod counters;
-pub mod display;
-pub mod export;
-pub mod fill;
-pub mod flat_inks;
-pub mod focus;
-pub mod heal;
-pub mod ingest;
-pub mod inpaint;
-pub mod layers;
-pub mod magnetic;
-pub mod masking;
-pub mod mip;
-pub mod orient;
-#[cfg(test)]
-mod own_space_tests;
-pub mod patchmatch;
-pub mod paths;
-pub mod pixels;
-pub mod planes;
-pub mod preset_files;
-pub mod psd_layer_ext;
-pub mod psd_source;
-pub mod psd_vector_mask;
-pub mod psd_write;
-pub mod psd_write_smart;
-pub mod readouts;
-pub mod refine;
-pub mod region_filter;
-pub mod regions;
-pub mod retouch;
-pub mod saveback;
-pub mod selection;
-pub mod smart;
-pub mod stroke;
-pub mod text;
-pub mod vectors;
-pub mod warps;
-pub mod workspace;
-
-/// The frozen kernel ABI version this artifact was built against.
-pub fn abi_version() -> u32 {
-    image_kernels::ABI_VERSION
-}
-
-/// Registered kernel count (dispatch-table probe).
-pub fn kernel_count() -> usize {
-    image_kernels::registry().len()
-}
+// The engine's modules, under the paths this crate always had.
+pub use image_engine::*;
 
 // GATE — a `#[wasm_bindgen]` export is never called from Rust, so a
 // missing attribute makes the function dead code rather than a compile
@@ -146,6 +91,8 @@ mod wasm {
     mod smart_doors;
     // WP5.6: Warp, Liquify, Puppet Warp, Content-Aware Scale (ADR 483).
     mod warps;
+    // The actions (ADR 496).
+    mod action_doors;
     // Fills, the bucket and the regions a click would change (ADR 487).
     mod document_doors;
     mod fill_doors;
@@ -250,31 +197,6 @@ mod wasm {
     #[wasm_bindgen]
     pub fn gpu_ready() -> bool {
         GPU.with(|g| g.borrow().is_some())
-    }
-
-    /// Engine ADR 1037 (amendment 2026-11-11) — straight RGBA8 pixels
-    /// through a filter stack (`ops`: the JSON list of `RasterOp`), on the
-    /// engine's one evaluator (`paged-image-adjust`, the CPU twins of the
-    /// adjustment kernels): what `actions@1`'s `adjust` takes, so a picture
-    /// correction is the same operation in every module.
-    #[wasm_bindgen]
-    pub fn adjust_raster_ops_rgba8(
-        width: u32,
-        height: u32,
-        rgba: Vec<u8>,
-        ops: &str,
-    ) -> Result<Vec<u8>, JsValue> {
-        let ops = paged_model::image_adjust::adjustments_from_json(ops)
-            .ok_or_else(|| JsValue::from_str("not a filter stack (a list of RasterOp in range)"))?;
-        if rgba.len() != width as usize * height as usize * 4 {
-            return Err(JsValue::from_str(&format!(
-                "expected {width}×{height} RGBA8, got {} bytes",
-                rgba.len()
-            )));
-        }
-        Ok(paged_image_adjust::apply_rgba8(
-            &rgba, width, height, &ops, 1.0,
-        ))
     }
 
     /// A filter on a region (ADR 465): the adjustment chain whose
@@ -3174,37 +3096,6 @@ mod wasm {
         )
         .map_err(|e| JsValue::from_str(&format!("resize: {e}")))?;
         Ok(register_derived(&img, out_w, out_h, out))
-    }
-
-    /// STRAIGHTEN + CROP on the CPU (image ADR 467): turn the image by
-    /// `−degrees` about the centre of the rectangle `(x, y, w, h)` and cut
-    /// it out (`paged_resample::rotate_crop_rgba8`: bilinear,
-    /// premultiplied, clamp-to-edge — the model of `geom.rotate_bilinear`),
-    /// registered as a NEW engine-held image. The rectangle must lie
-    /// inside the image. At 0° it is [`crop_image`]'s cut, byte for byte.
-    /// Needs no device; the editor's crop tool stays on
-    /// [`straighten_crop_image`].
-    #[wasm_bindgen]
-    pub fn straighten_crop_image_cpu(
-        handle: u32,
-        x: u32,
-        y: u32,
-        w: u32,
-        h: u32,
-        degrees: f64,
-    ) -> Result<DecodedHandle, JsValue> {
-        let img = IMAGES
-            .with(|m| m.borrow().get(&handle).cloned())
-            .ok_or_else(|| JsValue::from_str(&format!("unknown image handle {handle}")))?;
-        let out = paged_resample::rotate_crop_rgba8(
-            &img.rgba.to_rgba8(),
-            img.width,
-            img.height,
-            paged_resample::Rect { x, y, w, h },
-            degrees,
-        )
-        .map_err(|e| JsValue::from_str(&format!("straighten: {e}")))?;
-        Ok(register_derived(&img, w, h, out))
     }
 
     // ─────────────────────── GENERATE / FILL doors ───────────────────
@@ -8033,39 +7924,6 @@ mod wasm {
         let fmt = RasterFormat::from_wire(format)
             .ok_or_else(|| JsValue::from_str(&format!("unknown encode format \"{format}\"")))?;
         let bytes = encode_rgba8(rgba, width, height, fmt)
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
-        Ok(js_sys::Uint8Array::from(&bytes[..]))
-    }
-
-    /// [`encode_image`] with the two knobs it has not got: a JPEG
-    /// `quality` (the plain door rides a fixed 90), and a LOSSLESS
-    /// channel reduction for PNG.
-    ///
-    /// `reduce` is not a quality setting. It re-expresses a buffer that
-    /// was ALREADY greyscale in a layout that says so — one byte per
-    /// pixel instead of four when the alpha is constant-opaque, two
-    /// when it is not — so the decoded pixels come back identical byte
-    /// for byte. It pays on exactly the images that tend to be large
-    /// and greyscale: scans, masks, line art, alpha mattes. On a colour
-    /// photograph the classifier exits within a few pixels and nothing
-    /// changes.
-    ///
-    /// What it deliberately does NOT do is drop a constant-opaque alpha
-    /// to three channels, which would save a quarter of the raw bytes
-    /// on every screenshot. `ChannelLayout` has no RGB arm and the type
-    /// is frozen — RFI E-6.
-    #[wasm_bindgen]
-    pub fn encode_image_opt(
-        rgba: &[u8],
-        width: u32,
-        height: u32,
-        format: &str,
-        quality: u8,
-        reduce: bool,
-    ) -> Result<js_sys::Uint8Array, JsValue> {
-        let fmt = RasterFormat::from_wire(format)
-            .ok_or_else(|| JsValue::from_str(&format!("unknown encode format \"{format}\"")))?;
-        let bytes = crate::saveback::encode_rgba8_opt(rgba, width, height, fmt, quality, reduce)
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
         Ok(js_sys::Uint8Array::from(&bytes[..]))
     }

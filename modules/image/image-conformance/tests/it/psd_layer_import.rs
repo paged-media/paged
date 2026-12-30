@@ -280,7 +280,7 @@ fn smart_object_render_must_agree_with_the_composite__feat__image_psd_layer_impo
         // The opaque smart object covers the canvas, so it IS the flatten.
         let ours = import.layers[1].rgba.clone();
         let theirs = file.composite_rgba8().expect("composite").rgba;
-        let verdict = image_js::layers::smart_renders_agree(&import, &ours, &theirs);
+        let verdict = image_engine::layers::smart_renders_agree(&import, &ours, &theirs);
         match (agrees, verdict) {
             (true, Ok(n)) => assert_eq!(n, 1),
             (false, Err(e)) => {

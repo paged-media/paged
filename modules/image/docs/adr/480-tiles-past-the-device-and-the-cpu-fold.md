@@ -4,7 +4,7 @@
   LAYER STYLES too, through the engine's layer-style evaluator on its CPU device (the kernels' shipped
   twins), held to the same Photoshop table as the GPU fold. Amended 2026-11-18: the CPU-fold parity
   test mirrors the device's rounding of an f16 store, and the properties run a fixed seed (below).
-- **Scope:** `image-js/src/layers/fold/tiled.rs` (the tiled fold, its halo, the damage
+- **Scope:** `image-engine/src/layers/fold/tiled.rs` (the tiled fold, its halo, the damage
   between composites), `layers/fold/cpu.rs` (the CPU fold), `layers/fold.rs` (`Frame`,
   `run_steps` at a frame), `layers/styles.rs` (effects drawn in canvas coordinates),
   `layers/fill_render.rs` (fill layers rendered in bands), `region_filter.rs`
