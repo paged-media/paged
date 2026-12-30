@@ -40,6 +40,7 @@ mod place;
 mod styles;
 #[cfg(test)]
 mod tests;
+pub mod version;
 mod write;
 
 use serde::Serialize;
@@ -51,7 +52,7 @@ use crate::session::{ChartSpec, RawValue};
 use crate::session::{SessionError, SheetSession};
 
 pub use commands::{command, is_command, Ran};
-pub use place::{place, Ask, Place, Sizing};
+pub use place::{place, Ask, Place, Sizing, View};
 pub use styles::{needs, Needs, StyleRefs};
 pub use write::{write, Op, Region, Written};
 

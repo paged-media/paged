@@ -422,6 +422,8 @@ export function followDocumentChanges(
         ? { storyId: rec.storyId, tableId: rec.tableId }
         : {}),
       ...(shown ? { content: shown, columnWidths: [...rec.widths] } : {}),
+      art: undefined,
+      drawn: rec.drawn,
     };
     tables.set(frameId, next);
     if (moved) deps.rewindowed(frameId, box);

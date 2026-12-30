@@ -376,7 +376,7 @@ describe.skipIf(!ENGINE_BUILT)(
         };
       };
       wrap(engine, "objectWrite", "write");
-      wrap(engine, "saveXlsx", "save");
+      wrap(engine, "versionSave", "save");
       wrap(h.objects.core!, "commit", "commit");
       wrap(host.parts, "write", "parts");
       const values = Array.from({ length: 10 }, (_, r) =>
@@ -406,10 +406,10 @@ describe.skipIf(!ENGINE_BUILT)(
       await h.objects.set(`${P}/cell/Sheet1!A1`, "value", "1"); // the baseline version is stored once
       const engine = s.state().engine!;
       const count = { save: 0, commit: 0 };
-      const save = engine.saveXlsx.bind(engine);
-      engine.saveXlsx = () => {
+      const save = engine.versionSave!.bind(engine);
+      engine.versionSave = (name) => {
         count.save += 1;
-        return save();
+        return save(name);
       };
       const core = h.objects.core!;
       const commit = core.commit.bind(core);

@@ -1387,10 +1387,8 @@
     {
       "file": "modules/sheet/packages/sheet-bundle/src/version-commit.ts",
       "in": "commitVersion",
-      "kind": "core",
-      "function": "paged.setSheetCells",
-      "missing": true,
-      "why": "a workbook edit: the placed tables it changes and the label naming the stored version"
+      "kind": "door",
+      "why": "one undo step of the pages' operations sheet_file::page answered and the version sheet_file::objects::version made; paged-host makes the same step (engine ADR 1540)"
     },
     {
       "file": "modules/slide/packages/slide-bundle/src/charts-model.ts",

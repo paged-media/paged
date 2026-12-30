@@ -460,11 +460,16 @@ impl CanvasModel {
     /// container. Restricted to the `paged/` namespace (the parts door never
     /// serves IDML parts or `manifest.json`).
     pub fn get_paged_part(&self, path: &str) -> Option<Vec<u8>> {
+        self.paged_part(path).map(<[u8]>::to_vec)
+    }
+
+    /// [`Self::get_paged_part`] without the copy.
+    pub fn paged_part(&self, path: &str) -> Option<&[u8]> {
         if !path.starts_with(idml_export::PAGED_PREFIX) {
             return None;
         }
         if let Some(b) = self.paged_parts.get(path) {
-            return Some(b.clone());
+            return Some(b);
         }
         if self.paged_part_tombstones.contains(path) {
             return None;
@@ -472,7 +477,7 @@ impl CanvasModel {
         self.source_archive
             .as_ref()
             .and_then(|s| s.entries.get(path))
-            .map(|b| b.to_vec())
+            .map(|b| &b[..])
     }
 
     /// List `.paged` part paths under `prefix` (the union of the loaded

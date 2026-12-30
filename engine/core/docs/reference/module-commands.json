@@ -10,5 +10,89 @@
       "media.paged.publish.preflight": "everywhere"
     },
     "kinds": {}
+  },
+  "media.paged.sheet": {
+    "commands": {
+      "media.paged.sheet.command.addSheet": "everywhere",
+      "media.paged.sheet.command.circleInvalid": {
+        "editorOnly": "it marks cells in the grid on screen"
+      },
+      "media.paged.sheet.command.clearCells": "everywhere",
+      "media.paged.sheet.command.cutSelection": {
+        "editorOnly": "it acts on the cells selected in the grid"
+      },
+      "media.paged.sheet.command.dataValidation": {
+        "editorOnly": "it opens a card of the grid"
+      },
+      "media.paged.sheet.command.deleteChart": "everywhere",
+      "media.paged.sheet.command.deleteColumns": "everywhere",
+      "media.paged.sheet.command.deleteRows": "everywhere",
+      "media.paged.sheet.command.exportCsv": "everywhere",
+      "media.paged.sheet.command.fillDown": "everywhere",
+      "media.paged.sheet.command.fillRight": "everywhere",
+      "media.paged.sheet.command.findInSheet": "everywhere",
+      "media.paged.sheet.command.findReplace": "everywhere",
+      "media.paged.sheet.command.formatCells": {
+        "editorOnly": "it opens a card of the grid"
+      },
+      "media.paged.sheet.command.goalSeek": {
+        "editorOnly": "it opens a card of the grid"
+      },
+      "media.paged.sheet.command.groupSelection": {
+        "editorOnly": "it acts on the cells selected in the grid"
+      },
+      "media.paged.sheet.command.hideSelection": {
+        "editorOnly": "it acts on the cells selected in the grid"
+      },
+      "media.paged.sheet.command.importCsv": "everywhere",
+      "media.paged.sheet.command.importOds": "everywhere",
+      "media.paged.sheet.command.importXlsx": "everywhere",
+      "media.paged.sheet.command.insertColumns": "everywhere",
+      "media.paged.sheet.command.insertRows": "everywhere",
+      "media.paged.sheet.command.lowerChartToFrame": "everywhere",
+      "media.paged.sheet.command.lowerToFrame": "everywhere",
+      "media.paged.sheet.command.mergeCells": "everywhere",
+      "media.paged.sheet.command.newComment": {
+        "editorOnly": "it opens a card of the grid"
+      },
+      "media.paged.sheet.command.newWorkbook": "everywhere",
+      "media.paged.sheet.command.pasteSpecial": {
+        "editorOnly": "it opens a card of the grid"
+      },
+      "media.paged.sheet.command.place": "everywhere",
+      "media.paged.sheet.command.publishDataset": {
+        "editorOnly": "a published range is offered to the other modules of an open editor"
+      },
+      "media.paged.sheet.command.setBorders": "everywhere",
+      "media.paged.sheet.command.setColumnWidth": "everywhere",
+      "media.paged.sheet.command.setRowHeight": "everywhere",
+      "media.paged.sheet.command.sheetFromDataset": {
+        "editorOnly": "the datasets it reads are those the modules of an open editor offer"
+      },
+      "media.paged.sheet.command.sortRange": "everywhere",
+      "media.paged.sheet.command.toggleFilter": {
+        "editorOnly": "it acts on the cells selected in the grid"
+      },
+      "media.paged.sheet.command.toggleR1C1": "everywhere",
+      "media.paged.sheet.command.ungroupSelection": {
+        "editorOnly": "it acts on the cells selected in the grid"
+      },
+      "media.paged.sheet.command.unhideSelection": {
+        "editorOnly": "it acts on the cells selected in the grid"
+      },
+      "media.paged.sheet.command.unmergeCells": "everywhere",
+      "media.paged.sheet.command.unpublishDataset": {
+        "editorOnly": "a published range is offered to the other modules of an open editor"
+      }
+    },
+    "kinds": {
+      "cell": "everywhere",
+      "chart": "everywhere",
+      "namedRange": "everywhere",
+      "range": "everywhere",
+      "sheet": "everywhere",
+      "table": "everywhere",
+      "workbook": "everywhere"
+    }
   }
 }

@@ -46,6 +46,14 @@ pub struct View {
     pub lock: bool,
 }
 
+impl View {
+    /// The first cell shown, `(row, column)` from 0.
+    pub fn first(&self) -> Option<(u32, u32)> {
+        let (row, col, ..) = sheet_core::parse_a1(&self.top_left)?;
+        Some((row, col))
+    }
+}
+
 /// What the page shows besides the cells.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Print {
@@ -100,6 +108,9 @@ pub struct TableRecord {
     pub table_id: Option<String>,
     pub hash: String,
     pub widths: Vec<f64>,
+    /// The mark of the items drawn with the table, which a refresh draws
+    /// again.
+    pub drawn: Option<String>,
 }
 
 /// One table of a range that goes on over a chain of frames.
@@ -280,6 +291,7 @@ fn table_record(t: &Value) -> Option<TableRecord> {
         table_id,
         hash: string(t.get("hash"))?,
         widths: numbers(t.get("widths")?)?,
+        drawn: string(t.get("drawn")),
     })
 }
 

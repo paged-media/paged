@@ -77,6 +77,36 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(writes.map((m) => m.applied)).toEqual([true, true]);
     });
 
+    it("one a script edited goes on from there, nothing drawn twice", async () => {
+      const { env, cells } = await open("native-edited.paged");
+      const D2 = "plugin:media.paged.sheet/cell/Sheet1!D2" as never;
+      expect(await env.objects.get(D2, "value")).toEqual({
+        kind: "value",
+        value: "5",
+      });
+      expect((await cells())[0]?.get("1:3")).toBe("5");
+      const items = async () => {
+        let count = 0;
+        const walk = (nodes: readonly { children?: readonly unknown[] }[]) => {
+          for (const n of nodes) {
+            count += 1;
+            walk((n.children ?? []) as typeof nodes);
+          }
+        };
+        walk(await env.host.document.tree());
+        return count;
+      };
+      const before = await items();
+      const w = await env.objects.batch([
+        { op: "set", address: D2, path: "value", value: "60" } as never,
+      ]);
+      expect(w.reason ?? "").toBe("");
+      await env.settle();
+      await later();
+      expect((await cells())[0]?.get("1:3")).toBe("60");
+      expect(await items()).toBe(before);
+    });
+
     it("a sheet over several pages is one chain", async () => {
       const { env, s, cells } = await open("native-list.paged");
       const before = await cells();

@@ -47,6 +47,9 @@ export interface SheetEngineDocStyles {
   setDocStyleMap?(map: DocStyleMap): void;
   /** Turn "Use document styles" on or off (the table is kept). */
   setDocStylesEnabled?(on: boolean): void;
+  /** Take the document's styles: every named style without one gets the
+   *  paragraph style of its name, Normal the basic paragraph style. */
+  useDocumentStyles?(paragraph: readonly { id: string; name: string }[]): void;
   /** Map one Excel named style (an empty target clears the entry). */
   setDocStyleMapping?(style: string, target: DocStyleTarget): void;
   /** The workbook's named styles with cell counts and fonts. */
@@ -70,6 +73,7 @@ export interface SheetWasmEngineDocStyles {
     cell: string[],
   ): void;
   set_doc_styles_enabled?(on: boolean): void;
+  use_document_styles?(ids: string[], names: string[]): void;
   set_doc_style_mapping?(
     style: string,
     para?: string,
@@ -120,6 +124,12 @@ export function wrapDocStyles(need: Need): Required<SheetEngineDocStyles> {
     },
     setDocStylesEnabled: (on) => {
       need("set_doc_styles_enabled")(on);
+    },
+    useDocumentStyles: (paragraph) => {
+      need("use_document_styles")(
+        paragraph.map((s) => s.id),
+        paragraph.map((s) => s.name),
+      );
     },
     setDocStyleMapping: (style, target) => {
       need("set_doc_style_mapping")(

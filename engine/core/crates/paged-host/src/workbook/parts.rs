@@ -17,11 +17,21 @@
  */
 
 //! The document's workbook in its container: the parts the editor's sheet
-//! module reads and writes (sheet ADR 519, 534, 535).
+//! module reads and writes (sheet ADR 519, 534, 535, 539).
+//!
+//! `workbook.xlsx` is the workbook as it was opened or last saved by the
+//! editor's grid. A write by address or command leaves it alone: it stores a
+//! version beside it, named by its hash, and the document's label says which
+//! version is current. So the document's undo takes a write back, and the
+//! editor opens what was written here.
 
+use paged_canvas::channel::Mutation;
 use paged_canvas::CanvasModel;
 use paged_pixel::fnv1a_32;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sheet_file::objects::version::Version;
+use sheet_file::page::binding::BINDING_KEY;
 use sheet_file::page::content::PageContent;
 
 use crate::error::{Error, Result};
@@ -34,16 +44,49 @@ const NAME: &str = "workbook.name";
 const CHART_SLOTS: &str = "workbook.chart-slots.json";
 /// The filter views, which belong to the workbook and are not in its file.
 const FILTER_VIEWS: &str = "filter-views.json";
+/// The label the workbook goes on from: an edit in the grid moves the
+/// workbook and not the label.
+const BASE: &str = "workbook.version.json";
+/// Where the cells come from, for a workbook made of a dataset or a table.
+const DATASET: &str = "dataset.json";
+/// The module's id, as the engine's metadata gate knows the writer.
+const CALLER: &str = "media.paged.sheet";
 
 /// The workbook a document keeps.
 pub(super) struct Kept {
     pub bytes: Vec<u8>,
     pub name: String,
-    pub chart_slots: Vec<u32>,
+    pub more: More,
 }
 
-fn part(model: &CanvasModel, name: &str) -> Option<Vec<u8>> {
-    model.get_paged_part(&format!("{PREFIX}{name}"))
+/// What the workbook file does not hold.
+pub(super) enum More {
+    /// It is the version the document's label names; its meta.
+    Version(String),
+    /// It is `workbook.xlsx`; the slots of its deleted charts.
+    Slots(Vec<u32>),
+}
+
+/// `workbook.xlsx`, if the document keeps a workbook.
+pub(super) fn base(model: &CanvasModel) -> Option<&[u8]> {
+    part(model, WORKBOOK)
+}
+
+fn part<'a>(model: &'a CanvasModel, name: &str) -> Option<&'a [u8]> {
+    model.paged_part(&format!("{PREFIX}{name}"))
+}
+
+/// A part that says which bytes it belongs to (`of`), when it is these.
+fn beside<T: serde::de::DeserializeOwned>(
+    model: &CanvasModel,
+    name: &str,
+    bytes: &[u8],
+) -> Option<T> {
+    let v: Value = serde_json::from_slice(part(model, name)?).ok()?;
+    if v["of"] != key(bytes).as_str() {
+        return None;
+    }
+    serde_json::from_value(v).ok()
 }
 
 /// What a part written beside the workbook says it belongs to.
@@ -51,35 +94,124 @@ fn key(bytes: &[u8]) -> String {
     format!("{}:{:x}", bytes.len(), fnv1a_32(bytes))
 }
 
+/// The document's label: the module's data on the document itself.
+fn data(model: &CanvasModel) -> serde_json::Map<String, Value> {
+    let labels = &model.scene().designmap.labels;
+    let value = labels.iter().find(|(k, _)| k == BINDING_KEY);
+    let value = value.and_then(|(_, v)| serde_json::from_str::<Value>(v).ok());
+    match value.map(|mut v| v["data"].take()) {
+        Some(Value::Object(data)) => data,
+        _ => serde_json::Map::new(),
+    }
+}
+
+/// The version of the workbook the document names.
+pub(super) fn label(model: &CanvasModel) -> Option<String> {
+    data(model).get("wb")?.as_str().map(str::to_string)
+}
+
+/// What makes the version `hash` the document's.
+pub(super) fn name_version(model: &CanvasModel, hash: &str) -> Mutation {
+    let mut data = data(model);
+    data.insert("wb".into(), hash.into());
+    Mutation::SetDocumentMetadata {
+        key: BINDING_KEY.into(),
+        value: Some(json!({ "v": 1, "data": data }).to_string()),
+        caller: Some(CALLER.into()),
+    }
+}
+
+/// The document's workbook: the version its label names, or `workbook.xlsx`
+/// when that goes on from it (or there is none).
 pub(super) fn read(model: &CanvasModel) -> Option<Kept> {
     #[derive(Deserialize)]
     struct Slots {
-        of: String,
         slots: Vec<u32>,
     }
-    let bytes = part(model, WORKBOOK)?;
-    let name = part(model, NAME).map_or_else(
-        || WORKBOOK.to_string(),
-        |n| String::from_utf8_lossy(&n).into_owned(),
-    );
-    let slots = part(model, CHART_SLOTS)
-        .and_then(|p| serde_json::from_slice::<Slots>(&p).ok())
-        .filter(|s| s.of == key(&bytes));
+    #[derive(Deserialize)]
+    struct GoesOnFrom {
+        label: String,
+    }
+    #[derive(Deserialize)]
+    struct Meta {
+        name: String,
+    }
+    let bytes = base(model)?;
+    let from: Option<GoesOnFrom> = beside(model, BASE, bytes);
+    let named = label(model).filter(|l| from.is_none_or(|from| from.label != *l));
+    let stored = named.and_then(|hash| {
+        let xlsx = part(model, &version_part(&hash, "xlsx"))?;
+        let meta = String::from_utf8(part(model, &version_part(&hash, "json"))?.to_vec()).ok()?;
+        let name = serde_json::from_str::<Meta>(&meta).ok()?.name;
+        Some(Kept {
+            bytes: xlsx.to_vec(),
+            name,
+            more: More::Version(meta),
+        })
+    });
+    if stored.is_some() {
+        return stored;
+    }
+    let slots: Option<Slots> = beside(model, CHART_SLOTS, bytes);
     Some(Kept {
-        chart_slots: slots.map(|s| s.slots).unwrap_or_default(),
-        bytes,
-        name,
+        more: More::Slots(slots.map(|s| s.slots).unwrap_or_default()),
+        bytes: bytes.to_vec(),
+        name: part(model, NAME).map_or_else(
+            || WORKBOOK.to_string(),
+            |n| String::from_utf8_lossy(n).into_owned(),
+        ),
     })
 }
 
-/// Keep the workbook `bytes`, the file `name`. The other parts name the bytes
-/// they belong to, but for the filter views, which go with the workbook that
-/// had them.
+fn version_part(hash: &str, extension: &str) -> String {
+    format!("versions/{hash}.{extension}")
+}
+
+/// Store a version of the workbook.
+pub(super) fn store(model: &mut CanvasModel, v: &Version) -> Result<()> {
+    write(model, &version_part(&v.hash, "xlsx"), v.xlsx.clone())?;
+    write(
+        model,
+        &version_part(&v.hash, "json"),
+        v.meta.clone().into_bytes(),
+    )
+}
+
+/// The dataset or table the workbook was made from.
+pub(super) fn data_source(model: &CanvasModel) -> Option<String> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Link {
+        provider_id: String,
+    }
+    beside::<Link>(model, DATASET, base(model)?).map(|l| l.provider_id)
+}
+
+/// Keep the workbook `bytes`, the file `name`, in place of the document's.
+/// The other parts name the bytes they belong to, but for the filter views,
+/// which go with the workbook that had them.
 pub(super) fn keep(model: &mut CanvasModel, bytes: &[u8], name: &str) -> Result<()> {
-    if part(model, WORKBOOK).is_some_and(|held| held != bytes) {
+    if base(model).is_some_and(|held| held != bytes) {
         model
             .delete_paged_part_as(None, &format!("{PREFIX}{FILTER_VIEWS}"))
             .map_err(Error::engine)?;
+    }
+    // A document whose label names a version of the workbook before keeps the
+    // label: this one goes on from it.
+    if let Some(label) = label(model) {
+        #[derive(Serialize)]
+        struct GoesOnFrom {
+            label: String,
+            loaded: Option<String>,
+            of: String,
+        }
+        let from = GoesOnFrom {
+            label,
+            loaded: None,
+            of: key(bytes),
+        };
+        let from = serde_json::to_vec(&from).map_err(|e| Error::engine(e.to_string()))?;
+        write(model, BASE, from)?;
     }
     write(model, WORKBOOK, bytes.to_vec())?;
     write(model, NAME, name.as_bytes().to_vec())
@@ -90,6 +222,12 @@ pub(super) fn keep(model: &mut CanvasModel, bytes: &[u8], name: &str) -> Result<
 pub(super) fn remember(model: &mut CanvasModel, shown: &PageContent) -> Result<()> {
     let name = format!("placements/{}.json", shown.hash());
     write(model, &name, shown.json().into_bytes())
+}
+
+/// What a table with the recorded `hash` shows, if it was remembered.
+pub(super) fn recall(model: &CanvasModel, hash: &str) -> Option<PageContent> {
+    let kept = part(model, &format!("placements/{hash}.json"))?;
+    PageContent::recall(kept, hash)
 }
 
 fn write(model: &mut CanvasModel, name: &str, bytes: Vec<u8>) -> Result<()> {

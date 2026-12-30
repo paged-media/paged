@@ -13,6 +13,96 @@ not invokable: [
     "op": "media.paged.publish.importIdml",
     "owner": "media.paged.publish",
     "reason": "it puts another document in the editor's window; a program opens a file by its path (`paged.open`, or the document a `paged` command names)"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.circleInvalid",
+    "owner": "media.paged.sheet",
+    "reason": "it marks cells in the grid on screen"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.cutSelection",
+    "owner": "media.paged.sheet",
+    "reason": "it acts on the cells selected in the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.dataValidation",
+    "owner": "media.paged.sheet",
+    "reason": "it opens a card of the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.formatCells",
+    "owner": "media.paged.sheet",
+    "reason": "it opens a card of the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.goalSeek",
+    "owner": "media.paged.sheet",
+    "reason": "it opens a card of the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.groupSelection",
+    "owner": "media.paged.sheet",
+    "reason": "it acts on the cells selected in the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.hideSelection",
+    "owner": "media.paged.sheet",
+    "reason": "it acts on the cells selected in the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.newComment",
+    "owner": "media.paged.sheet",
+    "reason": "it opens a card of the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.pasteSpecial",
+    "owner": "media.paged.sheet",
+    "reason": "it opens a card of the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.publishDataset",
+    "owner": "media.paged.sheet",
+    "reason": "a published range is offered to the other modules of an open editor"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.sheetFromDataset",
+    "owner": "media.paged.sheet",
+    "reason": "the datasets it reads are those the modules of an open editor offer"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.toggleFilter",
+    "owner": "media.paged.sheet",
+    "reason": "it acts on the cells selected in the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.ungroupSelection",
+    "owner": "media.paged.sheet",
+    "reason": "it acts on the cells selected in the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.unhideSelection",
+    "owner": "media.paged.sheet",
+    "reason": "it acts on the cells selected in the grid"
+  },
+  {
+    "invokable": false,
+    "op": "media.paged.sheet.command.unpublishDataset",
+    "owner": "media.paged.sheet",
+    "reason": "a published range is offered to the other modules of an open editor"
   }
 ]
 --- stderr

@@ -254,3 +254,48 @@ fn missing_document_styles_fall_back_and_remap() {
     assert_eq!(h.doc_para_style.as_deref(), Some("ParagraphStyle/Body"));
     assert!(!h.bold);
 }
+
+#[test]
+fn a_named_style_takes_the_documents_of_its_name__feat__sheet_format_doc_style_map() {
+    let mut s = workbook();
+    let have = |id: &str, name: &str| (id.to_string(), name.to_string());
+    let mut styles = vec![
+        have(
+            "ParagraphStyle/$ID/[No paragraph style]",
+            "$ID/[No paragraph style]",
+        ),
+        have("ParagraphStyle/H1", "heading 1"),
+    ];
+    s.use_document_styles(&styles).unwrap();
+    let map = s.doc_style_map();
+    assert!(map.enabled);
+    let of = |map: &DocStyleMap, name: &str| map.entries.get(name).and_then(|t| t.para.clone());
+    assert_eq!(of(&map, "Heading 1").as_deref(), Some("ParagraphStyle/H1"));
+    assert_eq!(
+        of(&map, "Normal").as_deref(),
+        Some("ParagraphStyle/$ID/[No paragraph style]")
+    );
+    assert_eq!(of(&map, "Good"), None);
+
+    // What is mapped stays; the basic paragraph style comes before none.
+    styles.push(have(
+        "ParagraphStyle/$ID/NormalParagraphStyle",
+        "[Basic Paragraph]",
+    ));
+    styles.push(have("ParagraphStyle/Good", "Good"));
+    s.set_doc_style_mapping("Heading 1", para("ParagraphStyle/Mine"))
+        .unwrap();
+    s.set_doc_style_mapping("Normal", DocStyleTarget::default())
+        .unwrap();
+    s.use_document_styles(&styles).unwrap();
+    let map = s.doc_style_map();
+    assert_eq!(
+        of(&map, "Heading 1").as_deref(),
+        Some("ParagraphStyle/Mine")
+    );
+    assert_eq!(of(&map, "Good").as_deref(), Some("ParagraphStyle/Good"));
+    assert_eq!(
+        of(&map, "Normal").as_deref(),
+        Some("ParagraphStyle/$ID/NormalParagraphStyle")
+    );
+}

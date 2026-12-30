@@ -1,0 +1,257 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! What the sheet module's commands do with a document: another workbook
+//! taken in, and cells and charts put on its pages (engine ADR 1540).
+
+use paged_sniff::office::{document_file, DocumentFile};
+use paged_wire::{ElementId, PageId};
+use sheet_file::objects::{self, Ask, Needs, Sizing, StyleRefs};
+use sheet_file::page::binding::{Binding, Chain as ChainRecord, Print};
+use sheet_file::session::{DocSwatchArg, SheetSession};
+
+use super::live::{self, mutate, Live, NO_WORKBOOK_OPEN};
+use super::place::{self, content_version, Cells, Size, Spot, What};
+use super::refresh::{at, text_frame, Chain, Page};
+use super::{clock_ms, engine, parts, Workbook};
+use crate::error::{Error, Result};
+use crate::modules::{failed, invalid, Answer};
+use crate::session::{DocSession, Notice};
+
+/// Where a document's new workbook comes from.
+pub(crate) enum Source<'a> {
+    /// An empty one.
+    New,
+    /// An Excel or an OpenDocument file, and its name.
+    File(DocumentFile, &'a [u8], &'a str),
+    /// Delimited text, and the name of its file.
+    Text(&'a str, &'a str),
+}
+
+/// The name of a workbook no file gave one.
+const NEW_WORKBOOK: &str = "Book1.xlsx";
+
+/// Make the workbook of `source` the document's. What the pages show of the
+/// one before stays as it is.
+pub(crate) fn adopt(doc: &mut DocSession, source: &Source) -> Result<()> {
+    let mut book = match source {
+        Source::New => empty()?,
+        Source::File(kind, bytes, name) => {
+            if document_file(bytes) != Some(*kind) {
+                let what = match kind {
+                    DocumentFile::OpenWorkbook => "an OpenDocument spreadsheet",
+                    _ => "a workbook (.xlsx)",
+                };
+                return Err(Error::invalid(format!(
+                    "{name} is not {what} the engine can read"
+                )));
+            }
+            Workbook::read(bytes, name, None)?
+        }
+        Source::Text(text, name) => Workbook::read(text.as_bytes(), name, None)?,
+    };
+    // Cells that bring no styles of their own take the document's.
+    if !matches!(source, Source::File(..)) {
+        let styles = doc.model()?.paragraph_styles().into_iter();
+        let styles: Vec<_> = styles.map(|s| (s.self_id, s.name)).collect();
+        book.session.use_document_styles(&styles).map_err(engine)?;
+        book.bytes = book.session.save_xlsx().map_err(engine)?;
+    }
+    let model = doc.model_mut()?;
+    parts::keep(model, &book.bytes, &book.name)?;
+    doc.modules.remove::<Live>();
+    Ok(())
+}
+
+fn empty() -> Result<Workbook> {
+    let mut session = SheetSession::new();
+    session.set_clock(clock_ms(), 0.0);
+    session.set_document_name(NEW_WORKBOOK);
+    Ok(Workbook {
+        bytes: session.save_xlsx().map_err(engine)?,
+        session,
+        name: NEW_WORKBOOK.into(),
+    })
+}
+
+/// The page something is placed on where nothing says which: the first.
+fn first_page(doc: &DocSession) -> Answer<PageId> {
+    let model = doc.model().map_err(failed)?;
+    let page = model.page_ids().next().cloned();
+    page.ok_or_else(|| failed("the document has no page"))
+}
+
+fn say(doc: &mut DocSession, notes: Vec<String>) {
+    for message in notes {
+        doc.notice(Notice::FileLoss {
+            format: "xlsx",
+            message,
+        });
+    }
+}
+
+/// Place what `ask` names on the first page, or in the chain of frames it
+/// names; answers the ids of the frames.
+pub(crate) fn place_ask(doc: &mut DocSession, ask: &Ask) -> Answer<Vec<String>> {
+    let placed = live::read(doc, |doc, live| {
+        let place = objects::place(live.session(), ask).map_err(live::refusal)?;
+        if let Some(chain) = &ask.chain {
+            let head = chain.strip_prefix("textFrame:").unwrap_or(chain);
+            let repeat = ask.repeat_header_rows as u32;
+            return in_chain(doc, live, &place, head, repeat);
+        }
+        let print = ask.print.unwrap_or_default();
+        let what = What::Cells(Cells {
+            sheet: place.sheet,
+            print: Print {
+                headings: print.headings,
+                gridlines: print.gridlines,
+            },
+            size: match (ask.sizing, ask.size) {
+                (Sizing::Fixed, Some(size)) => Size::Box(size.width, size.height),
+                (Sizing::Fit, _) => Size::Fit,
+                _ => Size::Sheet,
+            },
+            view: ask.view.as_ref().map(|v| objects::View {
+                top_left: place.top_left,
+                lock: v.lock,
+            }),
+            ranges: place.ranges,
+        });
+        let frames = put(doc, live, &what)?;
+        let frames = frames.into_iter().filter_map(|made| match made {
+            ElementId::TextFrame(id) => Some(id),
+            _ => None,
+        });
+        Ok(frames.collect())
+    })?;
+    placed.ok_or_else(|| failed(NO_WORKBOOK_OPEN))
+}
+
+/// Draw the chart with this number on the first page.
+pub(crate) fn place_chart(doc: &mut DocSession, chart: u32) -> Answer<()> {
+    let placed = live::read(doc, |doc, live| {
+        put(doc, live, &What::Chart(chart)).map(|_| ())
+    })?;
+    placed.ok_or_else(|| failed(NO_WORKBOOK_OPEN))
+}
+
+/// Put `what` on the first page; answers the items it made, in their order.
+fn put(doc: &mut DocSession, live: &Live, what: &What) -> Answer<Vec<ElementId>> {
+    let spot = Spot {
+        page: first_page(doc)?,
+        frame: None,
+    };
+    let mut made = Vec::new();
+    let mut placed = || -> Result<Vec<String>> {
+        let mut placing = place::plan(doc.model()?, &live.book, what, &spot)?;
+        placing.apply(|batch| {
+            made = mutate(doc, vec![batch])?;
+            Ok(())
+        })?;
+        placing.remember(doc.model_mut()?)?;
+        Ok(placing.notes)
+    };
+    let notes = placed().map_err(failed)?;
+    say(doc, notes);
+    Ok(made.into_iter().map(|m| m.element).collect())
+}
+
+/// Lay the ranges of `place` out over the frames the story of the frame
+/// `head` runs through, in place of what a range laid out there before.
+fn in_chain(
+    doc: &mut DocSession,
+    live: &Live,
+    place: &objects::Place,
+    head: &str,
+    repeat_header_rows: u32,
+) -> Answer<Vec<String>> {
+    let session = &live.book.session;
+    let model = doc.model().map_err(failed)?;
+    let story = at(model, &text_frame(head)).and_then(|a| a.story);
+    let story = story.ok_or_else(|| invalid(format!("no text frame {head} with a story")))?;
+    let first = model.frame_chain(&story).into_iter().next();
+    let sheets = session.list_sheets();
+    let sheet = sheets.iter().find(|s| s.id == place.sheet);
+    let name = sheet.map_or("", |s| s.name.as_str());
+    let range = place.ranges.first().map_or("", String::as_str);
+    let several = place.ranges.len() > 1;
+    let chain = Chain {
+        head: first.map_or_else(|| head.to_string(), |link| link.frame_id),
+        binding: Binding {
+            chain: Some(ChainRecord {
+                areas: several.then(|| place.ranges.clone()),
+                repeat_header_rows,
+                tables: Vec::new(),
+            }),
+            ..Binding::new(name, range, content_version(model))
+        },
+        sheet: place.sheet,
+        tables: Page::read(model, session).tables_of_chain(&story),
+        story,
+    };
+    chain.refresh(doc, session, name).map_err(failed)?;
+    Ok(vec![head.to_string()])
+}
+
+/// The first frame that shows cells of the workbook.
+pub(crate) fn table_frame(doc: &DocSession) -> Option<String> {
+    let model = doc.model().ok()?;
+    let shows_cells = |b: &Binding| b.table.is_some() || b.chain.is_some();
+    place::stamped(model)
+        .into_iter()
+        .find_map(|i| match i.element {
+            ElementId::TextFrame(id) => Binding::parse(&i.value).filter(shows_cells).map(|_| id),
+            _ => None,
+        })
+}
+
+/// What the document has of the swatches and colour groups a write names.
+pub(crate) fn style_refs(doc: &DocSession, needs: &Needs) -> Answer<StyleRefs> {
+    let model = doc.model().map_err(failed)?;
+    let swatch = |id: &String| {
+        let shown = model.color_preview(id)?;
+        let model = shown.model.to_lowercase();
+        let kind = if model.contains("spot") {
+            "spot"
+        } else if model.contains("lab") {
+            "lab"
+        } else if shown.cmyk.is_some() {
+            "cmyk"
+        } else {
+            "rgb"
+        };
+        Some(DocSwatchArg {
+            id: id.clone(),
+            model: kind.into(),
+            fallback_rgb: shown.rgb_hex.to_uppercase(),
+        })
+    };
+    let groups = model.color_groups();
+    let group = |id: &String| {
+        let group = groups.iter().find(|g| g.self_id == *id)?;
+        let swatches: Vec<_> = group.members.iter().filter_map(swatch).collect();
+        (!swatches.is_empty()).then(|| (id.clone(), swatches))
+    };
+    Ok(StyleRefs {
+        swatches: (needs.swatches.iter())
+            .filter_map(|id| Some((id.clone(), swatch(id)?)))
+            .collect(),
+        groups: needs.groups.iter().filter_map(group).collect(),
+    })
+}

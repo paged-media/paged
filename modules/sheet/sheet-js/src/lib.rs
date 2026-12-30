@@ -1064,6 +1064,18 @@ mod wasm {
             self.session.set_doc_styles_enabled(on).map_err(map_err)
         }
 
+        /// Take the document's styles: every named style without one gets
+        /// the paragraph style of its name (`ids[i]` is called `names[i]`),
+        /// Normal the basic paragraph style.
+        pub fn use_document_styles(
+            &mut self,
+            ids: Vec<String>,
+            names: Vec<String>,
+        ) -> Result<(), JsValue> {
+            let styles: Vec<_> = ids.into_iter().zip(names).collect();
+            self.session.use_document_styles(&styles).map_err(map_err)
+        }
+
         /// Map one Excel named style to document styles (no id at all
         /// clears the entry).
         pub fn set_doc_style_mapping(

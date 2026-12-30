@@ -352,3 +352,47 @@ fn a_placement_is_checked_before_anything_is_placed() {
     let by_name = place(&s, &ask(json!({"ref": "prices", "source": "name"}))).unwrap();
     assert_eq!(by_name.ranges, ["prices"]);
 }
+
+#[test]
+fn a_version_brings_back_what_its_file_does_not_hold() {
+    let mut s = book();
+    for title in ["One", "Two"] {
+        s.add_chart(0, "B2:B4", "A2:A4", "column", title, "")
+            .unwrap();
+    }
+    let first = version::save(&mut s, "prices.xlsx").unwrap();
+    assert_eq!(first.hash.len(), 32);
+    assert_eq!(version::save(&mut s, "prices.xlsx").unwrap(), first);
+    // The name is part of it.
+    assert_ne!(
+        version::save(&mut s, "costs.xlsx").unwrap().hash,
+        first.hash
+    );
+
+    s.delete_chart(0).unwrap();
+    let v = version::save(&mut s, "prices.xlsx").unwrap();
+    let mut back = SheetSession::load_xlsx(&v.xlsx).unwrap();
+    let was = version::restore(&mut back, &v.meta).unwrap();
+    assert_eq!(was.name, "prices.xlsx");
+    // The chart that is left keeps its number, also once the other is deleted
+    // from the file it came with.
+    assert_eq!(list(&back, "chart", None, None).unwrap(), ["1"]);
+    let mut read = SheetSession::load_xlsx(&first.xlsx).unwrap();
+    read.delete_chart(0).unwrap();
+    let v = version::save(&mut read, "prices.xlsx").unwrap();
+    let mut back = SheetSession::load_xlsx(&v.xlsx).unwrap();
+    assert!(version::restore(&mut back, &v.meta).unwrap().deleted_charts);
+    assert_eq!(list(&back, "chart", None, None).unwrap(), ["1"]);
+    assert_eq!(at(&back, "chart", "1", "title"), "Two");
+
+    // A version from before the file held charts has the work on them beside it.
+    let old = json!({"v": 1, "name": "old.xlsx", "chartOps": [
+        {"op": "add", "sheet": 0, "values": "B2:B4", "categories": "A2:A4", "kind": "line",
+         "title": "Old"},
+        {"op": "delete", "index": 7}]});
+    let mut s = book();
+    let was = version::restore(&mut s, &old.to_string()).unwrap();
+    assert_eq!(was.refused.len(), 1, "{was:?}");
+    assert_eq!(at(&s, "chart", "0", "title"), "Old");
+    assert!(version::restore(&mut s, "{").is_err());
+}

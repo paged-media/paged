@@ -27,7 +27,8 @@ use dml_native::native::{NativeFx, NativeGradient};
 use dml_native::ops::{color_ref, fx_ops, len, set, text, FxOptions, KnownIds};
 use paged_mutate::{PropertyPath, Value};
 use paged_wire::{ElementId, Mutation};
-use sheet_chart::{ChartGeometry, Primitive, TextAnchor};
+pub use sheet_chart::ChartGeometry;
+use sheet_chart::{Primitive, TextAnchor};
 
 use super::art::{anchor, created, Place};
 use super::binding::{Binding, Bounds, BINDING_KEY};

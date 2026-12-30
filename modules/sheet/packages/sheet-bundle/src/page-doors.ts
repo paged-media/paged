@@ -154,41 +154,61 @@ export interface PresetWrite {
   adjusts: [string, string][];
 }
 
+/** A placed table as the document has it. */
+export interface PlacedArg {
+  frameId: string;
+  storyId: string;
+  tableId: string;
+  sheet: number;
+  headerRows?: number;
+  at?: FrameAt;
+  shown?: ShownContent;
+  /** The items drawn with it, where this session drew them. */
+  art?: string[];
+  /** Else the mark in its record that they carry. */
+  drawn?: string;
+  stamped?: StampedItem[];
+}
+
 export interface PageDoors {
   read: { ask: { content: LoweredContent }; answer: PageNeeds };
   /** New tables, each in its frame (handles `f0`, `t0`, `f1`, …); with
    *  `gapPt`, each under the one before. */
   place: {
     ask: { tables: NewTableArg[]; gapPt?: number; known: KnownIds };
-    answer: PageBatch & { tables: { bounds: Bounds; widths: number[] }[] };
+    answer: PageBatch & {
+      tables: { bounds: Bounds; widths: number[]; drawn: string | null }[];
+    };
   };
   /** A placed table as `next`: on the same table, or on a new one (`t0`) when
    *  `shown` is left out. */
   refresh: {
     ask: {
-      placed: {
-        frameId: string;
-        storyId: string;
-        tableId: string;
-        sheet: number;
-        headerRows?: number;
-        at?: FrameAt;
-        shown?: ShownContent;
-        art?: string[];
-        stamped?: StampedItem[];
-      };
+      placed: PlacedArg;
       next: LoweredContent;
       metrics: Metrics;
       binding: BindingArg;
       known: KnownIds;
     };
-    answer: PageBatch & { widths: number[] };
+    answer: PageBatch & { widths: number[]; drawn: string | null };
   };
+  /** The rows the document put above the workbook's own in a table last
+   *  written with `shown`; null when it has other rows or columns. */
+  rowsAbove: {
+    ask: {
+      shown: LoweredContent;
+      table: { rows: number; cols: number; header: number; footer: number };
+    };
+    answer: number | null;
+  };
+  /** A placed table off the page, with all that was drawn over it. */
+  remove: { ask: { placed: PlacedArg }; answer: Mutation };
   stamp: {
     ask: {
       frameId: string;
       storyId: string;
       tableId: string;
+      drawn?: string;
       shown: ShownContent;
       binding: BindingArg;
     };

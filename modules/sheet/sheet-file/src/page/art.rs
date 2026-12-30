@@ -30,11 +30,14 @@ use dml_native::ops::{color_ref, fx_ops, len, set, FxOptions, KnownIds};
 use paged_mutate::operation::PathAnchorSpec;
 use paged_mutate::{PropertyPath, Value, ZOrderTarget};
 use paged_wire::{ElementId, Mutation, PageId};
+use serde::{Deserialize, Serialize};
 use sheet_lower::{DataBarRect, IconRect};
 
-use super::binding::Bounds;
+use super::binding::{Bounds, BINDING_KEY};
 use super::content::PageContent;
+use super::json::{content_hash, js_json};
 use super::palette::{add_fx, axis_color, bar_colors, chart_color, Colors, Facet};
+use super::shapes::{item_id, StampedItem};
 use super::table::diagonal_swatch;
 use crate::session::annotations::PagePicture;
 
@@ -93,6 +96,60 @@ impl Place {
 /// The path the batch drew last.
 pub(crate) fn created() -> ElementId {
     ElementId::Polygon("$created".into())
+}
+
+/// What an item drawn with a table carries: the mark the table's own binding
+/// records too, so whoever refreshes the table later finds what was drawn
+/// with it.
+#[derive(Serialize, Deserialize)]
+struct Drawn {
+    v: u32,
+    data: DrawnWith,
+}
+
+#[derive(Serialize, Deserialize)]
+struct DrawnWith {
+    drawn: String,
+}
+
+/// The mark of what is drawn with a table of `content` that stands `at`.
+pub(crate) fn art_mark(content: &PageContent, at: &Place) -> String {
+    content_hash(&(content.hash(), &at.page, at.top, at.left))
+}
+
+/// `ops` with the mark on every item they draw.
+pub(crate) fn marked(mark: &str, ops: Vec<Mutation>) -> Vec<Mutation> {
+    let value = js_json(&Drawn {
+        v: 1,
+        data: DrawnWith { drawn: mark.into() },
+    });
+    let stamp = |element_id| Mutation::SetPluginMetadata {
+        element_id,
+        key: BINDING_KEY.into(),
+        value: Some(value.clone()),
+        caller: None,
+    };
+    let mut out = Vec::with_capacity(ops.len());
+    for op in ops {
+        let made = match op {
+            Mutation::InsertPath { .. } => Some(created()),
+            Mutation::InsertFrame { .. } => Some(ElementId::Rectangle("$created".into())),
+            _ => None,
+        };
+        out.push(op);
+        out.extend(made.map(stamp));
+    }
+    out
+}
+
+/// The items among the document's stamped `items` that carry the mark, by id.
+pub fn marked_items(items: &[StampedItem], mark: &str) -> Vec<String> {
+    let of = |i: &StampedItem| {
+        let d: Drawn = serde_json::from_str(&i.value).ok()?;
+        let ours = d.v == 1 && d.data.drawn == mark;
+        ours.then(|| item_id(&i.element).map(str::to_string))?
+    };
+    items.iter().filter_map(of).collect()
 }
 
 /// The bars on the table's own columns; one without a length is not drawn.

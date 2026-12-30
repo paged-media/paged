@@ -28,8 +28,8 @@ use serde::{Deserialize, Serialize};
 use sheet_chart::{ChartGeometry, Primitive};
 use sheet_lower::LoweredStyle;
 
-use super::art::{losses, Place};
-use super::binding::{Binding, Bounds, Print, Sizing, View};
+use super::art::{losses, marked_items, Place};
+use super::binding::{Binding, Bounds, Print, Sizing, TableRecord, View};
 use super::cell_text::character_format;
 use super::chart::{draw_chart, labels};
 use super::content::PageContent;
@@ -38,8 +38,8 @@ use super::measure::{column_texts, Sizes, TextMetrics, TextToMeasure};
 use super::orientation::needs_styles;
 use super::palette::{workbook_palette, Colors, Facet, PaletteEntry};
 use super::place::{
-    paginate, place, stack, stamp, table_record, Batch, ChainRequest, Known, NewTable, PlacedTable,
-    ShownTable,
+    paginate, place, rows_above, stack, stamp, table_record, Batch, ChainRequest, Known, NewTable,
+    PlacedTable, ShownTable, TableCounts,
 };
 use super::shapes::{placed_shapes, preset_write, PresetWrite, Stamp, StampedItem};
 
@@ -119,9 +119,12 @@ struct PlacedArg {
     at: Option<FrameArg>,
     #[serde(default)]
     shown: Option<ShownContent>,
-    /// The items drawn with it, by id.
+    /// The items drawn with it, where the caller drew them itself.
     #[serde(default)]
-    art: Vec<String>,
+    art: Option<Vec<String>>,
+    /// Else the mark they carry, from its record.
+    #[serde(default)]
+    drawn: Option<String>,
     /// The document's items with this module's metadata.
     #[serde(default)]
     stamped: Vec<StampedItem>,
@@ -140,7 +143,11 @@ impl From<PlacedArg> for PlacedTable {
                 .at
                 .map(|f| Place::in_frame(f.page_id, f.bounds, f.item_transform, f.page_origin)),
             shown: p.shown.map(|s| (s.content, s.widths)),
-            art: p.art,
+            art: match (p.art, p.drawn) {
+                (Some(ids), _) => ids,
+                (None, Some(mark)) => marked_items(&p.stamped, &mark),
+                (None, None) => Vec::new(),
+            },
         }
     }
 }
@@ -209,11 +216,24 @@ enum Request {
     /// Bring a table up to date; a new one (`t0`) replaces it when what it
     /// shows is not given.
     Refresh(Box<Update>),
+    /// The rows the document put above the workbook's own in a table last
+    /// written with `shown`; null when it has other rows or columns.
+    RowsAbove {
+        shown: PageContent,
+        table: TableCounts,
+    },
+    /// Take a placed table off the page with all that was drawn over it.
+    Remove {
+        placed: PlacedArg,
+    },
     /// Write a table's binding alone.
     Stamp {
         frame_id: String,
         story_id: String,
         table_id: String,
+        /// The mark in its record.
+        #[serde(default)]
+        drawn: Option<String>,
         shown: ShownContent,
         binding: Shown,
     },
@@ -306,6 +326,8 @@ struct ToRead {
 struct TableAnswer {
     bounds: Bounds,
     widths: Vec<f64>,
+    /// The mark of the items drawn with it.
+    drawn: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -324,8 +346,9 @@ struct Tables {
 }
 
 #[derive(Debug, Serialize)]
-struct Widths {
+struct Refreshed {
     widths: Vec<f64>,
+    drawn: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -366,7 +389,7 @@ struct TextProp {
 }
 
 fn written<T>(batch: Batch, more: T) -> Written<T> {
-    let Batch { ops, styles } = batch.once_each();
+    let Batch { ops, styles, .. } = batch.once_each();
     Written { ops, styles, more }
 }
 
@@ -400,12 +423,13 @@ fn to_read(content: &PageContent) -> ToRead {
     }
 }
 
-fn update(u: Update) -> Written<Widths> {
+fn update(u: Update) -> Written<Refreshed> {
     let binding = Binding::from(u.binding);
     let widths = Sizes::new(&u.next, &u.metrics, binding.sizing.sheet_sized()).widths;
     let placed = PlacedTable::from(u.placed);
-    let batch = placed.refresh(&u.next, &widths, &binding, &u.known);
-    written(batch, Widths { widths })
+    let mut batch = placed.refresh(&u.next, &widths, &binding, &u.known);
+    let drawn = batch.marks.pop().flatten();
+    written(batch, Refreshed { widths, drawn })
 }
 
 type ChainPages = Vec<ShownTable>;
@@ -460,30 +484,36 @@ pub fn answer(request: &str) -> Result<String, String> {
             if let Some(gap) = gap_pt {
                 stack(&mut new, gap);
             }
-            let batch = place(&new, &known);
+            let mut batch = place(&new, &known);
+            let marks = std::mem::take(&mut batch.marks);
             let tables = new
                 .into_iter()
-                .map(|t| TableAnswer {
+                .zip(marks)
+                .map(|(t, drawn)| TableAnswer {
                     bounds: t.frame(),
                     widths: t.sizes.widths,
+                    drawn,
                 })
                 .collect();
             json(&written(batch, Tables { tables }))
         }
         Request::Refresh(u) => json(&update(*u)),
+        Request::RowsAbove { shown, table } => json(&rows_above(&shown, table)),
+        Request::Remove { placed } => json(&PlacedTable::from(placed).remove()),
         Request::Stamp {
             frame_id,
             story_id,
             table_id,
+            drawn,
             shown,
             binding,
         } => {
+            let ids = Some((story_id.as_str(), table_id.as_str()));
             let binding = Binding {
-                table: Some(table_record(
-                    Some((&story_id, &table_id)),
-                    &shown.content,
-                    &shown.widths,
-                )),
+                table: Some(TableRecord {
+                    drawn,
+                    ..table_record(ids, &shown.content, &shown.widths)
+                }),
                 ..binding.into()
             };
             json(&stamp(ElementId::TextFrame(frame_id), &binding))

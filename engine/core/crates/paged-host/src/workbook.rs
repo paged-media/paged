@@ -24,22 +24,30 @@
 //! on a document of the host as the editor's sheet module does on its own:
 //! the same operations, and the workbook kept in the same container parts.
 
+mod commands;
+mod live;
 mod parts;
 mod place;
+mod refresh;
 
 use std::path::Path;
 
 use paged_canvas::channel::PROTOCOL_VERSION;
 use paged_canvas::{CanvasModel, CanvasOptions};
 use paged_sniff::office::{document_file, DocumentFile};
+use sheet_file::objects::version;
+use sheet_file::page::binding::Print;
 use sheet_file::page::shapes::{item_id, preset_write, PresetWrite, Stamp};
 use sheet_file::session::files::CsvExportOptions;
 use sheet_file::session::{SessionError, SheetInfo, SheetSession};
 
 use crate::error::{Error, Result};
 use crate::export::ExportFormat;
-use place::{Spot, What};
+use parts::More;
+use place::{Cells, Spot, What};
 
+pub(crate) use commands::{adopt, place_ask, place_chart, style_refs, table_frame, Source};
+pub(crate) use live::{read as read_live, refusal, write as write_live, NO_WORKBOOK_OPEN};
 pub(crate) use place::Placed;
 
 /// The language a CSV file's numbers and dates are read in unless told.
@@ -152,8 +160,9 @@ impl Workbook {
         })
     }
 
-    /// The workbook the document keeps, if it keeps one.
-    fn of(model: &CanvasModel) -> Result<Option<Workbook>> {
+    /// The workbook the document keeps, if it keeps one, and the stored
+    /// version it is when the document names one.
+    fn of(model: &CanvasModel) -> Result<Option<(Workbook, Option<String>)>> {
         let Some(kept) = parts::read(model) else {
             return Ok(None);
         };
@@ -161,14 +170,22 @@ impl Workbook {
         let mut session = session.map_err(|e| {
             Error::engine(format!("read the document's workbook {}: {e}", kept.name))
         })?;
-        session
-            .restore_chart_slots(&kept.chart_slots)
-            .map_err(engine)?;
-        Ok(Some(Workbook {
+        match &kept.more {
+            More::Slots(slots) => session.restore_chart_slots(slots).map_err(engine)?,
+            // What a version saved long ago cannot do again, its file lacks.
+            More::Version(meta) => {
+                version::restore(&mut session, meta).map_err(|e| Error::engine(e.to_string()))?;
+            }
+        }
+        session.set_document_name(&kept.name);
+        know_styles(&mut session, model)?;
+        let version = matches!(kept.more, More::Version(_)).then(|| parts::label(model));
+        let book = Workbook {
             session,
             name: kept.name,
             bytes: kept.bytes,
-        }))
+        };
+        Ok(Some((book, version.flatten())))
     }
 
     /// The first sheet shown.
@@ -243,12 +260,15 @@ impl Workbook {
             .resolve_range_a1(sheet.id, &range)
             .map(|r| (r.sheet, r.range))
             .map_err(invalid)?;
-        Ok(What::Cells {
+        Ok(What::Cells(Cells {
             sheet: at,
-            range: if range.contains('!') { whole } else { range },
-            headings: choice.headings,
-            gridlines: choice.gridlines,
-        })
+            ranges: vec![if range.contains('!') { whole } else { range }],
+            print: Print {
+                headings: choice.headings,
+                gridlines: choice.gridlines,
+            },
+            ..Cells::default()
+        }))
     }
 
     /// Give a shape the live preset it was given on the page; whether any has
@@ -263,6 +283,17 @@ impl Workbook {
         }
         Ok(changed)
     }
+}
+
+/// Tell the workbook which styles the document has: one it names and the
+/// document lacks leaves the cells their own look.
+fn know_styles(session: &mut SheetSession, model: &CanvasModel) -> Result<()> {
+    let paragraph = model.paragraph_styles().into_iter().map(|s| s.self_id);
+    let character = model.character_styles().into_iter().map(|s| s.self_id);
+    let cell = model.cell_styles().into_iter().map(|s| s.self_id);
+    let ids = paragraph.chain(character).chain(cell).collect();
+    let known = session.set_document_styles_available(Some(ids));
+    known.map(|_| ()).map_err(engine)
 }
 
 /// What the shapes of the workbook on the pages ask it to write.
@@ -298,8 +329,9 @@ pub(crate) fn document(
     locale: Option<&str>,
     fonts: &CanvasOptions,
 ) -> Result<Document> {
-    let book = Workbook::read(bytes, name, locale)?;
-    let failed = |e: String| Error::engine(format!("open the workbook {}: {e}", book.name));
+    let mut book = Workbook::read(bytes, name, locale)?;
+    let title = book.name.clone();
+    let failed = |e: String| Error::engine(format!("open the workbook {title}: {e}"));
     let opts = CanvasOptions {
         fonts: fonts.fonts.clone(),
         font_registry: fonts.font_registry.clone(),
@@ -308,6 +340,7 @@ pub(crate) fn document(
     };
     let mut model = CanvasModel::new_blank("workbook", PAGE_PT.0, PAGE_PT.1, opts)
         .map_err(|e| failed(e.to_string()))?;
+    know_styles(&mut book.session, &model)?;
     let what = book.chosen(Choice::default())?;
     let page = model.page_ids().next().cloned();
     let spot = Spot {
@@ -348,7 +381,7 @@ pub(crate) fn export(
     model: &CanvasModel,
     format: ExportFormat,
 ) -> Result<(Vec<u8>, Option<String>)> {
-    let mut book = Workbook::of(model)?.ok_or_else(|| Error::invalid(NO_WORKBOOK))?;
+    let (mut book, _) = Workbook::of(model)?.ok_or_else(|| Error::invalid(NO_WORKBOOK))?;
     let edited = book.take_presets(model)? || book.session.metadata().dirty;
     let macros = book.session.has_macros();
     let delimiter = match format {
@@ -395,7 +428,8 @@ pub(crate) fn place(
     (frame, page, at): (&str, paged_wire::PageId, [f32; 4]),
 ) -> Result<Placed> {
     use paged_canvas::channel::{MainToWorkerKind, Mutation};
-    let book = Workbook::read(bytes, name, locale)?;
+    let mut book = Workbook::read(bytes, name, locale)?;
+    know_styles(&mut book.session, session.model()?)?;
     let what = book.chosen(choice)?;
     let spot = Spot {
         page,

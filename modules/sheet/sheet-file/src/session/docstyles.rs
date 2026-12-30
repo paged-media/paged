@@ -29,6 +29,21 @@ use sheet_lower::{DocStyleMap, DocStyleTarget};
 
 use super::{SessionError, SheetSession};
 
+/// The styles un-styled text falls back to, in order: the basic paragraph
+/// style, else the root "no paragraph style".
+const BASIC_PARAGRAPH_STYLES: [&str; 2] = [
+    "ParagraphStyle/$ID/NormalParagraphStyle",
+    "ParagraphStyle/$ID/[No paragraph style]",
+];
+
+/// A style's name for matching: case, `$ID/` and brackets ignored.
+fn plain_name(name: &str) -> String {
+    let name = name.rsplit("$ID/").next().unwrap_or(name);
+    let name = name.strip_prefix('[').unwrap_or(name);
+    let name = name.strip_suffix(']').unwrap_or(name);
+    name.trim().to_lowercase()
+}
+
 /// One Excel named style as the mapping table lists it.
 #[derive(serde::Serialize, Debug, Clone, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +110,40 @@ impl SheetSession {
         }
         let mut map = self.doc_style_map();
         map.set(style.trim(), target);
+        self.set_doc_style_map(map)
+    }
+
+    /// Take the styles of the document: every named style of the workbook
+    /// without one gets the document's paragraph style of its name, and
+    /// Normal the basic paragraph style. `paragraph`: the document's
+    /// paragraph styles, each its id and its name.
+    pub fn use_document_styles(
+        &mut self,
+        paragraph: &[(String, String)],
+    ) -> Result<(), SessionError> {
+        let mut map = self.doc_style_map();
+        map.enabled = true;
+        let mapped: Vec<String> = map.entries.keys().map(|k| k.to_lowercase()).collect();
+        for style in self.named_style_usage() {
+            if mapped.contains(&style.name.to_lowercase()) {
+                continue;
+            }
+            let found = if style.name == NORMAL {
+                let has = |id: &&&str| paragraph.iter().any(|(p, _)| p == **id);
+                BASIC_PARAGRAPH_STYLES.iter().find(has).copied()
+            } else {
+                let want = plain_name(&style.name);
+                let of_name = paragraph.iter().find(|(_, name)| plain_name(name) == want);
+                of_name.map(|(id, _)| id.as_str())
+            };
+            if let Some(id) = found {
+                let target = DocStyleTarget {
+                    para: Some(id.into()),
+                    ..DocStyleTarget::default()
+                };
+                map.set(&style.name, target);
+            }
+        }
         self.set_doc_style_map(map)
     }
 

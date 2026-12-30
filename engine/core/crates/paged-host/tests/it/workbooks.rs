@@ -37,13 +37,13 @@ use sheet_file::session::SheetSession;
 
 const WORKBOOK_PART: &str = "paged/media.paged.sheet/workbook.xlsx";
 
-fn workbook(name: &str) -> PathBuf {
+pub(super) fn workbook(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../modules/sheet/corpus/xlsx-corpus")
         .join(name)
 }
 
-fn app() -> App {
+pub(super) fn app() -> App {
     App::new(AppOptions {
         notices: NoticeSink::Keep,
         assets: OpenOptions {
@@ -54,12 +54,12 @@ fn app() -> App {
     })
 }
 
-fn open(app: &mut App, file: &Path) -> DocHandle {
+pub(super) fn open(app: &mut App, file: &Path) -> DocHandle {
     app.open_file(file, &OpenOptions::default()).unwrap()
 }
 
 /// The tables of the document, with the text of their cells row by row.
-fn tables(model: &CanvasModel) -> Vec<Vec<Vec<String>>> {
+pub(super) fn tables(model: &CanvasModel) -> Vec<Vec<Vec<String>>> {
     let stories = model.scene().stories.iter();
     let paragraphs = stories.flat_map(|s| &s.story.paragraphs);
     paragraphs
@@ -83,7 +83,7 @@ fn rows(t: &Table) -> Vec<Vec<String>> {
         .collect()
 }
 
-fn notices(app: &mut App, doc: DocHandle) -> Vec<String> {
+pub(super) fn notices(app: &mut App, doc: DocHandle) -> Vec<String> {
     let said = app.session(doc).unwrap().take_notices();
     said.iter().map(Notice::to_string).collect()
 }
@@ -108,7 +108,7 @@ fn add_frame(app: &mut App, doc: DocHandle, bounds: [f32; 4]) -> String {
 }
 
 /// What the page items of the document say they show, sorted.
-fn bindings(model: &CanvasModel) -> Vec<String> {
+pub(super) fn bindings(model: &CanvasModel) -> Vec<String> {
     let mut items = model.scene_tree();
     let mut out = Vec::new();
     while let Some(item) = items.pop() {
@@ -189,7 +189,7 @@ fn long_list() -> String {
         .collect()
 }
 
-/// The sheet bundle's tests open these two documents in the editor
+/// The sheet bundle's tests open these documents in the editor
 /// (`test/headless/native-document.headless.test.ts`): they are what this
 /// host makes. `PAGED_UPDATE_GOLDEN=1` writes them.
 #[test]
@@ -210,8 +210,16 @@ fn the_documents_the_editor_s_tests_open_are_current() {
     app.place_file(charted, &frame, &workbook("annual-charts.xlsx"), &chart)
         .unwrap();
     let listed = open(&mut app, &list);
+    // Written to by a script, with bars and icons drawn over its cells.
+    let edited = open(&mut app, &workbook("08-condfmt.xlsx"));
+    app.activate(Some(edited));
+    let write = r#"await paged.batch([{ op: "set", path: "value", value: "5",
+        address: "plugin:media.paged.sheet/cell/Sheet1!D2" }]);"#;
+    let ran = app.run_script(write, Default::default());
+    assert_eq!(ran.error, None);
 
     for (doc, name) in [
+        (edited, "native-edited.paged"),
         (charted, "native-chart.paged"),
         (listed, "native-list.paged"),
     ] {

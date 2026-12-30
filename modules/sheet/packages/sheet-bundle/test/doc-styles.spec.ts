@@ -17,10 +17,7 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
 import { createWorkbookSession, type WorkbookSession } from "../src";
-import {
-  defaultDocStyleEntries,
-  missingDocReferences,
-} from "../src/doc-styles";
+import { missingDocReferences } from "../src/doc-styles";
 
 import {
   ENGINE_BUILT,
@@ -73,27 +70,6 @@ describe("document styles — pure helpers [sheet.format.doc-style-map]", () => 
     cell: [],
     swatches: ["Color/Black"],
   };
-  const usage = [
-    { name: "Normal", cells: 3, bold: false, italic: false },
-    { name: "Heading 1", cells: 1, bold: true, italic: false },
-    { name: "Good", cells: 1, bold: false, italic: false },
-  ];
-
-  it("pre-fills by name and maps Normal to the basic paragraph style", () => {
-    expect(
-      defaultDocStyleEntries(usage, lists, { enabled: false, entries: {} }),
-    ).toEqual({
-      Normal: { para: "ParagraphStyle/$ID/NormalParagraphStyle" },
-      "Heading 1": { para: "ParagraphStyle/H1" },
-    });
-    // An existing entry is kept.
-    expect(
-      defaultDocStyleEntries(usage, lists, {
-        enabled: true,
-        entries: { "heading 1": { para: "ParagraphStyle/Mine" } },
-      })["Heading 1"],
-    ).toBeUndefined();
-  });
 
   it("reports what the document lacks", () => {
     expect(

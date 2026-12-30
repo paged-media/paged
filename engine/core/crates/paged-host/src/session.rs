@@ -140,7 +140,6 @@ pub struct DocSession {
     assets: Option<std::sync::Arc<crate::assets::HostAssets>>,
     /// What the modules keep of the document between two calls (engine ADR
     /// 1539): a workbook that is read, say.
-    #[allow(dead_code, reason = "no module that keeps anything answers here yet")]
     pub(crate) modules: paged_host_api::HostState,
     pub(crate) made_from: MadeFrom,
     /// What the document is called; empty for one without a name.

@@ -31,9 +31,6 @@ export interface DocumentStyleLists {
   swatches: string[];
 }
 
-/** The Excel style that maps the un-named cells. */
-export const NORMAL_STYLE = "Normal";
-
 /** The IDML styles un-styled story text falls back to, in order: the basic
  *  paragraph style, else the root "no paragraph style". */
 export const BASIC_PARAGRAPH_STYLE_IDS = [
@@ -91,34 +88,6 @@ export function basicParagraphStyle(
 ): string | undefined {
   const ids = new Set(lists.paragraph.map((s) => s.id));
   return BASIC_PARAGRAPH_STYLE_IDS.find((id) => ids.has(id));
-}
-
-/** The entries "Use document styles" pre-fills (only for styles without
- *  one): an Excel style whose name matches a document paragraph style's
- *  (case-insensitive, "Heading 1" ↔ "heading 1"), and Normal → the
- *  document's basic paragraph style. */
-export function defaultDocStyleEntries(
-  usage: readonly NamedStyleUsage[],
-  lists: DocumentStyleLists,
-  map: DocStyleMap,
-): Record<string, DocStyleTarget> {
-  const out: Record<string, DocStyleTarget> = {};
-  const has = (name: string) =>
-    Object.keys(map.entries).some(
-      (k) => k.toLowerCase() === name.toLowerCase(),
-    );
-  for (const u of usage) {
-    if (has(u.name)) continue;
-    if (u.name === NORMAL_STYLE) {
-      const basic = basicParagraphStyle(lists);
-      if (basic) out[u.name] = { para: basic };
-      continue;
-    }
-    const want = nameKey(u.name);
-    const hit = lists.paragraph.find((p) => nameKey(p.name) === want);
-    if (hit) out[u.name] = { para: hit.id };
-  }
-  return out;
 }
 
 /** One reference the document can no longer resolve. */

@@ -408,7 +408,7 @@ pub struct GridSceneOptions {
 /// (`{ widthPt, heightPt }` — Wave 2D, S-05). The host reads the chain via
 /// `host.document.frameChain(storyId)` + `elementGeometry`; only the height
 /// drives pagination, the width rides along (mirrors [`FrameBox`]).
-#[derive(serde::Deserialize, Debug, Clone, Default)]
+#[derive(serde::Deserialize, Debug, Clone, Copy, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FrameBoxArg {
     pub width_pt: f64,

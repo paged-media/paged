@@ -1,0 +1,304 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The sheet module without an editor (engine ADR 1540): a script writes the
+//! document's workbook by name, the pages follow, and one undo takes back
+//! both.
+
+use paged_host::App;
+use paged_host_api::DocHandle;
+use paged_script::ScriptBudget;
+use sheet_file::page::binding::Binding;
+
+use super::workbooks::{app, bindings, notices, open, tables, workbook};
+
+/// What a script on the document `doc` logs, a line each.
+fn log(app: &mut App, doc: DocHandle, source: &str) -> Vec<String> {
+    app.activate(Some(doc));
+    let budget = ScriptBudget {
+        wall_clock_ms: None,
+        ..ScriptBudget::default()
+    };
+    const SHORT: &str = r#"
+const S = "plugin:media.paged.sheet/";
+const run = async (name, args = {}) => JSON.parse(await paged.invoke(`media.paged.sheet.command.${name}`, args));
+const set = async (id, path, value) => paged.batch([{ op: "set", address: S + id, path, value }]);
+const value = async (id, path) => JSON.parse(await paged.get(S + id, path));
+const all = async (kind) => JSON.parse(await paged.query(S + kind));
+"#;
+    let r = app.run_script(&format!("{SHORT}{source}"), budget);
+    assert_eq!(r.error, None, "{source}\n{:?}", r.output);
+    let lines = r.output.iter();
+    lines
+        .map(|l| l.trim_start_matches("[log] ").to_string())
+        .collect()
+}
+
+/// The text of the document's first table.
+fn shown(app: &mut App, doc: DocHandle) -> Vec<Vec<String>> {
+    tables(app.session(doc).unwrap().model().unwrap()).remove(0)
+}
+
+fn bound(app: &mut App, doc: DocHandle) -> Vec<Binding> {
+    let items = bindings(app.session(doc).unwrap().model().unwrap());
+    items.iter().filter_map(|v| Binding::parse(v)).collect()
+}
+
+#[test]
+fn a_cell_is_written_and_the_page_follows_as_one_step() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("02-formulas.xlsx"));
+    let was = shown(&mut app, doc);
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+const before = await value("cell/Sheet1!A1", "value");
+console.log(await set("cell/Sheet1!A1", "value", "1000"));
+console.log(before, await value("cell/Sheet1!A1", "value"));
+console.log(await value("workbook/main", "version") !== null);
+"#,
+    );
+    assert_eq!(out[0], r#"[{"ok":true}]"#, "{out:?}");
+    let now = shown(&mut app, doc);
+    assert_eq!(now[0][0], "1000", "{now:?}");
+    assert_ne!(now, was);
+    assert_eq!(bound(&mut app, doc).len(), 1, "it is the same frame");
+
+    log(&mut app, doc, "paged.undo();");
+    assert_eq!(shown(&mut app, doc), was);
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+console.log(await value("cell/Sheet1!A1", "value"), await value("workbook/main", "version"));
+paged.redo();
+console.log(await value("cell/Sheet1!A1", "value"));
+"#,
+    );
+    assert_ne!(out[0], "1000 null", "the workbook went back too");
+    assert!(out[0].ends_with(" null"), "{out:?}");
+    assert_eq!(out[1], "1000");
+    assert_eq!(shown(&mut app, doc), now);
+}
+
+/// How many page items the document has.
+fn items(app: &mut App, doc: DocHandle) -> usize {
+    let mut nodes = app.session(doc).unwrap().model().unwrap().scene_tree();
+    let mut count = 0;
+    while let Some(node) = nodes.pop() {
+        count += 1;
+        nodes.extend(node.children);
+    }
+    count
+}
+
+#[test]
+fn a_saved_document_goes_on_where_it_was() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = app();
+    // A bar in every cell of a column, an icon in every cell of the next.
+    let doc = open(&mut app, &workbook("08-condfmt.xlsx"));
+    let count = items(&mut app, doc);
+    assert!(count > 10, "{count}");
+    let write = |n: u32| format!(r#"console.log(await set("cell/Sheet1!D2", "value", "{n}"));"#);
+    notices(&mut app, doc);
+    assert_eq!(log(&mut app, doc, &write(5)), [r#"[{"ok":true}]"#]);
+    assert_eq!(shown(&mut app, doc)[1][3], "5");
+    assert_eq!(items(&mut app, doc), count, "nothing is drawn twice");
+    let own = dir.path().join("cf.paged");
+    app.save_file(doc, Some(&own), false).unwrap();
+
+    let again = open(&mut app, &own);
+    assert_eq!(log(&mut app, again, &write(60)), [r#"[{"ok":true}]"#]);
+    assert_eq!(shown(&mut app, again)[1][3], "60");
+    assert_eq!(items(&mut app, again), count, "nor after it was saved");
+    assert_eq!(notices(&mut app, again), Vec::<String>::new());
+    log(&mut app, again, "paged.undo();");
+    assert_eq!(shown(&mut app, again)[1][3], "5");
+}
+
+/// The middle of its frame is off the page: the engine names no page for it.
+#[test]
+fn a_table_that_hangs_over_its_page_follows_too() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("20-condfmt-all.xlsx"));
+    let count = items(&mut app, doc);
+    notices(&mut app, doc);
+    log(&mut app, doc, r#"await set("cell/cf!A2", "value", "77");"#);
+    assert_eq!(shown(&mut app, doc)[1][0], "77");
+    assert_eq!(items(&mut app, doc), count);
+    assert_eq!(notices(&mut app, doc), Vec::<String>::new());
+}
+
+#[test]
+fn a_write_that_changes_nothing_leaves_nothing() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("02-formulas.xlsx"));
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+const at = await value("cell/Sheet1!A1", "value");
+await set("cell/Sheet1!A1", "value", at);
+console.log(await value("workbook/main", "version"));
+const r = JSON.parse(await paged.batch([
+  { op: "set", address: S + "cell/Sheet1!A1", path: "value", value: "5" },
+  { op: "set", address: S + "cell/Nowhere!A1", path: "value", value: "5" },
+]));
+console.log(r.map((x) => x.code).join(" "));
+console.log(await value("cell/Sheet1!A1", "value") === at, await value("workbook/main", "version"));
+"#,
+    );
+    assert_eq!(out[0], "null");
+    assert_eq!(out[2], "true null", "{out:?}");
+    assert!(!app.modified(doc).unwrap());
+}
+
+#[test]
+fn a_chart_is_drawn_again_when_its_numbers_change_and_goes_with_its_copies() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("09-chart.xlsx"));
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+console.log((await all("chart")).length);
+console.log(await run("lowerChartToFrame", { chart: 0 }));
+"#,
+    );
+    assert_eq!(out, ["1", "true"]);
+    let art = |app: &mut App| {
+        let of = bound(app, doc);
+        let chart = of.iter().find(|b| b.range == "chart:0")?;
+        Some((chart.chart_box?, chart.content_version))
+    };
+    let (at, version) = art(&mut app).unwrap();
+    let sheet = bound(&mut app, doc)[0].sheet.clone();
+    log(
+        &mut app,
+        doc,
+        &format!(r#"await set("cell/{sheet}!B2", "value", "9000");"#),
+    );
+    let (then, newer) = art(&mut app).unwrap();
+    assert_eq!(then, at, "it stays where it is");
+    assert!(newer > version, "{newer}");
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+console.log(await run("deleteChart", { chart: 0 }));
+console.log((await all("chart")).length);
+"#,
+    );
+    assert_eq!(out, ["1", "0"]);
+    assert_eq!(art(&mut app), None);
+    log(&mut app, doc, "paged.undo();");
+    assert!(art(&mut app).is_some(), "one step took it away");
+}
+
+#[test]
+fn a_sheet_keeps_its_table_under_another_name() {
+    let mut app = app();
+    let doc = open(&mut app, &workbook("06-multisheet-1904.xlsx"));
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+console.log(await run("addSheet", { name: "New one" }));
+await set("sheet/Summary", "name", "Result");
+await paged.batch([{ op: "delete", address: S + "sheet/Data" }]);
+console.log((await all("sheet")).join(" "));
+"#,
+    );
+    assert_eq!(out[0], "plugin:media.paged.sheet/sheet/New%20one");
+    assert_eq!(
+        out[1].replace("plugin:media.paged.sheet/sheet/", ""),
+        "Result Notes New%20one"
+    );
+    assert_eq!(bound(&mut app, doc)[0].sheet, "Result");
+}
+
+#[test]
+fn text_becomes_a_workbook_and_its_ranges_frames() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let out = log(
+        &mut app,
+        doc,
+        r#"
+try { await run("addSheet"); } catch (e) { console.log(e.code, e.message); }
+console.log((await all("sheet")).length);
+console.log(await run("importCsv", { text: "Name;Amount\nA;1,5\nB;2,5\nC;3\n", name: "list.csv" }));
+const whole = await run("place", { ref: "list!A1:B4" });
+console.log(whole.frames.length, whole.frame === whole.frames[0], whole.frame.startsWith("textFrame:"));
+const fixed = await run("place", { ref: "list!A1:B4", sizing: "fixed", box: { width: 200, height: 30 }, view: { topLeft: "A2", lock: true } });
+console.log(fixed.frames.length);
+console.log((await run("lowerToFrame", { range: "A1:B2" })).frame.startsWith("textFrame:"));
+console.log((await run("findInSheet", { needle: "B" })).join(" "));
+console.log(await run("exportCsv", {}));
+"#,
+    );
+    assert!(out[0].contains("no workbook is open"), "{out:?}");
+    assert_eq!(
+        out[1..6],
+        [
+            "0",
+            "plugin:media.paged.sheet/workbook/main",
+            "1 true true",
+            "1",
+            "true"
+        ]
+    );
+    assert_eq!(out[6], "plugin:media.paged.sheet/cell/list!A3");
+    assert!(out[7].starts_with("Name,Amount"), "{out:?}");
+    let views: Vec<_> = bound(&mut app, doc)
+        .into_iter()
+        .map(|b| (b.view.top_left, b.view.lock))
+        .collect();
+    assert!(views.contains(&("A2".into(), true)), "{views:?}");
+    assert_eq!(notices(&mut app, doc), Vec::<String>::new());
+}
+
+#[test]
+fn a_range_runs_through_the_frames_of_a_chain() {
+    let mut app = app();
+    let doc = app.create_document(&Default::default()).unwrap();
+    let rows: String = (1..=40).map(|n| format!("{n},item {n}\\n")).collect();
+    let source = r#"
+const page = `page:${JSON.parse(paged.pages())[0].selfId}`;
+const frame = async (bounds) => JSON.parse(await paged.invoke("core.insertTextFrame", { pageId: page, bounds })).created[0];
+const one = await frame([36, 36, 236, 276]);
+const two = await frame([36, 300, 336, 540]);
+await paged.invoke("core.linkFrames", { from: one, to: two });
+await run("importCsv", { text: "no,name\nROWS", name: "list.csv" });
+const placed = await run("place", { ref: "A1:B41", chain: one, repeatHeaderRows: 1 });
+console.log(placed.frame === one);
+await set("cell/list!B2", "value", "changed");
+"#
+    .replace("ROWS", &rows);
+    assert_eq!(log(&mut app, doc, &source), ["true"]);
+    let model = app.session(doc).unwrap().model().unwrap();
+    let parts = tables(model);
+    assert!(parts.len() > 1, "a table a frame: {parts:?}");
+    assert!(parts.iter().all(|t| t[0] == ["no", "name"]), "{parts:?}");
+    assert_eq!(parts[0][1][1], "changed");
+    let chain = bound(&mut app, doc).remove(0).chain.unwrap();
+    assert_eq!(chain.tables.len(), parts.len());
+    assert_eq!(chain.repeat_header_rows, 1);
+}

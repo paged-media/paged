@@ -29,6 +29,7 @@ mod links;
 mod modules;
 mod pictures;
 mod render_all;
+mod sheet;
 mod viewer;
 mod workbooks;
 mod xml;

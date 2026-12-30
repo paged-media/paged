@@ -29,6 +29,7 @@ mod core;
 mod manifest;
 mod publish;
 mod registry;
+mod sheet;
 mod values;
 
 use paged_canvas::channel::HostObjectError;
@@ -74,10 +75,10 @@ pub(crate) struct Object {
 
 /// What reading a property found.
 #[derive(Debug, Clone, PartialEq)]
-#[allow(dead_code, reason = "no module with objects answers here yet")]
 pub(crate) enum Read {
     Value(Value),
     /// The object has no value there.
+    #[allow(dead_code, reason = "the workbook answers null for what is not there")]
     Absent,
     /// The objects the address covers have different values.
     Mixed,
@@ -139,7 +140,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish]
+    &[&publish::Publish, &sheet::Sheet]
 }
 
 /// The module with the id `id`.

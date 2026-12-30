@@ -105,7 +105,7 @@ import {
   knownIds,
   outlineOf,
   storyOfFrame,
-  tableBands,
+  rowsAbove,
   tableUnderFrame,
 } from "./page-reads";
 import {
@@ -146,17 +146,12 @@ import {
 import {
   availableStyleIds,
   createDocStylesPlan,
-  defaultDocStyleEntries,
   missingDocReferences,
   readDocumentStyleLists,
   type DocumentStyleLists,
   type MissingReference,
 } from "./doc-styles";
-import type {
-  DocStyleMap,
-  DocStyleTarget,
-  NamedStyleUsage,
-} from "./engine-docstyles";
+import type { DocStyleTarget, NamedStyleUsage } from "./engine-docstyles";
 import type { ModelKeeper, ObjectBridge } from "./object-bridge";
 import { documentMemory, type FormatStep } from "./document-memory";
 import type {
@@ -3405,7 +3400,7 @@ export function createWorkbookSession(
   //
   // A placed table can be refreshed in place only while it still has the
   // body rows and columns this session last wrote, and the refresh writes
-  // them below any header band the host added (`tableBands`). That takes
+  // them below any header band the host added (`rowsAbove`). That takes
   // a read, so it is done only for a table the document may have changed
   // since: one found again in a reopened document, or any table after a
   // document change this session did not make (the host applies
@@ -3550,17 +3545,9 @@ export function createWorkbookSession(
     const lists = await readDocumentStyleLists(host);
     if (state.engine !== engine)
       return { ok: false, message: "the workbook changed" };
-    const r = journalDocMap((e) => {
-      const map = e.docStyleMap!();
-      const add =
-        lists && e.namedStyleUsage
-          ? defaultDocStyleEntries(e.namedStyleUsage(), lists, map)
-          : {};
-      e.setDocStyleMap!({
-        enabled: true,
-        entries: { ...map.entries, ...add },
-      } satisfies DocStyleMap);
-    });
+    const r = journalDocMap((e) =>
+      e.useDocumentStyles!(lists?.paragraph ?? []),
+    );
     if (r.ok) await syncDocStyleAvailability(lists);
     return r;
   }
@@ -3693,17 +3680,19 @@ export function createWorkbookSession(
               continue;
             }
             if (unverified.has(frameId)) {
-              const bands = await tableBands(
+              const above = await rowsAbove(
                 host,
+                engine,
                 info.storyId,
                 info.tableId,
                 info.content,
-                { header: info.headerRows ?? 0, footer: 0 },
+                info.headerRows ?? 0,
               );
               // Reshaped by the document: only a new table can show it.
-              from = bands
-                ? { ...info, headerRows: bands.header || undefined }
-                : { ...info, content: undefined };
+              from =
+                above === null
+                  ? { ...info, content: undefined }
+                  : { ...info, headerRows: above || undefined };
             }
           }
           // In place, in one batch: only what changed is written, and the
@@ -3872,6 +3861,7 @@ export function createWorkbookSession(
         ...placed,
         content: shown,
         columnWidths: rec.widths,
+        drawn: rec.drawn,
         contentVersion: binding.data.contentVersion,
       });
       revision = Math.max(revision, binding.data.contentVersion);
@@ -4559,9 +4549,6 @@ export function createWorkbookSession(
     keep: (m) => void (model = m),
     engine: () => state.engine,
     epoch: () => loadEpoch,
-    restoreChartSlots(slots) {
-      restoreChartSlots(slots);
-    },
     takeChartPlacements(index) {
       // A chart is being deleted: its slot rides every later save.
       chartSlotsTracked = true;
@@ -4596,11 +4583,16 @@ export function createWorkbookSession(
           : OTHER_CHANGE,
       );
     },
-    loadVersion(bytes, name) {
+    loadVersion({ xlsx, meta }) {
       const engine = state.engine;
-      if (!engine) return false;
+      if (!engine?.versionRestore) return false;
       try {
-        engine.loadXlsx(bytes);
+        engine.loadXlsx(xlsx);
+        const was = engine.versionRestore(meta);
+        if (was.refused.length > 0)
+          host.log.warn("object model: a chart op did not replay", was.refused);
+        chartSlotsTracked ||= was.deletedCharts;
+        state.fileName = was.name;
       } catch (err) {
         host.log.error(
           "object model: stored workbook version failed to load",
@@ -4608,7 +4600,6 @@ export function createWorkbookSession(
         );
         return false;
       }
-      state.fileName = name;
       readCache.clear();
       dialectSeen = null; // the load reset the engine's formula language
       dialectEngine();

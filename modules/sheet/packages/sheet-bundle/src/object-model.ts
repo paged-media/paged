@@ -82,6 +82,7 @@ import {
   type SheetEngineObjects,
   type SheetOp,
   type SheetStyleRefs,
+  type SheetVersion,
   type SheetWritten,
 } from "./engine-objects";
 import {
@@ -91,13 +92,7 @@ import {
 } from "./lower-chart";
 import { publishRanges, type PublishedRange } from "./published-ranges";
 import type { ObjectBridge, WorkbookSession } from "./session";
-import {
-  commitVersion,
-  readVersion,
-  replayCharts,
-  snapshotVersion,
-  type VersionMeta,
-} from "./version-commit";
+import { commitVersion, readVersion, versionParts } from "./version-commit";
 import { trackVersions } from "./version-track";
 
 /** The plugin's ONE label per host (core's rule: exactly `x-paged:<id>`,
@@ -250,8 +245,8 @@ export function contributeObjectModel(
 
   // ── writes ───────────────────────────────────────────────────────────
 
-  const snapshot = (engine: SheetEngine) =>
-    snapshotVersion(engine, session.state().fileName ?? "workbook.xlsx");
+  const snapshot = (engine: ModelEngine) =>
+    engine.versionSave(session.state().fileName ?? "workbook.xlsx");
 
   /**
    * The one write path: carry `change` out in the engine and save a version.
@@ -270,14 +265,14 @@ export function contributeObjectModel(
     const first = versions.loadedHash === null;
     const now =
       first || session.editRevision() !== editsAtVersion
-        ? await snapshot(engine)
+        ? snapshot(engine)
         : null;
     if (first && now) {
       // The first write of this workbook: store where it started, so an undo
       // past every write (the label gone) has a version to go back to.
       versions.baselineHash = now.hash;
       versions.loaded(now.hash);
-      parts.push(...now.parts);
+      parts.push(...versionParts(now));
     }
     const before = versions.loadedHash;
     let done: SheetWritten;
@@ -293,8 +288,8 @@ export function contributeObjectModel(
     for (const r of done.renamed) bridge.sheetRenamed(r.sheet, r.was);
     for (const sheet of done.deletedSheets) bridge.sheetDeleted(sheet);
     if (done.name !== null) bridge.setName(done.name);
-    const next = await snapshot(engine);
-    parts.push(...next.parts);
+    const next = snapshot(engine);
+    parts.push(...versionParts(next));
     versions.loaded(next.hash);
     // Its commit hands the page refresh its undo step (sheet ADR 534).
     bridge.afterWrite(done.touched, bridge.refreshJoins());
@@ -451,12 +446,8 @@ export function contributeObjectModel(
   // ── versions: undo / redo / open ─────────────────────────────────────
 
   /** Put a version's workbook into the engine. */
-  function load(v: { bytes: Uint8Array; meta: VersionMeta }): boolean {
-    if (!bridge.loadVersion(v.bytes, v.meta.name)) return false;
-    bridge.restoreChartSlots(v.meta.chartSlots ?? []);
-    replayCharts(engineOrThrow(), v.meta, (err) =>
-      host.log.warn("object model: a chart op did not replay", err),
-    );
+  function load(v: SheetVersion): boolean {
+    if (!bridge.loadVersion(v)) return false;
     editsAtVersion = session.editRevision();
     return true;
   }

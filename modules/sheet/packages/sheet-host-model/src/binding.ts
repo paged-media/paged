@@ -76,6 +76,8 @@ export interface TableRecord {
   hash: string;
   /** The column widths (pt) the table carries. */
   widths: number[];
+  /** The mark of the items drawn with the table, which carry it too. */
+  drawn?: string;
 }
 
 /** The binding payload: which sheet + range the frame projects, and the
@@ -174,15 +176,14 @@ function parseTableRecord(input: unknown): TableRecord | null {
   ) {
     return null;
   }
-  const widths = [...(t.widths as number[])];
-  return ids
-    ? {
-        storyId: t.storyId as string,
-        tableId: t.tableId as string,
-        hash: t.hash,
-        widths,
-      }
-    : { hash: t.hash, widths };
+  return {
+    ...(ids
+      ? { storyId: t.storyId as string, tableId: t.tableId as string }
+      : {}),
+    hash: t.hash,
+    widths: [...(t.widths as number[])],
+    ...(typeof t.drawn === "string" ? { drawn: t.drawn } : {}),
+  };
 }
 
 /** Defensive parse: accept only a well-formed binding envelope, else

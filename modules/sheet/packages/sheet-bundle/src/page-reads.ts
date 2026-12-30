@@ -99,6 +99,30 @@ async function geometryOf(
   }
 }
 
+/** `geometry` with every item on a page: one that is off it more than on
+ *  answers in its spread's space and names no page, and stands where it does
+ *  from the spread's first page. */
+async function onPages(
+  host: BundleHost,
+  geometry: readonly (Geometry | undefined)[],
+): Promise<(Geometry | undefined)[]> {
+  if (geometry.every((g) => !g || g.pageId)) return [...geometry];
+  const pages = await pagesOf(host);
+  return geometry.map((g) => {
+    const page =
+      g && !g.pageId ? pages.find((p) => p.spreadId === g.spreadId) : undefined;
+    if (!g || !page) return g;
+    const [x, y] = page.pageOrigin ?? [0, 0];
+    const [a, b, c, d, tx, ty] = g.itemTransform ?? [1, 0, 0, 1, 0, 0];
+    return {
+      ...g,
+      pageId: page.selfId,
+      pageOrigin: page.pageOrigin,
+      itemTransform: [a, b, c, d, tx - x, ty - y],
+    };
+  });
+}
+
 const textFrame = (id: string): ElementId => ({ kind: "textFrame", id });
 
 /** Where `ids` stand: the page of the first one that is on one, and the
@@ -109,9 +133,10 @@ export async function outlineOf(
   ids: readonly ElementId[],
 ): Promise<{ pageId: PageId; bounds: Bounds } | null> {
   if (ids.length === 0) return null;
-  const geometry = await geometryOf(host, ids);
-  const pageId = geometry.find((g) => g?.pageId)?.pageId;
+  const read = await geometryOf(host, ids);
+  const pageId = read.find((g) => g?.pageId)?.pageId;
   if (!pageId) return null;
+  const geometry = await onPages(host, read);
   const xs: number[] = [];
   const ys: number[] = [];
   for (const g of geometry) {
@@ -170,7 +195,8 @@ export async function frameAt(
   host: BundleHost,
   frameId: string,
 ): Promise<FrameAt | undefined> {
-  const [g] = await geometryOf(host, [textFrame(frameId)]);
+  const read = await geometryOf(host, [textFrame(frameId)]);
+  const [g] = await onPages(host, read);
   return g?.pageId
     ? { pageId: g.pageId, bounds: g.bounds, itemTransform: g.itemTransform }
     : undefined;
@@ -250,24 +276,18 @@ export async function tableUnderFrame(
   return null;
 }
 
-/** The rows of a header and a footer band the document gave a table. */
-export interface TableBands {
-  header: number;
-  footer: number;
-}
-
-/** The bands of a placed table that still has the rows and columns of
- *  `shown`, what was last written into it: the workbook's rows are those
- *  between them. Null when it has others: rows or columns put into the body
- *  cannot be told from the workbook's, so only a new table can show it.
- *  `last` when the document cannot say. */
-export async function tableBands(
+/** The rows the document put above the workbook's own in a placed table that
+ *  was last written with `shown`. Null when it has other rows or columns:
+ *  what was put into the body cannot be told from the workbook's, so only a
+ *  new table can show it. `last` when the document cannot say. */
+export async function rowsAbove(
   host: BundleHost,
+  engine: SheetEngine,
   storyId: string,
   tableId: string,
   shown: LoweredContent,
-  last: TableBands,
-): Promise<TableBands | null> {
+  last: number,
+): Promise<number | null> {
   let props: Awaited<ReturnType<BundleHost["document"]["elementProperties"]>>;
   try {
     props = await host.document.elementProperties({
@@ -287,16 +307,14 @@ export async function tableBands(
   if (rows === null || cols === null) return last;
   const header = count("tableHeaderRowCount") ?? 0;
   const footer = count("tableFooterRowCount") ?? 0;
-  if (
-    cols === shown.cols.length &&
-    rows - header - footer === shown.rows.length
-  )
-    return { header, footer };
-  host.log.warn(
-    `refresh: the table has ${rows - header - footer}×${cols} body cells where ` +
-      `${shown.rows.length}×${shown.cols.length} were placed, so it is replaced`,
-  );
-  return null;
+  const table = { rows, cols, header, footer };
+  const above = engine.page("rowsAbove", { shown, table });
+  if (above === null)
+    host.log.warn(
+      `refresh: the table has ${rows} rows and ${cols} columns where ` +
+        `${shown.rows.length} and ${shown.cols.length} were placed, so it is replaced`,
+    );
+  return above;
 }
 
 /** The document's items that carry this plugin's metadata, with the group

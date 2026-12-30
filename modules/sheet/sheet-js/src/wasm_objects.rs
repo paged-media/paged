@@ -25,7 +25,7 @@ use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
 
 use crate::wasm::SheetEngine;
-use sheet_file::objects::{self, Ask, Book, Op, Refusal, StyleRefs};
+use sheet_file::objects::{self, version, Ask, Book, Op, Refusal, StyleRefs};
 
 fn read<T: DeserializeOwned>(json: &str) -> Result<T, JsValue> {
     serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))
@@ -39,8 +39,42 @@ fn said(e: Refusal) -> JsValue {
     JsValue::from_str(&e.to_string())
 }
 
+/// A saved version of the workbook.
+#[wasm_bindgen]
+pub struct StoredVersion(version::Version);
+
+#[wasm_bindgen]
+impl StoredVersion {
+    #[wasm_bindgen(getter)]
+    pub fn hash(&self) -> String {
+        self.0.hash.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn meta(&self) -> String {
+        self.0.meta.clone()
+    }
+
+    /// The workbook file, given up.
+    pub fn into_xlsx(self) -> Vec<u8> {
+        self.0.xlsx
+    }
+}
+
 #[wasm_bindgen]
 impl SheetEngine {
+    /// Save the workbook, the file `name`, as a version.
+    pub fn version_save(&mut self, name: &str) -> Result<StoredVersion, JsValue> {
+        let saved = version::save(&mut self.session, name).map_err(said)?;
+        Ok(StoredVersion(saved))
+    }
+
+    /// Bring the workbook just read from a version's file to what the
+    /// version was; answers `{name, deletedCharts, refused}`.
+    pub fn version_restore(&mut self, meta: &str) -> Result<String, JsValue> {
+        written(&version::restore(&mut self.session, meta).map_err(said)?)
+    }
+
     /// What a property holds: `{kind: "value", value}`, `{kind: "mixed"}` or
     /// a refusal `{code, reason}`. `book` is what the host knows of the
     /// workbook (`{name, version, dataSource}`).

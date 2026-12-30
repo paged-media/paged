@@ -5,6 +5,7 @@
 import type { BundleHost } from "@paged-media/plugin-api";
 
 import type { SheetEngine } from "./engine";
+import type { SheetVersion } from "./engine-objects";
 import type { PlacedChart } from "./lower-chart";
 import type { CellRegion } from "./session";
 
@@ -58,7 +59,7 @@ export interface ObjectBridge {
   /** Swap in a stored version's bytes (document undo/redo, or the version
    *  the open document's label names). Placements are KEPT and NOT
    *  refreshed: the document's own history already restored the page. */
-  loadVersion(bytes: Uint8Array, name: string): boolean;
+  loadVersion(version: SheetVersion): boolean;
   /** Rename the workbook (its display / file name). */
   setName(name: string): void;
   /** The text frames the workbook is placed in (sync; most recent last). */
@@ -69,9 +70,6 @@ export interface ObjectBridge {
    *  (it is being deleted) and hand them over: the caller removes their
    *  page elements in its own write. */
   takeChartPlacements(index: number): PlacedChart[];
-  /** Plan G4 — re-open the chart slots a stored version's bytes no longer
-   *  carry (right after `loadVersion`, before its chart ops replay). */
-  restoreChartSlots(slots: readonly number[]): void;
   /** Plan G4 — track again the placed charts the page carries (after a
    *  document undo or redo, or an open): copies an undo restored refresh
    *  with later edits. Returns how many were added. */

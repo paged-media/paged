@@ -20,9 +20,11 @@
 //! outside Rust asks for them, and what a workbook's range shows on a page.
 
 use serde_json::{json, Value};
+use sheet_file::page::art::marked_items;
 use sheet_file::page::binding::{Print, Sizing, BINDING_KEY};
 use sheet_file::page::content::PageContent;
 use sheet_file::page::doors::answer;
+use sheet_file::page::shapes::StampedItem;
 use sheet_file::session::SheetSession;
 
 use crate::page_support::{args, props, table};
@@ -124,8 +126,15 @@ fn placed(shown: Option<&PageContent>, header_rows: usize) -> Value {
         "frameId": "f1", "storyId": "s1", "tableId": "t1", "sheet": 0, "headerRows": header_rows,
         "at": {"pageId": "p1", "bounds": [100, 50, 140, 150]},
         "shown": shown.map(|c| json!({"content": json(c), "widths": [50, 50]})),
-        "art": ["old1", "old2"],
+        "drawn": "m1", "stamped": [drawn_with("old1", "m1"), drawn_with("old2", "m1"),
+            drawn_with("other", "m2")],
     })
+}
+
+/// An item of the document that was drawn with a table.
+fn drawn_with(id: &str, mark: &str) -> Value {
+    json!({"element": {"kind": "polygon", "id": id},
+        "value": json!({"v": 1, "data": {"drawn": mark}}).to_string()})
 }
 
 fn refresh(shown: Option<&PageContent>, next: &PageContent, header_rows: usize) -> Vec<Value> {
@@ -169,6 +178,63 @@ fn a_refresh_keeps_the_table_and_draws_the_rest_again() {
         "binding": {"sheet": "Budget 2", "range": "A1:B1"}}),
     );
     assert_eq!(stamped(&[op], "f1")["data"]["sheet"], "Budget 2");
+}
+
+/// Bars, icons and pictures say which table they were drawn with: another
+/// host finds them by that alone.
+#[test]
+fn what_is_drawn_with_a_table_is_found_again_by_its_mark() {
+    let mut c = json(&table(&[&["Item", "3"]]));
+    c["databars"] = json!([{"row": 0, "col": 1, "x": 51, "y": 1, "w": 30, "h": 13,
+        "fillFraction": 1, "fill": "#638EC6"}]);
+    let c: PageContent = serde_json::from_value(c).unwrap();
+    let mut new = new_table(&c, "window", [100.0, 50.0, 118.0, 150.0]);
+    new["metrics"] = json!([null, null]);
+    let a = ask(json!({"door": "place", "known": known(), "tables": [new]}));
+    let o = ops(&a);
+    let mark = stamped(&o, "$h:f0")["data"]["table"]["drawn"].clone();
+    assert!(mark.is_string(), "{o:?}");
+    let of = args(&o, "setPluginMetadata");
+    let values = of.iter().map(|a| a["value"].as_str().unwrap());
+    let items: Vec<StampedItem> = values
+        .enumerate()
+        .map(|(i, value)| StampedItem {
+            element: serde_json::from_value(json!({"kind": "polygon", "id": format!("i{i}")}))
+                .unwrap(),
+            value: value.into(),
+        })
+        .collect();
+    assert_eq!(marked_items(&items, mark.as_str().unwrap()).len(), 1);
+    assert!(marked_items(&items, "another").is_empty());
+    // The same cells elsewhere are another table's.
+    let mut new = new_table(&c, "window", [300.0, 50.0, 318.0, 150.0]);
+    new["metrics"] = json!([null, null]);
+    let b = ask(json!({"door": "place", "known": known(), "tables": [new]}));
+    assert_ne!(stamped(&ops(&b), "$h:f0")["data"]["table"]["drawn"], mark);
+}
+
+#[test]
+fn the_rows_above_a_tables_own_are_the_documents() {
+    let c = table(&[&["Item", "3"], &["Pens", "4"]]);
+    let above = |rows: usize, cols: usize, header: usize, footer: usize| {
+        ask(json!({"door": "rowsAbove", "shown": json(&c),
+            "table": {"rows": rows, "cols": cols, "header": header, "footer": footer}}))
+    };
+    assert_eq!(above(2, 2, 0, 0), json!(0));
+    assert_eq!(above(4, 2, 1, 1), json!(1));
+    // A row or a column someone put among the workbook's.
+    assert_eq!(above(3, 2, 0, 0), json!(null));
+    assert_eq!(above(2, 3, 0, 0), json!(null));
+}
+
+#[test]
+fn a_placed_table_is_taken_away_with_what_was_drawn_with_it() {
+    let op = ask(json!({"door": "remove", "placed": placed(None, 0)}));
+    assert_eq!(op["op"], "deleteItems");
+    let ids: Vec<_> = (op["args"]["items"].as_array().unwrap().iter())
+        .map(|i| i["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(ids, ["old1", "old2", "f1"]);
 }
 
 fn paginate(tables: Value, pages: &[&PageContent]) -> Value {

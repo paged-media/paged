@@ -31,7 +31,7 @@ use paged_mutate::PropertyPath;
 use paged_wire::{ElementId, Mutation, PageId};
 use serde::Deserialize;
 
-use super::art::{bar_ops, diagonal_ops, picture_ops, Place};
+use super::art::{art_mark, bar_ops, diagonal_ops, marked, picture_ops, Place};
 use super::binding::{Binding, Bounds, Chain, ChainTable, Sizing, TableRecord, BINDING_KEY};
 use super::cell_text::{
     cells_to_realign, cells_to_restyle, character_ops, has_character_formats, paragraph_ops,
@@ -44,7 +44,7 @@ use super::orientation::{needs_styles, rotation_ops};
 use super::palette::text_colors;
 use super::refresh::refresh;
 use super::shapes::{shape_ops, Over, PlacedShape};
-use super::table::{insert_op, mint_ops, pour_ops};
+use super::table::{header_rows, insert_op, mint_ops, pour_ops};
 
 /// The ids the document holds, read before the batch: its colours and
 /// gradients, its cell styles. Left out, they could not be read, and nothing
@@ -68,6 +68,9 @@ impl Known {
 pub struct Batch {
     pub ops: Vec<Mutation>,
     pub styles: Vec<Mutation>,
+    /// The mark in the record of each table placed or refreshed
+    /// ([`TableRecord::drawn`]).
+    pub marks: Vec<Option<String>>,
 }
 
 impl Batch {
@@ -94,7 +97,9 @@ impl Batch {
 
     /// All of it, as one batch.
     pub fn all(self) -> Vec<Mutation> {
-        let Batch { mut ops, styles } = self.once_each();
+        let Batch {
+            mut ops, styles, ..
+        } = self.once_each();
         ops.extend(styles);
         ops
     }
@@ -168,8 +173,27 @@ pub fn place(tables: &[NewTable], known: &Known) -> Batch {
         let story = format!("$h:{frame}");
         let bounds = t.frame();
         let [top, left, bottom, right] = bounds.map(|v| v as f32);
+        let art = drawn(
+            &t.content,
+            &t.sizes.widths,
+            &Place {
+                page: t.page.clone(),
+                top: bounds[0],
+                left: bounds[1],
+                page_origin: t.page_origin,
+            },
+            known,
+            &Over {
+                sheet: Some(t.sheet),
+                ..Over::default()
+            },
+        );
+        batch.marks.push(art.mark.clone());
         let binding = Binding {
-            table: Some(table_record(None, &t.content, &t.sizes.widths)),
+            table: Some(TableRecord {
+                drawn: art.mark,
+                ..table_record(None, &t.content, &t.sizes.widths)
+            }),
             ..t.binding.clone()
         };
         batch.ops.extend([
@@ -192,21 +216,7 @@ pub fn place(tables: &[NewTable], known: &Known) -> Batch {
             &TableRef::new(&table, &table),
             known,
         );
-        batch.ops.extend(drawn(
-            &t.content,
-            &t.sizes.widths,
-            &Place {
-                page: t.page.clone(),
-                top: bounds[0],
-                left: bounds[1],
-                page_origin: t.page_origin,
-            },
-            known,
-            &Over {
-                sheet: Some(t.sheet),
-                ..Over::default()
-            },
-        ));
+        batch.ops.extend(art.ops);
     }
     batch
 }
@@ -246,15 +256,18 @@ fn fill(batch: &mut Batch, content: &PageContent, table: &TableRef, known: &Know
     s.extend(rotation_ops(content, table, known.cell_styles.as_ref()));
 }
 
+/// What is drawn with a table.
+#[derive(Default)]
+struct Art {
+    ops: Vec<Mutation>,
+    /// What a refresh draws again carries this; the shapes, which it keeps,
+    /// have their own. None when nothing of the kind is drawn.
+    mark: Option<String>,
+}
+
 /// Everything drawn with a table: bars, icons and sparklines, diagonal
 /// borders, shapes, pictures.
-fn drawn(
-    content: &PageContent,
-    widths: &[f64],
-    at: &Place,
-    known: &Known,
-    over: &Over,
-) -> Vec<Mutation> {
+fn drawn(content: &PageContent, widths: &[f64], at: &Place, known: &Known, over: &Over) -> Art {
     let colors = known.colors();
     let mut ops = bar_ops(content, widths, at, colors);
     let (cols, rows) = (content.col_pos(), content.row_pos());
@@ -271,9 +284,22 @@ fn drawn(
         }
     }
     ops.extend(diagonal_ops(content, widths, at));
-    ops.extend(shape_ops(content, widths, at, colors, over));
-    ops.extend(picture_ops(content, widths, at, colors));
-    ops
+    let pictures = picture_ops(content, widths, at, colors);
+    let shapes = shape_ops(content, widths, at, colors, over);
+    if ops.is_empty() && pictures.is_empty() {
+        return Art {
+            ops: shapes,
+            mark: None,
+        };
+    }
+    let mark = art_mark(content, at);
+    let mut ops = marked(&mark, ops);
+    ops.extend(shapes);
+    ops.extend(marked(&mark, pictures));
+    Art {
+        ops,
+        mark: Some(mark),
+    }
 }
 
 /// What a binding records of a table: the content and the widths it shows,
@@ -288,6 +314,7 @@ pub fn table_record(
         table_id: ids.map(|(_, t)| t.into()),
         hash: content.hash(),
         widths: widths.to_vec(),
+        drawn: None,
     }
 }
 
@@ -299,6 +326,30 @@ pub fn stamp(frame: ElementId, binding: &Binding) -> Mutation {
         value: Some(binding.value()),
         caller: None,
     }
+}
+
+/// The rows and columns of a table as the document has it.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct TableCounts {
+    /// All rows, the bands among them.
+    pub rows: usize,
+    pub cols: usize,
+    /// The rows of the header band and the footer band.
+    #[serde(default)]
+    pub header: usize,
+    #[serde(default)]
+    pub footer: usize,
+}
+
+/// The rows the document put above the workbook's own in a table that was
+/// last written with `shown`. None when it has other rows or columns than
+/// that: what was put into the body cannot be told from the workbook's, so
+/// only a new table can show it.
+pub fn rows_above(shown: &PageContent, table: TableCounts) -> Option<usize> {
+    let above = table.header.checked_sub(header_rows(shown))?;
+    let same = table.cols == shown.cells.cols.len()
+        && table.rows == above + shown.cells.rows.len() + table.footer;
+    same.then_some(above)
 }
 
 /// What a table shows, and its columns' widths.
@@ -335,23 +386,31 @@ impl PlacedTable {
     }
 
     /// Take away what was drawn with the table and draw it again.
-    fn redraw(&self, content: &PageContent, widths: &[f64], known: &Known) -> Vec<Mutation> {
-        let mut ops: Vec<Mutation> = self
-            .art
-            .iter()
-            .map(|id| Mutation::DeleteFrame {
-                frame_id: id.clone(),
-                with_story: false,
-            })
-            .collect();
-        if let Some(at) = &self.at {
-            ops.extend(drawn(content, widths, at, known, &self.over()));
+    fn redraw(&self, content: &PageContent, widths: &[f64], known: &Known) -> Art {
+        let gone = self.art.iter().map(|id| Mutation::DeleteFrame {
+            frame_id: id.clone(),
+            with_story: false,
+        });
+        let at = self.at.as_ref();
+        let art = at.map(|at| drawn(content, widths, at, known, &self.over()));
+        let Art { ops, mark } = art.unwrap_or_default();
+        Art {
+            ops: gone.chain(ops).collect(),
+            mark,
         }
-        ops
     }
 
     fn frame_id(&self) -> ElementId {
         ElementId::TextFrame(self.frame.clone())
+    }
+
+    /// Take the frame off the page with all that was drawn over it.
+    pub fn remove(&self) -> Mutation {
+        let art = self.art.iter().cloned().map(ElementId::Polygon);
+        let shapes = self.shapes.iter().flat_map(|s| s.items.iter().cloned());
+        Mutation::DeleteItems {
+            items: art.chain(shapes).chain([self.frame_id()]).collect(),
+        }
     }
 
     /// Show `next`, with `binding` on the frame: on the same table, which
@@ -372,9 +431,14 @@ impl PlacedTable {
             ..TableRef::new(&self.story, &self.table)
         };
         let mut batch = change(shown, shown_widths, next, widths, &table, known);
-        batch.ops.extend(self.redraw(next, widths, known));
+        let art = self.redraw(next, widths, known);
+        batch.ops.extend(art.ops);
+        batch.marks.push(art.mark.clone());
         let binding = Binding {
-            table: Some(table_record(Some((&self.story, &self.table)), next, widths)),
+            table: Some(TableRecord {
+                drawn: art.mark,
+                ..table_record(Some((&self.story, &self.table)), next, widths)
+            }),
             ..binding.clone()
         };
         batch.ops.push(stamp(self.frame_id(), &binding));
@@ -401,12 +465,17 @@ impl PlacedTable {
                 insert_op(next, &self.story, widths),
                 Mutation::BindCreated { handle },
             ],
-            styles: Vec::new(),
+            ..Batch::default()
         };
         fill(&mut batch, next, &TableRef::new(&self.story, &table), known);
-        batch.ops.extend(self.redraw(next, widths, known));
+        let art = self.redraw(next, widths, known);
+        batch.ops.extend(art.ops);
+        batch.marks.push(art.mark.clone());
         let binding = Binding {
-            table: Some(table_record(None, next, widths)),
+            table: Some(TableRecord {
+                drawn: art.mark,
+                ..table_record(None, next, widths)
+            }),
             ..binding.clone()
         };
         batch.ops.push(stamp(self.frame_id(), &binding));

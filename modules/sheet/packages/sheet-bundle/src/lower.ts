@@ -46,7 +46,7 @@ import {
 import type { SheetEngine } from "./engine";
 import { maxOf, minOf } from "./lists";
 import { COMMANDS, NOTICES } from "./messages";
-import type { BindingArg, PageBatch } from "./page-doors";
+import type { BindingArg, PageBatch, PlacedArg } from "./page-doors";
 import {
   activePageId,
   ensureDocumentTheme,
@@ -62,8 +62,7 @@ import {
   stampedItems,
 } from "./page-reads";
 
-/** The handles the engine gives the items it draws a shape of the workbook
- *  with: a refresh keeps those, and draws every other item again. */
+/** How the handles of a sheet's shapes begin (`sheet_file::page::art`). */
 const SHAPE_HANDLE = "sheetShape_";
 
 type Box = { widthPt: number; heightPt: number };
@@ -86,8 +85,10 @@ export interface LoweredTableInfo {
   /** The workbook's version it shows. */
   contentVersion?: number;
   /** The items drawn with it (bars, icons, sparklines, pictures), which a
-   *  refresh draws again. */
-  barIds?: ElementId[];
+   *  refresh draws again. Unknown for a table of an earlier session. */
+  art?: string[];
+  /** The mark those items carry, which finds them again. */
+  drawn?: string;
   /** The rows of a header band the document added above the workbook's. */
   headerRows?: number;
   /** Sheet ADR 510 — where the frame's window starts, what it prints, how
@@ -354,18 +355,18 @@ export async function applyBatch(
  *  the only one: every path and picture frame but the shapes of the sheet,
  *  which a refresh keeps (sheet ADR 530). The list is in the order they were
  *  made, each table's after its frame. */
-function drawnWith(minted: Applied["minted"], handle?: string): ElementId[] {
-  const out: ElementId[] = [];
+function artOf(minted: Applied["minted"], handle?: string): string[] {
+  const out: string[] = [];
   let ours = handle === undefined;
-  for (const m of minted ?? []) {
-    if (handle !== undefined && m.element.kind === "textFrame" && m.handle)
-      ours = m.handle === handle;
+  for (const { element, handle: name } of minted ?? []) {
+    if (handle !== undefined && element.kind === "textFrame" && name)
+      ours = name === handle;
     if (
       ours &&
-      (m.element.kind === "polygon" || m.element.kind === "rectangle") &&
-      !m.handle?.startsWith(SHAPE_HANDLE)
+      (element.kind === "polygon" || element.kind === "rectangle") &&
+      !name?.startsWith(SHAPE_HANDLE)
     )
-      out.push(m.element);
+      out.push(element.id);
   }
   return out;
 }
@@ -460,7 +461,8 @@ export async function lowerAreasToFrames(
       content: p.content,
       columnWidths: answer.tables[i]!.widths,
       contentVersion: p.opts.contentVersion ?? 0,
-      barIds: drawnWith(minted, only ? undefined : `f${i}`),
+      art: artOf(minted, only ? undefined : `f${i}`),
+      drawn: answer.tables[i]!.drawn ?? undefined,
       view: p.view,
       print: p.print,
       sizing: p.sizing,
@@ -505,6 +507,7 @@ export async function stampPlacedView(
       frameId: info.frameId,
       storyId: info.storyId,
       tableId: info.tableId,
+      drawn: info.drawn,
       shown: { content: info.content, widths: info.columnWidths ?? [] },
       binding: bindingOf(info, sheetName, info.contentVersion ?? 0),
     }),
@@ -533,32 +536,34 @@ export async function refreshLoweredTable(
 ): Promise<LoweredTableInfo | null> {
   const { needs, known, metrics } = await readFor(host, engine, [next]);
   const read = needs[0]!;
-  const art = info.barIds ?? [];
   const shapes = hasShapes(next) || hasShapes(info.content) || !info.content;
   const at =
     read.place || shapes ? await frameAt(host, info.frameId) : undefined;
   const pageOrigin =
     at && read.origin ? originOf(await pagesOf(host), at.pageId) : undefined;
-  const { widths, ...batch } = engine.page("refresh", {
-    placed: {
-      frameId: info.frameId,
-      storyId: info.storyId,
-      tableId: info.tableId,
-      sheet: info.sheet,
-      headerRows: info.headerRows,
-      at: at && { ...at, pageOrigin },
-      shown: info.content && {
-        content: info.content,
-        widths: info.columnWidths ?? [],
-      },
-      art: art.map((e) => e.id as string),
-      stamped: shapes
+  const placed: PlacedArg = {
+    frameId: info.frameId,
+    storyId: info.storyId,
+    tableId: info.tableId,
+    sheet: info.sheet,
+    headerRows: info.headerRows,
+    at: at && { ...at, pageOrigin },
+    shown: info.content && {
+      content: info.content,
+      widths: info.columnWidths ?? [],
+    },
+    art: info.art,
+    drawn: info.drawn,
+    stamped:
+      shapes || (info.drawn && !info.art)
         ? (await stampedItems(host)).map(({ element, value }) => ({
             element,
             value,
           }))
         : [],
-    },
+  };
+  const { widths, drawn, ...batch } = engine.page("refresh", {
+    placed,
     next,
     metrics: metrics[0]!,
     binding: bindingOf(info, sheetName, contentVersion),
@@ -576,7 +581,8 @@ export async function refreshLoweredTable(
       content: next,
       columnWidths: widths,
       contentVersion,
-      barIds: drawnWith(done.minted),
+      art: artOf(done.minted),
+      drawn: drawn ?? undefined,
     };
   }
   if (info.content)
@@ -592,7 +598,7 @@ export async function refreshLoweredTable(
     { kind: "textFrame", id: info.frameId },
   ]);
   if (!stands) return null;
-  let placed: LoweredTableInfo | null = null;
+  let again: LoweredTableInfo | null = null;
   const opts: LowerLaneOptions = {
     content: next,
     contentVersion,
@@ -603,7 +609,7 @@ export async function refreshLoweredTable(
     print: info.print,
     boxPt: info.boxPt,
     onLowered: (p) => {
-      placed = p;
+      again = p;
     },
   };
   await lowerAreasToFrames(
@@ -612,14 +618,9 @@ export async function refreshLoweredTable(
     info.sheet,
     [{ range: info.range, opts }],
     undefined,
-    [
-      {
-        op: "deleteItems",
-        args: { items: [...art, { kind: "textFrame", id: info.frameId }] },
-      },
-    ],
+    [engine.page("remove", { placed })],
   );
-  return placed;
+  return again;
 }
 
 /** Engine ADR 1096 — write the live presets of the shapes on the page into

@@ -48,6 +48,8 @@ paged-mutate = { path = "../../../engine/core/crates/paged-mutate" }
 # FNV-1a, the hash a placed table's content is known by.
 paged-pixel = { path = "../../../engine/core/crates/paged-pixel" }
 serde.workspace = true
+# The name of a stored version is a hash of what it holds (sheet ADR 539).
+sha2 = { version = "0.11", default-features = false }
 # A placed table's content is kept as JSON and compared with what the workbook
 # gives now: a number must read back as the one that was written.
 serde_json = { version = "1", features = ["float_roundtrip"] }

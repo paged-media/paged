@@ -77,6 +77,23 @@ export interface SheetPlace {
   topLeft: string | null;
 }
 
+/** A saved version of the workbook, named by what it holds. */
+export interface SheetVersion {
+  hash: string;
+  xlsx: Uint8Array;
+  /** What its workbook file does not hold, as JSON text. */
+  meta: string;
+}
+
+/** What a version's meta gave the workbook. */
+interface Restored {
+  name: string;
+  /** Charts were deleted from it: a later save keeps their numbers free. */
+  deletedCharts: boolean;
+  /** What could not be done again. */
+  refused: string[];
+}
+
 /** What a command answered and did. */
 interface Ran {
   value: unknown;
@@ -105,6 +122,17 @@ export interface SheetEngineObjects {
   objectCommand(name: string, args: unknown, activeSheet: number | null): Ran;
   /** Which sheet and ranges the `place` command's arguments mean. */
   objectPlace(args: unknown): SheetPlace;
+  /** Save the workbook, the file `name`, as a version. */
+  versionSave(name: string): SheetVersion;
+  /** Bring the workbook just read from a version's file to what the version
+   *  was. */
+  versionRestore(meta: string): Restored;
+}
+
+interface WasmVersion {
+  readonly hash: string;
+  readonly meta: string;
+  into_xlsx(): Uint8Array;
 }
 
 export interface SheetWasmEngineObjects {
@@ -114,6 +142,8 @@ export interface SheetWasmEngineObjects {
   object_write?(ops: string, refs: string): string;
   object_command?(name: string, args: string, activeSheet?: number): string;
   object_place?(args: string): string;
+  version_save?(name: string): WasmVersion;
+  version_restore?(meta: string): string;
 }
 
 /** The engine did not do what it was asked. */
@@ -194,5 +224,14 @@ export function wrapObjects(need: Need, tick: () => void): SheetEngineObjects {
       );
     },
     objectPlace: (args) => ask("object_place", JSON.stringify(args)),
+    versionSave(name) {
+      const v = call<WasmVersion>("version_save", name);
+      const { hash, meta } = v;
+      return { hash, meta, xlsx: v.into_xlsx() };
+    },
+    versionRestore(meta) {
+      tick();
+      return ask("version_restore", meta);
+    },
   };
 }
