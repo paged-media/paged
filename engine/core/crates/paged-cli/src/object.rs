@@ -24,7 +24,8 @@
 //! `cell:<table>/0,1`, `page:#2`, `textVariable:<id>`), or — deprecated —
 //! the protocol-70 target JSON (`{"kind":"layer","layerId":"ua"}`). A
 //! selector is not a target: `paged query` lists the addresses it
-//! matches. The path is any row of the catalog's `propertySchemas` for
+//! matches. An object of a built-in module (`plugin:media.paged.sheet/cell/…`)
+//! is read and written the same way, by that module (engine ADR 1539). The path is any row of the catalog's `propertySchemas` for
 //! that kind; the value is JSON when it parses as JSON (`12`, `true`,
 //! `null`, `[0,0,100,100]`) and a string otherwise (`3mm`, `CenterAlign`,
 //! `Color/Red`), coerced by the path's schema.
@@ -34,12 +35,26 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, bail, Context, Result};
-use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
+use paged_canvas::channel::{HostObjectCall, MainToWorkerKind, Mutation, WorkerToMainKind};
 use paged_wire::{Address, VirtualTarget};
 
 use crate::engine::Session;
 use crate::export::PdfOptions;
 use crate::options::DocumentOptions;
+
+/// Ask the document's registry, where a target or a command is a module's
+/// (engine ADR 1539).
+pub(crate) fn call(session: &mut Session, call: &HostObjectCall) -> Result<serde_json::Value> {
+    let answer = session.object_call(call);
+    match answer.error {
+        None => Ok(answer.value),
+        Some(e) => Err(anyhow!("{} ({})", e.reason, e.code)),
+    }
+}
+
+fn is_of_a_module(target: &str) -> bool {
+    target.trim().starts_with("plugin:")
+}
 
 /// Parse a target argument: an address string, or the deprecated
 /// target object.
@@ -92,6 +107,18 @@ pub fn set(
     out: Option<&PathBuf>,
     pdf: &PdfOptions,
 ) -> Result<()> {
+    if is_of_a_module(target) {
+        let mut session = Session::new();
+        assets.open(&mut session, doc)?;
+        let (address, path) = (target.trim().to_string(), path.to_string());
+        let op = serde_json::json!({
+            "op": "set", "address": address, "path": path, "value": parse_value_json(value),
+        });
+        call(&mut session, &HostObjectCall::Batch { ops: vec![op] })
+            .with_context(|| format!("set {path}"))?;
+        let read = call(&mut session, &HostObjectCall::Get { address, path }).ok();
+        return written(&mut session, "property set", out, pdf, read.map(value_of));
+    }
     let address = parse_target(target)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
@@ -115,15 +142,26 @@ pub fn set(
         other => bail!("set {path}: the engine answered {other:?}"),
     }
     let read = read(&mut session, &address, path).ok();
+    written(&mut session, &format!("{path} set"), out, pdf, read)
+}
+
+/// Write the changed document where it was asked for, and print `read`.
+pub(crate) fn written(
+    session: &mut Session,
+    done: &str,
+    out: Option<&PathBuf>,
+    pdf: &PdfOptions,
+    read: Option<serde_json::Value>,
+) -> Result<()> {
     match out {
         None => {
             eprintln!(
-                "{path} set in the loaded document. Nothing saved — pass -o to write the result."
+                "{done} in the loaded document. Nothing saved — pass -o to write the result."
             );
         }
         Some(dest) => {
             let format = crate::export::format_for(dest)?;
-            let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+            let bytes = crate::export::export_bytes(session, format, pdf)?;
             paged_host::write_whole(dest, &bytes)?;
         }
     }
@@ -131,6 +169,14 @@ pub fn set(
         println!("{}", serde_json::to_string(&v)?);
     }
     Ok(())
+}
+
+/// A read's answer as `paged get` prints it.
+fn value_of(answer: serde_json::Value) -> serde_json::Value {
+    match answer["kind"].as_str() {
+        Some("mixed") => serde_json::json!({ "mixed": true }),
+        _ => answer["value"].clone(),
+    }
 }
 
 /// `RequestGet` — the same read the editor and `paged.get` make. A mixed
@@ -155,6 +201,14 @@ fn read(session: &mut Session, address: &Address, path: &str) -> Result<serde_js
 }
 
 pub fn get(doc: &Path, assets: &DocumentOptions, target: &str, path: &str) -> Result<()> {
+    if is_of_a_module(target) {
+        let mut session = Session::new();
+        assets.open(&mut session, doc)?;
+        let (address, path) = (target.trim().to_string(), path.to_string());
+        let answer = call(&mut session, &HostObjectCall::Get { address, path })?;
+        println!("{}", serde_json::to_string(&value_of(answer))?);
+        return Ok(());
+    }
     let address = parse_target(target)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;

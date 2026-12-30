@@ -35,7 +35,7 @@ mod xml;
 use std::path::{Path, PathBuf};
 
 pub use mounts::{Mount, MountFs};
-use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
+use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::CanvasModel;
 use paged_host_api::{
     ConsoleChannel, DataApplyOptions, DataComposeOptions, DataOverrideOptions, DocHandle,
@@ -304,6 +304,7 @@ impl App {
         assets: OpenOptions,
     ) -> Result<DocHandle> {
         session.set_role(self.role)?;
+        session.title.clone_from(&name);
         let handle = DocHandle(self.next);
         self.next += 1;
         let saved_seq = session
@@ -735,6 +736,20 @@ impl DocumentHost for App {
 
     fn model(&mut self, doc: DocHandle) -> std::result::Result<&mut CanvasModel, HostError> {
         Ok(self.doc_mut(doc)?.session.model_mut()?)
+    }
+
+    fn has_objects(&self) -> bool {
+        true
+    }
+
+    fn object_call(&mut self, doc: DocHandle, call: &HostObjectCall) -> HostObjectAnswer {
+        match self.doc_mut(doc) {
+            Ok(d) => crate::modules::answer(&mut d.session, call),
+            Err(e) => HostObjectAnswer {
+                value: serde_json::Value::Null,
+                error: Some(crate::modules::failed(e)),
+            },
+        }
     }
 
     fn info(&self, doc: DocHandle) -> std::result::Result<DocumentInfo, HostError> {

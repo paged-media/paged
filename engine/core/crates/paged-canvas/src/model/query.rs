@@ -127,6 +127,11 @@ impl CanvasModel {
         paged_wire::query::query_str(&self.scene, selector)
     }
 
+    /// [`Self::query`] for a selector that is parsed.
+    pub fn select(&self, selector: &paged_wire::Selector) -> Vec<paged_wire::Address> {
+        paged_wire::query::query(&self.scene, selector)
+    }
+
     /// ADR 131 → 132 — the engine target `address` names in this document
     /// ([`paged_wire::query::Index::to_virtual_target`]). The kinds whose
     /// address already carries the operation's ids skip the index build.

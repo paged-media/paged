@@ -80,6 +80,7 @@ mod files;
 pub mod fonts;
 pub mod link;
 pub mod links;
+pub mod modules;
 mod open;
 mod output;
 pub mod package;

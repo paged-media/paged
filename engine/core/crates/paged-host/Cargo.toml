@@ -35,6 +35,8 @@ pdf-import.workspace = true
 draw-dxf.workspace = true
 slide-file.workspace = true
 sheet-file.workspace = true
+# The key patterns of a module's declared maps (engine ADR 1539).
+regress = "0.12.0"
 # FNV-1a, the key of what a document keeps beside its workbook.
 paged-pixel = { path = "../paged-pixel" }
 # XML escaping has one owner (engine ADR 1358's writer uses it).

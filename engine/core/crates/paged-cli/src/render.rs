@@ -84,3 +84,81 @@ pub fn say_rendered(page: &paged_host::render::RenderedPage, dpi: f32) {
         page.height_px
     );
 }
+
+/// Engine ADR 1356 — what `paged render` draws beside a page and how it
+/// encodes it.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct ImageArgs {
+    /// Pages by number, `1-3,5`: one file each, the first at `-o`, the
+    /// others after it (`name-5.png`), or into a directory `-o` names.
+    #[arg(long, value_name = "LIST")]
+    pub pages: Option<String>,
+    /// Each image is the spread of the pages chosen, its pages side by side.
+    #[arg(long)]
+    pub spreads: bool,
+    /// An item by id: the image is that item alone, cropped to what it draws.
+    #[arg(long, value_name = "ID")]
+    pub item: Option<String>,
+    /// `png`, `jpeg`, `webp`, `tiff`, `gif`, `bmp`, `tga`, `jxl` or `svg`
+    /// (default: `-o`'s extension, else PNG).
+    #[arg(long, value_name = "FORMAT")]
+    pub format: Option<String>,
+    /// JPEG quality, 1 to 100 (default 90).
+    #[arg(long, value_name = "N")]
+    pub quality: Option<u8>,
+    /// `rgb` (the default) or `gray`.
+    #[arg(long, value_name = "SPACE")]
+    pub color_space: Option<String>,
+    /// No anti-aliasing (refused: the rasteriser always smooths edges).
+    #[arg(long)]
+    pub no_anti_alias: bool,
+    /// The document's bleed around the page.
+    #[arg(long)]
+    pub bleed: bool,
+    /// What nothing covers transparent instead of paper white (not a JPEG;
+    /// an SVG has no paper either way).
+    #[arg(long)]
+    pub transparent: bool,
+    /// Separations plates instead of the composite, as the press prints
+    /// them: `cyan,magenta,yellow,black` or spot swatch ids (`Color/<id>`).
+    #[arg(long, value_name = "LIST", value_delimiter = ',')]
+    pub plates: Option<Vec<String>>,
+    /// How the plates show: `color` (each in its ink, the default) or `gray`.
+    #[arg(long, value_name = "MODE")]
+    pub plate_mode: Option<String>,
+    /// An SVG's text: `outlines` (the default: the same everywhere) or
+    /// `text`, naming its font.
+    #[arg(long, value_name = "MODE")]
+    pub svg_text: Option<String>,
+    /// An SVG without line breaks, with two decimal places.
+    #[arg(long)]
+    pub minify: bool,
+    /// An SVG's decimal places, 0 to 6 (default 3, or 2 with `--minify`).
+    #[arg(long, value_name = "N")]
+    pub precision: Option<u8>,
+}
+
+impl ImageArgs {
+    /// The render options these flags and the page flags spell.
+    pub fn options(&self, page: Option<String>, all: bool, dpi: f32) -> RenderOptions {
+        RenderOptions {
+            page,
+            all,
+            dpi,
+            pages: self.pages.clone(),
+            spreads: self.spreads,
+            item: self.item.clone(),
+            format: self.format.clone(),
+            quality: self.quality,
+            color_space: self.color_space.clone(),
+            anti_alias: self.no_anti_alias.then_some(false),
+            bleed: self.bleed,
+            transparent: self.transparent,
+            plates: self.plates.clone(),
+            plate_mode: self.plate_mode.clone(),
+            svg_text: self.svg_text.clone(),
+            minify: self.minify,
+            precision: self.precision,
+        }
+    }
+}

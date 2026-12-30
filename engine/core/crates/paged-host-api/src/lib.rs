@@ -69,6 +69,7 @@ pub use options::{
     FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions,
     PrintSpec, RenderOptions, SignOffOptions,
 };
+pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
 pub use path::VPath;
@@ -192,6 +193,27 @@ pub trait DocumentHost {
     ) -> Result<serde_json::Value, HostError> {
         let _ = (doc, frame, file, options);
         Err(unsupported("place"))
+    }
+
+    /// Whether the host answers calls on the modules' objects and typed
+    /// commands ([`DocumentHost::object_call`]).
+    fn has_objects(&self) -> bool {
+        false
+    }
+
+    /// Answer one call on a document's named objects: a module's
+    /// (`plugin:<module>/<kind>/<id>`) or a typed command, the engine's or a
+    /// module's (engine ADR 1539). A refusal is the answer's `error`.
+    fn object_call(&mut self, doc: DocHandle, call: &HostObjectCall) -> HostObjectAnswer {
+        let _ = (doc, call);
+        HostObjectAnswer {
+            value: serde_json::Value::Null,
+            error: Some(HostObjectError {
+                code: "noHost".into(),
+                reason: unsupported("answer for the modules' objects").message,
+                index: None,
+            }),
+        }
     }
 
     /// Ask one of the engine's diagnostic reads of a document: a wire

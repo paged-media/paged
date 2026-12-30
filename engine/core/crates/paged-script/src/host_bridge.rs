@@ -48,9 +48,13 @@
 //!
 //! A refused answer is an EXCEPTION carrying the registry's `code`
 //! (`err.code === "invalidValue"`); `paged.batch` instead resolves to its
-//! per-op results. With no host (`ExecuteScript.hostObjects` absent: the
-//! Rust CLI, an older editor) a plugin address throws `noHost`
+//! per-op results. With no host (`ExecuteScript.hostObjects` absent, a
+//! document host that has none) a plugin address throws `noHost`
 //! synchronously.
+//!
+//! A run on a document host ([`crate::run_on_host`]) asks the host itself
+//! (engine ADR 1539): the calls wait and are answered at the same points, in
+//! the same order, so a script reads the same on both.
 //!
 //! Undo: when a session wrote through the host, the script's own records
 //! are folded into one (`group_undo_runs_since`), so its core writes
@@ -68,6 +72,7 @@ use boa_engine::{
     Context, JsError, JsNativeError, JsResult, JsString, JsValue,
 };
 use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
+use paged_host_api::DocHandle;
 
 /// How many host round trips one script may take before it is stopped —
 /// the runaway guard for a loop that awaits the host (the wall clock is
@@ -95,7 +100,9 @@ struct Waiter {
 
 /// One call on its way to the host, and the promises that wait on it.
 pub(crate) struct Queued {
-    call: HostObjectCall,
+    /// The document it is about, on a host that has several.
+    pub doc: Option<DocHandle>,
+    pub call: HostObjectCall,
     waiters: Vec<Waiter>,
     /// A batch built from `paged.set`s — later sets may join it.
     from_sets: bool,
@@ -152,7 +159,7 @@ pub(crate) fn enqueue(call: HostObjectCall, shape: Shape, ctx: &mut Context) -> 
     if HOST.with(|h| h.borrow().is_none()) {
         return Err(JsError::from_opaque(coded_error(
             "noHost",
-            "this script host has no object registry: a plugin: address needs the editor, the headless host or the Node CLI",
+            "this script host has no object registry: a plugin: address needs the editor, the headless host or the command line",
             ctx,
         )));
     }
@@ -160,6 +167,7 @@ pub(crate) fn enqueue(call: HostObjectCall, shape: Shape, ctx: &mut Context) -> 
     let promise = JsObject::from(promise);
     track(&promise, ctx)?;
     let result = JsValue::from(promise.clone());
+    let doc = crate::host::armed().then(crate::host::current).flatten();
     HOST.with(|h| {
         let mut h = h.borrow_mut();
         let q = h.as_mut().expect("checked above");
@@ -170,7 +178,7 @@ pub(crate) fn enqueue(call: HostObjectCall, shape: Shape, ctx: &mut Context) -> 
             q.writes = true;
         }
         if let (Shape::Set { .. }, HostObjectCall::Batch { ops }) = (&shape, &call) {
-            if let Some(last) = q.queued.last_mut().filter(|l| l.from_sets) {
+            if let Some(last) = q.queued.last_mut().filter(|l| l.from_sets && l.doc == doc) {
                 if let HostObjectCall::Batch { ops: folded } = &mut last.call {
                     let index = folded.len();
                     folded.extend(ops.iter().cloned());
@@ -183,6 +191,7 @@ pub(crate) fn enqueue(call: HostObjectCall, shape: Shape, ctx: &mut Context) -> 
                 }
             }
             q.queued.push(Queued {
+                doc,
                 call,
                 waiters: vec![Waiter {
                     promise,
@@ -194,6 +203,7 @@ pub(crate) fn enqueue(call: HostObjectCall, shape: Shape, ctx: &mut Context) -> 
             return;
         }
         q.queued.push(Queued {
+            doc,
             call,
             waiters: vec![Waiter {
                 promise,

@@ -288,7 +288,7 @@ pub(crate) struct Document {
     /// The file is a template: what opens is a new workbook made from it.
     pub template: bool,
     /// What is not on the pages.
-    pub lost: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 /// The document the spreadsheet `bytes` opens as.
@@ -323,16 +323,16 @@ pub(crate) fn document(
     let paged = model
         .export_paged(PROTOCOL_VERSION.0)
         .map_err(|e| failed(e.to_string()))?;
-    let mut lost = placing.notes;
+    let mut notes = placing.notes;
     if let Some((first, others)) = book.first_of_several() {
-        lost.push(format!(
+        notes.push(format!(
             "the pages show the sheet {first}; the document keeps the workbook's others ({others})"
         ));
     }
     Ok(Document {
         paged,
         template: is_template(&book, bytes),
-        lost,
+        notes,
     })
 }
 

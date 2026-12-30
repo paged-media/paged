@@ -1,0 +1,912 @@
+[
+  {
+    "type": {
+      "kind": "bool"
+    },
+    "value": true
+  },
+  {
+    "type": {
+      "kind": "bool"
+    },
+    "value": 1,
+    "refused": "value must be a boolean"
+  },
+  {
+    "type": {
+      "kind": "bool"
+    },
+    "value": null,
+    "refused": "value may not be null"
+  },
+  {
+    "type": {
+      "kind": "bool"
+    },
+    "value": null,
+    "row": {
+      "nullable": true
+    }
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": 1.5
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": -3
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": "1",
+    "refused": "value must be a number"
+  },
+  {
+    "type": {
+      "kind": "number",
+      "integer": true
+    },
+    "value": 4
+  },
+  {
+    "type": {
+      "kind": "number",
+      "integer": true
+    },
+    "value": 4.5,
+    "refused": "value must be an integer"
+  },
+  {
+    "type": {
+      "kind": "number",
+      "keywords": [
+        "auto",
+        "All"
+      ]
+    },
+    "value": "auto"
+  },
+  {
+    "type": {
+      "kind": "number",
+      "keywords": [
+        "auto",
+        "All"
+      ]
+    },
+    "value": 2
+  },
+  {
+    "type": {
+      "kind": "number",
+      "keywords": [
+        "auto",
+        "All"
+      ]
+    },
+    "value": "none",
+    "refused": "value must be a number or one of auto | All"
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": 0,
+    "row": {
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": 10,
+    "row": {
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": -1,
+    "refused": "value -1 is below 0",
+    "row": {
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": 10.5,
+    "refused": "value 10.5 is above 10",
+    "row": {
+      "range": {
+        "min": 0,
+        "max": 10
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "number"
+    },
+    "value": -1,
+    "refused": "value -1 is below 0",
+    "row": {
+      "range": {
+        "min": 0
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "length"
+    },
+    "value": 12.25
+  },
+  {
+    "type": {
+      "kind": "length"
+    },
+    "value": "3mm",
+    "refused": "value must be a length in pt"
+  },
+  {
+    "type": {
+      "kind": "length"
+    },
+    "value": 0.5,
+    "refused": "value 0.5 is below 1",
+    "row": {
+      "range": {
+        "min": 1
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "color"
+    },
+    "value": "Color/Red"
+  },
+  {
+    "type": {
+      "kind": "color"
+    },
+    "value": 3,
+    "refused": "value must be a string"
+  },
+  {
+    "type": {
+      "kind": "enum",
+      "members": [
+        "left",
+        "right"
+      ]
+    },
+    "value": "left"
+  },
+  {
+    "type": {
+      "kind": "enum",
+      "members": [
+        "left",
+        "right"
+      ]
+    },
+    "value": "top",
+    "refused": "value must be one of left | right"
+  },
+  {
+    "type": {
+      "kind": "enum",
+      "members": [
+        "left",
+        "right"
+      ]
+    },
+    "value": 1,
+    "refused": "value must be one of left | right"
+  },
+  {
+    "type": {
+      "kind": "text"
+    },
+    "value": ""
+  },
+  {
+    "type": {
+      "kind": "text"
+    },
+    "value": false,
+    "refused": "value must be a string"
+  },
+  {
+    "type": {
+      "kind": "text",
+      "maxLength": 3
+    },
+    "value": "abc"
+  },
+  {
+    "type": {
+      "kind": "text",
+      "maxLength": 3
+    },
+    "value": "abcd",
+    "refused": "value is longer than 3"
+  },
+  {
+    "type": {
+      "kind": "text",
+      "maxLength": 3
+    },
+    "value": "a😀"
+  },
+  {
+    "type": {
+      "kind": "text",
+      "maxLength": 3
+    },
+    "value": "ab😀",
+    "refused": "value is longer than 3"
+  },
+  {
+    "type": {
+      "kind": "ref",
+      "to": "story"
+    },
+    "value": "story:u1"
+  },
+  {
+    "type": {
+      "kind": "ref",
+      "to": "story"
+    },
+    "value": "",
+    "refused": "value must be a story reference"
+  },
+  {
+    "type": {
+      "kind": "ref",
+      "to": "story"
+    },
+    "value": 7,
+    "refused": "value must be a story reference"
+  },
+  {
+    "type": {
+      "kind": "bounds"
+    },
+    "value": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  {
+    "type": {
+      "kind": "bounds"
+    },
+    "value": [
+      0,
+      0,
+      1
+    ],
+    "refused": "value must be [top, left, bottom, right]"
+  },
+  {
+    "type": {
+      "kind": "transform"
+    },
+    "value": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+    ]
+  },
+  {
+    "type": {
+      "kind": "transform"
+    },
+    "value": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      "0"
+    ],
+    "refused": "value must be [a, b, c, d, tx, ty]"
+  },
+  {
+    "type": {
+      "kind": "point"
+    },
+    "value": [
+      1,
+      2
+    ]
+  },
+  {
+    "type": {
+      "kind": "point"
+    },
+    "value": 1,
+    "refused": "value must be [x, y]"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": "AAAA"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": "data:image/png;base64,AAAA"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": 5,
+    "refused": "value must be a data: URI, base64 text or bytes"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": "data:image/png",
+    "refused": "value: a data: URI needs a comma before its payload"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": "data:image/png,AAAA",
+    "refused": "value: a data: URI must carry its bytes as base64 (`;base64,`)"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": "",
+    "refused": "value has no bytes (clear the content with null)"
+  },
+  {
+    "type": {
+      "kind": "asset"
+    },
+    "value": "AAA",
+    "refused": "value is not base64"
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "number",
+        "integer": true
+      },
+      "maxItems": 3
+    },
+    "value": [
+      1,
+      2,
+      3
+    ]
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "number",
+        "integer": true
+      },
+      "maxItems": 3
+    },
+    "value": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "refused": "value has more than 3 items"
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "number",
+        "integer": true
+      },
+      "maxItems": 3
+    },
+    "value": [
+      1,
+      "2"
+    ],
+    "refused": "value[1] must be a number"
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "number",
+        "integer": true
+      },
+      "maxItems": 3
+    },
+    "value": {
+      "a": 1
+    },
+    "refused": "value must be a list"
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "number",
+        "integer": true
+      },
+      "maxItems": 3
+    },
+    "value": [
+      null
+    ],
+    "refused": "value[0] may not be null"
+  },
+  {
+    "type": {
+      "kind": "map",
+      "of": {
+        "kind": "text"
+      },
+      "keyPattern": "^[a-z]+$"
+    },
+    "value": {
+      "a": "x"
+    }
+  },
+  {
+    "type": {
+      "kind": "map",
+      "of": {
+        "kind": "text"
+      },
+      "keyPattern": "^[a-z]+$"
+    },
+    "value": {
+      "A1": "x"
+    },
+    "refused": "value key \"A1\" is not allowed"
+  },
+  {
+    "type": {
+      "kind": "map",
+      "of": {
+        "kind": "text"
+      },
+      "keyPattern": "^[a-z]+$"
+    },
+    "value": {
+      "a": 1
+    },
+    "refused": "value[a] must be a string"
+  },
+  {
+    "type": {
+      "kind": "map",
+      "of": {
+        "kind": "text"
+      },
+      "keyPattern": "^[a-z]+$"
+    },
+    "value": [
+      1
+    ],
+    "refused": "value must be a map"
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "name": "x"
+    },
+    "filled": {
+      "name": "x",
+      "count": 1
+    }
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "name": "x",
+      "count": 2,
+      "note": "n"
+    },
+    "filled": {
+      "name": "x",
+      "count": 2,
+      "note": "n"
+    }
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": {},
+    "refused": "value.name is missing"
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "name": "x",
+      "size": 1
+    },
+    "refused": "value has no field \"size\""
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "name": "x",
+      "count": "2"
+    },
+    "refused": "value.count must be a number"
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": [
+      1
+    ],
+    "refused": "value must be a record"
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "name": "x",
+      "note": null
+    },
+    "refused": "value.note may not be null"
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "name": {
+          "kind": "text"
+        },
+        "count": {
+          "kind": "number",
+          "integer": true,
+          "default": 1
+        },
+        "note": {
+          "kind": "text",
+          "optional": true
+        }
+      },
+      "open": true
+    },
+    "value": {
+      "name": "x",
+      "size": 1
+    },
+    "filled": {
+      "name": "x",
+      "size": 1,
+      "count": 1
+    }
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "struct",
+        "fields": {
+          "name": {
+            "kind": "text"
+          },
+          "count": {
+            "kind": "number",
+            "integer": true,
+            "default": 1
+          },
+          "note": {
+            "kind": "text",
+            "optional": true
+          }
+        }
+      }
+    },
+    "value": [
+      {
+        "name": "a"
+      },
+      {
+        "name": "b",
+        "count": 3
+      }
+    ],
+    "filled": [
+      {
+        "name": "a",
+        "count": 1
+      },
+      {
+        "name": "b",
+        "count": 3
+      }
+    ]
+  },
+  {
+    "type": {
+      "kind": "list",
+      "of": {
+        "kind": "struct",
+        "fields": {
+          "name": {
+            "kind": "text"
+          },
+          "count": {
+            "kind": "number",
+            "integer": true,
+            "default": 1
+          },
+          "note": {
+            "kind": "text",
+            "optional": true
+          }
+        }
+      }
+    },
+    "value": [
+      {
+        "name": "a"
+      },
+      {}
+    ],
+    "refused": "value[1].name is missing"
+  },
+  {
+    "type": {
+      "kind": "map",
+      "of": {
+        "kind": "struct",
+        "fields": {
+          "name": {
+            "kind": "text"
+          },
+          "count": {
+            "kind": "number",
+            "integer": true,
+            "default": 1
+          },
+          "note": {
+            "kind": "text",
+            "optional": true
+          }
+        }
+      }
+    },
+    "value": {
+      "k": {
+        "name": "a"
+      }
+    },
+    "filled": {
+      "k": {
+        "name": "a",
+        "count": 1
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "box": {
+          "kind": "struct",
+          "fields": {
+            "w": {
+              "kind": "number"
+            },
+            "h": {
+              "kind": "number",
+              "default": 2
+            }
+          },
+          "optional": true
+        }
+      }
+    },
+    "value": {},
+    "filled": {}
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "box": {
+          "kind": "struct",
+          "fields": {
+            "w": {
+              "kind": "number"
+            },
+            "h": {
+              "kind": "number",
+              "default": 2
+            }
+          },
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "box": {
+        "w": 1
+      }
+    },
+    "filled": {
+      "box": {
+        "w": 1,
+        "h": 2
+      }
+    }
+  },
+  {
+    "type": {
+      "kind": "struct",
+      "fields": {
+        "box": {
+          "kind": "struct",
+          "fields": {
+            "w": {
+              "kind": "number"
+            },
+            "h": {
+              "kind": "number",
+              "default": 2
+            }
+          },
+          "optional": true
+        }
+      }
+    },
+    "value": {
+      "box": {}
+    },
+    "refused": "value.box.w is missing"
+  }
+]

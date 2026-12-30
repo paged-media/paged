@@ -761,6 +761,8 @@ impl<'a> Index<'a> {
                 v,
             ),
             Filter::Style(op, v) => self.style_matches(n, *op, v),
+            // Core has no plugin objects to filter.
+            Filter::Property { .. } => false,
             Filter::Nth(_) => true,
         }
     }

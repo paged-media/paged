@@ -20,8 +20,8 @@ Commands:
   place      Put a file into a frame: a picture, an SVG, a Word document or cells of a workbook
   set        Set one property of any object (ADR 132, `Mutation::Set`)
   get        Read one property of any object, as its wire value JSON (`RequestGet`, the read twin of `set`)
-  invoke     Apply one wire operation to a document (`Mutation`, by its tag)
-  ops        List every wire operation and whether `paged invoke` sends it
+  invoke     Apply one operation to a document: the engine's (`Mutation`, by its tag) or a module's command
+  ops        List every operation and module command, and whether `paged invoke` runs it
   snippet    IDML snippets (engine ADR 1351): page items written as an `.idms`, the single-file form InDesign writes and places, and an `.idms` placed into a document
   data       The bindings a document carries (paged.data), read and applied by the engine (core ADR 1014)
   parts      List, read and write a `.paged` container's content parts

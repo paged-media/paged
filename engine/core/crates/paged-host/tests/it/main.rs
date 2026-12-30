@@ -26,6 +26,7 @@ mod files;
 mod font_soak;
 mod fonts;
 mod links;
+mod modules;
 mod pictures;
 mod render_all;
 mod viewer;

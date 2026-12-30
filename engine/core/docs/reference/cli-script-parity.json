@@ -603,16 +603,21 @@
         "conformance": "invoke_operation",
         "kind": "script",
         "members": [
-          "paged.batch"
+          "paged.batch",
+          "paged.invoke"
         ],
-        "note": "a wire operation by name and arguments: what paged.batch applies (scripts also call each by its named paged.* function)"
+        "note": "an operation by name and arguments: what paged.batch applies (scripts also call each by its named paged.* function), or a typed command by its id, as paged.invoke runs it"
       }
     },
     {
       "command": "ops",
       "counterpart": {
-        "kind": "process",
-        "reason": "lists the operations `invoke` takes: the scripting catalog's own list, which documents paged.* rather than acting on a document"
+        "conformance": "commands_are_the_same",
+        "kind": "script",
+        "members": [
+          "paged.commands"
+        ],
+        "note": "the operations and the modules' commands; a script's list has each one's argument types"
       }
     },
     {
@@ -2593,8 +2598,8 @@
     "capabilities": 35,
     "capabilitiesWithACommand": 29,
     "commands": 90,
-    "pairs": 63,
+    "pairs": 64,
     "pending": 2,
-    "process": 25
+    "process": 24
   }
 }

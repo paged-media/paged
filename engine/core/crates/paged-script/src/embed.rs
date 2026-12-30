@@ -69,8 +69,12 @@ pub fn embed_on_host<'c>(
         !host::armed(),
         "a run on a host is in flight on this thread"
     );
+    let guard = host::arm(host, budget, clock);
+    // The embedding runtime runs no jobs of paged's own, so a call that
+    // waits for the modules' answer is refused, not left waiting.
+    crate::host_bridge::open_queue(false);
     Embedded {
-        _guard: host::arm(host, budget, clock),
+        _guard: guard,
         _clock: PhantomData,
     }
 }
