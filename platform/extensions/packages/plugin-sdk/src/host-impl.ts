@@ -239,64 +239,13 @@ import {
   editContextFeatures,
   type EditContextFeatureOptions,
 } from "./edit-context-features.js";
+import { hasBytesSlot, spliceBytesSlot } from "./bytes-slots.js";
 import { regionAround, snapshotCropped } from "./rasterize.js";
 import {
   englishStrings,
   stringsSurface,
   type StringsBacking,
 } from "./strings.js";
-
-/** The argument `mutateWithBytes` fills, by operation: the engine's
- *  `fill_bytes_slot` rule. */
-const BYTES_SLOTS: { [op: string]: string | undefined } = {
-  replaceImageBytes: "bytes",
-  relinkImage: "bytes",
-  insertMedia: "poster",
-};
-
-/** The slot of `m`: PRESENT and empty. An absent argument is not a slot. */
-function bytesSlotOf(m: MutationInput): string | null {
-  const name = BYTES_SLOTS[m.op];
-  if (name === undefined) return null;
-  const b = (m.args as { [name: string]: unknown })[name];
-  return Array.isArray(b) && b.length === 0 ? name : null;
-}
-
-/** Does `m` carry a slot, itself or depth-first inside a `batch`? */
-function hasBytesSlot(m: MutationInput): boolean {
-  if (bytesSlotOf(m) !== null) return true;
-  if (m.op === "batch") return m.args.ops.some((op) => hasBytesSlot(op));
-  return false;
-}
-
-/** `m` with `bytes` in its FIRST slot (depth-first, as the engine fills
- *  it) — a copy; the bundle's mutation is not touched. Only the first slot
- *  is filled, so a later `bytes: []` stays empty, as on the binary lane. */
-function spliceBytesSlot(m: MutationInput, bytes: number[]): MutationInput {
-  let filled = false;
-  const visit = (node: MutationInput): MutationInput => {
-    if (filled) return node;
-    const slot = bytesSlotOf(node);
-    if (slot !== null) {
-      filled = true;
-      return {
-        ...node,
-        args: { ...node.args, [slot]: bytes },
-      } as MutationInput;
-    }
-    if (node.op === "batch") {
-      return {
-        ...node,
-        args: {
-          ...node.args,
-          ops: node.args.ops.map((op) => visit(op) as Mutation),
-        },
-      };
-    }
-    return node;
-  };
-  return visit(m);
-}
 
 /** C4 — a story-range path the engine applies per CHARACTER (the rest,
  *  `paragraph*` and `appliedParagraphStyle`, per paragraph). */
