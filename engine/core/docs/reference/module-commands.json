@@ -108,5 +108,26 @@
       "table": "everywhere",
       "workbook": "everywhere"
     }
+  },
+  "media.paged.web": {
+    "commands": {
+      "media.paged.web.command.bakeWebFrame": "everywhere",
+      "media.paged.web.command.importHtml": "everywhere",
+      "media.paged.web.command.insertWebFrame": "everywhere",
+      "media.paged.web.command.makeWebFrame": "everywhere",
+      "media.paged.web.command.openWebSource": {
+        "editorOnly": "it opens the editor's Web source panel"
+      },
+      "media.paged.web.command.renderWebFlow": "everywhere",
+      "media.paged.web.command.renderWebFrame": "everywhere",
+      "media.paged.web.command.threadWebFlow": "everywhere",
+      "media.paged.web.command.threadWebFlowNamed": "everywhere",
+      "media.paged.web.command.unthreadWebFlow": "everywhere"
+    },
+    "kinds": {
+      "cssVar": "everywhere",
+      "templateVar": "everywhere",
+      "webFrame": "everywhere"
+    }
   }
 }

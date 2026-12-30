@@ -142,7 +142,7 @@ function pageItems(roots: readonly SceneTreeNode[]): {
   return { items, labels };
 }
 
-function parseLabel(text: string): WebSourceEnvelope | null {
+export function parseLabel(text: string): WebSourceEnvelope | null {
   try {
     return JSON.parse(text) as WebSourceEnvelope;
   } catch {

@@ -21,14 +21,20 @@ bundled face). See [ADR 400](adr/400-pure-lowering-and-capture-layer.md).
 
 **`packages/web-file`** — the module for a host without an editor: the web frames of a
 `CanvasModel` read (`source`, `named`), drawn as scene layers (`draw`) and baked (`bake`), an HTML
-file opened and placed (`file`, [ADR 419](adr/419-html-files-open-and-place-everywhere.md)).
-`paged-host` is its caller (engine ADR 1545).
+file opened and placed (`file`, [ADR 419](adr/419-html-files-open-and-place-everywhere.md)), and the
+document as the objects and commands see it (`objects`). `paged-host` is its caller (engine ADR 1545).
+
+**Objects and commands** — `web_render::objects` says what a property holds, what a write changes and
+what a command does, for every host ([ADR 420](adr/420-the-objects-and-commands-of-web-frames-are-rust.md)).
+The bundle's `src/object-model.ts` gathers the facts, asks through `web_source` and carries the answer
+out; `paged-host`'s `modules/web.rs` does so on a `CanvasModel`. `packages/web-conformance/objects` holds
+the script both run.
 
 **`packages/web-model`** — TypeScript, private, no DOM calls. `rust.ts` loads the small wasm
 `web_source` when the package is imported; `source.ts`, `transform.ts`, `sanitize.ts`,
-`import-html.ts`, `css-flow.ts` and `fonts.ts` are typed calls into it. The HTML linter
-(`diagnose.ts`), the scene-layer types (`render.ts`) and the engine version stamp (`engine.ts`) are
-its own. None of the rules parses HTML or CSS into a tree: they are scanners written to return a
+`import-html.ts`, `css-flow.ts`, `css-vars.ts`, `templates.ts`, `diagnose.ts` and `fonts.ts` are typed
+calls into it. The scene-layer types (`render.ts`), the engine version stamp (`engine.ts`) and the typing
+in a frame (`source-text.ts`) are its own. None of the rules parses HTML or CSS into a tree: they are scanners written to return a
 result for any input.
 
 **`packages/web-bundle`** — TypeScript and React, a private workspace package. It holds `activate(host)`

@@ -5244,6 +5244,7 @@ dependencies = [
  "tempfile",
  "ttf-parser",
  "web-file",
+ "web-render",
  "zip",
 ]
 

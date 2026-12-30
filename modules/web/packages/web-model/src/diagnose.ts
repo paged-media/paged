@@ -16,17 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Pure HTML diagnostics for the source panel — the seed of the
-// compatibility-table channel (§9: "a published compatibility table
-// is part of the docs deliverable and the diagnostics source").
-// Deliberately small and dependency-free: a tag-balance scan plus
-// the policy checks the platform actually enforces today. The real
-// engine-backed diagnostics (unsupported-property warnings from the
-// pinned Blitz compatibility table) replace the scanner once the
-// rendering lane lands; the Diagnostic SHAPE is the plugin-api one,
-// so the panel does not change.
+// What a source's HTML says about itself before anything is laid out
+// (web-render's `lint.rs`): scripts and event handlers, which never run in a
+// web frame, and tags that do not balance. The engine's own findings come
+// with a render.
 
-import { isEventHandlerAttribute, scanTagAttributes } from "./sanitize";
+import { ask } from "./rust";
 
 export interface WebDiagnostic {
   severity: "error" | "warning" | "info";
@@ -39,126 +34,7 @@ export interface WebDiagnostic {
   length?: number;
 }
 
-/** Void elements — no close tag expected. */
-const VOID = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "source",
-  "track",
-  "wbr",
-]);
-
-const TAG =
-  /<\s*(\/)?\s*([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^"'>])*?)(\/)?\s*>/g;
-
-/** Where `index` is: its 1-based line and column. */
-function placeOf(
-  html: string,
-  index: number,
-): { line: number; column: number } {
-  let line = 1;
-  let start = 0;
-  for (let i = 0; i < index && i < html.length; i++) {
-    if (html[i] === "\n") {
-      line += 1;
-      start = i + 1;
-    }
-  }
-  return { line, column: index - start + 1 };
-}
-
-/**
- * Scan an HTML fragment: policy violations (script — §6.1; page
- * JavaScript never executes), event-handler attributes, and
- * unbalanced non-void tags. Comments and raw text inside
- * `<style>`/`<script>` bodies are not parsed (the scanner is a
- * linter, not a parser — it must never crash on bad input).
- */
+/** The findings in an HTML fragment, each at its tag. */
 export function diagnoseHtml(html: string): WebDiagnostic[] {
-  const out: WebDiagnostic[] = [];
-  if (html.trim().length === 0) {
-    return [{ severity: "info", message: "empty web frame", source: "html" }];
-  }
-  const stack: Array<{
-    tag: string;
-    line: number;
-    column: number;
-    length: number;
-  }> = [];
-  TAG.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = TAG.exec(html)) !== null) {
-    const [, closing, rawTag, attrs, selfClosing] = m;
-    const tag = rawTag.toLowerCase();
-    // The tag itself is the place: activating a finding selects it.
-    const at = { ...placeOf(html, m.index), length: m[0].length };
-    if (tag === "script") {
-      if (!closing) {
-        out.push({
-          severity: "error",
-          message:
-            "page JavaScript never executes in a web frame (platform policy) — remove <script>",
-          source: "html",
-          ...at,
-        });
-      }
-      continue;
-    }
-    if (
-      !closing &&
-      /on[a-z]+\s*=/i.test(m[0]) &&
-      (/\son[a-z]+\s*=/.test(attrs ?? "") ||
-        scanTagAttributes(m[0]).some(isEventHandlerAttribute))
-    ) {
-      out.push({
-        severity: "warning",
-        message: `event-handler attribute on <${tag}> is ignored (no page JavaScript)`,
-        source: "html",
-        ...at,
-      });
-    }
-    if (VOID.has(tag) || selfClosing) continue;
-    if (closing) {
-      // Pop to the matching open tag; report skipped unclosed tags.
-      const open = stack.map((s) => s.tag).lastIndexOf(tag);
-      if (open === -1) {
-        out.push({
-          severity: "warning",
-          message: `</${tag}> has no matching open tag`,
-          source: "html",
-          ...at,
-        });
-        continue;
-      }
-      for (let i = stack.length - 1; i > open; i--) {
-        const { tag: unclosed, ...place } = stack[i];
-        out.push({
-          severity: "warning",
-          message: `<${unclosed}> is never closed`,
-          source: "html",
-          ...place,
-        });
-      }
-      stack.length = open;
-    } else {
-      stack.push({ tag, ...at });
-    }
-  }
-  for (const { tag, ...place } of stack) {
-    out.push({
-      severity: "warning",
-      message: `<${tag}> is never closed`,
-      source: "html",
-      ...place,
-    });
-  }
-  return out;
+  return ask("htmlFindings", html);
 }

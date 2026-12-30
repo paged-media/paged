@@ -27,13 +27,21 @@
 // baked fallback); what makes it a webFrame is the metadata attached
 // to it — the §5 model. A single undo removes frame AND source.
 
-import type { BundleHost, PageId } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  ElementId,
+  MutationInput,
+  PageId,
+} from "@paged-media/plugin-api";
+import manifest from "../manifest.json";
 import {
   asFrameTarget,
   DEFAULT_SOURCE,
   type WebFrameSource,
 } from "../../web-model/src";
 
+import { labelKey } from "@paged-media/helpers";
+import { escapeLabelValue } from "@paged-media/plugin-sdk";
 import { defineMessages, t } from "@paged-media/strings";
 
 import { hostHere, onScreen } from "./open-document";
@@ -52,10 +60,8 @@ export const INSERT_DIAG_KEY = "media.paged.web#insert";
 /** Default frame bounds, page-local pt: [top, left, bottom, right]. */
 const DEFAULT_BOUNDS: [number, number, number, number] = [60, 60, 240, 300];
 
-/** This plugin's metadata namespace — MUST equal the host's derived
- *  key (`x-paged:<manifest.id>`); the host gate rejects anything
- *  else, so a drift here fails loudly, not silently. */
-const METADATA_KEY = "x-paged:media.paged.web";
+/** This plugin's metadata namespace. */
+const METADATA_KEY = labelKey(manifest.id);
 
 interface PageSummaryLike {
   selfId: string;
@@ -66,6 +72,32 @@ async function activePageId(host: BundleHost): Promise<PageId | null> {
   if (meta.activePage) return meta.activePage;
   const pages = await host.document.collection<PageSummaryLike>("pages");
   return pages.length > 0 ? pages[0].selfId : null;
+}
+
+/** The batch that puts a frame on `page` and `source` on its label, or why
+ *  there is none. The part of a large source is written here, ahead of the
+ *  commit: content-addressed, harmless if the commit is refused. */
+export async function webFrameInsertion(
+  host: BundleHost,
+  made: { page: PageId; bounds: number[]; source: WebFrameSource },
+): Promise<{ ops: MutationInput[] } | { refused: string }> {
+  const prepared = await prepareSourceLabel(host, made.source);
+  if ("refused" in prepared) return prepared;
+  // The v34 batch-created sentinel: the frame the insert mints.
+  const elementId = { kind: "rectangle", id: "$created" } as ElementId;
+  const value = escapeLabelValue(JSON.stringify(prepared.label));
+  return {
+    ops: [
+      {
+        op: "insertFrame",
+        args: { pageId: made.page, bounds: made.bounds },
+      } as MutationInput,
+      {
+        op: "setPluginMetadata",
+        args: { elementId, key: METADATA_KEY, value, caller: manifest.id },
+      },
+    ],
+  };
 }
 
 export async function insertWebFrame(
@@ -91,29 +123,13 @@ export async function insertWebFrame(
   if (!pageId) {
     return refuse(t(M.noPage));
   }
-  const prepared = await prepareSourceLabel(here, source);
-  if ("refused" in prepared) {
-    return refuse(prepared.refused);
-  }
-  const outcome = await here.document.mutate({
-    op: "batch",
-    args: {
-      ops: [
-        { op: "insertFrame", args: { pageId, bounds: DEFAULT_BOUNDS } },
-        {
-          op: "setPluginMetadata",
-          args: {
-            // The v34 batch-created sentinel — resolves to the frame
-            // minted by the insert above. The host gate verifies the
-            // key is this plugin's own namespace.
-            elementId: { kind: "rectangle", id: "$created" },
-            key: METADATA_KEY,
-            value: JSON.stringify(prepared.label),
-          },
-        },
-      ],
-    },
+  const insertion = await webFrameInsertion(here, {
+    page: pageId,
+    bounds: DEFAULT_BOUNDS,
+    source,
   });
+  if ("refused" in insertion) return refuse(insertion.refused);
+  const outcome = await here.document.mutate({ op: "batch", args: insertion });
   if (!outcome.applied || !outcome.createdId) {
     return refuse(
       outcome.applied ? t(M.noFrame) : describeRefusal(outcome.error),

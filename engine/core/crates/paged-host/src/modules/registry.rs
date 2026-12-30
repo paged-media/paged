@@ -378,8 +378,14 @@ fn check(
             {
                 props.insert(path.clone(), writable(module, kind, path, value)?);
             }
-            let kind = name.to_string();
-            Ok(Checked::Module(module, Op::Create { kind, props }))
+            let (kind, within) = (name.to_string(), text("within"));
+            let within = (!within.is_empty()).then(|| within.to_string());
+            let create = Op::Create {
+                kind,
+                within,
+                props,
+            };
+            Ok(Checked::Module(module, create))
         }
         "delete" => {
             let address = text("address");

@@ -70,13 +70,6 @@ export function flowThreadOptions(css: string): FlowThreadOption[] {
   return out;
 }
 
-/** The `flow-from` rules in a stylesheet (DOM regions receiving a named flow).
- *  In paged.web the recipients are usually publication FRAMES (the host chain),
- *  so DOM `flow-from` is informational — surfaced via {@link namedFlowDiagnostics}. */
-export function parseFlowFrom(css: string): NamedFlowRule[] {
-  return ask("flows", css, "flow-from");
-}
-
 /**
  * The selector of the FIRST `flow-into` rule — the flow's content ROOT that the
  * engine flows across the frame chain (single-named-flow MVP). `undefined` =
@@ -96,41 +89,9 @@ export function flowSelectorFor(css: string, name: string): string | undefined {
   return ask<string | null>("flowSelector", css, name) ?? undefined;
 }
 
-/**
- * Honest diagnostics for the CSS Regions syntax the source uses: which content
- * flows where, how to reach a second (third, …) named flow, and that DOM
- * `flow-from` regions are not used — recipients are the host frame chain.
- * Never throws.
- */
+/** What the CSS Regions rules of a source come to: which content flows
+ *  where, that it names further flows, and that a `flow-from` region of the
+ *  HTML itself receives none (the frames of the chain do). */
 export function namedFlowDiagnostics(css: string): WebDiagnostic[] {
-  const into = parseFlowInto(css);
-  const from = parseFlowFrom(css);
-  if (into.length === 0 && from.length === 0) return [];
-
-  const out: WebDiagnostic[] = [];
-  const names = new Set(into.map((r) => r.name));
-
-  if (into.length > 0) {
-    const first = into[0];
-    out.push({
-      severity: "info",
-      message: `CSS Regions: '${first.selector}' flows into '${first.name}' across the frame chain`,
-      source: "css",
-    });
-  }
-  if (names.size > 1) {
-    out.push({
-      severity: "info",
-      message: `multiple named flows (${[...names].join(", ")}); thread frames into any of them via the Web frame panel's flow picker`,
-      source: "css",
-    });
-  }
-  for (const r of from) {
-    out.push({
-      severity: "info",
-      message: `flow-from '${r.name}' on '${r.selector}' — DOM regions are not used; the frame chain receives the flow`,
-      source: "css",
-    });
-  }
-  return out;
+  return ask("flowFindings", css);
 }

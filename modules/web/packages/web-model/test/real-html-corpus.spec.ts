@@ -51,7 +51,6 @@ import { describe, expect, it } from "bun:test";
 
 import {
   namedFlowDiagnostics,
-  parseFlowFrom,
   parseFlowInto,
   flowThreadOptions,
 } from "../src/css-flow";
@@ -59,6 +58,7 @@ import { diagnoseHtml } from "../src/diagnose";
 import { familiesUsed } from "../src/fonts";
 import { sourceFromHtmlFile } from "../src/import-html";
 import { tagOutline } from "../src/outline";
+import { ask } from "../src/rust";
 import { sanitizeHtml } from "../src/sanitize";
 
 /** Directories under `corpus/html` that hold pack payloads. */
@@ -266,7 +266,9 @@ describe.skipIf(styles.length === 0)("real CSS corpus", () => {
       try {
         const fams = familiesUsed(text);
         if (fams.length > 0) withFamilies += 1;
-        flowRules += parseFlowInto(text).length + parseFlowFrom(text).length;
+        flowRules +=
+          parseFlowInto(text).length +
+          ask<unknown[]>("flows", text, "flow-from").length;
         flowThreadOptions(text);
         diagnostics += namedFlowDiagnostics(text).length;
       } catch (e) {

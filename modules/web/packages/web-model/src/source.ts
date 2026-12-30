@@ -27,7 +27,7 @@
 // the bundle's single (de)serialization point. `sourceKeyFor` remains
 // for the one-time legacy-storage migration and as the diagnostics key.
 
-import { ask } from "./rust";
+import { ask, askAtStart } from "./rust";
 
 export interface WebFrameOptions {
   /** CSS media the frame renders under (§9: a DTP-native switch). */
@@ -139,13 +139,12 @@ export interface WebFrameSource {
   flow?: WebFlowChain;
 }
 
-export const DEFAULT_SOURCE: WebFrameSource = {
-  html: "<h1>Web frame</h1>\n<p>Authored as HTML/CSS, placed on the page.</p>",
-  css:
-    'h1 { font: 600 18px/1.2 "IBM Plex Sans", sans-serif; margin: 0 0 6px; }\n' +
-    'p  { font: 13px/1.45 "IBM Plex Sans", sans-serif; margin: 0; }',
+/** What a new web frame holds (web-render's `starters.rs`). */
+export const DEFAULT_SOURCE: WebFrameSource = askAtStart("starter", {
+  html: "",
+  css: "",
   options: { media: "print", overflow: "clip" },
-};
+});
 
 /** A frame-like element a web source can attach to — `ElementId` is
  *  a union that also carries structured ids (story ranges); web
@@ -294,9 +293,7 @@ export function sourceFromPartText(
 export function isWebFrameEnvelope(
   envelope: WebSourceEnvelope | null,
 ): boolean {
-  return (
-    sourceFromEnvelope(envelope) !== null || sourceRefOf(envelope) !== null
-  );
+  return ask("isWebFrame", envelope);
 }
 
 /** Unwrap + validate a `getMetadata` envelope. Unknown versions and
@@ -329,38 +326,40 @@ export function flowGroups(
   return ask("flowGroups", source, sourceFrame.kind, sourceFrame.id);
 }
 
-/** Return a source with `recipient` appended to its flow chain, optionally
- *  routed to the named flow `flow` (CSS multi-flow). No-op if it is already a
- *  recipient (by id) or equals the source frame (a frame never threads into
- *  itself). Pure — returns a NEW source; the caller persists it. */
+/** The source with the chain an edit answered; the same source where the
+ *  edit changed nothing (`null`). */
+function withChain(
+  source: WebFrameSource,
+  edited: { flow: WebFlowChain | null } | null,
+): WebFrameSource {
+  if (!edited) return source;
+  const { flow: _was, ...rest } = source;
+  return edited.flow ? { ...rest, flow: edited.flow } : rest;
+}
+
+/** The source with `recipient` appended to its flow chain, in the named flow
+ *  `flow` or the primary one. The same source when it is already in the
+ *  chain or is the source's own frame. */
 export function withRecipient(
   source: WebFrameSource,
   sourceFrame: FrameTarget,
   recipient: FrameTarget,
   flow?: string,
 ): WebFrameSource {
-  if (recipient.id === sourceFrame.id) return source;
-  const current = source.flow?.recipients ?? [];
-  if (current.some((r) => r.id === recipient.id)) return source;
-  const rec: WebFlowRecipient = { kind: recipient.kind, id: recipient.id };
-  if (flow) rec.flow = flow;
-  return { ...source, flow: { recipients: [...current, rec] } };
+  const { kind, id } = recipient;
+  return withChain(
+    source,
+    ask("thread", source.flow, sourceFrame.id, kind, id, flow ?? ""),
+  );
 }
 
-/** Return a source with the recipient identified by `recipientId` removed
- *  from its flow chain (the `flow` field is dropped entirely when the last
- *  recipient goes). Pure. */
+/** The source without the frame `recipientId` in its flow chain; the same
+ *  source when it was not in it. */
 export function withoutRecipient(
   source: WebFrameSource,
   recipientId: string,
 ): WebFrameSource {
-  const current = source.flow?.recipients ?? [];
-  if (!current.some((r) => r.id === recipientId)) return source;
-  const recipients = current.filter((r) => r.id !== recipientId);
-  const next: WebFrameSource = { ...source };
-  if (recipients.length > 0) next.flow = { recipients };
-  else delete next.flow;
-  return next;
+  return withChain(source, ask("unthread", source.flow, recipientId));
 }
 
 /**

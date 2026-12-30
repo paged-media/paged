@@ -62,6 +62,13 @@ fn logs_the_recorded_lines(name: &str) {
     assert_eq!(said.lines().count(), recorded.lines().count());
 }
 
+/// Web frames (web ADR 420); the editor's half is web-bundle's
+/// `test/conformance/objects-parity.spec.ts`.
+#[test]
+fn web_frames() {
+    logs_the_recorded_lines("web/packages/web-conformance/objects/objects");
+}
+
 /// PDF and Illustrator artwork (publish ADR 662); the editor's half is
 /// pdf-bundle's `test/headless/parity.spec.ts`.
 #[test]
@@ -72,6 +79,7 @@ fn artwork() {
 #[test]
 fn what_opens_a_panel_says_so() {
     for (command, why) in [
+        ("web.command.openWebSource", "Web source panel"),
         ("pdf.choosePage", "import panel"),
         ("pdf.importPdf", "by its path"),
     ] {

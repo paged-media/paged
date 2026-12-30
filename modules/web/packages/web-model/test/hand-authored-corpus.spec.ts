@@ -31,7 +31,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "bun:test";
 
-import { parseFlowFrom, parseFlowInto } from "../src/css-flow";
+import { parseFlowInto } from "../src/css-flow";
+import { ask } from "../src/rust";
 import { diagnoseHtml } from "../src/diagnose";
 import { familiesUsed } from "../src/fonts";
 import { sourceFromHtmlFile } from "../src/import-html";
@@ -64,7 +65,7 @@ describe("hand-authored corpus (license-clear, runs in CI)", () => {
       expect(familiesUsed(source.css)).toContain("Inter");
       expect(tagOutline(text).length).toBeGreaterThan(0);
       expect(parseFlowInto(source.css)).toEqual([]);
-      expect(parseFlowFrom(source.css)).toEqual([]);
+      expect(ask<unknown>("flows", source.css, "flow-from")).toEqual([]);
       expect(
         diagnoseHtml(source.html).filter((d) => d.severity === "error"),
       ).toEqual([]);

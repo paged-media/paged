@@ -38,7 +38,8 @@ use web_render::source::{Overflow, Recipient, Source};
 
 use crate::draw::Inputs;
 use crate::named::named;
-use crate::source::{kind, part, web_frames, LABEL, PARTS};
+use crate::objects::hold;
+use crate::source::{kind, part, web_frames, PARTS};
 use crate::Beside;
 
 /// An A4 sheet, which a file without an `@page` size is laid out on, and the
@@ -99,22 +100,6 @@ fn resource(key: &str) -> String {
     format!("{PARTS}resources/{key}")
 }
 
-/// The label of `source` on `frame`, and the part it points at.
-fn label(source: &Source, frame: &ElementId) -> (Mutation, Option<(String, Vec<u8>)>) {
-    let stored = source.store();
-    let set = Mutation::SetPluginMetadata {
-        element_id: frame.clone(),
-        key: LABEL.into(),
-        value: Some(stored.label.to_string()),
-        caller: None,
-    };
-    let part = stored.part.map(|(at, text)| {
-        let path = format!("{PARTS}{}", at.part_path());
-        (path, text.into_bytes())
-    });
-    (set, part)
-}
-
 /// The step that puts the HTML file `bytes` into `frame`, whose content it
 /// replaces where the frame held HTML before.
 pub fn place(model: &CanvasModel, frame: &ElementId, bytes: &[u8], beside: Beside) -> Placing {
@@ -146,7 +131,7 @@ pub fn place(model: &CanvasModel, frame: &ElementId, bytes: &[u8], beside: Besid
             _ => parts.push((path, bytes.into())),
         }
     }
-    let (mutation, source) = label(&read.source, frame);
+    let (mutation, source) = hold(&read.source, frame.clone());
     parts.extend(source);
     Placing {
         parts,
@@ -241,7 +226,7 @@ fn document(read: &Read, pages: usize, opts: &CanvasOptions) -> Result<CanvasMod
         source.overflow = Overflow::Thread;
         source.flow = Some(rest);
     }
-    let (set, part) = label(&source, &first);
+    let (set, part) = hold(&source, first);
     let files = read.files.iter().map(|(k, b)| (resource(k), b.to_vec()));
     for (path, bytes) in files.chain(part) {
         model.set_paged_part_as(None, path, bytes)?;

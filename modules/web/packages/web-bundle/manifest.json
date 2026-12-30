@@ -23,7 +23,7 @@
         "name": "source",
         "path": "bin/web_source_bg.wasm",
         "purpose": "compute",
-        "maxBytes": 851968
+        "maxBytes": 942080
       }
     ],
     "network": false,
@@ -231,6 +231,14 @@
               "access": "derived",
               "title": "Diagnostics",
               "summary": "What the source panel lints: the template pass over the bound values, the HTML policy and balance scan and the named-flow lint."
+            },
+            {
+              "path": "content",
+              "type": {
+                "kind": "text",
+                "multiline": true
+              },
+              "heavy": true
             }
           ]
         },

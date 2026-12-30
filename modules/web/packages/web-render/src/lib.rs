@@ -63,6 +63,7 @@
 
 pub mod bake;
 pub mod calls;
+pub mod css_vars;
 pub mod display_list;
 pub mod effects;
 pub mod fit;
@@ -71,10 +72,13 @@ pub mod import_html;
 pub mod inputs;
 pub mod js;
 pub mod json;
+pub mod lint;
 pub mod lower;
+pub mod objects;
 pub mod perf;
 pub mod sanitize;
 pub mod source;
+pub mod starters;
 pub mod template;
 
 // The exports' native bodies (boundary byte counting) + the perf exports.
@@ -87,6 +91,8 @@ pub use boundary::{
     take_text_advances_json,
 };
 pub mod wire;
+#[cfg(feature = "blitz")]
+pub mod words;
 
 #[cfg(feature = "blitz")]
 pub mod capture;

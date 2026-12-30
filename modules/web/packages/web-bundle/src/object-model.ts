@@ -26,10 +26,12 @@
 //   plugin:media.paged.web/cssVar/<frame id>/--<name>   a CSS custom property of a
 //                                                       frame's css lane
 //
-// The rows are the manifest's (`contributes.objectModel`): ONE declaration,
-// read here, so the runtime registration cannot drift from what plugin-cli
-// validates. Every handler is headless — host document doors and parts
-// only, no DOM, no selection, no edit context.
+// What a property holds, what a batch of writes changes and what a command
+// does is Rust (web-render's `objects`, web ADR 420), the same for a command
+// line and a job. This module reads what a question needs of the document
+// (`facts`), and carries out the answer with the host's doors: no DOM, no
+// selection, no edit context. The rows are the manifest's
+// (`contributes.objectModel`), the one declaration every host reads.
 //
 // Persistence follows the source rules (source-part.ts): a web frame's
 // source is its LABEL (inline, or a pointer to a content-addressed part), so
@@ -38,10 +40,6 @@
 // undo reverts the label, which names the previous source). Document values
 // live in the document label (designmap) — one more mutation in the same
 // batch.
-//
-// Writes are planned by ONE plugin-level planner (`planWebOps`), so a batch
-// that writes a frame through two kinds (`webFrame.css` and a `cssVar` of
-// the same frame) composes both from one state.
 
 import type {
   Address,
@@ -52,7 +50,6 @@ import type {
   ObjectModelContribution,
   ObjectModelHandle,
   ObjectOp,
-  ObjectQuery,
   ObjectValue,
   ObjectWrite,
   PartChange,
@@ -68,45 +65,27 @@ import { labelKey } from "@paged-media/helpers";
 import { defineMessages, t } from "@paged-media/strings";
 
 import manifest from "../manifest.json";
-import {
-  boundNamesIn,
-  cssVarNames,
-  DEFAULT_SOURCE,
-  diagnoseHtml,
-  isCssVarName,
-  namedFlowDiagnostics,
-  normalizeFlowChain,
-  normalizeTemplateVars,
-  OVERFLOW_POLICIES,
-  parseFlowInto,
-  renderWebFrameSource,
-  scanCssVars,
-  setCssVar,
-  sourceFromHtmlFile,
-  sourceFromTemplate,
-  sourceRefOf,
-  templateById,
-  withRecipient,
-  type WebFrameSource,
-  type WebSourceEnvelope,
+import type {
+  FrameTarget,
+  TemplateVars,
+  WebFrameSource,
 } from "../../web-model/src";
-import { discoverWebFrames } from "./auto-render";
-import { bakeWebFrame, bakeWebFlows, bakeWebFlow } from "./bake";
+import { ask } from "../../web-model/src/rust";
+import { discoverWebFrames, parseLabel } from "./auto-render";
+import { bakeWebFrame, bakeWebFlows } from "./bake";
 import {
   bakeWebFlowToDocument,
   bakeWebFrameToDocument,
 } from "./bake-to-document";
 import { resolveBindings, resolveDocumentVars } from "./bindings";
 import { loadWebEngine } from "./engine-loader";
+import { webFrameInsertion } from "./insert";
 import { hostHere, onScreen } from "./open-document";
-import { ingestHtml } from "./panels/ingest";
 import {
-  DOCUMENT_VALUE_KEY,
   documentValuesMutation,
   loadWebSource,
   planSourceWrite,
   readDocumentValues,
-  readWebLabel,
   writeWebSource,
 } from "./source-part";
 import { webTemplateFields } from "./template-fields";
@@ -120,9 +99,6 @@ const KIND_TITLE = defineMessages("web.objects", {
 
 export const PLUGIN_ID = manifest.id;
 const LABEL_KEY = labelKey(PLUGIN_ID);
-
-/** Default bounds of an inserted web frame, page-local pt. */
-const DEFAULT_BOUNDS: [number, number, number, number] = [60, 60, 240, 300];
 
 type KindName = "webFrame" | "templateVar" | "cssVar";
 
@@ -168,174 +144,113 @@ export const PANEL_FIELDS: ReadonlyArray<{
   { kind: "cssVar", path: "value", group: "CSS variables" },
 ];
 
-// ------------------------------------------------------------ helpers
+// ------------------------------------------------------------ the document
 
-const val = (value: unknown): ObjectValue => ({ kind: "value", value });
-const ABSENT: ObjectValue = { kind: "absent" };
-const refuse = (
-  code: "unknownAddress" | "unknownPath" | "badAddress",
-  reason: string,
-): ObjectValue => ({
-  kind: "refused",
-  code,
-  reason,
+/** A web frame as the rules are told of it: what a question does not need is
+ *  left out; a `source` that is null is one whose part is missing. */
+interface FrameFacts extends FrameTarget {
+  source?: WebFrameSource | null;
+  part?: boolean;
+  page?: number | null;
+  bound?: TemplateVars;
+}
+
+/** What one question needs of the document (web-render's `Snapshot`). */
+interface Facts {
+  frames: FrameFacts[];
+  items?: FrameTarget[];
+  /** Page references → ids; `""` for the page a new frame goes on. */
+  pages?: Record<string, string | null>;
+  values?: TemplateVars;
+  own?: TemplateVars;
+}
+
+/** The page items of a document and the web frames among them, by id. */
+interface Frames {
+  items: Map<string, ElementId>;
+  frames: Map<string, { id: ElementId; label: string }>;
+}
+
+const rawId = (e: ElementId): string => (e as { id: string }).id;
+const targetOf = (e: ElementId): FrameTarget => ({
+  kind: e.kind,
+  id: rawId(e),
 });
 
-/** The object id of one of this bundle's addresses for `kind`, or null. */
-function idOf(address: Address, kind: KindName): string | null {
-  const a = parseAddress(address);
-  return a &&
-    a.kind === "plugin" &&
-    a.plugin === PLUGIN_ID &&
-    a.objectKind === kind
+/** One tree read. */
+async function webFrames(host: BundleHost): Promise<Frames> {
+  const { items, found } = await discoverWebFrames(host);
+  return {
+    items: new Map(items.map((e) => [rawId(e), e])),
+    frames: new Map(found.map((f) => [rawId(f.id), f])),
+  };
+}
+
+/** The id one of this bundle's addresses, or a page item's, ends in. */
+function idIn(reference: string): string | null {
+  const a = parseAddress(reference);
+  if (!a) return null;
+  return a.kind === "item" || a.kind === "frame" || a.kind === "plugin"
     ? a.id
     : null;
 }
 
-/** Every web frame: its id → the page item `ElementId`. One tree read. */
-async function webFrames(
-  host: BundleHost,
-): Promise<{ frames: Map<string, ElementId>; items: Map<string, ElementId> }> {
-  const { items, found } = await discoverWebFrames(host);
-  const byId = (list: readonly ElementId[]) =>
-    new Map(list.map((e) => [(e as { id: string }).id, e]));
-  return { frames: byId(found.map((f) => f.id)), items: byId(items) };
-}
+/** The page items among `references`, as the rules look them up. */
+const itemsNamed = (
+  { items }: Frames,
+  references: Iterable<string>,
+): FrameTarget[] =>
+  [...new Set(references)].flatMap((r) => {
+    const e = items.get(idIn(r) ?? "");
+    return e ? [targetOf(e)] : [];
+  });
 
-/** A frame reference (a core item address, `frame:<id>`, or a webFrame
- *  address) → the page item's `ElementId`, or null. */
-function resolveFrameRef(
-  ref: string,
-  items: Map<string, ElementId>,
-): ElementId | null {
-  const a = parseAddress(ref);
-  if (!a) return null;
-  if (a.kind === "item" || a.kind === "frame") return items.get(a.id) ?? null;
-  if (
-    a.kind === "plugin" &&
-    a.plugin === PLUGIN_ID &&
-    a.objectKind === "webFrame"
-  )
-    return items.get(a.id) ?? null;
-  return null;
-}
-
-/** A page reference (`page:<id>` or `page:#<n>`) → the page id, or null. */
-async function resolvePage(
+/** The pages `references` name (`""`: where a new frame goes). */
+async function pagesNamed(
   host: BundleHost,
-  ref: string,
-): Promise<string | null> {
-  const a = parseAddress(ref);
-  if (!a) return null;
-  if (a.kind !== "page" && a.kind !== "pageIndex") return null;
-  const pages = await host.document.collection<{
-    selfId: string;
-    index: number;
-  }>("pages");
-  if (a.kind === "page")
-    return pages.some((p) => p.selfId === a.id) ? a.id : null;
-  return pages[a.index - 1]?.selfId ?? null;
-}
-
-/** Where a frame's source lives, from its label. */
-async function storageOf(
-  host: BundleHost,
-  id: ElementId,
-): Promise<"inline" | "part"> {
-  const text = await readWebLabel(host, id);
-  if (!text) return "inline";
-  try {
-    return sourceRefOf(JSON.parse(text) as WebSourceEnvelope)
-      ? "part"
-      : "inline";
-  } catch {
-    return "inline";
+  references: Iterable<string>,
+): Promise<Record<string, string | null>> {
+  const wanted = [...new Set(references)];
+  if (wanted.length === 0) return {};
+  const pages = await host.document.collection<{ selfId: string }>("pages");
+  const out: Record<string, string | null> = {};
+  for (const r of wanted) {
+    const a = r ? parseAddress(r) : null;
+    out[r] =
+      a?.kind === "page"
+        ? (pages.find((p) => p.selfId === a.id)?.selfId ?? null)
+        : a?.kind === "pageIndex"
+          ? (pages[a.index - 1]?.selfId ?? null)
+          : r
+            ? null
+            : ((await host.document.meta()).activePage ??
+              pages[0]?.selfId ??
+              null);
   }
+  return out;
 }
 
-/** What the source panel lints, without the panel: the template pass over
- *  the bound values, the HTML policy and balance scan and the named-flow
- *  lint. (The font parity lane needs the editor's font list; the render's
- *  own findings come from `renderWebFrame`.) */
-async function sourceDiagnostics(
-  host: BundleHost,
-  id: ElementId,
-  source: WebFrameSource,
-): Promise<Array<{ severity: string; message: string }>> {
-  const bound = (await resolveBindings(host, id, source)).vars;
-  const rendered = renderWebFrameSource(source, bound);
-  return [
-    ...rendered.diagnostics,
-    ...diagnoseHtml(rendered.html),
-    ...namedFlowDiagnostics(rendered.css),
-  ].map((d) => ({ severity: d.severity, message: d.message }));
-}
+/** The web frames with what `read` adds to each. */
+const factsOf = async (
+  { frames }: Frames,
+  read?: (
+    id: ElementId,
+    label: string,
+  ) => Promise<Partial<FrameFacts> | null> | null,
+): Promise<FrameFacts[]> => {
+  const out: FrameFacts[] = [];
+  for (const { id, label } of frames.values())
+    out.push({ ...targetOf(id), ...(await read?.(id, label)) });
+  return out;
+};
 
-class Rejected extends Error {}
-
-/** Apply one `set` of a webFrame path to a source; throws `Rejected`. */
-function applyFramePath(
-  source: WebFrameSource,
-  path: string,
-  value: unknown,
-  frameTarget: { kind: string; id: string },
-  items: Map<string, ElementId>,
-): WebFrameSource {
-  switch (path) {
-    case "html":
-    case "content":
-      return { ...source, html: value as string };
-    case "css":
-      return { ...source, css: value as string };
-    case "media":
-      return {
-        ...source,
-        options: { ...source.options, media: value as "print" | "screen" },
-      };
-    case "overflow":
-      return {
-        ...source,
-        options: {
-          ...source.options,
-          overflow: value as (typeof OVERFLOW_POLICIES)[number],
-        },
-      };
-    case "vars": {
-      if (value === null) {
-        const { vars: _drop, ...rest } = source;
-        return rest;
-      }
-      return { ...source, vars: normalizeTemplateVars(value) ?? {} };
-    }
-    case "flow": {
-      const list = value as Array<{ frame: string; flow: string }>;
-      let next: WebFrameSource = { ...source };
-      delete next.flow;
-      for (const r of list) {
-        const target = resolveFrameRef(r.frame, items);
-        if (!target)
-          throw new Rejected(
-            `flow: ${r.frame} is not a page item of this document`,
-          );
-        const t = { kind: target.kind, id: (target as { id: string }).id };
-        if (t.id === frameTarget.id)
-          throw new Rejected("flow: a web frame cannot thread into itself");
-        next = withRecipient(
-          next,
-          frameTarget,
-          t,
-          r.flow.length > 0 ? r.flow : undefined,
-        );
-      }
-      const chain = normalizeFlowChain(next.flow);
-      if (chain) next.flow = chain;
-      else delete next.flow;
-      return next;
-    }
-    default:
-      throw new Rejected(`webFrame.${path} is not writable`);
-  }
-}
+/** The sources of the web frames, or of those in `only`. */
+const sourcesOf = (host: BundleHost, found: Frames, only?: Set<string>) =>
+  factsOf(found, async (id) =>
+    only && !only.has(rawId(id))
+      ? null
+      : { source: await loadWebSource(host, id) },
+  );
 
 /** What a set of label writes commits as: the label-hash pattern for one
  *  frame (`state`), `both` when the batch carries more. */
@@ -344,19 +259,6 @@ function writeOf(
   parts: readonly PartChange[],
   extra: readonly MutationInput[],
 ): ObjectWrite {
-  const labelMutation = (l: {
-    id: ElementId;
-    labelValue: string;
-  }): MutationInput =>
-    ({
-      op: "setPluginMetadata",
-      args: {
-        elementId: l.id,
-        key: LABEL_KEY,
-        value: escapeLabelValue(l.labelValue),
-        caller: PLUGIN_ID,
-      },
-    }) as MutationInput;
   if (labels.length === 0) return { kind: "mutations", mutations: [...extra] };
   const [first, ...rest] = labels;
   const host = fromElementId(first!.id);
@@ -371,7 +273,10 @@ function writeOf(
   }
   return {
     kind: "both",
-    mutations: [...extra, ...rest.map(labelMutation)],
+    mutations: [
+      ...extra,
+      ...rest.map((l) => labelMutation(l.id, l.labelValue)),
+    ],
     parts: [...parts],
     host,
     labelKey: LABEL_KEY,
@@ -381,94 +286,25 @@ function writeOf(
 
 // ------------------------------------------------------------- kinds
 
-function webFrameKind(host: BundleHost): ObjectKindContribution {
-  return {
-    kind: "webFrame",
-    title: t(KIND_TITLE.webFrame),
-    schema: schemaOf("webFrame"),
-    content: { kind: "html", mime: ["text/html"] },
-    hostOf: (address) => {
-      const id = idOf(address, "webFrame");
-      return id ? `frame:${id}` : null;
-    },
-    async list(query: ObjectQuery) {
-      const { frames } = await webFrames(host);
-      let ids = [...frames.keys()];
-      const within = query.within ? parseAddress(query.within) : null;
-      // A page item scope (`<frame> > webFrame`, a panel's selection):
-      // that frame's web frame, if it is one.
-      if (within && (within.kind === "item" || within.kind === "frame")) {
-        return frames.has(within.id) ? [webAddress("webFrame", within.id)] : [];
-      }
-      if (within && within.kind !== "doc") {
-        const pageId =
-          within.kind === "page"
-            ? within.id
-            : within.kind === "pageIndex"
-              ? await resolvePage(host, query.within!)
-              : null;
-        if (pageId === null) return [];
-        const geo = await host.document.elementGeometry(
-          ids.map((id) => frames.get(id)!),
-        );
-        ids = ids.filter((_, i) => geo[i]?.pageId === pageId);
-      }
-      return ids.map((id) => webAddress("webFrame", id));
-    },
-    async get(address, path) {
-      const id = idOf(address, "webFrame");
-      if (!id)
-        return refuse("badAddress", `${address} is not a web frame address`);
-      const { frames } = await webFrames(host);
-      const elementId = frames.get(id);
-      if (!elementId)
-        return refuse(
-          "unknownAddress",
-          `${address}: no web frame ${id} in this document`,
-        );
-      if (path === "frame") return val(fromElementId(elementId));
-      if (path === "storage") return val(await storageOf(host, elementId));
-      const source = await loadWebSource(host, elementId);
-      if (!source)
-        return refuse(
-          "unknownAddress",
-          `${address}: the frame's source part is missing`,
-        );
-      switch (path) {
-        case "html":
-        case "content":
-          return val(source.html);
-        case "css":
-          return val(source.css);
-        case "media":
-          return val(source.options.media);
-        case "overflow":
-          return val(source.options.overflow);
-        case "viewportWidth":
-          return val(source.options.viewportWidth ?? null);
-        case "vars":
-          return val(source.vars ?? null);
-        case "flow":
-          return val(
-            (source.flow?.recipients ?? []).map((r) => ({
-              frame: fromElementId({ kind: r.kind, id: r.id } as ElementId),
-              flow: r.flow ?? "",
-            })),
-          );
-        case "boundNames":
-          return val(boundNamesIn(source));
-        case "cssVars":
-          return val(cssVarNames(source.css));
-        case "diagnostics":
-          return val(await sourceDiagnostics(host, elementId, source));
-        case "page":
-          return val(await framePage(host, elementId));
-        default:
-          return refuse("unknownPath", `webFrame has no path "${path}"`);
-      }
-    },
-  };
+/** The kind and id of one of this bundle's addresses. */
+function objectOf(address: Address): { kind: string; id: string } {
+  const a = parseAddress(address);
+  return a?.kind === "plugin"
+    ? { kind: a.objectKind, id: a.id }
+    : { kind: "", id: address };
 }
+
+/** The ids of `kind`'s objects as addresses. */
+const listed = (kind: KindName, facts: Facts, within?: string): Address[] =>
+  ask<string[]>("objectList", facts, kind, within ?? null).map((id) =>
+    webAddress(kind, id),
+  );
+
+/** What `path` of the object at `address` holds. */
+const held = (address: Address, path: string, facts: Facts): ObjectValue => {
+  const { kind, id } = objectOf(address);
+  return ask("objectGet", facts, kind, id, path);
+};
 
 /** The 1-based number of the page `id` is on (`{{frame.page}}`), or null. */
 async function framePage(
@@ -484,327 +320,213 @@ async function framePage(
   return pages.find((p) => p.selfId === geo.pageId)?.index ?? null;
 }
 
-/** A web frame create: `insertFrame` on the page + its label on the frame
- *  the insert mints (the batch-created sentinel), as the insert command. */
-async function planCreate(
-  host: BundleHost,
-  within: Address | undefined,
-  props: Record<string, unknown>,
-): Promise<MutationInput[]> {
-  const meta = await host.document.meta();
-  const pageId = within
-    ? await resolvePage(host, within)
-    : (meta.activePage ?? (await resolvePage(host, "page:#1")));
-  if (!pageId)
-    throw new Rejected(
-      `create webFrame: ${within ?? "the document"} names no page`,
-    );
-  let source: WebFrameSource = { ...DEFAULT_SOURCE };
-  for (const [path, value] of Object.entries(props)) {
-    source = applyFramePath(
-      source,
-      path,
-      value,
-      { kind: "rectangle", id: "$created" },
-      new Map(),
-    );
-  }
-  const plan = planSourceWrite(host, source);
-  if (plan.parts.length > 0) {
-    // A create's label rides the batch as a plain mutation (the frame has
-    // no address yet), so its part is written here, ahead of the commit —
-    // content-addressed, harmless if the commit is refused.
-    for (const p of plan.parts) await host.parts.write(p.path, p.bytes!);
-  }
-  return [
-    {
-      op: "insertFrame",
-      args: { pageId, bounds: DEFAULT_BOUNDS },
-    } as MutationInput,
-    {
-      op: "setPluginMetadata",
-      args: {
-        elementId: { kind: "rectangle", id: "$created" },
-        key: LABEL_KEY,
-        value: escapeLabelValue(plan.labelValue),
-        caller: PLUGIN_ID,
-      },
-    } as MutationInput,
-  ];
+function webFrameKind(host: BundleHost): ObjectKindContribution {
+  return {
+    kind: "webFrame",
+    title: t(KIND_TITLE.webFrame),
+    schema: schemaOf("webFrame"),
+    content: { kind: "html", mime: ["text/html"] },
+    hostOf: (address) => `frame:${objectOf(address).id}`,
+    // The registry asks for the frames of a page itself (`hostOf`).
+    list: async ({ within }) =>
+      listed(
+        "webFrame",
+        { frames: await factsOf(await webFrames(host)) },
+        within,
+      ),
+    async get(address, path) {
+      const wanted = objectOf(address).id;
+      const read = async (
+        id: ElementId,
+        label: string,
+      ): Promise<Partial<FrameFacts> | null> => {
+        if (rawId(id) !== wanted) return null;
+        if (path === "frame") return {};
+        if (path === "storage")
+          return { part: ask("ref", parseLabel(label)) !== null };
+        if (path === "page") return { page: await framePage(host, id) };
+        const source = await loadWebSource(host, id);
+        return path === "diagnostics" && source
+          ? { source, bound: (await resolveBindings(host, id, source)).vars }
+          : { source };
+      };
+      const frames = await factsOf(await webFrames(host), read);
+      return held(address, path, { frames });
+    },
+  };
 }
 
-/** `doc.<key>` / `data.<…>` names: what `templateVar` addresses. */
-const TEMPLATE_VAR = /^(doc|data)\.[A-Za-z0-9_.-]+$/;
-const DERIVED_DOC = new Set(["doc.title", "doc.pages"]);
-
 function templateVarKind(host: BundleHost): ObjectKindContribution {
-  /** Every web frame's bound names, by frame id. */
-  const usage = async (): Promise<Map<string, string[]>> => {
-    const { frames } = await webFrames(host);
-    const out = new Map<string, string[]>();
-    for (const [id, e] of frames) {
-      const s = await loadWebSource(host, e);
-      if (s) out.set(id, boundNamesIn(s));
-    }
-    return out;
-  };
+  const values = async () => (await resolveDocumentVars(host)).vars;
+  const frames = async () => sourcesOf(host, await webFrames(host));
   return {
     kind: "templateVar",
     title: t(KIND_TITLE.templateVar),
     schema: schemaOf("templateVar"),
     hostOf: () => "doc",
-    async list() {
-      const { vars } = await resolveDocumentVars(host);
-      const names = new Set(Object.keys(vars));
-      for (const used of (await usage()).values()) {
-        for (const n of used) if (TEMPLATE_VAR.test(n)) names.add(n);
-      }
-      return [...names].sort().map((n) => webAddress("templateVar", n));
-    },
-    async get(address, path) {
-      const name = idOf(address, "templateVar");
-      if (!name || !TEMPLATE_VAR.test(name)) {
-        return refuse(
-          "badAddress",
-          `${address}: a template value is doc.<key> or data.<field>`,
-        );
-      }
-      const scope = name.startsWith("doc.") ? "doc" : "data";
-      switch (path) {
-        case "name":
-          return val(name);
-        case "scope":
-          return val(scope);
-        case "writable":
-          return val(scope === "doc" && !DERIVED_DOC.has(name));
-        case "value": {
-          const { vars } = await resolveDocumentVars(host);
-          return Object.prototype.hasOwnProperty.call(vars, name)
-            ? val(vars[name])
-            : val(null);
-        }
-        case "usedBy": {
-          const out: string[] = [];
-          for (const [id, names] of await usage())
-            if (names.includes(name)) out.push(webAddress("webFrame", id));
-          return val(out);
-        }
-        default:
-          return refuse("unknownPath", `templateVar has no path "${path}"`);
-      }
-    },
+    list: async () =>
+      listed("templateVar", {
+        values: await values(),
+        frames: await frames(),
+      }),
+    get: async (address, path) =>
+      held(address, path, {
+        ...(path === "value" ? { values: await values() } : {}),
+        frames: path === "usedBy" ? await frames() : [],
+      }),
   };
 }
 
-/** A cssVar address (`<frame id>/--name`) → its parts, or null. */
-function split(address: Address): { frame: string; name: string } | null {
-  const id = idOf(address, "cssVar");
-  const slash = id ? id.lastIndexOf("/") : -1;
-  if (!id || slash <= 0) return null;
-  const name = id.slice(slash + 1);
-  return isCssVarName(name) ? { frame: id.slice(0, slash), name } : null;
-}
-
 function cssVarKind(host: BundleHost): ObjectKindContribution {
+  /** The frame of a `<frame id>/--<name>`. */
+  const frameOf = (address: Address) => {
+    const { id } = objectOf(address);
+    return id.slice(0, Math.max(0, id.lastIndexOf("/")));
+  };
   return {
     kind: "cssVar",
     title: t(KIND_TITLE.cssVar),
     schema: schemaOf("cssVar"),
     hostOf: (address) => {
-      const s = split(address);
-      return s ? `frame:${s.frame}` : null;
+      const frame = frameOf(address);
+      return frame ? `frame:${frame}` : null;
     },
     async list(query) {
-      const { frames } = await webFrames(host);
-      const scoped = query.within ? parseAddress(query.within) : null;
-      const only =
-        scoped?.kind === "plugin" && scoped.objectKind === "webFrame"
-          ? scoped.id
-          : scoped?.kind === "item" || scoped?.kind === "frame"
-            ? scoped.id
-            : null;
-      const out: Address[] = [];
-      for (const [id, e] of frames) {
-        if (only !== null && id !== only) continue;
-        const s = await loadWebSource(host, e);
-        for (const n of s ? cssVarNames(s.css) : [])
-          out.push(webAddress("cssVar", `${id}/${n}`));
-      }
-      return out;
+      const only = query.within ? idIn(query.within) : null;
+      const found = await webFrames(host);
+      const frames = await sourcesOf(
+        host,
+        found,
+        only === null ? undefined : new Set([only]),
+      );
+      return listed(
+        "cssVar",
+        { frames },
+        only === null ? undefined : query.within,
+      );
     },
     async get(address, path) {
-      const s = split(address);
-      if (!s)
-        return refuse(
-          "badAddress",
-          `${address}: a CSS variable is <frame id>/--<name>`,
-        );
-      const { frames } = await webFrames(host);
-      const e = frames.get(s.frame);
-      if (!e)
-        return refuse("unknownAddress", `${address}: no web frame ${s.frame}`);
-      if (path === "name") return val(s.name);
-      if (path === "frame") return val(webAddress("webFrame", s.frame));
-      const source = await loadWebSource(host, e);
-      const decls = source
-        ? scanCssVars(source.css).filter((d) => d.name === s.name)
-        : [];
-      const first = decls[0];
-      switch (path) {
-        case "value":
-          return first ? val(first.value) : ABSENT;
-        case "declarations":
-          return val(decls.length);
-        case "context":
-          return first ? val(first.context.join(" > ")) : ABSENT;
-        case "important":
-          return first ? val(first.important) : ABSENT;
-        default:
-          return refuse("unknownPath", `cssVar has no path "${path}"`);
-      }
+      const found = await webFrames(host);
+      const named = path === "name" || path === "frame";
+      const only = new Set(named ? [] : [frameOf(address)]);
+      return held(address, path, {
+        frames: await sourcesOf(host, found, only),
+      });
     },
   };
 }
 
 // ------------------------------------------------------- the planner
 
+/** What the writes of a batch come to (web-render's `Plan`). */
+type Planned =
+  | { rejected: string }
+  | {
+      frames: (
+        | { page: string; bounds: number[]; source: WebFrameSource }
+        | { gone: FrameTarget }
+      )[];
+      values: TemplateVars | null;
+      sources: { item: FrameTarget; source: WebFrameSource }[];
+    };
+
+/** The page item references a value of `flow` holds. */
+const flowFrames = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.map((r: { frame?: string }) => r?.frame ?? "")
+    : [];
+
+const labelMutation = (id: ElementId, labelValue: string): MutationInput =>
+  ({
+    op: "setPluginMetadata",
+    args: {
+      elementId: id,
+      key: LABEL_KEY,
+      value: escapeLabelValue(labelValue),
+      caller: PLUGIN_ID,
+    },
+  }) as MutationInput;
+
+/** The operations that make the web frame `made`. */
+async function insertion(
+  host: BundleHost,
+  made: { page: string; bounds: number[]; source: WebFrameSource },
+): Promise<MutationInput[]> {
+  const batch = await webFrameInsertion(host, made);
+  if ("refused" in batch) throw new Error(`failed: ${batch.refused}`);
+  return batch.ops;
+}
+
 /**
  * The PLUGIN-level planner (ADR 323): every write op of a batch on any of
- * the three kinds, in batch order, planned from ONE state per frame — so a
- * `webFrame.css` set and a `cssVar` set on the same frame compose — and
- * answered as ONE write: each touched frame's label (the label-hash pattern;
- * the parts a large source needs), the document label when a document value
- * changed, plus creates and deletes.
+ * the three kinds, planned from ONE state per frame and answered as ONE
+ * write: each touched frame's label (the label-hash pattern; the parts a
+ * large source needs), the document label when a document value changed,
+ * plus creates and deletes.
  */
 async function planWebOps(
   host: BundleHost,
   ops: readonly ObjectOp[],
 ): Promise<ObjectWrite> {
-  try {
-    const { frames, items } = await webFrames(host);
-    const planned = new Map<string, WebFrameSource>();
-    const extra: MutationInput[] = [];
-    let values: Record<string, string> | null = null;
-    const sourceOf = async (
-      id: string,
-      address: string,
-    ): Promise<WebFrameSource> => {
-      const e = frames.get(id);
-      if (!e) throw new Rejected(`${address}: no such web frame`);
-      const current = planned.get(id) ?? (await loadWebSource(host, e));
-      if (!current)
-        throw new Rejected(`${address}: the frame's source part is missing`);
-      return current;
-    };
-    for (const op of ops) {
-      if (op.op === "invoke")
-        throw new Rejected("invoke cannot share a batch with writes");
-      if (op.op === "create") {
-        if (
-          op.kind !== `plugin:${PLUGIN_ID}/webFrame` &&
-          op.kind !== "webFrame"
-        ) {
-          throw new Rejected(`create ${op.kind}: only web frames are created`);
-        }
-        extra.push(...(await planCreate(host, op.within, op.props ?? {})));
-        continue;
-      }
-      const a = parseAddress(op.address);
-      const kind = a && a.kind === "plugin" ? (a.objectKind as KindName) : null;
-      if (op.op === "delete") {
-        const id = kind === "webFrame" ? idOf(op.address, "webFrame") : null;
-        const e = id ? frames.get(id) : undefined;
-        if (!e)
-          throw new Rejected(`${op.address}: only a web frame can be deleted`);
-        extra.push({
-          op: "deleteFrame",
-          args: { frameId: (e as { id: string }).id },
-        } as MutationInput);
-        continue;
-      }
-      if (kind === "webFrame") {
-        const id = idOf(op.address, "webFrame")!;
-        const e = frames.get(id);
-        const current = await sourceOf(id, op.address);
-        planned.set(
-          id,
-          applyFramePath(
-            current,
-            op.path,
-            op.value,
-            { kind: e!.kind, id },
-            items,
-          ),
-        );
-      } else if (kind === "cssVar") {
-        const s = split(op.address);
-        if (!s)
-          throw new Rejected(`${op.address} is not a CSS variable address`);
-        if (op.path !== "value")
-          throw new Rejected(`cssVar.${op.path} is not writable`);
-        const current = await sourceOf(s.frame, op.address);
-        const next = setCssVar(current.css, s.name, op.value as string);
-        if ("refused" in next) throw new Rejected(`${s.name}: ${next.refused}`);
-        planned.set(s.frame, { ...current, css: next.css });
-      } else if (kind === "templateVar") {
-        const name = idOf(op.address, "templateVar");
-        if (!name || !TEMPLATE_VAR.test(name))
-          throw new Rejected(`${op.address} is not a template value`);
-        if (op.path !== "value")
-          throw new Rejected(`templateVar.${op.path} is not writable`);
-        if (name.startsWith("data.")) {
-          throw new Rejected(
-            `${name} comes from a dataset provider's first record; set it at the source`,
-          );
-        }
-        if (DERIVED_DOC.has(name))
-          throw new Rejected(`${name} is read from the document`);
-        const key = name.slice(4);
-        if (!DOCUMENT_VALUE_KEY.test(key))
-          throw new Rejected(`"${key}" is not a document value key`);
-        values ??= { ...(await readDocumentValues(host)) };
-        if (op.value === null) delete values[key];
-        else values[key] = op.value as string;
-      } else {
-        throw new Rejected(`${op.address} is not a paged.web object`);
-      }
+  const found = await webFrames(host);
+  const touched = new Set<string>();
+  const references: string[] = [];
+  const pages: string[] = [];
+  let values = false;
+  for (const op of ops) {
+    if (op.op === "create") {
+      pages.push(op.within ?? "");
+      references.push(...flowFrames(op.props?.flow));
+    } else if (op.op === "set") {
+      const { kind, id } = objectOf(op.address);
+      if (kind === "templateVar") values = true;
+      else touched.add(kind === "cssVar" ? id.replace(/\/[^/]*$/, "") : id);
+      if (op.path === "flow") references.push(...flowFrames(op.value));
     }
-    if (values) extra.push(await documentValuesMutation(host, values));
-    // The registry commits into the document on screen.
-    if (!onScreen(host))
-      throw new Rejected("the document was left before the change was made");
-    const labels: Array<{ id: ElementId; labelValue: string }> = [];
-    const parts: PartChange[] = [];
-    for (const [id, source] of planned) {
-      const plan = planSourceWrite(host, source);
-      labels.push({ id: frames.get(id)!, labelValue: plan.labelValue });
-      parts.push(...plan.parts);
-    }
-    return writeOf(labels, parts, extra);
-  } catch (err) {
-    if (err instanceof Rejected)
-      return { kind: "rejected", reason: err.message };
-    throw err;
   }
+  const facts: Facts = {
+    frames: await sourcesOf(host, found, touched),
+    items: itemsNamed(found, references),
+    pages: await pagesNamed(host, pages),
+    ...(values ? { own: await readDocumentValues(host) } : {}),
+  };
+  const planned = ask<Planned>("objectPlan", facts, ops);
+  if ("rejected" in planned)
+    return { kind: "rejected", reason: planned.rejected };
+  const extra: MutationInput[] = [];
+  for (const made of planned.frames)
+    extra.push(
+      ...("gone" in made
+        ? [
+            {
+              op: "deleteFrame",
+              args: { frameId: made.gone.id },
+            } as MutationInput,
+          ]
+        : await insertion(host, made)),
+    );
+  if (planned.values)
+    extra.push(await documentValuesMutation(host, planned.values));
+  // The registry commits into the document on screen.
+  if (!onScreen(host))
+    return {
+      kind: "rejected",
+      reason: "the document was left before the change was made",
+    };
+  const labels: Array<{ id: ElementId; labelValue: string }> = [];
+  const parts: PartChange[] = [];
+  for (const { item, source } of planned.sources) {
+    const plan = planSourceWrite(host, source);
+    labels.push({
+      id: found.items.get(item.id)!,
+      labelValue: plan.labelValue,
+    });
+    parts.push(...plan.parts);
+  }
+  return writeOf(labels, parts, extra);
 }
 
 // ---------------------------------------------------------- commands
-
-type FrameArgs = { frame: string };
-type TargetArgs = FrameArgs & { targets: string[] };
-
-/** A frame argument → the web frame's `ElementId` (refused when the frame
- *  is not a web frame). */
-async function webFrameArg(
-  host: BundleHost,
-  ref: string,
-): Promise<{ id: ElementId; items: Map<string, ElementId> }> {
-  const { frames, items } = await webFrames(host);
-  const e = resolveFrameRef(ref, items);
-  if (!e || !frames.has((e as { id: string }).id))
-    throw new Error(`invalidValue: ${ref} is not a web frame`);
-  return { id: e, items };
-}
 
 const messages = (d: ReadonlyArray<{ message: string }>) =>
   d.map((x) => x.message);
@@ -816,312 +538,140 @@ export interface WebObjectModelOptions {
   openSource?: (args: { tab?: string; review?: boolean }) => void;
 }
 
+/** The step a command leaves to the host (web-render's `Step`). */
+type Step =
+  | { do: "insert"; page: string; bounds: number[]; source: WebFrameSource }
+  | { do: "hold"; item: FrameTarget; source: WebFrameSource }
+  | { do: "render" | "renderFlow"; item: FrameTarget }
+  | { do: "bake"; item: FrameTarget; chain: FrameTarget[] }
+  | { do: "nothing" };
+
+/** The commands the rules answer, by their short name; `openWebSource` opens
+ *  a panel. */
+const COMMANDS = [
+  "insertWebFrame",
+  "importHtml",
+  "makeWebFrame",
+  "renderWebFrame",
+  "renderWebFlow",
+  "threadWebFlow",
+  "unthreadWebFlow",
+  "threadWebFlowNamed",
+  "bakeWebFrame",
+] as const;
+
+type CommandArgs = { frame?: string; targets?: string[]; page?: string };
+
+async function runCommand(
+  host: BundleHost,
+  name: (typeof COMMANDS)[number],
+  args: CommandArgs,
+): Promise<unknown> {
+  const found = await webFrames(host);
+  const named = args.frame ? [args.frame] : [];
+  const facts: Facts = {
+    frames: await sourcesOf(
+      host,
+      found,
+      new Set(named.map((r) => idIn(r) ?? "")),
+    ),
+    items: itemsNamed(found, [...named, ...(args.targets ?? [])]),
+    pages: await pagesNamed(host, args.page === undefined ? [] : [args.page]),
+  };
+  const run = ask<
+    | { step: Step; answer: Record<string, unknown> }
+    | { kind: "refused"; code: string; reason: string }
+  >("objectCommand", facts, name, args);
+  if ("kind" in run) throw new Error(`${run.code}: ${run.reason}`);
+  return { ...(await carryOut(host, found, run.step)), ...run.answer };
+}
+
+/** Take `step`, and answer what only that shows. */
+async function carryOut(
+  host: BundleHost,
+  { items }: Frames,
+  step: Step,
+): Promise<Record<string, unknown>> {
+  const element = (t: FrameTarget) =>
+    items.get(t.id) ?? (t as unknown as ElementId);
+  switch (step.do) {
+    case "nothing":
+      return {};
+    case "insert": {
+      const outcome = await host.document.mutate({
+        op: "batch",
+        args: { ops: await insertion(host, step) },
+      } as never);
+      if (!outcome.applied || !outcome.createdId)
+        throw new Error("failed: the document created no frame");
+      return {
+        webFrame: webAddress("webFrame", rawId(outcome.createdId)),
+        frame: fromElementId(outcome.createdId),
+      };
+    }
+    case "hold": {
+      const out = await writeWebSource(host, element(step.item), step.source);
+      if (!out.applied)
+        throw new Error(
+          `failed: ${out.reason ?? "the document refused the change"}`,
+        );
+      return {};
+    }
+    case "render": {
+      const engine = await loadWebEngine(host);
+      const out = await bakeWebFrame(host, element(step.item), engine);
+      return {
+        rendered: out.rendered,
+        submitted: out.submitted,
+        diagnostics: messages(out.diagnostics),
+      };
+    }
+    case "renderFlow": {
+      const engine = await loadWebEngine(host);
+      const out = await bakeWebFlows(host, element(step.item), engine);
+      return {
+        rendered: out.rendered,
+        submitted: out.submittedCount,
+        overset: out.overset,
+        diagnostics: messages(out.diagnostics),
+      };
+    }
+    case "bake": {
+      const frames = [step.item, ...step.chain].map(element);
+      const out =
+        frames.length > 1
+          ? await bakeWebFlowToDocument(host, frames)
+          : await bakeWebFrameToDocument(host, frames[0]!);
+      return {
+        baked: out.baked,
+        created: out.createdCount,
+        diagnostics: messages(out.diagnostics),
+      };
+    }
+  }
+}
+
 function typedCommands(
   host: BundleHost,
   options: WebObjectModelOptions = {},
 ): TypedCommandContribution[] {
-  // A handler's `host` is kept on the document the command began in.
-  const cmd = <A, R>(
-    id: string,
-    handler: (
-      ctx: Parameters<TypedCommandContribution<A, R>["handler"]>[0],
-      args: A,
-      host: BundleHost,
-    ) => ReturnType<TypedCommandContribution<A, R>["handler"]>,
-  ): TypedCommandContribution => {
-    const inDocument: TypedCommandContribution<A, R>["handler"] = (ctx, args) =>
-      handler(ctx, args, hostHere(host));
-    return { ...decl(id), handler: inDocument } as TypedCommandContribution;
-  };
-  /** Thread / unthread through `objects.set(webFrame.flow)`: one undo step. */
-  const editFlow = async (
-    host: BundleHost,
-    objects: {
-      get: (a: Address, p: string) => Promise<ObjectValue>;
-      set: (
-        a: Address,
-        p: string,
-        v: unknown,
-      ) => Promise<{ applied: boolean; reason?: string }>;
-    },
-    args: TargetArgs,
-    edit: (
-      flow: Array<{ frame: string; flow: string }>,
-      target: string,
-    ) => boolean,
-  ): Promise<number> => {
-    const { id, items } = await webFrameArg(host, args.frame);
-    const address = webAddress("webFrame", (id as { id: string }).id);
-    const current = await objects.get(address, "flow");
-    const flow =
-      current.kind === "value"
-        ? [...(current.value as Array<{ frame: string; flow: string }>)]
-        : [];
-    let changed = 0;
-    for (const t of args.targets) {
-      const e = resolveFrameRef(t, items);
-      if (!e) throw new Error(`invalidValue: ${t} is not a page item`);
-      if (edit(flow, fromElementId(e))) changed += 1;
-    }
-    if (changed === 0) return 0;
-    const out = await objects.set(address, "flow", flow);
-    if (!out.applied)
-      throw new Error(
-        `failed: ${out.reason ?? "the flow chain was not saved"}`,
-      );
-    return changed;
-  };
-  /** Two frame references name the same page item. */
-  const sameItem = (a: string, b: string) => {
-    const id = (ref: string) => {
-      const p = parseAddress(ref);
-      return p &&
-        (p.kind === "item" || p.kind === "frame" || p.kind === "plugin")
-        ? p.id
-        : ref;
-    };
-    return id(a) === id(b);
-  };
-  /** Insert a frame on `page` at `bounds` carrying `source`: ONE batch
-   *  (insertFrame + the label on the frame it mints), one undo step. */
-  const insertSource = async (
-    host: BundleHost,
-    page: string,
-    bounds: [number, number, number, number],
-    source: WebFrameSource,
-  ): Promise<{ webFrame: Address; frame: Address }> => {
-    const pageId = await resolvePage(host, page);
-    if (!pageId)
-      throw new Error(`invalidValue: ${page} is not a page of this document`);
-    const plan = planSourceWrite(host, source);
-    for (const p of plan.parts) await host.parts.write(p.path, p.bytes!);
-    const outcome = await host.document.mutate({
-      op: "batch",
-      args: {
-        ops: [
-          {
-            op: "insertFrame",
-            args: {
-              pageId,
-              bounds,
-            },
-          },
-          {
-            op: "setPluginMetadata",
-            args: {
-              elementId: { kind: "rectangle", id: "$created" },
-              key: LABEL_KEY,
-              value: plan.labelValue,
-            },
-          },
-        ],
-      },
-    } as never);
-    if (!outcome.applied || !outcome.createdId)
-      throw new Error(`failed: the document created no frame`);
-    return {
-      webFrame: webAddress(
-        "webFrame",
-        (outcome.createdId as { id: string }).id,
-      ),
-      frame: fromElementId(outcome.createdId),
-    };
-  };
+  // A command is kept on the document it began in.
+  const answered = COMMANDS.map((name): TypedCommandContribution => ({
+    ...decl(`${PLUGIN_ID}.command.${name}`),
+    handler: (_ctx, args) =>
+      runCommand(hostHere(host), name, args as CommandArgs),
+  }));
   return [
-    cmd<{ page: string; bounds: number[]; html: string; css: string }, unknown>(
-      "media.paged.web.command.insertWebFrame",
-      (_ctx, args, host) => {
-        const blank = args.html.length === 0 && args.css.length === 0;
-        const source: WebFrameSource = blank
-          ? DEFAULT_SOURCE
-          : { ...DEFAULT_SOURCE, html: args.html, css: args.css };
-        return insertSource(
-          host,
-          args.page,
-          args.bounds as [number, number, number, number],
-          source,
-        );
-      },
-    ),
-    cmd<
-      { html: string; css?: string; page: string; bounds: number[] },
-      unknown
-    >("media.paged.web.command.importHtml", async (_ctx, args, host) => {
-      // A whole file splits into its lanes (its style elements are the
-      // css); with `css` given, `html` is the html lane. Either way the html
-      // is sanitised on the way in, as a paste is (page JavaScript never
-      // runs).
-      const imported =
-        args.css === undefined
-          ? sourceFromHtmlFile(args.html)
-          : (() => {
-              const { html, removed } = ingestHtml(args.html);
-              return {
-                source: { ...DEFAULT_SOURCE, html, css: args.css },
-                removed,
-              };
-            })();
-      const made = await insertSource(
-        host,
-        args.page,
-        args.bounds as [number, number, number, number],
-        imported.source,
-      );
-      return { ...made, removed: [...imported.removed] };
-    }),
-    cmd<{ frame: string; template?: string }, unknown>(
-      "media.paged.web.command.makeWebFrame",
-      async (_ctx, args, host) => {
-        const { frames, items } = await webFrames(host);
-        const e = resolveFrameRef(args.frame, items);
-        if (!e)
-          throw new Error(`invalidValue: ${args.frame} is not a page item`);
-        const id = (e as { id: string }).id;
-        if (frames.has(id))
-          throw new Error(`invalidValue: ${args.frame} is a web frame already`);
-        let source: WebFrameSource = DEFAULT_SOURCE;
-        if (args.template !== undefined) {
-          const t = templateById(args.template);
-          if (!t)
-            throw new Error(
-              `invalidValue: no starter template "${args.template}"`,
-            );
-          source = sourceFromTemplate(t, DEFAULT_SOURCE.options);
-        }
-        const out = await writeWebSource(host, e, source);
-        if (!out.applied)
-          throw new Error(
-            `failed: ${out.reason ?? "the document refused the change"}`,
-          );
-        return { webFrame: webAddress("webFrame", id) };
-      },
-    ),
-    cmd<FrameArgs, unknown>(
-      "media.paged.web.command.renderWebFrame",
-      async (_ctx, args, host) => {
-        const { id } = await webFrameArg(host, args.frame);
-        const out = await bakeWebFrame(host, id, await loadWebEngine(host));
-        return {
-          rendered: out.rendered,
-          submitted: out.submitted,
-          diagnostics: messages(out.diagnostics),
-        };
-      },
-    ),
-    cmd<FrameArgs, unknown>(
-      "media.paged.web.command.renderWebFlow",
-      async (_ctx, args, host) => {
-        const { id } = await webFrameArg(host, args.frame);
-        const engine = await loadWebEngine(host);
-        const source = await loadWebSource(host, id);
-        const out = source?.flow
-          ? await bakeWebFlows(host, id, engine)
-          : await bakeWebFlow(host, [id], engine);
-        return {
-          rendered: out.rendered,
-          submitted: out.submittedCount,
-          overset: out.overset,
-          diagnostics: messages(out.diagnostics),
-        };
-      },
-    ),
-    cmd<TargetArgs & { flow: string }, unknown>(
-      "media.paged.web.command.threadWebFlow",
-      async (ctx, args, host) => {
-        const added = await editFlow(
-          host,
-          ctx.objects,
-          args,
-          (flow, target) => {
-            if (
-              sameItem(target, args.frame) ||
-              flow.some((r) => sameItem(r.frame, target))
-            )
-              return false;
-            flow.push({ frame: target, flow: args.flow });
-            return true;
-          },
-        );
-        return { added };
-      },
-    ),
-    cmd<TargetArgs, unknown>(
-      "media.paged.web.command.unthreadWebFlow",
-      async (ctx, args, host) => {
-        const removed = await editFlow(
-          host,
-          ctx.objects,
-          args,
-          (flow, target) => {
-            const i = flow.findIndex((r) => sameItem(r.frame, target));
-            if (i < 0) return false;
-            flow.splice(i, 1);
-            return true;
-          },
-        );
-        return { removed };
-      },
-    ),
-    cmd<TargetArgs, unknown>(
-      "media.paged.web.command.threadWebFlowNamed",
-      async (ctx, args, host) => {
-        const { id } = await webFrameArg(host, args.frame);
-        const source = await loadWebSource(host, id);
-        const flows = source ? parseFlowInto(source.css) : [];
-        if (flows.length < 2)
-          throw new Error(
-            "failed: the source declares no secondary named flow (a second flow-into rule)",
-          );
-        const name = flows[1]!.name;
-        const added = await editFlow(
-          host,
-          ctx.objects,
-          args,
-          (flow, target) => {
-            if (
-              sameItem(target, args.frame) ||
-              flow.some((r) => sameItem(r.frame, target))
-            )
-              return false;
-            flow.push({ frame: target, flow: name });
-            return true;
-          },
-        );
-        return { flow: name, added };
-      },
-    ),
-    cmd<FrameArgs, unknown>(
-      "media.paged.web.command.bakeWebFrame",
-      async (_ctx, args, host) => {
-        const { id } = await webFrameArg(host, args.frame);
-        const source = await loadWebSource(host, id);
-        const recipients = source?.flow?.recipients ?? [];
-        const out =
-          recipients.length > 0
-            ? await bakeWebFlowToDocument(host, [
-                id,
-                ...recipients.map(
-                  (r) => ({ kind: r.kind, id: r.id }) as ElementId,
-                ),
-              ])
-            : await bakeWebFrameToDocument(host, id);
-        return {
-          baked: out.baked,
-          created: out.createdCount,
-          diagnostics: messages(out.diagnostics),
-        };
-      },
-    ),
+    ...answered,
     // Open Web source at a tab, reviewing the selected frame's draft with
-    // `review` (Direct Layout 27.02). Typed like every new command: the
-    // untyped baseline does not grow.
-    cmd<{ tab?: string; review?: boolean }, null>(
-      "media.paged.web.command.openWebSource",
-      async (_ctx, args) => {
-        options.openSource?.(args ?? {});
+    // `review` (Direct Layout 27.02).
+    {
+      ...decl(`${PLUGIN_ID}.command.openWebSource`),
+      handler: async (_ctx, args) => {
+        options.openSource?.((args ?? {}) as { tab?: string });
         return null;
       },
-    ),
+    },
   ];
 }
 

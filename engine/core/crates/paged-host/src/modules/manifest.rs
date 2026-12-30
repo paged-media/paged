@@ -111,8 +111,8 @@ struct ObjectModel {
 #[derive(Deserialize)]
 struct KindJson {
     kind: String,
-    /// The file with its rows.
-    schema: String,
+    /// Its rows, or the file with them.
+    schema: Value,
 }
 
 #[derive(Deserialize)]
@@ -136,6 +136,16 @@ fn read_write() -> String {
     "readWrite".to_string()
 }
 
+/// `value` as the manifest writes it out, or as the file it names does.
+fn written_out<'a>(value: Value, text: impl Fn(&str) -> &'a str) -> Value {
+    match value {
+        Value::String(file) => {
+            serde_json::from_str(text(&file)).expect("a manifest's file is JSON")
+        }
+        value => value,
+    }
+}
+
 impl Manifest {
     /// Read the bundle's `manifest.json` and the `files` it names, each with
     /// its text. They are built into this program: one that does not read is
@@ -154,14 +164,12 @@ impl Manifest {
         let kinds = model
             .kinds
             .into_iter()
-            .map(|k| Kind::read(&id, k.kind, text(&k.schema)));
+            .map(|k| Kind::read(&id, k.kind, written_out(k.schema, text)));
         let kinds = kinds.collect();
         let commands = model.commands.into_iter().map(|mut row| {
-            // A type is written out, or named by its file.
             for part in ["args", "result"] {
-                if let Some(Value::String(file)) = row.get(part) {
-                    let named = serde_json::from_str(text(file));
-                    row[part] = named.expect("a type is JSON");
+                if let Some(value) = row.get_mut(part) {
+                    *value = written_out(value.take(), text);
                 }
             }
             let c: CommandJson =
@@ -203,9 +211,9 @@ impl Manifest {
 }
 
 impl Kind {
-    fn read(module: &str, kind: String, text: &str) -> Kind {
+    fn read(module: &str, kind: String, schema: Value) -> Kind {
         let mut schema: Vec<Value> =
-            serde_json::from_str(text).expect("a kind's schema is a list of rows");
+            serde_json::from_value(schema).expect("a kind's schema is a list of rows");
         let rows = schema.iter().map(|row| {
             let row: RowJson =
                 serde_json::from_value(row.clone()).expect("a schema's row has a path and a type");

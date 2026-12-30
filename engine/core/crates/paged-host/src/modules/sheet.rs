@@ -256,7 +256,7 @@ fn sheet_op(op: &Op) -> objects::Op {
             path,
             value,
         },
-        Op::Create { kind, props } => objects::Op::Create { kind, props },
+        Op::Create { kind, props, .. } => objects::Op::Create { kind, props },
         Op::Delete {
             object: Object { kind, id },
         } => objects::Op::Delete { kind, id },

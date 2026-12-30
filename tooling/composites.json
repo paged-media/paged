@@ -1562,11 +1562,9 @@
     },
     {
       "file": "modules/web/packages/web-bundle/src/object-model.ts",
-      "in": "typedCommands",
-      "kind": "core",
-      "function": "paged.insertWebFrame",
-      "missing": true,
-      "why": "a frame and the label that carries its source"
+      "in": "carryOut",
+      "kind": "door",
+      "why": "sends the frame web-render's insertWebFrame asked for (web ADR 420; paged-host carries it out without an editor)"
     },
     {
       "file": "platform/extensions/packages/plugin-sdk/src/core-objects-v70.ts",

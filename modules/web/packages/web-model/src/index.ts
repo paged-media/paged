@@ -67,10 +67,9 @@ export {
 
 export { diagnoseHtml, type WebDiagnostic } from "./diagnose";
 
-// CSS custom properties as a view over the css lane (the object model's
-// `cssVar` kind): a scanner + a one-declaration splice.
+// CSS custom properties as a view over the css lane: a scan, and a write of
+// one declaration's value.
 export {
-  cssVarNames,
   cssVarValueProblem,
   isCssVarName,
   scanCssVars,
@@ -91,9 +90,7 @@ export {
 // File▸Open / drag-drop importer's model half).
 export { sourceFromHtmlFile, type HtmlFileImport } from "./import-html";
 
-// Vetted, offline, dependency-free starter templates the insert/source
-// panel seeds from — an empty frame is a poor first run. Each one's HTML
-// passes `diagnoseHtml` with no errors (asserted in templates.spec.ts).
+// The starter templates the source panel offers for a new web frame.
 export {
   WEB_TEMPLATES,
   sourceFromTemplate,
@@ -177,7 +174,6 @@ export {
   flowSelectorFor,
   flowThreadOptions,
   namedFlowDiagnostics,
-  parseFlowFrom,
   parseFlowInto,
   type FlowThreadOption,
   type NamedFlowRule,

@@ -1,0 +1,13 @@
+{
+  "web.bake.deferred": "baked {created} native item(s); {total} unsupported item(s) not baked {detail}",
+  "web.bake.refused": "the document refused the bake: {reason}",
+  "web.render.growRefused": "overflow grow: the frame could not be resized {why}",
+  "web.render.continuesPast": "content continues past the frame — thread it into more frames (Thread web flow into frames)",
+  "web.render.shrinkClipped": "content does not fit even at 5 % — it is clipped",
+  "web.render.clipped": "content does not fit the frame — it is clipped",
+  "web.render.flowOverset": "web flow overset — content does not fit the frame chain; add a frame or enlarge the last",
+  "web.resources.faceFormat": "font face “{family}” is a {format} file — the canvas takes TrueType or OpenType faces only; store a .ttf or .otf source beside it",
+  "web.resources.networkResource": "“{url}” is not loaded: a web frame loads nothing from the network — store it with the document",
+  "web.resources.missingResource": "resource “{url}” is not in the document — it is not shown",
+  "web.resources.missingFont": "font “{face}” is not in the document — the canvas draws it in the default font"
+}

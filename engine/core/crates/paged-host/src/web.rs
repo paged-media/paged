@@ -29,7 +29,7 @@ use paged_canvas::FontEntry;
 use paged_store::fonts::CarriedFace;
 use paged_wire::ElementId;
 use serde_json::{json, Value};
-use web_file::{Drawn, Face, Inputs, Problem};
+use web_file::{Baked, Drawn, Face, Inputs, Problem};
 
 use crate::error::{Error, Result};
 use crate::expect_reply;
@@ -76,7 +76,8 @@ impl DocSession {
     }
 
     fn say_web_problems(&mut self, problems: Vec<Problem>) {
-        for Problem { frame, message } in problems {
+        for problem in problems.into_iter().filter(|p| !p.note) {
+            let Problem { frame, message, .. } = problem;
             self.notice(Notice::WebFrame { frame, message });
         }
     }
@@ -93,19 +94,28 @@ impl DocSession {
     /// counterpart among the items, by kind.
     pub fn bake_web_frame(&mut self, frame: &str) -> Result<Value> {
         let id = crate::link::frame_address(frame)?;
+        let (baked, problems) = self
+            .bake_web(id.raw_id())?
+            .ok_or_else(|| Error::invalid(format!("{frame} holds no HTML")))?;
+        self.say_web_problems(problems);
+        Ok(json!({ "items": baked.items, "leftOut": baked.left_out }))
+    }
+
+    /// [`Self::bake_web_frame`] of the frame with the id `id`: what it made,
+    /// and what there is to say of it. None where it holds no HTML.
+    pub(crate) fn bake_web(&mut self, id: &str) -> Result<Option<(Baked, Vec<Problem>)>> {
         let model = self.model()?;
-        let (frames, _) = web_file::web_frames(model);
-        let web = frames.into_iter().find(|f| f.id == id);
-        let web = web.ok_or_else(|| Error::invalid(format!("{frame} holds no HTML")))?;
+        let Some(web) = web_file::objects::web_frame(model, id) else {
+            return Ok(None);
+        };
         let drawn = Inputs::of(model, &[web]).draw();
         self.carry_faces(&drawn)?;
-        let baked = web_file::bake(self.model()?, &drawn).map_err(Error::engine)?;
-        if let Some(mutation) = baked.mutation {
+        let mut baked = web_file::bake(self.model()?, &drawn).map_err(Error::engine)?;
+        if let Some(mutation) = baked.mutation.take() {
             let reply = self.send(MainToWorkerKind::Mutate(mutation))?;
             crate::link::applied(reply, "bake the web frame")?;
         }
-        self.say_web_problems(drawn.problems);
-        Ok(json!({ "items": baked.items, "leftOut": baked.left_out }))
+        Ok(Some((baked, drawn.problems)))
     }
 
     /// Have the document carry the faces of `drawn` it lacks, which text
@@ -160,7 +170,18 @@ impl DocSession {
         beside: web_file::Beside,
     ) -> Result<Vec<String>> {
         let placing = web_file::place(self.model()?, frame, bytes, beside);
-        for (path, bytes) in placing.parts {
+        self.write_web_parts(placing.parts)?;
+        let reply = self.send(MainToWorkerKind::Mutate(placing.mutation))?;
+        crate::link::applied(reply, "place the HTML file")?;
+        Ok(placing.lost.into_iter().map(|loss| loss.message).collect())
+    }
+
+    /// Write container parts of the module, which a label then points at.
+    pub(crate) fn write_web_parts(
+        &mut self,
+        parts: impl IntoIterator<Item = (String, Vec<u8>)>,
+    ) -> Result<()> {
+        for (path, bytes) in parts {
             let reply = self.send(MainToWorkerKind::WritePagedPart {
                 path: path.clone(),
                 bytes: bytes.into(),
@@ -169,8 +190,6 @@ impl DocSession {
             expect_reply!(reply, WorkerToMainKind::PagedPartWritten { .. } => (),
                 format!("write {path}"))?;
         }
-        let reply = self.send(MainToWorkerKind::Mutate(placing.mutation))?;
-        crate::link::applied(reply, "place the HTML file")?;
-        Ok(placing.lost.into_iter().map(|loss| loss.message).collect())
+        Ok(())
     }
 }

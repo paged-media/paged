@@ -27,10 +27,13 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use bytes::Bytes;
 use paged_canvas::{CanvasModel, FontEntry};
 use paged_wire::ElementId;
+use web_render::fit::PT_PER_PX;
 use web_render::inputs::{families_used, font_format, relative_path, styles_used, CssFace};
+use web_render::lint::flow_findings;
 use web_render::lower::Lowered;
 use web_render::source::Overflow;
 use web_render::wire::SceneItem;
+use web_render::words::say;
 use web_render::{fit, flow, flow_syntax, fonts, resources, template};
 
 use crate::named::{named, PLACED};
@@ -40,10 +43,13 @@ use crate::source::{bound_values, kind, part, web_frames, WebFrame};
 /// two megabytes a thread has.
 const STACK: usize = 64 << 20;
 
-/// A frame that cannot be drawn as its source says, and why.
+/// What there is to say of a frame: that it cannot be drawn as its source
+/// says and why, or a note.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub frame: String,
+    /// Whether it is a note: nothing is wrong.
+    pub note: bool,
     pub message: String,
 }
 
@@ -81,6 +87,9 @@ struct Page {
     overflow: Overflow,
     /// Whether the source is threaded: each flow is laid out over its frames.
     threaded: bool,
+    /// Whether this frame's view of a threaded source is asked for, not the
+    /// flow, and a frame that grows is left to the host.
+    alone: bool,
     flows: Vec<Flow>,
 }
 
@@ -102,6 +111,9 @@ pub struct DrawnFrame {
     /// The frame it stands in.
     pub frame: String,
     pub content: Lowered,
+    /// The height its content takes, in points, where the frame grows with
+    /// it.
+    pub grown: Option<f64>,
 }
 
 /// The web frames of a document, drawn.
@@ -124,8 +136,21 @@ impl Inputs {
         out.problems
             .extend(unreadable.into_iter().map(|frame| Problem {
                 frame,
+                note: false,
                 message: "its HTML cannot be read".into(),
             }));
+        out
+    }
+
+    /// What the frame `frame` shows by itself: the beginning of its source
+    /// where that is threaded.
+    pub fn alone(model: &CanvasModel, frame: &WebFrame) -> Inputs {
+        let mut out = Inputs::of(model, std::slice::from_ref(frame));
+        for page in &mut out.pages {
+            page.alone = true;
+            page.flows.truncate(1);
+        }
+        out.problems.retain(|p| !p.note);
         out
     }
 
@@ -186,12 +211,17 @@ impl Inputs {
     /// The document a source makes the engine lay out, and its frames.
     fn page(&mut self, model: &CanvasModel, frame: &WebFrame) -> Page {
         let raw = frame.id.raw_id().to_string();
-        let rendered = template::render(&frame.source, &bound_values(model, frame));
-        for d in rendered.diagnostics {
-            self.problem(&raw, d.message);
-        }
+        let rendered = template::render(
+            &frame.source,
+            &bound_values(model, &frame.id, &frame.source),
+        );
         let groups = frame.source.flow_groups(&kind(&frame.id), &raw);
         let threaded = frame.source.flow.is_some();
+        let notes = threaded.then(|| flow_findings(&rendered.css));
+        let said = rendered.diagnostics.into_iter();
+        for d in said.chain(notes.into_iter().flatten()) {
+            self.problem(&raw, d.severity == "info", d.message);
+        }
         let flows = groups.into_iter().map(|g| Flow {
             root: flow_syntax::flow_selector(&rendered.css, &g.name),
             // A frame that is gone is skipped; an undo may bring it back.
@@ -214,13 +244,15 @@ impl Inputs {
             frame: raw,
             overflow: frame.source.overflow,
             threaded,
+            alone: false,
             flows: flows.collect(),
         }
     }
 
-    fn problem(&mut self, frame: &str, message: String) {
+    fn problem(&mut self, frame: &str, note: bool, message: String) {
         let problem = Problem {
             frame: frame.to_string(),
+            note,
             message,
         };
         if !self.problems.contains(&problem) {
@@ -267,15 +299,9 @@ impl Inputs {
             }
         }
         if let Some(format @ ("woff" | "woff2")) = other {
-            self.problem(
-                frame,
-                format!(
-                    "its font face “{}” is a {} file: page text is set in TrueType or \
-                     OpenType faces, so store a .ttf or .otf file beside it",
-                    rule.family,
-                    format.to_uppercase()
-                ),
-            );
+            let format = format.to_uppercase();
+            let of = [("family", rule.family.as_str()), ("format", &format)];
+            self.problem(frame, false, say("web.resources.faceFormat", &of));
         }
     }
 
@@ -338,7 +364,7 @@ impl Inputs {
 impl Page {
     fn lay_out(&self, out: &mut Drawn) {
         let mut overset = None;
-        if self.threaded {
+        if self.threaded && !self.alone {
             for flow in &self.flows {
                 let sizes: Vec<(u32, u32)> = flow.frames.iter().map(|(_, size)| *size).collect();
                 if sizes.is_empty() {
@@ -350,14 +376,12 @@ impl Page {
                     out.frames.push(DrawnFrame {
                         frame: frame.clone(),
                         content,
+                        grown: None,
                     });
                 }
                 self.misses(out);
                 if more {
-                    overset = Some(
-                        "its content does not fit the chain of frames: add a frame or enlarge \
-                         the last",
-                    );
+                    overset = Some("web.render.flowOverset");
                 }
             }
         } else if let Some((frame, (width, height))) =
@@ -366,38 +390,34 @@ impl Page {
             let fit = fit::render(&self.html, *width, *height, self.overflow);
             self.misses(out);
             let taller = fit.content_height_px.is_some_and(|h| h > height + 1);
-            if fit.overset == Some(true) || taller {
+            if fit.overset == Some(true) || (taller && !self.alone) {
                 overset = Some(match self.overflow {
-                    Overflow::Thread => {
-                        "its content continues past the frame: thread it into more frames"
-                    }
-                    Overflow::Shrink => "its content does not fit even at 5 %: it is cut",
-                    _ => "its content does not fit the frame: it is cut",
+                    Overflow::Thread if !self.threaded => "web.render.continuesPast",
+                    Overflow::Shrink => "web.render.shrinkClipped",
+                    _ => "web.render.clipped",
                 });
             }
             out.frames.push(DrawnFrame {
                 frame: frame.clone(),
                 content: fit.lowered,
+                grown: fit.content_height_px.map(|h| f64::from(h) * PT_PER_PX),
             });
         }
-        if let Some(message) = overset {
+        if let Some(key) = overset {
             out.overset = true;
-            out.problem(self, message.into());
+            out.problem(self, say(key, &[]));
         }
     }
 
     /// Say what the last layout asked for and nothing answered.
     fn misses(&self, out: &mut Drawn) {
         for url in resources::take_resource_misses() {
-            let message = if url.contains("://") {
-                format!(
-                    "“{url}” is not loaded: a web frame loads nothing from the network, so \
-                     store it with the document"
-                )
+            let key = if url.contains("://") {
+                "web.resources.networkResource"
             } else {
-                format!("“{url}” is not in the document: it is not shown")
+                "web.resources.missingResource"
             };
-            out.problem(self, message);
+            out.problem(self, say(key, &[("url", &url)]));
         }
     }
 }
@@ -406,6 +426,7 @@ impl Drawn {
     fn problem(&mut self, page: &Page, message: String) {
         let problem = Problem {
             frame: page.frame.clone(),
+            note: false,
             message,
         };
         if !self.problems.contains(&problem) {

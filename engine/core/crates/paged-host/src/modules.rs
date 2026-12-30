@@ -32,6 +32,7 @@ mod publish;
 mod registry;
 mod sheet;
 mod values;
+mod web;
 
 use paged_canvas::channel::HostObjectError;
 use serde_json::{Map, Value};
@@ -79,7 +80,6 @@ pub(crate) struct Object {
 pub(crate) enum Read {
     Value(Value),
     /// The object has no value there.
-    #[allow(dead_code, reason = "the workbook answers null for what is not there")]
     Absent,
     /// The objects the address covers have different values.
     Mixed,
@@ -95,6 +95,8 @@ pub(crate) enum Op {
     },
     Create {
         kind: String,
+        /// Where the caller wants it: an address, a page's say.
+        within: Option<String>,
         props: Map<String, Value>,
     },
     Delete {
@@ -141,7 +143,7 @@ pub(crate) trait Module: Sync {
 
 /// The modules that answer here.
 pub(crate) fn modules() -> &'static [&'static dyn Module] {
-    &[&publish::Publish, &pdf::Pdf, &sheet::Sheet]
+    &[&publish::Publish, &pdf::Pdf, &sheet::Sheet, &web::Web]
 }
 
 /// The module with the id `id`.

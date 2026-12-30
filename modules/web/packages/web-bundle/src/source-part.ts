@@ -71,6 +71,7 @@ import {
   type WebFrameSource,
   type WebSourceEnvelope,
 } from "../../web-model/src";
+import { ask } from "../../web-model/src/rust";
 
 import { editorHost, hostHere } from "./open-document";
 
@@ -267,31 +268,18 @@ export function planSourceWrite(
  *  return to the part. */
 export const DOCUMENT_VALUES_PART = "web/document-values.json";
 
-/** The version of this plugin's document metadata envelope. */
-export const DOCUMENT_METADATA_VERSION = 1;
-
 /** This plugin's metadata key — the host derives the same (`x-paged:<id>`). */
 const LABEL_KEY = "x-paged:media.paged.web";
 const PLUGIN_ID = "media.paged.web";
 
-/** A valid document-value key (`{{doc.<key>}}`). */
-export const DOCUMENT_VALUE_KEY = /^[A-Za-z_][A-Za-z0-9_.-]*$/;
+/** The entries of a stored value map a template can name. */
+const valueMap = (raw: unknown): Record<string, string> =>
+  ask("documentValues", raw);
 
-/** The valid entries of a stored value map (names a template can write,
- *  string or number values). */
-function valueMap(raw: unknown): Record<string, string> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    if (
-      DOCUMENT_VALUE_KEY.test(k) &&
-      (typeof v === "string" || typeof v === "number")
-    ) {
-      out[k] = String(v);
-    }
-  }
-  return out;
-}
+/** Whether a template can name the document's own value `key`
+ *  (`{{doc.<key>}}`). */
+export const isDocumentValueKey = (key: string): boolean =>
+  key in valueMap({ [key]: "" });
 
 /** This plugin's document metadata envelope, or `null` (none yet, an older
  *  engine, or a read that failed). */
@@ -341,20 +329,22 @@ export async function documentValuesMigrated(
   return !!values && typeof values === "object" && !Array.isArray(values);
 }
 
+/** The document's metadata envelope with `values` as its value map; other
+ *  data in it is kept. */
+const envelopeWith = async (
+  host: PersistHost,
+  values: Record<string, string>,
+): Promise<PluginMetadataEnvelope> =>
+  ask("documentEnvelope", await readDocumentEnvelope(host), values);
+
 /** The document-metadata write that stores `values` — one mutation, for the
  *  object model (ADR 323) to commit inside its batch. The same envelope
- *  {@link writeDocumentValues} writes: the current one with its
- *  `documentValues` replaced, so other data in it is kept. */
+ *  {@link writeDocumentValues} writes. */
 export async function documentValuesMutation(
   host: PersistHost,
   values: Record<string, string>,
 ): Promise<MutationInput> {
-  const current = await readDocumentEnvelope(host);
-  const envelope: PluginMetadataEnvelope = {
-    ...current,
-    v: DOCUMENT_METADATA_VERSION,
-    data: { ...current?.data, documentValues: values },
-  };
+  const envelope = await envelopeWith(host, values);
   return {
     op: "setDocumentMetadata",
     args: {
@@ -372,14 +362,10 @@ export async function writeDocumentValues(
   values: Record<string, string>,
 ): Promise<WriteOutcome> {
   const here = hostHere(host);
-  const current = await readDocumentEnvelope(here);
-  const envelope: PluginMetadataEnvelope = {
-    ...current,
-    v: DOCUMENT_METADATA_VERSION,
-    data: { ...current?.data, documentValues: values },
-  };
   try {
-    const outcome = await here.document.setDocumentMetadata(envelope);
+    const outcome = await here.document.setDocumentMetadata(
+      await envelopeWith(here, values),
+    );
     return outcome.applied
       ? { applied: true }
       : { applied: false, reason: describeRefusal(outcome.error) };

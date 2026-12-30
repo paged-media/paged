@@ -49,7 +49,7 @@ import { PX_PER_PT } from "@paged-media/helpers";
 import { asFrameTarget, type WebDiagnostic } from "../../web-model/src";
 
 import { resolveBindings } from "./bindings";
-import { bakeWebFlow } from "./bake";
+import { bakeWebFlow, bakeWebFlows, oversetDiagnostics } from "./bake";
 import {
   bakeBatchOps,
   sceneLayerToBakePlan,
@@ -160,8 +160,8 @@ export async function bakeWebFrameToDocument(
 
   // What the frame shows: its bound values and its overflow policy count.
   const bound = (await resolveBindings(here, id, source)).vars;
-  const { html } = engineDocument(source, bound);
-  await prepareEngineInputs(here, engine, html);
+  const { html, diagnostics } = engineDocument(source, bound);
+  const faceProblems = await prepareEngineInputs(here, engine, html);
   const fit = renderFrame(
     engine,
     html,
@@ -174,6 +174,7 @@ export async function bakeWebFrameToDocument(
   }
 
   const missing = resourceDiagnostics(engine);
+  const cut = oversetDiagnostics(source, fit);
   const advances = engine.takeTextAdvances?.()[0] ?? [];
   // The CSS effect groups of the render (ADR 415).
   const effects = engine.takeEffects?.()[0];
@@ -193,7 +194,10 @@ export async function bakeWebFrameToDocument(
     swatchCount: applied.swatchCount,
     deferred: plan.deferred,
     diagnostics: [
+      ...diagnostics,
+      ...faceProblems,
       ...missing,
+      ...cut,
       ...faces.diagnostics,
       ...kept,
       ...deferredDiagnostics(applied.created, plan.deferred),
@@ -373,30 +377,26 @@ export async function bakeWebFlowToDocument(
   const engine = engineIn ?? (await loadWebEngine(host));
   if (!engine) return fail(t(M.engineNotLoaded));
 
-  // Render the flow → one layer per chain frame (no ephemeral submit).
-  const flow = await bakeWebFlow(here, chain, engine, { submit: false });
+  // Render the flow, one layer per frame and none submitted: a threaded
+  // source's own flows, else the selection as one.
+  const source = await loadWebSource(here, chain[0]);
+  const flow = source?.flow
+    ? await bakeWebFlows(here, chain[0], engine, { submit: false })
+    : await bakeWebFlow(here, chain, engine, { submit: false });
   if (!flow.rendered)
     return fail(flow.diagnostics[0]?.message ?? t(M.noLayers));
-  // The shaped advance of every text item, and the CSS effect groups (ADR
-  // 415), one entry per frame.
-  const advances = engine.takeTextAdvances?.() ?? [];
-  const effects = engine.takeEffects?.() ?? [];
 
-  // Each frame's page origin, chain order.
-  const geos = await here.document.elementGeometry(chain);
+  // Each frame's page origin.
+  const geos = await here.document.elementGeometry(
+    flow.frames as unknown as ElementId[],
+  );
 
   const deferred: Record<string, number> = {};
-  const plans: {
-    plan: PlacedBakePlan["plan"];
-    pageId: PageId;
-    top: number;
-    left: number;
-  }[] = [];
-  for (let i = 0; i < chain.length; i += 1) {
-    const layer = flow.layers[i];
+  const plans: Omit<PlacedBakePlan, "metrics">[] = [];
+  for (const [i, layer] of flow.layers.entries()) {
     const geo = geos[i];
     if (!layer || !geo?.bounds || !geo.pageId) continue;
-    const plan = sceneLayerToBakePlan(layer, advances[i] ?? [], effects[i]);
+    const plan = sceneLayerToBakePlan(layer, flow.advances[i], flow.effects[i]);
     plans.push({
       plan,
       pageId: geo.pageId as PageId,
@@ -429,6 +429,7 @@ export async function bakeWebFlowToDocument(
     swatchCount,
     deferred,
     diagnostics: [
+      ...flow.diagnostics,
       ...faces.diagnostics,
       ...kept,
       ...deferredDiagnostics(created, deferred),

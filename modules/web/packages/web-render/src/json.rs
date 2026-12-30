@@ -67,6 +67,24 @@ impl Json {
     }
 }
 
+impl Json {
+    /// The text with every character from U+007F up as `\uXXXX`: still the
+    /// same JSON, and InDesign gives such a label back byte for byte.
+    pub fn to_ascii(&self) -> String {
+        let mut out = String::new();
+        for c in self.to_string().chars() {
+            if c < '\u{7f}' {
+                out.push(c);
+                continue;
+            }
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                out.push_str(&format!("\\u{unit:04x}"));
+            }
+        }
+        out
+    }
+}
+
 /// Members in the order JavaScript answers them: integer keys ascending,
 /// then the others as they were written.
 pub fn in_js_order<T>(members: &mut [(String, T)]) {
@@ -208,5 +226,9 @@ mod tests {
             );
         }
         assert_eq!(Json::parse("{"), None);
+        assert_eq!(
+            string("x\u{7f}é😀").to_ascii(),
+            r#""x\u007f\u00e9\ud83d\ude00""#
+        );
     }
 }
